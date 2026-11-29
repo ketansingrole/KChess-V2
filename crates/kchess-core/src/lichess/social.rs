@@ -3,12 +3,17 @@
 //! games.
 //! Activity and timeline lines are written here, so every frontend shows the same text.
 
+use std::collections::HashMap;
+
+use serde::Deserialize;
+use serde::de::IgnoredAny;
 use serde_json::Value;
 
 use super::accounts::{
     GameJson, Lichess, Reply, no_such_user, normalize_game, path_segment, profile_key,
 };
 use super::client::Lane;
+use super::decode::{Entries, Loose, read};
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::types::{
     ActivityDay, ActivityItem, ActivityKind, ImportedGame, LeaderboardEntry, LichessGame,
@@ -28,6 +33,239 @@ const TIMELINE_SIZE: usize = 30;
 const TIMELINE_PLAYERS: usize = 15;
 const BOOKMARKS_MAX: usize = 100;
 
+/* ── What Lichess sends ──
+ *
+ * Every field is `Loose`: one of another shape reads as absent rather than failing the whole
+ * answer, and an entry of a list that does not read is left out. */
+
+/// A list whose entries are read one by one.
+type List<T> = Loose<Vec<Loose<T>>>;
+
+/// The entries of `list` that read.
+fn each<T>(list: &List<T>) -> impl Iterator<Item = &T> {
+    list.0.iter().flatten().filter_map(|entry| entry.0.as_ref())
+}
+
+/// A count, 0 when absent.
+fn count(value: &Loose<u64>) -> u64 {
+    value.0.unwrap_or(0)
+}
+
+/// A string, unless absent or empty.
+fn text(value: &Loose<String>) -> Option<String> {
+    value.0.clone().filter(|text| !text.is_empty())
+}
+
+/// A profile as the account reading it sees it.
+#[derive(Default, Deserialize)]
+struct RelationRaw {
+    #[serde(default)]
+    following: Loose<bool>,
+    #[serde(default)]
+    blocking: Loose<bool>,
+}
+
+#[derive(Deserialize)]
+struct ImportRaw {
+    id: String,
+    url: String,
+}
+
+#[derive(Default, Deserialize)]
+struct LeaderboardRaw {
+    #[serde(default)]
+    users: List<LeaderRaw>,
+}
+
+#[derive(Deserialize)]
+struct LeaderRaw {
+    #[serde(default)]
+    username: Loose<String>,
+    #[serde(default)]
+    title: Loose<String>,
+    #[serde(default)]
+    online: Loose<bool>,
+    #[serde(default)]
+    perfs: Loose<HashMap<String, Loose<PerfRaw>>>,
+}
+
+#[derive(Deserialize)]
+struct PerfRaw {
+    #[serde(default)]
+    rating: Loose<f64>,
+    #[serde(default)]
+    progress: Loose<f64>,
+}
+
+#[derive(Default, Deserialize)]
+struct SuggestionsRaw {
+    #[serde(default)]
+    result: List<SuggestionRaw>,
+}
+
+#[derive(Deserialize)]
+struct SuggestionRaw {
+    #[serde(default)]
+    name: Loose<String>,
+    #[serde(default)]
+    id: Loose<String>,
+    #[serde(default)]
+    title: Loose<String>,
+    #[serde(default)]
+    online: Loose<bool>,
+}
+
+/// One day of `/api/user/{u}/activity`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DayRaw {
+    #[serde(default)]
+    interval: Loose<IntervalRaw>,
+    /// Games played, by speed.
+    #[serde(default)]
+    games: Loose<Entries<Loose<ScoreRaw>>>,
+    #[serde(default)]
+    puzzles: Loose<PuzzlesRaw>,
+    #[serde(default)]
+    storm: Loose<RunsRaw>,
+    #[serde(default)]
+    racer: Loose<RunsRaw>,
+    #[serde(default)]
+    streak: Loose<RunsRaw>,
+    #[serde(default)]
+    tournaments: Loose<TournamentsRaw>,
+    #[serde(default)]
+    correspondence_moves: Loose<MovesRaw>,
+    #[serde(default)]
+    correspondence_ends: Loose<Entries<Loose<EndedRaw>>>,
+    #[serde(default)]
+    follows: Loose<FollowsRaw>,
+    #[serde(default)]
+    studies: List<NamedRaw>,
+    #[serde(default)]
+    teams: List<NamedRaw>,
+    #[serde(default)]
+    posts: List<TopicRaw>,
+    #[serde(default)]
+    simuls: List<NamedRaw>,
+    #[serde(default)]
+    practice: List<NamedRaw>,
+    #[serde(default)]
+    patron: Loose<PatronRaw>,
+    #[serde(default)]
+    stream: Loose<bool>,
+}
+
+#[derive(Deserialize)]
+struct IntervalRaw {
+    #[serde(default)]
+    start: Loose<f64>,
+}
+
+/// `{ win, loss, draw, rp: { before, after } }`.
+#[derive(Deserialize)]
+struct ScoreRaw {
+    #[serde(default)]
+    win: Loose<u64>,
+    #[serde(default)]
+    loss: Loose<u64>,
+    #[serde(default)]
+    draw: Loose<u64>,
+    #[serde(default)]
+    rp: Loose<RatingRaw>,
+}
+
+#[derive(Deserialize)]
+struct RatingRaw {
+    before: f64,
+    after: f64,
+}
+
+#[derive(Deserialize)]
+struct PuzzlesRaw {
+    #[serde(default)]
+    score: Loose<ScoreRaw>,
+}
+
+/// Puzzle Storm, Racer or Streak.
+#[derive(Deserialize)]
+struct RunsRaw {
+    #[serde(default)]
+    runs: Loose<u64>,
+    #[serde(default)]
+    score: Loose<u64>,
+}
+
+#[derive(Deserialize)]
+struct TournamentsRaw {
+    #[serde(default)]
+    best: List<BestRaw>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BestRaw {
+    #[serde(default)]
+    tournament: Loose<NamedRaw>,
+    #[serde(default)]
+    rank: Loose<u64>,
+    #[serde(default)]
+    rank_percent: Loose<u64>,
+    #[serde(default)]
+    nb_games: Loose<u64>,
+}
+
+#[derive(Deserialize)]
+struct MovesRaw {
+    #[serde(default)]
+    nb: Loose<u64>,
+    #[serde(default)]
+    games: Loose<Vec<IgnoredAny>>,
+}
+
+#[derive(Deserialize)]
+struct EndedRaw {
+    #[serde(default)]
+    score: Loose<ScoreRaw>,
+}
+
+#[derive(Deserialize)]
+struct FollowsRaw {
+    #[serde(default, rename = "in")]
+    followers: Loose<FollowedRaw>,
+    #[serde(default, rename = "out")]
+    followed: Loose<FollowedRaw>,
+}
+
+#[derive(Deserialize)]
+struct FollowedRaw {
+    #[serde(default)]
+    nb: Loose<u64>,
+    #[serde(default)]
+    ids: List<String>,
+}
+
+#[derive(Deserialize)]
+struct NamedRaw {
+    #[serde(default)]
+    name: Loose<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TopicRaw {
+    #[serde(default)]
+    topic_name: Loose<String>,
+}
+
+#[derive(Deserialize)]
+struct PatronRaw {
+    #[serde(default)]
+    months: Loose<u64>,
+}
+
+/* ── Requests ── */
+
 impl Lichess {
     /// Whether `account` follows or blocks `username` (the profile as `account` sees
     /// it carries both).
@@ -37,15 +275,16 @@ impl Lichess {
         username: &str,
     ) -> CoreResult<Reply<LichessRelation>> {
         self.as_account(account, UsageKind::Profile, |auth| async move {
-            let user: Value = self
+            let user: Loose<RelationRaw> = self
                 .client()
                 .get(&format!("/api/user/{}", path_segment(username)), &auth)
                 .read_json()
                 .await
                 .map_err(|failure| no_such_user(username, failure))?;
+            let user = user.0.unwrap_or_default();
             Ok(LichessRelation {
-                following: user["following"].as_bool().unwrap_or(false),
-                blocking: user["blocking"].as_bool().unwrap_or(false),
+                following: user.following.0.unwrap_or(false),
+                blocking: user.blocking.0.unwrap_or(false),
             })
         })
         .await
@@ -67,7 +306,7 @@ impl Lichess {
                     &auth,
                 )
                 .form::<&str, &str>(&[])
-                .read_json::<Value>()
+                .read_json::<IgnoredAny>()
                 .await
                 .map(|_| ())
         })
@@ -105,9 +344,9 @@ impl Lichess {
             .accept("application/vnd.lichess.v3+json")
             .read_text(None)
             .await?;
-        let body: Value = serde_json::from_str(&text)
+        let body: Loose<LeaderboardRaw> = serde_json::from_str(&text)
             .map_err(|_| CoreError::new("Lichess returned an invalid leaderboard."))?;
-        Ok(read_leaderboard(&body, perf))
+        Ok(read_leaderboard(&body.0.unwrap_or_default(), perf))
     }
 
     /// Players whose names start with `term`.
@@ -115,7 +354,7 @@ impl Lichess {
         if term.chars().count() < SEARCH_MIN {
             return Ok(Vec::new());
         }
-        let body: Value = self
+        let body: Loose<SuggestionsRaw> = self
             .client()
             .get(
                 "/api/player/autocomplete",
@@ -124,7 +363,7 @@ impl Lichess {
             .query(&[("term", term), ("object", "true")])
             .read_json()
             .await?;
-        Ok(read_suggestions(&body))
+        Ok(read_suggestions(&body.0.unwrap_or_default()))
     }
 
     /// What `username` did lately, by day. Cached for a few minutes like a profile,
@@ -192,7 +431,7 @@ impl Lichess {
     /// login is unavailable.
     pub async fn import_game(&self, account: &str, pgn: &str) -> CoreResult<ImportedGame> {
         let auth = self.optional_login(account, UsageKind::Profile).await;
-        let answer: Value = self
+        let answer: Loose<ImportRaw> = self
             .client()
             .post("/api/import", &auth)
             .form(&[("pgn", pgn)])
@@ -202,11 +441,10 @@ impl Lichess {
                 Some(ErrorKind::Refused) => CoreError::new("Lichess could not read that game."),
                 _ => failure,
             })?;
-        match (answer["id"].as_str(), answer["url"].as_str()) {
-            (Some(id), Some(url)) if url.starts_with("https://") => Ok(ImportedGame {
-                id: id.to_string(),
-                url: url.to_string(),
-            }),
+        match answer.0 {
+            Some(ImportRaw { id, url }) if url.starts_with("https://") => {
+                Ok(ImportedGame { id, url })
+            }
             _ => Err(CoreError::new(
                 "Lichess returned an invalid import response.",
             )),
@@ -235,22 +473,13 @@ impl Lichess {
     }
 }
 
+/* ── Lines ── */
+
 fn label(perf: &str) -> String {
     RATING_DISPLAY_NAMES
         .iter()
         .find(|(key, _)| *key == perf)
         .map_or_else(|| perf.to_string(), |(_, name)| (*name).to_string())
-}
-
-fn count(value: &Value) -> u64 {
-    value.as_u64().unwrap_or(0)
-}
-
-fn text_of(value: &Value) -> Option<String> {
-    value
-        .as_str()
-        .filter(|text| !text.is_empty())
-        .map(str::to_string)
 }
 
 fn plural(n: u64, one: &str, many: &str) -> String {
@@ -267,65 +496,59 @@ fn item(kind: ActivityKind, text: String) -> ActivityItem {
     }
 }
 
-/// `{ win, loss, draw }` as "7 wins, 3 losses, 2 draws", leaving out the noughts.
-fn score_text(score: &Value) -> String {
+/// A score as "7 wins, 3 losses, 2 draws", leaving out the noughts.
+fn score_text(score: &ScoreRaw) -> String {
     let parts: Vec<String> = [
-        ("win", "win", "wins"),
-        ("loss", "loss", "losses"),
-        ("draw", "draw", "draws"),
+        (&score.win, "win", "wins"),
+        (&score.loss, "loss", "losses"),
+        (&score.draw, "draw", "draws"),
     ]
-    .iter()
-    .filter_map(|(key, one, many)| {
-        let n = count(&score[*key]);
+    .into_iter()
+    .filter_map(|(n, one, many)| {
+        let n = count(n);
         (n > 0).then(|| plural(n, one, many))
     })
     .collect();
     parts.join(", ")
 }
 
-/// `rp: { before, after }` as " · 1650 → 1672".
-fn rating_change(rp: &Value) -> Option<RatingChange> {
-    Some(RatingChange {
-        before: rp["before"].as_f64()?.round(),
-        after: rp["after"].as_f64()?.round(),
+/// `rp: { before, after }`, rounded.
+fn rating_change(rp: &Loose<RatingRaw>) -> Option<RatingChange> {
+    rp.0.as_ref().map(|rp| RatingChange {
+        before: rp.before.round(),
+        after: rp.after.round(),
     })
 }
 
-pub fn read_leaderboard(body: &Value, perf: &str) -> Vec<LeaderboardEntry> {
-    body["users"]
-        .as_array()
-        .into_iter()
-        .flatten()
+fn read_leaderboard(body: &LeaderboardRaw, perf: &str) -> Vec<LeaderboardEntry> {
+    each(&body.users)
         .filter_map(|user| {
-            let rating = user["perfs"][perf]["rating"].as_f64()?;
+            let stats = user.perfs.0.as_ref()?.get(perf)?.0.as_ref()?;
             Some(LeaderboardEntry {
-                username: text_of(&user["username"])?,
-                title: text_of(&user["title"]),
-                rating,
-                progress: user["perfs"][perf]["progress"].as_f64().unwrap_or(0.0),
-                online: user["online"].as_bool(),
+                username: text(&user.username)?,
+                title: text(&user.title),
+                rating: stats.rating.0?,
+                progress: stats.progress.0.unwrap_or(0.0),
+                online: user.online.0,
             })
         })
         .collect()
 }
 
-pub fn read_suggestions(body: &Value) -> Vec<PlayerSuggestion> {
-    body["result"]
-        .as_array()
-        .into_iter()
-        .flatten()
+fn read_suggestions(body: &SuggestionsRaw) -> Vec<PlayerSuggestion> {
+    each(&body.result)
         .filter_map(|user| {
             Some(PlayerSuggestion {
-                username: text_of(&user["name"]).or_else(|| text_of(&user["id"]))?,
-                title: text_of(&user["title"]),
-                online: user["online"].as_bool(),
+                username: text(&user.name).or_else(|| text(&user.id))?,
+                title: text(&user.title),
+                online: user.online.0,
             })
         })
         .collect()
 }
 
-/// One day of `/api/user/{u}/activity` as lines.
-fn activity_items(day: &Value) -> Vec<ActivityItem> {
+/// One day of activity as lines.
+fn activity_items(day: &DayRaw) -> Vec<ActivityItem> {
     let mut items = Vec::new();
     game_items(day, &mut items);
     puzzle_items(day, &mut items);
@@ -336,35 +559,39 @@ fn activity_items(day: &Value) -> Vec<ActivityItem> {
 }
 
 /// Games played, by speed.
-fn game_items(day: &Value, items: &mut Vec<ActivityItem>) {
-    if let Some(games) = day["games"].as_object() {
-        for (perf, score) in games {
-            let n = count(&score["win"]) + count(&score["loss"]) + count(&score["draw"]);
-            if n == 0 {
-                continue;
-            }
-            let name = label(perf);
-            items.push(ActivityItem {
-                rating: rating_change(&score["rp"]),
-                ..item(
-                    ActivityKind::Games,
-                    format!(
-                        "Played {}: {}",
-                        plural(n, &format!("{name} game"), &format!("{name} games")),
-                        score_text(score),
-                    ),
-                )
-            });
+fn game_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
+    let games = day.games.0.iter().flat_map(|games| &games.0);
+    for (perf, score) in games {
+        let Some(score) = &score.0 else { continue };
+        let n = count(&score.win) + count(&score.loss) + count(&score.draw);
+        if n == 0 {
+            continue;
         }
+        let name = label(perf);
+        items.push(ActivityItem {
+            rating: rating_change(&score.rp),
+            ..item(
+                ActivityKind::Games,
+                format!(
+                    "Played {}: {}",
+                    plural(n, &format!("{name} game"), &format!("{name} games")),
+                    score_text(score),
+                ),
+            )
+        });
     }
 }
 
 /// Puzzles solved and puzzle runs.
-fn puzzle_items(day: &Value, items: &mut Vec<ActivityItem>) {
-    let puzzles = &day["puzzles"]["score"];
-    if puzzles.is_object() {
-        let solved = count(&puzzles["win"]);
-        let failed = count(&puzzles["loss"]);
+fn puzzle_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
+    if let Some(puzzles) = day
+        .puzzles
+        .0
+        .as_ref()
+        .and_then(|puzzles| puzzles.score.0.as_ref())
+    {
+        let solved = count(&puzzles.win);
+        let failed = count(&puzzles.loss);
         if solved + failed > 0 {
             let mut text = if solved == 0 {
                 format!("Failed {}", plural(failed, "puzzle", "puzzles"))
@@ -375,24 +602,25 @@ fn puzzle_items(day: &Value, items: &mut Vec<ActivityItem>) {
                 text.push_str(&format!(", failed {failed}"));
             }
             items.push(ActivityItem {
-                rating: rating_change(&puzzles["rp"]),
+                rating: rating_change(&puzzles.rp),
                 ..item(ActivityKind::Puzzles, text)
             });
         }
     }
-    for (key, name) in [
-        ("storm", "Puzzle Storm"),
-        ("racer", "Puzzle Racer"),
-        ("streak", "Puzzle Streak"),
+    for (runs, name) in [
+        (&day.storm, "Puzzle Storm"),
+        (&day.racer, "Puzzle Racer"),
+        (&day.streak, "Puzzle Streak"),
     ] {
-        let runs = count(&day[key]["runs"]);
-        if runs > 0 {
+        let Some(runs) = &runs.0 else { continue };
+        let n = count(&runs.runs);
+        if n > 0 {
             items.push(item(
                 ActivityKind::Puzzles,
                 format!(
                     "Played {name}: {}, best {}",
-                    plural(runs, "run", "runs"),
-                    count(&day[key]["score"])
+                    plural(n, "run", "runs"),
+                    count(&runs.score)
                 ),
             ));
         }
@@ -400,104 +628,111 @@ fn puzzle_items(day: &Value, items: &mut Vec<ActivityItem>) {
 }
 
 /// Tournament results and correspondence play.
-fn event_items(day: &Value, items: &mut Vec<ActivityItem>) {
-    for best in day["tournaments"]["best"].as_array().into_iter().flatten() {
-        let Some(name) = text_of(&best["tournament"]["name"]) else {
+fn event_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
+    let best = day
+        .tournaments
+        .0
+        .iter()
+        .flat_map(|tournaments| each(&tournaments.best));
+    for best in best {
+        let Some(name) = best.tournament.0.as_ref().and_then(|t| text(&t.name)) else {
             continue;
         };
-        let mut text = format!("Ranked #{} in {name}", count(&best["rank"]));
-        if let Some(percent) = best["rankPercent"].as_u64() {
+        let mut text = format!("Ranked #{} in {name}", count(&best.rank));
+        if let Some(percent) = best.rank_percent.0 {
             text.push_str(&format!(" (top {percent}%)"));
         }
         text.push_str(&format!(
             " · {}",
-            plural(count(&best["nbGames"]), "game", "games")
+            plural(count(&best.nb_games), "game", "games")
         ));
         items.push(item(ActivityKind::Tournament, text));
     }
-    let moves = &day["correspondenceMoves"];
-    if count(&moves["nb"]) > 0 {
-        let games = moves["games"].as_array().map_or(0, Vec::len) as u64;
+    if let Some(moves) = &day.correspondence_moves.0
+        && count(&moves.nb) > 0
+    {
+        let games = moves.games.0.as_ref().map_or(0, Vec::len) as u64;
         items.push(item(
             ActivityKind::Correspondence,
             format!(
                 "Played {} in {}",
-                plural(count(&moves["nb"]), "move", "moves"),
+                plural(count(&moves.nb), "move", "moves"),
                 plural(games, "correspondence game", "correspondence games")
             ),
         ));
     }
-    if let Some(ends) = day["correspondenceEnds"].as_object() {
-        for ended in ends.values() {
-            let score = score_text(&ended["score"]);
-            if !score.is_empty() {
-                items.push(item(
-                    ActivityKind::Correspondence,
-                    format!("Finished correspondence games: {score}"),
-                ));
-            }
+    let ends = day.correspondence_ends.0.iter().flat_map(|ends| &ends.0);
+    for (_, ended) in ends {
+        let score = ended
+            .0
+            .as_ref()
+            .and_then(|ended| ended.score.0.as_ref())
+            .map(score_text)
+            .unwrap_or_default();
+        if !score.is_empty() {
+            items.push(item(
+                ActivityKind::Correspondence,
+                format!("Finished correspondence games: {score}"),
+            ));
         }
     }
 }
 
 /// Followers gained and players followed.
-fn follow_items(day: &Value, items: &mut Vec<ActivityItem>) {
-    let gained = count(&day["follows"]["in"]["nb"])
-        .max(day["follows"]["in"]["ids"].as_array().map_or(0, Vec::len) as u64);
-    if gained > 0 {
-        items.push(item(
-            ActivityKind::Follow,
-            format!("Gained {}", plural(gained, "follower", "followers")),
-        ));
-    }
-    for id in day["follows"]["out"]["ids"]
-        .as_array()
-        .into_iter()
-        .flatten()
-    {
-        if let Some(name) = text_of(id) {
-            items.push(ActivityItem {
-                username: Some(name.clone()),
-                ..item(ActivityKind::Follow, format!("Started following {name}"))
-            });
+fn follow_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
+    let Some(follows) = &day.follows.0 else {
+        return;
+    };
+    if let Some(followers) = &follows.followers.0 {
+        let listed = followers.ids.0.as_ref().map_or(0, Vec::len) as u64;
+        let gained = count(&followers.nb).max(listed);
+        if gained > 0 {
+            items.push(item(
+                ActivityKind::Follow,
+                format!("Gained {}", plural(gained, "follower", "followers")),
+            ));
         }
+    }
+    let followed = follows
+        .followed
+        .0
+        .iter()
+        .flat_map(|followed| each(&followed.ids));
+    for name in followed.filter(|name| !name.is_empty()) {
+        items.push(ActivityItem {
+            username: Some(name.clone()),
+            ..item(ActivityKind::Follow, format!("Started following {name}"))
+        });
     }
 }
 
 /// Studies, teams, forum posts, simuls, practice, patronage and streams.
-fn community_items(day: &Value, items: &mut Vec<ActivityItem>) {
-    for study in day["studies"].as_array().into_iter().flatten() {
-        if let Some(name) = text_of(&study["name"]) {
-            items.push(item(
-                ActivityKind::Study,
-                format!("Created the study {name}"),
-            ));
-        }
+fn community_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
+    let named = |list: &List<NamedRaw>| -> Vec<String> {
+        each(list).filter_map(|entry| text(&entry.name)).collect()
+    };
+    for name in named(&day.studies) {
+        items.push(item(
+            ActivityKind::Study,
+            format!("Created the study {name}"),
+        ));
     }
-    for team in day["teams"].as_array().into_iter().flatten() {
-        if let Some(name) = text_of(&team["name"]) {
-            items.push(item(ActivityKind::Team, format!("Joined the team {name}")));
-        }
+    for name in named(&day.teams) {
+        items.push(item(ActivityKind::Team, format!("Joined the team {name}")));
     }
-    for topic in day["posts"].as_array().into_iter().flatten() {
-        if let Some(name) = text_of(&topic["topicName"]) {
-            items.push(item(ActivityKind::Post, format!("Posted in {name}")));
-        }
+    for name in each(&day.posts).filter_map(|topic| text(&topic.topic_name)) {
+        items.push(item(ActivityKind::Post, format!("Posted in {name}")));
     }
-    for simul in day["simuls"].as_array().into_iter().flatten() {
-        if let Some(name) = text_of(&simul["name"]) {
-            items.push(item(
-                ActivityKind::Simul,
-                format!("Took part in the simul {name}"),
-            ));
-        }
+    for name in named(&day.simuls) {
+        items.push(item(
+            ActivityKind::Simul,
+            format!("Took part in the simul {name}"),
+        ));
     }
-    for practice in day["practice"].as_array().into_iter().flatten() {
-        if let Some(name) = text_of(&practice["name"]) {
-            items.push(item(ActivityKind::Puzzles, format!("Practised {name}")));
-        }
+    for name in named(&day.practice) {
+        items.push(item(ActivityKind::Puzzles, format!("Practised {name}")));
     }
-    if let Some(months) = day["patron"]["months"].as_u64() {
+    if let Some(months) = day.patron.0.as_ref().and_then(|patron| patron.months.0) {
         items.push(item(
             ActivityKind::Patron,
             format!(
@@ -506,7 +741,7 @@ fn community_items(day: &Value, items: &mut Vec<ActivityItem>) {
             ),
         ));
     }
-    if day["stream"].as_bool() == Some(true) {
+    if day.stream.0 == Some(true) {
         items.push(item(
             ActivityKind::Stream,
             "Streamed on Lichess".to_string(),
@@ -514,13 +749,15 @@ fn community_items(day: &Value, items: &mut Vec<ActivityItem>) {
     }
 }
 
+/// `/api/user/{u}/activity` (kept in the cache as Lichess sent it) as days of lines; a day with
+/// nothing to show, or without its start, is left out.
 pub fn read_activity(body: &Value) -> Vec<ActivityDay> {
-    body.as_array()
-        .into_iter()
-        .flatten()
+    let days: Vec<Loose<DayRaw>> = read(body).unwrap_or_default();
+    days.iter()
         .filter_map(|day| {
+            let day = day.0.as_ref()?;
             let items = activity_items(day);
-            let start = day["interval"]["start"].as_f64()?;
+            let start = day.interval.0.as_ref()?.start.0?;
             (!items.is_empty()).then_some(ActivityDay { start, items })
         })
         .collect()
@@ -538,7 +775,6 @@ fn player_timeline(name: &str, days: Vec<ActivityDay>) -> Vec<TimelineEntry> {
         })
         .collect()
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -551,7 +787,7 @@ mod tests {
               "perfs": { "blitz": { "rating": 3100, "progress": 12 } } },
             { "id": "b", "username": "Bob", "perfs": { "bullet": { "rating": 3000 } } },
         ] });
-        let board = read_leaderboard(&body, "blitz");
+        let board = read_leaderboard(&read(&body).unwrap(), "blitz");
         assert_eq!(board.len(), 1);
         assert_eq!(board[0].username, "Alice");
         assert_eq!(board[0].title.as_deref(), Some("GM"));
@@ -654,6 +890,28 @@ mod tests {
     }
 
     #[test]
+    fn a_field_of_another_shape_leaves_the_rest_of_the_day() {
+        let body = json!([{
+            "interval": { "start": 7000 },
+            "games": "blitz",
+            "puzzles": 5,
+            "storm": { "runs": "two" },
+            "tournaments": { "best": { "rank": 1 } },
+            "follows": { "in": [], "out": { "ids": "Erin" } },
+            "teams": [{ "name": "Club" }, "Club 2", { "name": 3 }],
+            "stream": "yes",
+        }, "not a day"]);
+        let days = read_activity(&body);
+        assert_eq!(days.len(), 1);
+        let lines: Vec<&str> = days[0]
+            .items
+            .iter()
+            .map(|item| item.text.as_str())
+            .collect();
+        assert_eq!(lines, ["Joined the team Club"]);
+    }
+
+    #[test]
     fn a_day_of_only_failed_puzzles_says_so() {
         let body = json!([{ "interval": { "start": 0, "end": 1000 },
                             "puzzles": { "score": { "win": 0, "loss": 1, "draw": 0 } } }]);
@@ -696,7 +954,7 @@ mod tests {
             { "id": "bob" },
             { "title": "GM" },
         ] });
-        let names: Vec<(String, Option<String>)> = read_suggestions(&body)
+        let names: Vec<(String, Option<String>)> = read_suggestions(&read(&body).unwrap())
             .into_iter()
             .map(|user| (user.username, user.title))
             .collect();

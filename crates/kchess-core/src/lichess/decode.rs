@@ -63,6 +63,22 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Loose<T> {
     }
 }
 
+/// A JSON object as its entries, in the order Lichess sent them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entries<T>(pub Vec<(String, T)>);
+
+impl<T> Default for Entries<T> {
+    fn default() -> Self {
+        Entries(Vec::new())
+    }
+}
+
+impl<'de, T: DeserializeOwned> Deserialize<'de> for Entries<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        kchess_contracts::types::ordered_map::deserialize(deserializer).map(Entries)
+    }
+}
+
 /// For an optional key that must not be null: with `#[serde(default)]` an absent key is None,
 /// a present one must read as `T`.
 pub fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
@@ -118,5 +134,13 @@ mod tests {
             |value| read::<Shape>(&json!({ "name": "a", "at": 0, "any": value })).map(|s| s.any);
         assert_eq!(any(json!(7)), Some(Loose(Some(7))));
         assert_eq!(any(json!("7")), Some(Loose(None)));
+    }
+
+    #[test]
+    fn entries_keep_lichess_order() {
+        let entries: Option<Entries<u8>> = read(&json!({ "z": 1, "a": 2, "m": 3 }));
+        let keys: Vec<String> = entries.unwrap().0.into_iter().map(|(key, _)| key).collect();
+        assert_eq!(keys, ["z", "a", "m"]);
+        assert!(read::<Entries<u8>>(&json!([1, 2])).is_none());
     }
 }
