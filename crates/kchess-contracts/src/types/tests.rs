@@ -66,8 +66,8 @@ fn a_joined_tournament_keeps_its_bytes() {
 /// A result filter that is not a string is refused by the name the recorded checks used.
 #[test]
 fn a_refusal_names_a_result_filter_game_result() {
-    use kchess_domain::misc::value::{J, decode};
-    let refused = decode::<GameResultFilter>(J::Num(1.0)).unwrap_err();
+    use crate::check::decoder::decode;
+    let refused = decode::<GameResultFilter>(serde_json::json!(1.0)).unwrap_err();
     assert_eq!(
         refused.to_string(),
         "invalid type: floating point `1.0`, expected enum GameResult"

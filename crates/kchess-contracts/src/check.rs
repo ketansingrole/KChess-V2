@@ -65,50 +65,6 @@ impl<T: Validate> Validate for Option<T> {
     }
 }
 
-/// The checks still read from `J` while they move to JSON, area by area.
-#[doc(hidden)]
-pub mod legacy {
-    use kchess_domain::misc::value::{self, J};
-    use serde::de::DeserializeOwned;
-    use serde_json::Value;
-
-    use super::{Msg, Refusal, one_of, plain};
-
-    pub trait Validate: Sized {
-        fn validate(value: J) -> Result<Self, Refusal>;
-    }
-
-    impl<T: Validate> super::Validate for T {
-        fn validate(value: Value) -> Result<Self, Refusal> {
-            T::validate(match value {
-                Value::Null => J::Undef,
-                value => J::from(&value),
-            })
-        }
-    }
-
-    pub fn check<T: super::Validate>(value: J) -> Result<T, Refusal> {
-        T::validate(value.into_value())
-    }
-
-    pub fn decode<T: DeserializeOwned>(
-        value: J,
-        messages: fn(&[&str]) -> Msg,
-    ) -> Result<T, Refusal> {
-        value::decode(value).map_err(|error| match messages(&error.keys()) {
-            Some(message) => message.to_owned(),
-            None => error.to_string(),
-        })
-    }
-
-    pub fn picked<T: DeserializeOwned>(value: J, options: &[&str], msg: Msg) -> Result<T, Refusal> {
-        let text: String =
-            decode(value, plain).map_err(|error| msg.map_or(error, str::to_owned))?;
-        one_of(&text, options, msg, "")?;
-        serde_json::from_value(Value::String(text)).map_err(|error| error.to_string())
-    }
-}
-
 /// Types read as serde reads them, with no message of their own and nothing more to check.
 macro_rules! decoded {
     ($($ty:ty),* $(,)?) => {$(
