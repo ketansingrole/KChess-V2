@@ -16,7 +16,7 @@ use kchess_contracts::types::{
 };
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
 
-use crate::core::{Answer, AppCore, Reads};
+use crate::core::{Answer, AppCore, Edits, Reads};
 
 pub struct Accounts {
     /// `loadData`'s answer: the accounts and their sync state; `None` until it is read.
@@ -148,6 +148,19 @@ impl Accounts {
         self.reads.edited();
     }
 
+    /// The accounts a sync sent at `sent` answered with, read as the sync ended. A player followed
+    /// meanwhile, its answer shown first, may be missing from them: a sync of the account signed
+    /// in that ended after a follow once took the player off Following until the next read, and
+    /// the page, sorting then, put everyone after the one that came online (Windows CI,
+    /// 2026-11-28). The accounts are read again instead.
+    fn synced(&mut self, sent: Edits, data: AppData, cx: &mut Context<Self>) {
+        if self.reads.edited_since(sent) {
+            self.refresh(cx);
+        } else {
+            self.adopt(data);
+        }
+    }
+
     /// Read the accounts and their usage again.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         let read = self.reads.start();
@@ -258,6 +271,7 @@ impl Accounts {
         cx.notify();
         let core = cx.global::<AppCore>().clone();
         let before: f64 = self.total_downloaded();
+        let sent = self.reads.edits();
         let synced = core.request(calls::SyncGames {
             username: username.map(Username),
         });
@@ -271,7 +285,7 @@ impl Accounts {
                 }
                 match result {
                     Ok(data) => {
-                        this.adopt(data);
+                        this.synced(sent, data, cx);
                         let downloaded = this.total_downloaded() - before;
                         let message = if downloaded > 0. {
                             format!(
@@ -940,6 +954,29 @@ mod tests {
         }
         assert_eq!(LEFT.load(Ordering::SeqCst), 2, "an account is left");
         assert_eq!(RESTARTED.load(Ordering::SeqCst), 1);
+    }
+
+    /// A sync's answer, read as it ended, may come after a follow's and lack that player: the
+    /// player then left Following until the next read (Windows CI, 2026-11-28).
+    #[gpui_kit::test]
+    fn a_sync_sent_before_a_follow_leaves_the_player_followed(cx: &mut gpui_kit::TestAppContext) {
+        let (_core, _window) = accounts_holding(vec![account("me", true)], cx);
+        cx.update(|cx| {
+            super::handle(cx).update(cx, |this, cx| {
+                let stale = this.data.clone().expect("the accounts");
+                let sent = this.reads.edits();
+                let mut followed = stale.clone();
+                followed.accounts.push(account("dana", false));
+                this.adopt(followed);
+                this.synced(sent, stale, cx);
+                let names: Vec<String> = this
+                    .tracked()
+                    .into_iter()
+                    .map(|account| account.username)
+                    .collect();
+                assert_eq!(names, ["dana"]);
+            });
+        });
     }
 
     /// Until the app sets its hooks nothing else happens; then the one it set runs.
