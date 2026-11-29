@@ -6,10 +6,7 @@ use serde::{Deserialize, Serialize};
 use kchess_domain::js;
 use kchess_domain::misc::constants::MAX_MOVES;
 use kchess_domain::misc::patterns;
-use kchess_domain::misc::value::J;
 
-#[allow(unused_imports)]
-use super::legacy::{Validate, check, decode, picked};
 use super::*;
 use crate::types::StudySyncRequest;
 
@@ -19,8 +16,8 @@ use crate::types::StudySyncRequest;
 pub struct StudyId(pub String);
 
 impl Validate for StudyId {
-    fn validate(value: J) -> Result<Self, Refusal> {
-        if matches!(&value, J::Str(text) if text.is_empty()) {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        if matches!(&value, Value::String(text) if text.is_empty()) {
             return Ok(StudyId::default());
         }
         check::<LichessId>(value).map(|LichessId(id)| StudyId(id))
@@ -33,7 +30,7 @@ impl Validate for StudyId {
 pub struct ChapterName(pub String);
 
 impl Validate for ChapterName {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, plain)?;
         let text = js::trim(&text);
         min_chars(text, 1, None, "")?;
@@ -64,7 +61,7 @@ pub fn move_list(moves: &[String]) -> Result<(), Refusal> {
 pub struct Moves(pub Vec<String>);
 
 impl Validate for Moves {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let moves: Vec<String> = decode(value, move_list_messages)?;
         move_list(&moves)?;
         Ok(Moves(moves))
@@ -85,8 +82,8 @@ struct SentSync {
 }
 
 impl Validate for StudySyncRequest {
-    fn validate(value: J) -> Result<Self, Refusal> {
-        if !value.is_object() {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        if !is_object(&value) {
             return Err(STUDY_SYNC.into());
         }
         let sent: SentSync = decode(value, |keys| match keys {
@@ -122,22 +119,22 @@ impl Validate for StudySyncRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn an_empty_study_id_is_a_new_study() {
         assert_eq!(
-            check::<StudyId>(J::Str(String::new())),
+            check::<StudyId>(Value::String(String::new())),
             Ok(StudyId::default())
         );
         assert_eq!(
-            check::<StudyId>(J::Str("not an id!".into())),
+            check::<StudyId>(Value::String("not an id!".into())),
             Err("Invalid id.".into())
         );
     }
 
     #[test]
     fn a_move_list_is_moves() {
-        use serde_json::json;
         assert_eq!(
             checked::<Moves>(json!(["e2e4", "e7e5"])),
             Ok(json!(["e2e4", "e7e5"]))
@@ -152,7 +149,6 @@ mod tests {
 
     #[test]
     fn a_study_upload_needs_both_texts() {
-        use serde_json::json;
         let sync = json!({ "account": " Alice ", "studyId": "abcd1234", "baseline": "*", "pgn": "1. e4 *" });
         assert_eq!(
             checked::<StudySyncRequest>(sync.clone()),
@@ -178,10 +174,34 @@ mod tests {
     #[test]
     fn a_chapter_name_is_trimmed() {
         assert_eq!(
-            check::<ChapterName>(J::Str("  Rook endings ".into())),
+            check::<ChapterName>(Value::String("  Rook endings ".into())),
             Ok(ChapterName("Rook endings".into()))
         );
-        assert!(check::<ChapterName>(J::Str("   ".into())).is_err());
-        assert!(check::<PgnText>(J::Str("  ".into())).is_err());
+        assert!(check::<ChapterName>(Value::String("   ".into())).is_err());
+        assert!(check::<PgnText>(Value::String("  ".into())).is_err());
+    }
+
+    /// A chapter name's limit counts UTF-16 units, as JavaScript did: 50 two-unit characters
+    /// fit, 51 do not. A study id not given is refused; an empty one is a new study.
+    #[test]
+    fn a_chapter_name_is_counted_in_utf16_units() {
+        assert!(check::<ChapterName>(Value::String("♜".repeat(100))).is_ok());
+        assert!(check::<ChapterName>(Value::String("😀".repeat(50))).is_ok());
+        assert_eq!(
+            check::<ChapterName>(Value::String("😀".repeat(51))),
+            Err("invalid value, expected at most 100 characters".into())
+        );
+        assert_eq!(check::<StudyId>(Value::Null), Err("Invalid id.".into()));
+    }
+
+    /// A list is an object, as JavaScript's `typeof` has it: a sync sent as one is read by its
+    /// fields (none), so it lacks an account, rather than not being a sync at all.
+    #[test]
+    fn a_sync_sent_as_a_list_lacks_an_account() {
+        assert_eq!(checked::<StudySyncRequest>(json!([])), Err(USERNAME.into()));
+        assert_eq!(
+            checked::<StudySyncRequest>(json!(null)),
+            Err(STUDY_SYNC.into())
+        );
     }
 }
