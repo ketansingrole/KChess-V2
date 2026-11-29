@@ -23,6 +23,15 @@ pub fn decode<T: DeserializeOwned>(value: Value) -> Result<T, Error> {
     T::deserialize(Sent { value, top: true })
 }
 
+/// A property of a value as sent, taken out of it, decoded as `T`: `None` when the value has no
+/// such property, which reads as an argument not given does; a `null` there is a value.
+pub fn decode_property<T: DeserializeOwned>(value: Option<Value>) -> Result<T, Error> {
+    match value {
+        None => decode(Value::Null),
+        Some(value) => T::deserialize(Sent::inner(value)),
+    }
+}
+
 /// One step of the path to a rejected value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -351,6 +360,22 @@ mod tests {
                 .unwrap_err()
                 .to_string(),
             "[0]: invalid type: null, expected u32"
+        );
+    }
+
+    /// A property taken out by hand reads as it does inside its object: `null` is a value.
+    #[test]
+    fn a_property_taken_out_is_null_where_null() {
+        assert_eq!(decode_property::<Option<u32>>(None).unwrap(), None);
+        assert_eq!(
+            decode_property::<Option<u32>>(Some(Value::Null))
+                .unwrap_err()
+                .to_string(),
+            "invalid type: null, expected u32"
+        );
+        assert_eq!(
+            decode_property::<u32>(None).unwrap_err().to_string(),
+            "invalid type: undefined, expected u32"
         );
     }
 
