@@ -25,6 +25,7 @@ use tokio::sync::OnceCell;
 use tokio_util::sync::CancellationToken;
 
 use super::client::{Auth, Lane, LichessClient, TokenSource};
+use super::decode::{Loose, read};
 use super::reviews::review_from_lichess;
 use crate::capabilities::Capabilities;
 use crate::host::{Host, Level};
@@ -268,6 +269,23 @@ pub fn path_segment(text: &str) -> String {
         }
     }
     out
+}
+
+/// A followed player's keys the Following list shows; one of another shape reads as absent.
+#[derive(Default, Deserialize)]
+struct FollowedRaw {
+    #[serde(default)]
+    username: Loose<String>,
+    #[serde(default)]
+    title: Loose<String>,
+    #[serde(default)]
+    perfs: Loose<HashMap<String, Loose<PerfRatingRaw>>>,
+}
+
+#[derive(Deserialize)]
+struct PerfRatingRaw {
+    #[serde(default)]
+    rating: Loose<i64>,
 }
 
 /// What Lichess sent (or the cache kept of it) read as `T`.
@@ -831,16 +849,22 @@ impl Lichess {
             match outcome {
                 Ok(users) => {
                     for user in users {
-                        let name = user["username"].as_str().unwrap_or_default().to_string();
+                        // The whole profile is kept for `prime_profiles`; these keys are read.
+                        let raw: FollowedRaw = read(&user).unwrap_or_default();
+                        let name = raw.username.0.unwrap_or_default();
                         let key = name.to_lowercase();
+                        let rating = |perf: &str| {
+                            let perfs = raw.perfs.0.as_ref()?;
+                            perfs.get(perf)?.0.as_ref()?.rating.0
+                        };
                         let entry = by_name.entry(key.clone()).or_insert_with(|| FollowedUser {
                             username: name.clone(),
-                            title: user["title"].as_str().map(str::to_string),
+                            title: raw.title.0.clone(),
                             ratings: FollowedRatings {
-                                bullet: user["perfs"]["bullet"]["rating"].as_i64(),
-                                blitz: user["perfs"]["blitz"]["rating"].as_i64(),
-                                rapid: user["perfs"]["rapid"]["rating"].as_i64(),
-                                classical: user["perfs"]["classical"]["rating"].as_i64(),
+                                bullet: rating("bullet"),
+                                blitz: rating("blitz"),
+                                rapid: rating("rapid"),
+                                classical: rating("classical"),
                             },
                             followed_by: Vec::new(),
                             already_added: added.contains(&key),
