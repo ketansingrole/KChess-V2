@@ -78,6 +78,7 @@ impl ComputerPage {
             };
             return widgets::StatusBanner::new(tone, glyph, result.title.into())
                 .announce()
+                .enter()
                 .detail(SharedString::from(result.detail))
                 .when_some(
                     self.can_review().then(|| {

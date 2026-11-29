@@ -744,7 +744,11 @@ impl PuzzleRush {
                                     .child(state.combo.to_string()),
                             ),
                     )
-                    .child(widgets::progress_bar(Some(progress as f32), palette))
+                    .child(widgets::progress_bar(
+                        "rush-progress",
+                        Some(progress as f32),
+                        palette,
+                    ))
             });
             let strikes = config
                 .and_then(|config| config.strikes)
@@ -848,6 +852,7 @@ impl PuzzleRush {
                         over.into(),
                     )
                     .announce()
+                    .enter()
                     .detail(detail.into()),
                 )
                 .child(

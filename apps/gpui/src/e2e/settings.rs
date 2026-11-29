@@ -343,6 +343,32 @@ fn a_row_found_in_quick_pick_is_scrolled_to_and_lit(cx: &mut gpui_kit::TestAppCo
     assert_eq!(revealed(&mut app), None);
 }
 
+/// With motion on, the light outlasts its two seconds by the fade that takes it away: it went in
+/// one frame, while the eye could still be on the row.
+#[gpui_kit::test]
+fn a_revealed_rows_light_fades_out(cx: &mut gpui_kit::TestAppContext) {
+    use crate::pages::settings::{REVEAL_FADE, REVEAL_LIT};
+    let mut app = Harness::start(cx);
+    app.cx.update(|cx| cx.set_reduce_motion(false));
+    app.press("secondary-k");
+    app.type_text("#board theme");
+    super::palette::wait_for_first(&mut app, "Board theme");
+    app.press("enter");
+    assert_eq!(revealed(&mut app), Some("Board theme"));
+    app.cx.executor().advance_clock(REVEAL_LIT);
+    app.cx.run_until_parked();
+    assert_eq!(revealed(&mut app), Some("Board theme"), "fading");
+    app.find("revealed-row");
+    app.cx.executor().advance_clock(REVEAL_FADE);
+    app.cx.run_until_parked();
+    assert_eq!(revealed(&mut app), None);
+    app.wait_for("the row unlit", |window, _| {
+        window
+            .try_find(gpui_kit::ElementId::from("revealed-row"))
+            .is_none()
+    });
+}
+
 /// A category's own name finds the category, not one of its rows.
 #[gpui_kit::test]
 fn a_category_name_finds_the_category(cx: &mut gpui_kit::TestAppContext) {

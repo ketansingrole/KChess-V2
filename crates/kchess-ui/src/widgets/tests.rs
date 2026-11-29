@@ -104,3 +104,147 @@ fn the_range_says_which_games_show() {
         "1,001–1,020 of 4,512,331 games"
     );
 }
+
+/// The motion the widgets draw themselves, stepped on GPUI's test clock.
+mod motion {
+    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{
+        AppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _,
+        TestAppContext, Window, WindowHandle, div, px,
+    };
+
+    use super::super::{BANNER_ENTER, FILL_GLIDE, StatusBanner, Tone, progress_bar};
+    use crate::icon;
+    use crate::theme::{Palette, colors};
+
+    fn start(cx: &mut TestAppContext, reduce: bool) {
+        cx.update(gpui_kit::init);
+        cx.update(|cx| {
+            cx.set_global(Palette::of(&colors("kchess", &[], false), false));
+            cx.set_reduce_motion(reduce);
+        });
+    }
+
+    /// A 200 px progress bar at a share.
+    struct Bar(f32);
+
+    impl Render for Bar {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let palette = *cx.global::<Palette>();
+            div()
+                .w(px(200.))
+                .child(progress_bar("bar", Some(self.0), &palette))
+        }
+    }
+
+    /// Draw the bar and read how wide its fill is.
+    fn fill(window: WindowHandle<Bar>, cx: &mut TestAppContext) -> f32 {
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            f32::from(window.find("progress-fill").bounds().size.width)
+        })
+        .unwrap()
+    }
+
+    fn set(window: WindowHandle<Bar>, share: f32, cx: &mut TestAppContext) {
+        window
+            .update(cx, |bar, _, cx| {
+                bar.0 = share;
+                cx.notify();
+            })
+            .unwrap();
+    }
+
+    fn assert_near(actual: f32, expected: f32, what: &str) {
+        assert!(
+            (actual - expected).abs() < 1.,
+            "{what}: {actual} px, not {expected}"
+        );
+    }
+
+    /// The core reports a download four times a second: the fill jumped a step at each report.
+    /// It now moves there evenly, and a report arriving mid-way carries on from where the fill
+    /// is rather than jumping back to the last one's share.
+    #[gpui_kit::test]
+    fn a_progress_fill_glides_to_each_new_share(cx: &mut TestAppContext) {
+        start(cx, false);
+        let window = cx.add_window(|_, _| Bar(0.2));
+        // A bar that appears part full is drawn there, not swept up from empty.
+        assert_near(fill(window, cx), 40., "first frame");
+        set(window, 0.6, cx);
+        assert_near(fill(window, cx), 40., "as the share changes");
+        cx.executor().advance_clock(FILL_GLIDE / 2);
+        assert_near(fill(window, cx), 80., "half way");
+        cx.executor().advance_clock(FILL_GLIDE / 2);
+        assert_near(fill(window, cx), 120., "arrived");
+        // Back towards 0.2, then 1.0 half way: from 0.4, not from 0.2 or 0.6.
+        set(window, 0.2, cx);
+        fill(window, cx);
+        cx.executor().advance_clock(FILL_GLIDE / 2);
+        assert_near(fill(window, cx), 80., "half way back");
+        set(window, 1.0, cx);
+        assert_near(fill(window, cx), 80., "turned round");
+        cx.executor().advance_clock(FILL_GLIDE / 2);
+        assert_near(fill(window, cx), 140., "half way on");
+        cx.executor().advance_clock(FILL_GLIDE);
+        assert_near(fill(window, cx), 200., "full");
+    }
+
+    /// With motion reduced, the fill is at each share as soon as it is reported.
+    #[gpui_kit::test]
+    fn with_motion_reduced_a_progress_fill_is_at_its_share(cx: &mut TestAppContext) {
+        start(cx, true);
+        let window = cx.add_window(|_, _| Bar(0.2));
+        assert_near(fill(window, cx), 40., "first frame");
+        set(window, 0.6, cx);
+        assert_near(fill(window, cx), 120., "the frame the share changes");
+    }
+
+    /// A banner under a 30 px line, easing in or not.
+    struct Banner(bool);
+
+    impl Render for Banner {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let banner = StatusBanner::new(Tone::Win, icon("trophy"), "You won".into());
+            div()
+                .flex()
+                .flex_col()
+                .w(px(400.))
+                .child(div().h(px(30.)))
+                .child(if self.0 { banner.enter() } else { banner })
+        }
+    }
+
+    fn banner_top(window: WindowHandle<Banner>, cx: &mut TestAppContext) -> f32 {
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            f32::from(window.find("status-banner").bounds().top())
+        })
+        .unwrap()
+    }
+
+    /// A game's result eases in from 4 px above where it rests, then stays there; a banner that
+    /// does not ask to (a puzzle's) is at rest from its first frame.
+    #[gpui_kit::test]
+    fn a_result_banner_eases_in_and_others_do_not(cx: &mut TestAppContext) {
+        start(cx, false);
+        let still = cx.add_window(|_, _| Banner(false));
+        let rest = banner_top(still, cx);
+        let entering = cx.add_window(|_, _| Banner(true));
+        assert_near(banner_top(entering, cx), rest - 4., "first frame");
+        cx.executor().advance_clock(BANNER_ENTER);
+        assert_near(banner_top(entering, cx), rest, "arrived");
+        cx.executor().advance_clock(BANNER_ENTER);
+        assert_near(banner_top(entering, cx), rest, "stays");
+    }
+
+    /// With motion reduced, a result banner is at rest from its first frame.
+    #[gpui_kit::test]
+    fn with_motion_reduced_a_result_banner_is_at_rest(cx: &mut TestAppContext) {
+        start(cx, true);
+        let still = cx.add_window(|_, _| Banner(false));
+        let rest = banner_top(still, cx);
+        let entering = cx.add_window(|_, _| Banner(true));
+        assert_near(banner_top(entering, cx), rest, "first frame");
+    }
+}
