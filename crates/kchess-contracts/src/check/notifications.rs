@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use kchess_domain::misc::value::J;
 
+#[allow(unused_imports)]
+use super::legacy::{Validate, check, decode, picked};
 use super::*;
 use crate::types::{NotificationInput, NotificationLink};
 

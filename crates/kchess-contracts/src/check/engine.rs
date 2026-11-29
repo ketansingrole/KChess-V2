@@ -4,6 +4,8 @@ use kchess_domain::misc::value::J;
 use kchess_domain::replay;
 use kchess_domain::variant::{VARIANTS, Variant};
 
+#[allow(unused_imports)]
+use super::legacy::{Validate, check, decode, picked};
 use super::*;
 use crate::types::{AnalysisRequest, BestMoveOptions, ENGINE_LEVELS, EngineLevel};
 

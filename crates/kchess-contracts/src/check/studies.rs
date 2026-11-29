@@ -8,6 +8,8 @@ use kchess_domain::misc::constants::MAX_MOVES;
 use kchess_domain::misc::patterns;
 use kchess_domain::misc::value::J;
 
+#[allow(unused_imports)]
+use super::legacy::{Validate, check, decode, picked};
 use super::*;
 use crate::types::StudySyncRequest;
 
@@ -21,7 +23,7 @@ impl Validate for StudyId {
         if matches!(&value, J::Str(text) if text.is_empty()) {
             return Ok(StudyId::default());
         }
-        LichessId::validate(value).map(|LichessId(id)| StudyId(id))
+        check::<LichessId>(value).map(|LichessId(id)| StudyId(id))
     }
 }
 

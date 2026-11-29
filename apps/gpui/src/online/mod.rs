@@ -1076,7 +1076,7 @@ fn resume_quietly(state: Entity<OnlineState>, quiet_first: bool, cx: &mut App) {
 
 /// A call the rules made, as its contract type: refused as the core would refuse it.
 fn typed<T: Validate>(value: &Value) -> Result<T, CoreError> {
-    T::validate(value.into()).map_err(CoreError::new)
+    T::validate(value.clone()).map_err(CoreError::new)
 }
 
 /// Whether a correspondence game just became the player's move: it was the opponent's when last

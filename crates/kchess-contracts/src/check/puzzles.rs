@@ -8,6 +8,8 @@ use kchess_domain::color;
 use kchess_domain::misc::patterns;
 use kchess_domain::misc::value::J;
 
+#[allow(unused_imports)]
+use super::legacy::{Validate, check, decode, picked};
 use super::*;
 use crate::types::{
     LocalLadderQuery, LocalPuzzleQuery, PUZZLE_DIFFICULTIES, PUZZLE_TRAIN_MODES, Puzzle,

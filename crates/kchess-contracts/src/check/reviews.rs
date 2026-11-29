@@ -6,6 +6,8 @@ use kchess_domain::misc::patterns;
 use kchess_domain::misc::value::J;
 use kchess_domain::{js, replay};
 
+#[allow(unused_imports)]
+use super::legacy::{Validate, check, decode, picked};
 use super::*;
 use crate::types::ReviewRequest;
 

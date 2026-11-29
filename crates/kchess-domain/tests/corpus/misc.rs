@@ -24,9 +24,10 @@ const DOCUMENTS: &[&str] = &[
 ];
 
 /// An argument's check that is its contract type (`kchess_contracts::check::Validate`): the value
-/// it normalized, as JSON.
+/// it normalized, as JSON. It reads the argument as JSON carries it: `undefined` properties left
+/// out, NaN, the infinities and binary data as `null`.
 fn typed<T: check::Validate + serde::Serialize>(value: J) -> Out {
-    let checked = T::validate(value)?;
+    let checked = T::validate(value.into_value())?;
     serde_json::to_value(checked)
         .map(misc::value::integral)
         .map_err(|error| error.to_string())
@@ -132,11 +133,12 @@ fn answer(method: &str, values: Vec<J>) -> Out {
     match method {
         // The core's argument check, as its method table declares it.
         "validateCoreArguments" => match values.as_slice() {
-            [J::Str(name), J::Arr(list)] => {
-                kchess_contracts::core_api::check_arguments(name, list.clone())
-                    .unwrap_or_else(|| Err(format!("Invalid argument count for {name}.")))
-                    .map(|_| Value::Null)
-            }
+            [J::Str(name), J::Arr(list)] => kchess_contracts::core_api::check_arguments(
+                name,
+                list.iter().cloned().map(J::into_value).collect(),
+            )
+            .unwrap_or_else(|| Err(format!("Invalid argument count for {name}.")))
+            .map(|_| Value::Null),
             _ => Err("The arguments of an argument check are a method name and a list.".into()),
         },
         "decodeAnalysisSession" => decoded("analysis", arg(0)),

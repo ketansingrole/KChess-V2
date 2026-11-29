@@ -12,7 +12,6 @@ use kchess_contracts::check::{Username, check};
 use kchess_contracts::types::{GamePageQuery, InsightsQuery, Settings};
 use kchess_core::Config;
 use kchess_core::store::{Database, StoreContext, games, import};
-use kchess_domain::misc::value::J;
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
 use serde::Serialize;
@@ -260,7 +259,7 @@ pub fn list(value: &Value) -> &[Value] {
 
 /// Settings as the facade reads them from a frontend.
 pub fn parse_settings(value: Value) -> Result<Settings, CoreError> {
-    check::<Settings>(J::from(&value)).map_err(CoreError::new)
+    check::<Settings>(value).map_err(CoreError::new)
 }
 
 fn config(dir: &Path, legacy: Option<PathBuf>) -> Config {
@@ -276,17 +275,17 @@ pub fn encrypt(plain: &str) -> String {
 
 /// The facade's username check.
 pub fn check_username(name: &str) -> Result<(), String> {
-    check::<Username>(J::Str(name.into())).map(|_| ())
+    check::<Username>(Value::String(name.into())).map(|_| ())
 }
 
 /// The facade's check of a page query.
 pub fn check_page_query(query: &Value) -> Result<GamePageQuery, String> {
-    check::<GamePageQuery>(J::from(query))
+    check::<GamePageQuery>(query.clone())
 }
 
 /// An insights query as the facade checks it.
 pub fn insights_query(query: &Value) -> InsightsQuery {
-    check::<InsightsQuery>(J::from(query)).expect("an insights query")
+    check::<InsightsQuery>(query.clone()).expect("an insights query")
 }
 
 /// A page of the game library as the facade answers `gamePage`, the query checked first.

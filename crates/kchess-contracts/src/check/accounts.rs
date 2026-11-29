@@ -7,6 +7,8 @@ use kchess_domain::misc::patterns;
 use kchess_domain::misc::value::J;
 use kchess_domain::variant::VARIANTS;
 
+#[allow(unused_imports)]
+use super::legacy::{Validate, check, decode, picked};
 use super::*;
 use crate::types::{
     APPEARANCES, CLOSE_ACTIONS, COORDINATE_MODES, CoreSettings, ENGINE_LEVELS, FrontendPreferences,
@@ -70,7 +72,7 @@ impl Validate for FriendList {
         })?;
         let names = names
             .into_iter()
-            .map(|name| Username::validate(J::Str(name)).map(|Username(name)| name))
+            .map(|name| check::<Username>(J::Str(name)).map(|Username(name)| name))
             .collect::<Result<Vec<_>, _>>()?;
         ensure(
             !names.is_empty(),

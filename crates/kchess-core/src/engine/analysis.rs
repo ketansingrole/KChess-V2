@@ -29,7 +29,6 @@ use kchess_contracts::check::check;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::AnalysisRequest;
 pub use kchess_contracts::types::{AnalysisReason as Reason, AnalysisUpdate, EngineLine};
-use kchess_domain::misc::value::J;
 use kchess_domain::training::uci_info::parse_info;
 
 /// Depth a bounded analysis searches to.
@@ -128,7 +127,7 @@ impl Analysis {
 
     /// `startAnalysis` for the calling connection: supersedes only its own analysis.
     pub fn start_analysis(&self, raw: Value, configured: &str, send: AnalysisSink) -> Result<u64> {
-        let request = check::<AnalysisRequest>(J::from(&raw)).map_err(CoreError::new)?;
+        let request = check::<AnalysisRequest>(raw).map_err(CoreError::new)?;
         let (engine, pending) = self.admit(request)?;
         Ok(engine.start_pending(pending, configured.to_string(), send))
     }

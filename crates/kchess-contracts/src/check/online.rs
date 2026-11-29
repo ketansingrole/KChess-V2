@@ -10,6 +10,8 @@ use kchess_domain::misc::patterns;
 use kchess_domain::misc::value::J;
 use kchess_domain::variant::{VARIANTS, Variant};
 
+#[allow(unused_imports)]
+use super::legacy::{Validate, check, decode, picked};
 use super::*;
 use crate::types::{
     CHALLENGE_COLORS, CHAT_ROOMS, ChallengeColor, ChatRoom, DECLINE_REASONS, DeclineReason,

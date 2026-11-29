@@ -11,7 +11,10 @@
 //! arguments and calls the typed rules. Methods whose rules were deleted, since nothing but the
 //! corpus called them, are `RETIRED`: their recorded cases are kept and skipped. A game session
 //! now refuses a setup that is not a legal position, where it used to play on from the standard
-//! start: the cases recorded with one are `superseded`, counted and skipped.
+//! start: the cases recorded with one are `superseded`, counted and skipped. The core's checks
+//! read arguments as JSON carries them, as every frontend now sends them: the 75 cases recorded
+//! with an `undefined` property, NaN, an infinity or binary data, or a `null` handed straight to
+//! a validator (which a call reads as an argument not given), answer as that JSON does.
 
 mod corpus;
 

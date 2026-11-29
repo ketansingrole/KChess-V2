@@ -3,7 +3,6 @@
 use kchess_contracts::check::check;
 use kchess_contracts::core_api::SettingsApi;
 use kchess_contracts::types::{AppData, CoreSettings, Settings};
-use kchess_domain::misc::value::J;
 use serde_json::Value;
 
 use crate::core::Core;
@@ -52,7 +51,7 @@ impl SettingsApi for Core {
                         }
                     }
                 }
-                check::<Settings>(J::from(&merged)).map_err(CoreError::new)?
+                check::<Settings>(merged).map_err(CoreError::new)?
             }
             None => settings,
         };

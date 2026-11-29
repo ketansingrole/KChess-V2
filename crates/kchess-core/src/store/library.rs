@@ -778,7 +778,7 @@ mod tests {
         key: &str,
         misses: &Value,
     ) -> Result<Value> {
-        let misses = MissCounts::validate(J::from(misses)).map_err(CoreError::new)?;
+        let misses = MissCounts::validate(misses.clone()).map_err(CoreError::new)?;
         super::restore_repertoire_misses(host, db, key, &misses.0).map(json_of)
     }
 

@@ -10,10 +10,7 @@ use kchess_contracts::types::ProfileArea;
 use serde_json::{Value, json};
 
 fn check(method: &str, args: &[Value]) -> Option<Result<Vec<Value>, String>> {
-    check_arguments(
-        method,
-        kchess_contracts::core_api::as_checked(args.to_vec()),
-    )
+    check_arguments(method, args.to_vec())
 }
 
 fn passes(method: &str, args: &[Value]) -> bool {
@@ -247,14 +244,13 @@ fn a_call_sends_its_arguments_in_order_without_trailing_ones_left_out() {
 #[test]
 fn a_save_may_be_based_on_a_large_chapter() {
     use kchess_contracts::check::{ChapterPgn, check};
-    use kchess_domain::misc::value::J;
     let large = format!("1. e4 {{{}}} *", "a".repeat(600_000));
     assert_eq!(
-        check::<ChapterPgn>(J::Str(large.clone())).expect("a large chapter"),
+        check::<ChapterPgn>(Value::String(large.clone())).expect("a large chapter"),
         ChapterPgn(large)
     );
     let too_large = "a".repeat(kchess_domain::misc::MAX_DOCUMENT + 1);
-    assert!(check::<ChapterPgn>(J::Str(too_large)).is_err());
+    assert!(check::<ChapterPgn>(Value::String(too_large)).is_err());
 }
 
 /// An argument that cannot be written as JSON fails the call with its cause; it was sent as
@@ -552,7 +548,7 @@ fn a_typed_call_runs_as_the_same_call_by_name() {
     }
 }
 
-/// A typed call's arguments read, written straight to what the checks read, as its JSON does.
+/// A typed call's arguments read, written from a borrowed call, as the JSON it sends does.
 #[test]
 fn a_typed_call_s_arguments_read_as_their_json() {
     use kchess_contracts::check::{Bounded, ChapterPgn};
@@ -569,21 +565,11 @@ fn a_typed_call_s_arguments_read_as_their_json() {
         kill: Some(true),
         client: None,
     };
-    let read = |args: Vec<Value>| core_api::as_checked(args);
-    assert_eq!(study.checked().unwrap(), read(study.args().unwrap()));
-    assert_eq!(stop.checked().unwrap(), read(stop.args().unwrap()));
+    assert_eq!(study.checked().unwrap(), study.args().unwrap());
+    assert_eq!(stop.checked().unwrap(), stop.args().unwrap());
     // An optional argument left out at the end is not sent by name, and is absent either way.
-    assert_eq!(
-        unset.checked().unwrap(),
-        [
-            kchess_domain::misc::value::J::Bool(true),
-            kchess_domain::misc::value::J::Undef
-        ]
-    );
-    assert_eq!(
-        read(unset.args().unwrap()),
-        [kchess_domain::misc::value::J::Bool(true)]
-    );
+    assert_eq!(unset.checked().unwrap(), [json!(true), Value::Null]);
+    assert_eq!(unset.args().unwrap(), [json!(true)]);
 }
 
 /// A call made as a Lichess account answers its result, or that the account must connect again.

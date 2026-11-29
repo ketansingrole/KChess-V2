@@ -8,9 +8,7 @@
 
 use serde_json::Value;
 
-use kchess_domain::misc::value::J;
-
-pub use crate::api::{Assist, BoxFuture, Method, Param, RunsCall, TypedCore, as_checked};
+pub use crate::api::{Assist, BoxFuture, Method, Param, RunsCall, TypedCore};
 use crate::api::{answer, core_api, count_error};
 use crate::check::*;
 use crate::error::CoreError;

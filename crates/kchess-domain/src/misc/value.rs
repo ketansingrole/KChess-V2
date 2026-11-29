@@ -9,10 +9,6 @@ use serde::de::{
     Unexpected, Visitor,
 };
 
-mod ser;
-
-pub use ser::to_j;
-
 /// A JSON-like value that also keeps what JSON cannot carry: `undefined` (a missing or
 /// `undefined` property), NaN and the infinities (as `Num`), and binary data (a `Uint8Array`,
 /// kept as its length and first bytes). Object properties keep their order.
