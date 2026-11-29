@@ -4,10 +4,7 @@ use serde::Deserialize;
 
 use kchess_domain::js;
 use kchess_domain::misc::patterns;
-use kchess_domain::misc::value::J;
 
-#[allow(unused_imports)]
-use super::legacy::{Validate, check, decode, picked};
 use super::*;
 use crate::types::{AppTheme, ThemePalette};
 
@@ -78,7 +75,7 @@ impl SentPalette {
 
 /// A theme file: an id, a name (trimmed) and at least one palette of hex colors.
 impl Validate for AppTheme {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let sent: SentTheme = decode(value, |keys| match keys {
             [] => Some("A theme file must be a JSON object."),
             ["id"] => Some("A theme needs an \"id\"."),
@@ -116,7 +113,7 @@ mod tests {
         for side in ["light", "dark"] {
             let mut theme = json!({ "id": "night", "name": " Night " });
             theme[side] = palette.clone();
-            let theme = check::<AppTheme>(J::from(&theme)).expect("one palette is enough");
+            let theme = check::<AppTheme>(theme).expect("one palette is enough");
             assert_eq!(theme.name, "Night");
         }
         assert_eq!(
@@ -126,6 +123,34 @@ mod tests {
         assert_eq!(
             checked::<AppTheme>(json!({ "id": "night", "name": 1, "dark": palette })),
             Err(NAME.into())
+        );
+    }
+
+    /// A palette given as `null` is refused, as it was when themes were read as JavaScript
+    /// values; one left out is none. The name's limit counts UTF-16 units, as it always has.
+    #[test]
+    fn a_null_palette_and_a_long_name_are_refused() {
+        let palette = json!({ "bg": "#000000", "text": "#ffffff", "primary": "#1a2b3c" });
+        let theme = |name: &str, light: Value| {
+            let mut theme = json!({ "id": "night", "name": name, "dark": palette });
+            if !light.is_null() {
+                theme["light"] = light;
+            }
+            theme
+        };
+        assert!(checked::<AppTheme>(theme("Night", Value::Null)).is_ok());
+        let mut null = theme("Night", Value::Null);
+        null["light"] = Value::Null;
+        assert_eq!(
+            checked::<AppTheme>(null),
+            Err("light: invalid type: null, expected an object".into())
+        );
+        // 20 characters, each two UTF-16 units: 40 fits and 42 does not.
+        assert!(checked::<AppTheme>(theme(&"♞".repeat(40), Value::Null)).is_ok());
+        assert!(checked::<AppTheme>(theme(&"😀".repeat(20), Value::Null)).is_ok());
+        assert_eq!(
+            checked::<AppTheme>(theme(&"😀".repeat(21), Value::Null)),
+            Err("The \"name\" is too long.".into())
         );
     }
 }
