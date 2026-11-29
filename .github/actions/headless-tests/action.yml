@@ -15,3 +15,7 @@ runs:
       run: cargo clippy --workspace --all-targets --locked -- -D warnings
     - shell: bash
       run: cargo nextest run --workspace --exclude kchess-gpui --locked
+      env:
+        # Cargo has already built the CLI's fixture engine and service for their own integration
+        # tests. Reuse them so a cold macOS runner doesn't build them again inside nextest's timeout.
+        KCHESS_TEST_USE_PREBUILT_BINARIES: '1'
