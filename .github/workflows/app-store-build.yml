@@ -6,6 +6,11 @@ name: App Store build
 # builds the sandboxed app signed ad hoc, which shows the package still builds.
 on:
   workflow_call:
+    inputs:
+      ci-run:
+        description: The verified main-push CI run supplying the release executables.
+        type: string
+        default: ''
     secrets:
       MAS_APP_P12:
       MAS_INSTALLER_P12:
@@ -19,6 +24,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   package:
@@ -34,7 +40,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: ./.github/actions/rust-cache
+      - if: inputs.ci-run != ''
+        uses: ./.github/actions/restore-release-binaries
+        with:
+          ci-run: ${{ inputs.ci-run }}
+      - if: inputs.ci-run == ''
+        uses: ./.github/actions/rust-cache
         with:
           shared-key: package
           save-if: false
@@ -74,8 +85,14 @@ jobs:
             echo "installer=$installer"
             echo "profile=$profile"
           } >> "$GITHUB_OUTPUT"
-      - run: cargo xtask package --mas
+      - name: Package for the App Store
+        shell: bash
+        run: |
+          args=(--mas)
+          if [ -n "$CI_RUN" ]; then args+=(--skip-build); fi
+          cargo xtask package "${args[@]}"
         env:
+          CI_RUN: ${{ inputs.ci-run }}
           GH_TOKEN: ${{ github.token }}
           KCHESS_MAS_APP_IDENTITY: ${{ steps.signing.outputs.app }}
           KCHESS_MAS_INSTALLER_IDENTITY: ${{ steps.signing.outputs.installer }}

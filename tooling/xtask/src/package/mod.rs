@@ -17,6 +17,7 @@
 //! `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`).
 
 // The scripts and archives are written the same everywhere; only the platform tools differ.
+pub mod binaries;
 #[cfg(unix)]
 pub(crate) mod linux;
 #[cfg(any(target_os = "macos", all(test, unix)))]

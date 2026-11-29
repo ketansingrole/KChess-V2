@@ -378,6 +378,25 @@ fn patches(
     Ok(written)
 }
 
+fn release_list() -> Result<serde_json::Value> {
+    serde_json::from_str(&output(
+        "gh",
+        &[
+            "api",
+            &format!("repos/{}/releases?per_page=30", crate::util::repository()),
+        ],
+    )?)
+    .map_err(|cause| format!("The release list could not be read: {cause}"))
+}
+
+fn previous_windows_release(current: &str, releases: &serde_json::Value) -> Result<String> {
+    previous(current, releases, usize::MAX)
+        .into_iter()
+        .find(|(version, assets)| assets.contains(&Asset::WindowsInstaller.released(version)))
+        .map(|(version, _)| format!("v{version}"))
+        .ok_or_else(|| format!("No published Windows installer predates {current}."))
+}
+
 pub fn run(args: &[String]) -> Result {
     match args {
         [flag, old, new] if flag == "--from" => {
@@ -389,6 +408,10 @@ pub fn run(args: &[String]) -> Result {
         [flag, delta, installed, out] if flag == "--apply" => {
             return apply(Path::new(delta), Path::new(installed), Path::new(out));
         }
+        [flag, version] if flag == "--previous-windows-release" => {
+            println!("{}", previous_windows_release(version, &release_list()?)?);
+            return Ok(());
+        }
         _ => {}
     }
     let dir = args
@@ -397,14 +420,7 @@ pub fn run(args: &[String]) -> Result {
     if !dir.is_dir() {
         return Err(format!("{} is no folder of packages.", dir.display()));
     }
-    let releases: serde_json::Value = serde_json::from_str(&output(
-        "gh",
-        &[
-            "api",
-            &format!("repos/{}/releases?per_page=30", crate::util::repository()),
-        ],
-    )?)
-    .map_err(|cause| format!("The release list could not be read: {cause}"))?;
+    let releases = release_list()?;
     let download = |from: &str, name: &str, folder: &Path| {
         run_with(
             Command::new("gh")
@@ -438,6 +454,22 @@ pub fn run(args: &[String]) -> Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_windows_upgrade_picks_a_published_installer_older_than_this_version() {
+        let releases = serde_json::json!([
+            { "tag_name": "v2026.11.11", "assets": [{ "name": "KChess-2026.11.11-win-x64.exe" }] },
+            { "tag_name": "v2026.11.10", "assets": [{ "name": "KChess-2026.11.10-win-x64.exe" }] },
+            { "tag_name": "v2026.11.9", "draft": true, "assets": [{ "name": "KChess-2026.11.9-win-x64.exe" }] },
+            { "tag_name": "v2026.11.8", "assets": [{ "name": "KChess-2026.11.8-mac-arm64.zip" }] },
+            { "tag_name": "v2026.11.7", "assets": [{ "name": "KChess-2026.11.7-win-x64.exe" }] }
+        ]);
+        assert_eq!(
+            previous_windows_release("2026.11.10", &releases).unwrap(),
+            "v2026.11.7"
+        );
+        assert!(previous_windows_release("2026.11.7", &releases).is_err());
+    }
 
     /// An installation is forgotten once deleted or when there was none; one still recorded is
     /// refused. The record is looked up only when the delete failed.

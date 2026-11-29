@@ -45,8 +45,8 @@ jobs:
   # commit changes Cargo.toml, so `cargo xtask release-verify` never meets a skipped `check`.
   #
   # Whether this is a release commit. Only those package with the release profile's fat LTO, whose
-  # link takes over half of a package job: their run tests what the tag will build, and saves the
-  # dependencies the Release workflow restores.
+  # link takes over half of a package job. The tag's workflow reuses the executables from that
+  # exact main-push run.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -445,6 +445,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # Release packages are made by the Release workflow; CI's are ad hoc signed.
           KCHESS_SIGN_IDENTITY: ''
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.release == 'true'
+        uses: ./.github/actions/publish-release-binaries
       - if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/drop-caches
         with:
@@ -514,6 +516,7 @@ jobs:
     uses: ./.github/workflows/windows-upgrade.yml
     with:
       fast: ${{ needs.changes.outputs.release != 'true' }}
+      release-version: ${{ needs.changes.outputs.release == 'true' }}
 
   # The one status check `main`'s ruleset requires: every job above passed, or was skipped because
   # its change did not need it. A skipped matrix job reports under its bare name, so the ruleset

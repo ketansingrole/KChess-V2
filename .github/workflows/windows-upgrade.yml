@@ -14,6 +14,10 @@ on:
       fast:
         type: boolean
         default: false
+      release-version:
+        description: Test the release version so the tag can reuse its executables.
+        type: boolean
+        default: false
   workflow_dispatch:
 
 permissions:
@@ -27,6 +31,9 @@ jobs:
   # CI's Windows package, made here rather than twice.
   build:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      previous: ${{ steps.version.outputs.previous }}
     # Twice the slowest green run: a release commit's, 47 minutes (2026-11-27).
     timeout-minutes: 95
     permissions:
@@ -51,12 +58,29 @@ jobs:
         with:
           shared-key: ${{ inputs.fast && 'package-fast' || 'package' }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The app and its installer take the test version from KCHESS_PACKAGE_VERSION.
+      - id: version
+        name: Select versions for the upgrade
+        shell: bash
+        env:
+          USE_RELEASE_VERSION: ${{ inputs.release-version == true }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="$KCHESS_TEST_VERSION"
+          if [ "$USE_RELEASE_VERSION" = true ]; then
+            version="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+            previous="$(cargo xtask deltas --previous-windows-release "$version")"
+            echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # The app and its installer agree on the version, including the executable's PE resource.
       - run: cargo xtask package
         env:
-          KCHESS_PACKAGE_VERSION: ${{ env.KCHESS_TEST_VERSION }}
+          KCHESS_PACKAGE_VERSION: ${{ steps.version.outputs.version }}
           # Stockfish's release check; shared runners hit GitHub's anonymous rate limit.
           GH_TOKEN: ${{ github.token }}
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.release-version
+        uses: ./.github/actions/publish-release-binaries
       - if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/drop-caches
         with:
@@ -74,8 +98,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          BASE_RELEASE: ${{ steps.version.outputs.previous }}
         run: |
-          gh release download --pattern 'KChess-2*-win-x64.exe' --dir old
+          tag=()
+          [ -z "$BASE_RELEASE" ] || tag=("$BASE_RELEASE")
+          gh release download "${tag[@]}" --pattern 'KChess-2*-win-x64.exe' --dir old
           old=$(ls old/KChess-*-win-x64.exe)
           new=$(ls apps/gpui/dist/KChess-*-win-x64.exe)
           cargo xtask deltas --from "$old" "$new" --stage patch
@@ -114,7 +141,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE: ${{ matrix.release }}
+          RELEASE: ${{ matrix.release || needs.build.outputs.previous }}
         run: |
           # Without a tag, gh downloads the latest published release.
           $tag = @($env:RELEASE | Where-Object { $_ })
@@ -133,8 +160,9 @@ jobs:
         # Through the environment, not expanded into the script (zizmor's `template-injection`).
         env:
           MODE: ${{ matrix.mode }}
+          NEW_VERSION: ${{ needs.build.outputs.version }}
         run: >
           ./tooling/windows-upgrade-test.ps1 -Mode $env:MODE
           -OldInstaller (Get-Item old/*-win-x64.exe).FullName
           -NewInstaller (Get-Item new/*.exe).FullName
-          -NewVersion $env:KCHESS_TEST_VERSION
+          -NewVersion $env:NEW_VERSION

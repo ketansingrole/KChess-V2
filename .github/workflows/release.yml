@@ -19,6 +19,8 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    outputs:
+      ci-run: ${{ steps.verify.outputs.ci-run }}
     permissions:
       contents: read
       # `release-verify` reads the tagged commit's CI run.
@@ -31,9 +33,11 @@ jobs:
       - uses: ./.github/actions/install-gpui-libs
       # Its CI ran `cargo xtask check` on this very commit.
       - name: Verify release metadata and the commit's CI
-        run: cargo xtask release-verify
+        id: verify
+        run: cargo xtask release-verify --github-output
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
       - name: Verify the release commit belongs to main
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         run: git merge-base --is-ancestor HEAD origin/main
@@ -44,6 +48,9 @@ jobs:
     # Only a validated commit is packaged, and only a `v*` tag reaches the `release` environment
     # that holds the Developer ID and notarization secrets: a manual run builds ad hoc.
     needs: validate
+    permissions:
+      contents: read
+      actions: read
     environment: ${{ startsWith(github.ref, 'refs/tags/v') && 'release' || 'build' }}
     strategy:
       fail-fast: false
@@ -52,7 +59,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       KCHESS_MAC_SIGNING: ${{ secrets.MAC_CSC_LINK != '' && 'true' || 'false' }}
-      # As CI's release commit, so its dependencies' cache applies here.
+      # Used for source builds when the main-push artifacts are unavailable.
       CARGO_PROFILE_RELEASE_LTO: fat
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
     steps:
@@ -63,8 +70,13 @@ jobs:
       - name: Install NSIS
         if: runner.os == 'Windows'
         uses: ./.github/actions/install-nsis
-      # Restored, never saved (`save-if`): zizmor's `cache-poisoning`, in .github/zizmor.yml.
-      - uses: ./.github/actions/rust-cache
+      - if: needs.validate.outputs.ci-run != ''
+        uses: ./.github/actions/restore-release-binaries
+        with:
+          ci-run: ${{ needs.validate.outputs.ci-run }}
+      # Restored only for source builds (see .github/zizmor.yml).
+      - if: needs.validate.outputs.ci-run == ''
+        uses: ./.github/actions/rust-cache
         with:
           shared-key: package
           save-if: false
@@ -92,8 +104,14 @@ jobs:
           identity="$(security find-identity -v -p codesigning "$keychain" | awk '/"Developer ID Application:/ { print $2; exit }')"
           test -n "$identity" || { echo "::error::No Developer ID Application identity in MAC_CSC_LINK."; exit 1; }
           echo "identity=$identity" >> "$GITHUB_OUTPUT"
-      - run: cargo xtask package
+      - name: Package the release
+        shell: bash
+        run: |
+          args=()
+          if [ -n "$CI_RUN" ]; then args+=(--skip-build); fi
+          cargo xtask package "${args[@]}"
         env:
+          CI_RUN: ${{ needs.validate.outputs.ci-run }}
           # Stockfish's release check; shared runners hit GitHub's anonymous rate limit.
           GH_TOKEN: ${{ github.token }}
           KCHESS_SIGN_IDENTITY: ${{ steps.mac-signing.outputs.identity }}
@@ -146,10 +164,8 @@ jobs:
       - if: runner.os == 'Linux'
         uses: ./.github/actions/snap
 
-  # The release profile's dependencies, which the release commit's CI saved for this build, are
-  # nobody's until the next release commit, whose new version gives them a new key: dropped, they
-  # leave their 2.75 GB (2026-11-09) under the repository's 10 GB to the caches pull requests read.
-  # The App Store build restores them too.
+  # Keep room for pull-request caches after the release. The tag uses the compiled executables
+  # and only reads these dependency caches if it needs to build from source.
   drop-caches:
     needs: [package, app-store]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
@@ -174,7 +190,12 @@ jobs:
   # follows the published release (app-store-publish.yml). It is no release asset.
   app-store:
     needs: validate
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/app-store-build.yml
+    with:
+      ci-run: ${{ needs.validate.outputs.ci-run }}
     # Only what the App Store build uses, never the Developer ID, Snapcraft or release key.
     secrets:
       MAS_APP_P12: ${{ secrets.MAS_APP_P12 }}
