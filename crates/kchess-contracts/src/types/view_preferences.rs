@@ -23,6 +23,10 @@ macro_rules! view_preferences {
                 #[serde(rename = $key, skip_serializing_if = "Option::is_none")]
                 pub $field: Option<$ty>,
             )*
+            /// Whether the profile keeps any preference at all, including ones this release does
+            /// not know or cannot read: a profile in use before.
+            #[serde(rename = "anyKept", skip_serializing_if = "std::ops::Not::not")]
+            pub any_kept: bool,
         }
 
         /// One view preference set (`Some`) or forgotten (`None`), as `{ key, value }`.
@@ -48,6 +52,7 @@ macro_rules! view_preferences {
                         .get($key)
                         .filter(|value| !value.is_null())
                         .and_then(|value| <$ty>::deserialize(value).ok()),)*
+                    any_kept: !stored.is_empty(),
                 }
             }
 
@@ -209,8 +214,11 @@ view_preferences! {
 
 impl<'de> Deserialize<'de> for ViewPreferences {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let stored = serde_json::Map::<String, Value>::deserialize(deserializer)?;
-        Ok(ViewPreferences::from_stored(&stored))
+        let sent = serde_json::Map::<String, Value>::deserialize(deserializer)?;
+        Ok(ViewPreferences {
+            any_kept: sent.get("anyKept").and_then(Value::as_bool) == Some(true),
+            ..ViewPreferences::from_stored(&sent)
+        })
     }
 }
 
@@ -496,6 +504,32 @@ mod tests {
         let again: ViewPreferences =
             serde_json::from_value(serde_json::to_value(&read).unwrap()).unwrap();
         assert_eq!(again, read);
+    }
+
+    /// A profile keeping only preferences this release cannot read still counts as kept, as it
+    /// is sent and read back; an empty one does not.
+    #[test]
+    fn any_kept_preference_counts_even_unread() {
+        let stored = json!({ "kchess:from-a-later-release": 1, "kchess:knight-length": "long" });
+        let read = ViewPreferences::from_stored(stored.as_object().unwrap());
+        assert!(read.any_kept);
+        assert_eq!(
+            read,
+            ViewPreferences {
+                any_kept: true,
+                ..ViewPreferences::default()
+            }
+        );
+        let sent = serde_json::to_value(&read).unwrap();
+        assert_eq!(sent, json!({ "anyKept": true }));
+        assert!(
+            serde_json::from_value::<ViewPreferences>(sent)
+                .unwrap()
+                .any_kept
+        );
+        let none: ViewPreferences = serde_json::from_value(json!({})).unwrap();
+        assert!(!none.any_kept);
+        assert_eq!(serde_json::to_value(&none).unwrap(), json!({}));
     }
 
     /// The interface size an earlier release kept as `"auto"` reads as unset, which is Auto.

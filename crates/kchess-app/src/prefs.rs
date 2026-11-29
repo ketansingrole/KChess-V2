@@ -46,7 +46,7 @@ impl Preferences {
     /// The preferences this start read from the core.
     fn read(values: ViewPreferences) -> Preferences {
         Preferences {
-            used: values != ViewPreferences::default(),
+            used: values.any_kept,
             values,
             ..Preferences::default()
         }
@@ -535,11 +535,20 @@ mod tests {
             assert!(!used(cx));
             let saved = ViewPreferences {
                 watch_tab: Some("games".into()),
+                any_kept: true,
                 ..ViewPreferences::default()
             };
             cx.set_global(Preferences::read(saved));
             assert!(used(cx));
             assert_eq!(get(cx).watch_tab.as_deref(), Some("games"));
+            // Kept preferences this release cannot read count too: the profile was in use.
+            let unread = ViewPreferences::from_stored(
+                serde_json::json!({ "kchess:from-a-later-release": 1 })
+                    .as_object()
+                    .expect("an object"),
+            );
+            cx.set_global(Preferences::read(unread));
+            assert!(used(cx));
         });
     }
 

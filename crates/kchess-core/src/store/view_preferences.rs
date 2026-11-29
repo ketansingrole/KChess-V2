@@ -14,6 +14,7 @@ use super::json_codec::js_json;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{ViewPreference, ViewPreferences};
 use kchess_domain::js::utf16_len;
+use kchess_domain::misc::value::integral;
 
 /// The document holding every preference, as `{ key: value }`.
 pub(crate) const VIEW_PREFERENCES: &str = "view:preferences";
@@ -38,6 +39,8 @@ pub fn all(ctx: &StoreContext) -> Result<ViewPreferences> {
 /// Save one preference; a forget removes it, so the page's default applies again.
 pub fn set(ctx: &StoreContext, preference: &ViewPreference) -> Result<()> {
     let (key, value) = preference.stored();
+    // As the document keeps it, whole numbers as integers, so an unchanged value is seen as one.
+    let value = value.map(integral);
     if let Some(value) = &value
         && utf16_len(&js_json(value)) > MAX_VALUE
     {
@@ -123,6 +126,47 @@ mod tests {
             assert_eq!(after["kchess:from-a-later-release"], json!([1, 2]));
             assert_eq!(after["kchess:knight-length"], json!(60));
             assert_eq!(all(ctx).unwrap().knight_length, Some(60));
+        });
+    }
+
+    /// The same value sent again leaves the document alone. A whole number in a float
+    /// preference (a clock turned 180°) arrived as `180.0` while the document kept `180`, so it
+    /// was written again and every other app re-read the preferences.
+    #[test]
+    fn an_unchanged_value_is_not_written_again() {
+        in_memory(|ctx| {
+            let turned = ViewPreference::ClockRotation(Some(ClockRotation {
+                top: 180.,
+                bottom: 0.,
+            }));
+            set(ctx, &turned).unwrap();
+            let written = || -> i64 {
+                ctx.db
+                    .query_row(
+                        "SELECT updatedAt FROM documents WHERE key = ?1",
+                        [VIEW_PREFERENCES],
+                        |row| row.get(0),
+                    )
+                    .unwrap()
+            };
+            ctx.db
+                .execute(
+                    "UPDATE documents SET updatedAt = 0 WHERE key = ?1",
+                    [VIEW_PREFERENCES],
+                )
+                .unwrap();
+            set(ctx, &turned).unwrap();
+            set(ctx, &ViewPreference::BoardSize(Some(600.))).unwrap();
+            assert_ne!(written(), 0, "a changed value is written");
+            ctx.db
+                .execute(
+                    "UPDATE documents SET updatedAt = 0 WHERE key = ?1",
+                    [VIEW_PREFERENCES],
+                )
+                .unwrap();
+            set(ctx, &turned).unwrap();
+            set(ctx, &ViewPreference::BoardSize(Some(600.))).unwrap();
+            assert_eq!(written(), 0, "an unchanged value was written again");
         });
     }
 
