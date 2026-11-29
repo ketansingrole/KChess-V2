@@ -326,20 +326,24 @@ jobs:
       # 320 s), so more threads than the runners' 3 or 4 cores finish them sooner. Not on Windows:
       # eight at once starved its runner until the tests' own local servers timed out (2026-11-10,
       # two runs of five, each a different test).
-      - run: cargo test -p kchess-gpui --locked
-        env:
-          RUST_TEST_THREADS: ${{ runner.os == 'Windows' && 4 || 8 }}
+      #
+      # On macOS the workspace's lints and tests (what `headless` runs on Windows, here: one runner
+      # fewer per run) run beside them, as the app's tests mostly wait: one after the other they
+      # were the run's longest job (2026-11-28: 180 s, then 350 s).
+      - parallel:
+          - run: cargo test -p kchess-gpui --locked
+            env:
+              RUST_TEST_THREADS: ${{ runner.os == 'Windows' && 4 || 8 }}
+          - if: runner.os == 'macOS'
+            uses: ./.github/actions/headless-tests
       # The UI crates' tests on Linux, on the GPUI build above: `check` leaves them here
-      # (`--without-app-tests`). `headless` runs them on Windows and the step below on macOS.
+      # (`--without-app-tests`). `headless` runs them on Windows and the group above on macOS.
       - if: runner.os == 'Linux'
         uses: ./.github/actions/install-tools
         with:
           tools: cargo-nextest
       - if: runner.os == 'Linux'
         run: cargo xtask ui-tests
-      # What `headless` runs on Windows, here for macOS: one runner fewer per run.
-      - if: runner.os == 'macOS'
-        uses: ./.github/actions/headless-tests
       - if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/drop-caches
         with:

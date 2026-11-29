@@ -1,0 +1,9 @@
+# actionlint 1.7.12, its latest release, does not know GitHub's parallel steps
+# (rhysd/actionlint#693): it refuses a `parallel:` step as an unknown key and as a step with no
+# `run` or `uses`, and checks none of the steps inside one. Both are ignored in ci.yml alone,
+# which has the one group (the macOS app tests beside the workspace's), until it learns them.
+paths:
+  .github/workflows/ci.yml:
+    ignore:
+      - 'unexpected key "parallel" for '
+      - 'step must run script with "run" section or run action with "uses" section'
