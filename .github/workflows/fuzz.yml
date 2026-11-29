@@ -22,6 +22,11 @@ on:
 permissions:
   contents: read
 
+# A pull request's newer push replaces its run; every other run has its own group and runs to the end.
+concurrency:
+  group: fuzz-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   fuzz:
     runs-on: ubuntu-latest
