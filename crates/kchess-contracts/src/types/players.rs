@@ -200,7 +200,7 @@ pub struct StormDay {
 }
 
 /// A JSON object as its entries in order (`serde_json`'s `preserve_order` keeps Lichess's).
-mod ordered_map {
+pub mod ordered_map {
     use serde::de::{DeserializeOwned, MapAccess, Visitor};
     use serde::ser::SerializeMap;
     use serde::{Deserializer, Serialize, Serializer};

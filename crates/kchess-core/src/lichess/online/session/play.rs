@@ -9,11 +9,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use kchess_contracts::types::{Assistance, OnlinePhase, UsageKind};
-use serde_json::{Value, json};
+use serde::Deserialize;
+use serde::de::IgnoredAny;
+use serde_json::{Number, Value, json};
 
 use crate::lichess::accounts::path_segment;
 use crate::lichess::challenges::is_game_id;
 use crate::lichess::client::{Auth, Lane as RequestLane};
+use crate::lichess::decode::{List, Loose, each};
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 
 use crate::lichess::online::requests::{Emitter, Listen, StreamRequest};
@@ -21,6 +24,66 @@ use crate::lichess::online::state::{
     ChatLine, Lane, LiveGame, OnlineAction, OnlineSession, PRESENCE_MAX, PRESENCE_TTL,
     PresenceReport, UserPresence,
 };
+
+/* ── What Lichess sends (a key of another shape reads as absent) ── */
+
+/// `/api/account/playing`: the account's games in progress.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PlayingRaw {
+    #[serde(default)]
+    now_playing: List<NowPlayingRaw>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NowPlayingRaw {
+    #[serde(default)]
+    game_id: Loose<String>,
+    #[serde(default)]
+    fen: Loose<String>,
+    #[serde(default)]
+    is_my_turn: Loose<bool>,
+}
+
+/// The first record of a game's stream.
+#[derive(Default, Deserialize)]
+struct GameFullRaw {
+    #[serde(default, rename = "type")]
+    kind: Loose<String>,
+    #[serde(default)]
+    state: Loose<GameStateRaw>,
+}
+
+#[derive(Deserialize)]
+struct GameStateRaw {
+    #[serde(default)]
+    status: Loose<String>,
+    #[serde(default)]
+    moves: Loose<String>,
+}
+
+/// A chat line: kept only with its user and text.
+#[derive(Deserialize)]
+struct ChatRaw {
+    user: String,
+    text: String,
+}
+
+/// A row of `/api/users/status`: kept only with its id.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StatusRaw {
+    id: String,
+    #[serde(default)]
+    playing_id: Loose<String>,
+    #[serde(default)]
+    online: Loose<bool>,
+    #[serde(default)]
+    playing: Loose<bool>,
+    #[serde(default)]
+    signal: Loose<Number>,
+}
 
 /// The one move being sent; released when its answer arrives or the call is dropped.
 struct MoveInFlight<'a> {
@@ -247,7 +310,7 @@ impl OnlineSession {
             .post(path, auth)
             .form(form)
             .lane(RequestLane::Interactive)
-            .read_json::<Value>()
+            .read_json::<IgnoredAny>()
             .await
             .map(|_| ())
     }
@@ -315,17 +378,14 @@ impl OnlineSession {
     /// game's own stream opens with its moves, which tell a later turn at the same position apart.
     async fn turn_at(&self, auth: &Auth, id: &str, fen: &str) -> CoreResult<u32> {
         let client = self.inner.lichess.client();
-        let playing: Value = client
+        let playing: Loose<PlayingRaw> = client
             .get("/api/account/playing", auth)
             .query(&[("nb", "50")])
             .read_json()
             .await?;
-        let game = playing
-            .get("nowPlaying")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .find(|game| game.get("gameId").and_then(Value::as_str) == Some(id))
+        let playing = playing.0.unwrap_or_default();
+        let game = each(&playing.now_playing)
+            .find(|game| game.game_id.0.as_deref() == Some(id))
             .ok_or_else(|| CoreError::new("This game is no longer in progress."))?;
         let placement = |fen: &str| {
             fen.split_whitespace()
@@ -333,14 +393,12 @@ impl OnlineSession {
                 .unwrap_or_default()
                 .to_string()
         };
-        let current = game.get("fen").and_then(Value::as_str).unwrap_or_default();
-        if game.get("isMyTurn").and_then(Value::as_bool) != Some(true)
-            || placement(current) != placement(fen)
-        {
+        let current = game.fen.0.as_deref().unwrap_or_default();
+        if game.is_my_turn.0 != Some(true) || placement(current) != placement(fen) {
             return Err(moved_on());
         }
         // The stream never ends: the read stops at its first record, the game in full.
-        let mut full: Option<Value> = None;
+        let mut full: Option<Loose<GameFullRaw>> = None;
         let read = client
             .get(
                 &format!("/api/board/game/stream/{}", path_segment(id)),
@@ -361,11 +419,15 @@ impl OnlineSession {
                 .err()
                 .unwrap_or_else(|| CoreError::new("The game could not be read.")));
         };
-        let state = &full["state"];
-        if full["type"] != "gameFull" || state["status"] != "started" {
+        let full = full.0.unwrap_or_default();
+        let state = full
+            .state
+            .0
+            .filter(|state| state.status.0.as_deref() == Some("started"));
+        let Some(state) = state.filter(|_| full.kind.0.as_deref() == Some("gameFull")) else {
             return Err(CoreError::new("This game is no longer in progress."));
-        }
-        let moves = state["moves"].as_str().unwrap_or_default();
+        };
+        let moves = state.moves.0.as_deref().unwrap_or_default();
         Ok(u32::try_from(moves.split_whitespace().count()).unwrap_or(u32::MAX))
     }
 
@@ -373,25 +435,22 @@ impl OnlineSession {
     pub async fn chat(&self, id: &str) -> CoreResult<Vec<ChatLine>> {
         let auth = self.live_login(id, "reading the chat").await?;
         let path = format!("/api/board/game/{}/chat", path_segment(id));
-        let lines: Value = self
+        let lines: Loose<Vec<Loose<ChatRaw>>> = self
             .inner
             .lichess
             .client()
             .get(&path, &auth)
             .read_json()
             .await?;
-        let all = lines.as_array().cloned().unwrap_or_default();
+        let all = lines.0.unwrap_or_default();
         let start = all.len().saturating_sub(200);
         Ok(all[start..]
             .iter()
-            .filter_map(|line| {
-                let user = line.get("user")?.as_str()?;
-                let text = line.get("text")?.as_str()?;
-                Some(ChatLine {
-                    user: kchess_domain::js::slice_utf16(user, 40).to_string(),
-                    text: kchess_domain::js::slice_utf16(text, 400).to_string(),
-                    room: kchess_contracts::types::ChatRoom::Player,
-                })
+            .filter_map(|line| line.0.as_ref())
+            .map(|line| ChatLine {
+                user: kchess_domain::js::slice_utf16(&line.user, 40).to_string(),
+                text: kchess_domain::js::slice_utf16(&line.text, 400).to_string(),
+                room: kchess_contracts::types::ChatRoom::Player,
             })
             .collect())
     }
@@ -405,7 +464,7 @@ impl OnlineSession {
             .client()
             .post(&path, &auth)
             .form(&[("room", room), ("text", text)])
-            .read_json::<Value>()
+            .read_json::<IgnoredAny>()
             .await?;
         Ok(())
     }
@@ -449,27 +508,21 @@ impl OnlineSession {
             ("withSignal", "true".to_string()),
             ("withGameIds", "true".to_string()),
         ];
-        let rows: Value = client
+        let rows: Loose<Vec<Loose<StatusRaw>>> = client
             .get("/api/users/status", &auth)
             .query(&query)
             .read_json()
             .await?;
         let latency_ms = (started.elapsed().as_secs_f64() * 1000.0).round() as u64;
         let mut users = BTreeMap::new();
-        for row in rows.as_array().cloned().unwrap_or_default() {
-            let Some(id) = row["id"].as_str() else {
-                continue;
-            };
-            let playing_id = row["playingId"]
-                .as_str()
-                .filter(|game| is_game_id(game))
-                .map(str::to_string);
+        for row in rows.0.into_iter().flatten().filter_map(|row| row.0) {
+            let playing_id = row.playing_id.0.filter(|game| is_game_id(game));
             users.insert(
-                id.to_lowercase(),
+                row.id.to_lowercase(),
                 UserPresence {
-                    online: row["online"].as_bool().unwrap_or(false),
-                    playing: row["playing"].as_bool().unwrap_or(false),
-                    signal: row["signal"].as_number().cloned(),
+                    online: row.online.0.unwrap_or(false),
+                    playing: row.playing.0.unwrap_or(false),
+                    signal: row.signal.0,
                     playing_id,
                 },
             );

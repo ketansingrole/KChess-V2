@@ -120,6 +120,50 @@ fn flag<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<bool, D::Er
     Option::<bool>::deserialize(deserializer).map(Option::unwrap_or_default)
 }
 
+/// A page of broadcast search results.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PageRaw {
+    #[serde(default)]
+    current_page_results: Loose<Vec<Value>>,
+}
+
+/// `/api/broadcast/top`: live, upcoming, then a page of finished broadcasts.
+#[derive(Default, Deserialize)]
+struct TopRaw {
+    #[serde(default)]
+    active: Loose<Vec<Value>>,
+    #[serde(default)]
+    upcoming: Loose<Vec<Value>>,
+    #[serde(default)]
+    past: Loose<PageRaw>,
+}
+
+/// A broadcast round on its own: the tournament it is in.
+#[derive(Deserialize)]
+struct RoundPlaceRaw {
+    #[serde(default)]
+    tour: Loose<TourIdRaw>,
+}
+
+#[derive(Deserialize)]
+struct TourIdRaw {
+    #[serde(default)]
+    id: Loose<String>,
+}
+
+/// A broadcast tournament with its rounds.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TourDetailRaw {
+    #[serde(default)]
+    tour: Loose<TourRaw>,
+    #[serde(default)]
+    rounds: Loose<Vec<Loose<RoundRaw>>>,
+    #[serde(default)]
+    default_round_id: Loose<String>,
+}
+
 #[derive(Deserialize)]
 struct ChannelUserRaw {
     #[serde(default)]
@@ -182,7 +226,7 @@ pub async fn broadcasts(
 ) -> CoreResult<Vec<BroadcastSummary>> {
     let query = query.map(js::trim).filter(|q| !q.is_empty());
     if let Some(query) = query {
-        let raw: Value = lichess
+        let raw: Loose<PageRaw> = lichess
             .client()
             .get(
                 "/api/broadcast/search",
@@ -191,36 +235,33 @@ pub async fn broadcasts(
             .query(&[("q", query.to_string()), ("page", "1".to_string())])
             .read_json()
             .await?;
-        let entries = raw
-            .get("currentPageResults")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        return Ok(broadcast_summaries(&entries, BroadcastSection::Past));
+        let entries = raw.0.unwrap_or_default().current_page_results.0;
+        return Ok(broadcast_summaries(
+            &entries.unwrap_or_default(),
+            BroadcastSection::Past,
+        ));
     }
-    let raw: Value = lichess
+    let raw: Loose<TopRaw> = lichess
         .client()
         .get("/api/broadcast/top", &lichess.anonymous(UsageKind::Watch))
         .query(&[("page", "1".to_string())])
         .read_json()
         .await?;
-    let list = |key: &str| {
-        raw.get(key)
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default()
-    };
-    let past = raw
-        .pointer("/past/currentPageResults")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let mut all = broadcast_summaries(&list("active"), BroadcastSection::Active);
+    let TopRaw {
+        active,
+        upcoming,
+        past,
+    } = raw.0.unwrap_or_default();
+    let past = past.0.unwrap_or_default().current_page_results;
+    let mut all = broadcast_summaries(&active.0.unwrap_or_default(), BroadcastSection::Active);
     all.extend(broadcast_summaries(
-        &list("upcoming"),
+        &upcoming.0.unwrap_or_default(),
         BroadcastSection::Upcoming,
     ));
-    all.extend(broadcast_summaries(&past, BroadcastSection::Past));
+    all.extend(broadcast_summaries(
+        &past.0.unwrap_or_default(),
+        BroadcastSection::Past,
+    ));
     Ok(all)
 }
 
@@ -228,17 +269,19 @@ pub async fn broadcasts(
 /// the round.
 pub async fn broadcast_round(lichess: &Lichess, id: &str) -> CoreResult<BroadcastRoundPlace> {
     let path = format!("/api/broadcast/-/-/{}", path_segment(id));
-    let raw: Value = lichess
+    let raw: Loose<RoundPlaceRaw> = lichess
         .client()
         .get(&path, &lichess.anonymous(UsageKind::Watch))
         .read_json()
         .await?;
-    let tour = raw["tour"]["id"]
-        .as_str()
+    let tour = raw
+        .0
+        .and_then(|raw| raw.tour.0)
+        .and_then(|tour| tour.id.0)
         .filter(|tour| !tour.is_empty())
         .ok_or_else(|| CoreError::new("Lichess sent an unreadable broadcast."))?;
     Ok(BroadcastRoundPlace {
-        tour_id: tour.to_owned(),
+        tour_id: tour,
         round_id: id.to_owned(),
     })
 }
@@ -246,21 +289,25 @@ pub async fn broadcast_round(lichess: &Lichess, id: &str) -> CoreResult<Broadcas
 /// A broadcast tournament and its rounds (at most 100).
 pub async fn broadcast_tour(lichess: &Lichess, id: &str) -> CoreResult<BroadcastTourDetail> {
     let path = format!("/api/broadcast/{}", path_segment(id));
-    let raw: Value = lichess
+    let raw: Loose<TourDetailRaw> = lichess
         .client()
         .get(&path, &lichess.anonymous(UsageKind::Watch))
         .read_json()
         .await?;
     let unreadable = || CoreError::new("Lichess sent an unreadable broadcast.");
-    let tour: TourRaw = raw.get("tour").and_then(read).ok_or_else(unreadable)?;
-    let rounds = raw
-        .get("rounds")
-        .and_then(Value::as_array)
+    let TourDetailRaw {
+        tour,
+        rounds,
+        default_round_id,
+    } = raw.0.ok_or_else(unreadable)?;
+    let tour = tour.0.ok_or_else(unreadable)?;
+    let rounds = rounds
+        .0
         .map(|rounds| {
             rounds
-                .iter()
+                .into_iter()
                 .take(100)
-                .filter_map(read::<RoundRaw>)
+                .filter_map(|round| round.0)
                 .map(|round| BroadcastRoundRef {
                     id: round.id.into(),
                     name: round.name.into(),
@@ -276,9 +323,6 @@ pub async fn broadcast_tour(lichess: &Lichess, id: &str) -> CoreResult<Broadcast
         name: tour.name.into(),
         description: tour.description.map(String::from),
         rounds,
-        default_round_id: raw
-            .get("defaultRoundId")
-            .and_then(Value::as_str)
-            .map(str::to_string),
+        default_round_id: default_round_id.0,
     })
 }
