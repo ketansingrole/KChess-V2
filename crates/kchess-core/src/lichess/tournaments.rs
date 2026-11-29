@@ -8,11 +8,12 @@
 //! follows the Board API rules in `kchess_domain`.
 
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 use serde_json::{Number, Value};
 
 use super::accounts::{Lichess, Reply, path_segment};
 use super::client::Auth;
-use super::decode::{Millis, Text, present, read};
+use super::decode::{List, Loose, Millis, Text, each, present, read};
 use super::online::js_number;
 use crate::host::Level;
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
@@ -286,6 +287,100 @@ struct RawExtras {
     stats: Option<TournamentStats>,
 }
 
+/// The arena list: started, upcoming and recently finished arenas.
+#[derive(Default, Deserialize)]
+struct RawArenaList {
+    #[serde(default)]
+    started: List<RawArena>,
+    #[serde(default)]
+    created: List<RawArena>,
+    #[serde(default)]
+    finished: List<RawArena>,
+}
+
+/// A team of the account; a key of another shape reads as empty.
+#[derive(Default, Deserialize)]
+struct RawTeam {
+    #[serde(default)]
+    id: Loose<String>,
+    #[serde(default)]
+    name: Loose<String>,
+}
+
+/// An arena on its own (`GET` or `POST /api/tournament`): a string variant, an ISO start date and
+/// `isFinished`/`secondsToStart` in place of a status. Every key is optional, and one of another
+/// shape reads as absent.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawArenaDetail {
+    #[serde(default)]
+    id: Loose<Text<12>>,
+    #[serde(default)]
+    full_name: Loose<String>,
+    #[serde(default)]
+    clock: Loose<TournamentClock>,
+    #[serde(default)]
+    variant: Loose<String>,
+    #[serde(default)]
+    is_finished: Loose<bool>,
+    #[serde(default)]
+    seconds_to_start: Loose<Number>,
+    #[serde(default)]
+    seconds_to_finish: Loose<Number>,
+    #[serde(default)]
+    rated: Loose<bool>,
+    #[serde(default)]
+    minutes: Loose<Number>,
+    #[serde(default)]
+    nb_players: Loose<Number>,
+    #[serde(default)]
+    starts_at: Loose<String>,
+    #[serde(default)]
+    description: Loose<String>,
+    #[serde(default)]
+    berserkable: Loose<bool>,
+    #[serde(default)]
+    standing: Loose<RawStandingPage>,
+    #[serde(default)]
+    me: Loose<RawMe>,
+    #[serde(default)]
+    verdicts: Loose<RawArenaVerdicts>,
+}
+
+#[derive(Deserialize)]
+struct RawStandingPage {
+    #[serde(default)]
+    players: List<RawStanding>,
+}
+
+/// The account's place in an arena.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawMe {
+    #[serde(default)]
+    rank: Loose<Number>,
+    #[serde(default)]
+    withdraw: Loose<bool>,
+    #[serde(default)]
+    game_id: Loose<String>,
+}
+
+/// An arena's entry conditions: kept only with a list; its texts are cut, not refused.
+#[derive(Deserialize)]
+struct RawArenaVerdicts {
+    #[serde(default)]
+    accepted: Loose<bool>,
+    list: List<RawArenaVerdict>,
+}
+
+#[derive(Deserialize)]
+struct RawArenaVerdict {
+    #[serde(default)]
+    condition: Loose<String>,
+    #[serde(default)]
+    verdict: Loose<String>,
+}
+
 /* ── Eligibility and dates ─────────────────────────────────────────────── */
 
 /// `compatibility(clock, variant)`: whether KChess can play the games through the Board API.
@@ -319,12 +414,11 @@ pub fn parse_date(text: &str) -> i64 {
 
 /* ── Readers of the Lichess answers ───────────────────────────────────── */
 
-/// The summary of an entry of the arena list, or None when it is not readable.
-fn arena_summary(raw: &Value) -> Option<TournamentSummary> {
-    let arena: RawArena = read(raw)?;
+/// The summary of an entry of the arena list.
+fn arena_summary(arena: RawArena) -> TournamentSummary {
     let (variant_key, variant_name) = arena.variant.into_parts();
     let (playable, problem) = compatibility(&arena.clock, &variant_key);
-    Some(TournamentSummary {
+    TournamentSummary {
         id: arena.id.into(),
         system: TournamentSystem::Arena,
         name: arena.full_name.into(),
@@ -348,7 +442,7 @@ fn arena_summary(raw: &Value) -> Option<TournamentSummary> {
             .and_then(|schedule| schedule.freq)
             .map(String::from),
         max_rating: arena.max_rating.map(|max| max.rating),
-    })
+    }
 }
 
 /// `STATUS` of the arena list: Lichess's status numbers (10 created, 20 started, 30 finished).
@@ -366,11 +460,8 @@ struct SwissExtras {
     next_round: Option<RawNextRound>,
 }
 
-/// The summary and the Swiss extras of an entry, or None when the entry is not readable.
-fn swiss_read(
-    raw: &Value,
-    team: Option<TournamentTeam>,
-) -> Option<(TournamentSummary, SwissExtras)> {
+/// The summary and the Swiss extras of an entry.
+fn swiss_read(raw: RawSwiss, team: Option<TournamentTeam>) -> (TournamentSummary, SwissExtras) {
     let RawSwiss {
         id,
         name,
@@ -384,7 +475,7 @@ fn swiss_read(
         starts_at,
         next_round,
         verdicts,
-    } = read(raw)?;
+    } = raw;
     let (variant_key, variant_name) = variant.into_parts();
     let (playable, problem) = compatibility(&clock, &variant_key);
     let summary = TournamentSummary {
@@ -416,38 +507,36 @@ fn swiss_read(
         freq: None,
         max_rating: None,
     };
-    Some((
+    (
         summary,
         SwissExtras {
             verdicts,
             next_round,
         },
-    ))
+    )
 }
 
-/// The summary of a Swiss entry, or None when it is not readable.
-fn swiss_summary(raw: &Value, team: Option<TournamentTeam>) -> Option<TournamentSummary> {
-    swiss_read(raw, team).map(|(summary, _)| summary)
-}
-
-/// A leaderboard row, or None when it is not readable.
-fn standing_of(raw: &Value) -> Option<TournamentStanding> {
-    let row: RawStanding = read(raw)?;
-    let (scores, fire) = row.sheet.map_or((None, None), |sheet| {
-        (sheet.scores.map(String::from), sheet.fire)
+/// A leaderboard row.
+fn standing_of(row: &RawStanding) -> TournamentStanding {
+    let (scores, fire) = row.sheet.as_ref().map_or((None, None), |sheet| {
+        (
+            sheet.scores.as_ref().map(|scores| scores.0.clone()),
+            sheet.fire,
+        )
     });
-    Some(TournamentStanding {
-        rank: row.rank,
+    TournamentStanding {
+        rank: row.rank.clone(),
         name: row
             .name
-            .or(row.username)
-            .map_or_else(|| "?".into(), String::from),
-        title: row.title.map(String::from),
-        rating: row.rating,
-        score: row.score.or(row.points),
+            .as_ref()
+            .or(row.username.as_ref())
+            .map_or_else(|| "?".into(), |name| name.0.clone()),
+        title: row.title.as_ref().map(|title| title.0.clone()),
+        rating: row.rating.clone(),
+        score: row.score.clone().or_else(|| row.points.clone()),
         sheet: scores,
         fire,
-    })
+    }
 }
 
 /// The featured game, the games in progress, the podium and the totals of an
@@ -522,7 +611,7 @@ fn first_units(text: &str, max: usize) -> String {
 /// The tournaments of the timeline (`tournaments`). Arenas are listed for everyone; with an
 /// account, its teams' upcoming Swiss events are listed too (signed in).
 pub async fn tournaments(lichess: &Lichess, account: &str) -> CoreResult<TournamentList> {
-    let raw: Value = lichess
+    let raw: Loose<RawArenaList> = lichess
         .client()
         .get(
             "/api/tournament",
@@ -530,15 +619,17 @@ pub async fn tournaments(lichess: &Lichess, account: &str) -> CoreResult<Tournam
         )
         .read_json()
         .await?;
-    let mut arenas: Vec<TournamentSummary> = Vec::new();
+    let RawArenaList {
+        started,
+        created,
+        finished,
+    } = raw.0.unwrap_or_default();
     // Recently finished arenas stay on the timeline, faded, for context.
-    for key in ["started", "created", "finished"] {
-        for entry in raw.get(key).and_then(Value::as_array).into_iter().flatten() {
-            if let Some(summary) = arena_summary(entry) {
-                arenas.push(summary);
-            }
-        }
-    }
+    let mut arenas: Vec<TournamentSummary> = [started, created, finished]
+        .into_iter()
+        .flat_map(|list| list.0.into_iter().flatten())
+        .filter_map(|entry| entry.0.map(arena_summary))
+        .collect();
     let mut swiss: Vec<TournamentSummary> = Vec::new();
     let mut problems: Vec<String> = Vec::new();
     let teams = if account.is_empty() {
@@ -576,20 +667,21 @@ async fn swiss_of_teams(
 ) -> CoreResult<()> {
     // Lichess lists a player's teams only to signed-in apps; a rejected login falls back.
     let path = format!("/api/team/of/{}", path_segment(account));
-    let teams: Value = lichess
+    let teams: Loose<Vec<Loose<RawTeam>>> = lichess
         .as_owner(account, UsageKind::Tournament, |auth| {
             let path = &path;
             async move { lichess.client().get(path, &auth).read_json().await }
         })
         .await?;
     let teams = teams
-        .as_array()
+        .0
         .ok_or_else(|| CoreError::new("Lichess sent an unreadable team list."))?;
     // Lichess asks for one request at a time; a few teams are plenty.
-    for raw_team in teams.iter().take(8) {
+    for raw_team in teams.into_iter().take(8) {
+        let raw_team = raw_team.0.unwrap_or_default();
         let team = TournamentTeam {
-            id: raw_team["id"].as_str().unwrap_or("").to_string(),
-            name: raw_team["name"].as_str().unwrap_or("").to_string(),
+            id: raw_team.id.0.unwrap_or_default(),
+            name: raw_team.name.0.unwrap_or_default(),
         };
         let path = format!("/api/team/{}/swiss", path_segment(&team.id));
         // A malformed line fails the team's read as it arrives.
@@ -600,9 +692,9 @@ async fn swiss_of_teams(
                 &lichess.client().counted(account, UsageKind::Tournament),
             )
             .query(&[("max", "10")])
-            .records("tournament", usize::MAX, |raw: Value| {
-                swiss_summary(&raw, Some(team.clone()))
-                    .filter(|summary| summary.status != TournamentStatus::Finished)
+            .records("tournament", usize::MAX, |raw: Loose<RawSwiss>| {
+                let (summary, _) = swiss_read(raw.0?, Some(team.clone()));
+                (summary.status != TournamentStatus::Finished).then_some(summary)
             })
             .await;
         match outcome {
@@ -669,57 +761,46 @@ async fn arena_detail(
         .query(&[("page", page.to_string())])
         .read_json()
         .await?;
-    let object = raw
-        .as_object()
-        .ok_or_else(|| CoreError::new("Lichess sent an unreadable tournament."))?;
-    let summary = arena_detail_summary(id, &raw)
-        .ok_or_else(|| CoreError::new("Lichess sent an unreadable tournament clock."))?;
-    let standing: Vec<TournamentStanding> = object
-        .get("standing")
-        .and_then(|standing| standing.get("players"))
-        .and_then(Value::as_array)
-        .into_iter()
+    let detail: RawArenaDetail = raw
+        .is_object()
+        .then(|| read(&raw))
         .flatten()
-        .filter_map(standing_of)
+        .ok_or_else(|| CoreError::new("Lichess sent an unreadable tournament."))?;
+    let summary = arena_detail_summary(id, &detail)
+        .ok_or_else(|| CoreError::new("Lichess sent an unreadable tournament clock."))?;
+    let standing: Vec<TournamentStanding> = detail
+        .standing
+        .0
+        .iter()
+        .flat_map(|standing| each(&standing.players))
+        .map(standing_of)
         .take(50)
         .collect();
-    let me = object
-        .get("me")
-        .filter(|me| me.is_object())
-        .map(|me| TournamentMe {
-            rank: num_at(me, "rank"),
-            withdraw: me.get("withdraw") == Some(&Value::Bool(true)),
-            game_id: me.get("gameId").and_then(Value::as_str).map(str::to_string),
-        });
-    let verdicts = object.get("verdicts").and_then(|verdicts| {
-        let list = verdicts.get("list")?.as_array()?;
-        Some(TournamentVerdicts {
-            accepted: js::truthy(verdicts.get("accepted")),
-            list: list
-                .iter()
-                .take(10)
-                .map(|entry| TournamentCondition {
-                    condition: first_units(
-                        &js::to_string(Some(entry.get("condition").unwrap_or(&Value::Null))),
-                        200,
-                    ),
-                    verdict: first_units(
-                        &js::to_string(Some(entry.get("verdict").unwrap_or(&Value::Null))),
-                        200,
-                    ),
-                })
-                .collect(),
-        })
+    let me = detail.me.0.map(|me| TournamentMe {
+        rank: me.rank.0,
+        withdraw: me.withdraw.0 == Some(true),
+        game_id: me.game_id.0,
+    });
+    let verdicts = detail.verdicts.0.map(|verdicts| TournamentVerdicts {
+        accepted: verdicts.accepted.0 == Some(true),
+        list: each(&verdicts.list)
+            .take(10)
+            .map(|entry| TournamentCondition {
+                condition: first_units(entry.condition.0.as_deref().unwrap_or_default(), 200),
+                verdict: first_units(entry.verdict.0.as_deref().unwrap_or_default(), 200),
+            })
+            .collect(),
     });
     Ok(TournamentDetail {
         summary,
-        description: object
-            .get("description")
-            .and_then(Value::as_str)
+        description: detail
+            .description
+            .0
+            .as_deref()
             .map(|text| first_units(text, 2000)),
-        seconds_to_start: num_at(&raw, "secondsToStart"),
-        seconds_to_finish: num_at(&raw, "secondsToFinish"),
-        berserkable: Some(object.get("berserkable") == Some(&Value::Bool(true))),
+        seconds_to_start: detail.seconds_to_start.0,
+        seconds_to_finish: detail.seconds_to_finish.0,
+        berserkable: Some(detail.berserkable.0 == Some(true)),
         standing,
         standing_page: Some(Number::from(page)),
         me,
@@ -729,19 +810,23 @@ async fn arena_detail(
     })
 }
 
-/// The summary of one arena as Lichess sends it on its own (`GET` or `POST /api/tournament`):
-/// a string variant, an ISO start date and `isFinished`/`secondsToStart` in place of a status.
-/// None when its clock is unreadable.
-fn arena_detail_summary(id: &str, raw: &Value) -> Option<TournamentSummary> {
-    let object = raw.as_object()?;
-    let clock: TournamentClock = read(object.get("clock")?)?;
-    let variant_key = match object.get("variant") {
-        Some(Value::String(key)) => key.clone(),
-        _ => "standard".to_string(),
-    };
-    let status = if js::truthy(object.get("isFinished")) {
+/// The summary of one arena as Lichess sends it on its own. None when its clock is unreadable.
+fn arena_detail_summary(id: &str, detail: &RawArenaDetail) -> Option<TournamentSummary> {
+    let clock = detail.clock.0.clone()?;
+    let variant_key = detail
+        .variant
+        .0
+        .clone()
+        .unwrap_or_else(|| "standard".to_string());
+    let status = if detail.is_finished.0 == Some(true) {
         TournamentStatus::Finished
-    } else if js::truthy(object.get("secondsToStart")) {
+    } else if detail
+        .seconds_to_start
+        .0
+        .as_ref()
+        .and_then(Number::as_f64)
+        .is_some_and(|seconds| seconds != 0.0)
+    {
         TournamentStatus::Created
     } else {
         TournamentStatus::Started
@@ -750,28 +835,22 @@ fn arena_detail_summary(id: &str, raw: &Value) -> Option<TournamentSummary> {
     Some(TournamentSummary {
         id: id.to_string(),
         system: TournamentSystem::Arena,
-        name: first_units(
-            &object
-                .get("fullName")
-                .filter(|name| !name.is_null())
-                .map(|name| js::to_string(Some(name)))
-                .unwrap_or_else(|| id.to_string()),
-            120,
-        ),
+        name: first_units(detail.full_name.0.as_deref().unwrap_or(id), 120),
         status,
         variant: variant_key.clone(),
         variant_name: variant_key,
         // Rated unless Lichess says it is not.
-        rated: object.get("rated") != Some(&Value::Bool(false)),
+        rated: detail.rated.0 != Some(false),
         clock,
-        minutes: num_at(raw, "minutes"),
+        minutes: detail.minutes.0.clone(),
         round: None,
         nb_rounds: None,
-        nb_players: num_at(raw, "nbPlayers").unwrap_or_else(|| Number::from(0)),
-        starts_at: object
-            .get("startsAt")
-            .map(|value| parse_date(&js::to_string(Some(value))))
-            .unwrap_or(0),
+        nb_players: detail
+            .nb_players
+            .0
+            .clone()
+            .unwrap_or_else(|| Number::from(0)),
+        starts_at: detail.starts_at.0.as_deref().map_or(0, parse_date),
         finishes_at: None,
         team: None,
         playable,
@@ -782,22 +861,21 @@ fn arena_detail_summary(id: &str, raw: &Value) -> Option<TournamentSummary> {
     })
 }
 
-/// A number under `key` of a JSON object, when it is one.
-fn num_at(value: &Value, key: &str) -> Option<Number> {
-    value.get(key).and_then(Value::as_number).cloned()
-}
-
 async fn swiss_detail(lichess: &Lichess, id: &str, auth: &Auth) -> CoreResult<TournamentDetail> {
     let path = format!("/api/swiss/{}", path_segment(id));
-    let raw: Value = lichess.client().get(&path, auth).read_json().await?;
-    let (summary, swiss) = swiss_read(&raw, None)
+    let raw: Loose<RawSwiss> = lichess.client().get(&path, auth).read_json().await?;
+    let raw = raw
+        .0
         .ok_or_else(|| CoreError::new("Lichess sent details KChess could not read."))?;
+    let (summary, swiss) = swiss_read(raw, None);
     let results = format!("/api/swiss/{}/results", path_segment(id));
     let standing = lichess
         .client()
         .get(&results, auth)
         .query(&[("nb", "50")])
-        .records("standing", usize::MAX, |raw: Value| standing_of(&raw))
+        .records("standing", usize::MAX, |raw: Loose<RawStanding>| {
+            raw.0.as_ref().map(standing_of)
+        })
         .await?;
     Ok(TournamentDetail {
         summary,
@@ -850,7 +928,7 @@ pub async fn join_tournament(
                 .client()
                 .post(&path, &auth)
                 .form(&form)
-                .read_json::<Value>()
+                .read_json::<IgnoredAny>()
                 .await
                 .map(|_| ())
         })
@@ -879,7 +957,7 @@ pub async fn leave_tournament(
                 .client()
                 .post(&path, &auth)
                 .form::<&str, &str>(&[])
-                .read_json::<Value>()
+                .read_json::<IgnoredAny>()
                 .await
                 .map(|_| ())
         })
@@ -937,15 +1015,13 @@ pub async fn create_tournament(
                 .await?;
             // Lichess answers with the arena on its own (as `GET /api/tournament/{id}` does), not
             // with an entry of the arena list.
-            let id = raw
-                .get("id")
-                .and_then(read::<Text<12>>)
-                .map(String::from)
-                .unwrap_or_default();
-            arena_summary(&raw)
+            read::<RawArena>(&raw)
+                .map(arena_summary)
                 .or_else(|| {
+                    let detail: RawArenaDetail = raw.is_object().then(|| read(&raw))??;
+                    let id = String::from(detail.id.0.clone()?);
                     (!id.is_empty())
-                        .then(|| arena_detail_summary(&id, &raw))
+                        .then(|| arena_detail_summary(&id, &detail))
                         .flatten()
                 })
                 .ok_or_else(|| {

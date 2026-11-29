@@ -13,7 +13,7 @@ use super::accounts::{
     GameJson, Lichess, Reply, no_such_user, normalize_game, path_segment, profile_key,
 };
 use super::client::Lane;
-use super::decode::{Entries, Loose, read};
+use super::decode::{Entries, List, Loose, each, read};
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::types::{
     ActivityDay, ActivityItem, ActivityKind, ImportedGame, LeaderboardEntry, LichessGame,
@@ -37,14 +37,6 @@ const BOOKMARKS_MAX: usize = 100;
  *
  * Every field is `Loose`: one of another shape reads as absent rather than failing the whole
  * answer, and an entry of a list that does not read is left out. */
-
-/// A list whose entries are read one by one.
-type List<T> = Loose<Vec<Loose<T>>>;
-
-/// The entries of `list` that read.
-fn each<T>(list: &List<T>) -> impl Iterator<Item = &T> {
-    list.0.iter().flatten().filter_map(|entry| entry.0.as_ref())
-}
 
 /// A count, 0 when absent.
 fn count(value: &Loose<u64>) -> u64 {

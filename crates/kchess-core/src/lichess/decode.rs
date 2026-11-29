@@ -63,6 +63,15 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Loose<T> {
     }
 }
 
+/// A list whose entries are read one by one: absent or of another shape, it is empty, and an
+/// entry that does not read is skipped by [`each`].
+pub type List<T> = Loose<Vec<Loose<T>>>;
+
+/// The entries of `list` that read.
+pub fn each<T>(list: &List<T>) -> impl Iterator<Item = &T> {
+    list.0.iter().flatten().filter_map(|entry| entry.0.as_ref())
+}
+
 /// A JSON object as its entries, in the order Lichess sent them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entries<T>(pub Vec<(String, T)>);

@@ -607,6 +607,28 @@ async fn reads_an_arena_with_its_leaderboard_page_and_the_accounts_place() {
         "Lichess sent an unreadable tournament clock."
     );
     assert!(fixture.requests()[0].header("Authorization").is_none());
+
+    // A condition without its text reads as empty, not as "null", and an entry that is not one is
+    // left out.
+    let fixture = serve(|_| {
+        Reply::Json(
+            200,
+            json!({
+                "clock": { "limit": 600, "increment": 0 },
+                "verdicts": { "accepted": "yes", "list": [{ "verdict": "ok" }, 5] }
+            })
+            .to_string(),
+        )
+    })
+    .await;
+    let lichess = self::lichess(&fixture.base, &host, MemoryTokens::with(&[]));
+    let detail = tournament(&lichess, TournamentSystem::Arena, "Abcd1234", "", 1)
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(&detail).unwrap()["verdicts"],
+        json!({ "accepted": false, "list": [{ "condition": "", "verdict": "ok" }] })
+    );
 }
 
 #[tokio::test]
