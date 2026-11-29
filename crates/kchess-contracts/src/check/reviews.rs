@@ -3,11 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use kchess_domain::misc::patterns;
-use kchess_domain::misc::value::J;
 use kchess_domain::{js, replay};
 
-#[allow(unused_imports)]
-use super::legacy::{Validate, check, decode, picked};
 use super::*;
 use crate::types::ReviewRequest;
 
@@ -19,7 +16,7 @@ const HISTORY: &str = "Invalid game position or move history.";
 pub struct GameIds(pub Vec<String>);
 
 impl Validate for GameIds {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let ids: Vec<String> = decode(value, |keys| match keys {
             [] => Some("Invalid game list."),
             _ => Some("Invalid game id."),
@@ -73,7 +70,7 @@ pub fn review_request(mut request: ReviewRequest) -> Result<ReviewRequest, Refus
 }
 
 impl Validate for ReviewRequest {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let request: ReviewRequest = decode(value, |keys| match keys {
             ["fen"] => Some("Invalid position."),
             ["moves", rest @ ..] => move_list_messages(rest),
@@ -107,36 +104,37 @@ pub fn review_get(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn a_review_key_and_game_ids_are_checked() {
         assert_eq!(
-            check::<ReviewKey>(J::Str("x".into())),
+            check::<ReviewKey>(Value::String("x".into())),
             Err("Invalid review.".into())
         );
         assert_eq!(
-            check::<GameIds>(J::Arr(vec![J::Str("not an id!".into())])),
+            check::<GameIds>(Value::Array(vec![Value::String("not an id!".into())])),
             Err("Invalid game id.".into())
         );
-        let many = J::Arr(vec![J::Str("abcdefgh".into()); 101]);
+        let many = Value::Array(vec![Value::String("abcdefgh".into()); 101]);
         assert_eq!(check::<GameIds>(many), Err("Too many games.".into()));
     }
 
     #[test]
     fn a_review_request_is_checked_field_by_field() {
-        let obj = |fields: Vec<(&str, J)>| {
-            J::Obj(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
+        let obj = |fields: Vec<(&str, Value)>| {
+            Value::Object(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
         };
         let moves = obj(vec![
-            ("fen", J::Str("x".into())),
-            ("moves", J::Arr(vec![J::Num(1.0)])),
+            ("fen", Value::String("x".into())),
+            ("moves", Value::Array(vec![json!(1.0)])),
         ]);
         assert_eq!(check::<ReviewRequest>(moves), Err("Invalid move.".into()));
         // Black has a seventeenth piece: Stockfish quit on it ("More than 32 pieces").
         let crowded = "rnbqkbnr/pppppppp/8/8/3q3N/4K3/1PPPPPPP/RNBQ1BNR w kq - 0 1";
         let review = obj(vec![
-            ("fen", J::Str(crowded.into())),
-            ("moves", J::Arr(vec![])),
+            ("fen", Value::String(crowded.into())),
+            ("moves", Value::Array(vec![])),
         ]);
         assert_eq!(
             check::<ReviewRequest>(review),
@@ -155,5 +153,25 @@ mod tests {
             Some("chess960".into()),
         );
         assert_eq!(review_get(&asked), Ok(()));
+    }
+
+    /// A game id given as `null` is refused where one left out is none, and moves sent as an
+    /// object of indices are not a list.
+    #[test]
+    fn a_null_game_id_and_indexed_moves_are_refused() {
+        let request = json!({ "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "moves": ["e2e4"] });
+        assert!(checked::<ReviewRequest>(request.clone()).is_ok());
+        let mut null = request.clone();
+        null["gameId"] = Value::Null;
+        assert_eq!(
+            checked::<ReviewRequest>(null),
+            Err("Invalid game id.".into())
+        );
+        let mut indexed = request;
+        indexed["moves"] = json!({ "0": "e2e4" });
+        assert_eq!(
+            checked::<ReviewRequest>(indexed),
+            Err("Invalid move list.".into())
+        );
     }
 }
