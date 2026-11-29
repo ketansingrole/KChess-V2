@@ -1645,6 +1645,39 @@ fn the_explorer_imports_a_game_database_and_looks_positions_up_in_it(
     app.find("tree-g1f3 b8c6 e2e4 e7e5");
 }
 
+/// An import's progress shows in the explorer's Database tab as the core reports it, with a
+/// database already there. Like the Database page, the explorer drew the import card again only
+/// when the list of databases changed, so its count stopped at the first one.
+#[gpui_kit::test]
+fn the_explorers_import_progress_follows_the_core(cx: &mut gpui_kit::TestAppContext) {
+    use super::database::{report_import, wait_for_progress};
+    use kchess_contracts::types::GameDbPhase;
+    let mut app = analysis(cx);
+    app.click("Explorer");
+    app.click_label("Database");
+    let files = tempfile::tempdir().expect("a folder for the file");
+    let path = files.path().join("tata.pgn");
+    std::fs::write(&path, TATA_STEEL).expect("the file");
+    app.click("gamedb-import");
+    app.wait_for_open_dialog();
+    app.cx
+        .simulate_path_prompt_response(move |_| Some(vec![path]));
+    app.wait_for("the database looked up", |window, _| {
+        window.try_find_by_label("Play e4").is_some()
+    });
+
+    report_import(&mut app, GameDbPhase::Reading, 0);
+    wait_for_progress(&mut app, "Importing · 0 games");
+    report_import(&mut app, GameDbPhase::Reading, 85_000);
+    wait_for_progress(&mut app, "Importing · 85,000 games");
+    report_import(&mut app, GameDbPhase::Indexing, 240_000);
+    wait_for_progress(&mut app, "Building the opening tree · 240,000 games");
+    report_import(&mut app, GameDbPhase::Cancelled, 0);
+    app.wait_for("the import card gone", |window, _| {
+        window.try_find("gamedb-progress").is_none()
+    });
+}
+
 /// A public Lichess study's link imports the chapter it names, or the study's first, in its own
 /// variant.
 #[gpui_kit::test]

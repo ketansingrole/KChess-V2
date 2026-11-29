@@ -141,7 +141,11 @@ fn a_database_is_imported_searched_opened_and_deleted(cx: &mut gpui_kit::TestApp
 }
 
 /// The core's report of an import's progress, as every window receives it.
-fn report_import(app: &mut Harness, phase: kchess_contracts::types::GameDbPhase, games: u64) {
+pub(super) fn report_import(
+    app: &mut Harness,
+    phase: kchess_contracts::types::GameDbPhase,
+    games: u64,
+) {
     use crate::core::{AppCore, ClientEvent, CoreEvent};
     app.cx.update(|cx| {
         let core = cx.global::<AppCore>().clone();
@@ -161,7 +165,7 @@ fn report_import(app: &mut Harness, phase: kchess_contracts::types::GameDbPhase,
 }
 
 /// The import's progress line as the page draws it.
-fn wait_for_progress(app: &mut Harness, expected: &str) {
+pub(super) fn wait_for_progress(app: &mut Harness, expected: &str) {
     app.wait_for(expected, |window, _| {
         window
             .try_find("gamedb-progress")
