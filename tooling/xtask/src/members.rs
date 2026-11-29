@@ -1,7 +1,7 @@
 //! What each workspace member is: the one table `check`, `licenses`, `hack` and `package`
 //! ask whether a member ships, is the app, or is tooling. A member it does not name is
 //! a headless library: shipped only through the programs that depend on it, tested under the
-//! coverage gate.
+//! coverage gate. `hack` refuses one no program depends on, which belongs here.
 
 /// What a workspace member is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,6 +17,10 @@ pub enum Role {
     Program,
     /// A headless library.
     Library,
+    /// A library only the app depends on (the tray, the PDF reader, the diagram reader): shipped
+    /// inside it and tested under the coverage gate like a headless one, but not headless, so the
+    /// hack leaves its dependencies out.
+    AppLibrary,
     /// This tooling, checked by running it.
     Tooling,
     /// The workspace hack (`crates/kchess-hack`): every member depends on it only so their
@@ -45,7 +49,7 @@ pub const APP_SOURCES: [&str; 13] = [
     "crates/kchess-watch/src",
 ];
 
-const ROLES: [(&str, Role); 18] = [
+const ROLES: [(&str, Role); 21] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-app", Role::Ui),
@@ -59,6 +63,9 @@ const ROLES: [(&str, Role); 18] = [
     ("kchess-practice", Role::Ui),
     ("kchess-studies", Role::Ui),
     ("kchess-watch", Role::Ui),
+    ("kchess-background", Role::AppLibrary),
+    ("kchess-books", Role::AppLibrary),
+    ("kchess-recognise", Role::AppLibrary),
     ("kchess-service", Role::Program),
     ("kchess-cli", Role::Program),
     ("kchess-voice", Role::Program),
@@ -106,8 +113,8 @@ pub fn ui() -> impl Iterator<Item = &'static str> {
         .map(|(name, _)| *name)
 }
 
-/// Whether `name` is headless: neither the app, nor its UI crates, nor tooling, nor the hack. The
-/// hack never makes a headless member build the app's or xtask's dependencies.
+/// Whether `name` is headless: neither the app, nor its UI crates or libraries, nor tooling, nor
+/// the hack. The hack never makes a headless member build the app's or xtask's dependencies.
 pub fn headless(name: &str) -> bool {
     matches!(role(name), Role::Program | Role::Library)
 }
@@ -133,6 +140,8 @@ mod tests {
         assert!(!headless("kchess-database"));
         assert!(!headless("kchess-local") && !headless("kchess-practice"));
         assert!(!headless("kchess-studies") && !headless("kchess-watch"));
+        assert!(!headless("kchess-background") && !headless("kchess-books"));
+        assert!(!headless("kchess-recognise"));
     }
 
     /// The app, its UI crates and this tooling are outside the coverage totals; the programs ship.
