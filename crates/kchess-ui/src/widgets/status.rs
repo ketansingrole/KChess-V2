@@ -1,6 +1,7 @@
 //! What a page says about its state: the status banner, spinners and retry lines.
 
 use super::*;
+use gpui_kit::component::animation::{EffectTransition, cubic_bezier};
 
 /// Something under way: the loader turning, at `size`, in the text's color unless given one.
 /// Every wait in the app uses it; a still `loader-circle` icon reads as stuck.
@@ -14,21 +15,139 @@ pub fn spinner(size: Pixels) -> gpui_kit::component::spinner::Spinner {
 
 /// How far a download, an import or a streak has come: an 8px track filled to `share` (0 to 1).
 /// With no share known yet, a sliver shows the work has started. It draws only; the text beside it
-/// says the progress to a screen reader.
-pub fn progress_bar(share: Option<f32>, palette: &Palette) -> Div {
+/// says the progress to a screen reader. A new share glides the fill there over `FILL_GLIDE`
+/// rather than jumping (`id` keeps where it was, so each bar on a page needs its own).
+pub fn progress_bar(id: impl Into<ElementId>, share: Option<f32>, palette: &Palette) -> Div {
     let filled = share.map_or(0.1, |share| share.clamp(0., 1.));
+    let fill = palette.primary;
     div()
         .h(px(8.))
         .w_full()
         .rounded_full()
         .bg(palette.accented)
-        .child(
-            div()
-                .h_full()
-                .rounded_full()
-                .bg(palette.primary)
-                .w(relative(filled)),
-        )
+        .child(Glide {
+            id: id.into(),
+            target: filled,
+            draw: Box::new(move |share| {
+                div()
+                    .id("progress-fill")
+                    .test_support()
+                    .h_full()
+                    .rounded_full()
+                    .bg(fill)
+                    .w(relative(share))
+                    .into_any_element()
+            }),
+        })
+}
+
+/// How long a progress bar's fill takes to reach a new share: the core reports a download's
+/// progress at most four times a second, so at an even pace the fill moves without stopping.
+pub const FILL_GLIDE: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// A value drawn by `draw` that moves to a new `target` at an even pace over `FILL_GLIDE`, from
+/// wherever it is when the target changes. It starts at its first target, and with motion reduced
+/// it is always there. Unlike `with_animation`, a new target mid-way carries on from where the
+/// value is instead of starting again.
+struct Glide {
+    id: ElementId,
+    target: f32,
+    draw: Box<dyn Fn(f32) -> AnyElement>,
+}
+
+/// Where a `Glide` is going and from where, kept between frames.
+struct GlideState {
+    from: f32,
+    to: f32,
+    start: std::time::Instant,
+}
+
+impl GlideState {
+    /// The value at `now`, and whether it has arrived.
+    fn at(&self, now: std::time::Instant) -> (f32, bool) {
+        let elapsed = now.saturating_duration_since(self.start).as_secs_f32();
+        let t = (elapsed / FILL_GLIDE.as_secs_f32()).min(1.);
+        (self.from + (self.to - self.from) * t, t >= 1.)
+    }
+}
+
+impl Element for Glide {
+    type RequestLayoutState = AnyElement;
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        Some(self.id.clone())
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, AnyElement) {
+        let now: std::time::Instant = cx.background_executor().now();
+        let target = self.target;
+        let reduce = cx.reduce_motion();
+        // GPUI gives an element whose `id` is `Some` its global id; without one, no glide.
+        let value = id.map_or(target, |id| {
+            window.with_element_state(id, |state: Option<GlideState>, window| {
+                let mut state = state.unwrap_or(GlideState {
+                    from: target,
+                    to: target,
+                    start: now,
+                });
+                if state.to != target {
+                    let (here, _) = state.at(now);
+                    state = GlideState {
+                        from: if reduce { target } else { here },
+                        to: target,
+                        start: now,
+                    };
+                }
+                let (value, arrived) = if reduce {
+                    (target, true)
+                } else {
+                    state.at(now)
+                };
+                if !arrived {
+                    window.request_animation_frame();
+                }
+                (value, state)
+            })
+        });
+        let mut element = (self.draw)(value);
+        (element.request_layout(window, cx), element)
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        element: &mut AnyElement,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        element.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        element: &mut AnyElement,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        element.paint(window, cx);
+    }
 }
 
 /// Escape with no modifier, which takes a detail view (a game, an event, a line) back to its list.
@@ -40,6 +159,9 @@ pub fn is_escape(event: &KeyDownEvent) -> bool {
 pub fn low_time(text: &str) -> bool {
     text.starts_with("0:0") && text.contains('.')
 }
+/// How long a result banner takes to ease in (`StatusBanner::enter`).
+pub const BANNER_ENTER: std::time::Duration = std::time::Duration::from_millis(180);
+
 /// The kind of a status banner.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
@@ -61,6 +183,8 @@ pub struct StatusBanner {
     detail: Option<SharedString>,
     extra: Option<AnyElement>,
     announce: bool,
+    /// Ease in when it first appears (`enter`).
+    enter: bool,
 }
 
 impl StatusBanner {
@@ -73,6 +197,7 @@ impl StatusBanner {
             detail: None,
             extra: None,
             announce: false,
+            enter: false,
         }
     }
 
@@ -92,6 +217,7 @@ impl StatusBanner {
             detail: None,
             extra: None,
             announce: false,
+            enter: false,
         }
     }
 
@@ -106,6 +232,14 @@ impl StatusBanner {
     /// feedback, not a turn line the board already says.
     pub fn announce(mut self) -> StatusBanner {
         self.announce = true;
+        self
+    }
+
+    /// Fade in from just above when it appears, once per title: a game's result, which takes the
+    /// turn line's place once a game. Not for a banner that comes back every few seconds (a
+    /// puzzle's), where the motion would slow the next one down. At rest with motion reduced.
+    pub fn enter(mut self) -> StatusBanner {
+        self.enter = true;
         self
     }
 
@@ -130,8 +264,11 @@ impl RenderOnce for StatusBanner {
             Tone::Alert => (tint(palette.warning, 16.), palette.text),
         };
         let plain = self.glyph.is_none();
+        let enter = self
+            .enter
+            .then(|| SharedString::from(format!("status-enter-{}", self.title)));
         // Read as a status: its title names it, its detail describes it.
-        h_flex()
+        let banner = h_flex()
             .id("status-banner")
             .test_support()
             .role(Role::Status)
@@ -200,7 +337,18 @@ impl RenderOnce for StatusBanner {
                     })),
             )
             // Its action sits at the end of the row, centred against the text, not under it.
-            .children(self.extra.map(|extra| div().flex_none().child(extra)))
+            .children(self.extra.map(|extra| div().flex_none().child(extra)));
+        match enter {
+            // Its height is there from the first frame, so what is under it moves once, as
+            // without the entrance; only the banner's own surface eases in.
+            Some(id) => EffectTransition::new(BANNER_ENTER)
+                .ease(cubic_bezier(0.23, 1., 0.32, 1.))
+                .fade(0., 1.)
+                .slide_y(px(-4.), px(0.))
+                .apply(banner, id)
+                .into_any_element(),
+            None => banner.into_any_element(),
+        }
     }
 }
 

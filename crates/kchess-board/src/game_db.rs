@@ -535,7 +535,7 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
         let cancel = handle.downgrade();
         v_flex()
             .gap(px(8.))
-            .child(widgets::progress_bar(share, palette))
+            .child(widgets::progress_bar("game-db-progress", share, palette))
             .child(hint(text))
             .child(
                 h_flex().child(

@@ -18,6 +18,8 @@ mod voice;
 mod voice_history;
 
 use rows::*;
+#[cfg(test)]
+pub(crate) use rows::{REVEAL_FADE, REVEAL_LIT};
 
 use crate::pages::PageView;
 use kchess_domain::training::engine_levels;
@@ -238,6 +240,8 @@ pub struct SettingsPage {
     scroll: ScrollHandle,
     /// The row ⌘K opened the category at, lit for a moment.
     reveal: Option<Reveal>,
+    /// How many rows ⌘K has revealed, which tells each reveal's light from the last.
+    reveals: u64,
     volume: Entity<SliderState>,
     poll: Entity<SelectState<Vec<SharedString>>>,
     /// Interface size: Auto (its percent here) and the steps; refilled when either changes.
@@ -535,6 +539,7 @@ impl SettingsPage {
             area: Measured::default(),
             scroll: ScrollHandle::new(),
             reveal: None,
+            reveals: 0,
             volume,
             poll,
             zoom,
@@ -686,8 +691,16 @@ impl SettingsPage {
     /// is lit for a moment so the eye finds it: ⌘K found the category by that row.
     pub fn reveal(&mut self, section: Section, title: &'static str, cx: &mut Context<Self>) {
         self.show(section, cx);
-        let fade = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(REVEAL_LIT).await;
+        // With motion reduced the light goes at once, as it came.
+        let fade = !cx.reduce_motion();
+        let lit = if fade {
+            REVEAL_LIT + REVEAL_FADE
+        } else {
+            REVEAL_LIT
+        };
+        self.reveals += 1;
+        let task = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(lit).await;
             this.update(cx, |this, cx| {
                 this.reveal = None;
                 cx.notify();
@@ -698,7 +711,9 @@ impl SettingsPage {
             title,
             pin: std::rc::Rc::new(std::cell::Cell::new(Pin::Start)),
             scroll: self.scroll.clone(),
-            _fade: fade,
+            serial: self.reveals,
+            fade,
+            _fade: task,
         });
         cx.notify();
     }
@@ -1108,6 +1123,22 @@ mod tests {
     use gpui_kit::px;
     use kchess_contracts::types::AppTheme;
     use serde_json::json;
+
+    /// A revealed row's light stays full while it is lit, then goes, easing in and out.
+    #[test]
+    fn a_revealed_rows_light_holds_then_fades() {
+        use super::{REVEAL_FADE, REVEAL_LIT, reveal_faded};
+        let lit = REVEAL_LIT.as_secs_f32() / (REVEAL_LIT + REVEAL_FADE).as_secs_f32();
+        assert_eq!(reveal_faded(0.), 0.);
+        assert_eq!(reveal_faded(lit), 0.);
+        let half = reveal_faded(lit + (1. - lit) / 2.);
+        assert!(
+            (0.4..0.7).contains(&half),
+            "half way through the fade: {half}"
+        );
+        assert!(reveal_faded(lit + (1. - lit) / 8.) < 0.1, "slow to start");
+        assert_eq!(reveal_faded(1.), 1.);
+    }
 
     #[test]
     fn a_revealed_row_is_kept_near_the_top_until_the_person_scrolls() {

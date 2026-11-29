@@ -42,6 +42,7 @@ The board editor sets up well-known openings and endgames in one click, and Gues
 - A mark you give a move on the Analysis board, such as ?? or !?, shows on the board beside the move, ahead of the review's own.
 - The board handles as it does on Lichess: your move lands the moment you make it, so you can premove straight away; a clicked move slides while a dragged one drops in place, castling moves the rook at once, and a piece taken fades as its taker arrives.
 - The promotion picker opens on the pawn's file, queen first, as on Lichess. Hold Ctrl to choose the piece instead of an automatic queen, even for a premove, and premoves are offered only where the move could still be legal on your turn.
+- A game's result fades in when the game ends, download bars fill smoothly instead of in steps, and the setting a search takes you to fades back once you've seen it.
 
 ### Fixed
 

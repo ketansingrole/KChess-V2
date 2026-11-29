@@ -226,6 +226,7 @@ impl LocalPage {
                         },
                     )
                     .announce()
+                    .enter()
                     .detail(SharedString::from(result.reason.clone())),
                 )
             }

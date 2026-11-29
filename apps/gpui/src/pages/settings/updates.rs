@@ -435,7 +435,7 @@ impl SettingsPage {
                         .child(notes()),
                 )
                 .when(phase == Phase::Downloading, |block| {
-                    block.child(widgets::progress_bar(percent, palette))
+                    block.child(widgets::progress_bar("update-progress", percent, palette))
                 })
         });
         let about = h_flex()

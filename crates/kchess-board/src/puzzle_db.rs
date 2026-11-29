@@ -345,7 +345,7 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
         let (share, text) = this.progress_line();
         v_flex()
             .gap(px(8.))
-            .child(widgets::progress_bar(share, palette))
+            .child(widgets::progress_bar("puzzle-db-progress", share, palette))
             .child(hint(text))
             .child(
                 h_flex().child(
