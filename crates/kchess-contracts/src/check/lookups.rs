@@ -5,7 +5,6 @@ use serde_json::Value;
 
 use kchess_domain::color::Color;
 use kchess_domain::misc::patterns;
-use kchess_domain::misc::value::J;
 use kchess_domain::variant::{VARIANTS, Variant};
 
 use super::*;
@@ -14,7 +13,7 @@ use crate::types::{
 };
 
 impl Validate for PositionLookupKind {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         picked(value, POSITION_LOOKUP_KINDS, None)
     }
 }
@@ -47,8 +46,8 @@ enum SentSide {
 pub const EXPLORER_RATINGS: [u32; 9] = [400, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
 
 impl Validate for LookupOptions {
-    fn validate(value: J) -> Result<Self, Refusal> {
-        if matches!(value, J::Undef) {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        if matches!(value, Value::Null) {
             return Ok(LookupOptions::default());
         }
         let sent: SentFilters = decode(value, |keys| match keys {
@@ -187,33 +186,47 @@ pub fn position_lookup(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
-    fn obj(fields: Vec<(&str, J)>) -> J {
-        J::Obj(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
+    fn obj(fields: Vec<(&str, Value)>) -> Value {
+        Value::Object(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
     }
 
     #[test]
     fn explorer_filters_keep_their_messages() {
-        let speeds = obj(vec![("speeds", J::Arr(vec![J::Str("bogus".into())]))]);
+        let speeds = obj(vec![(
+            "speeds",
+            Value::Array(vec![Value::String("bogus".into())]),
+        )]);
         assert!(
             check::<LookupOptions>(speeds)
                 .unwrap_err()
                 .starts_with("speeds: invalid value, expected one of ultraBullet")
         );
         assert_eq!(
-            check::<LookupOptions>(J::Str("x".into())),
+            check::<LookupOptions>(Value::String("x".into())),
             Err("Invalid explorer filters.".into())
         );
-        let variant = obj(vec![("variant", J::Str("bughouse".into()))]);
+        let variant = obj(vec![("variant", Value::String("bughouse".into()))]);
         assert_eq!(
             check::<LookupOptions>(variant),
             Err("Invalid variant.".into())
         );
-        let ratings = obj(vec![("ratings", J::Arr(vec![J::Num(1234.0)]))]);
+        let ratings = obj(vec![("ratings", Value::Array(vec![json!(1234.0)]))]);
         assert!(
             check::<LookupOptions>(ratings)
                 .unwrap_err()
                 .starts_with("ratings: invalid value, expected one of 400, 1000")
         );
+    }
+
+    /// A rating written as a float is the integer, one written as text is not a rating, and a
+    /// player given as `null` is refused where one left out is none.
+    #[test]
+    fn a_rating_is_a_number_and_a_player_is_not_null() {
+        assert!(check::<LookupOptions>(json!({ "ratings": [1600.0] })).is_ok());
+        assert!(check::<LookupOptions>(json!({ "ratings": ["1600"] })).is_err());
+        assert!(check::<LookupOptions>(json!({})).is_ok());
+        assert!(check::<LookupOptions>(json!({ "player": null })).is_err());
     }
 }

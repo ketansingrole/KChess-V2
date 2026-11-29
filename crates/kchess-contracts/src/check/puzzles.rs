@@ -6,7 +6,6 @@ use serde_json::Value;
 
 use kchess_domain::color;
 use kchess_domain::misc::patterns;
-use kchess_domain::misc::value::J;
 
 use super::*;
 use crate::types::{
@@ -30,7 +29,7 @@ fn local_day(text: &str, msg: &'static str) -> Result<(), Refusal> {
 }
 
 /// A whole number from `min` to `max`; any rejection is `msg`.
-fn integer(value: J, min: u64, max: u64, msg: &'static str) -> Result<u64, Refusal> {
+fn integer(value: Value, min: u64, max: u64, msg: &'static str) -> Result<u64, Refusal> {
     let n: u64 = decode(value, plain).map_err(|_| msg.to_owned())?;
     within(n, min, max, Some(msg), "")?;
     Ok(n)
@@ -54,7 +53,7 @@ fn narrow(n: u64) -> u32 {
 pub struct PuzzleId(pub String);
 
 impl Validate for PuzzleId {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const MSG: &str = "Invalid puzzle.";
         let text: String = decode(value, |_| Some(MSG))?;
         matches(&text, patterns::puzzle_id, Some(MSG), "", "")?;
@@ -68,7 +67,7 @@ impl Validate for PuzzleId {
 pub struct Days(pub u32);
 
 impl Validate for Days {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         integer(value, 1, 365, "Invalid number of days.").map(|n| Days(narrow(n)))
     }
 }
@@ -79,7 +78,7 @@ impl Validate for Days {
 pub struct ActivityMax(pub u32);
 
 impl Validate for ActivityMax {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         integer(value, 1, 200, "Invalid number of puzzles.").map(|n| ActivityMax(narrow(n)))
     }
 }
@@ -94,7 +93,7 @@ struct SentPuzzleRequest {
 }
 
 impl Validate for PuzzleRequest {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let sent: SentPuzzleRequest = decode(value, |keys| match keys {
             ["account"] => Some("Invalid account."),
             ["angle"] => Some(THEME),
@@ -137,7 +136,7 @@ struct SentPuzzleSolve {
 }
 
 impl Validate for PuzzleSolveRequest {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let sent: SentPuzzleSolve = decode(value, |keys| match keys {
             ["account"] => Some(USERNAME),
             ["angle"] => Some(THEME),
@@ -170,7 +169,7 @@ struct SentLocalQuery {
 }
 
 impl Validate for LocalPuzzleQuery {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let sent: SentLocalQuery = decode(value, |keys| match keys {
             ["theme"] => Some(THEME),
             ["minRating" | "maxRating"] => Some("Invalid rating."),
@@ -202,7 +201,7 @@ struct SentLadderQuery {
 }
 
 impl Validate for LocalLadderQuery {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let sent: SentLadderQuery = decode(value, |keys| match keys {
             ["from" | "to"] => Some("Invalid rating."),
             ["count"] => Some("Invalid puzzle count."),
@@ -258,7 +257,7 @@ struct SentAttempt {
 }
 
 impl Validate for PuzzleAttemptInput {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const MSG: Msg = Some(ATTEMPT);
         let sent: SentAttempt = decode(value, |keys| match keys {
             ["puzzle", "lastMove"] | ["puzzle", "solution", "[]"] => Some("Invalid move."),
@@ -343,7 +342,7 @@ struct SentProgressQuery {
 }
 
 impl Validate for PuzzleProgressQuery {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const MSG: &str = "Invalid puzzle history query.";
         let sent: SentProgressQuery = decode(value, |_| Some(MSG))?;
         local_day(&sent.today, MSG)?;
@@ -358,7 +357,7 @@ impl Validate for PuzzleProgressQuery {
 /* ── Training runs ── */
 
 impl Validate for RunKind {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         picked(value, RUN_KINDS, Some("Invalid kind of run."))
     }
 }
@@ -408,7 +407,7 @@ struct SentRun {
 }
 
 impl Validate for RunInput {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let sent: SentRun = decode(value, |keys| match keys {
             ["kind"] => Some("Invalid kind of run."),
             ["score"] => Some("Invalid score."),
@@ -460,7 +459,7 @@ impl Validate for RunInput {
 pub struct VoiceId(pub i64);
 
 impl Validate for VoiceId {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         integer(value, 1, MAX_SAFE, VOICE).map(|n| VoiceId(n as i64))
     }
 }
@@ -471,7 +470,7 @@ impl Validate for VoiceId {
 pub struct VoiceLimit(pub u32);
 
 impl Validate for VoiceLimit {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         integer(value, 1, 5000, "Invalid number of entries.").map(|n| VoiceLimit(narrow(n)))
     }
 }
@@ -503,7 +502,7 @@ fn score(n: f64, path: &str) -> Result<(), Refusal> {
 }
 
 impl Validate for VoiceAttemptInput {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let sent: SentVoiceAttempt = decode(value, |keys| match keys {
             ["words"] | ["words", "[]"] => None,
             _ => Some(VOICE),
@@ -558,7 +557,7 @@ struct SentVoiceUpdate {
 }
 
 impl Validate for VoiceUpdate {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let sent: SentVoiceUpdate = decode(value, |_| Some(VOICE))?;
         let outcome = match sent.outcome {
             Some(outcome) => {
@@ -580,26 +579,24 @@ impl Validate for VoiceUpdate {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
-    fn obj(fields: Vec<(&str, J)>) -> J {
-        J::Obj(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
+    fn obj(fields: Vec<(&str, Value)>) -> Value {
+        Value::Object(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
     }
 
     #[test]
     fn a_puzzle_id_and_counts_keep_their_messages() {
         assert_eq!(
-            check::<PuzzleId>(J::Str("no!".into())),
+            check::<PuzzleId>(Value::String("no!".into())),
             Err("Invalid puzzle.".into())
         );
+        assert_eq!(check::<PuzzleId>(json!(1.0)), Err("Invalid puzzle.".into()));
         assert_eq!(
-            check::<PuzzleId>(J::Num(1.0)),
-            Err("Invalid puzzle.".into())
-        );
-        assert_eq!(
-            check::<VoiceLimit>(J::Num(0.0)),
+            check::<VoiceLimit>(json!(0.0)),
             Err("Invalid number of entries.".into())
         );
-        assert_eq!(check::<VoiceId>(J::Num(3.0)), Ok(VoiceId(3)));
+        assert_eq!(check::<VoiceId>(json!(3.0)), Ok(VoiceId(3)));
     }
 
     #[test]
@@ -687,34 +684,48 @@ mod tests {
     #[test]
     fn a_puzzle_request_trims_its_account_and_reads_its_color() {
         let sent = obj(vec![
-            ("account", J::Str(" Alice ".into())),
-            ("angle", J::Str("mix".into())),
-            ("difficulty", J::Str("normal".into())),
-            ("color", J::Str("black".into())),
+            ("account", Value::String(" Alice ".into())),
+            ("angle", Value::String("mix".into())),
+            ("difficulty", Value::String("normal".into())),
+            ("color", Value::String("black".into())),
         ]);
         let request = check::<PuzzleRequest>(sent).unwrap();
         assert_eq!(request.account, "Alice");
         assert_eq!(request.color, Some(color::Color::Black));
         let bad = obj(vec![
-            ("account", J::Str(String::new())),
-            ("angle", J::Str("mix".into())),
-            ("difficulty", J::Str("normal".into())),
-            ("color", J::Str("red".into())),
+            ("account", Value::String(String::new())),
+            ("angle", Value::String("mix".into())),
+            ("difficulty", Value::String("normal".into())),
+            ("color", Value::String("red".into())),
         ]);
         assert_eq!(check::<PuzzleRequest>(bad), Err("Invalid color.".into()));
     }
 
     #[test]
     fn a_run_keeps_its_detail_in_order() {
-        let detail = obj(vec![("b", J::Num(2.0)), ("a", J::Str("x".into()))]);
+        let detail = obj(vec![("b", json!(2.0)), ("a", Value::String("x".into()))]);
         let run = obj(vec![
-            ("kind", J::Str("storm".into())),
-            ("variant", J::Str("3min".into())),
-            ("score", J::Num(4.0)),
+            ("kind", Value::String("storm".into())),
+            ("variant", Value::String("3min".into())),
+            ("score", json!(4.0)),
             ("detail", detail),
         ]);
         let run = check::<RunInput>(run).unwrap();
         let keys: Vec<&String> = run.detail.keys().collect();
         assert_eq!(keys, ["b", "a"]);
+    }
+
+    /// A count written as a float is the integer; one written as text, or not given, is refused
+    /// with the count's own message.
+    #[test]
+    fn a_count_is_a_number_however_written() {
+        assert_eq!(check::<Days>(json!(30.0)), Ok(Days(30)));
+        for refused in [json!("30"), Value::Null, json!(30.5)] {
+            assert_eq!(
+                check::<Days>(refused.clone()),
+                Err("Invalid number of days.".into()),
+                "{refused}"
+            );
+        }
     }
 }

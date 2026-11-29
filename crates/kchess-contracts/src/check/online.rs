@@ -7,7 +7,6 @@ use kchess_domain::misc::constants::{
     CORRESPONDENCE_DAYS, TV_CHANNELS,
 };
 use kchess_domain::misc::patterns;
-use kchess_domain::misc::value::J;
 use kchess_domain::variant::{VARIANTS, Variant};
 
 use super::*;
@@ -17,7 +16,7 @@ use crate::types::{
 };
 
 /// Some text, every rejection of it `msg`.
-fn text_or(value: J, msg: &'static str) -> Result<String, Refusal> {
+fn text_or(value: Value, msg: &'static str) -> Result<String, Refusal> {
     decode::<String>(value, plain).map_err(|_| msg.to_owned())
 }
 
@@ -64,7 +63,7 @@ text_newtype!(
 );
 
 impl Validate for FullFen {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid position.";
         let text = text_or(value, INVALID)?;
         fen(&text, Some(INVALID), Some(INVALID), "")?;
@@ -73,7 +72,7 @@ impl Validate for FullFen {
 }
 
 impl Validate for TournamentId {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid tournament.";
         let text = text_or(value, INVALID)?;
         matches(&text, patterns::lichess_id, Some(INVALID), "", "")?;
@@ -82,7 +81,7 @@ impl Validate for TournamentId {
 }
 
 impl Validate for TournamentPassword {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid password.";
         let text = text_or(value, INVALID)?;
         max_chars(&text, 100, Some(INVALID), "")?;
@@ -91,7 +90,7 @@ impl Validate for TournamentPassword {
 }
 
 impl Validate for ChatText {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let text = text_or(value, "Invalid message.")?;
         let text = js::trim(&text);
         min_chars(text, 1, Some("Type a message first."), "")?;
@@ -102,7 +101,7 @@ impl Validate for ChatText {
 }
 
 impl Validate for BroadcastQuery {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, plain)?;
         let text = js::trim(&text);
         max_chars(text, 100, None, "")?;
@@ -111,7 +110,7 @@ impl Validate for BroadcastQuery {
 }
 
 impl Validate for VoiceAudio {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid audio.";
         let audio = text_or(value, INVALID)?;
         let base64 = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=');
@@ -133,7 +132,7 @@ impl Validate for VoiceAudio {
 pub struct PresenceUsers(pub Vec<String>);
 
 impl Validate for PresenceUsers {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid users.";
         let names: Vec<String> = decode(value, |keys| match keys {
             [] => Some(INVALID),
@@ -155,7 +154,7 @@ impl Validate for PresenceUsers {
 pub struct VoiceGrammar(pub Vec<String>);
 
 impl Validate for VoiceGrammar {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid voice grammar.";
         let phrases: Vec<String> = decode(value, plain).map_err(|_| INVALID.to_owned())?;
         within(phrases.len(), 1, 4096, Some(INVALID), "")?;
@@ -172,7 +171,7 @@ impl Validate for VoiceGrammar {
 pub struct SampleRate(pub f64);
 
 impl Validate for SampleRate {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid sample rate.";
         let rate: f64 = decode(value, plain).map_err(|_| INVALID.to_owned())?;
         ensure(rate.is_finite(), Some(INVALID), "", || {
@@ -190,25 +189,25 @@ pub type WatchSession = Bounded<1, 4_294_967_295>;
 pub type StandingPage = Bounded<1, 200>;
 
 impl Validate for OnlineAction {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         picked(value, ONLINE_ACTIONS, Some("Invalid game action."))
     }
 }
 
 impl Validate for ChatRoom {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         picked(value, CHAT_ROOMS, Some("Invalid chat room."))
     }
 }
 
 impl Validate for DeclineReason {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         picked(value, DECLINE_REASONS, Some("Invalid reason."))
     }
 }
 
 impl Validate for TournamentSystem {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let systems: Vec<&str> = TournamentSystem::ALL.iter().map(|s| s.as_str()).collect();
         picked(value, &systems, Some("Invalid tournament."))
     }
@@ -216,24 +215,24 @@ impl Validate for TournamentSystem {
 
 impl Validate for WatchTarget {
     /// A TV channel KChess lists, or else a game id; anything else is no game to watch.
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let channels: Vec<&str> = TV_CHANNELS.iter().map(|(key, _)| *key).collect();
         watch_target(value, &channels)
     }
 }
 
 /// A game to watch among `channels`: a valid channel wins; otherwise a game id is checked.
-pub fn watch_target(value: J, channels: &[&str]) -> Result<WatchTarget, Refusal> {
+pub fn watch_target(value: Value, channels: &[&str]) -> Result<WatchTarget, Refusal> {
     let invalid = || "Invalid game to watch.".to_string();
-    if !value.is_object() {
+    if !is_object(&value) {
         return Err(invalid());
     }
-    if let Some(channel) = value.get("channel").and_then(J::str)
+    if let Some(channel) = value.get("channel").and_then(Value::as_str)
         && channels.contains(&channel)
     {
         return Ok(WatchTarget::Channel(channel.to_owned()));
     }
-    match value.get("gameId").and_then(J::str) {
+    match value.get("gameId").and_then(Value::as_str) {
         Some(id) => {
             matches(id, patterns::game_id, Some("Invalid game id."), "", "")?;
             Ok(WatchTarget::Game(id.to_owned()))
@@ -259,7 +258,7 @@ struct SentOnlineOptions {
 }
 
 impl Validate for OnlineOptions {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let sent: SentOnlineOptions = decode(value, |keys| match keys {
             [] => Some("Invalid game options."),
             ["minutes"] => Some("Invalid time control."),
@@ -277,7 +276,7 @@ impl Validate for OnlineOptions {
         within(sent.increment, 0, 180, Some("Invalid increment."), "")?;
         let color = Some("Invalid color.");
         one_of(&sent.color, CHALLENGE_COLORS, color, "")?;
-        let color: ChallengeColor = picked(J::Str(sent.color), CHALLENGE_COLORS, color)?;
+        let color: ChallengeColor = picked(Value::String(sent.color), CHALLENGE_COLORS, color)?;
         if let Some(days) = sent.days {
             let msg = Some("Invalid days per move.");
             one_of_numbers(days as f64, &CORRESPONDENCE_DAYS, msg, "")?;
@@ -336,7 +335,7 @@ struct SentArena {
 }
 
 impl Validate for NewArena {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let sent: SentArena = decode(value, |keys| match keys {
             ["clockTime"] => Some("Invalid clock."),
             ["clockIncrement"] => Some("Invalid increment."),
@@ -402,6 +401,7 @@ impl Validate for NewArena {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn texts_and_names_are_kept_as_sent_or_trimmed() {
@@ -443,26 +443,26 @@ mod tests {
         assert_eq!(checked::<PresenceUsers>(json!([1])), Err(USERNAME.into()));
     }
 
-    fn obj(fields: Vec<(&str, J)>) -> J {
-        J::Obj(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
+    fn obj(fields: Vec<(&str, Value)>) -> Value {
+        Value::Object(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
     }
 
     #[test]
     fn a_watch_target_is_a_listed_channel_or_a_game() {
-        let channel = obj(vec![("channel", J::Str("rapid".into()))]);
+        let channel = obj(vec![("channel", Value::String("rapid".into()))]);
         assert_eq!(
             check::<WatchTarget>(channel),
             Ok(WatchTarget::Channel("rapid".into()))
         );
         let both = obj(vec![
-            ("channel", J::Str("nowhere".into())),
-            ("gameId", J::Str("abcdefgh".into())),
+            ("channel", Value::String("nowhere".into())),
+            ("gameId", Value::String("abcdefgh".into())),
         ]);
         assert_eq!(
             check::<WatchTarget>(both),
             Ok(WatchTarget::Game("abcdefgh".into()))
         );
-        let neither = obj(vec![("channel", J::Str("nowhere".into()))]);
+        let neither = obj(vec![("channel", Value::String("nowhere".into()))]);
         assert_eq!(
             check::<WatchTarget>(neither),
             Err("Invalid game to watch.".into())
@@ -476,13 +476,13 @@ mod tests {
     #[test]
     fn online_options_read_as_the_core_takes_them() {
         let options = obj(vec![
-            ("minutes", J::Num(10.0)),
-            ("increment", J::Num(5.0)),
-            ("color", J::Str("white".into())),
-            ("rated", J::Bool(false)),
-            ("variant", J::Str("chess960".into())),
-            ("target", J::Str("  ".into())),
-            ("account", J::Str(" Alice ".into())),
+            ("minutes", json!(10.0)),
+            ("increment", json!(5.0)),
+            ("color", Value::String("white".into())),
+            ("rated", Value::Bool(false)),
+            ("variant", Value::String("chess960".into())),
+            ("target", Value::String("  ".into())),
+            ("account", Value::String(" Alice ".into())),
         ]);
         let read = check::<OnlineOptions>(options).unwrap();
         assert_eq!((read.minutes, read.increment), (10, 5));
@@ -491,10 +491,10 @@ mod tests {
         assert_eq!(read.target, None);
         assert_eq!(read.account.as_deref(), Some("Alice"));
         let long = obj(vec![
-            ("minutes", J::Num(181.0)),
-            ("increment", J::Num(0.0)),
-            ("color", J::Str("white".into())),
-            ("rated", J::Bool(false)),
+            ("minutes", json!(181.0)),
+            ("increment", json!(0.0)),
+            ("color", Value::String("white".into())),
+            ("rated", Value::Bool(false)),
         ]);
         assert_eq!(
             check::<OnlineOptions>(long),
@@ -505,26 +505,52 @@ mod tests {
     #[test]
     fn speech_arguments_keep_their_messages() {
         assert_eq!(
-            check::<SampleRate>(J::Num(f64::INFINITY)),
+            check::<SampleRate>(json!(1e9)),
             Err("Invalid sample rate.".into())
         );
         assert_eq!(
-            check::<VoiceGrammar>(J::Arr(vec![])),
+            check::<VoiceGrammar>(Value::Array(vec![])),
             Err("Invalid voice grammar.".into())
         );
         assert_eq!(
-            check::<ChatText>(J::Str("  ".into())),
+            check::<ChatText>(Value::String("  ".into())),
             Err("Type a message first.".into())
         );
     }
 
+    /// A number is not text, a number written as text is not a number, and a chat message's
+    /// limit counts UTF-16 units (70 two-unit characters fit, 71 do not).
     #[test]
-    fn binary_data_is_not_text() {
-        let bytes = J::Bytes {
-            len: 2,
-            head: b"hi".to_vec(),
-        };
-        assert_eq!(check::<ChatText>(bytes), Err("Invalid message.".into()));
+    fn text_numbers_and_lengths_are_read_as_they_were() {
+        assert_eq!(check::<ChatText>(json!(5)), Err("Invalid message.".into()));
+        assert_eq!(
+            check::<SampleRate>(json!("16000")),
+            Err("Invalid sample rate.".into())
+        );
+        assert!(check::<ChatText>(json!("😀".repeat(70))).is_ok());
+        assert_eq!(
+            check::<ChatText>(json!("😀".repeat(71))),
+            Err("Chat messages are limited to 140 characters.".into())
+        );
+    }
+
+    /// A channel that is not text names no channel, so the game id decides; a game id given as
+    /// `null` is no game to watch.
+    #[test]
+    fn a_watch_target_reads_only_text() {
+        let channels = ["rapid"];
+        assert_eq!(
+            watch_target(json!({ "channel": null, "gameId": "abcdefgh" }), &channels),
+            Ok(WatchTarget::Game("abcdefgh".into()))
+        );
+        assert_eq!(
+            watch_target(json!({ "channel": 3, "gameId": null }), &channels),
+            Err("Invalid game to watch.".into())
+        );
+        assert_eq!(
+            watch_target(json!(["rapid"]), &channels),
+            Err("Invalid game to watch.".into())
+        );
     }
 
     #[test]

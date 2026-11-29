@@ -1,6 +1,5 @@
 //! The arguments of the engine methods: the computer's level and options, and analysis requests.
 
-use kchess_domain::misc::value::J;
 use kchess_domain::replay;
 use kchess_domain::variant::{VARIANTS, Variant};
 
@@ -13,14 +12,14 @@ const LINES: Msg = Some("Invalid number of engine lines.");
 const THINK_TIME: Msg = Some("Invalid think time.");
 
 impl Validate for EngineLevel {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         picked(value, ENGINE_LEVELS, Some("Invalid engine level."))
     }
 }
 
 /// A variant KChess plays, by its Lichess key.
 impl Validate for Variant {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         picked(value, VARIANTS, Some("Invalid variant."))
     }
 }
@@ -28,8 +27,8 @@ impl Validate for Variant {
 /// Another variant's start must be legal by its rules; a standard one is a FEN the engine takes.
 /// Absent options are the defaults. A variant with standard rules is dropped.
 impl Validate for BestMoveOptions {
-    fn validate(value: J) -> Result<Self, Refusal> {
-        if matches!(value, J::Undef) {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        if value.is_null() {
             return Ok(BestMoveOptions::default());
         }
         let mut options: BestMoveOptions = decode(value, |keys| match keys {
@@ -81,7 +80,7 @@ fn variant_analysis_position(request: &AnalysisRequest, variant: Variant) -> Res
 
 /// The request's shape, and a position its moves reach.
 impl Validate for AnalysisRequest {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let request: AnalysisRequest = decode(value, |keys| match keys {
             [] | ["infinite"] => Some("Invalid engine options."),
             ["fen"] => Some("Invalid position."),
@@ -127,23 +126,24 @@ impl Validate for AnalysisRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn a_level_and_a_variant_are_named() {
         assert_eq!(
-            check::<EngineLevel>(J::Str("strong-club".into())),
+            check::<EngineLevel>(Value::String("strong-club".into())),
             Ok(EngineLevel::StrongClub)
         );
         assert_eq!(
-            check::<EngineLevel>(J::Str("grandmaster".into())),
+            check::<EngineLevel>(Value::String("grandmaster".into())),
             Err("Invalid engine level.".into())
         );
         assert_eq!(
-            check::<Variant>(J::Str("crazyhouse".into())),
+            check::<Variant>(Value::String("crazyhouse".into())),
             Ok(Variant::Crazyhouse)
         );
         assert_eq!(
-            check::<Variant>(J::Str("chess".into())),
+            check::<Variant>(Value::String("chess".into())),
             Err("Invalid variant.".into())
         );
     }
@@ -195,19 +195,19 @@ mod tests {
         );
     }
 
-    fn obj(fields: Vec<(&str, J)>) -> J {
-        J::Obj(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
+    fn obj(fields: Vec<(&str, Value)>) -> Value {
+        Value::Object(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
     }
 
     #[test]
     fn absent_options_are_the_defaults() {
         assert_eq!(
-            check::<BestMoveOptions>(J::Undef),
+            check::<BestMoveOptions>(Value::Null),
             Ok(BestMoveOptions::default())
         );
         // A list is an object of its indices.
         assert_eq!(
-            check::<BestMoveOptions>(J::Arr(vec![])),
+            check::<BestMoveOptions>(Value::Array(vec![])),
             Ok(BestMoveOptions::default())
         );
     }
@@ -218,17 +218,17 @@ mod tests {
         let crowded = "rnbqkbnr/pppppppp/8/8/3q3N/4K3/1PPPPPPP/RNBQ1BNR w kq - 0 1";
         let refused = "Each side can have at most 16 pieces.".to_string();
         let analysis = obj(vec![
-            ("fen", J::Str(crowded.into())),
-            ("lines", J::Num(3.0)),
+            ("fen", Value::String(crowded.into())),
+            ("lines", json!(3.0)),
         ]);
         assert_eq!(check::<AnalysisRequest>(analysis), Err(refused.clone()));
-        let search = obj(vec![("fen", J::Str(crowded.into()))]);
+        let search = obj(vec![("fen", Value::String(crowded.into()))]);
         assert_eq!(check::<BestMoveOptions>(search), Err(refused));
         // Horde's thirty-six pawns are Horde's: Fairy-Stockfish plays them.
         let horde = "rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1";
         let search = obj(vec![
-            ("fen", J::Str(horde.into())),
-            ("variant", J::Str("horde".into())),
+            ("fen", Value::String(horde.into())),
+            ("variant", Value::String("horde".into())),
         ]);
         assert_eq!(
             check::<BestMoveOptions>(search),
@@ -239,17 +239,34 @@ mod tests {
             })
         );
         let search = obj(vec![
-            ("fen", J::Str(horde.into())),
-            ("variant", J::Str("crazyhouse".into())),
+            ("fen", Value::String(horde.into())),
+            ("variant", Value::String("crazyhouse".into())),
         ]);
         assert_eq!(
             check::<BestMoveOptions>(search),
             Err("Invalid position.".into())
         );
-        let search = obj(vec![("variant", J::Str("bughouse".into()))]);
+        let search = obj(vec![("variant", Value::String("bughouse".into()))]);
         assert_eq!(
             check::<BestMoveOptions>(search),
             Err("Invalid variant.".into())
+        );
+    }
+
+    /// Lines written as a float are the integer, lines written as text are refused, and a move
+    /// time given as `null` is refused where one left out is the default.
+    #[test]
+    fn lines_are_a_number_and_a_move_time_is_not_null() {
+        let request = |lines: Value| json!({ "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "lines": lines, "infinite": true });
+        assert!(checked::<AnalysisRequest>(request(json!(2.0))).is_ok());
+        assert_eq!(
+            checked::<AnalysisRequest>(request(json!("2"))),
+            Err(LINES.unwrap().into())
+        );
+        assert!(check::<BestMoveOptions>(json!({})).is_ok());
+        assert_eq!(
+            check::<BestMoveOptions>(json!({ "movetime": null })),
+            Err(THINK_TIME.unwrap().into())
         );
     }
 }

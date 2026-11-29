@@ -1,8 +1,8 @@
 //! An argument's check is its type: a core method receives each argument decoded and checked by
 //! the type's [`Validate`], whose refusal is the message the caller sees.
 //!
-//! Arguments arrive as the values a frontend sent (`J`: JSON, where a `null` at the top is an
-//! argument not given). A value of the wrong type takes the message its type names for that place
+//! Arguments arrive as the JSON a frontend sent, where a `null` at the top is an argument not
+//! given, read as [`decoder`] describes. A value of the wrong type takes the message its type names for that place
 //! (`decode`'s `messages`, by the keys of the rejected value's path, `[]` for a list position);
 //! without one, the decoder's own text prefixed by the path (`speeds[0]: unknown variant …`).
 //! The rules corpus (`kchess-domain/tests/rules_corpus.rs`) pins these messages: each type answers
@@ -13,12 +13,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use kchess_domain::misc::patterns;
-use kchess_domain::misc::value::{self, J};
 use kchess_domain::variant::Variant;
 use kchess_domain::{js, replay};
 
 mod accounts;
 mod ai;
+pub mod decoder;
 mod engine;
 mod gamedb;
 mod library;
@@ -44,22 +44,22 @@ pub use studies::*;
 /// Why an argument was refused, as the caller is told.
 pub type Refusal = String;
 
-/// A core method's argument type: decoded from the value as sent (`J::Undef` when absent), then
+/// A core method's argument type: decoded from the value as sent (`null` when absent), then
 /// checked and normalized.
 pub trait Validate: Sized {
-    fn validate(value: J) -> Result<Self, Refusal>;
+    fn validate(value: Value) -> Result<Self, Refusal>;
 }
 
 /// `value` decoded and checked as `T`.
-pub fn check<T: Validate>(value: J) -> Result<T, Refusal> {
+pub fn check<T: Validate>(value: Value) -> Result<T, Refusal> {
     T::validate(value)
 }
 
-/// An optional argument: absent (or `null`) is `None`, anything else is checked.
+/// An optional argument: absent (`null`) is `None`, anything else is checked.
 impl<T: Validate> Validate for Option<T> {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         match value {
-            J::Undef | J::Null => Ok(None),
+            Value::Null => Ok(None),
             value => T::validate(value).map(Some),
         }
     }
@@ -69,7 +69,7 @@ impl<T: Validate> Validate for Option<T> {
 macro_rules! decoded {
     ($($ty:ty),* $(,)?) => {$(
         impl Validate for $ty {
-            fn validate(value: J) -> Result<Self, Refusal> {
+            fn validate(value: Value) -> Result<Self, Refusal> {
                 decode(value, plain)
             }
         }
@@ -85,8 +85,11 @@ pub type Msg = Option<&'static str>;
 
 /// Decodes `value` as `T`. A rejection takes the message `messages` names for the keys of the
 /// rejected value's path, else the decoder's own text.
-pub fn decode<T: DeserializeOwned>(value: J, messages: fn(&[&str]) -> Msg) -> Result<T, Refusal> {
-    value::decode(value).map_err(|error| match messages(&error.keys()) {
+pub fn decode<T: DeserializeOwned>(
+    value: Value,
+    messages: fn(&[&str]) -> Msg,
+) -> Result<T, Refusal> {
+    decoder::decode(value).map_err(|error| match messages(&error.keys()) {
         Some(message) => message.to_owned(),
         None => error.to_string(),
     })
@@ -95,6 +98,11 @@ pub fn decode<T: DeserializeOwned>(value: J, messages: fn(&[&str]) -> Msg) -> Re
 /// No custom messages.
 pub fn plain(_: &[&str]) -> Msg {
     None
+}
+
+/// Whether `typeof value === 'object'` holds of a value that is not `null`: an object, or a list.
+pub fn is_object(value: &Value) -> bool {
+    value.is_object() || value.is_array()
 }
 
 /// `msg`, or a description of what the value at `path` should have been.
@@ -169,7 +177,7 @@ pub fn matches(
 
 /// A string from `options` (a wire enum's values), read as `T`; any rejection is `msg`, or the
 /// decoder's or the list's own text without one.
-pub fn picked<T: DeserializeOwned>(value: J, options: &[&str], msg: Msg) -> Result<T, Refusal> {
+pub fn picked<T: DeserializeOwned>(value: Value, options: &[&str], msg: Msg) -> Result<T, Refusal> {
     let text: String = decode(value, plain).map_err(|error| msg.map_or(error, str::to_owned))?;
     one_of(&text, options, msg, "")?;
     serde_json::from_value(Value::String(text)).map_err(|error| error.to_string())
@@ -181,7 +189,7 @@ pub fn picked<T: DeserializeOwned>(value: J, options: &[&str], msg: Msg) -> Resu
 pub struct Bounded<const MIN: u64, const MAX: u64>(pub u64);
 
 impl<const MIN: u64, const MAX: u64> Validate for Bounded<MIN, MAX> {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let n: u64 = decode(value, plain)?;
         within(n, MIN, MAX, None, "")?;
         Ok(Bounded(n))
@@ -248,7 +256,7 @@ pub fn analysis_position(text: &str, variant: Option<&str>) -> Result<(), Refusa
 pub struct Fen(pub String);
 
 impl Validate for Fen {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         decode(value, |_| Some("Invalid position.")).map(Fen)
     }
 }
@@ -259,7 +267,7 @@ impl Validate for Fen {
 pub struct Position(pub String);
 
 impl Validate for Position {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let Fen(text) = Fen::validate(value)?;
         analysis_position(&text, None)?;
         Ok(Position(text))
@@ -276,7 +284,7 @@ const USERNAME: &str = "Enter a valid Lichess username.";
 pub struct Username(pub String);
 
 impl Validate for Username {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some(USERNAME))?;
         username(&text).map(Username)
     }
@@ -295,12 +303,12 @@ pub fn username(text: &str) -> Result<String, Refusal> {
 pub struct OptionalAccount(pub String);
 
 impl Validate for OptionalAccount {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some("Invalid account."))?;
         if text.is_empty() {
             return Ok(OptionalAccount(text));
         }
-        Username::validate(J::Str(text)).map(|Username(name)| OptionalAccount(name))
+        Username::validate(Value::String(text)).map(|Username(name)| OptionalAccount(name))
     }
 }
 
@@ -312,7 +320,7 @@ impl Validate for OptionalAccount {
 pub struct LichessId(pub String);
 
 impl Validate for LichessId {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid id.";
         let text: String = decode(value, |_| Some(INVALID))?;
         matches(&text, patterns::lichess_id, Some(INVALID), "", "")?;
@@ -333,7 +341,7 @@ pub fn uci(text: &str) -> Result<(), Refusal> {
 pub struct Uci(pub String);
 
 impl Validate for Uci {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some("Invalid move."))?;
         uci(&text)?;
         Ok(Uci(text))
@@ -348,7 +356,7 @@ const GAME_ID: &str = "Invalid game id.";
 pub struct GameId(pub String);
 
 impl Validate for GameId {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some(GAME_ID))?;
         matches(&text, patterns::game_id, Some(GAME_ID), "", "")?;
         Ok(GameId(text))
@@ -361,7 +369,7 @@ impl Validate for GameId {
 pub struct PgnText(pub String);
 
 impl Validate for PgnText {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, plain)?;
         min_chars(&text, 1, None, "")?;
         max_chars(&text, 500_000, None, "")?;
@@ -375,7 +383,7 @@ impl Validate for PgnText {
 pub struct ReviewKey(pub String);
 
 impl Validate for ReviewKey {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const INVALID: &str = "Invalid review.";
         let key: String = decode(value, |_| Some(INVALID))?;
         matches(&key, patterns::review_key, Some(INVALID), "", "")?;
@@ -391,7 +399,7 @@ impl Validate for ReviewKey {
 pub struct LibraryId(pub String);
 
 impl Validate for LibraryId {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let id: String = decode(value, plain)?;
         min_chars(&id, 1, None, "")?;
         max_chars(&id, 80, None, "")?;
@@ -402,7 +410,7 @@ impl Validate for LibraryId {
 /// What `T` makes of `value` as sent: the value it keeps, as JSON, or its refusal.
 #[cfg(test)]
 fn checked<T: Validate + Serialize>(value: Value) -> Result<Value, Refusal> {
-    T::validate(J::from(&value)).map(|kept| serde_json::to_value(kept).expect("writes"))
+    T::validate(value).map(|kept| serde_json::to_value(kept).expect("writes"))
 }
 
 #[cfg(test)]
@@ -420,21 +428,20 @@ mod tests {
     }
 
     #[test]
-    fn an_optional_argument_is_absent_as_null_or_undefined() {
-        assert_eq!(check::<Option<bool>>(J::Undef), Ok(None));
-        assert_eq!(check::<Option<bool>>(J::Null), Ok(None));
-        assert_eq!(check::<Option<bool>>(J::Bool(true)), Ok(Some(true)));
+    fn an_optional_argument_is_absent_as_null() {
+        assert_eq!(check::<Option<bool>>(Value::Null), Ok(None));
+        assert_eq!(check::<Option<bool>>(json!(true)), Ok(Some(true)));
         assert_eq!(
-            check::<Option<bool>>(J::Str("yes".into())),
+            check::<Option<bool>>(json!("yes")),
             Err("invalid type: string \"yes\", expected a boolean".into())
         );
     }
 
     #[test]
     fn a_bounded_number_names_its_range() {
-        assert_eq!(check::<Bounded<1, 5>>(J::Num(3.0)), Ok(Bounded(3)));
+        assert_eq!(check::<Bounded<1, 5>>(json!(3)), Ok(Bounded(3)));
         assert_eq!(
-            check::<Bounded<1, 5>>(J::Num(6.0)),
+            check::<Bounded<1, 5>>(json!(6)),
             Err("invalid value, expected a number from 1 to 5".into())
         );
     }
@@ -448,9 +455,6 @@ mod tests {
             analysis_position(zh, Some("bughouse")),
             Err("Invalid variant.".into())
         );
-        assert_eq!(
-            check::<Position>(J::Num(1.0)),
-            Err("Invalid position.".into())
-        );
+        assert_eq!(check::<Position>(json!(1)), Err("Invalid position.".into()));
     }
 }

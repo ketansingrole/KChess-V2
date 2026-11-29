@@ -3,7 +3,6 @@
 
 use kchess_contracts::check::check;
 use kchess_contracts::types::{AppTheme, CustomThemeReport};
-use kchess_domain::misc::value::J;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -103,7 +102,7 @@ fn read_theme(path: &Path) -> Result<AppTheme> {
     let text = std::fs::read_to_string(path).map_err(|_| CoreError::new("unreadable"))?;
     let value: Value =
         serde_json::from_str(&text).map_err(|_| CoreError::new("The file is not valid JSON."))?;
-    check::<AppTheme>(J::from(&value)).map_err(CoreError::new)
+    check::<AppTheme>(value).map_err(CoreError::new)
 }
 
 #[cfg(test)]
@@ -136,6 +135,6 @@ mod tests {
         // The template is written once and never loaded.
         assert!(folder.join("_template.json").exists());
         let template: Value = serde_json::from_str(TEMPLATE).unwrap();
-        assert!(check::<AppTheme>(J::from(&template)).is_ok());
+        assert!(check::<AppTheme>(template).is_ok());
     }
 }

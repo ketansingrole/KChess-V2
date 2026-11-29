@@ -33,7 +33,6 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::BestMoveOptions;
 use kchess_domain::games::human::{self, Candidate};
 use kchess_domain::js::number_to_string as js_number;
-use kchess_domain::misc::value::J;
 use kchess_domain::training::uci_info::parse_info;
 
 /// The message a superseded search rejects with.
@@ -250,10 +249,10 @@ impl Search {
         configured: &str,
         options: Value,
     ) -> BoxFuture<'static, Result<String>> {
-        let checked = check::<Moves>(J::from(&moves)).and_then(|Moves(moves)| {
+        let checked = check::<Moves>(moves).and_then(|Moves(moves)| {
             let options = match options {
                 Value::Null => BestMoveOptions::default(),
-                options => check::<BestMoveOptions>(J::from(&options))?,
+                options => check::<BestMoveOptions>(options)?,
             };
             Ok((moves, options))
         });

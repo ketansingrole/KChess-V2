@@ -1,4 +1,4 @@
-//! Library documents, and the JavaScript-like values (`J`) arguments and documents are read as.
+//! Library documents, and the JavaScript-like values (`J`) the stored documents are read as.
 
 pub mod constants;
 pub mod documents;

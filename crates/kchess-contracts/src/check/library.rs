@@ -8,7 +8,6 @@ use kchess_domain::color::{self, Color};
 use kchess_domain::library::MAX_CHAPTERS;
 use kchess_domain::misc::MAX_DOCUMENT;
 use kchess_domain::misc::patterns;
-use kchess_domain::misc::value::J;
 use kchess_domain::training::repetition;
 
 use super::*;
@@ -24,7 +23,7 @@ use crate::types::{
 pub struct Side(#[serde(with = "kchess_domain::color::by_name")] pub Color);
 
 impl Validate for Side {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let name: String = picked(value, &["white", "black"], None)?;
         color::from_name(&name)
             .map(Side)
@@ -33,7 +32,7 @@ impl Validate for Side {
 }
 
 impl Validate for SessionKind {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         picked(value, SESSION_KINDS, None)
     }
 }
@@ -51,9 +50,9 @@ impl SessionObject {
 }
 
 impl Validate for SessionObject {
-    fn validate(value: J) -> Result<Self, Refusal> {
-        ensure(value.is_object(), None, "", || "an object".into())?;
-        Ok(SessionObject(value.into_value()))
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        ensure(is_object(&value), None, "", || "an object".into())?;
+        Ok(SessionObject(value))
     }
 }
 
@@ -74,13 +73,11 @@ impl SessionBase {
 }
 
 impl Validate for SessionBase {
-    fn validate(value: J) -> Result<Self, Refusal> {
-        ensure(value.is_object(), None, "", || "an object".into())?;
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        ensure(is_object(&value), None, "", || "an object".into())?;
         let session = match value.get("session") {
-            None | Some(J::Null | J::Undef) => None,
-            Some(session) if session.is_object() => {
-                Some(SessionObject(session.clone().into_value()))
-            }
+            None | Some(Value::Null) => None,
+            Some(session) if is_object(session) => Some(SessionObject(session.clone())),
             Some(_) => return Err("session must be an object or null".into()),
         };
         Ok(SessionBase { session })
@@ -100,11 +97,11 @@ impl ArchivedGame {
 }
 
 impl Validate for ArchivedGame {
-    fn validate(value: J) -> Result<Self, Refusal> {
-        if !value.truthy() || !value.is_object() {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        if !is_object(&value) {
             return Err("This game cannot be saved.".into());
         }
-        Ok(ArchivedGame(value.into_value()))
+        Ok(ArchivedGame(value))
     }
 }
 
@@ -114,7 +111,7 @@ impl Validate for ArchivedGame {
 pub struct RepertoireKey(pub String);
 
 impl Validate for RepertoireKey {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let key: String = decode(value, plain)?;
         min_chars(&key, 1, None, "")?;
         max_chars(&key, 200, None, "")?;
@@ -128,7 +125,7 @@ impl Validate for RepertoireKey {
 pub struct RepertoireLine(pub String);
 
 impl Validate for RepertoireLine {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let line: String = decode(value, plain)?;
         if !repetition::valid_line(&line) {
             return Err("A repertoire line must be its UCI moves.".into());
@@ -143,8 +140,8 @@ impl Validate for RepertoireLine {
 pub struct MissCounts(pub Keyed<f64>);
 
 impl Validate for MissCounts {
-    fn validate(value: J) -> Result<Self, Refusal> {
-        ensure(value.is_object(), None, "", || "an object".into())?;
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        ensure(is_object(&value), None, "", || "an object".into())?;
         const COUNT: &str = "a miss count must be a positive number";
         let counts: Keyed<f64> = decode(value, |_| Some(COUNT))?;
         for (_, count) in counts.iter() {
@@ -161,9 +158,8 @@ impl Validate for MissCounts {
 
 /// A view preference set or forgotten: one this release names, with a value of its type or null.
 impl Validate for crate::types::ViewPreference {
-    fn validate(value: J) -> Result<Self, Refusal> {
-        // Read as JSON, where a null value is the preference forgotten.
-        let value = value.into_value();
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        // Read by serde_json itself, where a null value is the preference forgotten.
         let named = value
             .get("key")
             .and_then(Value::as_str)
@@ -200,7 +196,7 @@ fn study_pgn(pgn: &str, path: &str) -> Result<(), Refusal> {
 pub struct StudyName(pub String);
 
 impl Validate for StudyName {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, plain)?;
         let text = js::trim(&text);
         min_chars(text, 1, None, "")?;
@@ -217,7 +213,7 @@ impl Validate for StudyName {
 pub struct ChapterPgn(pub String);
 
 impl Validate for ChapterPgn {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         // A game's PGN checks but its size: some text, not all blank.
         let text: String = decode(value, plain)?;
         min_chars(&text, 1, None, "")?;
@@ -349,14 +345,14 @@ struct SentStudy {
 /// One study command, chosen by its `op`, with the fields that command takes (others are
 /// dropped). A study to restore is passed on as it is; the core checks it.
 impl Validate for StudyCommand {
-    fn validate(value: J) -> Result<Self, Refusal> {
-        if !value.is_object() {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        if !is_object(&value) {
             let error = decode::<SentSave>(value, plain).err();
             return Err(error.unwrap_or_else(|| "invalid type, expected an object".into()));
         }
         // Commands newer than the recorded ones (Undo's restore, moving a chapter): told apart
         // before them, so their answers (an unknown command lists theirs) stay as recorded.
-        if value.get("op").and_then(J::str) == Some("restoreChapter") {
+        if value.get("op").and_then(Value::as_str) == Some("restoreChapter") {
             let sent: SentRestoreChapter = decode(value, plain)?;
             local_id(&sent.id, "id")?;
             local_id(&sent.chapter.id, "chapter.id")?;
@@ -368,7 +364,7 @@ impl Validate for StudyCommand {
                 index: sent.index,
             });
         }
-        if value.get("op").and_then(J::str) == Some("moveChapter") {
+        if value.get("op").and_then(Value::as_str) == Some("moveChapter") {
             let sent: SentMoveChapter = decode(value, plain)?;
             local_id(&sent.id, "id")?;
             local_id(&sent.chapter_id, "chapterId")?;
@@ -378,8 +374,8 @@ impl Validate for StudyCommand {
                 index: sent.index,
             });
         }
-        let tag = value.get("op").cloned().unwrap_or(J::Undef);
-        let op: StudyOp = decode(tag, plain).map_err(|error| format!("op: {error}"))?;
+        let op: StudyOp = decoder::decode_property(value.get("op").cloned())
+            .map_err(|error| format!("op: {error}"))?;
         Ok(match op {
             StudyOp::Save => {
                 let sent: SentSave = decode(value, plain)?;
@@ -479,9 +475,7 @@ impl Validate for StudyCommand {
             }
             StudyOp::Restore => {
                 let study = value.get("study").cloned().ok_or("missing field `study`")?;
-                StudyCommand::Restore {
-                    study: study.into_value(),
-                }
+                StudyCommand::Restore { study }
             }
         })
     }
@@ -493,8 +487,8 @@ mod tests {
     use crate::types::ViewPreference;
     use serde_json::json;
 
-    fn obj(fields: Vec<(&str, J)>) -> J {
-        J::Obj(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
+    fn obj(fields: Vec<(&str, Value)>) -> Value {
+        Value::Object(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
     }
 
     fn sent(command: StudyCommand) -> serde_json::Value {
@@ -505,16 +499,16 @@ mod tests {
     #[test]
     fn a_chapter_to_restore_is_checked() {
         let chapter = obj(vec![
-            ("id", J::Str("c1".into())),
-            ("name", J::Str("Rook endings".into())),
-            ("pgn", J::Str("1. e4 *".into())),
+            ("id", Value::String("c1".into())),
+            ("name", Value::String("Rook endings".into())),
+            ("pgn", Value::String("1. e4 *".into())),
         ]);
         let restore = obj(vec![
-            ("op", J::Str("restoreChapter".into())),
-            ("id", J::Str("s1".into())),
+            ("op", Value::String("restoreChapter".into())),
+            ("id", Value::String("s1".into())),
             ("chapter", chapter),
-            ("index", J::Num(1.0)),
-            ("extra", J::Str("dropped".into())),
+            ("index", json!(1.0)),
+            ("extra", Value::String("dropped".into())),
         ]);
         assert_eq!(
             sent(check::<StudyCommand>(restore).unwrap()),
@@ -526,9 +520,9 @@ mod tests {
             })
         );
         let without_chapter = obj(vec![
-            ("op", J::Str("restoreChapter".into())),
-            ("id", J::Str("s1".into())),
-            ("index", J::Num(0.0)),
+            ("op", Value::String("restoreChapter".into())),
+            ("id", Value::String("s1".into())),
+            ("index", json!(0.0)),
         ]);
         assert!(check::<StudyCommand>(without_chapter).is_err());
     }
@@ -537,20 +531,20 @@ mod tests {
     #[test]
     fn a_chapter_to_move_is_checked() {
         let moved = obj(vec![
-            ("op", J::Str("moveChapter".into())),
-            ("id", J::Str("s1".into())),
-            ("chapterId", J::Str("c1".into())),
-            ("index", J::Num(2.0)),
-            ("extra", J::Str("dropped".into())),
+            ("op", Value::String("moveChapter".into())),
+            ("id", Value::String("s1".into())),
+            ("chapterId", Value::String("c1".into())),
+            ("index", json!(2.0)),
+            ("extra", Value::String("dropped".into())),
         ]);
         assert_eq!(
             sent(check::<StudyCommand>(moved).unwrap()),
             json!({ "op": "moveChapter", "id": "s1", "chapterId": "c1", "index": 2 })
         );
         let without_place = obj(vec![
-            ("op", J::Str("moveChapter".into())),
-            ("id", J::Str("s1".into())),
-            ("chapterId", J::Str("c1".into())),
+            ("op", Value::String("moveChapter".into())),
+            ("id", Value::String("s1".into())),
+            ("chapterId", Value::String("c1".into())),
         ]);
         assert!(check::<StudyCommand>(without_place).is_err());
     }
@@ -615,21 +609,63 @@ mod tests {
     #[test]
     fn single_values_keep_their_messages() {
         assert_eq!(
-            check::<RepertoireLine>(J::Str("e4".into())),
+            check::<RepertoireLine>(Value::String("e4".into())),
             Err("A repertoire line must be its UCI moves.".into())
         );
         assert_eq!(
-            check::<SessionObject>(J::Str("x".into())),
+            check::<SessionObject>(Value::String("x".into())),
             Err("invalid value, expected an object".into())
         );
-        let misses = obj(vec![("fen", J::Num(-1.0))]);
+        let misses = obj(vec![("fen", json!(-1.0))]);
         assert_eq!(
             check::<MissCounts>(misses),
             Err("a miss count must be a positive number".into())
         );
         assert_eq!(
-            check::<PgnText>(J::Str("  ".into())),
+            check::<PgnText>(Value::String("  ".into())),
             Err("invalid value, expected some text".into())
+        );
+    }
+
+    /// A list is an object, as JavaScript's `typeof` has it: a session or a played game sent as
+    /// one is kept as sent; text, a number or `null` is refused.
+    #[test]
+    fn a_list_is_an_object_and_text_is_not() {
+        assert_eq!(
+            check::<SessionObject>(json!([1])),
+            Ok(SessionObject(json!([1])))
+        );
+        assert_eq!(
+            check::<ArchivedGame>(json!([])),
+            Ok(ArchivedGame(json!([])))
+        );
+        for refused in [json!("x"), json!(0), Value::Null] {
+            assert_eq!(
+                check::<ArchivedGame>(refused.clone()),
+                Err("This game cannot be saved.".into()),
+                "{refused}"
+            );
+        }
+        let base = check::<SessionBase>(json!({ "session": null })).unwrap();
+        assert_eq!(base.session, None);
+        assert_eq!(
+            check::<SessionBase>(json!({ "session": "x" })),
+            Err("session must be an object or null".into())
+        );
+    }
+
+    /// A command's `op` given as `null` is refused as `null`, one left out as not given.
+    #[test]
+    fn a_null_op_is_null_and_a_missing_one_is_not_given() {
+        let null = check::<StudyCommand>(json!({ "op": null })).unwrap_err();
+        assert!(
+            null.starts_with("op: invalid type: null, expected"),
+            "{null}"
+        );
+        let missing = check::<StudyCommand>(json!({})).unwrap_err();
+        assert!(
+            missing.starts_with("op: invalid type: undefined, expected"),
+            "{missing}"
         );
     }
 }

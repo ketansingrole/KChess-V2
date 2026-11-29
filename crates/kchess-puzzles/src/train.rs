@@ -121,8 +121,7 @@ pub(super) fn as_contract<T: kchess_contracts::check::Validate>(
 ) -> Result<T, kchess_contracts::CoreError> {
     let value = serde_json::to_value(value)
         .map_err(|cause| kchess_contracts::CoreError::new(cause.to_string()))?;
-    T::validate(kchess_domain::misc::value::J::from(&value))
-        .map_err(kchess_contracts::CoreError::new)
+    T::validate(value).map_err(kchess_contracts::CoreError::new)
 }
 
 /// A call sent, its answer as the session reads it.

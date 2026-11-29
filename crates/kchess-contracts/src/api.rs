@@ -9,8 +9,6 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use kchess_domain::misc::value::{self, J};
-
 use crate::core_api::{CoreApi, EmbeddedCalls};
 use crate::error::{CoreError, ErrorKind};
 use crate::types::{Assistance, ProfileArea};
@@ -26,9 +24,9 @@ pub trait CoreCall: Send + Sized + 'static {
     type Answer: DeserializeOwned + Send + 'static;
     /// The arguments, in the method's order; an error when one cannot be written as JSON.
     fn args(self) -> Result<Vec<Value>, CoreError>;
-    /// The arguments as the checks read them, written from their types with no JSON between:
-    /// what `as_checked(self.args()?)` reads.
-    fn checked(&self) -> Result<Vec<J>, CoreError>;
+    /// The arguments as the checks read them, written from their types as values, with no JSON
+    /// text between: what `self.args()` sends.
+    fn checked(&self) -> Result<Vec<Value>, CoreError>;
     /// Runs the call on `api` as `dispatch` runs it by name (the same checks, assistance gates
     /// and reports), and answers in the answer's type rather than as JSON.
     fn run<A: CoreApi>(
@@ -92,15 +90,10 @@ fn unwritten(method: &str, cause: impl std::fmt::Display) -> CoreError {
     ))
 }
 
-/// A typed call's argument as the checks read it: what `as_checked` makes of `arg`'s JSON,
-/// written without it.
+/// A typed call's argument as the checks read it: what `arg` sends, from a borrowed call.
 #[doc(hidden)]
-pub fn checked_arg(method: &str, value: &impl Serialize) -> Result<J, CoreError> {
-    match value::to_j(value) {
-        Ok(J::Null) => Ok(J::Undef),
-        Ok(value) => Ok(value),
-        Err(cause) => Err(unwritten(method, cause)),
-    }
+pub fn checked_arg(method: &str, value: &impl Serialize) -> Result<Value, CoreError> {
+    serde_json::to_value(value).map_err(|cause| unwritten(method, cause))
 }
 
 pub struct Param {
@@ -180,21 +173,10 @@ pub fn count_error(method: &str) -> String {
     format!("Invalid argument count for {method}.")
 }
 
-/// The arguments as checks see them: a JSON `null` is an argument not given.
+/// The argument at `at` (`null` when absent, as a `null` sent is) checked as its type.
 #[doc(hidden)]
-pub fn as_checked(args: Vec<Value>) -> Vec<J> {
-    args.iter()
-        .map(|value| match value {
-            Value::Null => J::Undef,
-            value => J::from(value),
-        })
-        .collect()
-}
-
-/// The argument at `at` (`J::Undef` when absent) checked as its type.
-#[doc(hidden)]
-pub fn typed<T: crate::check::Validate>(args: &[J], at: usize) -> Result<T, String> {
-    T::validate(args.get(at).cloned().unwrap_or(J::Undef))
+pub fn typed<T: crate::check::Validate>(args: &[Value], at: usize) -> Result<T, String> {
+    T::validate(args.get(at).cloned().unwrap_or(Value::Null))
 }
 
 /// A checked argument as `check_arguments` lists it.
@@ -265,7 +247,7 @@ macro_rules! core_api {
                     }
                     fn checked(
                         &self,
-                    ) -> Result<Vec<kchess_domain::misc::value::J>, crate::error::CoreError> {
+                    ) -> Result<Vec<Value>, crate::error::CoreError> {
                         Ok(vec![
                             $(crate::api::checked_arg($method, &self.$arg)?,)*
                             $($(crate::api::checked_arg($method, &self.$opt)?,)+)?
@@ -301,7 +283,7 @@ macro_rules! core_api {
                 #[allow(unused_assignments, unused_mut, unused_variables, clippy::unused_unit)]
                 pub fn $fn(
                     method: &str,
-                    args: &[J],
+                    args: &[Value],
                 ) -> Result<($($ty,)* $($($opt_ty,)+)?), String> {
                     let required = core_api!(@count $($arg)*);
                     let total = required $(+ core_api!(@count $($opt)+))?;
@@ -347,7 +329,7 @@ macro_rules! core_api {
             use super::*;
 
             $($(
-                pub async fn $fn<A: CoreApi>(api: &A, args: Vec<J>) -> Result<$answer, CoreError> {
+                pub async fn $fn<A: CoreApi>(api: &A, args: Vec<Value>) -> Result<$answer, CoreError> {
                     let checked = arguments::$fn($method, &args);
                     drop(args);
                     let ($($arg,)* $($($opt,)+)?) = match checked {
@@ -439,7 +421,7 @@ macro_rules! core_api {
         /// The arguments of `method` checked: their count, then each in order (the first refusal
         /// is the answer), normalized. `None` for an unknown method.
         #[allow(unused_variables)]
-        pub fn check_arguments(method: &str, args: Vec<J>) -> Option<Result<Vec<Value>, String>> {
+        pub fn check_arguments(method: &str, args: Vec<Value>) -> Option<Result<Vec<Value>, String>> {
             Some(match method {
                 $($(
                     $method => arguments::$fn(method, &args).and_then(
@@ -464,7 +446,7 @@ macro_rules! core_api {
         ) -> Result<Value, CoreError> {
             match method {
                 $($(
-                    $method => answer(runs::$fn(api, as_checked(args)).await?),
+                    $method => answer(runs::$fn(api, args).await?),
                 )*)*
                 _ => Err(CoreError::new(format!("Unknown core method {method}."))),
             }

@@ -2,8 +2,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use kchess_domain::misc::value::J;
-
 use super::*;
 use crate::types::{AI_EFFORTS, AiEffort, AiRequest};
 
@@ -16,7 +14,7 @@ const UNEXPLAINABLE: &str = "That position cannot be explained.";
 pub struct AiModelName(pub String);
 
 impl Validate for AiModelName {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let model: String = decode(value, |_| Some(MODEL))?;
         ensure(
             !model.is_empty() && model.len() <= 100,
@@ -29,14 +27,14 @@ impl Validate for AiModelName {
 }
 
 impl Validate for AiEffort {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         picked(value, AI_EFFORTS, Some("Invalid effort."))
     }
 }
 
 /// A position of at most 100 bytes, lines of at most 64 moves and a played move of at most 5.
 impl Validate for AiRequest {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let request: AiRequest = decode(value, |_| Some(UNEXPLAINABLE))?;
         let lines = [&request.moves, &request.best, &request.refutation];
         let usable = request.fen.len() <= 100
@@ -87,20 +85,43 @@ mod tests {
         }
     }
 
+    /// A played move given as `null` is refused, where one left out is none; the model's limit
+    /// counts bytes, so 100 one-byte letters pass and 51 two-byte ones do not.
+    #[test]
+    fn a_null_move_and_a_long_model_by_bytes_are_refused() {
+        let request = json!({
+            "kind": "move", "fen": "8/8/8/8/8/8/8/8 w - - 0 1",
+            "moves": [], "best": [], "refutation": [],
+        });
+        assert!(checked::<AiRequest>(request.clone()).is_ok());
+        let mut null = request;
+        null["played"] = Value::Null;
+        assert_eq!(checked::<AiRequest>(null), Err(UNEXPLAINABLE.into()));
+        assert!(check::<AiModelName>(json!("m".repeat(100))).is_ok());
+        assert!(check::<AiModelName>(json!("é".repeat(50))).is_ok());
+        assert_eq!(
+            check::<AiModelName>(json!("é".repeat(51))),
+            Err(MODEL.into())
+        );
+    }
+
     #[test]
     fn a_model_is_named_and_short() {
-        assert_eq!(check::<Option<AiModelName>>(J::Null), Ok(None));
+        assert_eq!(check::<Option<AiModelName>>(Value::Null), Ok(None));
         assert_eq!(
-            check::<AiModelName>(J::Str(String::new())),
+            check::<AiModelName>(Value::String(String::new())),
             Err(MODEL.into())
         );
         assert_eq!(
-            check::<AiModelName>(J::Str("m".repeat(101))),
+            check::<AiModelName>(Value::String("m".repeat(101))),
             Err(MODEL.into())
         );
-        assert_eq!(check::<AiEffort>(J::Str("low".into())), Ok(AiEffort::Low));
         assert_eq!(
-            check::<AiEffort>(J::Str("max".into())),
+            check::<AiEffort>(Value::String("low".into())),
+            Ok(AiEffort::Low)
+        );
+        assert_eq!(
+            check::<AiEffort>(Value::String("max".into())),
             Err("Invalid effort.".into())
         );
     }
