@@ -2,10 +2,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use kchess_domain::misc::value::J;
-
-#[allow(unused_imports)]
-use super::legacy::{Validate, check, decode, picked};
 use super::*;
 use crate::types::{
     GameDbQuery, GameDbResult, GameDbSide, GameDbSort, GameDbStructure, GameSite, LichessGames,
@@ -32,7 +28,7 @@ pub fn is_database_id(id: &str) -> bool {
 }
 
 impl Validate for DatabaseId {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let id: String = decode(value, |_| Some(DATABASE))?;
         ensure(is_database_id(&id), Some(DATABASE), "", String::new)?;
         Ok(DatabaseId(id))
@@ -45,7 +41,7 @@ impl Validate for DatabaseId {
 pub struct DatabaseName(pub String);
 
 impl Validate for DatabaseName {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const NAME: &str = "A database name is 1 to 80 characters.";
         let name: String = decode(value, |_| Some(NAME))?;
         let name = name.trim();
@@ -71,7 +67,7 @@ pub const MOST_STEPS: usize = 2_000;
 pub const MOST_STEP_MOVES: usize = 32;
 
 impl Validate for RepertoireSteps {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const STEPS: &str = "Invalid repertoire.";
         let steps: Vec<crate::types::RepertoireStep> = decode(value, |_| Some(STEPS))?;
         max_items(&steps, MOST_STEPS, Some(STEPS), "")?;
@@ -96,7 +92,7 @@ impl Validate for RepertoireSteps {
 pub struct PlayerName(pub String);
 
 impl Validate for PlayerName {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const NAME: &str = "A player's name is 1 to 200 characters.";
         let name: String = decode(value, |_| Some(NAME))?;
         let name = name.trim();
@@ -116,7 +112,7 @@ impl Validate for PlayerName {
 pub struct PlayerNames(pub Vec<String>);
 
 impl Validate for PlayerNames {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const NAMES: &str = "Choose 1 to 100 names, each 1 to 200 characters.";
         let values: Vec<String> = decode(value, |_| Some(NAMES))?;
         let mut names: Vec<String> = Vec::with_capacity(values.len());
@@ -147,7 +143,7 @@ impl Validate for PlayerNames {
 pub struct GameDbGameId(pub u64);
 
 impl Validate for GameDbGameId {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const GAME: &str = "Invalid game.";
         let id: u64 = decode(value, |_| Some(GAME))?;
         within(id, 1, i64::MAX as u64, Some(GAME), "")?;
@@ -161,7 +157,7 @@ impl Validate for GameDbGameId {
 pub struct GameDbGameIds(pub Vec<u64>);
 
 impl Validate for GameDbGameIds {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const GAMES: &str = "Choose 1 to 10,000 games.";
         let mut ids: Vec<u64> = decode(value, |_| Some(GAMES))?;
         ensure(
@@ -183,7 +179,7 @@ impl Validate for GameDbGameIds {
 pub struct PgnSavePath(pub String);
 
 impl Validate for PgnSavePath {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const PATH: &str = "Save the games as a .pgn file.";
         let path: String = decode(value, |_| Some(PATH))?;
         ensure(
@@ -240,7 +236,7 @@ impl PgnFilePath {
 }
 
 impl Validate for PgnFilePath {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const PATH: &str = "Choose a .pgn, .pgn.zst, .pgn.bz2, .zip or .7z file.";
         let path: String = decode(value, |_| Some(PATH))?;
         let lower = path.to_ascii_lowercase();
@@ -265,7 +261,7 @@ impl Validate for PgnFilePath {
 pub struct MasterMonths(pub u32);
 
 impl Validate for MasterMonths {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const MONTHS: &str = "Invalid number of months.";
         let months: u64 = decode(value, |_| Some(MONTHS))?;
         within(months, 1, 600, Some(MONTHS), "")?;
@@ -286,7 +282,7 @@ struct SentPlayer {
 /// A player's games to download: a username as its site allows them, 1 to 600 months, and at
 /// least one speed when speeds are given (each kept once).
 impl Validate for PlayerGames {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const PLAYER: &str = "Invalid player download.";
         const MONTHS: &str = "Invalid number of months.";
         let sent: SentPlayer = decode(value, |keys| match keys {
@@ -295,7 +291,7 @@ impl Validate for PlayerGames {
         })?;
         let username = match sent.site {
             GameSite::Lichess => username(&sent.username)?,
-            GameSite::Chesscom => ChesscomUsername::validate(J::Str(sent.username))?.0,
+            GameSite::Chesscom => ChesscomUsername::validate(Value::String(sent.username))?.0,
         };
         if let Some(months) = sent.months {
             within(months, 1, 600, Some(MONTHS), "")?;
@@ -343,7 +339,7 @@ fn lichess_month(month: &str) -> Result<String, Refusal> {
 }
 
 impl Validate for LichessMonth {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let month: String = decode(value, |_| Some(MONTH))?;
         Ok(LichessMonth(lichess_month(&month)?))
     }
@@ -359,7 +355,7 @@ struct SentLichess {
 /// Strong Lichess games to download: a month of the archive, and a rating floor of 1000 to 3000
 /// in hundreds.
 impl Validate for LichessGames {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         const RATING: &str = "Invalid rating.";
         let sent: SentLichess = decode(value, |keys| match keys {
             ["month"] => Some(MONTH),
@@ -385,7 +381,7 @@ impl Validate for LichessGames {
 pub fn lichess_games(request: &LichessGames) -> Result<LichessGames, Refusal> {
     let value =
         serde_json::to_value(request).map_err(|_| Refusal::from("Invalid Lichess download."))?;
-    check::<LichessGames>(J::from(&value))
+    check::<LichessGames>(value)
 }
 
 /// A download a frontend's form made, checked as the core will check it: the form says what is
@@ -393,7 +389,7 @@ pub fn lichess_games(request: &LichessGames) -> Result<LichessGames, Refusal> {
 pub fn player_games(request: &PlayerGames) -> Result<PlayerGames, Refusal> {
     let value =
         serde_json::to_value(request).map_err(|_| Refusal::from("Invalid player download."))?;
-    check::<PlayerGames>(J::from(&value))
+    check::<PlayerGames>(value)
 }
 
 #[derive(Deserialize)]
@@ -432,7 +428,7 @@ fn search_text(text: Option<String>) -> Result<Option<String>, Refusal> {
 }
 
 impl Validate for GameDbQuery {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let sent: SentQuery = decode(value, |keys| match keys {
             ["database"] => Some(DATABASE),
             ["yearFrom" | "yearTo"] => Some("Invalid year."),
@@ -520,15 +516,11 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn sent(value: serde_json::Value) -> J {
-        J::from(&value)
-    }
-
     #[test]
     fn database_ids_are_the_cores_own() {
-        assert!(check::<DatabaseId>(sent(json!("twic-2024"))).is_ok());
+        assert!(check::<DatabaseId>(json!("twic-2024")).is_ok());
         for bad in [json!(""), json!("../x"), json!("A"), json!(3)] {
-            assert_eq!(check::<DatabaseId>(sent(bad)).unwrap_err(), DATABASE);
+            assert_eq!(check::<DatabaseId>(bad).unwrap_err(), DATABASE);
         }
     }
 
@@ -539,14 +531,14 @@ mod tests {
         } else {
             "/games/twic.PGN"
         };
-        assert!(check::<PgnFilePath>(sent(json!(absolute))).is_ok());
+        assert!(check::<PgnFilePath>(json!(absolute)).is_ok());
         let zst = if cfg!(windows) {
             "C:\\g\\a.pgn.zst"
         } else {
             "/g/a.pgn.zst"
         };
         assert_eq!(
-            check::<PgnFilePath>(sent(json!(zst))).unwrap().packing(),
+            check::<PgnFilePath>(json!(zst)).unwrap().packing(),
             PgnPacking::Zstd
         );
         let zip = if cfg!(windows) {
@@ -555,13 +547,11 @@ mod tests {
             "/g/twic1620g.ZIP"
         };
         assert_eq!(
-            check::<PgnFilePath>(sent(json!(zip))).unwrap().packing(),
+            check::<PgnFilePath>(json!(zip)).unwrap().packing(),
             PgnPacking::Zip
         );
         assert_eq!(
-            check::<PgnFilePath>(sent(json!(absolute)))
-                .unwrap()
-                .packing(),
+            check::<PgnFilePath>(json!(absolute)).unwrap().packing(),
             PgnPacking::Plain
         );
         let seven = if cfg!(windows) {
@@ -570,7 +560,7 @@ mod tests {
             "/g/CCRL-4040.[2494855].pgn.7z"
         };
         assert_eq!(
-            check::<PgnFilePath>(sent(json!(seven))).unwrap().packing(),
+            check::<PgnFilePath>(json!(seven)).unwrap().packing(),
             PgnPacking::SevenZip
         );
         let fics = if cfg!(windows) {
@@ -579,7 +569,7 @@ mod tests {
             "/g/ficsgamesdb_2024_standard2000_nomovetimes_1.PGN.BZ2"
         };
         assert_eq!(
-            check::<PgnFilePath>(sent(json!(fics))).unwrap().packing(),
+            check::<PgnFilePath>(json!(fics)).unwrap().packing(),
             PgnPacking::Bzip2
         );
         for bad in [
@@ -589,19 +579,16 @@ mod tests {
             "/games/twic.tar.bz2",
             "",
         ] {
-            assert!(check::<PgnFilePath>(sent(json!(bad))).is_err(), "{bad}");
+            assert!(check::<PgnFilePath>(json!(bad)).is_err(), "{bad}");
         }
     }
 
     #[test]
     fn master_months_are_bounded() {
-        assert_eq!(
-            check::<MasterMonths>(sent(json!(12))).unwrap(),
-            MasterMonths(12)
-        );
+        assert_eq!(check::<MasterMonths>(json!(12)).unwrap(), MasterMonths(12));
         for bad in [json!(0), json!(601), json!("12"), json!(1.5)] {
             assert_eq!(
-                check::<MasterMonths>(sent(bad.clone())).unwrap_err(),
+                check::<MasterMonths>(bad.clone()).unwrap_err(),
                 "Invalid number of months.",
                 "{bad}"
             );
@@ -610,22 +597,22 @@ mod tests {
 
     #[test]
     fn a_player_download_names_a_player_of_its_site() {
-        let player = check::<PlayerGames>(sent(json!({
+        let player = check::<PlayerGames>(json!({
             "site": "lichess", "username": " Some_Player ", "months": 12,
             "speeds": ["rapid", "blitz", "rapid"], "rated": true
-        })))
+        }))
         .unwrap();
         assert_eq!(player.username, "Some_Player");
         assert_eq!(player.months, Some(12));
         assert_eq!(player.speeds, Some(vec![Speed::Blitz, Speed::Rapid]));
         assert!(player.rated);
-        let plain = check::<PlayerGames>(sent(json!({ "site": "chesscom", "username": "hikaru" })))
-            .unwrap();
+        let plain =
+            check::<PlayerGames>(json!({ "site": "chesscom", "username": "hikaru" })).unwrap();
         assert_eq!(
             (plain.months, plain.speeds, plain.rated),
             (None, None, false)
         );
-        let refused = |value| check::<PlayerGames>(sent(value)).unwrap_err();
+        let refused = |value| check::<PlayerGames>(value).unwrap_err();
         assert_eq!(
             refused(json!({ "site": "lichess", "username": "no spaces" })),
             "Enter a valid Lichess username."
@@ -650,16 +637,16 @@ mod tests {
 
     #[test]
     fn a_query_is_bounded_and_trimmed() {
-        let query = check::<GameDbQuery>(sent(json!({
+        let query = check::<GameDbQuery>(json!({
             "database": "mine", "player": "  Carlsen ", "event": " ", "eco": "b9",
             "side": "white", "offset": 0, "limit": 20
-        })))
+        }))
         .unwrap();
         assert_eq!(query.player.as_deref(), Some("Carlsen"));
         assert_eq!(query.event, None);
         assert_eq!(query.eco.as_deref(), Some("B9"));
         assert_eq!(query.side, Some(GameDbSide::White));
-        let refused = |value| check::<GameDbQuery>(sent(value)).unwrap_err();
+        let refused = |value| check::<GameDbQuery>(value).unwrap_err();
         assert_eq!(
             refused(json!({"database": "mine", "offset": 0, "limit": 0})),
             QUERY
@@ -676,11 +663,11 @@ mod tests {
             refused(json!({"database": "mine", "x": 1, "offset": 0, "limit": 5})),
             QUERY
         );
-        let deep = check::<GameDbQuery>(sent(json!({
+        let deep = check::<GameDbQuery>(json!({
             "database": "mine", "minMoves": 40, "maxMoves": 80, "speed": "blitz",
             "material": " R vs B ", "structure": "carlsbad", "pieces": " Nd5 vs e6 ",
             "offset": 0, "limit": 5
-        })))
+        }))
         .unwrap();
         assert_eq!(deep.pieces.as_deref(), Some("Nd5 vs e6"));
         assert_eq!(
@@ -704,9 +691,9 @@ mod tests {
             QUERY
         );
         let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-        let at = check::<GameDbQuery>(sent(
+        let at = check::<GameDbQuery>(
             json!({"database": "mine", "position": start, "offset": 0, "limit": 5}),
-        ))
+        )
         .unwrap();
         assert_eq!(at.position.as_deref(), Some(start));
         for bad in [
@@ -725,7 +712,7 @@ mod tests {
     /// one out of range is.
     #[test]
     fn each_database_input_refuses_a_value_of_the_wrong_kind() {
-        let value = || sent(json!(3));
+        let value = || json!(3);
         assert_eq!(
             check::<DatabaseName>(value()).unwrap_err(),
             "A database name is 1 to 80 characters."
@@ -739,7 +726,7 @@ mod tests {
             "Choose 1 to 100 names, each 1 to 200 characters."
         );
         assert_eq!(
-            check::<GameDbGameId>(sent(json!("12"))).unwrap_err(),
+            check::<GameDbGameId>(json!("12")).unwrap_err(),
             "Invalid game."
         );
         assert_eq!(
@@ -755,9 +742,9 @@ mod tests {
             "Choose a .pgn, .pgn.zst, .pgn.bz2, .zip or .7z file."
         );
         assert_eq!(check::<LichessMonth>(value()).unwrap_err(), MONTH);
-        let rated = check::<GameDbQuery>(sent(json!({
+        let rated = check::<GameDbQuery>(json!({
             "database": "mine", "minElo": 2500, "offset": 0, "limit": 5
-        })))
+        }))
         .unwrap();
         assert_eq!(rated.min_elo, Some(2500));
     }
@@ -795,5 +782,22 @@ mod tests {
             .unwrap_err(),
             "Enter a valid Chess.com username."
         );
+    }
+
+    /// An offset written as a float is the integer and one written as text is refused; a
+    /// player given as `null` is refused where one left out is none; a search text's limit
+    /// counts UTF-16 units (40 two-unit characters fit, 41 do not).
+    #[test]
+    fn a_query_reads_numbers_nulls_and_lengths_as_it_did() {
+        let query = |field: &str, value: Value| {
+            let mut query = json!({ "database": "mine", "offset": 0, "limit": 20 });
+            query[field] = value;
+            check::<GameDbQuery>(query)
+        };
+        assert_eq!(query("offset", json!(40.0)).unwrap().offset, 40);
+        assert_eq!(query("offset", json!("40")).unwrap_err(), QUERY);
+        assert!(query("player", Value::Null).is_err());
+        assert!(query("event", json!("😀".repeat(40))).is_ok());
+        assert_eq!(query("event", json!("😀".repeat(41))).unwrap_err(), QUERY);
     }
 }
