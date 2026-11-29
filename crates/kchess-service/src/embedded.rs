@@ -298,7 +298,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn typed_calls_and_calls_by_name_share_one_order() {
         use kchess_contracts::calls::{SetViewPreference, ViewPreferences};
-        use kchess_contracts::check::ViewPreferenceKey;
+        use kchess_contracts::types::ViewPreference;
         let profile = tempfile::tempdir().expect("profile");
         let (options, _) = embedded(profile.path(), None);
         let (core, _events) = CoreHandle::open(options).await.expect("opens");
@@ -306,12 +306,13 @@ mod tests {
             .map(|n| -> BoxFuture<Result<(), CoreError>> {
                 if n % 2 == 0 {
                     Box::pin(core.request(SetViewPreference {
-                        key: ViewPreferenceKey("kchess:order".into()),
-                        value: Some(json!(n)),
+                        preference: ViewPreference::BookPage(Some(n)),
                     }))
                 } else {
-                    let write =
-                        core.call("setViewPreference", vec![json!("kchess:order"), json!(n)]);
+                    let write = core.call(
+                        "setViewPreference",
+                        vec![json!({ "key": "kchess:book-page", "value": n })],
+                    );
                     Box::pin(async move { write.await.map(drop) })
                 }
             })
@@ -320,7 +321,7 @@ mod tests {
             write.await.expect("written");
         }
         let preferences = core.request(ViewPreferences {}).await.expect("read");
-        assert_eq!(preferences["kchess:order"], json!(199));
+        assert_eq!(preferences.book_page, Some(199));
         core.close().await;
     }
 
@@ -329,7 +330,8 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_typed_call_answers_as_the_same_call_by_name() {
         use kchess_contracts::calls::{self, CoreCall};
-        use kchess_contracts::check::{Fen, LibraryId, Moves, ViewPreferenceKey};
+        use kchess_contracts::check::{Fen, LibraryId, Moves};
+        use kchess_contracts::types::ViewPreference;
 
         /// `call` typed, and by name with its answer read as a frontend reads it.
         async fn both<C: CoreCall + Clone>(
@@ -356,29 +358,32 @@ mod tests {
         let profile = tempfile::tempdir().expect("profile");
         let (options, _) = embedded(profile.path(), None);
         let (core, _events) = CoreHandle::open(options).await.expect("opens");
-        let preference = |key: &str, value: Option<Value>| calls::SetViewPreference {
-            key: ViewPreferenceKey(key.into()),
-            value,
-        };
-        let value = json!({ "b": [1, 2.5, true], "a": "x" });
+        let split = vec![0.25, 0.75];
         // Each way writes its own preference, so neither hides what the other left out.
-        let typed = core.request(preference("kchess:typed", Some(value.clone())));
+        let typed = core.request(calls::SetViewPreference {
+            preference: ViewPreference::BookSplit(Some(split.clone())),
+        });
         assert_eq!(typed.await, Ok(()));
         let by_name = core.call(
             "setViewPreference",
-            vec![json!("kchess:named"), value.clone()],
+            vec![json!({ "key": "kchess:book-stack", "value": split })],
         );
         assert_eq!(by_name.await, Ok(Value::Null));
         let read = both(&core, calls::ViewPreferences {}).await;
-        let kept = |key: &str| read[0].as_ref().map(|read| read[key].clone());
-        assert_eq!(
-            [kept("kchess:typed"), kept("kchess:named")],
-            [Ok(value.clone()), Ok(value)]
-        );
+        let kept = read[0]
+            .as_ref()
+            .map(|read| [read.book_split.clone(), read.book_stack.clone()]);
+        assert_eq!(kept, Ok([Some(split.clone()), Some(split)]));
         assert_eq!(read[0], read[1]);
-        let refused = both(&core, preference("Typed", None)).await;
-        let message = "invalid value, expected a view preference name".to_owned();
-        assert_eq!(refused, [Err(message.clone()), Err(message)]);
+        // A name no preference has cannot be built as a typed call; refused by name, it is
+        // refused alike by its check.
+        let refused = core
+            .call(
+                "setViewPreference",
+                vec![json!({ "key": "Typed", "value": null })],
+            )
+            .await;
+        assert!(refused.is_err(), "{refused:?}");
         let refused = both(
             &core,
             calls::RemoveArchivedGame {
