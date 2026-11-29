@@ -162,7 +162,7 @@ fn answer(method: &str, values: Vec<J>) -> Out {
             let channels = values.next().map(J::into_value).unwrap_or_default();
             let channels: Vec<String> = serde_json::from_value(channels).unwrap_or_default();
             let channels: Vec<&str> = channels.iter().map(String::as_str).collect();
-            let target = check::watch_target(value, &channels)?;
+            let target = check::watch_target(value.into_value(), &channels)?;
             serde_json::to_value(target).map_err(|error| error.to_string())
         }
         _ => match validator(method) {
