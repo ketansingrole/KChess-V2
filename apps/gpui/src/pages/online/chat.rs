@@ -1,6 +1,7 @@
 //! The game chat: docked at the bottom right like a messenger window, so it
 //! never pushes the game around; the opponent's room, and spectators' when asked for.
 
+use crate::prefs::ViewPreference;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
@@ -14,8 +15,6 @@ use crate::online::{OnlineHandle, Phase};
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, KeyboardFocus as _, Look};
 
-const OPEN_KEY: &str = "kchess:chat-open";
-const SPECTATORS_KEY: &str = "kchess:chat-spectators";
 /// Lichess's own quick messages.
 const PRESETS: [&str; 7] = [
     "Hello",
@@ -43,8 +42,8 @@ impl OnlinePage {
             return None;
         }
         let online = cx.global::<OnlineHandle>().0.read(cx);
-        let open: bool = crate::prefs::get(cx, OPEN_KEY, false);
-        let spectators: bool = crate::prefs::get(cx, SPECTATORS_KEY, false);
+        let open: bool = crate::prefs::get(cx).chat_open.unwrap_or(false);
+        let spectators: bool = crate::prefs::get(cx).chat_spectators.unwrap_or(false);
         let me = online.account().to_lowercase();
         let lines: Vec<ChatEntry> = online
             .model()
@@ -80,7 +79,7 @@ impl OnlinePage {
             .py(px(8.))
             .cursor_pointer()
             .on_click(cx.listener(move |_, _, _, cx| {
-                crate::prefs::set(cx, OPEN_KEY, !open);
+                crate::prefs::set(cx, ViewPreference::ChatOpen(Some(!open)));
                 cx.notify();
             }))
             .child(icon("message-circle").size(px(16.)))
@@ -100,7 +99,10 @@ impl OnlinePage {
                         .accessibility_label("Spectator messages")
                         .on_click(cx.listener(move |_, _, _, cx| {
                             cx.stop_propagation();
-                            crate::prefs::set(cx, SPECTATORS_KEY, !spectators);
+                            crate::prefs::set(
+                                cx,
+                                ViewPreference::ChatSpectators(Some(!spectators)),
+                            );
                             cx.notify();
                         })),
                 )

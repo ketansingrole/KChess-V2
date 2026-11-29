@@ -24,7 +24,6 @@ use crate::widgets::Pressable as _;
 use kchess_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, side_padding};
 use kchess_ui::icon;
 
-const VIEW: &str = "kchess:endgame-view";
 const COURSES: &str = "courses";
 const DRILLS: &str = "drills";
 /// The endgames of your games.
@@ -261,11 +260,17 @@ impl Endgames {
     }
 
     fn view(cx: &App) -> String {
-        crate::prefs::get::<String>(cx, VIEW, COURSES.into())
+        crate::prefs::get(cx)
+            .endgame_view
+            .clone()
+            .unwrap_or_else(|| COURSES.into())
     }
 
     fn open(view: &str, cx: &mut App) {
-        crate::prefs::set(cx, VIEW, view);
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::EndgameView(Some(view.to_string())),
+        );
     }
 
     /// The missed endgames due again, as they are now.

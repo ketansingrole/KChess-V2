@@ -143,8 +143,12 @@ fn openings_that_leave_recent_let_their_preview_go(cx: &mut gpui_kit::TestAppCon
             name: line.to_string(),
             moves: line.split(' ').map(str::to_string).collect(),
         };
-        app.cx
-            .update(|cx| crate::prefs::set(cx, "kchess:recent-openings", vec![choice]));
+        app.cx.update(|cx| {
+            crate::prefs::set(
+                cx,
+                crate::prefs::ViewPreference::RecentOpenings(Some(vec![choice])),
+            )
+        });
         app.find(format!("recent-{line}"));
     }
     let kept = |app: &mut Harness| {
@@ -182,8 +186,12 @@ fn a_cards_board_takes_the_cards_corners(cx: &mut gpui_kit::TestAppContext) {
         name: "e2e4 g8f6".to_string(),
         moves: vec!["e2e4".to_string(), "g8f6".to_string()],
     };
-    app.cx
-        .update(|cx| crate::prefs::set(cx, "kchess:recent-openings", vec![choice]));
+    app.cx.update(|cx| {
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::RecentOpenings(Some(vec![choice])),
+        )
+    });
     app.find("recent-e2e4 g8f6");
     let corners = app.cx.update(|cx| {
         crate::shell::view::<OpeningsPage>(cx)

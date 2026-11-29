@@ -231,7 +231,7 @@ impl HomePage {
                         cx.notify();
                     },
                 ),
-                cx.observe_global_in::<kchess_app::prefs::ViewPreferences>(
+                cx.observe_global_in::<kchess_app::prefs::Preferences>(
                     window,
                     move |home, window, cx| home.follow_activity(now(cx), window, cx),
                 ),

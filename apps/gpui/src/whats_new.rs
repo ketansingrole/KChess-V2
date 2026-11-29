@@ -13,6 +13,7 @@
 //! were read leaves them read. A fresh profile starts with nothing to catch up
 //! on; a profile from before this preference existed gets the running release's notes.
 
+use crate::prefs::ViewPreference;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
@@ -25,8 +26,6 @@ use crate::updates::parse_version;
 
 /// The notes, newest release first, with the unreleased section that `release-version` dates.
 const NOTES: &str = include_str!("../WHATS_NEW.md");
-/// The release whose notes were last shown on this profile.
-pub const SEEN_KEY: &str = "kchess:whats-new-seen";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Release {
@@ -131,7 +130,7 @@ fn unreleased(text: &str) -> Option<Release> {
 /// on, so nothing covers its board.
 pub fn on_start(window: &mut Window, cx: &mut App) {
     let current = crate::updates::current_version();
-    let seen: Option<String> = crate::prefs::get(cx, SEEN_KEY, None);
+    let seen = crate::prefs::get(cx).whats_new_seen.clone();
     let behind = match (
         seen.as_deref().and_then(parse_version),
         parse_version(&current),
@@ -156,7 +155,7 @@ pub fn on_start(window: &mut Window, cx: &mut App) {
         }
         open_after_update(shown, window, cx);
     }
-    crate::prefs::set(cx, SEEN_KEY, current);
+    crate::prefs::set(cx, ViewPreference::WhatsNewSeen(Some(current)));
 }
 
 /// Every release's notes, from the account menu, Settings → Updates, Quick Pick and the menu.
@@ -245,7 +244,7 @@ pub fn open_before_update(
                     .label("Restart and install")
                     .on_click(move |_, window, cx| {
                         window.close_dialog(cx);
-                        crate::prefs::set(cx, SEEN_KEY, version.clone());
+                        crate::prefs::set(cx, ViewPreference::WhatsNewSeen(Some(version.clone())));
                         install(cx);
                     }),
             );

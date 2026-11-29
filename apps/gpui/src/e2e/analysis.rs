@@ -741,9 +741,9 @@ fn an_engine_setting_changed_in_its_popover_can_be_undone(cx: &mut gpui_kit::Tes
     assert_eq!(infinite(&mut app), Some(false));
     let at = switch(&mut app).bounds().center();
     app.click_point(at);
-    app.wait_for_view_preference("kchess:analysis-infinite", serde_json::json!(true));
+    app.wait_for_view_preference(crate::prefs::ViewPreference::AnalysisInfinite(Some(true)));
     app.click(crate::setting_notice::UNDO);
-    app.wait_for_view_preference("kchess:analysis-infinite", serde_json::json!(false));
+    app.wait_for_view_preference(crate::prefs::ViewPreference::AnalysisInfinite(Some(false)));
     // A press on the notice is outside the popover, which closes.
     app.click_label("Engine settings");
     assert_eq!(infinite(&mut app), Some(false));
@@ -1323,8 +1323,12 @@ fn a_stop_that_lands_after_the_next_search_leaves_the_engine_searching(
 ) {
     let mut app = Harness::start(cx);
     // An infinite search runs until stopped, so a stop that ends it shows.
-    app.cx
-        .update(|cx| crate::prefs::set(cx, crate::pages::analysis::INFINITE, true));
+    app.cx.update(|cx| {
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::AnalysisInfinite(Some(true)),
+        )
+    });
     app.open("Analysis board");
     app.find("chess-board");
     wait_for_search(&mut app);
@@ -2197,7 +2201,6 @@ fn board_side(app: &mut Harness) -> f32 {
 /// other pages' boards as they were.
 #[gpui_kit::test]
 fn the_board_is_as_large_as_its_handle_leaves_it(cx: &mut gpui_kit::TestAppContext) {
-    use kchess_board::board::size::KEY;
     let mut app = analysis(cx);
     // A queen on h1, under the handle, whose diagonal the drag follows: pressing the handle
     // reached the board under it too, which picked her up and played the drag as her move.
@@ -2215,7 +2218,7 @@ fn the_board_is_as_large_as_its_handle_leaves_it(cx: &mut gpui_kit::TestAppConte
         "the queen is not picked up"
     );
     assert!(app.moves().is_empty(), "the queen stays: {:?}", app.moves());
-    let kept: Option<f32> = app.cx.update(|cx| crate::prefs::get(cx, KEY, None));
+    let kept: Option<f32> = app.cx.update(|cx| crate::prefs::get(cx).board_size);
     let kept = kept.expect("the size is kept");
     // The board keeps whole squares, so it may be a few pixels smaller than the size kept.
     let side = board_side(&mut app);
@@ -2232,7 +2235,7 @@ fn the_board_is_as_large_as_its_handle_leaves_it(cx: &mut gpui_kit::TestAppConte
 
     app.with_window(|window, cx| window.double_click("board-resize", cx));
     app.settle();
-    let kept: Option<f32> = app.cx.update(|cx| crate::prefs::get(cx, KEY, None));
+    let kept: Option<f32> = app.cx.update(|cx| crate::prefs::get(cx).board_size);
     assert_eq!(kept, None, "nothing kept");
     app.open("Analysis board");
     app.find("chess-board");

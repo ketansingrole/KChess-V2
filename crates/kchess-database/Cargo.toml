@@ -21,7 +21,6 @@ kchess-practice.workspace = true
 kchess-ui.workspace = true
 # Pinned with the app's (apps/gpui/Cargo.toml).
 gpui-kit = "=0.11.0"
-serde.workspace = true
 shakmaty.workspace = true
 kchess-hack = { version = "0.1", path = "../kchess-hack" }
 

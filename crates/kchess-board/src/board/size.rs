@@ -14,9 +14,8 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::*;
 
 use super::ChessBoard;
+use kchess_app::prefs::ViewPreference;
 
-/// The view preference: the board's side in pixels, or null for as large as fits.
-pub const KEY: &str = "kchess:board-size";
 /// The smallest board the handle makes.
 pub const MIN: Pixels = px(200.);
 
@@ -39,8 +38,7 @@ pub fn chosen() -> Option<Pixels> {
 /// Read the preference again, as the shell does each frame: another app on the profile may have
 /// changed it.
 pub fn read(cx: &App) {
-    let side: Option<f32> = kchess_app::prefs::get(cx, KEY, None);
-    CHOSEN.set(side.map(px));
+    CHOSEN.set(kchess_app::prefs::get(cx).board_size.map(px));
 }
 
 /// The board on a page whose layout had room for a board `fit` wide: the chosen side, at most
@@ -73,7 +71,7 @@ fn finish(cx: &mut App) {
     FROM.set(None);
     let kept = (side < FIT.get() - px(1.)).then_some(side);
     CHOSEN.set(kept);
-    kchess_app::prefs::set(cx, KEY, kept.map(f32::from));
+    kchess_app::prefs::set(cx, ViewPreference::BoardSize(kept.map(f32::from)));
 }
 
 /// The board on a board page: `cached`, with the handle in its bottom-right corner that sizes it.
@@ -134,7 +132,7 @@ pub fn resizable(board: &Entity<ChessBoard>) -> AnyElement {
             if event.click_count() == 2 {
                 DRAGGED.set(None);
                 CHOSEN.set(None);
-                kchess_app::prefs::set(cx, KEY, None::<f32>);
+                kchess_app::prefs::set(cx, ViewPreference::BoardSize(None));
             }
         });
     div()

@@ -20,7 +20,7 @@ pub struct Profile {
     pub settings: Settings,
     pub library: Library,
     pub themes: Result<CustomThemeReport, CoreError>,
-    pub view_preferences: Result<serde_json::Map<String, serde_json::Value>, CoreError>,
+    pub view_preferences: Result<kchess_contracts::types::ViewPreferences, CoreError>,
 }
 
 /// The settings and library the models start from, when the core can read them, or why not.

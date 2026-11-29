@@ -2,6 +2,7 @@
 //! ⌘K searches pages and commands, `>` runs commands, `@` finds players, `#` changes settings,
 //! `?` explains the prefixes. Results show under the box; ↑/↓ choose, Return runs, Esc closes.
 
+use crate::prefs::ViewPreference;
 use std::rc::Rc;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -18,7 +19,6 @@ use crate::settings::SettingsHandle;
 use crate::theme::{Palette, radii};
 use crate::widgets;
 
-const RECENT_KEY: &str = "kchess:palette-recent";
 const RECENT_KEPT: usize = 8;
 
 /// What sort of entry a command is, where a list takes some of them alone.
@@ -740,7 +740,10 @@ fn groups(query: &str, cx: &App) -> Vec<Group> {
         Mode::All if text.is_empty() => {
             let resume = resume(cx);
             let all = all_commands(cx);
-            let recent: Vec<String> = crate::prefs::get(cx, RECENT_KEY, Vec::new());
+            let recent = crate::prefs::get(cx)
+                .palette_recent
+                .clone()
+                .unwrap_or_default();
             let recent: Vec<Command> = recent
                 .iter()
                 .filter_map(|id| all.iter().find(|c| c.id == *id).cloned())
@@ -909,11 +912,17 @@ impl CommandPalette {
             self.show(prefix, window, cx);
             return;
         }
-        let recent: Vec<String> = crate::prefs::get(cx, RECENT_KEY, Vec::new());
+        let recent = crate::prefs::get(cx)
+            .palette_recent
+            .clone()
+            .unwrap_or_default();
         crate::prefs::set(
             cx,
-            RECENT_KEY,
-            quick_pick::push_recent(&recent, &command.id, RECENT_KEPT),
+            ViewPreference::PaletteRecent(Some(quick_pick::push_recent(
+                &recent,
+                &command.id,
+                RECENT_KEPT,
+            ))),
         );
         self.close(window, cx);
         let run = command.run.clone();

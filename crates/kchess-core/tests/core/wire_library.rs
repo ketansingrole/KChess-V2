@@ -148,16 +148,16 @@ async fn local_answers_keep_their_bytes() {
     r.wire(
         "setViewPreference",
         "setViewPreference",
-        vec![
-            json!("kchess:tab"),
-            json!({ "open": true, "n": 2, "x": 1.5 }),
-        ],
+        vec![json!({
+            "key": "kchess:window-state",
+            "value": { "x": 10, "y": 20.5, "width": 1320, "height": 880, "maximized": true },
+        })],
     )
     .await;
     r.wire(
         "setViewPreference.text",
         "setViewPreference",
-        vec![json!("kchess:sort"), json!("name")],
+        vec![json!({ "key": "kchess:studies-sort", "value": "name" })],
     )
     .await;
     r.wire("viewPreferences.full", "viewPreferences", vec![])
@@ -165,7 +165,7 @@ async fn local_answers_keep_their_bytes() {
     r.wire(
         "setViewPreference.forget",
         "setViewPreference",
-        vec![json!("kchess:tab"), Value::Null],
+        vec![json!({ "key": "kchess:window-state", "value": null })],
     )
     .await;
     r.wire("viewPreferences.after", "viewPreferences", vec![])

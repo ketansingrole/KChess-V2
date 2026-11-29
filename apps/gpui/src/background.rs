@@ -12,6 +12,7 @@
 //! process, and the entry starts this executable from a folder of the person's session, not the
 //! profile, so neither is a core method.
 
+use crate::prefs::ViewPreference;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -28,9 +29,6 @@ use crate::pages::Page;
 /// The argument a login entry starts KChess with: in the background, without a window, when
 /// closing the window keeps it running.
 pub const QUIET: &str = "--background";
-
-/// Whether the person has been told, once, that a closed KChess keeps running.
-const TOLD: &str = "kchess:background-told";
 
 /// What the menu holds at most of each list, so it stays a menu.
 const LISTED: usize = 5;
@@ -420,7 +418,7 @@ pub fn went_to_background(cx: &mut App) {
     let bridge = cx.global::<crate::core::AppCore>().bridge.clone();
     bridge.focus(false);
     bridge.suspend();
-    if crate::prefs::get(cx, TOLD, false) {
+    if crate::prefs::get(cx).background_told.unwrap_or(false) {
         return;
     }
     let body = if tray_shown(cx) && cfg!(target_os = "macos") {
@@ -431,7 +429,7 @@ pub fn went_to_background(cx: &mut App) {
         "Open or quit it from the system tray."
     };
     if crate::notifications::still_running("KChess is still running", body, cx) {
-        crate::prefs::set(cx, TOLD, true);
+        crate::prefs::set(cx, ViewPreference::BackgroundTold(Some(true)));
     }
 }
 

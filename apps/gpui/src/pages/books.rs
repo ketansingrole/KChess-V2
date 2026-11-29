@@ -22,7 +22,6 @@ use kchess_board::picture::{Area, Recognised};
 use kchess_contracts::calls;
 use kchess_contracts::types::{AnalysisRequest, AnalysisUpdate};
 use kchess_domain::variant::{Setup, Variant};
-use serde::{Deserialize, Serialize};
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Color, Position as _, Square};
 
@@ -31,28 +30,20 @@ use crate::board::{Arrow, BoardEvent, BoardState, ChessBoard, Circle};
 use crate::core::{AppCore, ClientEvent, CoreEvent};
 use crate::log::ResultExt as _;
 use crate::position_engine::PositionEngine;
+use crate::prefs::ViewPreference;
 use crate::theme::{Palette, radii, tint};
 use crate::widgets;
 use crate::widgets::KeyboardFocus as _;
 
-/// The book open now; none once it is closed.
-const BOOK_PATH: &str = "kchess:book-path";
-/// The page the book open last was on, before each book kept its own (`BOOKS`).
-const BOOK_PAGE: &str = "kchess:book-page";
-/// The books opened, the latest first, each with where it was left.
-const BOOKS: &str = "kchess:books";
+// The view preferences: the book open now (`book_path`, empty once it is closed); the page the
+// book open last was on, before each book kept its own (`book_page`); and the books opened, the
+// latest first, each with where it was left (`books`).
 const KEPT_BOOKS: usize = 24;
 /// The books the Open menu offers besides choosing a file, and the longest name it shows
 /// whole: its items do not cut a longer one short, which would run out of the menu.
 /// A cover's width as drawn, and its card's.
 const COVER_WIDTH: u32 = 360;
 const CARD_WIDTH: Pixels = px(176.);
-/// Where the dividers were dragged: the book's and the board's sides, and the board and the
-/// engine.
-const SPLIT: &str = "kchess:book-split";
-const STACK: &str = "kchess:book-stack";
-/// Whether Stockfish follows the board.
-const ENGINE_ON: &str = "kchess:book-engine";
 const LINES: u32 = 3;
 /// The toolbar's height, and the room the board leaves around itself in its panel.
 /// The diagram buttons under the board, and the gap above them: the board is smaller by both.
@@ -81,37 +72,23 @@ enum Then {
 }
 
 /// A book opened before, and where it was left.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Listed {
-    path: String,
-    /// The page read, and how many it has.
-    page: usize,
-    #[serde(default)]
-    pages: usize,
-    /// When it was last opened, in milliseconds since 1970.
-    #[serde(default)]
-    opened: f64,
-    /// The diagram last set up on the board: its page and its place there. Left out when there
-    /// is none: the core keeps no null in a preference.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    diagram: Option<(usize, usize)>,
-}
+use kchess_contracts::types::OpenedBook as Listed;
 
 /// The books opened, the latest first. The book of an earlier release, which kept one alone,
 /// is the first.
 fn listed(cx: &App) -> Vec<Listed> {
-    let books = crate::prefs::get::<Vec<Listed>>(cx, BOOKS, Vec::new());
+    let prefs = crate::prefs::get(cx);
+    let books = prefs.books.clone().unwrap_or_default();
     if !books.is_empty() {
         return books;
     }
-    let path = crate::prefs::get::<String>(cx, BOOK_PATH, String::new());
+    let path = prefs.book_path.clone().unwrap_or_default();
     if path.is_empty() {
         return books;
     }
     vec![Listed {
         path,
-        page: crate::prefs::get::<usize>(cx, BOOK_PAGE, 0),
+        page: prefs.book_page.unwrap_or(0),
         pages: 0,
         opened: 0.,
         diagram: None,
@@ -120,7 +97,7 @@ fn listed(cx: &App) -> Vec<Listed> {
 
 fn keep_listed(cx: &mut App, mut books: Vec<Listed>) {
     books.truncate(KEPT_BOOKS);
-    crate::prefs::keep(cx, BOOKS, books);
+    crate::prefs::keep(cx, ViewPreference::Books(Some(books)));
 }
 
 /// A book's name: its file's, without `.pdf`.
@@ -285,7 +262,7 @@ impl BooksPage {
     fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.shown = true;
         if self.book.is_none() && self.opening.is_none() {
-            let path = crate::prefs::get::<String>(cx, BOOK_PATH, String::new());
+            let path = crate::prefs::get(cx).book_path.clone().unwrap_or_default();
             if path.is_empty() {
                 self.cover_books(window, cx);
             } else {
@@ -376,7 +353,7 @@ impl BooksPage {
 
     /// Close the book: the books opened are listed in its place.
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        crate::prefs::keep(cx, BOOK_PATH, "");
+        crate::prefs::keep(cx, ViewPreference::BookPath(Some(String::new())));
         self.book = None;
         self.page = 0;
         self.list.reset(0);
@@ -507,7 +484,7 @@ impl BooksPage {
                 match opened {
                     Ok(book) => {
                         let key = path.to_string_lossy().into_owned();
-                        crate::prefs::keep(cx, BOOK_PATH, &key);
+                        crate::prefs::keep(cx, ViewPreference::BookPath(Some(key.clone())));
                         let count = book.page_count();
                         let page = if page < count { page } else { 0 };
                         let mut books = listed(cx);
@@ -554,7 +531,7 @@ impl BooksPage {
                         this.problem = Some(problem.into());
                         // What became of its file, on its card.
                         if this.book.is_none() {
-                            crate::prefs::keep(cx, BOOK_PATH, "");
+                            crate::prefs::keep(cx, ViewPreference::BookPath(Some(String::new())));
                             this.forget_cover(&path.to_string_lossy(), window, cx);
                             this.cover_books(window, cx);
                         }
@@ -977,12 +954,12 @@ impl BooksPage {
     }
 
     fn engine_on(&self, cx: &App) -> bool {
-        crate::prefs::get(cx, ENGINE_ON, false)
+        crate::prefs::get(cx).book_engine.unwrap_or(false)
     }
 
     fn toggle_engine(&mut self, cx: &mut Context<Self>) {
         let on = self.engine_on(cx);
-        crate::prefs::set(cx, ENGINE_ON, !on);
+        crate::prefs::set(cx, ViewPreference::BookEngine(Some(!on)));
         self.engine_changed(cx);
     }
 
@@ -1104,14 +1081,18 @@ pub(crate) fn diagram_id(page: usize, index: usize) -> ElementId {
 }
 
 /// A resizable group's sizes, kept to restore.
-fn keep_sizes(key: &'static str, state: &Entity<ResizableState>, cx: &mut App) {
+fn keep_sizes(
+    preference: fn(Option<Vec<f32>>) -> ViewPreference,
+    state: &Entity<ResizableState>,
+    cx: &mut App,
+) {
     let sizes: Vec<f32> = state
         .read(cx)
         .sizes()
         .iter()
         .map(|size| size.as_f32())
         .collect();
-    crate::prefs::keep(cx, key, sizes);
+    crate::prefs::keep(cx, preference(Some(sizes)));
 }
 
 impl BooksPage {
@@ -1735,14 +1716,20 @@ impl Render for BooksPage {
         // dividers left them: the book and the board take what the window adds or loses.
         let side_width = kept(
             self.split.read(cx).sizes(),
-            &crate::prefs::get::<Vec<f32>>(cx, SPLIT, Vec::new()),
+            crate::prefs::get(cx)
+                .book_split
+                .as_deref()
+                .unwrap_or_default(),
             (area.width * 0.45).min(area.width - BOOK_MIN),
         )
         .max(SIDE_MIN);
         let body = (area.height - TOOLBAR).max(px(0.));
         let engine_height = kept(
             self.stack.read(cx).sizes(),
-            &crate::prefs::get::<Vec<f32>>(cx, STACK, Vec::new()),
+            crate::prefs::get(cx)
+                .book_stack
+                .as_deref()
+                .unwrap_or_default(),
             (body * 0.4).min(body - SIDE_MIN),
         )
         .max(ENGINE_MIN);
@@ -1805,7 +1792,7 @@ impl Render for BooksPage {
             .child(
                 v_resizable("books-stack")
                     .with_state(&self.stack)
-                    .on_resize(|state, _, cx| keep_sizes(STACK, state, cx))
+                    .on_resize(|state, _, cx| keep_sizes(ViewPreference::BookStack, state, cx))
                     .child(board_panel)
                     .child(
                         resizable_panel()
@@ -1828,7 +1815,7 @@ impl Render for BooksPage {
                 div().flex_1().min_h_0().child(
                     h_resizable("books-split")
                         .with_state(&self.split)
-                        .on_resize(|state, _, cx| keep_sizes(SPLIT, state, cx))
+                        .on_resize(|state, _, cx| keep_sizes(ViewPreference::BookSplit, state, cx))
                         .child(book_panel)
                         .child(side_panel),
                 ),

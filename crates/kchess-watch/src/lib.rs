@@ -9,6 +9,7 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
+use kchess_app::prefs::{ViewPreference, ViewPreferences};
 use kchess_app::{accounts, core, loading, log, prefs, settings, timer};
 use kchess_board::{board, engine_view, game, live_game, notation, position_engine, widgets};
 use kchess_ui::{dates, theme};
@@ -47,8 +48,6 @@ mod remote_image;
 use broadcasts::Broadcasts;
 use live::Live;
 
-pub(crate) const TAB_KEY: &str = "kchess:watch-tab";
-pub const CHANNEL_KEY: &str = "kchess:watch-channel";
 /// Clocks are looked at this often while something is being watched: slower than
 /// `timer::TICK`, as a broadcast's tick redraws every board of the round.
 const TICK: Duration = Duration::from_millis(500);
@@ -73,7 +72,8 @@ impl Tab {
 
 impl PageTab for Tab {
     const ALL: &'static [Tab] = &[Tab::Tv, Tab::Friends, Tab::Broadcasts];
-    const KEY: &'static str = TAB_KEY;
+    const KEPT: fn(&ViewPreferences) -> Option<&String> = |prefs| prefs.watch_tab.as_ref();
+    const KEEP: fn(Option<String>) -> ViewPreference = ViewPreference::WatchTab;
 
     fn info(self) -> TabInfo {
         let (key, label, title, icon, keywords) = match self {
@@ -408,7 +408,10 @@ impl WatchPage {
         }
         match self.tab {
             Tab::Tv if self.target.is_none() => {
-                let channel = crate::prefs::get::<String>(cx, CHANNEL_KEY, "best".into());
+                let channel = crate::prefs::get(cx)
+                    .watch_channel
+                    .clone()
+                    .unwrap_or_else(|| "best".into());
                 let known =
                     self.channels.is_empty() || self.channels.iter().any(|c| c.key == channel);
                 self.watch_channel(if known { channel } else { "best".into() }, cx);
@@ -433,7 +436,7 @@ impl WatchPage {
             return;
         }
         self.tab = tab;
-        crate::prefs::set(cx, TAB_KEY, tab.key());
+        crate::prefs::set(cx, ViewPreference::WatchTab(Some(tab.key().to_string())));
         // A failure belongs to the tab it happened on.
         self.error = None;
         self.stop(cx);
@@ -452,7 +455,10 @@ impl WatchPage {
     ) {
         if self.tab != Tab::Broadcasts {
             self.tab = Tab::Broadcasts;
-            crate::prefs::set(cx, TAB_KEY, Tab::Broadcasts.key());
+            crate::prefs::set(
+                cx,
+                ViewPreference::WatchTab(Some(Tab::Broadcasts.key().to_string())),
+            );
             self.engine_changed(cx);
         }
         let (round, game) = match link {
@@ -490,7 +496,7 @@ impl WatchPage {
 
     /// Watch a Lichess TV channel, as its link names it, on the TV tab.
     pub fn open_channel(&mut self, channel: String, window: &mut Window, cx: &mut Context<Self>) {
-        crate::prefs::set(cx, CHANNEL_KEY, channel.clone());
+        crate::prefs::set(cx, ViewPreference::WatchChannel(Some(channel.clone())));
         if self.tab != Tab::Tv {
             self.choose_tab(Tab::Tv, window, cx);
         } else if !Self::playing_own_game(cx) {
@@ -501,7 +507,7 @@ impl WatchPage {
     /// Watch a live game: the Following tab, streaming it.
     pub fn watch_game(&mut self, id: &str, cx: &mut Context<Self>) {
         self.tab = Tab::Friends;
-        crate::prefs::set(cx, TAB_KEY, "friends");
+        crate::prefs::set(cx, ViewPreference::WatchTab(Some("friends".to_string())));
         self.watch(Target::Game(id.to_string()), cx);
     }
 
@@ -528,7 +534,7 @@ impl WatchPage {
     }
 
     fn watch_channel(&mut self, channel: String, cx: &mut Context<Self>) {
-        crate::prefs::set(cx, CHANNEL_KEY, channel.clone());
+        crate::prefs::set(cx, ViewPreference::WatchChannel(Some(channel.clone())));
         self.watch(Target::Channel(channel), cx);
     }
 
@@ -1122,7 +1128,7 @@ pub fn covers_shown(cx: &mut App) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{CHANNEL_KEY, Tab, WatchPage};
+    use super::{Tab, ViewPreference, WatchPage};
     use kchess_nav::page::{PageTab as _, PageView as _};
 
     /// Other pages open Watch at what they asked for: a TV channel, a game being played (on
@@ -1140,7 +1146,10 @@ mod tests {
         });
         let channel = app.with_window(|window, cx| {
             super::open_channel("blitz".into(), window, cx);
-            crate::prefs::get::<String>(cx, CHANNEL_KEY, String::new())
+            crate::prefs::get(cx)
+                .watch_channel
+                .clone()
+                .unwrap_or_default()
         });
         assert_eq!(channel, "blitz");
         let tab = app.with_window(|window, cx| {
@@ -1424,11 +1433,11 @@ mod tests {
         assert_eq!(read(&mut app), (true, true, false), "no live game");
         app.with_window(|_, cx| {
             crate::prefs::init(cx);
-            crate::prefs::set(cx, crate::broadcast_engine::GRID_EVALUATIONS, false);
+            crate::prefs::set(cx, ViewPreference::BroadcastGridEvaluations(Some(false)));
         });
         assert_eq!(read(&mut app), (true, false, false), "the bars turned off");
         app.with_window(|_, cx| {
-            crate::prefs::set(cx, crate::broadcast_engine::GRID_EVALUATIONS, true)
+            crate::prefs::set(cx, ViewPreference::BroadcastGridEvaluations(Some(true)))
         });
         live(&mut app, false, true);
         assert_eq!(read(&mut app), (false, false, true), "a live game");

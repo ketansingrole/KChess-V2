@@ -2,6 +2,7 @@
 //! phase, and the evaluation chart. Reviews are the core's (`reviewRequest`); the board shows the
 //! review of its main line, or of the game before moves were added to it.
 
+use crate::prefs::ViewPreference;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Fen, Moves, ReviewKey, Side};
 use kchess_contracts::types::{
@@ -19,7 +20,7 @@ use kchess_contracts::Level;
 use serde_json::{Number, Value, json};
 use shakmaty::Color;
 
-use super::{AnalysisPage, TOOL};
+use super::AnalysisPage;
 use crate::assets::icon;
 use crate::core::AppCore;
 use crate::game::played::{GameOrigin, PlayedGame};
@@ -319,7 +320,7 @@ impl AnalysisPage {
 
     /// Review the main line now; the engine makes way for it.
     pub fn request_review(&mut self, cx: &mut Context<Self>) {
-        crate::prefs::set(cx, TOOL, "review");
+        crate::prefs::set(cx, ViewPreference::AnalysisTool(Some("review".into())));
         self.review.request_error = None;
         let moves = self.mainline();
         if moves.is_empty() {
@@ -526,7 +527,7 @@ impl AnalysisPage {
                 } else {
                     this.start_practice(&key, cx);
                     // The move list beside the practice card shows the moves around each position.
-                    crate::prefs::set(cx, TOOL, "moves");
+                    crate::prefs::set(cx, ViewPreference::AnalysisTool(Some("moves".into())));
                 }
                 cx.notify();
             })
@@ -744,7 +745,7 @@ impl AnalysisPage {
         }
         self.review.mistakes = items;
         self.start_practice(&key, cx);
-        crate::prefs::set(cx, TOOL, "moves");
+        crate::prefs::set(cx, ViewPreference::AnalysisTool(Some("moves".into())));
         true
     }
 

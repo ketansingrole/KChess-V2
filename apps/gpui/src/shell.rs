@@ -26,8 +26,6 @@ pub(crate) use sidebar::ghost_sidebar;
 pub(crate) use sidebar::nav_groups;
 use sidebar::*;
 
-const SIDEBAR_OPEN: &str = "kchess:sidebar-open";
-
 /// The sidebar's width while open.
 pub(crate) const SIDEBAR_WIDTH: Pixels = px(256.);
 /// How long the sidebar's width eases when it opens or closes.
@@ -501,7 +499,7 @@ impl Workspace {
                 }
             }),
         ];
-        let sidebar_open = crate::prefs::get(cx, SIDEBAR_OPEN, true);
+        let sidebar_open = crate::prefs::get(cx).sidebar_open.unwrap_or(true);
         let mut workspace = Workspace {
             sidebar_open,
             narrow: false,

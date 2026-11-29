@@ -234,7 +234,6 @@ fn a_page_opening_after_its_read_leaves_quick_pick_open(cx: &mut gpui_kit::TestA
 #[gpui_kit::test]
 fn the_interface_zoom_steps_with_the_keys_and_is_kept(cx: &mut gpui_kit::TestAppContext) {
     use crate::interface_zoom::{Setting, setting as chosen};
-    const KEY: &str = "kchess:interface-zoom";
     fn setting(app: &mut Harness) -> Setting {
         app.cx.update(|cx| chosen(cx))
     }
@@ -251,20 +250,20 @@ fn the_interface_zoom_steps_with_the_keys_and_is_kept(cx: &mut gpui_kit::TestApp
     app.press("secondary-=");
     let larger = crate::interface_zoom::step(start, 1);
     wait_for_setting(&mut app, Setting::Percent(larger));
-    app.wait_for_view_preference(KEY, json!(larger));
+    app.wait_for_view_preference(crate::prefs::ViewPreference::InterfaceZoom(Some(larger)));
 
     app.press("secondary--");
     app.press("secondary--");
     let smaller = crate::interface_zoom::step(start, -1);
     wait_for_setting(&mut app, Setting::Percent(smaller));
-    app.wait_for_view_preference(KEY, json!(smaller));
+    app.wait_for_view_preference(crate::prefs::ViewPreference::InterfaceZoom(Some(smaller)));
 
     // The choice is there again after a restart, and ⌘0 goes back to Auto.
     let mut app = app.restart();
     assert_eq!(setting(&mut app), Setting::Percent(smaller));
     app.press("secondary-0");
     wait_for_setting(&mut app, Setting::Auto);
-    app.wait_for_view_preference(KEY, serde_json::Value::Null);
+    app.wait_for_view_preference(crate::prefs::ViewPreference::InterfaceZoom(None));
     // The core keeps it: the app writes no file of its own.
     let profile = app.profile.as_ref().expect("the profile").path();
     assert!(!profile.join("interface-zoom.json").exists());
@@ -492,7 +491,10 @@ fn a_pasted_tv_link_watches_its_channel(cx: &mut gpui_kit::TestAppContext) {
         Some(true)
     );
     app.wait_for("the channel to be kept", |_, cx| {
-        crate::prefs::get::<String>(cx, crate::pages::watch::CHANNEL_KEY, String::new())
+        crate::prefs::get(cx)
+            .watch_channel
+            .clone()
+            .unwrap_or_default()
             == "racingKings"
     });
 }
@@ -724,7 +726,7 @@ fn watch_tabs_open_from_quick_pick(cx: &mut gpui_kit::TestAppContext) {
 /// Watch's TV channels are in Quick Pick, but for the one already on.
 #[gpui_kit::test]
 fn a_tv_channel_is_chosen_from_quick_pick(cx: &mut gpui_kit::TestAppContext) {
-    use crate::pages::watch::{CHANNEL_KEY, WatchPage};
+    use crate::pages::watch::WatchPage;
     let mut app = Harness::start(cx);
     app.with_window(|window, cx| crate::shell::open(Page::Watch, window, cx));
     app.with_window(|_, cx| {
@@ -749,7 +751,11 @@ fn a_tv_channel_is_chosen_from_quick_pick(cx: &mut gpui_kit::TestAppContext) {
     app.press("enter");
     wait_until_closed(&mut app);
     app.wait_for("the Blitz channel", |_, cx| {
-        crate::prefs::get::<String>(cx, CHANNEL_KEY, String::new()) == "blitz"
+        crate::prefs::get(cx)
+            .watch_channel
+            .clone()
+            .unwrap_or_default()
+            == "blitz"
     });
     app.press("secondary-k");
     app.type_text(">Watch");

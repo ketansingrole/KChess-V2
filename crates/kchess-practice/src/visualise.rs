@@ -28,7 +28,6 @@ use kchess_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, tab_bar_height};
 use kchess_ui::icon;
 
 const DEFAULT_SECONDS: u32 = 120;
-const LENGTH: &str = "kchess:visualise-length";
 /// Each move as it is played out on the board, once answered.
 const STEP: Duration = Duration::from_millis(500);
 /// The real position, held before the next round.
@@ -160,7 +159,9 @@ impl Visualise {
     }
 
     fn length(cx: &App) -> u32 {
-        crate::prefs::get(cx, LENGTH, DEFAULT_SECONDS)
+        crate::prefs::get(cx)
+            .visualise_length
+            .unwrap_or(DEFAULT_SECONDS)
     }
 
     fn record_variant(&self, cx: &App) -> String {
@@ -539,7 +540,12 @@ impl Render for Visualise {
                     "visualise-length",
                     length,
                     false,
-                    move |seconds, _, cx| crate::prefs::set(cx, LENGTH, seconds),
+                    move |seconds, _, cx| {
+                        crate::prefs::set(
+                            cx,
+                            crate::prefs::ViewPreference::VisualiseLength(Some(seconds)),
+                        )
+                    },
                     &palette,
                 ))
                 .child(div().h(px(1.)).bg(palette.border));

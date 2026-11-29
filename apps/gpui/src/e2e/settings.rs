@@ -1,6 +1,7 @@
 //! Settings: changes are saved to the profile, shown at once and kept across launches.
 
 use super::Harness;
+use crate::prefs::ViewPreference;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use serde_json::json;
 
@@ -177,12 +178,17 @@ fn an_earlier_releases_window_and_interface_size_move_into_the_core(
     assert_eq!(app.cx.update(|cx| setting(cx)), Setting::Percent(125));
     let size = app.with_window(|window, _| window.bounds().size);
     assert_eq!((size.width.as_f32(), size.height.as_f32()), (1100., 700.));
-    app.wait_for_view_preference("kchess:interface-zoom", json!(125));
-    app.wait_for_view_preference(
-        crate::window_state::KEY,
-        json!({ "x": 0, "y": 0, "width": 1100, "height": 700,
-                "maximized": false, "fullScreen": false }),
-    );
+    app.wait_for_view_preference(ViewPreference::InterfaceZoom(Some(125)));
+    app.wait_for_view_preference(ViewPreference::WindowState(Some(
+        crate::window_state::WindowState {
+            x: 0.,
+            y: 0.,
+            width: 1100.,
+            height: 700.,
+            maximized: false,
+            full_screen: false,
+        },
+    )));
     let profile = app
         .profile
         .as_ref()
@@ -208,8 +214,8 @@ fn the_window_opens_as_it_was_left(cx: &mut gpui_kit::TestAppContext) {
     loop {
         app.cx.run_until_parked();
         let saved = app.request(kchess_contracts::calls::ViewPreferences {});
-        let kept = saved.get(crate::window_state::KEY);
-        if kept.is_some_and(|kept| kept["width"] == json!(1000) && kept["height"] == json!(680)) {
+        let kept = saved.window_state;
+        if kept.is_some_and(|kept| kept.width == 1000. && kept.height == 680.) {
             break;
         }
         assert!(

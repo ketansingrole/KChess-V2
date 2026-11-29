@@ -1,7 +1,6 @@
 //! What's new: the notes of an update on its first start, and every release's notes on request.
 
 use super::Harness;
-use crate::whats_new::SEEN_KEY;
 
 /// A fresh profile has nothing to catch up on; a profile last shown an older release gets that
 /// update's notes on its next start, once.
@@ -10,11 +9,17 @@ fn an_update_shows_its_notes_once(cx: &mut gpui_kit::TestAppContext) {
     let mut app = Harness::start(cx);
     assert!(!app.shows("whats-new"), "a first start shows no notes");
     let current = crate::updates::current_version();
-    let seen: Option<String> = app.cx.update(|cx| crate::prefs::get(cx, SEEN_KEY, None));
+    let seen: Option<String> = app
+        .cx
+        .update(|cx| crate::prefs::get(cx).whats_new_seen.clone());
     assert_eq!(seen.as_deref(), Some(current.as_str()));
     // As if the last start had been an older release.
-    app.cx
-        .update(|cx| crate::prefs::set(cx, SEEN_KEY, "2026.1.0".to_string()));
+    app.cx.update(|cx| {
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::WhatsNewSeen(Some("2026.1.0".to_string())),
+        )
+    });
     let mut app = app.restart();
     app.find("whats-new");
     app.press("escape");
@@ -29,19 +34,29 @@ fn an_update_shows_its_notes_once(cx: &mut gpui_kit::TestAppContext) {
 #[gpui_kit::test]
 fn the_notes_after_an_update_can_be_turned_off(cx: &mut gpui_kit::TestAppContext) {
     let app = Harness::start(cx);
-    app.cx
-        .update(|cx| crate::prefs::set(cx, SEEN_KEY, "2026.1.0".to_string()));
+    app.cx.update(|cx| {
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::WhatsNewSeen(Some("2026.1.0".to_string())),
+        )
+    });
     let mut app = app.restart();
     app.find("whats-new");
     app.click("whats-new-skip");
     app.wait_for_saved("updateShowNotes", serde_json::json!(false));
     app.click("whats-new-close");
     app.wait_gone("whats-new");
-    app.cx
-        .update(|cx| crate::prefs::set(cx, SEEN_KEY, "2026.1.0".to_string()));
+    app.cx.update(|cx| {
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::WhatsNewSeen(Some("2026.1.0".to_string())),
+        )
+    });
     let mut app = app.restart();
     assert!(!app.shows("whats-new"), "the notes stay off");
-    let seen: Option<String> = app.cx.update(|cx| crate::prefs::get(cx, SEEN_KEY, None));
+    let seen: Option<String> = app
+        .cx
+        .update(|cx| crate::prefs::get(cx).whats_new_seen.clone());
     assert_eq!(seen, Some(crate::updates::current_version()));
     // Settings → Updates turns them back on, though this build cannot update itself and hides
     // the updater's own switches.
@@ -58,11 +73,17 @@ fn the_notes_after_an_update_can_be_turned_off(cx: &mut gpui_kit::TestAppContext
 fn notes_read_before_a_failed_install_stay_read(cx: &mut gpui_kit::TestAppContext) {
     let app = Harness::start(cx);
     let ahead = "2099.1.0".to_string();
-    app.cx
-        .update(|cx| crate::prefs::set(cx, SEEN_KEY, ahead.clone()));
+    app.cx.update(|cx| {
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::WhatsNewSeen(Some(ahead.clone())),
+        )
+    });
     let mut app = app.restart();
     assert!(!app.shows("whats-new"));
-    let seen: Option<String> = app.cx.update(|cx| crate::prefs::get(cx, SEEN_KEY, None));
+    let seen: Option<String> = app
+        .cx
+        .update(|cx| crate::prefs::get(cx).whats_new_seen.clone());
     assert_eq!(seen, Some(ahead), "the mark only moves forward");
 }
 

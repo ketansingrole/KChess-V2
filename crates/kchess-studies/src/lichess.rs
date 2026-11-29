@@ -179,7 +179,7 @@ impl StudiesPage {
         let kept: Vec<String> = connected.iter().map(|name| name.to_lowercase()).collect();
         self.lichess.entries.retain(|key, _| kept.contains(key));
         self.sync_targets(window, cx);
-        if crate::prefs::get::<String>(cx, super::TAB, "device".into()) == "lichess" {
+        if crate::prefs::get(cx).studies_tab.as_deref() == Some("lichess") {
             self.load_lichess(false, window, cx);
         }
     }

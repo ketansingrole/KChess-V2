@@ -3,6 +3,7 @@
 //! move by move, and Analyse.
 
 use crate::loading::Loading;
+use crate::prefs::ViewPreference;
 use kchess_contracts::calls;
 use kchess_contracts::check::{BroadcastQuery, LichessId};
 use kchess_contracts::types::{
@@ -24,7 +25,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use shakmaty::Color;
 
-use super::broadcast_engine::{BroadcastEngine, GRID_EVALUATIONS};
+use super::broadcast_engine::BroadcastEngine;
 use super::{Pending, WatchPage, label, origin_of, player_of};
 use crate::board::{BoardState, ChessBoard};
 use crate::core::AppCore;
@@ -135,7 +136,10 @@ fn status_line(
 
 /// The tour's grid shows evaluation bars: turned on, and engine help allowed.
 pub(super) fn grid_evaluations(cx: &App) -> bool {
-    crate::prefs::get(cx, GRID_EVALUATIONS, true) && super::broadcast_engine::assistance(cx)
+    crate::prefs::get(cx)
+        .broadcast_grid_evaluations
+        .unwrap_or(true)
+        && super::broadcast_engine::assistance(cx)
 }
 
 /// The list's load failure shows (with its retry) on the directory, not over a search's results.
@@ -873,11 +877,18 @@ impl WatchPage {
                             .child(
                                 Switch::new("broadcast-grid-evaluations")
                                     .large()
-                                    .checked(crate::prefs::get(cx, GRID_EVALUATIONS, true))
+                                    .checked(
+                                        crate::prefs::get(cx)
+                                            .broadcast_grid_evaluations
+                                            .unwrap_or(true),
+                                    )
                                     .disabled(!self.broadcasts.engine_ready() || !allowed)
                                     .accessibility_label("Evaluation bars")
                                     .on_click(cx.listener(|this, on: &bool, _, cx| {
-                                        crate::prefs::set(cx, GRID_EVALUATIONS, *on);
+                                        crate::prefs::set(
+                                            cx,
+                                            ViewPreference::BroadcastGridEvaluations(Some(*on)),
+                                        );
                                         this.engine_changed(cx);
                                     })),
                             )

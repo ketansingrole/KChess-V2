@@ -7,6 +7,7 @@
 //! study: its named line, then the explorer's popular moves for a few more.
 
 use crate::game::tree::TreePgn as _;
+use crate::prefs::ViewPreference;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Fen, MissCounts, Position, RepertoireKey, RepertoireLine};
 use kchess_contracts::types::{
@@ -56,15 +57,11 @@ pub(crate) use lines::due_in_study;
 pub mod your_games;
 use lines::*;
 
-const STUDY: &str = "kchess:repertoire-study";
 /// Whether there are game databases but Your games, whether there is Your games, and each
 /// player's from Player's games: its id and the name a menu gives them.
 type Sources = (bool, bool, Vec<(String, String)>);
 /// Your games' database id, as the core names it.
 const OWN_DATABASE: &str = "own";
-const OPENING_CHOICE: &str = "kchess:repertoire-opening";
-const COLOR: &str = "kchess:repertoire-color";
-const CHAPTER: &str = "kchess:repertoire-chapter";
 /// The repertoire's value when it is the chosen opening rather than a study.
 const OPENING: &str = "opening";
 const ALL_CHAPTERS: &str = "all";
@@ -193,7 +190,10 @@ impl Repertoire {
                 &study_select,
                 |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
                     if let SelectEvent::Confirm(Some(value)) = event {
-                        crate::prefs::set(cx, STUDY, value.to_string());
+                        crate::prefs::set(
+                            cx,
+                            ViewPreference::RepertoireStudy(Some(value.to_string())),
+                        );
                         this.stale_selects = true;
                         this.rebuild(cx);
                     }
@@ -203,7 +203,10 @@ impl Repertoire {
                 &chapter_select,
                 |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
                     if let SelectEvent::Confirm(Some(value)) = event {
-                        crate::prefs::set(cx, CHAPTER, value.to_string());
+                        crate::prefs::set(
+                            cx,
+                            ViewPreference::RepertoireChapter(Some(value.to_string())),
+                        );
                         this.rebuild(cx);
                     }
                 },
@@ -215,7 +218,7 @@ impl Repertoire {
                 this.follow_choices(cx);
                 cx.notify();
             }),
-            cx.observe_global::<crate::prefs::ViewPreferences>(|this, cx| this.follow_choices(cx)),
+            cx.observe_global::<crate::prefs::Preferences>(|this, cx| this.follow_choices(cx)),
             // A database added or removed changes what Check and From games offer.
             cx.observe(
                 &cx.global::<kchess_board::game_db::GameDbHandle>().0.clone(),
@@ -352,11 +355,11 @@ impl Repertoire {
     /* ── What is drilled ──────────────────────────────────────────────── */
 
     fn opening(cx: &App) -> Option<OpeningChoice> {
-        crate::prefs::get::<Option<OpeningChoice>>(cx, OPENING_CHOICE, None)
+        crate::prefs::get(cx).repertoire_opening.clone()
     }
 
     fn color(cx: &App) -> Color {
-        if crate::prefs::get::<String>(cx, COLOR, "white".into()) == "black" {
+        if crate::prefs::get(cx).repertoire_color.as_deref() == Some("black") {
             Color::Black
         } else {
             Color::White
@@ -450,7 +453,10 @@ impl Repertoire {
     }
 
     fn study_id(cx: &App) -> String {
-        crate::prefs::get::<String>(cx, STUDY, String::new())
+        crate::prefs::get(cx)
+            .repertoire_study
+            .clone()
+            .unwrap_or_default()
     }
 
     fn drills_opening(cx: &App) -> bool {
@@ -464,7 +470,10 @@ impl Repertoire {
 
     /// The chosen chapter; one that is gone (or from another study) means all chapters.
     fn chapter(&self, cx: &App) -> Option<&Chapter> {
-        let id = crate::prefs::get::<String>(cx, CHAPTER, ALL_CHAPTERS.into());
+        let id = crate::prefs::get(cx)
+            .repertoire_chapter
+            .clone()
+            .unwrap_or_else(|| ALL_CHAPTERS.into());
         self.study(cx)?
             .chapters
             .iter()
@@ -493,7 +502,10 @@ impl Repertoire {
                 .study(&study)
                 .map(|study| study.updated_at.clone()),
             study,
-            chapter: crate::prefs::get::<String>(cx, CHAPTER, ALL_CHAPTERS.into()),
+            chapter: crate::prefs::get(cx)
+                .repertoire_chapter
+                .clone()
+                .unwrap_or_else(|| ALL_CHAPTERS.into()),
             color: Self::color(cx),
             opening: Self::opening(cx),
         }
@@ -1253,7 +1265,10 @@ impl Repertoire {
                             } else {
                                 "black"
                             };
-                            crate::prefs::set(cx, COLOR, side);
+                            crate::prefs::set(
+                                cx,
+                                ViewPreference::RepertoireColor(Some(side.to_string())),
+                            );
                             train_study(id, window, cx);
                         }
                         window.push_notification("Saved to Studies", cx);
@@ -1658,8 +1673,9 @@ impl Render for Repertoire {
                         move |index, _, cx| {
                             crate::prefs::set(
                                 cx,
-                                COLOR,
-                                if index == 1 { "black" } else { "white" },
+                                ViewPreference::RepertoireColor(Some(
+                                    if index == 1 { "black" } else { "white" }.to_string(),
+                                )),
                             );
                             page.update(cx, |page, cx| page.rebuild(cx)).ok();
                         }
@@ -1877,16 +1893,22 @@ impl Render for Repertoire {
 
 /// Practice → Repertoire on a study.
 pub fn train_study(id: String, window: &mut Window, cx: &mut App) {
-    crate::prefs::set(cx, STUDY, id);
+    crate::prefs::set(cx, ViewPreference::RepertoireStudy(Some(id)));
     super::open_tab(super::Tab::Openings, window, cx);
 }
 
 /// Practice → Repertoire on a study's lines for `color`, every chapter, where its due lines
 /// come first (Home's Today's practice).
 pub fn review_study(id: String, color: Color, window: &mut Window, cx: &mut App) {
-    crate::prefs::set(cx, STUDY, id);
-    crate::prefs::set(cx, COLOR, kchess_domain::color::name(color));
-    crate::prefs::set(cx, CHAPTER, ALL_CHAPTERS);
+    crate::prefs::set(cx, ViewPreference::RepertoireStudy(Some(id)));
+    crate::prefs::set(
+        cx,
+        ViewPreference::RepertoireColor(Some(kchess_domain::color::name(color).to_string())),
+    );
+    crate::prefs::set(
+        cx,
+        ViewPreference::RepertoireChapter(Some(ALL_CHAPTERS.to_string())),
+    );
     super::open_tab(super::Tab::Openings, window, cx);
 }
 
@@ -1896,8 +1918,11 @@ pub fn train_opening(
     window: &mut Window,
     cx: &mut App,
 ) {
-    crate::prefs::set(cx, OPENING_CHOICE, choice);
-    crate::prefs::set(cx, STUDY, "opening");
+    crate::prefs::set(cx, ViewPreference::RepertoireOpening(Some(choice.clone())));
+    crate::prefs::set(
+        cx,
+        ViewPreference::RepertoireStudy(Some("opening".to_string())),
+    );
     super::open_tab(super::Tab::Openings, window, cx);
 }
 

@@ -11,10 +11,11 @@ use kchess_hack as _;
 
 use kchess_nav::page::PageView;
 // The app's services, the design system and the board, under the names this page's modules use.
+use kchess_app::prefs::{ViewPreference, ViewPreferences};
 use kchess_app::{accounts, core, loading, log, network, prefs, quit, settings, timer};
 use kchess_board::{ai, board, game, puzzle_board, puzzle_db, rating_history, sound, widgets};
 use kchess_contracts::calls;
-use kchess_contracts::types::{AiKind, AiRequest};
+use kchess_contracts::types::{AiKind, AiRequest, PuzzleOpening};
 use kchess_ui::{chart, dates, theme};
 use std::time::Duration;
 
@@ -74,7 +75,8 @@ pub enum Tab {
 
 impl PageTab for Tab {
     const ALL: &'static [Tab] = &[Tab::Train, Tab::Daily, Tab::Rush, Tab::Stats, Tab::History];
-    const KEY: &'static str = "kchess:puzzle-tab";
+    const KEPT: fn(&ViewPreferences) -> Option<&String> = |prefs| prefs.puzzle_tab.as_ref();
+    const KEEP: fn(Option<String>) -> ViewPreference = ViewPreference::PuzzleTab;
 
     fn info(self) -> TabInfo {
         let (key, label, title, icon, keywords) = match self {
@@ -117,14 +119,6 @@ impl PageTab for Tab {
         }
     }
 }
-
-const MODE: &str = "kchess:puzzle-mode";
-const ANGLE: &str = "kchess:puzzle-angle";
-const DIFFICULTY: &str = "kchess:puzzle-difficulty";
-const COLOR: &str = "kchess:puzzle-color";
-const ACCOUNT: &str = "kchess:puzzle-account";
-/// The opening an opening page chose puzzles of: its key is the angle while it is chosen.
-const OPENING: &str = "kchess:puzzle-opening";
 
 /// A pause on the final position before the next puzzle replaces it.
 const AUTO_NEXT_DELAY: Duration = Duration::from_millis(800);
@@ -208,9 +202,18 @@ fn select_of(
 impl PuzzlesPage {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> PuzzlesPage {
         let theme_list = theme_items(cx);
-        let angle = crate::prefs::get::<String>(cx, ANGLE, "mix".into());
-        let difficulty = crate::prefs::get::<String>(cx, DIFFICULTY, "normal".into());
-        let color = crate::prefs::get::<String>(cx, COLOR, "random".into());
+        let angle = crate::prefs::get(cx)
+            .puzzle_angle
+            .clone()
+            .unwrap_or_else(|| "mix".into());
+        let difficulty = crate::prefs::get(cx)
+            .puzzle_difficulty
+            .clone()
+            .unwrap_or_else(|| "normal".into());
+        let color = crate::prefs::get(cx)
+            .puzzle_color
+            .clone()
+            .unwrap_or_else(|| "random".into());
         let theme_select = cx.new(|cx| {
             let choices = theme_choices(cx);
             let chosen = choices
@@ -248,15 +251,17 @@ impl PuzzlesPage {
         let account_select = cx.new(|cx| SelectState::new(Vec::<Choice>::new(), None, window, cx));
         let subscriptions = vec![
             // The tab is a view preference: chosen here, from Quick Pick or from another page.
-            cx.observe_global_in::<kchess_app::prefs::ViewPreferences>(
-                window,
-                |this, window, cx| this.show_tab(window, cx),
-            ),
+            cx.observe_global_in::<kchess_app::prefs::Preferences>(window, |this, window, cx| {
+                this.show_tab(window, cx)
+            }),
             cx.subscribe(
                 &account_select,
                 |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
                     if let SelectEvent::Confirm(Some(name)) = event {
-                        crate::prefs::set(cx, ACCOUNT, name.to_string());
+                        crate::prefs::set(
+                            cx,
+                            ViewPreference::PuzzleAccount(Some(name.to_string())),
+                        );
                         this.load_next(cx);
                     }
                 },
@@ -281,7 +286,7 @@ impl PuzzlesPage {
                 &theme_select,
                 |this, _, event: &SelectEvent<ThemeChoices>, cx| {
                     if let SelectEvent::Confirm(Some(key)) = event {
-                        crate::prefs::set(cx, ANGLE, key.to_string());
+                        crate::prefs::set(cx, ViewPreference::PuzzleAngle(Some(key.to_string())));
                         this.load_next(cx);
                     }
                 },
@@ -293,7 +298,12 @@ impl PuzzlesPage {
                         .read(cx)
                         .selected_index(cx)
                         .map_or(2, |index| index.row);
-                    crate::prefs::set(cx, DIFFICULTY, DIFFICULTIES[row.min(4)].0);
+                    crate::prefs::set(
+                        cx,
+                        ViewPreference::PuzzleDifficulty(Some(
+                            DIFFICULTIES[row.min(4)].0.to_string(),
+                        )),
+                    );
                     this.load_next(cx);
                 },
             ),
@@ -304,7 +314,10 @@ impl PuzzlesPage {
                         .read(cx)
                         .selected_index(cx)
                         .map_or(0, |index| index.row);
-                    crate::prefs::set(cx, COLOR, COLORS[row.min(2)].0);
+                    crate::prefs::set(
+                        cx,
+                        ViewPreference::PuzzleColor(Some(COLORS[row.min(2)].0.to_string())),
+                    );
                     this.load_next(cx);
                 },
             ),
@@ -775,10 +788,10 @@ impl PageView for PuzzlesPage {
 /// A Lichess account was signed out: forget the account puzzles were trained on and, with no
 /// account left, the Lichess mode and tab too.
 pub fn signed_out(accounts_left: bool, cx: &mut App) {
-    crate::prefs::forget(cx, ACCOUNT);
+    crate::prefs::set(cx, ViewPreference::PuzzleAccount(None));
     if !accounts_left {
-        crate::prefs::forget(cx, MODE);
-        crate::prefs::forget(cx, Tab::KEY);
+        crate::prefs::set(cx, ViewPreference::PuzzleMode(None));
+        crate::prefs::set(cx, (Tab::KEEP)(None));
     }
 }
 
@@ -875,7 +888,10 @@ mod tests {
             app.with_window(|_, cx| {
                 (
                     Tab::stored(cx),
-                    crate::prefs::get::<String>(cx, super::ANGLE, String::new()),
+                    crate::prefs::get(cx)
+                        .puzzle_angle
+                        .clone()
+                        .unwrap_or_default(),
                 )
             })
         };

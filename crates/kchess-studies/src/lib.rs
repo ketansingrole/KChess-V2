@@ -56,8 +56,6 @@ use import::*;
 
 use crate::widgets::Pill;
 
-const TAB: &str = "kchess:studies-tab";
-const SORT: &str = "kchess:studies-sort";
 const SORTS: [(&str, &str); 2] = [("recent", "Recently edited"), ("name", "Name")];
 /// The cards' columns.
 const CARD_MIN: Pixels = px(210.);
@@ -140,7 +138,10 @@ impl StudiesPage {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> StudiesPage {
         let search = cx
             .new(|cx| InputState::new(window, cx).placeholder("Search by name, players or event"));
-        let sort_key = crate::prefs::get::<String>(cx, SORT, "recent".into());
+        let sort_key = crate::prefs::get(cx)
+            .studies_sort
+            .clone()
+            .unwrap_or_else(|| "recent".into());
         let sort = cx.new(|cx| {
             SelectState::new(
                 SORTS
@@ -170,7 +171,12 @@ impl StudiesPage {
                     .read(cx)
                     .selected_index(cx)
                     .map_or(0, |index| index.row);
-                crate::prefs::set(cx, SORT, SORTS[row.min(1)].0);
+                crate::prefs::set(
+                    cx,
+                    crate::prefs::ViewPreference::StudiesSort(Some(
+                        SORTS[row.min(1)].0.to_string(),
+                    )),
+                );
                 cx.notify();
             }),
             cx.observe(&library, |_, _, cx| cx.notify()),
@@ -206,7 +212,7 @@ impl StudiesPage {
 
     /// The page was opened: the Lichess tab's list, when it is the one shown.
     pub fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if crate::prefs::get::<String>(cx, TAB, "device".into()) == "lichess" {
+        if crate::prefs::get(cx).studies_tab.as_deref() == Some("lichess") {
             self.load_lichess(false, window, cx);
         }
     }
@@ -217,7 +223,10 @@ impl StudiesPage {
 
     /// Show the Lichess tab, as its pill does.
     pub fn show_lichess(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        crate::prefs::set(cx, TAB, "lichess");
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::StudiesTab(Some("lichess".to_string())),
+        );
         self.load_lichess(false, window, cx);
         window.refresh();
     }
@@ -726,7 +735,7 @@ impl StudiesPage {
         let query = self.search.read(cx).value().to_lowercase();
         let words: Vec<&str> = query.split_whitespace().collect();
         let found: Vec<String> = words.iter().map(|word| word.to_string()).collect();
-        let by_name = crate::prefs::get::<String>(cx, SORT, "recent".into()) == "name";
+        let by_name = crate::prefs::get(cx).studies_sort.as_deref() == Some("name");
         // Summaries of studies no longer in the library (edited, removed) are let go.
         let listed: std::collections::HashSet<&str> =
             items.iter().map(|study| study.pgn.as_str()).collect();
@@ -805,7 +814,10 @@ impl Render for StudiesPage {
         let palette = *cx.global::<Palette>();
         let connected = Self::connected(cx);
         let tab = if connected {
-            crate::prefs::get::<String>(cx, TAB, "device".into())
+            crate::prefs::get(cx)
+                .studies_tab
+                .clone()
+                .unwrap_or_else(|| "device".into())
         } else {
             "device".into()
         };
@@ -855,8 +867,10 @@ impl Render for StudiesPage {
                                 move |index, window, cx| {
                                     crate::prefs::set(
                                         cx,
-                                        TAB,
-                                        if index == 1 { "lichess" } else { "device" },
+                                        crate::prefs::ViewPreference::StudiesTab(Some(
+                                            if index == 1 { "lichess" } else { "device" }
+                                                .to_string(),
+                                        )),
                                     );
                                     if index == 1 {
                                         page.update(cx, |page, cx| {
@@ -1012,7 +1026,10 @@ mod tests {
         });
         let tab = app.with_window(|window, cx| {
             super::open_lichess(window, cx);
-            crate::prefs::get::<String>(cx, super::TAB, String::new())
+            crate::prefs::get(cx)
+                .studies_tab
+                .clone()
+                .unwrap_or_default()
         });
         assert_eq!(tab, "lichess");
         app.with_window(|window, cx| super::StudiesPage::drill("s1".into(), window, cx));

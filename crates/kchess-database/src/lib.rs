@@ -10,7 +10,8 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
-use kchess_app::{core, loading, prefs};
+use kchess_app::prefs::{self, ViewPreference};
+use kchess_app::{core, loading};
 use kchess_board::{game_db, game_db_list, live_game, widgets};
 use kchess_ui::theme;
 
@@ -37,14 +38,13 @@ use kchess_board::game::played::{DatabaseGame, GameOrigin};
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId, PgnSavePath};
 use kchess_contracts::types::{
-    DatabaseInfo, DatabaseSource, GameDbQuery, GameDbResult, GameDbRow, GameDbSide, GameDbSort,
-    GameDbStructure, Speed,
+    DatabaseInfo, DatabasePreferences, DatabaseSource, GameDbQuery, GameDbResult, GameDbRow,
+    GameDbSide, GameDbSort, GameDbStructure, Speed,
 };
 use kchess_domain::gamedb::patterns::{Material, Placement};
 use kchess_nav::page::{ActionInfo, Page, PageAction, PageView};
 use kchess_nav::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
 use kchess_ui::icon;
-use serde::{Deserialize, Serialize};
 
 use crate::core::AppCore;
 use crate::game_db::{Chosen, GameDbEvent, GameDbHandle};
@@ -53,8 +53,6 @@ use crate::loading::Loading;
 use crate::theme::{Palette, radii};
 use crate::widgets::{Choice, Pill};
 
-/// What the page keeps between runs: the database shown, the order and the page size.
-const PREFS: &str = "kchess:database";
 const PAGE_SIZES: [usize; 4] = [20, 50, 100, 200];
 const SIDES: [(&str, &str); 3] = [
     ("either", "Either side"),
@@ -103,25 +101,15 @@ const TCEC_BYTES: u64 = 27 * 1024 * 1024;
 /// Below this width the table keeps the players and the result.
 const NARROW: Pixels = px(720.);
 
-#[derive(Serialize, Deserialize, Clone, PartialEq, Default)]
-#[serde(default, rename_all = "camelCase")]
-struct Prefs {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    database: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    sort: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    page_size: Option<usize>,
+/// What the page keeps between runs: the database shown, the order and the page size.
+fn stored(cx: &App) -> DatabasePreferences {
+    prefs::get(cx).database.clone().unwrap_or_default()
 }
 
-fn stored(cx: &App) -> Prefs {
-    prefs::get(cx, PREFS, Prefs::default())
-}
-
-fn store(cx: &mut App, change: impl FnOnce(&mut Prefs)) {
+fn store(cx: &mut App, change: impl FnOnce(&mut DatabasePreferences)) {
     let mut kept = stored(cx);
     change(&mut kept);
-    prefs::keep(cx, PREFS, kept);
+    prefs::keep(cx, ViewPreference::Database(Some(kept)));
 }
 
 pub struct DatabasePage {

@@ -654,7 +654,12 @@ mod tests {
             ),
             (
                 "a view preference",
-                |ctx| view_preferences::set(ctx, "kchess:board", &json!(1)),
+                |ctx| {
+                    view_preferences::set(
+                        ctx,
+                        &kchess_contracts::types::ViewPreference::BoardSize(Some(1.)),
+                    )
+                },
                 (true, true),
             ),
             (

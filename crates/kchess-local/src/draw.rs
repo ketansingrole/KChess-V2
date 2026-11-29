@@ -27,7 +27,7 @@ pub(super) fn mode_tabs(mode: Mode, palette: &Palette, cx: &mut Context<LocalPag
         usize::from(mode == Mode::Clock),
         move |index, _, cx| {
             let mode = if index == 1 { Mode::Clock } else { Mode::Board };
-            crate::prefs::set(cx, MODE_KEY, mode);
+            crate::prefs::set(cx, crate::prefs::ViewPreference::LocalMode(Some(mode)));
             page.update(cx, |page, cx| page.after_change(cx)).ok();
         },
         palette,

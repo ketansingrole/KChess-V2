@@ -18,6 +18,7 @@ mod view;
 
 use crate::game::surface::TakesKeys as _;
 use crate::game::tree::TreePgn as _;
+use crate::prefs::ViewPreference;
 use crate::shortcuts::{PageKey, page_key};
 use engine::prefs_lines;
 use kchess_contracts::calls;
@@ -156,11 +157,6 @@ const CLOUD_DELAY: Duration = Duration::from_millis(300);
 const EVAL_GAP: Pixels = px(8.);
 /// The row above the board that holds what the far side has won.
 const MATERIAL_ROW: Pixels = px(18.);
-const ENGINE_ON: &str = "kchess:analysis-engine";
-const ENGINE_LINES: &str = "kchess:analysis-lines";
-pub(crate) const INFINITE: &str = "kchess:analysis-infinite";
-const ARROWS: &str = "kchess:analysis-arrows";
-const TOOL: &str = "kchess:analysis-tool";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tool {
@@ -499,7 +495,7 @@ impl AnalysisPage {
                     if before == row + 1 {
                         return;
                     }
-                    crate::prefs::set(cx, ENGINE_LINES, row + 1);
+                    crate::prefs::set(cx, ViewPreference::AnalysisLines(Some(row + 1)));
                     this.engine_changed(cx);
                     let page = cx.entity().downgrade();
                     crate::setting_notice::offer(
@@ -856,13 +852,18 @@ impl AnalysisPage {
 
     /// E shows the explorer, or the moves again.
     fn toggle_explorer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let shown = Tool::of(&crate::prefs::get::<String>(cx, TOOL, "moves".into()));
+        let shown = Tool::of(
+            &crate::prefs::get(cx)
+                .analysis_tool
+                .clone()
+                .unwrap_or_else(|| "moves".into()),
+        );
         let next = if shown == Tool::Explorer {
             Tool::Moves
         } else {
             Tool::Explorer
         };
-        crate::prefs::set(cx, TOOL, next.key());
+        crate::prefs::set(cx, ViewPreference::AnalysisTool(Some(next.key().into())));
         window.refresh();
         cx.notify();
     }
@@ -1224,7 +1225,7 @@ impl AnalysisPage {
             return;
         }
         let engine_shown = (Self::engine_on(cx) || self.using_cloud(cx))
-            && crate::prefs::get(cx, ARROWS, true)
+            && crate::prefs::get(cx).analysis_arrows.unwrap_or(true)
             && game_over(Some(&position)).is_none();
         let threat = self.threat_position().is_some();
         if engine_shown {
@@ -1379,7 +1380,7 @@ impl AnalysisPage {
 
     pub(crate) fn toggle_engine(&mut self, cx: &mut Context<Self>) {
         let on = !Self::engine_on(cx);
-        crate::prefs::set(cx, ENGINE_ON, on);
+        crate::prefs::set(cx, ViewPreference::AnalysisEngine(Some(on)));
         self.engine_changed(cx);
     }
 

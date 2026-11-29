@@ -8,6 +8,7 @@ mod rating_speeds;
 
 use crate::loading::{Epoch, Loading, Turn};
 use crate::pages::PageView;
+use crate::prefs::ViewPreference;
 use kchess_app::log::ResultExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::check::{MessageText, PresenceUsers, Username};
@@ -38,9 +39,7 @@ use crate::widgets::{self, Choice, Look};
 use message::MessageDialog;
 use rating_speeds::RatingSpeeds;
 
-const BOARD_PERF_KEY: &str = "kchess:leaderboard-perf";
 /// Which players the leaderboard shows: `all`, `titled` or one title.
-const BOARD_TITLE_KEY: &str = "kchess:leaderboard-title";
 /// Lichess's titles, in the order offered.
 const TITLES: [&str; 11] = [
     "GM", "IM", "FM", "CM", "NM", "WGM", "WIM", "WFM", "WCM", "LM", "BOT",
@@ -167,7 +166,10 @@ impl PlayersPage {
         let perf_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let history = cx.new(|cx| RatingSpeeds::new("Built from the last 200 rated games", cx));
         let accounts = crate::accounts::handle(cx);
-        let board_perf: String = crate::prefs::get(cx, BOARD_PERF_KEY, "blitz".to_string());
+        let board_perf: String = crate::prefs::get(cx)
+            .leaderboard_perf
+            .clone()
+            .unwrap_or_else(|| "blitz".into());
         let board_items: Vec<Choice> = board_perfs()
             .map(|perf| Choice::new(perf.key(), perf.label()))
             .collect();
@@ -177,7 +179,10 @@ impl PlayersPage {
             select.set_selected_value(&chosen, window, cx);
             select
         });
-        let board_title: String = crate::prefs::get(cx, BOARD_TITLE_KEY, "all".to_string());
+        let board_title: String = crate::prefs::get(cx)
+            .leaderboard_title
+            .clone()
+            .unwrap_or_else(|| "all".into());
         let title_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let subscriptions = vec![
             cx.subscribe_in(
@@ -223,7 +228,10 @@ impl PlayersPage {
                         && *value != this.board_perf.as_str()
                     {
                         this.board_perf = value.to_string();
-                        crate::prefs::set(cx, BOARD_PERF_KEY, this.board_perf.clone());
+                        crate::prefs::set(
+                            cx,
+                            ViewPreference::LeaderboardPerf(Some(this.board_perf.clone())),
+                        );
                         this.load_board(cx);
                     }
                 },
@@ -300,7 +308,10 @@ impl PlayersPage {
     fn show_titles(&mut self, filter: String, cx: &mut Context<Self>) {
         if filter != self.board_title {
             self.board_title = filter;
-            crate::prefs::set(cx, BOARD_TITLE_KEY, self.board_title.clone());
+            crate::prefs::set(
+                cx,
+                ViewPreference::LeaderboardTitle(Some(self.board_title.clone())),
+            );
             // The chosen filter is offered even when the board has none of its players.
             self.title_choices_for = None;
             cx.notify();

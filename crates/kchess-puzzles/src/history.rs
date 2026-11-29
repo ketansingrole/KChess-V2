@@ -17,16 +17,13 @@ use kchess_contracts::types::{
     PuzzleWrongMove, Reply,
 };
 
-use super::{Theme, theme_name};
+use super::{Theme, ViewPreference, theme_name};
 use crate::core::AppCore;
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, Choice, Look, Pill};
 use kchess_nav::play_layout::Measured;
 use kchess_ui::icon;
 
-const FILTER: &str = "kchess:puzzle-history-filter";
-/// Whether the list shows only the puzzles not solved, to try again.
-const UNSOLVED: &str = "kchess:puzzle-history-unsolved";
 const FILTERS: [(&str, &str); 5] = [
     ("all", "All"),
     ("practice", "Practice"),
@@ -211,7 +208,10 @@ pub struct PuzzleHistory {
 
 impl PuzzleHistory {
     pub fn new(themes: Vec<Theme>, window: &mut Window, cx: &mut Context<Self>) -> PuzzleHistory {
-        let chosen = crate::prefs::get::<String>(cx, FILTER, "all".into());
+        let chosen = crate::prefs::get(cx)
+            .puzzle_history_filter
+            .clone()
+            .unwrap_or_else(|| "all".into());
         let filter = cx.new(|cx| {
             SelectState::new(
                 FILTERS
@@ -230,7 +230,10 @@ impl PuzzleHistory {
             vec![
                 cx.subscribe(&filter, |_, _, event: &SelectEvent<Vec<Choice>>, cx| {
                     if let SelectEvent::Confirm(Some(value)) = event {
-                        crate::prefs::set(cx, FILTER, value.to_string());
+                        crate::prefs::set(
+                            cx,
+                            ViewPreference::PuzzleHistoryFilter(Some(value.to_string())),
+                        );
                         cx.notify();
                     }
                 }),
@@ -409,10 +412,15 @@ impl Render for PuzzleHistory {
                     )),
             );
         }
-        let filter = crate::prefs::get::<String>(cx, FILTER, "all".into());
+        let filter = crate::prefs::get(cx)
+            .puzzle_history_filter
+            .clone()
+            .unwrap_or_else(|| "all".into());
         let all_rows = rows_of(&self.progress.recent, &self.activity);
         let any = !all_rows.is_empty();
-        let unsolved_only = crate::prefs::get(cx, UNSOLVED, false);
+        let unsolved_only = crate::prefs::get(cx)
+            .puzzle_history_unsolved
+            .unwrap_or(false);
         let rows: Vec<Row> = all_rows
             .into_iter()
             .filter(|row| filter == "all" || row.played_in == filter)
@@ -441,7 +449,9 @@ impl Render for PuzzleHistory {
                 },
             ],
             usize::from(unsolved_only),
-            |index, _, cx| crate::prefs::set(cx, UNSOLVED, index == 1),
+            |index, _, cx| {
+                crate::prefs::set(cx, ViewPreference::PuzzleHistoryUnsolved(Some(index == 1)))
+            },
             true,
             &palette,
         );

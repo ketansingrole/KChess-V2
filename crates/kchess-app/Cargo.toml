@@ -21,7 +21,6 @@ kchess-client.workspace = true
 kchess-ui.workspace = true
 # Pinned with the app's (apps/gpui/Cargo.toml).
 gpui-kit = "=0.11.0"
-serde.workspace = true
 serde_json.workspace = true
 # The core's runtime: its calls are Tokio tasks.
 tokio = { version = "1", features = ["rt-multi-thread", "time"] }

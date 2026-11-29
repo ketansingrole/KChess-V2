@@ -27,7 +27,7 @@ pub(super) type ThemeChoices = SearchableVec<SearchableGroup<Choice>>;
 /// The mix (and an opening chosen for puzzles), then every theme under its group.
 pub(super) fn theme_choices(cx: &App) -> ThemeChoices {
     let mut first = vec![mix()];
-    if let Some(opening) = crate::prefs::get::<Option<OpeningAngle>>(cx, OPENING, None) {
+    if let Some(opening) = crate::prefs::get(cx).puzzle_opening.clone() {
         first.push(Theme {
             key: opening.key,
             name: opening.name,
@@ -49,17 +49,10 @@ pub(super) fn theme_choices(cx: &App) -> ThemeChoices {
     )
 }
 
-/// An opening chosen for puzzles.
-#[derive(serde::Serialize, serde::Deserialize)]
-pub(super) struct OpeningAngle {
-    pub(super) key: String,
-    pub(super) name: String,
-}
-
 /// The themes, and after the mix the opening an opening page chose puzzles of.
 pub(super) fn theme_items(cx: &App) -> Vec<Theme> {
     let mut list = themes();
-    if let Some(opening) = crate::prefs::get::<Option<OpeningAngle>>(cx, OPENING, None) {
+    if let Some(opening) = crate::prefs::get(cx).puzzle_opening.clone() {
         list.insert(
             1,
             Theme {

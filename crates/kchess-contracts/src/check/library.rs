@@ -159,24 +159,22 @@ impl Validate for MissCounts {
     }
 }
 
-/// A view preference's name: `kchess:` and lowercase letters, digits, `-` and `:`; at most 100
-/// characters.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
-#[serde(transparent)]
-pub struct ViewPreferenceKey(pub String);
-
-impl Validate for ViewPreferenceKey {
+/// A view preference set or forgotten: one this release names, with a value of its type or null.
+impl Validate for crate::types::ViewPreference {
     fn validate(value: J) -> Result<Self, Refusal> {
-        let key: String = decode(value, plain)?;
-        let valid = key.len() <= 100
-            && key.strip_prefix("kchess:").is_some_and(|rest| {
-                !rest.is_empty()
-                    && rest.bytes().all(|b| {
-                        b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b':'
-                    })
-            });
-        ensure(valid, None, "", || "a view preference name".into())?;
-        Ok(ViewPreferenceKey(key))
+        // Read as JSON, where a null value is the preference forgotten.
+        let value = value.into_value();
+        let named = value
+            .get("key")
+            .and_then(Value::as_str)
+            .is_some_and(|key| crate::types::VIEW_PREFERENCE_KEYS.contains(&key));
+        ensure(
+            named,
+            Some("Invalid view preference name."),
+            "",
+            String::new,
+        )?;
+        crate::types::ViewPreference::deserialize(value).map_err(|error| format!("value: {error}"))
     }
 }
 
@@ -492,6 +490,7 @@ impl Validate for StudyCommand {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::ViewPreference;
     use serde_json::json;
 
     fn obj(fields: Vec<(&str, J)>) -> J {
@@ -588,15 +587,29 @@ mod tests {
             Ok(json!({ "a": 2.0, "b": 0.5 }))
         );
         assert!(checked::<MissCounts>(json!({ "a": 0 })).is_err());
-        let name = "kchess:board-tab:2";
-        assert_eq!(checked::<ViewPreferenceKey>(json!(name)), Ok(json!(name)));
-        for refused in ["kchess:", "kchess:Tab", "kchess:a_b", "board"] {
+        assert_eq!(
+            checked::<ViewPreference>(json!({ "key": "kchess:watch-tab", "value": "tv" })),
+            Ok(json!({ "key": "kchess:watch-tab", "value": "tv" }))
+        );
+        assert_eq!(
+            checked::<ViewPreference>(json!({ "key": "kchess:watch-tab", "value": null })),
+            Ok(json!({ "key": "kchess:watch-tab", "value": null }))
+        );
+        for refused in [
+            json!({ "key": "kchess:no-such-preference", "value": 1 }),
+            json!({ "value": 1 }),
+            json!("kchess:watch-tab"),
+        ] {
             assert_eq!(
-                checked::<ViewPreferenceKey>(json!(refused)),
-                Err("invalid value, expected a view preference name".into()),
+                checked::<ViewPreference>(refused.clone()),
+                Err("Invalid view preference name.".into()),
                 "{refused}"
             );
         }
+        assert!(
+            checked::<ViewPreference>(json!({ "key": "kchess:watch-tab", "value": 7 }))
+                .is_err_and(|refusal| refusal.contains("expected a string")),
+        );
     }
 
     #[test]
@@ -604,10 +617,6 @@ mod tests {
         assert_eq!(
             check::<RepertoireLine>(J::Str("e4".into())),
             Err("A repertoire line must be its UCI moves.".into())
-        );
-        assert_eq!(
-            check::<ViewPreferenceKey>(J::Str("tab".into())),
-            Err("invalid value, expected a view preference name".into())
         );
         assert_eq!(
             check::<SessionObject>(J::Str("x".into())),

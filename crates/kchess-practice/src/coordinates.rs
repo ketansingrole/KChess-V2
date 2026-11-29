@@ -4,6 +4,7 @@
 //! only some files and ranks, keeps none.
 
 use crate::loading::Epoch;
+use crate::prefs::{ViewPreference, ViewPreferences};
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -31,14 +32,6 @@ const RANKS: [&str; 8] = ["1", "2", "3", "4", "5", "6", "7", "8"];
 const EMPTY_FEN: &str = "8/8/8/8/8/8/8/8 w - - 0 1";
 const DEFAULT_SECONDS: u32 = 30;
 const FLASH: Duration = Duration::from_millis(350);
-
-const LENGTH: &str = "kchess:coordinates-length";
-const SHOW: &str = "kchess:coordinates-show";
-const ON_SQUARES: &str = "kchess:coordinates-on-squares";
-const PIECES: &str = "kchess:coordinates-pieces";
-const LIMITED: &str = "kchess:coordinates-limited";
-const STORED_FILES: &str = "kchess:coordinates-files";
-const STORED_RANKS: &str = "kchess:coordinates-ranks";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -95,6 +88,12 @@ fn shadowed(text: String, size: Pixels, weight: FontWeight, opacity: f32) -> imp
                 .child(text.clone()),
         )
 }
+
+/// A switch's reader and the setter that keeps it.
+type Toggle = (
+    fn(&ViewPreferences) -> Option<bool>,
+    fn(Option<bool>) -> ViewPreference,
+);
 
 /// The stored choice, in board order; all of them when nothing valid was stored.
 fn chosen(all: &[&str], stored: &[String]) -> Vec<String> {
@@ -208,32 +207,43 @@ impl Coordinates {
     }
 
     fn length(cx: &App) -> u32 {
-        crate::prefs::get(cx, LENGTH, DEFAULT_SECONDS)
+        crate::prefs::get(cx)
+            .coordinates_length
+            .unwrap_or(DEFAULT_SECONDS)
     }
 
     fn files(cx: &App) -> Vec<String> {
         chosen(
             &FILES,
-            &crate::prefs::get::<Vec<String>>(cx, STORED_FILES, Vec::new()),
+            crate::prefs::get(cx)
+                .coordinates_files
+                .as_deref()
+                .unwrap_or_default(),
         )
     }
 
     fn ranks(cx: &App) -> Vec<String> {
         chosen(
             &RANKS,
-            &crate::prefs::get::<Vec<String>>(cx, STORED_RANKS, Vec::new()),
+            crate::prefs::get(cx)
+                .coordinates_ranks
+                .as_deref()
+                .unwrap_or_default(),
         )
     }
 
     /// The squares a run asks for: all of them, or those on the chosen files and ranks.
     fn allowed(cx: &App) -> Option<Vec<String>> {
-        crate::prefs::get(cx, LIMITED, false).then(|| {
-            let (files, ranks) = (Self::files(cx), Self::ranks(cx));
-            files
-                .iter()
-                .flat_map(|file| ranks.iter().map(move |rank| format!("{file}{rank}")))
-                .collect()
-        })
+        crate::prefs::get(cx)
+            .coordinates_limited
+            .unwrap_or(false)
+            .then(|| {
+                let (files, ranks) = (Self::files(cx), Self::ranks(cx));
+                files
+                    .iter()
+                    .flat_map(|file| ranks.iter().map(move |rank| format!("{file}{rank}")))
+                    .collect()
+            })
     }
 
     /// Squares named by voice: in the run under way or just ended, else as the Voice switch is.
@@ -268,7 +278,7 @@ impl Coordinates {
         }
         self.tally = Tally::default();
         self.pending_file = None;
-        self.run_limited = crate::prefs::get(cx, LIMITED, false);
+        self.run_limited = crate::prefs::get(cx).coordinates_limited.unwrap_or(false);
         let allowed = Self::allowed(cx);
         self.target = random_square(None, allowed.as_deref());
         self.upcoming = random_square(Some(&self.target), allowed.as_deref());
@@ -409,7 +419,7 @@ impl Coordinates {
             running && self.mode == Mode::Name,
             cx,
         );
-        let show_pieces = crate::prefs::get(cx, PIECES, false);
+        let show_pieces = crate::prefs::get(cx).coordinates_pieces.unwrap_or(false);
         let fen = if running && !show_pieces {
             EMPTY_FEN
         } else {
@@ -432,8 +442,10 @@ impl Coordinates {
         let mut state = BoardState::of(&position, orientation, None, None);
         // An empty board is no legal position: the board draws the FEN's pieces, none here.
         state.fen = fen.to_string();
-        let show = crate::prefs::get(cx, SHOW, false);
-        let on_squares = crate::prefs::get(cx, ON_SQUARES, false);
+        let show = crate::prefs::get(cx).coordinates_show.unwrap_or(false);
+        let on_squares = crate::prefs::get(cx)
+            .coordinates_on_squares
+            .unwrap_or(false);
         let settings = crate::settings::frontend(cx).clone();
         state.coordinates = Some(if show || on_squares {
             if settings.coordinates == CoordinateMode::None {
@@ -497,7 +509,7 @@ impl Coordinates {
     fn switch(
         id: &'static str,
         label: &'static str,
-        key: &'static str,
+        (read, write): Toggle,
         disabled: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -505,10 +517,10 @@ impl Coordinates {
         widgets::switch_row(
             id,
             label,
-            crate::prefs::get(cx, key, false),
+            read(crate::prefs::get(cx)).unwrap_or(false),
             disabled,
             move |on, _, cx| {
-                crate::prefs::set(cx, key, *on);
+                crate::prefs::set(cx, write(Some(*on)));
                 page.update(cx, |this, cx| this.redraw(cx)).ok();
             },
         )
@@ -519,14 +531,15 @@ impl Coordinates {
         &self,
         items: &'static [&'static str; 8],
         chosen: Vec<String>,
-        key: &'static str,
+        id: &'static str,
+        write: fn(Option<Vec<String>>) -> ViewPreference,
         disabled: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         h_flex().gap(px(4.)).children(items.iter().map(|item| {
             let on = chosen.iter().any(|entry| entry == item);
             let chosen = chosen.clone();
-            Button::new(SharedString::from(format!("{key}-{item}")))
+            Button::new(SharedString::from(format!("{id}-{item}")))
                 .small()
                 .flex_1()
                 .when(on, |button| button.primary())
@@ -534,7 +547,7 @@ impl Coordinates {
                 .label(*item)
                 .disabled(disabled)
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    crate::prefs::set(cx, key, toggled(&chosen, item));
+                    crate::prefs::set(cx, write(Some(toggled(&chosen, item))));
                     this.redraw(cx);
                 }))
         }))
@@ -698,7 +711,7 @@ impl Render for Coordinates {
             false,
             &palette,
         );
-        let limited = crate::prefs::get(cx, LIMITED, false);
+        let limited = crate::prefs::get(cx).coordinates_limited.unwrap_or(false);
         let length = Self::length(cx);
         // The run first: with limits showing, the settings fill the panel.
         let mut drill = v_flex().gap(px(12.));
@@ -775,14 +788,19 @@ impl Render for Coordinates {
                 "coordinates-length",
                 length,
                 running,
-                move |seconds, _, cx| crate::prefs::set(cx, LENGTH, seconds),
+                move |seconds, _, cx| {
+                    crate::prefs::set(cx, ViewPreference::CoordinatesLength(Some(seconds)))
+                },
                 &palette,
             ))
             .child(run::field("Board from the side of", side_pills, &palette))
             .child(Self::switch(
                 "coordinates-limited",
                 "Practice only some files & ranks",
-                LIMITED,
+                (
+                    |prefs| prefs.coordinates_limited,
+                    ViewPreference::CoordinatesLimited,
+                ),
                 running,
                 cx,
             ))
@@ -793,14 +811,16 @@ impl Render for Coordinates {
                         .child(self.file_rank_row(
                             &FILES,
                             Self::files(cx),
-                            STORED_FILES,
+                            "kchess:coordinates-files",
+                            ViewPreference::CoordinatesFiles,
                             running,
                             cx,
                         ))
                         .child(self.file_rank_row(
                             &RANKS,
                             Self::ranks(cx),
-                            STORED_RANKS,
+                            "kchess:coordinates-ranks",
+                            ViewPreference::CoordinatesRanks,
                             running,
                             cx,
                         )),
@@ -809,21 +829,30 @@ impl Render for Coordinates {
             .child(Self::switch(
                 "coordinates-show",
                 "Show coordinates",
-                SHOW,
+                (
+                    |prefs| prefs.coordinates_show,
+                    ViewPreference::CoordinatesShow,
+                ),
                 running,
                 cx,
             ))
             .child(Self::switch(
                 "coordinates-on-squares",
                 "Coordinates on every square",
-                ON_SQUARES,
+                (
+                    |prefs| prefs.coordinates_on_squares,
+                    ViewPreference::CoordinatesOnSquares,
+                ),
                 running,
                 cx,
             ))
             .child(Self::switch(
                 "coordinates-pieces",
                 "Show pieces",
-                PIECES,
+                (
+                    |prefs| prefs.coordinates_pieces,
+                    ViewPreference::CoordinatesPieces,
+                ),
                 running,
                 cx,
             ))

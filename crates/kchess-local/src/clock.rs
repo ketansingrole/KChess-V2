@@ -136,22 +136,28 @@ impl LocalPage {
         cx.stop_propagation();
     }
 
-    /// How far a clock face is turned (`kchess:clock-rotation`), so a player across the table
+    /// How far a clock face is turned (`clock_rotation`), so a player across the table
     /// reads it the right way up.
     fn rotation(side: Side, cx: &App) -> u16 {
-        let turned: serde_json::Value =
-            crate::prefs::get(cx, ROTATION_KEY, json!({ "top": 0, "bottom": 0 }));
-        let key = if side == Side::Top { "top" } else { "bottom" };
-        (turned[key].as_f64().unwrap_or_default() as u16 / 90 * 90) % 360
+        let turned = crate::prefs::get(cx).clock_rotation.unwrap_or_default();
+        let degrees = if side == Side::Top {
+            turned.top
+        } else {
+            turned.bottom
+        };
+        (degrees as u16 / 90 * 90) % 360
     }
 
     /// A quarter turn clockwise.
     fn rotate(side: Side, cx: &mut App) {
-        let mut turned: serde_json::Value =
-            crate::prefs::get(cx, ROTATION_KEY, json!({ "top": 0, "bottom": 0 }));
-        let key = if side == Side::Top { "top" } else { "bottom" };
-        turned[key] = json!((Self::rotation(side, cx) + 90) % 360);
-        crate::prefs::set(cx, ROTATION_KEY, turned);
+        let mut turned = crate::prefs::get(cx).clock_rotation.unwrap_or_default();
+        let degrees = f64::from((Self::rotation(side, cx) + 90) % 360);
+        if side == Side::Top {
+            turned.top = degrees;
+        } else {
+            turned.bottom = degrees;
+        }
+        crate::prefs::set(cx, ViewPreference::ClockRotation(Some(turned)));
     }
 
     pub(super) fn render_clock(

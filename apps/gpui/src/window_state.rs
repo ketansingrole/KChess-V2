@@ -4,8 +4,8 @@
 use std::path::Path;
 use std::time::Duration;
 
+use crate::prefs::ViewPreference;
 use gpui_kit::*;
-use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_SIZE: (f32, f32) = (1320., 880.);
 pub const MIN_SIZE: (f32, f32) = (640., 620.);
@@ -14,24 +14,11 @@ const GRAB_HEIGHT: f32 = 52.;
 const GRAB_WIDTH: f32 = 120.;
 /// Saved this long after the last move or resize.
 const SAVE_DELAY: Duration = Duration::from_millis(500);
-/// The view preference holding how the window was left.
-pub const KEY: &str = "kchess:window-state";
 /// Where releases before it was a view preference kept it.
 const LEGACY_FILE: &str = "window-state.json";
 
 /// How the window was left: its normal bounds and its mode.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WindowState {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-    #[serde(default)]
-    pub maximized: bool,
-    #[serde(default)]
-    pub full_screen: bool,
-}
+pub use kchess_contracts::types::WindowState;
 
 /// A rectangle as `x, y, width, height`.
 pub type Area = (f32, f32, f32, f32);
@@ -90,14 +77,14 @@ pub fn restored(
 
 /// How the window was left, if that is known and usable.
 pub fn read(cx: &App) -> Option<WindowState> {
-    crate::prefs::get::<Option<WindowState>>(cx, KEY, None).and_then(usable)
+    crate::prefs::get(cx).window_state.and_then(usable)
 }
 
 /// Move the state out of the file an earlier release kept it in (`profile`'s
 /// `window-state.json`), once, after the view preferences are read and before the window opens.
 pub fn init(profile: &Path, cx: &mut App) {
-    crate::prefs::take_file(cx, KEY, &profile.join(LEGACY_FILE), |text| {
-        serde_json::to_value(parse(text)?).ok()
+    crate::prefs::take_file(cx, &profile.join(LEGACY_FILE), |text| {
+        Some(ViewPreference::WindowState(Some(parse(text)?)))
     });
 }
 
@@ -167,7 +154,7 @@ pub fn track<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Subscripti
         };
         *pending.borrow_mut() = Some(cx.spawn(async move |_, cx| {
             cx.background_executor().timer(SAVE_DELAY).await;
-            cx.update(|cx| crate::prefs::keep(cx, KEY, state));
+            cx.update(|cx| crate::prefs::keep(cx, ViewPreference::WindowState(Some(state))));
         }));
     })
 }

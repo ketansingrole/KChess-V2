@@ -148,8 +148,12 @@ fn the_engine_line_holds_still_as_its_search_ends(cx: &mut gpui_kit::TestAppCont
     };
     let mut app = Harness::start(cx);
     // An infinite search runs until stopped, so the spinner turns beside a depth.
-    app.cx
-        .update(|cx| crate::prefs::set(cx, crate::pages::analysis::INFINITE, true));
+    app.cx.update(|cx| {
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::AnalysisInfinite(Some(true)),
+        )
+    });
     app.open("Analysis board");
     app.find("chess-board");
     app.wait_for("the engine to search", searching(true));

@@ -2,6 +2,7 @@
 //! beside it, and the controls under it.
 
 use super::*;
+use crate::prefs::ViewPreference;
 
 impl AnalysisPage {
     /// The tool under the engine, one at a time.
@@ -45,7 +46,10 @@ impl AnalysisPage {
                             .pressable_text(palette.highlighted)
                     })
                     .on_click(move |_, window, cx| {
-                        crate::prefs::set(cx, TOOL, choice.key());
+                        crate::prefs::set(
+                            cx,
+                            ViewPreference::AnalysisTool(Some(choice.key().into())),
+                        );
                         window.refresh();
                     })
                     .child(glyph.size(px(16.)))
@@ -363,7 +367,12 @@ impl AnalysisPage {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let palette = *cx.global::<Palette>();
-        let tool = Tool::of(&crate::prefs::get::<String>(cx, TOOL, "moves".into()));
+        let tool = Tool::of(
+            &crate::prefs::get(cx)
+                .analysis_tool
+                .clone()
+                .unwrap_or_else(|| "moves".into()),
+        );
         let pause = Self::pause(cx);
         let board_size = self.board_size(window);
         let tool_body: AnyElement = match tool {

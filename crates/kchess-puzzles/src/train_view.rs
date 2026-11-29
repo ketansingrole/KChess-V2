@@ -53,7 +53,10 @@ impl PuzzlesPage {
             .into_any_element(),
             Phase::NoDatabase => crate::puzzle_db::card(false, cx, palette).into_any_element(),
             Phase::Exhausted => {
-                let difficulty = crate::prefs::get::<String>(cx, DIFFICULTY, "normal".into());
+                let difficulty = crate::prefs::get(cx)
+                    .puzzle_difficulty
+                    .clone()
+                    .unwrap_or_else(|| "normal".into());
                 let label = DIFFICULTIES
                     .iter()
                     .find(|(key, _)| *key == difficulty)
@@ -62,7 +65,10 @@ impl PuzzlesPage {
                     .iter()
                     .position(|(key, _)| *key == difficulty)
                     .unwrap_or(2);
-                let angle = crate::prefs::get::<String>(cx, ANGLE, "mix".into());
+                let angle = crate::prefs::get(cx)
+                    .puzzle_angle
+                    .clone()
+                    .unwrap_or_else(|| "mix".into());
                 let mode = Self::mode(cx);
                 let mut actions: Vec<Button> = Vec::new();
                 if index > 0 {
