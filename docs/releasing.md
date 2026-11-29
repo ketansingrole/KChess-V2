@@ -24,7 +24,13 @@ the metadata and that its CI ran and passed every job. Then create an annotated 
 its version and push only that tag, as the [release checklist](#release-checklist) shows. Never reuse or move a release tag. The version helper stops if it cannot refresh remote
 tags; it does not guess using a stale local list.
 
-The workflow builds on macOS, Windows and Linux and attaches the installers, the Snap,
+The tag workflow takes the linked executables from the successful `main` CI run for the exact
+tagged commit, then packages them on macOS, Windows and Linux. The Mac App Store build uses the
+same macOS executables and signs them for the store. If the CI artifacts are missing or expired,
+the verified commit is built from source. Release CI tests Windows upgrades to the actual release
+version, using a published Windows installer older than that version as its starting point.
+
+The workflow attaches the installers, the Snap,
 the update patches, `SHA256SUMS.txt` and the update manifests to a **draft** GitHub Release; review it and press
 _Publish_. A tag that isn't `vYEAR.MONTH.COUNTER` or doesn't match the workspace version fails
 validation, as does a release commit outside `main` or failing repository checks. Reruns can

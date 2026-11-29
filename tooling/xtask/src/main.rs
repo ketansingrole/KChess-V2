@@ -181,11 +181,11 @@ const COMMANDS: &[Command] = &[
     Command {
         name: "release-verify",
         forms: &[(
-            "",
+            "[--github-output]",
             "Check the release version (and, on a tag build, the tag), and that CI ran and passed \
-             every job for HEAD",
+             every job for HEAD; --github-output gives packaging the verified CI run's artifacts",
         )],
-        run: |_| release::verify_release(),
+        run: |rest| release::verify_release(has_flag(rest, "--github-output")),
     },
     Command {
         name: "attach-draft-release",
@@ -350,6 +350,14 @@ const COMMANDS: &[Command] = &[
         run: package::run,
     },
     Command {
+        name: "package-binaries",
+        forms: &[(
+            "<export|restore> <archive>",
+            "Pass the already built release executables from CI to the packager",
+        )],
+        run: package::binaries::run,
+    },
+    Command {
         name: "deltas",
         forms: &[
             (
@@ -367,6 +375,10 @@ const COMMANDS: &[Command] = &[
                 "--apply <patch> <installed folder> <out>",
                 "Stage a Windows patch with the updater's own code: <out>/files and the \
                  installer beside them",
+            ),
+            (
+                "--previous-windows-release <version>",
+                "Print the newest published tag with a Windows installer older than <version>",
             ),
         ],
         run: deltas::run,

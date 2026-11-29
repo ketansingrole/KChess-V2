@@ -207,7 +207,7 @@ pub fn tag_version(tag: &str) -> Result<&str> {
 /// `release-verify`: the metadata, and CI green for the commit with every job run. On a push to
 /// main the packages, the Snap and the Windows upgrade run only for a release commit (ci.yml), so
 /// a release commit has had them all; before, each of them first failed after a tag. A manual Release build (downloads only) skips this.
-pub fn verify_release() -> Result {
+pub fn verify_release(for_artifacts: bool) -> Result {
     verify()?;
     if !needs_ci(
         std::env::var_os("GITHUB_ACTIONS").is_some(),
@@ -218,13 +218,18 @@ pub fn verify_release() -> Result {
     }
     crate::update_key::require_public_key()?;
     let commit = output("git", &["rev-parse", "HEAD"])?.trim().to_string();
+    let repo = crate::util::repository();
     let run = output(
         "gh",
         &[
             "run",
             "list",
+            "--repo",
+            &repo,
             "--workflow",
             "ci.yml",
+            "--branch",
+            "main",
             "--commit",
             &commit,
             "--event",
@@ -252,6 +257,8 @@ pub fn verify_release() -> Result {
                 "run",
                 "view",
                 &id,
+                "--repo",
+                &repo,
                 "--json",
                 "jobs",
                 "-q",
@@ -261,7 +268,53 @@ pub fn verify_release() -> Result {
     };
     ci_verdict(&commit, &run, &jobs)?;
     say(&format!("CI passed every job for {commit}."));
+    if for_artifacts {
+        let id = id
+            .parse::<u64>()
+            .map_err(|cause| format!("Invalid CI run ID: {cause}"))?;
+        export_artifact_run(&repo, id)?;
+    }
     Ok(())
+}
+
+/// Pass the verified main-push run to the package jobs only while its complete set of artifacts
+/// is available. An older or expired run still permits packaging from the verified sources.
+fn export_artifact_run(repo: &str, id: u64) -> Result {
+    use std::io::Write as _;
+
+    let names = output(
+        "gh",
+        &[
+            "api",
+            "--paginate",
+            &format!("repos/{repo}/actions/runs/{id}/artifacts?per_page=100"),
+            "--jq",
+            ".artifacts[] | select(.expired == false) | .name",
+        ],
+    )?;
+    if !has_release_binaries(&names) {
+        say("CI's release executables are unavailable. Packaging will build from source.");
+        return Ok(());
+    }
+    let path = std::env::var_os("GITHUB_OUTPUT").ok_or("GITHUB_OUTPUT is not set.")?;
+    let mut out = std::fs::OpenOptions::new()
+        .append(true)
+        .open(path)
+        .map_err(|cause| format!("Could not open GITHUB_OUTPUT: {cause}"))?;
+    writeln!(out, "ci-run={id}")
+        .map_err(|cause| format!("Could not write GITHUB_OUTPUT: {cause}"))?;
+    say(&format!("Using release executables from CI run {id}."));
+    Ok(())
+}
+
+fn has_release_binaries(names: &str) -> bool {
+    [
+        "release-binaries-Linux",
+        "release-binaries-macOS",
+        "release-binaries-Windows",
+    ]
+    .iter()
+    .all(|name| names.lines().any(|line| line == *name))
 }
 
 /// The CI jobs that run only on main's nightly run (`if:` requires `github.event_name ==
@@ -463,6 +516,18 @@ pub fn download_snap() -> Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_release_handoff_needs_all_three_platform_artifacts() {
+        let end = "release-binaries-Linux\nrelease-binaries-macOS\n";
+        assert!(!has_release_binaries(end));
+        assert!(!has_release_binaries(&format!(
+            "{end}release-binaries-Windows-old\n"
+        )));
+        assert!(has_release_binaries(&format!(
+            "{end}release-binaries-Windows\n"
+        )));
+    }
 
     /// `release-version` updates every tracked Cargo.lock: it once left `fuzz/Cargo.lock` behind.
     #[test]
