@@ -2,6 +2,7 @@
 //! the toggle that opens it or narrows it to a rail of icons, and the Lichess game's mark.
 
 use super::*;
+use crate::prefs::ViewPreference;
 
 /// A row of the sidebar's navigation: 32px tall, an 18px icon 8px from its label.
 pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMenuItem {
@@ -227,7 +228,7 @@ impl Workspace {
             self.narrow_open = !self.narrow_open;
         } else {
             self.sidebar_open = !self.sidebar_open;
-            crate::prefs::set(cx, SIDEBAR_OPEN, self.sidebar_open);
+            crate::prefs::set(cx, ViewPreference::SidebarOpen(Some(self.sidebar_open)));
         }
         if ease {
             self.sidebar_toggled = Some(std::time::Instant::now());

@@ -2,6 +2,7 @@
 //! of the line shown.
 
 use super::*;
+use crate::prefs::ViewPreference;
 
 impl OpeningsPage {
     pub(super) fn render_card(
@@ -335,7 +336,10 @@ impl OpeningsPage {
                 .child(section("Popular"))
                 .child(v_flex().gap(CARD_GAP).children(rows)),
         );
-        let group = crate::prefs::get::<String>(cx, GROUP, "e4".into());
+        let group = crate::prefs::get(cx)
+            .openings_group
+            .clone()
+            .unwrap_or_else(|| "e4".into());
         let families: Vec<AnyElement> = catalog
             .tree
             .iter()
@@ -362,7 +366,10 @@ impl OpeningsPage {
                             .position(|(key, _, _)| *key == group)
                             .unwrap_or(0),
                         |index, window, cx| {
-                            crate::prefs::set(cx, GROUP, GROUPS[index].0);
+                            crate::prefs::set(
+                                cx,
+                                ViewPreference::OpeningsGroup(Some(GROUPS[index].0.into())),
+                            );
                             window.refresh();
                         },
                         palette,

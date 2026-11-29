@@ -862,11 +862,23 @@ impl Harness {
         self.wait_for_core(key, value, Self::saved_settings);
     }
 
-    /// Wait until the core keeps the view preference `key` as `value` (`null`: forgotten).
-    pub fn wait_for_view_preference(&mut self, key: &str, value: serde_json::Value) {
-        self.wait_for_core(key, value, |app| {
-            serde_json::Value::Object(app.request(kchess_contracts::calls::ViewPreferences {}))
-        });
+    /// Wait until the core keeps the view preference as `expected` (`None`: forgotten).
+    pub fn wait_for_view_preference(&mut self, expected: crate::prefs::ViewPreference) {
+        let started = Instant::now();
+        loop {
+            self.cx.run_until_parked();
+            let saved = self.request(kchess_contracts::calls::ViewPreferences {});
+            let kept = expected.current(&saved);
+            if kept == expected {
+                return;
+            }
+            assert!(
+                started.elapsed() < TIMEOUT,
+                "{} stayed {kept:?} instead of {expected:?}",
+                expected.key()
+            );
+            self.tick();
+        }
     }
 
     fn wait_for_core(

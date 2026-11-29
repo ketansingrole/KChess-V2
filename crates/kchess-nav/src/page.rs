@@ -7,6 +7,7 @@
 //! (`set_registry`).
 
 use kchess_app::log::ResultExt as _;
+pub use kchess_app::prefs::{ViewPreference, ViewPreferences};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -266,8 +267,9 @@ fn run_role<V: PageView>(this: &Entity<V>, role: ActionRole, window: &mut Window
 pub trait PageTab: Copy + PartialEq + 'static {
     /// Every tab, in order; the first is shown until another is chosen.
     const ALL: &'static [Self];
-    /// Where the tab shown is kept.
-    const KEY: &'static str;
+    /// Where the tab shown is kept: the preference read, and the change that keeps a tab's name.
+    const KEPT: fn(&ViewPreferences) -> Option<&String>;
+    const KEEP: fn(Option<String>) -> ViewPreference;
 
     /// Its stored name, label and icon on the page, and its name and search words in Quick Pick.
     fn info(self) -> TabInfo;
@@ -275,16 +277,16 @@ pub trait PageTab: Copy + PartialEq + 'static {
     /// The tab shown; a tab saved by an earlier release falls back to the first.
     fn stored(cx: &App) -> Self {
         let first = Self::ALL[0];
-        let stored = kchess_app::prefs::get::<String>(cx, Self::KEY, first.info().key.into());
+        let stored = (Self::KEPT)(kchess_app::prefs::get(cx));
         Self::ALL
             .iter()
             .copied()
-            .find(|tab| tab.info().key == stored)
+            .find(|tab| stored.is_some_and(|stored| tab.info().key == stored))
             .unwrap_or(first)
     }
 
     fn store(self, cx: &mut App) {
-        kchess_app::prefs::set(cx, Self::KEY, self.info().key);
+        kchess_app::prefs::set(cx, (Self::KEEP)(Some(self.info().key.to_string())));
     }
 
     /// The tabs as pills, for `widgets::pills`.

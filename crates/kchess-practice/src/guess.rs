@@ -32,7 +32,6 @@ use crate::widgets::{self, Pill, Tone};
 use kchess_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, side_padding, tab_bar_height};
 use kchess_ui::icon;
 
-const SIDE: &str = "kchess:guess-side";
 /// The other side's move follows a guess after this long.
 const REPLY: Duration = Duration::from_millis(450);
 /// An engine look at a position stops at this depth, or after this long of the engine's search.
@@ -228,7 +227,7 @@ impl GuessMoves {
                 }
             }),
         ];
-        let side = if crate::prefs::get::<String>(cx, SIDE, "white".into()) == "black" {
+        let side = if crate::prefs::get(cx).guess_side.as_deref() == Some("black") {
             Color::Black
         } else {
             Color::White
@@ -291,12 +290,14 @@ impl GuessMoves {
         self.side = side;
         crate::prefs::set(
             cx,
-            SIDE,
-            if side == Color::White {
-                "white"
-            } else {
-                "black"
-            },
+            crate::prefs::ViewPreference::GuessSide(Some(
+                if side == Color::White {
+                    "white"
+                } else {
+                    "black"
+                }
+                .to_string(),
+            )),
         );
     }
 

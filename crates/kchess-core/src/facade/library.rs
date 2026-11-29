@@ -2,17 +2,16 @@
 
 use kchess_contracts::check::{
     ArchivedGame, LibraryId, MissCounts, NotificationId, Position, RepertoireKey, RepertoireLine,
-    ReviewKey, SessionBase, SessionObject, Side, ViewPreferenceKey,
+    ReviewKey, SessionBase, SessionObject, Side,
 };
 use kchess_contracts::core_api::LibraryApi;
 use kchess_contracts::types::{
     ClearedMisses, Drill, JoinedTournament, Library, MistakeGame, MistakesAdded, NotificationEntry,
     NotificationInput, PlayedGame, RepertoireMisses, RepertoireSchedule, SessionDocument,
-    SessionKind, Study, StudyCommand, StudyCommandResult,
+    SessionKind, Study, StudyCommand, StudyCommandResult, ViewPreference, ViewPreferences,
 };
 use kchess_domain::misc::documents;
 use kchess_domain::misc::value::J;
-use serde_json::{Map, Value};
 
 use crate::core::Core;
 use crate::store::{library, library_import, notifications, view_preferences};
@@ -189,18 +188,13 @@ impl LibraryApi for Core {
             .await
     }
 
-    async fn view_preferences(&self) -> Result<Map<String, Value>> {
+    async fn view_preferences(&self) -> Result<ViewPreferences> {
         self.database.read_async(view_preferences::all).await
     }
 
-    async fn set_view_preference(
-        &self,
-        key: ViewPreferenceKey,
-        value: Option<Value>,
-    ) -> Result<()> {
-        let value = value.unwrap_or(Value::Null);
+    async fn set_view_preference(&self, preference: ViewPreference) -> Result<()> {
         self.database
-            .write_async(move |ctx| view_preferences::set(ctx, &key.0, &value))
+            .write_async(move |ctx| view_preferences::set(ctx, &preference))
             .await
     }
 

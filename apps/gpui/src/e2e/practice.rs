@@ -577,9 +577,12 @@ fn home_lists_todays_practice_and_opens_it(cx: &mut gpui_kit::TestAppContext) {
             .iter()
             .any(|element| element.label() == Some("Line due for review"))
     });
-    let chosen = app
-        .cx
-        .update(|cx| crate::prefs::get::<String>(cx, "kchess:repertoire-study", String::new()));
+    let chosen = app.cx.update(|cx| {
+        crate::prefs::get(cx)
+            .repertoire_study
+            .clone()
+            .unwrap_or_default()
+    });
     assert_eq!(chosen, study);
 }
 
@@ -1597,8 +1600,14 @@ fn an_opening_chosen_elsewhere_is_built_without_drawing_the_trainer(
             name: "Italian Game".into(),
             moves: vec!["e2e4".into(), "e7e5".into(), "g1f3".into()],
         };
-        crate::prefs::set(cx, "kchess:repertoire-opening", choice);
-        crate::prefs::set(cx, "kchess:repertoire-study", "opening");
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::RepertoireOpening(Some(choice)),
+        );
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::RepertoireStudy(Some("opening".into())),
+        );
     });
     app.cx.run_until_parked();
     assert_eq!(
@@ -1654,8 +1663,14 @@ fn only_the_latest_read_of_the_repertoire_misses_counts(cx: &mut gpui_kit::TestA
             name: "Italian Game".into(),
             moves: vec!["e2e4".into(), "e7e5".into(), "g1f3".into()],
         };
-        crate::prefs::set(cx, "kchess:repertoire-opening", choice);
-        crate::prefs::set(cx, "kchess:repertoire-study", "opening");
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::RepertoireOpening(Some(choice)),
+        );
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::RepertoireStudy(Some("opening".into())),
+        );
     });
     app.cx.run_until_parked();
     let fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";

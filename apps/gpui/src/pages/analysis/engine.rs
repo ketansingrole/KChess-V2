@@ -2,6 +2,7 @@
 //! the position shown, their lines and the engine panel.
 
 use super::*;
+use crate::prefs::ViewPreference;
 use kchess_app::log::ResultExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, Position};
@@ -9,7 +10,7 @@ use kchess_contracts::types::{AnalysisReason, AnalysisRequest, EngineLine};
 
 impl AnalysisPage {
     pub(crate) fn engine_on(cx: &App) -> bool {
-        crate::prefs::get(cx, ENGINE_ON, true)
+        crate::prefs::get(cx).analysis_engine.unwrap_or(true)
     }
 
     /// Practising a position: the engine (and anything else that knows) would tell.
@@ -87,7 +88,7 @@ impl AnalysisPage {
         let threat = self.threat_position().is_some();
         let engine_on = Self::engine_on(cx);
         let lines = prefs_lines(cx);
-        let infinite = crate::prefs::get(cx, INFINITE, false);
+        let infinite = crate::prefs::get(cx).analysis_infinite.unwrap_or(false);
         let position = self.position();
         if !engine_on
             || !self.engine_ready()
@@ -377,7 +378,7 @@ impl AnalysisPage {
         let Some(update) = self.evaluation(cx) else {
             return format!("{threat}Starting…");
         };
-        let infinite = crate::prefs::get(cx, INFINITE, false);
+        let infinite = crate::prefs::get(cx).analysis_infinite.unwrap_or(false);
         let depth = format!(
             "Depth {}{}",
             update.depth,
@@ -437,8 +438,8 @@ impl AnalysisPage {
             )
             .content(move |_, _, cx| {
                 let engine_on = AnalysisPage::engine_on(cx);
-                let infinite = crate::prefs::get(cx, INFINITE, false);
-                let arrows = crate::prefs::get(cx, ARROWS, true);
+                let infinite = crate::prefs::get(cx).analysis_infinite.unwrap_or(false);
+                let arrows = crate::prefs::get(cx).analysis_arrows.unwrap_or(true);
                 let cloud_on = cx
                     .global::<SettingsHandle>()
                     .0
@@ -478,7 +479,10 @@ impl AnalysisPage {
                                 let set = {
                                     let page = on_infinite.clone();
                                     move |on: bool, cx: &mut App| {
-                                        crate::prefs::set(cx, INFINITE, on);
+                                        crate::prefs::set(
+                                            cx,
+                                            ViewPreference::AnalysisInfinite(Some(on)),
+                                        );
                                         let _ = page.update(cx, |page, cx| page.engine_changed(cx));
                                     }
                                 };
@@ -503,7 +507,10 @@ impl AnalysisPage {
                                 let set = {
                                     let page = on_arrows.clone();
                                     move |on: bool, cx: &mut App| {
-                                        crate::prefs::set(cx, ARROWS, on);
+                                        crate::prefs::set(
+                                            cx,
+                                            ViewPreference::AnalysisArrows(Some(on)),
+                                        );
                                         page.update(cx, |page, cx| page.redraw(cx)).ok();
                                     }
                                 };
@@ -694,7 +701,7 @@ impl AnalysisPage {
 impl AnalysisPage {
     /// Show `count` engine lines (the Undo of a change in the engine settings).
     pub(super) fn set_lines(&mut self, count: usize, window: &mut Window, cx: &mut Context<Self>) {
-        crate::prefs::set(cx, ENGINE_LINES, count);
+        crate::prefs::set(cx, ViewPreference::AnalysisLines(Some(count)));
         self.lines_choice.update(cx, |choice, cx| {
             choice.set_selected_index(Some(IndexPath::new(count - 1)), window, cx);
         });
@@ -704,5 +711,8 @@ impl AnalysisPage {
 
 /// The engine lines chosen (1–5, three by default).
 pub(super) fn prefs_lines(cx: &App) -> usize {
-    crate::prefs::get::<usize>(cx, ENGINE_LINES, 3).clamp(1, 5)
+    crate::prefs::get(cx)
+        .analysis_lines
+        .unwrap_or(3)
+        .clamp(1, 5)
 }

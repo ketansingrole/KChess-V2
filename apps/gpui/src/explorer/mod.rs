@@ -25,7 +25,6 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::{CoreError, ErrorKind, Level};
-use serde::{Deserialize, Serialize};
 use shakmaty::Color;
 
 use crate::assets::icon;
@@ -50,7 +49,6 @@ pub use draw::result_bar;
 use draw::*;
 use prefs::*;
 
-const PREFS: &str = "kchess:explorer";
 /// Following moves waits for the board to settle.
 const FOLLOW_DELAY: Duration = Duration::from_millis(350);
 /// The grid's tiles.
@@ -338,7 +336,7 @@ impl PositionExplorer {
     }
 
     fn prefs(cx: &App) -> Prefs {
-        crate::prefs::get(cx, PREFS, Prefs::default())
+        crate::prefs::get(cx).explorer.clone().unwrap_or_default()
     }
 
     /// Whether only the databases that hold variants can answer: Chess960 is standard chess
@@ -369,7 +367,7 @@ impl PositionExplorer {
     }
 
     fn save_prefs(cx: &mut App, prefs: Prefs) {
-        crate::prefs::set(cx, PREFS, prefs);
+        crate::prefs::set(cx, crate::prefs::ViewPreference::Explorer(Some(prefs)));
     }
 
     fn update_prefs(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Prefs)) {

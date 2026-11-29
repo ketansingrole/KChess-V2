@@ -25,16 +25,11 @@ use crate::game::tree::{analysis_context, format_eval};
 use crate::game::view;
 use crate::live_game::LiveGameHandle;
 use crate::position_engine::{EngineLook, PositionEngine};
+use crate::prefs::{ViewPreference, ViewPreferences};
 use crate::theme::Palette;
 use crate::widgets::Choice;
 use kchess_ui::icon;
 
-const ENGINE_ON: &str = "kchess:broadcast-engine";
-const LINES: &str = "kchess:broadcast-engine-lines";
-const INFINITE: &str = "kchess:broadcast-engine-infinite";
-const ARROWS: &str = "kchess:broadcast-engine-arrows";
-const BAR: &str = "kchess:broadcast-engine-bar";
-pub(super) const GRID_EVALUATIONS: &str = "kchess:broadcast-grid-evaluations";
 /// A grid estimate stops here, or after this long of the engine's search, and the next board's
 /// starts.
 const PREVIEW_DEPTH: f64 = 12.;
@@ -79,7 +74,10 @@ pub(super) fn assistance(cx: &App) -> bool {
 
 impl BroadcastEngine {
     pub(super) fn new(window: &mut Window, cx: &mut Context<WatchPage>) -> BroadcastEngine {
-        let lines = crate::prefs::get::<usize>(cx, LINES, 3).clamp(1, 5);
+        let lines = crate::prefs::get(cx)
+            .broadcast_engine_lines
+            .map_or(3, |lines| lines as usize)
+            .clamp(1, 5);
         let lines_select = cx.new(|cx| {
             let choices: Vec<Choice> = (1..=5)
                 .map(|count| Choice::new(count.to_string(), count.to_string()))
@@ -92,7 +90,12 @@ impl BroadcastEngine {
             &lines_select,
             |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
                 if let SelectEvent::Confirm(Some(count)) = event {
-                    crate::prefs::set(cx, LINES, count.parse::<usize>().unwrap_or(3));
+                    crate::prefs::set(
+                        cx,
+                        ViewPreference::BroadcastEngineLines(Some(
+                            count.parse::<u32>().unwrap_or(3),
+                        )),
+                    );
                     this.engine_changed(cx);
                 }
             },
@@ -150,13 +153,17 @@ impl Broadcasts {
     pub(super) fn engine_active(&self, cx: &App) -> bool {
         self.current().is_some()
             && self.engine.ready
-            && crate::prefs::get(cx, ENGINE_ON, false)
+            && crate::prefs::get(cx).broadcast_engine.unwrap_or(false)
             && assistance(cx)
     }
 
     /// The engine's arrows for the board, when they are shown.
     pub(super) fn engine_arrows(&self, cx: &App) -> Vec<Arrow> {
-        if !self.engine_active(cx) || !crate::prefs::get(cx, ARROWS, true) {
+        if !self.engine_active(cx)
+            || !crate::prefs::get(cx)
+                .broadcast_engine_arrows
+                .unwrap_or(true)
+        {
             return Vec::new();
         }
         self.engine
@@ -242,8 +249,15 @@ impl WatchPage {
                 .unwrap_or_default();
             let request = AnalysisRequest {
                 fen,
-                lines: crate::prefs::get::<u32>(cx, LINES, 3).clamp(1, 5),
-                infinite: Some(crate::prefs::get(cx, INFINITE, false)),
+                lines: crate::prefs::get(cx)
+                    .broadcast_engine_lines
+                    .unwrap_or(3)
+                    .clamp(1, 5),
+                infinite: Some(
+                    crate::prefs::get(cx)
+                        .broadcast_engine_infinite
+                        .unwrap_or(false),
+                ),
                 root_fen: Some(game.start_fen.clone()),
                 moves: Some(history),
                 client_id: None,
@@ -251,7 +265,11 @@ impl WatchPage {
             };
             return (Some(request), None);
         }
-        if broadcasts.tour.is_none() || !crate::prefs::get(cx, GRID_EVALUATIONS, true) {
+        if broadcasts.tour.is_none()
+            || !crate::prefs::get(cx)
+                .broadcast_grid_evaluations
+                .unwrap_or(true)
+        {
             return (None, None);
         }
         let next = broadcasts.games.iter().find(|game| {
@@ -360,8 +378,8 @@ impl WatchPage {
         if self.broadcasts.current().is_none() || !self.broadcasts.engine.ready || !assistance(cx) {
             return false;
         }
-        let on = crate::prefs::get(cx, ENGINE_ON, false);
-        crate::prefs::set(cx, ENGINE_ON, !on);
+        let on = crate::prefs::get(cx).broadcast_engine.unwrap_or(false);
+        crate::prefs::set(cx, ViewPreference::BroadcastEngine(Some(!on)));
         self.engine_changed(cx);
         true
     }
@@ -393,7 +411,7 @@ impl WatchPage {
         if let Some(error) = &broadcasts.engine.engine.error {
             return error.clone();
         }
-        if !crate::prefs::get(cx, ENGINE_ON, false) {
+        if !crate::prefs::get(cx).broadcast_engine.unwrap_or(false) {
             return "Off".into();
         }
         if let Some(result) = broadcasts.terminal() {
@@ -420,17 +438,18 @@ impl WatchPage {
     /// The board's evaluation bar, when the engine follows it and the bar is wanted.
     pub(super) fn broadcast_eval_bar(&self, cx: &App) -> Option<AnyElement> {
         let broadcasts = &self.broadcasts;
-        (broadcasts.engine_active(cx) && crate::prefs::get(cx, BAR, true)).then(|| {
-            // The bar ends where the squares end, above any outside coordinates.
-            div()
-                .pb(crate::board::outside_gutter(cx))
-                .child(crate::engine_view::eval_bar(
-                    broadcasts.engine.engine.best(),
-                    broadcasts.orientation,
-                    broadcasts.terminal(),
-                ))
-                .into_any_element()
-        })
+        (broadcasts.engine_active(cx) && crate::prefs::get(cx).broadcast_engine_bar.unwrap_or(true))
+            .then(|| {
+                // The bar ends where the squares end, above any outside coordinates.
+                div()
+                    .pb(crate::board::outside_gutter(cx))
+                    .child(crate::engine_view::eval_bar(
+                        broadcasts.engine.engine.best(),
+                        broadcasts.orientation,
+                        broadcasts.terminal(),
+                    ))
+                    .into_any_element()
+            })
     }
 
     /// The engine section above the moves.
@@ -442,7 +461,7 @@ impl WatchPage {
         let broadcasts = &self.broadcasts;
         let active = broadcasts.engine_active(cx);
         let allowed = assistance(cx) && broadcasts.engine.ready;
-        let on = crate::prefs::get(cx, ENGINE_ON, false);
+        let on = crate::prefs::get(cx).broadcast_engine.unwrap_or(false);
         let terminal = broadcasts.terminal();
         let score = if active {
             terminal
@@ -463,17 +482,21 @@ impl WatchPage {
                     .accessibility_label("Broadcast analysis settings"),
             )
             .content(move |_, _, cx| {
-                let toggle = |id: &'static str, key: &'static str, label: &'static str, default| {
+                let toggle = |id: &'static str,
+                              kept: fn(&ViewPreferences) -> Option<bool>,
+                              keep: fn(Option<bool>) -> ViewPreference,
+                              label: &'static str,
+                              default: bool| {
                     let page = page.clone();
                     h_flex()
                         .gap(px(8.))
                         .child(
                             Switch::new(id)
                                 .large()
-                                .checked(crate::prefs::get(cx, key, default))
+                                .checked(kept(crate::prefs::get(cx)).unwrap_or(default))
                                 .accessibility_label(label)
                                 .on_click(move |on, _, cx| {
-                                    crate::prefs::set(cx, key, *on);
+                                    crate::prefs::set(cx, keep(Some(*on)));
                                     page.update(cx, |page, cx| page.engine_changed(cx)).ok();
                                 }),
                         )
@@ -495,11 +518,24 @@ impl WatchPage {
                                 ),
                             ),
                     )
-                    .child(toggle("broadcast-bar", BAR, "Evaluation bar", true))
-                    .child(toggle("broadcast-arrows", ARROWS, "Best move arrows", true))
+                    .child(toggle(
+                        "broadcast-bar",
+                        |prefs| prefs.broadcast_engine_bar,
+                        ViewPreference::BroadcastEngineBar,
+                        "Evaluation bar",
+                        true,
+                    ))
+                    .child(toggle(
+                        "broadcast-arrows",
+                        |prefs| prefs.broadcast_engine_arrows,
+                        ViewPreference::BroadcastEngineArrows,
+                        "Best move arrows",
+                        true,
+                    ))
                     .child(toggle(
                         "broadcast-infinite",
-                        INFINITE,
+                        |prefs| prefs.broadcast_engine_infinite,
+                        ViewPreference::BroadcastEngineInfinite,
                         "Infinite analysis",
                         false,
                     ))
@@ -587,7 +623,10 @@ impl WatchPage {
                         variant: kchess_domain::variant::Variant::Standard,
                         orientation: broadcasts.orientation,
                         lines: broadcasts.engine.engine.lines(),
-                        pending: crate::prefs::get::<usize>(cx, LINES, 3).clamp(1, 5),
+                        pending: crate::prefs::get(cx)
+                            .broadcast_engine_lines
+                            .map_or(3, |lines| lines as usize)
+                            .clamp(1, 5),
                         ended: terminal.map(|_| "Nothing to analyse"),
                     },
                     std::rc::Rc::new(move |pv: &[String], at, _: &mut Window, cx: &mut App| {

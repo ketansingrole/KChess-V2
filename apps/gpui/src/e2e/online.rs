@@ -281,7 +281,10 @@ fn the_player_search_drops_a_stale_message_and_forgets_recent_names(
 ) {
     let mut app = open(cx, "Players", true);
     app.cx.update(|cx| {
-        crate::prefs::set(cx, "kchess:players-recent", ["alice", "bob"]);
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::PlayersRecent(Some(vec!["alice".into(), "bob".into()])),
+        );
     });
     app.click_label("Lichess username");
     app.type_text("!");
@@ -306,9 +309,12 @@ fn the_player_search_drops_a_stale_message_and_forgets_recent_names(
         use gpui_kit::test::TestWindowExt as _;
         window.try_find(("players-suggestion", 0usize)).is_none()
     });
-    let kept: Vec<String> = app
-        .cx
-        .update(|cx| crate::prefs::get(cx, "kchess:players-recent", vec!["?".to_string()]));
+    let kept: Vec<String> = app.cx.update(|cx| {
+        crate::prefs::get(cx)
+            .players_recent
+            .clone()
+            .unwrap_or_else(|| vec!["?".to_string()])
+    });
     assert!(kept.is_empty());
 }
 
@@ -559,16 +565,23 @@ fn insights_without_games_lead_to_following_or_analysis(cx: &mut gpui_kit::TestA
 #[gpui_kit::test]
 fn the_leaderboard_lines_up_names_and_offers_everyone_back(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, _lichess) = Harness::signed_in(cx, false);
-    app.cx
-        .update(|cx| crate::prefs::set(cx, "kchess:leaderboard-title", "WGM".to_string()));
+    app.cx.update(|cx| {
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::LeaderboardTitle(Some("WGM".to_string())),
+        )
+    });
     app.open("Players");
     app.click("players-board-all");
     let starts =
         [0usize, 1, 2].map(|row| app.find(("players-board-player", row)).bounds().origin.x);
     assert!(starts.iter().all(|x| *x == starts[0]), "{starts:?}");
-    let shown: String = app
-        .cx
-        .update(|cx| crate::prefs::get(cx, "kchess:leaderboard-title", String::new()));
+    let shown: String = app.cx.update(|cx| {
+        crate::prefs::get(cx)
+            .leaderboard_title
+            .clone()
+            .unwrap_or_default()
+    });
     assert_eq!(shown, "all");
 }
 
@@ -576,8 +589,12 @@ fn the_leaderboard_lines_up_names_and_offers_everyone_back(cx: &mut gpui_kit::Te
 #[gpui_kit::test]
 fn the_leaderboard_shows_one_title(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, _lichess) = Harness::signed_in(cx, false);
-    app.cx
-        .update(|cx| crate::prefs::set(cx, "kchess:leaderboard-title", "GM".to_string()));
+    app.cx.update(|cx| {
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::LeaderboardTitle(Some("GM".to_string())),
+        )
+    });
     app.open("Players");
     app.find(("players-board-row", 0usize));
     app.find(("players-board-row", 3usize));
@@ -692,8 +709,12 @@ fn a_failed_leaderboard_can_be_tried_again(cx: &mut gpui_kit::TestAppContext) {
     use std::sync::atomic::Ordering;
     let (mut app, _lichess) = Harness::signed_in(cx, false);
     super::fake_lichess::RACING_KINGS_FAILS.store(true, Ordering::SeqCst);
-    app.cx
-        .update(|cx| crate::prefs::set(cx, "kchess:leaderboard-perf", "racingKings".to_string()));
+    app.cx.update(|cx| {
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::LeaderboardPerf(Some("racingKings".to_string())),
+        )
+    });
     app.open("Players");
     app.find("players-board-retry");
     super::fake_lichess::RACING_KINGS_FAILS.store(false, Ordering::SeqCst);

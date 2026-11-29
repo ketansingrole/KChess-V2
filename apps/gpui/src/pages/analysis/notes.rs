@@ -2,6 +2,7 @@
 //! under the move list (and shown in it), so annotating never means leaving the board. A game's
 //! clock times (`[%clk …]`) ride along in the comment unseen.
 
+use crate::prefs::ViewPreference;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::{h_flex, v_flex};
@@ -98,7 +99,7 @@ impl AnalysisPage {
 
     /// Comment on the move shown (`C`, or the move list's menu).
     pub(super) fn focus_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        crate::prefs::set(cx, super::TOOL, "moves");
+        crate::prefs::set(cx, ViewPreference::AnalysisTool(Some("moves".into())));
         self.notes.editing = true;
         self.notes
             .field

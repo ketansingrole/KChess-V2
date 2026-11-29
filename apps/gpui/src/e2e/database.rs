@@ -1309,7 +1309,10 @@ fn train_repertoire(app: &mut Harness, pgn: &str, color: &str) -> String {
     app.wait_for("the study", |_, _| made.borrow().is_some());
     let id = made.borrow().clone().expect("its id");
     app.with_window(|window, cx| {
-        crate::prefs::set(cx, "kchess:repertoire-color", color);
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::RepertoireColor(Some(color.into())),
+        );
         kchess_practice::repertoire::train_study(id.clone(), window, cx);
     });
     id
@@ -1382,7 +1385,11 @@ fn a_repertoire_is_made_from_your_games(cx: &mut gpui_kit::TestAppContext) {
             .chapters
             .first()
             .is_some_and(|chapter| chapter.pgn.contains("1. e4 e5 ( 1... c5 2. Nf3 ) 2. Nf3 *"))
-            && crate::prefs::get::<String>(cx, "kchess:repertoire-study", String::new()) == study.id
+            && crate::prefs::get(cx)
+                .repertoire_study
+                .clone()
+                .unwrap_or_default()
+                == study.id
     });
     // Drilled with White.
     assert_eq!(

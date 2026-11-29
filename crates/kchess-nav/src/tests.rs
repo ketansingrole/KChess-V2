@@ -16,6 +16,7 @@ use crate::play_layout::{PANEL_MAX, PANEL_MIN, PANEL_ZEN, PlayLayout};
 use crate::sections::Section;
 use crate::shell::{self, Navigator, Shell};
 use crate::swipe::Direction;
+use kchess_app::prefs::{ViewPreference, ViewPreferences};
 
 const ORDER: [Page; 19] = [
     Page::Dashboard,
@@ -50,7 +51,8 @@ enum Tab {
 
 impl PageTab for Tab {
     const ALL: &'static [Self] = &[Tab::One, Tab::Two];
-    const KEY: &'static str = "stand:tab";
+    const KEPT: fn(&ViewPreferences) -> Option<&String> = |prefs| prefs.practice_tab.as_ref();
+    const KEEP: fn(Option<String>) -> ViewPreference = ViewPreference::PracticeTab;
 
     fn info(self) -> TabInfo {
         let key = match self {

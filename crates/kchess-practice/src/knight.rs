@@ -24,7 +24,6 @@ use kchess_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, tab_bar_height};
 use kchess_ui::icon;
 
 const DEFAULT_SECONDS: u32 = 60;
-const LENGTH: &str = "kchess:knight-length";
 /// The pause on a reached goal before the next round.
 const ADVANCE: Duration = Duration::from_millis(450);
 
@@ -160,7 +159,9 @@ impl KnightPaths {
     }
 
     fn length(cx: &App) -> u32 {
-        crate::prefs::get(cx, LENGTH, DEFAULT_SECONDS)
+        crate::prefs::get(cx)
+            .knight_length
+            .unwrap_or(DEFAULT_SECONDS)
     }
 
     fn record_variant(&self, cx: &App) -> String {
@@ -419,7 +420,12 @@ impl Render for KnightPaths {
                 "knight-length",
                 length,
                 running,
-                move |seconds, _, cx| crate::prefs::set(cx, LENGTH, seconds),
+                move |seconds, _, cx| {
+                    crate::prefs::set(
+                        cx,
+                        crate::prefs::ViewPreference::KnightLength(Some(seconds)),
+                    )
+                },
                 &palette,
             ))
             .child(div().h(px(1.)).bg(palette.border));

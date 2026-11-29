@@ -4,6 +4,7 @@
 //! accounts act on it.
 
 use crate::log::ResultExt as _;
+use crate::prefs::ViewPreference;
 use futures::FutureExt as _;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, SharedString, Window};
@@ -14,12 +15,8 @@ use kchess_contracts::types::{
     Account, AppData, ChesscomAccount, ProfileArea, RelationAction, Reply, UsageReport,
 };
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
-use serde_json::json;
 
 use crate::core::{Answer, AppCore, Reads};
-
-/// The account chosen for online play.
-pub const ONLINE_ACCOUNT: &str = "kchess:online-account";
 
 pub struct Accounts {
     /// `loadData`'s answer: the accounts and their sync state; `None` until it is read.
@@ -187,7 +184,10 @@ impl Accounts {
     }
 
     pub fn set_active(&mut self, username: &str, cx: &mut Context<Self>) {
-        crate::prefs::set(cx, ONLINE_ACCOUNT, json!(username));
+        crate::prefs::set(
+            cx,
+            ViewPreference::OnlineAccount(Some(username.to_string())),
+        );
         cx.notify();
     }
 
@@ -656,7 +656,7 @@ impl Accounts {
                 };
                 this.adopt(data);
                 let first = this.connected().into_iter().next().unwrap_or_default();
-                crate::prefs::set(cx, ONLINE_ACCOUNT, json!(first));
+                crate::prefs::set(cx, ViewPreference::OnlineAccount(Some(first.clone())));
                 if let Some(note) = note {
                     say(window, cx, note);
                     this.refresh(cx);
@@ -685,7 +685,10 @@ impl Accounts {
 /// The account Lichess actions use: the one chosen for online play when it
 /// is connected, else the first connected one.
 pub fn active_account(accounts: &[kchess_contracts::types::Account], cx: &App) -> Option<String> {
-    let preferred = crate::prefs::get::<String>(cx, ONLINE_ACCOUNT, String::new());
+    let preferred = crate::prefs::get(cx)
+        .online_account
+        .as_deref()
+        .unwrap_or_default();
     let listed: Vec<ListedAccount> = accounts
         .iter()
         .map(|account| ListedAccount {
@@ -693,13 +696,13 @@ pub fn active_account(accounts: &[kchess_contracts::types::Account], cx: &App) -
             connected: account.connected,
         })
         .collect();
-    let index = connected_account_index(&listed, Some(&preferred))?;
+    let index = connected_account_index(&listed, Some(preferred))?;
     listed[index].username.map(str::to_string)
 }
 
 /// Which connected account plays.
 pub fn set_active_account(account: &str, cx: &mut App) {
-    crate::prefs::set(cx, ONLINE_ACCOUNT, account.to_string());
+    crate::prefs::set(cx, ViewPreference::OnlineAccount(Some(account.to_string())));
 }
 
 /// What the app does when accounts change, which this crate cannot do itself: tell the online

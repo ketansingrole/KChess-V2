@@ -216,7 +216,8 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
 - Pure chess and training rules live in `crates/kchess-domain`, called as typed functions;
   game sessions as frontends drive them in `crates/kchess-games`. View preferences (tabs, sort
   orders, layout) are the core's (`viewPreferences`), so every frontend opens a page as it was
-  left.
+  left. A new one is one line in `view_preferences!` (`kchess-contracts/src/types/view_preferences.rs`):
+  its field, its change's variant, its type and its stored name, which never changes once shipped.
 - `tests/rules_corpus.rs` (kchess-domain) pins every rules method to answers recorded from the
   former TypeScript suites; rewrite it (`KCHESS_WRITE_CORPUS=1`) only for an intended behaviour
   change.

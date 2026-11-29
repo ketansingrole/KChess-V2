@@ -556,7 +556,12 @@ fn players_search() {
                     crate::settings::change(cx, move |s| s.frontend.appearance = appearance);
                     if state != "first" {
                         let recent = ["teknaS", "anicrus", "Anixris007", "bobadya", "Kunjshah45"];
-                        crate::prefs::set(cx, "kchess:players-recent", recent);
+                        crate::prefs::set(
+                            cx,
+                            crate::prefs::ViewPreference::PlayersRecent(Some(
+                                recent.map(String::from).to_vec(),
+                            )),
+                        );
                     }
                 });
                 cx.update_window(window, |_, window, cx| {
@@ -1696,7 +1701,10 @@ fn repertoire_check() {
             .id
             .expect("its id");
         cx.update_window(window, |_, window, cx| {
-            crate::prefs::set(cx, "kchess:repertoire-color", "black");
+            crate::prefs::set(
+                cx,
+                crate::prefs::ViewPreference::RepertoireColor(Some("black".into())),
+            );
             kchess_practice::repertoire::train_study(id, window, cx)
         })
         .expect("the window");
@@ -1815,7 +1823,10 @@ fn repertoire_your_games() {
             .id
             .expect("its id");
         cx.update_window(window, |_, window, cx| {
-            crate::prefs::set(cx, "kchess:repertoire-color", "white");
+            crate::prefs::set(
+                cx,
+                crate::prefs::ViewPreference::RepertoireColor(Some("white".into())),
+            );
             kchess_practice::repertoire::train_study(id, window, cx)
         })
         .expect("the window");
@@ -1904,7 +1915,10 @@ fn repertoire_from_games() {
             settle(&mut cx, window);
         }
         cx.update_window(window, |_, window, cx| {
-            crate::prefs::set(cx, "kchess:repertoire-color", "white");
+            crate::prefs::set(
+                cx,
+                crate::prefs::ViewPreference::RepertoireColor(Some("white".into())),
+            );
             kchess_practice::repertoire::train_study(String::new(), window, cx)
         })
         .expect("the window");
@@ -1996,7 +2010,10 @@ fn repertoire_opponent() {
             .id
             .expect("its id");
         cx.update_window(window, |_, window, cx| {
-            crate::prefs::set(cx, "kchess:repertoire-color", "black");
+            crate::prefs::set(
+                cx,
+                crate::prefs::ViewPreference::RepertoireColor(Some("black".into())),
+            );
             kchess_practice::repertoire::train_study(id, window, cx)
         })
         .expect("the window");
@@ -2202,7 +2219,12 @@ fn your_endgames() {
             .expect("a screenshot")
             .save(out.join(format!("your-endgames-card-{name}.png")))
             .expect("the screenshot saves");
-        cx.update(|cx| crate::prefs::set(cx, "kchess:endgame-view", "yours"));
+        cx.update(|cx| {
+            crate::prefs::set(
+                cx,
+                crate::prefs::ViewPreference::EndgameView(Some("yours".into())),
+            )
+        });
         settle(&mut cx, window);
         cx.capture_screenshot(window)
             .expect("a screenshot")

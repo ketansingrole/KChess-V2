@@ -15,14 +15,13 @@ use kchess_contracts::types::{
     LichessUser, PuzzleDashboard, RatingSeries, Reply, StormDashboard, StormHighs,
 };
 
-use super::{Theme, theme_name};
+use super::{Theme, ViewPreference, theme_name};
 use crate::chart::{ChartPoint, LineChart};
 use crate::core::AppCore;
 use crate::theme::Palette;
 use crate::widgets::{self, Choice};
 use kchess_ui::icon;
 
-const DAYS: &str = "kchess:puzzle-dashboard-days";
 const PERIODS: [(u32, &str); 4] = [
     (7, "Last 7 days"),
     (30, "Last 30 days"),
@@ -112,7 +111,7 @@ pub struct PuzzleStats {
 
 impl PuzzleStats {
     pub fn new(themes: Vec<Theme>, window: &mut Window, cx: &mut Context<Self>) -> PuzzleStats {
-        let days = crate::prefs::get::<u32>(cx, DAYS, 30);
+        let days = crate::prefs::get(cx).puzzle_dashboard_days.unwrap_or(30);
         let select =
             |items: Vec<Choice>, chosen: String, window: &mut Window, cx: &mut Context<Self>| {
                 let state = cx.new(|cx| SelectState::new(items, None, window, cx));
@@ -145,7 +144,12 @@ impl PuzzleStats {
                 &days_select,
                 |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
                     if let SelectEvent::Confirm(Some(value)) = event {
-                        crate::prefs::set(cx, DAYS, value.parse::<u32>().unwrap_or(30));
+                        crate::prefs::set(
+                            cx,
+                            ViewPreference::PuzzleDashboardDays(Some(
+                                value.parse::<u32>().unwrap_or(30),
+                            )),
+                        );
                         this.load(cx);
                     }
                 },
@@ -230,7 +234,7 @@ impl PuzzleStats {
         let turn = self.loading.start();
         self.reconnect = false;
         cx.notify();
-        let days = crate::prefs::get::<u32>(cx, DAYS, 30);
+        let days = crate::prefs::get(cx).puzzle_dashboard_days.unwrap_or(30);
         let core = cx.global::<AppCore>().clone();
         let calls = (
             core.request(calls::Profile {
@@ -511,7 +515,7 @@ impl Render for PuzzleStats {
                     .into_any_element(),
             );
         }
-        let days = crate::prefs::get::<u32>(cx, DAYS, 30);
+        let days = crate::prefs::get(cx).puzzle_dashboard_days.unwrap_or(30);
         let perf = self
             .profile
             .perfs

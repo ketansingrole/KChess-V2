@@ -622,13 +622,13 @@ core_api! {
             line: RepertoireLine,
             correct: bool
         ) -> RepertoireSchedule;
-        /// How each page was last left (tabs, filters, toggles), by `kchess:` preference name.
-        ViewPreferences = "viewPreferences" fn view_preferences() -> serde_json::Map<String, Value>;
-        /// Remember a view preference for every KChess app on this profile; null forgets it.
+        /// How each page was last left (tabs, filters, toggles).
+        ViewPreferences = "viewPreferences" fn view_preferences() -> crate::types::ViewPreferences;
+        /// Remember a view preference for every KChess app on this profile; a null value forgets
+        /// it.
         #[writes(ViewPreferences)]
         SetViewPreference = "setViewPreference" fn set_view_preference(
-            key: ViewPreferenceKey;
-            value: Option<Value>
+            preference: ViewPreference
         ) -> ();
         /// The notifications kept on this profile, newest first: at most 100, none older than
         /// 30 days.

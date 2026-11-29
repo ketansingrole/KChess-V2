@@ -5,7 +5,10 @@ use super::*;
 
 impl PuzzlesPage {
     pub(super) fn mode(cx: &App) -> String {
-        crate::prefs::get::<String>(cx, MODE, "practice".into())
+        crate::prefs::get(cx)
+            .puzzle_mode
+            .clone()
+            .unwrap_or_else(|| "practice".into())
     }
 
     /// The account picker lists the connected accounts, with the one rated puzzles go to.
@@ -29,7 +32,10 @@ impl PuzzlesPage {
 
     /// The connected account rated puzzles go to.
     pub(super) fn account(&self, cx: &App) -> String {
-        let preferred = crate::prefs::get::<String>(cx, ACCOUNT, String::new());
+        let preferred = crate::prefs::get(cx)
+            .puzzle_account
+            .clone()
+            .unwrap_or_default();
         let connected = self.accounts(cx);
         let accounts: Vec<ListedAccount> = connected
             .iter()
@@ -46,9 +52,18 @@ impl PuzzlesPage {
     fn selection(&self, cx: &App) -> Selection {
         Selection {
             account: self.account(cx),
-            angle: crate::prefs::get::<String>(cx, ANGLE, "mix".into()),
-            difficulty: crate::prefs::get::<String>(cx, DIFFICULTY, "normal".into()),
-            color: crate::prefs::get::<String>(cx, COLOR, "random".into()),
+            angle: crate::prefs::get(cx)
+                .puzzle_angle
+                .clone()
+                .unwrap_or_else(|| "mix".into()),
+            difficulty: crate::prefs::get(cx)
+                .puzzle_difficulty
+                .clone()
+                .unwrap_or_else(|| "normal".into()),
+            color: crate::prefs::get(cx)
+                .puzzle_color
+                .clone()
+                .unwrap_or_else(|| "random".into()),
             mode: Self::mode(cx),
         }
     }
@@ -270,7 +285,7 @@ impl PuzzlesPage {
                         .update(cx, |accounts, cx| accounts.connect(window, cx));
                 }
                 stats::StatsEvent::Account(name) => {
-                    crate::prefs::set(cx, ACCOUNT, name.clone());
+                    crate::prefs::set(cx, ViewPreference::PuzzleAccount(Some(name.clone())));
                     this.sync_accounts(window, cx);
                     let (account, accounts) = (this.account(cx), this.accounts(cx));
                     view.update(cx, |stats, cx| stats.shown(account, accounts, window, cx));
@@ -296,18 +311,18 @@ impl PuzzlesPage {
     /// Train any theme from the downloaded puzzles.
     pub(super) fn use_downloaded(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         Tab::Train.store(cx);
-        crate::prefs::set(cx, MODE, "offline");
+        crate::prefs::set(cx, ViewPreference::PuzzleMode(Some("offline".to_string())));
         self.choose_angle("mix", window, cx);
     }
 
     pub(super) fn choose_mode(&mut self, mode: &'static str, cx: &mut Context<Self>) {
-        crate::prefs::set(cx, MODE, mode);
+        crate::prefs::set(cx, ViewPreference::PuzzleMode(Some(mode.to_string())));
         self.load_next(cx);
     }
 
     /// Train another theme, as choosing it in the select does.
     pub(super) fn choose_angle(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
-        crate::prefs::set(cx, ANGLE, key);
+        crate::prefs::set(cx, ViewPreference::PuzzleAngle(Some(key.to_string())));
         let key = SharedString::from(key.to_string());
         self.theme_select.update(cx, |state, cx| {
             state.set_selected_value(&key, window, cx);
@@ -330,7 +345,7 @@ impl PuzzlesPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        crate::prefs::set(cx, DIFFICULTY, key);
+        crate::prefs::set(cx, ViewPreference::PuzzleDifficulty(Some(key.to_string())));
         let index = DIFFICULTIES
             .iter()
             .position(|(value, _)| *value == key)
@@ -346,13 +361,12 @@ impl PuzzlesPage {
     pub fn choose_opening(key: &str, name: &str, cx: &mut App) {
         crate::prefs::set(
             cx,
-            OPENING,
-            OpeningAngle {
+            ViewPreference::PuzzleOpening(Some(PuzzleOpening {
                 key: key.to_string(),
                 name: name.to_string(),
-            },
+            })),
         );
-        crate::prefs::set(cx, ANGLE, key);
+        crate::prefs::set(cx, ViewPreference::PuzzleAngle(Some(key.to_string())));
         Tab::Train.store(cx);
     }
 
@@ -362,7 +376,10 @@ impl PuzzlesPage {
         let choices = theme_choices(cx);
         self.theme_select
             .update(cx, |state, cx| state.set_items(choices, window, cx));
-        let angle = crate::prefs::get::<String>(cx, ANGLE, "mix".into());
+        let angle = crate::prefs::get(cx)
+            .puzzle_angle
+            .clone()
+            .unwrap_or_else(|| "mix".into());
         self.choose_angle(&angle, window, cx);
     }
 

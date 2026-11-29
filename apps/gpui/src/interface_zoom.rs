@@ -6,13 +6,12 @@
 
 use std::path::Path;
 
+use crate::prefs::ViewPreference;
 use gpui_kit::*;
 #[cfg(target_os = "macos")]
 use kchess_nav::shell::TOPBAR_HEIGHT;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-/// The view preference holding a chosen percent; Auto when it is missing.
-const KEY: &str = "kchess:interface-zoom";
 /// Where releases before the setting was a view preference kept it, as `{"zoom": …}`.
 const LEGACY_FILE: &str = "interface-zoom.json";
 
@@ -33,15 +32,24 @@ pub enum Setting {
 }
 
 impl Setting {
+    /// The setting a kept percent stands for: Auto when none is kept or it is not a step.
+    fn of(percent: Option<u16>) -> Setting {
+        percent
+            .filter(|n| PERCENTS.contains(n))
+            .map_or(Setting::Auto, Setting::Percent)
+    }
+
+    /// The setting in an earlier release's file.
     fn parse(value: &Value) -> Setting {
-        match value {
-            Value::Number(number) => number
-                .as_u64()
-                .and_then(|n| u16::try_from(n).ok())
-                .filter(|n| PERCENTS.contains(n))
-                .map_or(Setting::Auto, Setting::Percent),
-            _ => Setting::Auto,
-        }
+        Setting::of(value.as_u64().and_then(|n| u16::try_from(n).ok()))
+    }
+
+    /// The preference that keeps it: Auto keeps none.
+    fn kept(self) -> ViewPreference {
+        ViewPreference::InterfaceZoom(match self {
+            Setting::Auto => None,
+            Setting::Percent(percent) => Some(percent),
+        })
     }
 }
 
@@ -76,18 +84,15 @@ pub fn step(percent: u16, direction: i8) -> u16 {
 
 /// The setting chosen, from anywhere.
 pub fn setting(cx: &App) -> Setting {
-    Setting::parse(&crate::prefs::get(cx, KEY, Value::Null))
+    Setting::of(crate::prefs::get(cx).interface_zoom)
 }
 
 /// Move the setting out of the file an earlier release kept it in (`profile`'s
 /// `interface-zoom.json`), once, after the view preferences are read and before the window opens.
 pub fn init(profile: &Path, cx: &mut App) {
-    crate::prefs::take_file(cx, KEY, &profile.join(LEGACY_FILE), |text| {
+    crate::prefs::take_file(cx, &profile.join(LEGACY_FILE), |text| {
         let saved: Value = serde_json::from_str(text).ok()?;
-        Some(match Setting::parse(&saved["zoom"]) {
-            Setting::Auto => json!("auto"),
-            Setting::Percent(percent) => json!(percent),
-        })
+        Some(Setting::parse(&saved["zoom"]).kept())
     });
 }
 
@@ -124,10 +129,7 @@ fn traffic_lights(factor: f32) -> Point<Pixels> {
 
 /// Choose a setting, save it, and zoom `window` (the app's one window) to it.
 pub fn choose(chosen: Setting, window: &mut Window, cx: &mut App) {
-    match chosen {
-        Setting::Auto => crate::prefs::forget(cx, KEY),
-        Setting::Percent(percent) => crate::prefs::set(cx, KEY, percent),
-    }
+    crate::prefs::set(cx, chosen.kept());
     apply(window, cx);
 }
 
@@ -189,5 +191,8 @@ mod tests {
         assert_eq!(Setting::parse(&json!(125)), Setting::Percent(125));
         assert_eq!(Setting::parse(&json!(133)), Setting::Auto);
         assert_eq!(Setting::parse(&json!("125")), Setting::Auto);
+        assert_eq!(Setting::of(Some(125)), Setting::Percent(125));
+        assert_eq!(Setting::of(Some(133)), Setting::Auto);
+        assert_eq!(Setting::of(None), Setting::Auto);
     }
 }

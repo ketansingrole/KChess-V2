@@ -4,6 +4,7 @@
 //! the ways to train it. The names and the tree are the shared rules'.
 
 use crate::pages::PageView;
+use crate::prefs::ViewPreference;
 use kchess_contracts::calls;
 use kchess_contracts::check::Moves;
 use kchess_contracts::types::{DescriptionBlock, OpeningDescription, PopularityMonth};
@@ -37,8 +38,6 @@ use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
 use crate::widgets::{self, KeyboardFocus as _, Pill};
 
-const GROUP: &str = "kchess:openings-group";
-const RECENT: &str = "kchess:recent-openings";
 const RECENT_LIMIT: usize = 6;
 /// Search results shown at once.
 const LIMIT: usize = 60;
@@ -266,7 +265,10 @@ impl OpeningsPage {
     }
 
     fn recent(cx: &App) -> Vec<OpeningChoice> {
-        crate::prefs::get::<Vec<OpeningChoice>>(cx, RECENT, Vec::new())
+        crate::prefs::get(cx)
+            .recent_openings
+            .clone()
+            .unwrap_or_default()
     }
 
     /// The landing page lists the named openings shown here most recently.
@@ -281,7 +283,7 @@ impl OpeningsPage {
             },
         );
         list.truncate(RECENT_LIMIT);
-        crate::prefs::set(cx, RECENT, list);
+        crate::prefs::set(cx, ViewPreference::RecentOpenings(Some(list)));
     }
 
     /// Show an opening (its line), or the browser (`None`).

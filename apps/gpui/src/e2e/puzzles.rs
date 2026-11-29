@@ -365,8 +365,9 @@ fn return_goes_on_to_the_next_puzzle(cx: &mut gpui_kit::TestAppContext) {
     app.cx.update(|cx| {
         crate::prefs::set(
             cx,
-            "kchess:puzzle-angle",
-            super::fake_lichess::TRAINED_THEME,
+            crate::prefs::ViewPreference::PuzzleAngle(Some(
+                super::fake_lichess::TRAINED_THEME.into(),
+            )),
         );
         // Moving on by itself after a solve would hide whether the keys do.
         crate::settings::change(cx, |settings| settings.frontend.puzzle_auto_next = false);
@@ -422,8 +423,9 @@ fn next_said_goes_on_to_the_next_puzzle(cx: &mut gpui_kit::TestAppContext) {
     app.cx.update(|cx| {
         crate::prefs::set(
             cx,
-            "kchess:puzzle-angle",
-            super::fake_lichess::TRAINED_THEME,
+            crate::prefs::ViewPreference::PuzzleAngle(Some(
+                super::fake_lichess::TRAINED_THEME.into(),
+            )),
         );
         crate::settings::change(cx, |settings| settings.frontend.puzzle_auto_next = false);
     });
@@ -490,8 +492,9 @@ fn a_finished_puzzle_is_stepped_through(cx: &mut gpui_kit::TestAppContext) {
     app.cx.update(|cx| {
         crate::prefs::set(
             cx,
-            "kchess:puzzle-angle",
-            super::fake_lichess::TRAINED_THEME,
+            crate::prefs::ViewPreference::PuzzleAngle(Some(
+                super::fake_lichess::TRAINED_THEME.into(),
+            )),
         );
         crate::settings::change(cx, |settings| settings.frontend.puzzle_auto_next = false);
     });
@@ -541,8 +544,9 @@ fn a_finished_puzzle_opens_on_the_analysis_board(cx: &mut gpui_kit::TestAppConte
     app.cx.update(|cx| {
         crate::prefs::set(
             cx,
-            "kchess:puzzle-angle",
-            super::fake_lichess::TRAINED_THEME,
+            crate::prefs::ViewPreference::PuzzleAngle(Some(
+                super::fake_lichess::TRAINED_THEME.into(),
+            )),
         );
         crate::settings::change(cx, |settings| settings.frontend.puzzle_auto_next = false);
     });
@@ -616,7 +620,11 @@ fn a_finished_puzzles_theme_is_trained(cx: &mut gpui_kit::TestAppContext) {
     );
     app.click(("puzzle-theme", 0usize));
     app.wait_for("Train with the theme chosen", |window, cx| {
-        crate::prefs::get::<String>(cx, "kchess:puzzle-angle", String::new()) == "mateIn1"
+        crate::prefs::get(cx)
+            .puzzle_angle
+            .clone()
+            .unwrap_or_default()
+            == "mateIn1"
             && window
                 .try_find(super::tab("puzzle-tabs", crate::pages::puzzles::Tab::Train))
                 .is_some_and(|tab| tab.selected() == Some(true))
@@ -743,8 +751,9 @@ fn a_wrong_move_goes_back_and_the_right_one_still_plays(cx: &mut gpui_kit::TestA
     app.cx.update(|cx| {
         crate::prefs::set(
             cx,
-            "kchess:puzzle-angle",
-            super::fake_lichess::TRAINED_THEME,
+            crate::prefs::ViewPreference::PuzzleAngle(Some(
+                super::fake_lichess::TRAINED_THEME.into(),
+            )),
         );
     });
     app.open("Puzzles");
@@ -771,8 +780,9 @@ fn a_puzzle_failed_before_quitting_is_kept(cx: &mut gpui_kit::TestAppContext) {
     app.cx.update(|cx| {
         crate::prefs::set(
             cx,
-            "kchess:puzzle-angle",
-            super::fake_lichess::TRAINED_THEME,
+            crate::prefs::ViewPreference::PuzzleAngle(Some(
+                super::fake_lichess::TRAINED_THEME.into(),
+            )),
         );
     });
     app.open("Puzzles");
@@ -803,8 +813,9 @@ fn lichess_stat_cards_are_one_height(cx: &mut gpui_kit::TestAppContext) {
     app.cx.update(|cx| {
         crate::prefs::set(
             cx,
-            "kchess:puzzle-angle",
-            super::fake_lichess::TRAINED_THEME,
+            crate::prefs::ViewPreference::PuzzleAngle(Some(
+                super::fake_lichess::TRAINED_THEME.into(),
+            )),
         );
     });
     app.open("Puzzles");
@@ -906,10 +917,14 @@ fn the_session_holds_still_as_a_rated_result_comes_back(cx: &mut gpui_kit::TestA
     app.cx.update(|cx| {
         crate::prefs::set(
             cx,
-            "kchess:puzzle-angle",
-            super::fake_lichess::TRAINED_THEME,
+            crate::prefs::ViewPreference::PuzzleAngle(Some(
+                super::fake_lichess::TRAINED_THEME.into(),
+            )),
         );
-        crate::prefs::set(cx, "kchess:puzzle-mode", "rated");
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::PuzzleMode(Some("rated".into())),
+        );
         crate::settings::change(cx, |settings| settings.frontend.puzzle_auto_next = false);
     });
     app.open("Puzzles");
@@ -974,8 +989,9 @@ fn the_train_panel_ends_with_the_board(cx: &mut gpui_kit::TestAppContext) {
     app.cx.update(|cx| {
         crate::prefs::set(
             cx,
-            "kchess:puzzle-angle",
-            super::fake_lichess::TRAINED_THEME,
+            crate::prefs::ViewPreference::PuzzleAngle(Some(
+                super::fake_lichess::TRAINED_THEME.into(),
+            )),
         );
     });
     app.open("Puzzles");

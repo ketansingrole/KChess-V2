@@ -82,19 +82,8 @@ use kchess_nav::part::Part;
 use kchess_nav::play_layout::{PANEL_MAX, PANEL_MIN, PANEL_ZEN, PlayLayout, panel_style};
 use kchess_ui::icon;
 
-#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Mode {
-    Board,
-    Clock,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum ClockLayout {
-    Horizontal,
-    Vertical,
-}
+use crate::prefs::ViewPreference;
+use kchess_contracts::types::{ClockLayout, LocalMode as Mode};
 
 use kchess_domain::variant::{Setup, Variant};
 
@@ -112,15 +101,11 @@ pub enum Action {
     Analyse,
 }
 
-/// The page's own preferences: the clock's layout, chess clock or board, turning the board for
-/// the side to move, and each clock face's turn.
-const LAYOUT_KEY: &str = "kchess:clock-layout";
-const MODE_KEY: &str = "kchess:local-mode";
-const AUTOFLIP_KEY: &str = "kchess:local-autoflip";
-const ROTATION_KEY: &str = "kchess:clock-rotation";
-
+/// The clock's layout, as the page was left.
 fn clock_layout(cx: &App) -> ClockLayout {
-    crate::prefs::get(cx, LAYOUT_KEY, ClockLayout::Horizontal)
+    crate::prefs::get(cx)
+        .clock_layout
+        .unwrap_or(ClockLayout::Horizontal)
 }
 
 pub struct LocalPage {
@@ -314,7 +299,7 @@ impl LocalPage {
                     } else {
                         ClockLayout::Horizontal
                     };
-                    crate::prefs::set(cx, LAYOUT_KEY, layout);
+                    crate::prefs::set(cx, ViewPreference::ClockLayout(Some(layout)));
                     cx.notify();
                 },
             ),
@@ -415,11 +400,11 @@ impl LocalPage {
     }
 
     fn mode(&self, cx: &App) -> Mode {
-        crate::prefs::get(cx, MODE_KEY, Mode::Board)
+        crate::prefs::get(cx).local_mode.unwrap_or(Mode::Board)
     }
 
     fn auto_flip(&self, cx: &App) -> bool {
-        crate::prefs::get(cx, AUTOFLIP_KEY, false)
+        crate::prefs::get(cx).local_autoflip.unwrap_or(false)
     }
 
     /// Who is to move at the latest position.
@@ -615,7 +600,7 @@ impl LocalPage {
     /// Flipping by hand turns the board, and stops the automatic turning.
     fn flip(&mut self, cx: &mut Context<Self>) {
         let shown = self.orientation(cx);
-        crate::prefs::set(cx, AUTOFLIP_KEY, false);
+        crate::prefs::set(cx, ViewPreference::LocalAutoflip(Some(false)));
         self.fixed_orientation = !shown;
         self.after_change(cx);
     }
@@ -625,7 +610,7 @@ impl LocalPage {
         if !on && self.auto_flip(cx) && !self.game.over() {
             self.fixed_orientation = self.turn();
         }
-        crate::prefs::set(cx, AUTOFLIP_KEY, on);
+        crate::prefs::set(cx, ViewPreference::LocalAutoflip(Some(on)));
         self.after_change(cx);
     }
 
@@ -726,7 +711,7 @@ impl LocalPage {
 
     /// A game over the board from a position (the board editor's, the analysis board's), untimed.
     pub fn start_from(&mut self, setup: Setup, window: &mut Window, cx: &mut Context<Self>) {
-        crate::prefs::set(cx, MODE_KEY, Mode::Board);
+        crate::prefs::set(cx, ViewPreference::LocalMode(Some(Mode::Board)));
         self.replace_game(setup, None, window, cx);
     }
 

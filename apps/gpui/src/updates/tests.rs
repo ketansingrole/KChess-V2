@@ -1944,7 +1944,10 @@ fn restarting_shows_what_the_update_brings_first(cx: &mut gpui_kit::TestAppConte
     let earlier: Release = serde_json::from_value(earlier).unwrap();
     app.with_window(|_, cx| {
         // The notes last read were this app's, older than the update.
-        crate::prefs::set(cx, crate::whats_new::SEEN_KEY, "2026.11.0".to_string());
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::WhatsNewSeen(Some("2026.11.0".to_string())),
+        );
         let updates = cx.global::<UpdatesHandle>().0.clone();
         updates.update(cx, |updates, cx| {
             updates.current = "2026.11.0".into();
@@ -1989,7 +1992,7 @@ fn restarting_shows_what_the_update_brings_first(cx: &mut gpui_kit::TestAppConte
     );
     let seen = |app: &mut crate::e2e::Harness| -> Option<String> {
         app.cx
-            .update(|cx| crate::prefs::get(cx, crate::whats_new::SEEN_KEY, None))
+            .update(|cx| crate::prefs::get(cx).whats_new_seen.clone())
     };
     assert_ne!(
         seen(&mut app).as_deref(),

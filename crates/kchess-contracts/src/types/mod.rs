@@ -65,6 +65,7 @@ mod settings;
 mod studies;
 mod tablebase;
 mod tournaments;
+mod view_preferences;
 mod voice;
 mod watch;
 
@@ -86,6 +87,7 @@ pub use settings::*;
 pub use studies::*;
 pub use tablebase::*;
 pub use tournaments::*;
+pub use view_preferences::*;
 pub use voice::*;
 pub use watch::*;
 

@@ -6,6 +6,7 @@
 use gpui_kit::component::input::InputEvent;
 use gpui_kit::*;
 use kchess_app::log::ResultExt as _;
+use kchess_app::prefs::ViewPreference;
 use kchess_contracts::calls;
 use kchess_contracts::check::Username;
 use kchess_contracts::types::{GameSite, PlayerSuggestion};
@@ -47,11 +48,12 @@ pub fn player_link(id: impl Into<ElementId>, name: String, ring: Hsla) -> Statef
         })
 }
 
-/// The players looked up lately on each site, newest first, shared by every name search.
-fn recent_key(site: GameSite) -> &'static str {
+/// The players looked up lately on each site, newest first, shared by every name search, kept
+/// as `recent`.
+fn keep_recent(site: GameSite, recent: Vec<String>) -> ViewPreference {
     match site {
-        GameSite::Lichess => "kchess:players-recent",
-        GameSite::Chesscom => "kchess:chesscom-players-recent",
+        GameSite::Lichess => ViewPreference::PlayersRecent(Some(recent)),
+        GameSite::Chesscom => ViewPreference::ChesscomPlayersRecent(Some(recent)),
     }
 }
 const RECENT_KEPT: usize = 8;
@@ -66,16 +68,21 @@ pub fn remember(site: GameSite, username: &str, cx: &mut App) {
     recent.retain(|name| !name.eq_ignore_ascii_case(username));
     recent.insert(0, username.to_string());
     recent.truncate(RECENT_KEPT);
-    crate::prefs::set(cx, recent_key(site), recent);
+    crate::prefs::set(cx, keep_recent(site, recent));
 }
 
 /// The players looked up lately on `site`, newest first.
 pub fn recent(site: GameSite, cx: &App) -> Vec<String> {
-    crate::prefs::get(cx, recent_key(site), Vec::new())
+    let prefs = crate::prefs::get(cx);
+    match site {
+        GameSite::Lichess => prefs.players_recent.clone(),
+        GameSite::Chesscom => prefs.chesscom_players_recent.clone(),
+    }
+    .unwrap_or_default()
 }
 
 pub fn clear_recent(site: GameSite, cx: &mut App) {
-    crate::prefs::set(cx, recent_key(site), Vec::<String>::new());
+    crate::prefs::set(cx, keep_recent(site, Vec::new()));
 }
 
 /// The players whose names start with what is typed, once typing settles, and the list under

@@ -255,14 +255,17 @@ mod tests {
         let (core, _events) = CoreHandle::open(options).await.expect("opens");
         let writes: Vec<_> = (0..200)
             .map(|n| {
-                tokio::spawn(core.call("setViewPreference", vec![json!("kchess:order"), json!(n)]))
+                tokio::spawn(core.call(
+                    "setViewPreference",
+                    vec![json!({ "key": "kchess:book-page", "value": n })],
+                ))
             })
             .collect();
         for write in writes {
             write.await.expect("ran").expect("written");
         }
         let preferences = core.call("viewPreferences", vec![]).await.expect("read");
-        assert_eq!(preferences["kchess:order"], json!(199));
+        assert_eq!(preferences["kchess:book-page"], json!(199));
         core.close().await;
     }
 

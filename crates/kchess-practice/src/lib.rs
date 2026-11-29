@@ -41,6 +41,7 @@ use crate::game::surface::TakesKeys as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use kchess_nav::page::{
     ActionInfo, NavGroup, Page, PageAction, PageCommand, PageInfo, PageTab, PageView, TabInfo,
+    ViewPreference, ViewPreferences,
 };
 use kchess_nav::play_layout::tab_bar;
 
@@ -68,7 +69,8 @@ impl PageTab for Tab {
         Tab::Mistakes,
         Tab::Guess,
     ];
-    const KEY: &'static str = "kchess:practice-tab";
+    const KEPT: fn(&ViewPreferences) -> Option<&String> = |prefs| prefs.practice_tab.as_ref();
+    const KEEP: fn(Option<String>) -> ViewPreference = ViewPreference::PracticeTab;
 
     fn info(self) -> TabInfo {
         let (key, label, title, icon, keywords) = match self {
@@ -184,7 +186,7 @@ impl PracticePage {
             focus: cx.focus_handle(),
             // The tab is a view preference: chosen here, from Quick Pick or from another window.
             _subscriptions: vec![
-                cx.observe_global::<crate::prefs::ViewPreferences>(|this, cx| this.follow_tab(cx)),
+                cx.observe_global::<crate::prefs::Preferences>(|this, cx| this.follow_tab(cx)),
             ],
         }
     }
