@@ -2,11 +2,14 @@
 //! (the app, the command line) hand `CoreHandle::open` as `Options::embed`, so the handle and the
 //! crates a frontend is built from never build the core themselves.
 
+use std::future::Future;
 use std::sync::{Arc, Weak};
 
 use kchess_client::{
     BoxFuture, ClientEvent, EMBEDDED_CONNECTION, Embed, EmbeddedCore, Embedding, Log,
 };
+use kchess_contracts::calls::CoreCall;
+use kchess_contracts::core_api::TypedCore;
 use kchess_contracts::{CoreError, CoreEvent, HostReply, Level};
 use kchess_core::connection::{APP, ClientInfo};
 use kchess_core::{Core, Host};
@@ -42,12 +45,9 @@ struct Embedded {
     calls: mpsc::UnboundedSender<Call>,
 }
 
-/// A call waiting for its turn to start, and where its answer goes.
-struct Call {
-    method: String,
-    args: Vec<Value>,
-    answer: oneshot::Sender<Result<Value, CoreError>>,
-}
+/// A call waiting for its turn to start: given the core (`None` once it has gone), it starts the
+/// call and sends its answer where its caller waits.
+type Call = Box<dyn FnOnce(Option<Arc<Core>>) + Send>;
 
 /// What a call whose core has gone answers.
 const STOPPED: &str = "The KChess core stopped.";
@@ -56,33 +56,40 @@ const STOPPED: &str = "The KChess core stopped.";
 /// call spawned straight from the frontend started whenever a worker picked it up, so a stop
 /// made before a start could stop nothing and leave the start running.
 async fn start_in_order(core: Weak<Core>, mut calls: mpsc::UnboundedReceiver<Call>) {
-    while let Some(Call {
-        method,
-        args,
-        mut answer,
-    }) = calls.recv().await
-    {
-        // Dropped before its turn: nobody waits for it.
-        if answer.is_closed() {
-            continue;
-        }
-        let Some(core) = core.upgrade() else {
-            let _ = answer.send(Err(CoreError::new(STOPPED)));
-            continue;
-        };
-        let call = kchess_core::tasks::started(async move { core.call(&method, args).await });
-        tokio::spawn(async move {
-            // Its caller dropped it: the core stops the work, not only the reply.
-            let answered = tokio::select! {
-                biased;
-                answered = call => Some(answered),
-                () = answer.closed() => None,
-            };
-            if let Some(answered) = answered {
-                let _ = answer.send(answered);
-            }
-        });
+    while let Some(start) = calls.recv().await {
+        start(core.upgrade());
     }
+}
+
+/// Starts `work` on `core` in its turn, unless its caller has gone, and sends its answer.
+fn begin<T, W>(
+    core: Option<Arc<Core>>,
+    work: impl FnOnce(Arc<Core>) -> W,
+    mut answer: oneshot::Sender<Result<T, CoreError>>,
+) where
+    T: Send + 'static,
+    W: Future<Output = Result<T, CoreError>> + Send + 'static,
+{
+    // Dropped before its turn: nobody waits for it.
+    if answer.is_closed() {
+        return;
+    }
+    let Some(core) = core else {
+        let _ = answer.send(Err(CoreError::new(STOPPED)));
+        return;
+    };
+    let call = kchess_core::tasks::started(work(core));
+    tokio::spawn(async move {
+        // Its caller dropped it: the core stops the work, not only the reply.
+        let answered = tokio::select! {
+            biased;
+            answered = call => Some(answered),
+            () = answer.closed() => None,
+        };
+        if let Some(answered) = answered {
+            let _ = answer.send(answered);
+        }
+    });
 }
 
 fn open(embedding: Embedding) -> Result<Arc<Embedded>, String> {
@@ -104,21 +111,19 @@ fn open(embedding: Embedding) -> Result<Arc<Embedded>, String> {
     Ok(Arc::new(Embedded { core, calls }))
 }
 
-impl EmbeddedCore for Embedded {
-    fn call(
-        self: Arc<Self>,
-        method: String,
-        args: Vec<Value>,
-    ) -> BoxFuture<Result<Value, CoreError>> {
+impl Embedded {
+    /// Queues `work` behind the calls made before it; its answer, or why there is none.
+    fn queue<T, W>(
+        &self,
+        work: impl FnOnce(Arc<Core>) -> W + Send + 'static,
+    ) -> BoxFuture<Result<T, CoreError>>
+    where
+        T: Send + 'static,
+        W: Future<Output = Result<T, CoreError>> + Send + 'static,
+    {
         let (answer, answered) = oneshot::channel();
-        let queued = self
-            .calls
-            .send(Call {
-                method,
-                args,
-                answer,
-            })
-            .is_ok();
+        let start: Call = Box::new(move |core| begin(core, work, answer));
+        let queued = self.calls.send(start).is_ok();
         Box::pin(async move {
             if !queued {
                 return Err(CoreError::new(STOPPED));
@@ -127,6 +132,24 @@ impl EmbeddedCore for Embedded {
                 .await
                 .unwrap_or_else(|_| Err(CoreError::new(STOPPED)))
         })
+    }
+}
+
+/// A typed call goes to the core in its types (`Core::call_typed`), in the same queue as the
+/// calls by name.
+impl TypedCore for Embedded {
+    fn run<C: CoreCall>(self: Arc<Self>, call: C) -> BoxFuture<Result<C::Answer, CoreError>> {
+        self.queue(move |core| async move { core.call_typed(call).await })
+    }
+}
+
+impl EmbeddedCore for Embedded {
+    fn call(
+        self: Arc<Self>,
+        method: String,
+        args: Vec<Value>,
+    ) -> BoxFuture<Result<Value, CoreError>> {
+        self.queue(move |core| async move { core.call(&method, args).await })
     }
 
     fn host_reply(&self, id: u64, reply: HostReply) -> Result<(), CoreError> {
@@ -263,6 +286,124 @@ mod tests {
         }
         let preferences = core.call("viewPreferences", vec![]).await.expect("read");
         assert_eq!(preferences["kchess:order"], json!(199));
+        core.close().await;
+    }
+
+    /// Typed calls, which reach the core in their types, join the same queue as the calls by
+    /// name when they are made, not when they are first awaited: mixed, and awaited last to
+    /// first, they still take effect in the order they were made.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn typed_calls_and_calls_by_name_share_one_order() {
+        use kchess_contracts::calls::{SetViewPreference, ViewPreferences};
+        use kchess_contracts::check::ViewPreferenceKey;
+        let profile = tempfile::tempdir().expect("profile");
+        let (options, _) = embedded(profile.path(), None);
+        let (core, _events) = CoreHandle::open(options).await.expect("opens");
+        let writes: Vec<BoxFuture<Result<(), CoreError>>> = (0..200)
+            .map(|n| -> BoxFuture<Result<(), CoreError>> {
+                if n % 2 == 0 {
+                    Box::pin(core.request(SetViewPreference {
+                        key: ViewPreferenceKey("kchess:order".into()),
+                        value: Some(json!(n)),
+                    }))
+                } else {
+                    let write =
+                        core.call("setViewPreference", vec![json!("kchess:order"), json!(n)]);
+                    Box::pin(async move { write.await.map(drop) })
+                }
+            })
+            .collect();
+        for write in writes.into_iter().rev() {
+            write.await.expect("written");
+        }
+        let preferences = core.request(ViewPreferences {}).await.expect("read");
+        assert_eq!(preferences["kchess:order"], json!(199));
+        core.close().await;
+    }
+
+    /// A typed call on the embedded core answers as the same call by name: the same answer, the
+    /// same refusal of its arguments, the same write, the same refusal while help is withheld.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_typed_call_answers_as_the_same_call_by_name() {
+        use kchess_contracts::calls::{self, CoreCall};
+        use kchess_contracts::check::{Fen, LibraryId, Moves, ViewPreferenceKey};
+
+        /// `call` typed, and by name with its answer read as a frontend reads it.
+        async fn both<C: CoreCall + Clone>(
+            core: &CoreHandle,
+            call: C,
+        ) -> [Result<C::Answer, String>; 2] {
+            let typed = core
+                .request(call.clone())
+                .await
+                .map_err(|refused| refused.message);
+            let args = call.args().expect("args");
+            let by_name = core
+                .call(C::METHOD, args)
+                .await
+                .and_then(kchess_contracts::calls::decode::<C>)
+                .map_err(|refused| refused.message);
+            [typed, by_name]
+        }
+        /// Alike, as far as `Debug` shows (not every answer compares).
+        fn alike<T: std::fmt::Debug>([typed, by_name]: &[T; 2]) -> bool {
+            format!("{typed:?}") == format!("{by_name:?}")
+        }
+
+        let profile = tempfile::tempdir().expect("profile");
+        let (options, _) = embedded(profile.path(), None);
+        let (core, _events) = CoreHandle::open(options).await.expect("opens");
+        let preference = |key: &str, value: Option<Value>| calls::SetViewPreference {
+            key: ViewPreferenceKey(key.into()),
+            value,
+        };
+        let value = json!({ "b": [1, 2.5, true], "a": "x" });
+        // Each way writes its own preference, so neither hides what the other left out.
+        let typed = core.request(preference("kchess:typed", Some(value.clone())));
+        assert_eq!(typed.await, Ok(()));
+        let by_name = core.call(
+            "setViewPreference",
+            vec![json!("kchess:named"), value.clone()],
+        );
+        assert_eq!(by_name.await, Ok(Value::Null));
+        let read = both(&core, calls::ViewPreferences {}).await;
+        let kept = |key: &str| read[0].as_ref().map(|read| read[key].clone());
+        assert_eq!(
+            [kept("kchess:typed"), kept("kchess:named")],
+            [Ok(value.clone()), Ok(value)]
+        );
+        assert_eq!(read[0], read[1]);
+        let refused = both(&core, preference("Typed", None)).await;
+        let message = "invalid value, expected a view preference name".to_owned();
+        assert_eq!(refused, [Err(message.clone()), Err(message)]);
+        let refused = both(
+            &core,
+            calls::RemoveArchivedGame {
+                id: LibraryId(String::new()),
+            },
+        )
+        .await;
+        assert!(
+            refused[0].is_err() && refused[0] == refused[1],
+            "{refused:?}"
+        );
+        let settings = both(&core, calls::DesktopSettings {}).await;
+        assert!(settings[0].is_ok() && alike(&settings), "{settings:?}");
+
+        // A review is help a live game withholds: a core that has not yet heard from Lichess
+        // refuses it alike either way (each gate, before and after, is compared on its own by
+        // `kchess-contracts`' `a_typed_call_runs_as_the_same_call_by_name`).
+        let review = calls::ReviewGet {
+            fen: Fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1".into()),
+            moves: Moves(vec!["e2e4".into()]),
+            variant: None,
+        };
+        let reviewed = both(&core, review).await;
+        let withheld = "Review is unavailable until your Lichess game status is verified.";
+        assert!(
+            matches!(&reviewed[0], Err(refused) if refused == withheld) && alike(&reviewed),
+            "{reviewed:?}"
+        );
         core.close().await;
     }
 

@@ -8,12 +8,12 @@
 
 use std::future::Future;
 use std::path::PathBuf;
-use std::pin::Pin;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use kchess_contracts::calls::CoreCall;
+use kchess_contracts::core_api::EmbeddedCalls;
 use kchess_contracts::{CoreError, CoreEvent, HostReply, HostRequest, Level};
 use kchess_host::config::Config;
 use serde_json::{Value, json};
@@ -28,10 +28,11 @@ const STOPPED: &str = "The KChess core stopped.";
 pub const EMBEDDED_CONNECTION: u64 = 0;
 
 /// A future an embedded core answers with.
-pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
+pub use kchess_contracts::core_api::BoxFuture;
 
-/// A core in this process, as the handle uses it.
-pub trait EmbeddedCore: Send + Sync + 'static {
+/// A core in this process, as the handle uses it: typed calls go to it in their types
+/// (`EmbeddedCalls`), with no JSON between.
+pub trait EmbeddedCore: EmbeddedCalls + Send + Sync + 'static {
     /// A `CoreApi` method by name, queued before this returns: calls start in the order they
     /// were made. Dropping the future cancels the call.
     fn call(
@@ -223,13 +224,20 @@ impl CoreHandle {
     }
 
     /// A typed core call (`kchess_contracts::calls`): its method with its arguments, and its
-    /// answer read in its shape.
+    /// answer read in its shape. Queued now, as `call` is. An embedded core is handed the call
+    /// and hands back the answer in their types; only the shared core's socket carries JSON.
     pub fn request<C: CoreCall>(
         &self,
         call: C,
     ) -> impl Future<Output = Result<C::Answer, CoreError>> + Send + 'static + use<C> {
-        let answer = call.args().map(|args| self.call(C::METHOD, args));
-        async move { kchess_contracts::calls::decode::<C>(answer?.await?) }
+        let answer: BoxFuture<Result<C::Answer, CoreError>> = match &self.backend {
+            Backend::Embedded(core) => call.embedded(Arc::clone(core)),
+            Backend::Service(_) => {
+                let answer = call.args().map(|args| self.call(C::METHOD, args));
+                Box::pin(async move { kchess_contracts::calls::decode::<C>(answer?.await?) })
+            }
+        };
+        answer
     }
 
     pub fn reply(

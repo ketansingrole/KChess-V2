@@ -313,6 +313,10 @@ older one; nothing tries to make two versions work together.
   starts. `kchess-client` does not depend on the core: an embedded core is opened by
   `kchess_service::embed`, which the app's and the CLI's `core.rs` pass in, so the crates the app
   is built from do not rebuild when the core changes.
+- Only the socket carries JSON. An embedded core is handed a typed call in its types and hands
+  back its answer as it is (`CoreCall::embedded`, `Core::call_typed`): the arguments are written
+  straight into what their checks read, and the checks, assistance gates and reports are the ones
+  the dispatch by name runs (`core_api!`'s `runs`).
 - **GPUI.** `CoreBridge` (`apps/gpui/src/core.rs`) runs the handle on its runtime; views do not
   change. `answer_host` answers routed `host:request`s on the UI thread.
 - **CLI** (`apps/cli`), **and MCP (later).** Socket clients without a window: the CLI declares

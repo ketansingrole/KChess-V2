@@ -6,12 +6,14 @@
 //! analysis and game review. They share the one database (`store::Database`) and the battery
 //! reading the scheduler consults.
 
+use kchess_contracts::calls::CoreCall;
 use kchess_contracts::types::AlertOwner;
 use kchess_contracts::{CoreEvent, HostReply};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::future::Future;
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::Poll;
@@ -150,11 +152,11 @@ pub(crate) struct LocationOverride {
 }
 
 /// Runs a call of client `connection`; a panic in it is an error that names `method`.
-async fn caught_as(
+async fn caught_as<T>(
     connection: u64,
     method: &str,
-    call: impl Future<Output = Result<Value>>,
-) -> Result<Value> {
+    call: impl Future<Output = Result<T>>,
+) -> Result<T> {
     crate::tasks::caught(crate::connection::scope(connection, call))
         .await
         .unwrap_or_else(|_| Err(CoreError::new(format!("KChess could not finish {method}."))))
@@ -332,6 +334,13 @@ impl Core {
         self.call_as(APP, method, args).await
     }
 
+    /// Run a typed call (`kchess_contracts::calls`) for the app embedding this core: as `call`
+    /// runs it by name, with the same checks, gates and turn, but its arguments and its answer
+    /// handed over in their types rather than written as JSON and read back.
+    pub async fn call_typed<C: CoreCall>(&self, call: C) -> Result<C::Answer> {
+        caught_as(APP, C::METHOD, self.in_turn(Box::pin(call.run(self)))).await
+    }
+
     /// Run one method for client `connection` (`connect`): what it starts (an analysis, a watch,
     /// voice input) is its own, and its events go to it.
     ///
@@ -435,6 +444,16 @@ impl Core {
                 .map_err(|_| CoreError::new("Invalid host reply."))?;
             return self.host_reply(id, reply).map(|()| Value::Null);
         }
+        // Boxed: the method table is one large future, too big to lay out on a worker's stack.
+        self.in_turn(Box::pin(kchess_contracts::core_api::dispatch(
+            self, method, args,
+        )))
+        .await
+    }
+
+    /// Runs `call`, a method's run on this core, in its turn: once the core is open and its
+    /// profile migrated, after the calls made before it took effect.
+    async fn in_turn<T>(&self, mut call: Pin<Box<impl Future<Output = Result<T>>>>) -> Result<T> {
         // Tracked before the closed check: closing waits for every call that got this far.
         let _in_flight = self.tracker.token();
         self.refuse_closed()?;
@@ -444,8 +463,6 @@ impl Core {
         if !self.closed.load(Ordering::SeqCst) {
             self.start();
         }
-        // Boxed: the method table is one large future, too big to lay out on a worker's stack.
-        let mut call = Box::pin(kchess_contracts::core_api::dispatch(self, method, args));
         // The method takes effect up to its first wait (a write joins the store's queue, a stop
         // stops) before the next call's turn.
         let first = std::future::poll_fn(|cx| Poll::Ready(call.as_mut().poll(cx))).await;

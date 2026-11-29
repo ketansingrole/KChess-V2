@@ -424,6 +424,158 @@ fn a_lookups_player_is_checked_for_its_database() {
     assert_eq!(api.calls(), ["positionLookup"]);
 }
 
+/// What a call's run left: its answer as JSON (or its refusal), the methods that ran, the
+/// refusals reported and the profile areas reported changed.
+type Outcome = (
+    Result<Value, String>,
+    Vec<String>,
+    Vec<String>,
+    Vec<&'static [ProfileArea]>,
+);
+
+/// `call` run typed (`CoreCall::run`) and by name (`dispatch`), each on a fresh core whose
+/// assistance checks answer `blocked` in turn.
+fn typed_and_by_name<C: CoreCall + Clone>(call: C, blocked: &[Assistance]) -> [Outcome; 2]
+where
+    C::Answer: serde::Serialize,
+{
+    let outcome = |api: recorder::Api, answered: Result<Value, String>| {
+        (
+            answered,
+            api.calls(),
+            std::mem::take(&mut *api.0.refused.lock().unwrap()),
+            std::mem::take(&mut *api.0.changed.lock().unwrap()),
+        )
+    };
+    let typed = recorder::Api::default();
+    typed.0.blocked_after(blocked);
+    let answered = futures_lite_block_on(call.clone().run(&typed))
+        .map(|answer| serde_json::to_value(answer).expect("an answer as JSON"))
+        .map_err(|refused| refused.message);
+    let typed = outcome(typed, answered);
+    let by_name = recorder::Api::default();
+    by_name.0.blocked_after(blocked);
+    let args = call.args().expect("args");
+    let answered = futures_lite_block_on(dispatch(&by_name, C::METHOD, args))
+        .map_err(|refused| refused.message);
+    [typed, outcome(by_name, answered)]
+}
+
+/// A typed call runs as the same call by name: the same answer, the same refusal of its
+/// arguments (each alone, and together), the same assistance gates before and after, the same
+/// profile areas reported. The typed run writes no JSON, so a check, gate or report it skipped
+/// would show here.
+#[test]
+fn a_typed_call_runs_as_the_same_call_by_name() {
+    use kchess_contracts::check::{Fen, LibraryId, Moves, ViewPreferenceKey};
+    use kchess_contracts::types::{LookupOptions, PositionLookupKind};
+    let start = Fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1".into());
+    let review = calls::ReviewGet {
+        fen: start.clone(),
+        moves: Moves(vec!["e2e4".into()]),
+        variant: None,
+    };
+    for blocked in [
+        &[Unverified][..],
+        &[LiveGame],
+        &[Allowed, LiveGame],
+        &[Allowed, Allowed],
+    ] {
+        let [typed, by_name] = typed_and_by_name(review.clone(), blocked);
+        assert_eq!(typed, by_name, "{blocked:?}");
+    }
+    let [typed, by_name] = typed_and_by_name(
+        calls::ReviewGet {
+            fen: Fen("not a position".into()),
+            ..review
+        },
+        &[],
+    );
+    assert!(typed.0.is_err() && typed.2.len() == 1, "{typed:?}");
+    assert_eq!(typed, by_name);
+
+    // A write reports its area once it succeeded, and nothing when refused.
+    for id in ["game-1", ""] {
+        let call = calls::RemoveArchivedGame {
+            id: LibraryId(id.into()),
+        };
+        let [typed, by_name] = typed_and_by_name(call, &[]);
+        assert_eq!(typed, by_name, "{id:?}");
+    }
+    let [written, _] = typed_and_by_name(
+        calls::SetViewPreference {
+            key: ViewPreferenceKey("kchess:board".into()),
+            value: Some(json!({ "flipped": true })),
+        },
+        &[],
+    );
+    assert_eq!(written.3, [&[ProfileArea::ViewPreferences][..]]);
+    for key in ["kchess:board", "Board"] {
+        for value in [None, Some(json!([1, null, { "b": 2, "a": 1 }]))] {
+            let call = calls::SetViewPreference {
+                key: ViewPreferenceKey(key.into()),
+                value: value.clone(),
+            };
+            let [typed, by_name] = typed_and_by_name(call, &[]);
+            assert_eq!(typed, by_name, "{key} {value:?}");
+        }
+    }
+
+    // The arguments checked together: a Lichess username, or any name for a game database.
+    for (kind, player) in [
+        (PositionLookupKind::Player, "a"),
+        (PositionLookupKind::Player, "DrNykterstein"),
+        (PositionLookupKind::Database, "Magnus Carlsen"),
+    ] {
+        let call = calls::PositionLookup {
+            kind,
+            fen: start.clone(),
+            options: Some(LookupOptions {
+                player: Some(player.into()),
+                ..LookupOptions::default()
+            }),
+        };
+        for blocked in [&[][..], &[LiveGame]] {
+            let [typed, by_name] = typed_and_by_name(call.clone(), blocked);
+            assert_eq!(typed, by_name, "{kind:?} {player} {blocked:?}");
+        }
+    }
+}
+
+/// A typed call's arguments read, written straight to what the checks read, as its JSON does.
+#[test]
+fn a_typed_call_s_arguments_read_as_their_json() {
+    use kchess_contracts::check::{Bounded, ChapterPgn};
+    let study = calls::StudyCommand {
+        command: kchess_contracts::types::StudyCommand::Duplicate { id: "a".into() },
+        incremental: None,
+        based_on: Some(ChapterPgn("abc".into())),
+    };
+    let stop = calls::StopAnalysis {
+        kill: None,
+        client: Some(Bounded(7)),
+    };
+    let unset = calls::StopAnalysis {
+        kill: Some(true),
+        client: None,
+    };
+    let read = |args: Vec<Value>| core_api::as_checked(args);
+    assert_eq!(study.checked().unwrap(), read(study.args().unwrap()));
+    assert_eq!(stop.checked().unwrap(), read(stop.args().unwrap()));
+    // An optional argument left out at the end is not sent by name, and is absent either way.
+    assert_eq!(
+        unset.checked().unwrap(),
+        [
+            kchess_domain::misc::value::J::Bool(true),
+            kchess_domain::misc::value::J::Undef
+        ]
+    );
+    assert_eq!(
+        read(unset.args().unwrap()),
+        [kchess_domain::misc::value::J::Bool(true)]
+    );
+}
+
 /// A call made as a Lichess account answers its result, or that the account must connect again.
 #[test]
 fn a_reply_crosses_as_its_result_or_needs_reconnect() {
