@@ -102,7 +102,7 @@ impl RenderOnce for DownloadRow {
                             .child(self.title),
                     )
                     .when_some(self.progress, |column, share| {
-                        column.child(progress_bar(share, &palette).my(px(4.)))
+                        column.child(progress_bar("download-progress", share, &palette).my(px(4.)))
                     })
                     .child(
                         div()

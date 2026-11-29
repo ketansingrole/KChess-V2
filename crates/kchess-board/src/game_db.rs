@@ -535,10 +535,10 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
         let cancel = handle.downgrade();
         v_flex()
             .gap(px(8.))
-            .child(widgets::progress_bar(share, palette))
+            .child(widgets::progress_bar("game-db-progress", share, palette))
             .child(
                 div()
-                    .id("gamedb-progress")
+                    .id("gamedb-status")
                     .test_support()
                     .role(Role::Status)
                     .aria_label(text.clone())

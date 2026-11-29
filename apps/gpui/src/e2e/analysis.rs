@@ -1674,7 +1674,7 @@ fn the_explorers_import_progress_follows_the_core(cx: &mut gpui_kit::TestAppCont
     wait_for_progress(&mut app, "Building the opening tree · 240,000 games");
     report_import(&mut app, GameDbPhase::Cancelled, 0);
     app.wait_for("the import card gone", |window, _| {
-        window.try_find("gamedb-progress").is_none()
+        window.try_find("gamedb-status").is_none()
     });
 }
 

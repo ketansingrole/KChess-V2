@@ -168,7 +168,7 @@ pub(super) fn report_import(
 pub(super) fn wait_for_progress(app: &mut Harness, expected: &str) {
     app.wait_for(expected, |window, _| {
         window
-            .try_find("gamedb-progress")
+            .try_find("gamedb-status")
             .is_some_and(|line| line.label() == Some(expected))
     });
 }
@@ -193,7 +193,7 @@ fn an_imports_progress_follows_the_core_with_a_database_shown(cx: &mut gpui_kit:
     wait_for_progress(&mut app, "Building the opening tree · 240,000 games");
     report_import(&mut app, GameDbPhase::Cancelled, 0);
     app.wait_for("Import PGN offered again", |window, _| {
-        window.try_find("gamedb-progress").is_none() && window.try_find("gamedb-import").is_some()
+        window.try_find("gamedb-status").is_none() && window.try_find("gamedb-import").is_some()
     });
 }
 

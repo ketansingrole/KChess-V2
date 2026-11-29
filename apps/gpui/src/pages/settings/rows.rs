@@ -2,9 +2,12 @@
 //! default, the pickers laid out in a grid, and the row a search revealed, lit.
 
 use super::*;
+use gpui_kit::component::animation::cubic_bezier;
 
 /// How long a revealed row stays lit.
-pub(super) const REVEAL_LIT: std::time::Duration = std::time::Duration::from_millis(2000);
+pub(crate) const REVEAL_LIT: std::time::Duration = std::time::Duration::from_millis(2000);
+/// How long its light then takes to go, where the eye may still be on it.
+pub(crate) const REVEAL_FADE: std::time::Duration = std::time::Duration::from_millis(400);
 /// The room left above a revealed row.
 pub(super) const REVEAL_ROOM: Pixels = px(16.);
 
@@ -14,6 +17,10 @@ pub(super) struct Reveal {
     /// Where the page keeps the row while it is lit.
     pub(super) pin: std::rc::Rc<std::cell::Cell<Pin>>,
     pub(super) scroll: ScrollHandle,
+    /// Which reveal this is on the page, so a row revealed again fades from the start.
+    pub(super) serial: u64,
+    /// Whether the light fades out (motion is not reduced) rather than going at once.
+    pub(super) fade: bool,
     pub(super) _fade: Task<()>,
 }
 
@@ -23,6 +30,7 @@ impl Reveal {
             title: self.title,
             pin: self.pin.clone(),
             scroll: self.scroll.clone(),
+            fade: self.fade.then_some(self.serial),
         }
     }
 }
@@ -65,6 +73,19 @@ pub(super) struct RowMark {
     pub(super) title: &'static str,
     pin: std::rc::Rc<std::cell::Cell<Pin>>,
     scroll: ScrollHandle,
+    /// The reveal's serial when its light fades out.
+    fade: Option<u64>,
+}
+
+/// How much of a revealed row's light has gone at `t` (0 to 1) of `REVEAL_LIT` and `REVEAL_FADE`
+/// together: none while it is lit, then all of it, easing in and out.
+pub(super) fn reveal_faded(t: f32) -> f32 {
+    let lit = REVEAL_LIT.as_secs_f32() / (REVEAL_LIT + REVEAL_FADE).as_secs_f32();
+    if t <= lit {
+        0.
+    } else {
+        cubic_bezier(0.77, 0., 0.175, 1.)((t - lit) / (1. - lit))
+    }
 }
 
 impl RowMark {
@@ -96,17 +117,26 @@ impl RowMark {
         .top_0()
         .left_0()
         .size_full();
-        div()
+        let primary = palette.primary;
+        let lit = div()
             .id("revealed-row")
             .test_support()
             .relative()
             .m(px(-8.))
             .p(px(8.))
             .rounded(radii::BOX)
-            .bg(crate::theme::tint(palette.primary, 12.))
+            .bg(crate::theme::tint(primary, 12.))
             .child(row)
-            .child(probe)
-            .into_any_element()
+            .child(probe);
+        let Some(serial) = self.fade else {
+            return lit.into_any_element();
+        };
+        lit.with_animation(
+            SharedString::from(format!("revealed-row-{serial}")),
+            Animation::new(REVEAL_LIT + REVEAL_FADE).with_easing(reveal_faded),
+            move |lit, faded| lit.bg(crate::theme::tint(primary, 12. * (1. - faded))),
+        )
+        .into_any_element()
     }
 }
 

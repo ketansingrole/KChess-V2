@@ -819,6 +819,11 @@ impl OnlinePage {
             .children(banner.map(|(glyph, title, detail)| {
                 widgets::StatusBanner::new(Tone::Plain, icon(glyph), title.into())
                     .announce()
+                    // The game's end, once; a dropped connection's banner stays still.
+                    .when(
+                        online.phase != Phase::Disconnected,
+                        widgets::StatusBanner::enter,
+                    )
                     .when_some(
                         (!detail.is_empty()).then(|| detail.into()),
                         |banner, value| banner.detail(value),
