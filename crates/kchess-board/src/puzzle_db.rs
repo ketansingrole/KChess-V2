@@ -44,11 +44,16 @@ pub fn init(cx: &mut App) {
                 // said, and a read still on its way is out of date: a window that had read it
                 // busy kept showing it downloading, with a Cancel that did nothing, after the
                 // window that started it closed or it failed.
+                // An end leaves no progress, as the install's answer does: the two come on their
+                // own channels, and an end heard after the answer once left it on the card for
+                // good (Linux CI, 2026-11-26).
                 if progress.phase.is_terminal() {
                     this.status.busy = false;
                     this.reads.invalidate();
+                    this.progress = None;
+                } else {
+                    this.progress = Some(progress.clone());
                 }
-                this.progress = Some(progress.clone());
                 cx.notify();
             }
         }),
@@ -487,6 +492,56 @@ mod tests {
         app.with_window(|_, cx| db.update(cx, |db, cx| db.cancel(cx)));
         app.wait_for("the install to end", |_, cx| db.read(cx).progress.is_none());
         assert!(app.with_window(|_, cx| db.read(cx).error.is_none()));
+    }
+
+    /// The download's end and the install's answer come on their own channels, in either order:
+    /// an end heard after the answer put back the progress the answer had cleared, and the
+    /// install never ended (Linux CI, run 45784716724).
+    #[gpui_kit::test]
+    fn an_end_heard_after_the_installs_answer_leaves_it_ended(cx: &mut gpui_kit::TestAppContext) {
+        use crate::core::{AppCore, ClientEvent, CoreEvent};
+        use kchess_contracts::types::{PuzzleDbPhase, PuzzleDbProgress};
+        let asked = Arc::new(AtomicBool::new(false));
+        let server = {
+            let asked = Arc::clone(&asked);
+            kchess_testkit::Server::start(move |request, out| {
+                if !request.target.starts_with("/database/") {
+                    return kchess_testkit::respond(out, 404, "text/plain", b"");
+                }
+                asked.store(true, Ordering::SeqCst);
+                kchess_testkit::ndjson_stream(out, Vec::new(), Duration::MAX, || true, |_| None)
+            })
+            .expect("a stand-in Lichess")
+        };
+        let mut app = Started::with_lichess(cx, Some(server.base().to_string()));
+        let db = app.with_window(|_, cx| {
+            super::init(cx);
+            cx.global::<PuzzleDbHandle>().0.clone()
+        });
+        app.with_window(|_, cx| db.update(cx, |db, cx| db.install(cx)));
+        app.wait_for("the download to start", |_, _| asked.load(Ordering::SeqCst));
+        app.with_window(|_, cx| db.update(cx, |db, cx| db.cancel(cx)));
+        app.wait_for("the download to stop", |_, cx| !db.read(cx).busy());
+        app.wait_for("the install's answer", |_, cx| {
+            cx.global::<AppCore>().bridge.waiting() == 0
+        });
+        // The end again, as when it is heard after the answer.
+        app.with_window(|_, cx| {
+            let events = cx.global::<AppCore>().events.clone();
+            events.update(cx, |_, cx| {
+                cx.emit(ClientEvent::Event(CoreEvent::PuzzleDbProgress(
+                    PuzzleDbProgress {
+                        phase: PuzzleDbPhase::Cancelled,
+                        received: 0,
+                        kept: 0,
+                        total: None,
+                        message: None,
+                    },
+                )));
+            });
+        });
+        app.cx().run_until_parked();
+        assert!(app.with_window(|_, cx| db.read(cx).progress.is_none()));
     }
 
     /// An install, a delete and a failure shown each make a status read asked before them out of
