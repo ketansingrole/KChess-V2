@@ -519,7 +519,7 @@ mod tests {
         assert_eq!(to_j(&value).expect("J"), via_json(&value));
     }
 
-    #[derive(Serialize)]
+    #[derive(Serialize, Debug)]
     enum Shape {
         Unit,
         New(u8),
@@ -527,7 +527,7 @@ mod tests {
         Named { a: Option<f64>, b: Vec<bool> },
     }
 
-    #[derive(Serialize)]
+    #[derive(Serialize, Debug)]
     #[serde(rename_all = "camelCase", tag = "kind")]
     enum Tagged {
         One { some_field: u32 },
@@ -544,10 +544,10 @@ mod tests {
         rest: BTreeMap<String, serde_json::Value>,
     }
 
-    #[derive(Serialize)]
+    #[derive(Serialize, Debug)]
     struct Unit;
 
-    #[derive(Serialize)]
+    #[derive(Serialize, Debug)]
     struct Wrapped(String);
 
     /// Every shape serde writes reads as a trip through JSON reads it: numbers, floats JSON cannot
@@ -598,6 +598,126 @@ mod tests {
 
     fn serde_bytes_like() -> Vec<u8> {
         vec![0, 1, 255]
+    }
+
+    /// `value` written as JSON writes it, or refused where JSON refuses it.
+    fn alike<T: Serialize + std::fmt::Debug>(value: T) {
+        match serde_json::to_value(&value) {
+            Ok(json) => assert_eq!(to_j(&value).expect("J"), J::from(&json), "{value:?}"),
+            Err(_) => assert!(to_j(&value).is_err(), "{value:?} should be refused"),
+        }
+    }
+
+    /// A map of one entry whose key is `self.0`, for keys no `BTreeMap` can hold.
+    #[derive(Debug)]
+    struct OneKey<K>(K);
+
+    impl<K: Serialize> Serialize for OneKey<K> {
+        fn serialize<S: ser::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+            use ser::SerializeMap;
+            let mut map = s.serialize_map(Some(1))?;
+            map.serialize_entry(&self.0, &1)?;
+            map.end()
+        }
+    }
+
+    /// Bytes as serde writes them on their own (`Vec<u8>` is written as a list).
+    #[derive(Debug)]
+    struct Bytes(&'static [u8]);
+
+    impl Serialize for Bytes {
+        fn serialize<S: ser::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+            s.serialize_bytes(self.0)
+        }
+    }
+
+    #[derive(Serialize, Debug)]
+    struct Pair(u8, String);
+
+    #[derive(Serialize, Debug)]
+    enum Name {
+        Plain,
+    }
+
+    /// Every number width, bytes and a tuple struct read as their JSON does.
+    #[test]
+    fn every_width_and_tuple_reads_as_its_json() {
+        alike(-300_i16);
+        alike(-70_000_i32);
+        alike(-5_i128);
+        alike(200_u8);
+        alike(60_000_u16);
+        alike(4_000_000_000_u32);
+        alike(5_u128);
+        alike(2.25_f64);
+        alike(Bytes(&[0, 7, 255]));
+        alike(Pair(1, "p".into()));
+    }
+
+    /// A key of every kind serde writes is kept where JSON keeps it, as JSON prints it, and refused
+    /// where JSON refuses it.
+    #[test]
+    fn every_kind_of_key_is_kept_or_refused_as_json_does() {
+        alike(OneKey(-1_i8));
+        alike(OneKey(-2_i16));
+        alike(OneKey(-3_i32));
+        alike(OneKey(-4_i64));
+        alike(OneKey(-5_i128));
+        alike(OneKey(6_u8));
+        alike(OneKey(7_u16));
+        alike(OneKey(8_u32));
+        alike(OneKey(9_u64));
+        alike(OneKey(10_u128));
+        alike(OneKey(1.5_f32));
+        alike(OneKey(0.1_f64));
+        alike(OneKey(true));
+        alike(OneKey('k'));
+        alike(OneKey(Name::Plain));
+        alike(OneKey(Wrapped("w".into())));
+        // JSON refuses these keys.
+        alike(OneKey(f64::NAN));
+        alike(OneKey(f32::INFINITY));
+        alike(OneKey(Bytes(&[1])));
+        alike(OneKey(None::<u8>));
+        alike(OneKey(Some(1)));
+        alike(OneKey(()));
+        alike(OneKey(Unit));
+        alike(OneKey(Tagged::Two));
+        alike(OneKey(Shape::New(1)));
+        alike(OneKey(vec![1]));
+        alike(OneKey((1, 2)));
+        alike(OneKey(Pair(1, "p".into())));
+        alike(OneKey(Shape::Pair(1, "p".into())));
+        alike(OneKey(BTreeMap::from([(1, 2)])));
+        alike(OneKey(Shape::Named {
+            a: None,
+            b: Vec::new(),
+        }));
+    }
+
+    /// A value's own error, and a map that gives a value before its key, are refused.
+    #[test]
+    fn a_failing_value_is_refused() {
+        struct Fails;
+        impl Serialize for Fails {
+            fn serialize<S: ser::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+                Err(<S::Error as ser::Error>::custom("cannot be written"))
+            }
+        }
+        assert_eq!(
+            to_j(&Fails).expect_err("refused").to_string(),
+            "cannot be written"
+        );
+        struct ValueFirst;
+        impl Serialize for ValueFirst {
+            fn serialize<S: ser::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+                use ser::SerializeMap;
+                let mut map = s.serialize_map(None)?;
+                map.serialize_value(&1)?;
+                map.end()
+            }
+        }
+        assert!(to_j(&ValueFirst).is_err());
     }
 
     /// A key a map gives twice keeps its first place and its last value, as a JSON object does.
