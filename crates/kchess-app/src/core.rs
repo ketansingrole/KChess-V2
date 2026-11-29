@@ -195,6 +195,11 @@ pub struct Read {
     edits: u64,
 }
 
+/// The local changes made by some moment: a change whose answer carries the data too (a sync's)
+/// was sent then, and a change shown since makes that answer out of date.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Edits(u64);
+
 /// What to do with a read's answer.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Answer {
@@ -217,6 +222,17 @@ impl Reads {
     /// A local change was made (sent to the core, or shown before it is).
     pub fn edited(&mut self) {
         self.edits += 1;
+    }
+
+    /// The local changes so far, for `edited_since`. Unlike `start`, it leaves the reads in
+    /// flight current.
+    pub fn edits(&self) -> Edits {
+        Edits(self.edits)
+    }
+
+    /// Whether a local change was made since `before`.
+    pub fn edited_since(&self, before: Edits) -> bool {
+        self.edits != before.0
     }
 
     pub fn answer(&self, read: Read) -> Answer {

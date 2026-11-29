@@ -49,6 +49,7 @@ The board editor sets up well-known openings and endgames in one click, and Gues
 - Challenges and new Lichess games keep arriving when KChess has been open for many hours. A quiet connection used to stop for good after a few network drops, until you restarted KChess.
 - The analysis board no longer shifts sideways when you turn the engine off.
 - Looking up a Lichess player who doesn't exist names them, instead of saying "Lichess has no such thing."
+- A player you just followed stays on Following while your games sync, instead of leaving the list for a moment and reshuffling it.
 - Many smaller fixes.
 
 ## 2026.11.10 (2026-11-27)

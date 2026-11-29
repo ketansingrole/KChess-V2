@@ -461,8 +461,9 @@ impl Filters {
     }
 }
 
-/// Each batch's counts, by index: this thread reads the games `filters` pick out, the others
-/// replay them.
+/// Each batch's counts, by index: this thread reads the games `filters` pick out, and replays
+/// them too when they fit in one batch; otherwise up to `workers` others replay them, one started
+/// for each full batch (`readers` says why).
 fn by_index<T: Tally>(
     db: &Connection,
     filters: &Filters,
@@ -476,7 +477,7 @@ fn by_index<T: Tally>(
     std::thread::scope(|scope| {
         // Owned here, so that leaving, however it leaves, closes them and the replays end.
         let (send, answer) = (send, answer);
-        for _ in 0..workers {
+        let replayer = || {
             let (batches, answer) = (&batches, answer.clone());
             scope.spawn(move || {
                 loop {
@@ -495,8 +496,8 @@ fn by_index<T: Tally>(
                     }
                 }
             });
-        }
-        drop(answer);
+        };
+        let mut started = 0;
         let Filters {
             narrow, kept, from, ..
         } = filters;
@@ -526,17 +527,37 @@ fn by_index<T: Tally>(
                         ..Batch::default()
                     },
                 );
+                if started < workers {
+                    replayer();
+                    started += 1;
+                }
                 if send.send(full).is_err() {
                     break;
                 }
             }
         }
+        if started == 0 {
+            if batch.games.is_empty() {
+                return Ok(Vec::new());
+            }
+            return Ok(vec![(batch.index, replay::<T>(&batch, target))]);
+        }
         if !batch.games.is_empty() {
             send.send(batch).ok();
         }
         drop(send);
+        drop(answer);
         Ok(answers.iter().collect())
     })
+}
+
+/// The threads a lookup reading `games` games starts: one for each batch of them, up to `cores`.
+/// Each costs a thread and a connection of its own, so a small database is read on one: every
+/// core on every lookup cost a 300-game test 30 s of processor time in 7 s on a 10-core Mac, and
+/// 60 to 124 s on Windows CI's 4-core runners, where the tests beside it ran out of time.
+fn readers(cores: usize, games: i64) -> usize {
+    let batches = usize::try_from(games).map_or(usize::MAX, |games| games.div_ceil(BATCH));
+    cores.min(batches).max(1)
 }
 
 /// Each stretch's counts, in file order: every core reads its own stretches of the file (`path`)
@@ -558,6 +579,7 @@ fn in_file_order<T: Tally>(
     let (Some(first), Some(last)) = (first, last) else {
         return Ok(Vec::new());
     };
+    let workers = readers(workers, last - first + 1);
     let stretches = i64::try_from(workers).unwrap_or(1) * STRETCHES_PER_CORE;
     let span = (last - first) / stretches + 1;
     let next = AtomicUsize::new(0);
@@ -568,8 +590,7 @@ fn in_file_order<T: Tally>(
     let sql = format!(
         "SELECT {REPLAYED} FROM games g {from} WHERE g.id BETWEEN ?{low} AND ?{high} AND {kept}"
     );
-    let read = || -> Result<Vec<(usize, T)>> {
-        let db = schema::open_read(path)?;
+    let read = |db: &Connection| -> Result<Vec<(usize, T)>> {
         let mut select = db.prepare(&sql).sql()?;
         let mut counted = Vec::new();
         loop {
@@ -595,8 +616,13 @@ fn in_file_order<T: Tally>(
             counted.push((stretch, replay::<T>(&batch, target)));
         }
     };
+    if workers == 1 {
+        return read(db);
+    }
     std::thread::scope(|scope| {
-        let readers: Vec<_> = (0..workers).map(|_| scope.spawn(read)).collect();
+        let readers: Vec<_> = (0..workers)
+            .map(|_| scope.spawn(|| read(&schema::open_read(path)?)))
+            .collect();
         let mut counted = Vec::new();
         for reader in readers {
             let part = reader
@@ -918,6 +944,19 @@ pub fn lookup(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every lookup started a thread and a connection for each core, however few the games: a
+    /// 300-game test spent 30 of its 36 s of processor time on them, and took 60 to 124 s on
+    /// Windows CI. A thread is started for each batch of games, up to the cores.
+    #[test]
+    fn a_small_database_is_read_on_one_thread() {
+        assert_eq!(readers(10, 1), 1);
+        assert_eq!(readers(10, 300), 1);
+        assert_eq!(readers(10, BATCH as i64), 1);
+        assert_eq!(readers(10, BATCH as i64 + 1), 2);
+        assert_eq!(readers(4, 1_300_000), 4);
+        assert_eq!(readers(1, 1_300_000), 1);
+    }
 
     #[test]
     fn filters_make_a_search_and_none_leave_it_to_the_tree() {
