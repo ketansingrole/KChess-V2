@@ -536,7 +536,14 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
         v_flex()
             .gap(px(8.))
             .child(widgets::progress_bar(share, palette))
-            .child(hint(text))
+            .child(
+                div()
+                    .id("gamedb-progress")
+                    .test_support()
+                    .role(Role::Status)
+                    .aria_label(text.clone())
+                    .child(hint(text)),
+            )
             .child(
                 h_flex().child(
                     Button::new("gamedb-cancel")

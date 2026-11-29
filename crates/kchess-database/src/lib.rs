@@ -379,7 +379,10 @@ impl DatabasePage {
         subscriptions.push(Refused::watch(cx, |this| &mut this.refused, Self::load));
         let databases = cx.global::<GameDbHandle>().0.clone();
         subscriptions.push(cx.observe_in(&databases, window, |this, _, window, cx| {
-            this.sync_databases(window, cx)
+            this.sync_databases(window, cx);
+            // The page draws the databases' import progress too, and a page is a cached view:
+            // GPUI draws it again only when it is notified, whatever it read while drawing.
+            cx.notify();
         }));
         subscriptions.push(cx.subscribe_in(
             &databases,
