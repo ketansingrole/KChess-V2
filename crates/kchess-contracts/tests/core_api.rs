@@ -467,8 +467,8 @@ where
 /// would show here.
 #[test]
 fn a_typed_call_runs_as_the_same_call_by_name() {
-    use kchess_contracts::check::{Fen, LibraryId, Moves, ViewPreferenceKey};
-    use kchess_contracts::types::{LookupOptions, PositionLookupKind};
+    use kchess_contracts::check::{Fen, LibraryId, Moves};
+    use kchess_contracts::types::{LookupOptions, PositionLookupKind, ViewPreference, WindowState};
     let start = Fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1".into());
     let review = calls::ReviewGet {
         fen: start.clone(),
@@ -502,23 +502,33 @@ fn a_typed_call_runs_as_the_same_call_by_name() {
         let [typed, by_name] = typed_and_by_name(call, &[]);
         assert_eq!(typed, by_name, "{id:?}");
     }
+    let window = WindowState {
+        x: 10.0,
+        y: 20.5,
+        width: 1320.0,
+        height: 880.0,
+        maximized: true,
+        full_screen: false,
+    };
     let [written, _] = typed_and_by_name(
         calls::SetViewPreference {
-            key: ViewPreferenceKey("kchess:board".into()),
-            value: Some(json!({ "flipped": true })),
+            preference: ViewPreference::WindowState(Some(window)),
         },
         &[],
     );
     assert_eq!(written.3, [&[ProfileArea::ViewPreferences][..]]);
-    for key in ["kchess:board", "Board"] {
-        for value in [None, Some(json!([1, null, { "b": 2, "a": 1 }]))] {
-            let call = calls::SetViewPreference {
-                key: ViewPreferenceKey(key.into()),
-                value: value.clone(),
-            };
-            let [typed, by_name] = typed_and_by_name(call, &[]);
-            assert_eq!(typed, by_name, "{key} {value:?}");
-        }
+    // Set and forgotten, of a plain value and of a shape.
+    for preference in [
+        ViewPreference::WindowState(Some(window)),
+        ViewPreference::WindowState(None),
+        ViewPreference::BookSplit(Some(vec![0.25, 0.75])),
+        ViewPreference::BookSplit(None),
+    ] {
+        let call = calls::SetViewPreference {
+            preference: preference.clone(),
+        };
+        let [typed, by_name] = typed_and_by_name(call, &[]);
+        assert_eq!(typed, by_name, "{preference:?}");
     }
 
     // The arguments checked together: a Lichess username, or any name for a game database.
