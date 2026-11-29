@@ -228,7 +228,11 @@ impl PositionExplorer {
             cx.observe_in(
                 &cx.global::<GameDbHandle>().0.clone(),
                 window,
-                |this, _, window, cx| this.sync_databases(window, cx),
+                |this, _, window, cx| {
+                    this.sync_databases(window, cx);
+                    // Its import card draws the import's progress (`render_database`).
+                    cx.notify();
+                },
             ),
         ];
         // A database this layout cannot show falls back to Lichess's.

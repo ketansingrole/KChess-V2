@@ -51,6 +51,7 @@ The board editor sets up well-known openings and endgames in one click, and Gues
 - The analysis board no longer shifts sideways when you turn the engine off.
 - Looking up a Lichess player who doesn't exist names them, instead of saying "Lichess has no such thing."
 - A player you just followed stays on Following while your games sync, instead of leaving the list for a moment and reshuffling it.
+- Importing a PGN file on the Database page shows its progress at once and counts the games all the way to the end, instead of showing nothing or stopping partway.
 - Many smaller fixes.
 
 ## 2026.11.10 (2026-11-27)

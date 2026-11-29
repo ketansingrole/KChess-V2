@@ -140,6 +140,63 @@ fn a_database_is_imported_searched_opened_and_deleted(cx: &mut gpui_kit::TestApp
     assert!(listed(&mut app).is_empty());
 }
 
+/// The core's report of an import's progress, as every window receives it.
+pub(super) fn report_import(
+    app: &mut Harness,
+    phase: kchess_contracts::types::GameDbPhase,
+    games: u64,
+) {
+    use crate::core::{AppCore, ClientEvent, CoreEvent};
+    app.cx.update(|cx| {
+        let core = cx.global::<AppCore>().clone();
+        let progress = kchess_contracts::types::GameDbProgress {
+            phase,
+            database: "big".to_string(),
+            games,
+            skipped: 0,
+            bytes: games * 200,
+            total_bytes: Some(48_000_000),
+            message: None,
+        };
+        core.events.update(cx, |_, cx| {
+            cx.emit(ClientEvent::Event(CoreEvent::GameDbProgress(progress)))
+        });
+    });
+}
+
+/// The import's progress line as the page draws it.
+pub(super) fn wait_for_progress(app: &mut Harness, expected: &str) {
+    app.wait_for(expected, |window, _| {
+        window
+            .try_find("gamedb-status")
+            .is_some_and(|line| line.label() == Some(expected))
+    });
+}
+
+/// An import's progress shows on the Database page as the core reports it, with a database
+/// already shown. The page drew it again only when the list or the shown database changed, so
+/// no progress showed until the page was opened again, and then it stopped at one count while
+/// the import ran on.
+#[gpui_kit::test]
+fn an_imports_progress_follows_the_core_with_a_database_shown(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_contracts::types::GameDbPhase;
+    let mut app = Harness::start(cx);
+    import_games(&mut app);
+
+    report_import(&mut app, GameDbPhase::Reading, 0);
+    wait_for_progress(&mut app, "Importing · 0 games");
+    report_import(&mut app, GameDbPhase::Reading, 85_000);
+    wait_for_progress(&mut app, "Importing · 85,000 games");
+    report_import(&mut app, GameDbPhase::Reading, 170_000);
+    wait_for_progress(&mut app, "Importing · 170,000 games");
+    report_import(&mut app, GameDbPhase::Indexing, 240_000);
+    wait_for_progress(&mut app, "Building the opening tree · 240,000 games");
+    report_import(&mut app, GameDbPhase::Cancelled, 0);
+    app.wait_for("Import PGN offered again", |window, _| {
+        window.try_find("gamedb-status").is_none() && window.try_find("gamedb-import").is_some()
+    });
+}
+
 /// Every game database is listed to manage, with where it came from, its games and size, and
 /// their total: from the Database page and from Settings → Data, which shows the total too.
 /// Deleting one there asks first, then leaves the list and the page without it.
