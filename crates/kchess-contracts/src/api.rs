@@ -1,23 +1,66 @@
 //! What one declaration of a core method (`core_api!`, in `core_api.rs`) is made into, and the
 //! pieces the generated code shares: argument checks, the assistance gate, the method table.
 
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use kchess_domain::misc::value::J;
+use kchess_domain::misc::value::{self, J};
 
+use crate::core_api::{CoreApi, EmbeddedCalls};
 use crate::error::{CoreError, ErrorKind};
 use crate::types::{Assistance, ProfileArea};
 
+/// A future a core in this process answers with.
+pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
+
 /// One core method as a typed call.
-pub trait CoreCall {
+pub trait CoreCall: Send + Sized + 'static {
     /// The method's name, as `CoreApi` lists it.
     const METHOD: &'static str;
     /// What the method answers.
-    type Answer: DeserializeOwned;
+    type Answer: DeserializeOwned + Send + 'static;
     /// The arguments, in the method's order; an error when one cannot be written as JSON.
     fn args(self) -> Result<Vec<Value>, CoreError>;
+    /// The arguments as the checks read them, written from their types with no JSON between:
+    /// what `as_checked(self.args()?)` reads.
+    fn checked(&self) -> Result<Vec<J>, CoreError>;
+    /// Runs the call on `api` as `dispatch` runs it by name (the same checks, assistance gates
+    /// and reports), and answers in the answer's type rather than as JSON.
+    fn run<A: CoreApi>(
+        self,
+        api: &A,
+    ) -> impl Future<Output = Result<Self::Answer, CoreError>> + Send;
+    /// The call made on a core in this process, queued before this returns.
+    fn embedded<E: EmbeddedCalls + ?Sized>(
+        self,
+        core: Arc<E>,
+    ) -> BoxFuture<Result<Self::Answer, CoreError>>;
+}
+
+/// A core in this process that runs typed calls: what the embedded core implements, which makes
+/// it `EmbeddedCalls`.
+pub trait TypedCore: Send + Sync + 'static {
+    /// Runs `call`, queued before this returns: calls start in the order they were made.
+    fn run<C: CoreCall>(self: Arc<Self>, call: C) -> BoxFuture<Result<C::Answer, CoreError>>
+    where
+        Self: Sized;
+}
+
+/// The typed call `C` on a core in this process, callable on a `dyn` core: `EmbeddedCalls` is
+/// one of these for every call.
+pub trait RunsCall<C: CoreCall>: Send + Sync {
+    fn run_call(self: Arc<Self>, call: C) -> BoxFuture<Result<C::Answer, CoreError>>;
+}
+
+impl<C: CoreCall, T: TypedCore> RunsCall<C> for T {
+    fn run_call(self: Arc<Self>, call: C) -> BoxFuture<Result<C::Answer, CoreError>> {
+        TypedCore::run(self, call)
+    }
 }
 
 /// The core's answer to `C` in its shape, or an error that names the method.
@@ -40,11 +83,24 @@ pub fn without_trailing_nulls(mut args: Vec<Value>) -> Vec<Value> {
 }
 
 pub fn arg(method: &str, value: impl Serialize) -> Result<Value, CoreError> {
-    serde_json::to_value(value).map_err(|cause| {
-        CoreError::new(format!(
-            "An argument of {method} could not be written: {cause}"
-        ))
-    })
+    serde_json::to_value(value).map_err(|cause| unwritten(method, cause))
+}
+
+fn unwritten(method: &str, cause: impl std::fmt::Display) -> CoreError {
+    CoreError::new(format!(
+        "An argument of {method} could not be written: {cause}"
+    ))
+}
+
+/// A typed call's argument as the checks read it: what `as_checked` makes of `arg`'s JSON,
+/// written without it.
+#[doc(hidden)]
+pub fn checked_arg(method: &str, value: &impl Serialize) -> Result<J, CoreError> {
+    match value::to_j(value) {
+        Ok(J::Null) => Ok(J::Undef),
+        Ok(value) => Ok(value),
+        Err(cause) => Err(unwritten(method, cause)),
+    }
 }
 
 pub struct Param {
@@ -207,6 +263,30 @@ macro_rules! core_api {
                             $($(crate::api::arg($method, self.$opt)?,)+)?
                         ]))
                     }
+                    fn checked(
+                        &self,
+                    ) -> Result<Vec<kchess_domain::misc::value::J>, crate::error::CoreError> {
+                        Ok(vec![
+                            $(crate::api::checked_arg($method, &self.$arg)?,)*
+                            $($(crate::api::checked_arg($method, &self.$opt)?,)+)?
+                        ])
+                    }
+                    fn run<A: super::CoreApi>(
+                        self,
+                        api: &A,
+                    ) -> impl ::std::future::Future<
+                        Output = Result<$answer, crate::error::CoreError>,
+                    > + Send {
+                        // Written before it runs: the call itself is not kept while it runs.
+                        let args = self.checked();
+                        async move { super::runs::$fn(api, args?).await }
+                    }
+                    fn embedded<E: super::EmbeddedCalls + ?Sized>(
+                        self,
+                        core: ::std::sync::Arc<E>,
+                    ) -> crate::api::BoxFuture<Result<$answer, crate::error::CoreError>> {
+                        crate::api::RunsCall::<$call>::run_call(core, self)
+                    }
                 }
             )*)*
         }
@@ -257,6 +337,54 @@ macro_rules! core_api {
                 )*
             }
         )*
+
+        /// Each method run on its checked arguments, as both the dispatch by name and a typed
+        /// call (`CoreCall::run`) run it: its arguments checked (a refusal reported), the
+        /// assistance gate before and after, and the profile areas it changed reported.
+        #[doc(hidden)]
+        pub mod runs {
+            #[allow(unused_imports)]
+            use super::*;
+
+            $($(
+                pub async fn $fn<A: CoreApi>(api: &A, args: Vec<J>) -> Result<$answer, CoreError> {
+                    let checked = arguments::$fn($method, &args);
+                    drop(args);
+                    let ($($arg,)* $($($opt,)+)?) = match checked {
+                        Ok(checked) => checked,
+                        Err(cause) => {
+                            api.refused_arguments($method, &cause);
+                            return Err(CoreError::new(cause));
+                        }
+                    };
+                    $(
+                        let why = api.assistance();
+                        if why != Assistance::Allowed {
+                            return Err(Assist::$gate.refused(why));
+                        }
+                    )?
+                    // Boxed: the futures of all the methods would make the dispatch too large
+                    // for a worker's stack.
+                    let answered = Box::pin(api.$fn($($arg,)* $($($opt,)+)?)).await?;
+                    $(
+                        let why = api.assistance();
+                        if why != Assistance::Allowed {
+                            return Err(Assist::$gate.refused(why));
+                        }
+                    )?
+                    $(api.changed(&[$(ProfileArea::$written),*]);)?
+                    Ok(answered)
+                }
+            )*)*
+        }
+
+        /// A core in this process, as a frontend's handle calls it without knowing its type:
+        /// every typed call (`TypedCore` makes a core one).
+        pub trait EmbeddedCalls: $(
+            $(crate::api::RunsCall<calls::$call> +)*
+        )* Send + Sync {}
+
+        impl<T: crate::api::TypedCore> EmbeddedCalls for T {}
 
         /// The core's API: every area's methods, and what the generated dispatch asks of it.
         pub trait CoreApi: $($area +)* Sync {
@@ -327,8 +455,8 @@ macro_rules! core_api {
             })
         }
 
-        /// Runs `method` on `api`: its arguments checked, the assistance gate before and after,
-        /// the profile areas it changed reported, and its answer as JSON.
+        /// Runs `method` on `api` (`runs`): its arguments checked, the assistance gate before and
+        /// after, the profile areas it changed reported, and its answer as JSON.
         pub async fn dispatch<A: CoreApi>(
             api: &A,
             method: &str,
@@ -336,33 +464,7 @@ macro_rules! core_api {
         ) -> Result<Value, CoreError> {
             match method {
                 $($(
-                    $method => {
-                        let ($($arg,)* $($($opt,)+)?) =
-                            match arguments::$fn(method, &as_checked(args)) {
-                                Ok(checked) => checked,
-                                Err(cause) => {
-                                    api.refused_arguments(method, &cause);
-                                    return Err(CoreError::new(cause));
-                                }
-                            };
-                        $(
-                            let why = api.assistance();
-                            if why != Assistance::Allowed {
-                                return Err(Assist::$gate.refused(why));
-                            }
-                        )?
-                        // Boxed: the futures of all the methods would make this one too large
-                        // for a worker's stack.
-                        let answered = Box::pin(api.$fn($($arg,)* $($($opt,)+)?)).await?;
-                        $(
-                            let why = api.assistance();
-                            if why != Assistance::Allowed {
-                                return Err(Assist::$gate.refused(why));
-                            }
-                        )?
-                        $(api.changed(&[$(ProfileArea::$written),*]);)?
-                        answer(answered)
-                    }
+                    $method => answer(runs::$fn(api, as_checked(args)).await?),
                 )*)*
                 _ => Err(CoreError::new(format!("Unknown core method {method}."))),
             }
