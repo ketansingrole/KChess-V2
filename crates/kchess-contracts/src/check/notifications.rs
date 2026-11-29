@@ -2,10 +2,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use kchess_domain::misc::value::J;
-
-#[allow(unused_imports)]
-use super::legacy::{Validate, check, decode, picked};
 use super::*;
 use crate::types::{NotificationInput, NotificationLink};
 
@@ -17,7 +13,7 @@ const NOTIFICATION: &str = "Invalid notification.";
 pub struct NotificationId(pub String);
 
 impl Validate for NotificationId {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let id: String = decode(value, |_| Some(NOTIFICATION))?;
         ensure(identifier(&id), Some(NOTIFICATION), "", String::new)?;
         Ok(NotificationId(id))
@@ -43,7 +39,7 @@ fn link_id(text: &str, empty: bool) -> Result<(), Refusal> {
 }
 
 impl Validate for NotificationInput {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let input: NotificationInput = decode(value, |_| Some(NOTIFICATION))?;
         min_chars(input.title.trim(), 1, Some(NOTIFICATION), "title")?;
         max_chars(&input.title, 200, None, "title")?;
@@ -76,7 +72,7 @@ mod tests {
     use serde_json::json;
 
     fn check(value: serde_json::Value) -> Result<NotificationInput, Refusal> {
-        NotificationInput::validate(J::from(&value))
+        NotificationInput::validate(value)
     }
 
     #[test]
@@ -110,7 +106,12 @@ mod tests {
                 game: String::new()
             }
         );
-        assert!(NotificationId::validate(J::from(&json!("a-1"))).is_ok());
-        assert!(NotificationId::validate(J::from(&json!(""))).is_err());
+        // A key given as `null` is refused, where one left out is none.
+        assert!(check(json!({ "title": "Hi", "key": null })).is_err());
+        // The title's limit counts UTF-16 units: 100 two-unit characters fit, 101 do not.
+        assert!(check(json!({ "title": "😀".repeat(100) })).is_ok());
+        assert!(check(json!({ "title": "😀".repeat(101) })).is_err());
+        assert!(NotificationId::validate(json!("a-1")).is_ok());
+        assert!(NotificationId::validate(json!("")).is_err());
     }
 }
