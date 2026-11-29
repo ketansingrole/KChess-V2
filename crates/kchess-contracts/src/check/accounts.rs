@@ -4,11 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use kchess_domain::js;
 use kchess_domain::misc::patterns;
-use kchess_domain::misc::value::J;
 use kchess_domain::variant::VARIANTS;
 
-#[allow(unused_imports)]
-use super::legacy::{Validate, check, decode, picked};
 use super::*;
 use crate::types::{
     APPEARANCES, CLOSE_ACTIONS, COORDINATE_MODES, CoreSettings, ENGINE_LEVELS, FrontendPreferences,
@@ -25,7 +22,7 @@ use crate::types::{
 pub struct GameAccount(pub String);
 
 impl Validate for GameAccount {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some(USERNAME))?;
         game_account(&text, "").map(GameAccount)
     }
@@ -45,7 +42,7 @@ const CHESSCOM_USERNAME: &str = "Enter a valid Chess.com username.";
 pub struct ChesscomUsername(pub String);
 
 impl Validate for ChesscomUsername {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some(CHESSCOM_USERNAME))?;
         let trimmed = js::trim(&text);
         matches(
@@ -65,14 +62,14 @@ impl Validate for ChesscomUsername {
 pub struct FriendList(pub Vec<String>);
 
 impl Validate for FriendList {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let names: Vec<String> = decode(value, |keys| match keys {
             [] => Some("Invalid users."),
             _ => Some(USERNAME),
         })?;
         let names = names
             .into_iter()
-            .map(|name| check::<Username>(J::Str(name)).map(|Username(name)| name))
+            .map(|name| check::<Username>(Value::String(name)).map(|Username(name)| name))
             .collect::<Result<Vec<_>, _>>()?;
         ensure(
             !names.is_empty(),
@@ -91,7 +88,7 @@ impl Validate for FriendList {
 pub struct MessageText(pub String);
 
 impl Validate for MessageText {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let text: String = decode(value, |_| Some("Invalid message."))?;
         let text = js::trim(&text);
         min_chars(text, 1, Some("Type a message first."), "")?;
@@ -106,13 +103,13 @@ impl Validate for MessageText {
 }
 
 impl Validate for PerfType {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         picked(value, PERF_TYPES, Some("Invalid rating category."))
     }
 }
 
 impl Validate for RelationAction {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         picked(value, RELATION_ACTIONS, Some("Invalid action."))
     }
 }
@@ -222,7 +219,7 @@ fn core_settings(sent: SentCoreSettings) -> Result<CoreSettings, Refusal> {
 }
 
 impl Validate for CoreSettings {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         core_settings(decode(value, settings_messages)?)
     }
 }
@@ -306,7 +303,7 @@ fn theme_setting(id: &str, msg: &'static str) -> Result<(), Refusal> {
 }
 
 impl Validate for Settings {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let s: SentSettings = decode(value, settings_messages)?;
         one_of(&s.appearance, APPEARANCES, Some("Invalid appearance."), "")?;
         theme_setting(&s.board_theme, "Invalid board theme.")?;
@@ -393,7 +390,7 @@ const GAME_SEARCH: &str = "Invalid game search.";
 const MAX_SAFE: u64 = 9_007_199_254_740_991;
 
 impl Validate for GamePageQuery {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let mut query: GamePageQuery = decode(value, |keys| match keys {
             ["account"] => Some(USERNAME),
             ["offset"] => Some("Invalid game offset."),
@@ -429,7 +426,7 @@ struct SentInsightsQuery {
 }
 
 impl Validate for InsightsQuery {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let sent: SentInsightsQuery = decode(value, |keys| match keys {
             [] => Some("Invalid insights filter."),
             ["account"] => Some(USERNAME),
@@ -452,7 +449,7 @@ struct SentInsightsFilters {
 }
 
 impl Validate for InsightsFilters {
-    fn validate(value: J) -> Result<Self, Refusal> {
+    fn validate(value: Value) -> Result<Self, Refusal> {
         let sent: SentInsightsFilters = decode(value, |keys| match keys {
             [] => Some("Invalid insights filter."),
             ["days"] => Some("Invalid period."),
@@ -533,11 +530,7 @@ mod tests {
 
     #[test]
     fn a_game_result_filter_is_one_of_three() {
-        let query = J::Obj(vec![
-            ("result".into(), J::Str("won".into())),
-            ("offset".into(), J::Num(0.0)),
-            ("limit".into(), J::Num(10.0)),
-        ]);
+        let query = json!({ "result": "won", "offset": 0.0, "limit": 10.0 });
         assert_eq!(
             check::<GamePageQuery>(query),
             Err("result: unknown variant `won`, expected one of `win`, `loss`, `draw`".into())
@@ -569,38 +562,42 @@ mod tests {
     #[test]
     fn a_relation_is_one_of_four_actions() {
         assert_eq!(
-            check::<RelationAction>(J::Str("block".into())),
+            check::<RelationAction>(Value::String("block".into())),
             Ok(RelationAction::Block)
         );
         assert_eq!(
-            check::<RelationAction>(J::Str("mute".into())),
+            check::<RelationAction>(Value::String("mute".into())),
             Err("Invalid action.".into())
         );
     }
 
-    fn obj(fields: Vec<(&str, J)>) -> J {
-        J::Obj(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
+    fn obj(fields: Vec<(&str, Value)>) -> Value {
+        Value::Object(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
     }
 
-    fn settings() -> Vec<(&'static str, J)> {
+    fn settings() -> Vec<(&'static str, Value)> {
         let mut fields = vec![
-            ("appearance", J::Str("system".into())),
-            ("boardTheme", J::Str("classic".into())),
-            ("lightTheme", J::Str("light".into())),
-            ("darkTheme", J::Str("dark".into())),
-            ("pieceSet", J::Str("cburnett".into())),
-            ("pieceAnimation", J::Str("normal".into())),
-            ("coordinates", J::Str("inside".into())),
-            ("soundVolume", J::Num(7.0)),
-            ("enginePath", J::Str(String::new())),
-            ("promotion", J::Str("ask".into())),
+            ("appearance", Value::String("system".into())),
+            ("boardTheme", Value::String("classic".into())),
+            ("lightTheme", Value::String("light".into())),
+            ("darkTheme", Value::String("dark".into())),
+            ("pieceSet", Value::String("cburnett".into())),
+            ("pieceAnimation", Value::String("normal".into())),
+            ("coordinates", Value::String("inside".into())),
+            ("soundVolume", json!(7.0)),
+            ("enginePath", Value::String(String::new())),
+            ("promotion", Value::String("ask".into())),
             (
                 "engineLevels",
-                J::Arr(vec![J::Str("gm".into()), J::Str("club".into())]),
+                Value::Array(vec![
+                    Value::String("gm".into()),
+                    Value::String("club".into()),
+                ]),
             ),
-            ("reviewAuto", J::Str("off".into())),
-            ("correspondencePoll", J::Num(30.0)),
-            ("closeAction", J::Str("quit".into())),
+            ("reviewAuto", Value::String("off".into())),
+            // A whole number written as a float is the integer (`correspondencePoll` is one).
+            ("correspondencePoll", json!(30.0)),
+            ("closeAction", Value::String("quit".into())),
         ];
         for flag in [
             "soundEnabled",
@@ -639,7 +636,7 @@ mod tests {
             "highlightMoves",
             "premoveQueue",
         ] {
-            fields.push((flag, J::Bool(true)));
+            fields.push((flag, Value::Bool(true)));
         }
         fields
     }
@@ -669,12 +666,12 @@ mod tests {
         assert!(normalized.frontend.confirm_correspondence);
         let mut off = settings();
         off.retain(|(key, _)| *key != "confirmCorrespondence");
-        off.push(("confirmCorrespondence", J::Bool(false)));
+        off.push(("confirmCorrespondence", Value::Bool(false)));
         let normalized = check::<Settings>(obj(off)).unwrap();
         assert!(!normalized.frontend.confirm_correspondence);
         let mut wrong = settings();
         wrong.retain(|(key, _)| *key != "confirmCorrespondence");
-        wrong.push(("confirmCorrespondence", J::Num(1.0)));
+        wrong.push(("confirmCorrespondence", json!(1.0)));
         assert_eq!(
             check::<Settings>(obj(wrong)).unwrap_err(),
             "Invalid move confirmation setting."
@@ -713,7 +710,7 @@ mod tests {
         assert!(sent.frontend.open_at_login);
         let mut wrong = settings();
         wrong.retain(|(key, _)| *key != "closeAction");
-        wrong.push(("closeAction", J::Str("minimize".into())));
+        wrong.push(("closeAction", Value::String("minimize".into())));
         assert_eq!(
             check::<Settings>(obj(wrong)).unwrap_err(),
             "Invalid background setting."
@@ -723,30 +720,30 @@ mod tests {
     #[test]
     fn each_setting_keeps_its_message() {
         for (key, value, message) in [
-            ("notificationsEnabled", J::Num(1.0), NOTIFY),
-            ("notifyLowTime", J::Null, NOTIFY),
+            ("notificationsEnabled", json!(1.0), NOTIFY),
+            ("notifyLowTime", Value::Null, NOTIFY),
             (
                 "engineLevels",
-                J::Arr(vec![J::Num(1.0)]),
+                Value::Array(vec![json!(1.0)]),
                 "Invalid engine level.",
             ),
             (
                 "engineLevels",
-                J::Arr(vec![]),
+                Value::Array(vec![]),
                 "Keep at least one computer level.",
             ),
-            ("soundVolume", J::Num(f64::NAN), "Invalid sound volume."),
-            (
-                "soundVolume",
-                J::Num(f64::INFINITY),
-                "Invalid sound volume.",
-            ),
+            // A number written as text is not one.
+            ("soundVolume", json!("7"), "Invalid sound volume."),
             (
                 "correspondencePoll",
-                J::Num(1.5),
+                json!(1.5),
                 "Invalid correspondence check interval.",
             ),
-            ("lightTheme", J::Str("Bad".into()), "Invalid color theme."),
+            (
+                "lightTheme",
+                Value::String("Bad".into()),
+                "Invalid color theme.",
+            ),
         ] {
             let mut fields = settings();
             fields.iter_mut().find(|(k, _)| *k == key).unwrap().1 = value;
@@ -767,15 +764,15 @@ mod tests {
     #[test]
     fn an_optional_account_is_empty_or_a_name() {
         assert_eq!(
-            check::<OptionalAccount>(J::Str(String::new())),
+            check::<OptionalAccount>(Value::String(String::new())),
             Ok(OptionalAccount(String::new()))
         );
         assert_eq!(
-            check::<OptionalAccount>(J::Str(" Alice ".into())),
+            check::<OptionalAccount>(Value::String(" Alice ".into())),
             Ok(OptionalAccount("Alice".into()))
         );
         assert_eq!(
-            check::<OptionalAccount>(J::Null),
+            check::<OptionalAccount>(Value::Null),
             Err("Invalid account.".into())
         );
     }
