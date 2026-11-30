@@ -1074,3 +1074,32 @@ fn macos_release_builds_link_with_thin_lto() {
         "${{ inputs.fast && 'off' || 'fat' }}"
     );
 }
+
+/// The workflows that run asc install the release `install-asc` pins: on 2026-11-30 the
+/// runner's Homebrew installed asc 7.2.0, which lacks `asc review details set`, and the App
+/// Store submission stopped there.
+#[test]
+fn asc_is_installed_at_its_pinned_release() {
+    let workflows = crate::util::root().join(".github/workflows");
+    let mut unpinned = Vec::new();
+    for entry in std::fs::read_dir(&workflows).unwrap() {
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        let runs_asc = bash_steps(&text).iter().any(|(_, script)| {
+            script
+                .lines()
+                .any(|line| line.trim_start().starts_with("asc "))
+        });
+        if text.contains("brew install asc")
+            || (runs_asc && !text.contains("uses: ./.github/actions/install-asc"))
+        {
+            unpinned.push(name);
+        }
+    }
+    unpinned.sort();
+    assert!(
+        unpinned.is_empty(),
+        "asc not from install-asc in {unpinned:?}"
+    );
+}

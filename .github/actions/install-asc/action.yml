@@ -1,0 +1,25 @@
+name: Install asc
+description: >-
+  Install the pinned App Store Connect CLI (asc) from its GitHub release. Homebrew on the runner
+  installs whatever its image last fetched: on 2026-11-30 that was 7.2.0, which lacks
+  `asc review details set`, and the App Store submission stopped there.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        version='7.9.0'
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          macOS-ARM64) asset=macOS_arm64 sha256='d7bd97ba03667244e13f282a54a8330884032d58e450b5b3d93f400bd373e74c' ;;
+          macOS-X64) asset=macOS_amd64 sha256='bb3a6079b3b4e7986c0560d0971e1d56059874f98fd604dbcaaf2fba55bb562b' ;;
+          *) echo "::error::No pinned asc for $RUNNER_OS $RUNNER_ARCH"; exit 1 ;;
+        esac
+        bin="$RUNNER_TEMP/asc-bin"
+        mkdir -p "$bin"
+        url="https://github.com/rudrankriyam/App-Store-Connect-CLI/releases/download/$version/asc_${version}_$asset"
+        curl --fail --silent --show-error --location --max-time 120 --output "$bin/asc" "$url"
+        echo "$sha256  $bin/asc" | shasum -a 256 -c - >/dev/null || { echo "::error::asc $version checksum mismatch"; exit 1; }
+        chmod +x "$bin/asc"
+        echo "$bin" >> "$GITHUB_PATH"
+        "$bin/asc" --version

@@ -104,7 +104,7 @@ jobs:
       # Only a release tag's build reaches App Store Connect; its version is the build number too.
       - name: Install asc
         if: env.KCHESS_MAS_SIGNING == 'true' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-        run: brew install asc
+        uses: ./.github/actions/install-asc
       - name: Upload to App Store Connect
         if: env.KCHESS_MAS_SIGNING == 'true' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         shell: bash
