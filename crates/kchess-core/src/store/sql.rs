@@ -204,12 +204,19 @@ impl Lane {
             let work = prepare()?;
             let started = Instant::now();
             let worker = Arc::clone(&lane);
-            let result = tokio::task::spawn_blocking(move || {
+            // A boxed job, its answer sent back, so tokio's blocking task is compiled once rather
+            // than once per kind of work (133 copies in the service's build). The job has ended,
+            // its permit released, before its answer is read; one that panicked sends none.
+            let (answer, answered) = tokio::sync::oneshot::channel();
+            let job: Box<dyn FnOnce() + Send> = Box::new(move || {
                 let (_permit, _tracked) = (permit, tracked);
-                worker.run_here(work)
-            })
-            .await
-            .map_err(|_| CoreError::new(lane.messages.stopped))?;
+                let _ = answer.send(worker.run_here(work));
+            });
+            let stopped = || CoreError::new(lane.messages.stopped);
+            tokio::task::spawn_blocking(job)
+                .await
+                .map_err(|_| stopped())?;
+            let result = answered.await.map_err(|_| stopped())?;
             let elapsed = started.elapsed();
             if elapsed > lane.slow_call {
                 lane.host.log(
