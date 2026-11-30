@@ -116,10 +116,14 @@ fn picture_redrawn(
     image
 }
 
+/// Through the PNG encoder itself: `write_to` would compile every encoder the workspace's `image`
+/// has into the tests, AVIF's rav1e among them.
 fn png(image: &image::RgbaImage) -> Vec<u8> {
-    let mut bytes = std::io::Cursor::new(Vec::new());
-    image.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
-    bytes.into_inner()
+    let mut bytes = Vec::new();
+    image
+        .write_with_encoder(image::codecs::png::PngEncoder::new(&mut bytes))
+        .unwrap();
+    bytes
 }
 
 /// A position drawn with a bundled set is read square for square, from either side, with
@@ -999,7 +1003,7 @@ fn every_board_on_a_page_is_found() {
 fn read_pages() {
     let files = kchess_host::env::var("KCHESS_RECOGNISE_PAGES").unwrap_or_default();
     for path in files.split(':').filter(|path| !path.is_empty()) {
-        let page = image::open(path).unwrap();
+        let page = picture::decode(&std::fs::read(path).unwrap()).unwrap();
         let started = std::time::Instant::now();
         let found = find_boards(&page);
         println!("{path}: {} boards in {:?}", found.len(), started.elapsed());

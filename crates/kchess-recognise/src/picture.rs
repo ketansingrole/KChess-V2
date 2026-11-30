@@ -11,6 +11,38 @@ const MAX_DIMENSION: u32 = 16_384;
 /// The most memory decoding one picture may take.
 const MAX_DECODE_BYTES: u64 = 512 * 1024 * 1024;
 
+/// The image in `bytes` (PNG, JPEG, GIF, WebP, BMP or TIFF), or `None` when it is none of them or
+/// too large to decode.
+///
+/// Each format's own decoder, not `image::ImageReader` (or `image::open`), which reads every format
+/// the build's `image` has: the workspace unifies GPUI's (AVIF, OpenEXR, HDR and more, with
+/// rayon), and this crate, optimized in debug builds, compiled all of their decoders into its
+/// library and again into its tests, on Windows CI the costliest unit of the headless job's build.
+pub(crate) fn decode(bytes: &[u8]) -> Option<DynamicImage> {
+    use image::codecs::{bmp, gif, jpeg, png, tiff, webp};
+    use image::{ImageDecoder, ImageFormat};
+
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_DIMENSION);
+    limits.max_image_height = Some(MAX_DIMENSION);
+    limits.max_alloc = Some(MAX_DECODE_BYTES);
+    let reader = std::io::Cursor::new(bytes);
+    let mut decoder: Box<dyn ImageDecoder + '_> = match image::guess_format(bytes).ok()? {
+        ImageFormat::Png => Box::new(png::PngDecoder::with_limits(reader, limits.clone()).ok()?),
+        ImageFormat::Jpeg => Box::new(jpeg::JpegDecoder::new(reader).ok()?),
+        ImageFormat::Gif => Box::new(gif::GifDecoder::new(reader).ok()?),
+        ImageFormat::WebP => Box::new(webp::WebPDecoder::new(reader).ok()?),
+        ImageFormat::Bmp => Box::new(bmp::BmpDecoder::new(reader).ok()?),
+        ImageFormat::Tiff => Box::new(tiff::TiffDecoder::new(reader).ok()?),
+        _ => return None,
+    };
+    // As `ImageReader::decode` checks them: the pixels' size against the memory allowed, and the
+    // picture's dimensions.
+    limits.reserve(decoder.total_bytes()).ok()?;
+    decoder.set_limits(limits).ok()?;
+    DynamicImage::from_decoder(decoder).ok()
+}
+
 /// A picture as colours, row by row from the top left, each channel 0 to 255.
 pub(crate) struct Picture {
     pub width: usize,
@@ -22,15 +54,7 @@ impl Picture {
     /// The picture in `bytes` (PNG, JPEG, GIF, WebP, BMP or TIFF), or `None` when it is none of
     /// them or too large to decode.
     pub fn decode(bytes: &[u8]) -> Option<Picture> {
-        let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
-            .with_guessed_format()
-            .ok()?;
-        let mut limits = image::Limits::default();
-        limits.max_image_width = Some(MAX_DIMENSION);
-        limits.max_image_height = Some(MAX_DIMENSION);
-        limits.max_alloc = Some(MAX_DECODE_BYTES);
-        reader.limits(limits);
-        reader.decode().ok().map(|image| Picture::of(&image))
+        decode(bytes).map(|image| Picture::of(&image))
     }
 
     /// `image`'s pixels, over white where it is transparent, scaled down to `MAX_SIDE`.
@@ -110,6 +134,29 @@ mod tests {
         assert_eq!((picture.width, picture.height), (1600, 50));
         assert_eq!(picture.rgb[picture.width * 10 + 800], [255.; 3]);
         assert!(Picture::decode(b"not a picture").is_none());
+    }
+
+    /// Only the formats `decode` names are read, whatever formats the build's `image` has: a
+    /// one-pixel QOI picture, which the workspace's `image` reads, is refused. Through
+    /// `image::ImageReader` it was read, and every format's decoder compiled into this crate.
+    #[test]
+    fn a_picture_in_another_format_is_refused() {
+        let mut png = Vec::new();
+        image::RgbImage::from_pixel(1, 1, image::Rgb([255, 0, 0]))
+            .write_with_encoder(image::codecs::png::PngEncoder::new(&mut png))
+            .unwrap();
+        assert!(Picture::decode(&png).is_some());
+        let mut qoi = b"qoif".to_vec();
+        qoi.extend(1u32.to_be_bytes()); // width
+        qoi.extend(1u32.to_be_bytes()); // height
+        qoi.extend([3, 0]); // RGB, sRGB
+        qoi.extend([0xfe, 255, 0, 0]); // one red pixel
+        qoi.extend([0, 0, 0, 0, 0, 0, 0, 1]); // the end
+        assert_eq!(
+            image::guess_format(&qoi).ok(),
+            Some(image::ImageFormat::Qoi)
+        );
+        assert!(Picture::decode(&qoi).is_none());
     }
 
     #[test]
