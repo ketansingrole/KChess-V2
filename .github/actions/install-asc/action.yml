@@ -20,10 +20,11 @@ runs:
             sha256='bb3a6079b3b4e7986c0560d0971e1d56059874f98fd604dbcaaf2fba55bb562b' ;;
           *) echo "::error::No pinned asc for $RUNNER_OS $RUNNER_ARCH"; exit 1 ;;
         esac
-        bin="$RUNNER_TEMP/asc-bin"
-        mkdir -p "$bin"
-        curl --fail --silent --show-error --location --retry 3 --max-time 120 --output "$bin/asc" "$url"
-        echo "$sha256  $bin/asc" | shasum -a 256 -c - >/dev/null || { echo "::error::$url does not match its pinned SHA-256"; exit 1; }
-        chmod +x "$bin/asc"
-        echo "$bin" >> "$GITHUB_PATH"
-        "$bin/asc" --version
+        download="$RUNNER_TEMP/asc"
+        curl --fail --silent --show-error --location --retry 3 --max-time 120 --output "$download" "$url"
+        echo "$sha256  $download" | shasum -a 256 -c - >/dev/null || { echo "::error::$url does not match its pinned SHA-256"; exit 1; }
+        # Homebrew's bin is on the runner's PATH and is where `brew install asc` put it; adding
+        # a folder to GITHUB_PATH instead is what zizmor refuses in an action.
+        install -m 755 "$download" "$(brew --prefix)/bin/asc"
+        test "$(command -v asc)" = "$(brew --prefix)/bin/asc" || { echo "::error::asc on PATH is $(command -v asc)"; exit 1; }
+        asc --version
