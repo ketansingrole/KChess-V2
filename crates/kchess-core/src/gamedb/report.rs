@@ -169,13 +169,7 @@ pub fn player(db: &Connection, name: &str) -> Result<GameDbPlayerReport> {
     }
     report.ratings = ratings;
     wins.sort_by(|a, b| b.cmp(a));
-    let mut best = db
-        .prepare_cached(&format!(
-            "SELECT {} FROM games g {} WHERE g.id = ?1",
-            search::COLUMNS,
-            search::JOINS
-        ))
-        .sql()?;
+    let mut best = db.prepare_cached(&search::one_game()).sql()?;
     for (_, _, game) in wins.into_iter().take(BEST) {
         report.best.push(best.query_row([game], search::row).sql()?);
     }

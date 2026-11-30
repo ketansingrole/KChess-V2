@@ -443,13 +443,18 @@ fn rotated_text(
     )
 }
 
-/// A PNG of the position after `ply` moves.
-pub fn position_png(options: &ImageOptions, ply: usize) -> Result<Vec<u8>, String> {
+/// The picture of the position after `ply` moves, as `position_png` encodes it.
+pub fn position_image(options: &ImageOptions, ply: usize) -> Result<RgbaImage, String> {
     let paint = painter(options)?;
     let shown = positions(options, ply)?
         .pop()
         .ok_or("That game cannot be replayed")?;
-    let frame = rgba(paint.draw(&shown))?;
+    rgba(paint.draw(&shown))
+}
+
+/// A PNG of the position after `ply` moves.
+pub fn position_png(options: &ImageOptions, ply: usize) -> Result<Vec<u8>, String> {
+    let frame = position_image(options, ply)?;
     let mut out = Vec::new();
     image::codecs::png::PngEncoder::new(&mut out)
         .write_image(

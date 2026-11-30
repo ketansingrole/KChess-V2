@@ -66,15 +66,18 @@ pub(crate) fn edges(luma: &[f32], width: usize, rows: Range<usize>, skip: usize)
             });
         (high - low <= FLAT).then(|| stretch.iter().sum::<f32>() / stretch.len() as f32)
     };
+    // Each stretch of a row, by where it starts, read once: it is one boundary's left and
+    // another's right.
+    let mut flats = Vec::with_capacity(width);
     for y in rows {
         let Some(row) = luma.get(y * width..(y + 1) * width) else {
             break;
         };
+        flats.clear();
+        flats.extend(row.windows(SPAN).map(flat));
         for boundary in SPAN + skip..=width - SPAN - skip {
-            let (Some(left), Some(right)) = (
-                flat(&row[boundary - skip - SPAN..boundary - skip]),
-                flat(&row[boundary + skip..boundary + skip + SPAN]),
-            ) else {
+            let (Some(left), Some(right)) = (flats[boundary - skip - SPAN], flats[boundary + skip])
+            else {
                 continue;
             };
             let step = right - left;

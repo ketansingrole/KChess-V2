@@ -148,11 +148,7 @@ pub fn report(
     for (_, index, game) in best.into_iter().take(BEST) {
         let (id, db) = &databases[index];
         let row = db
-            .prepare_cached(&format!(
-                "SELECT {} FROM games g {} WHERE g.id = ?1",
-                search::COLUMNS,
-                search::JOINS
-            ))
+            .prepare_cached(&search::one_game())
             .sql()?
             .query_row([game], search::row)
             .sql()?;

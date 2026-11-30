@@ -188,6 +188,13 @@ pub(super) const COLUMNS: &str =
 pub(super) const JOINS: &str = "JOIN players w ON w.id = g.white JOIN players b ON b.id = g.black
     LEFT JOIN events e ON e.id = g.event";
 
+/// One game's row, as `row` reads it, by its id (`?1`). From the table, not an index: the
+/// `games_replay` index starts with the id, and SQLite weighed it by the id it was given, from
+/// the database's statistics, so the statement was prepared again for each game it read.
+pub(super) fn one_game() -> String {
+    format!("SELECT {COLUMNS} FROM games g NOT INDEXED {JOINS} WHERE g.id = ?1")
+}
+
 /// One page of the games `query` matches, and how many it matches.
 pub fn games(db: &Connection, query: &GameDbQuery) -> Result<GameDbPage> {
     let (clauses, mut args) = filters(query, visible(db)?, worded(db)?);

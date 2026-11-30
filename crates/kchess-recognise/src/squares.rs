@@ -50,14 +50,13 @@ fn inset(size: usize, blur: f32) -> usize {
     ((size as f32 * 0.03).round() as usize).max(1) + (blur / 2.) as usize
 }
 
-/// Whether a pixel of a `size`-pixel cell is in the band its colour is taken from, `inset` to
-/// `inset + width` in from its edges, and how far in it is.
-fn band(size: usize, index: usize, blur: f32) -> (bool, usize) {
-    let (x, y) = (index % size, index / size);
-    let from_edge = x.min(y).min(size - 1 - x).min(size - 1 - y);
+/// Whether a pixel of a `size`-pixel cell, by its index, is in the band its colour is taken
+/// from, `inset` to `inset + width` in from its edges. The band is measured once, not for each
+/// pixel asked about.
+fn band(size: usize, blur: f32) -> impl Fn(usize) -> bool + Copy {
     let inset = inset(size, blur);
     let width = ((size as f32 * 0.06).round() as usize).max(2);
-    (from_edge >= inset && from_edge < inset + width, from_edge)
+    move |index| (inset..inset + width).contains(&from_edge(size, index))
 }
 
 /// The 64 squares `grid` places in `picture`, from the top left, row by row.
@@ -105,10 +104,11 @@ pub(crate) fn cells(picture: &Picture, grid: &Grid, size: usize, blur: f32) -> V
 
 impl Cell {
     pub fn new(size: usize, rgb: Vec<[f32; 3]>, blur: f32) -> Cell {
+        let in_band = band(size, blur);
         let ring = || {
             rgb.iter()
                 .enumerate()
-                .filter(|(index, _)| band(size, *index, blur).0)
+                .filter(|(index, _)| in_band(*index))
                 .map(|(_, &colour)| colour)
         };
         let background = median_colour(ring()).unwrap_or([255.; 3]);
@@ -199,11 +199,11 @@ pub(crate) fn even_out(cells: &mut [Cell], colours: [[f32; 3]; 2]) -> [[f32; 3];
             .filter(of_parity)
             .flat_map(|index| {
                 let cell = &cells[index];
-                let size = cell.rgb.len().isqrt();
+                let in_band = band(cell.rgb.len().isqrt(), cell.blur);
                 cell.rgb
                     .iter()
                     .enumerate()
-                    .filter(move |(at, _)| band(size, *at, cell.blur).0)
+                    .filter(move |(at, _)| in_band(*at))
                     .map(move |(_, &c)| distance(c, colour))
             })
             .collect();
@@ -217,11 +217,11 @@ pub(crate) fn even_out(cells: &mut [Cell], colours: [[f32; 3]; 2]) -> [[f32; 3];
             .filter(of_parity)
             .flat_map(|index| {
                 let cell = &cells[index];
-                let size = cell.rgb.len().isqrt();
+                let in_band = band(cell.rgb.len().isqrt(), cell.blur);
                 cell.rgb
                     .iter()
                     .enumerate()
-                    .filter(move |(at, _)| band(size, *at, cell.blur).0)
+                    .filter(move |(at, _)| in_band(*at))
                     .map(|(_, &c)| luma(c))
             })
             .collect();
@@ -428,6 +428,10 @@ fn differing(size: usize, cell: &Cell, labels: &[Label]) -> Vec<bool> {
         .iter()
         .enumerate()
         .map(|(index, &colour)| {
+            // The outermost pixels first: nothing else about them counts.
+            if from_edge(size, index) < inset {
+                return false;
+            }
             let (x, y) = (index % size, index / size);
             let label = labels.iter().any(|label| {
                 let [left, top, right, bottom] = label.bounds;
@@ -454,10 +458,7 @@ fn differing(size: usize, cell: &Cell, labels: &[Label]) -> Vec<bool> {
                         under != overlay && beneath(colour, laid, overlay) < OVERLAID
                     })
             });
-            !label
-                && !overlaid
-                && band(size, index, blur).1 >= inset
-                && (apart > threshold || darker || enclosed[index])
+            !label && !overlaid && (apart > threshold || darker || enclosed[index])
         })
         .collect();
     (0..size * size)
@@ -784,7 +785,7 @@ pub(crate) fn silhouette(size: usize, cell: &Cell, labels: &[Label]) -> Result<S
     // its outline's inside filled in.
     let mut outside = vec![false; size * size];
     let mut stack: Vec<usize> = (0..size * size)
-        .filter(|&index| band(size, index, blur).1 == 0 && !different[index])
+        .filter(|&index| from_edge(size, index) == 0 && !different[index])
         .collect();
     for &index in &stack {
         outside[index] = true;
@@ -1259,7 +1260,7 @@ mod tests {
         cell.background = [tone; 3];
         cell.paper = (255. + tone) / 2.;
         cell.floor = (0..size * size)
-            .filter(|&index| band(size, index, blur).0)
+            .filter(|&index| band(size, blur)(index))
             .map(|index| luma(cell.rgb[index]))
             .fold(f32::MAX, f32::min);
         cell.crisp = crisp;
