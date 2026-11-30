@@ -2,13 +2,18 @@
 //! (`kchess-core`'s `kchess-fake-uci`) for the app's end-to-end tests and the command line's, the
 //! core service for the command line's.
 //!
-//! The workspace CI suite uses the binaries Cargo already built for the owning packages'
-//! integration tests. A focused test run builds them once, under a lock every test process of the
-//! target folder shares. On macOS Cargo copies each binary out of `deps` rather
+//! Built once per test run, under a lock every test process of the target folder shares. A fresh
+//! `cargo build` is not free of effects: on macOS Cargo copies each binary out of `deps` rather
 //! than linking it (rust-lang/cargo#10060), and it deletes the old copy first, on every build.
 //! The end-to-end tests built in each of their processes, a thousand times a run, and one test's
 //! copy of the engine then and again found it gone mid-build ("copy the scripted engine:
 //! NotFound", the Stress workflow on macOS, 2026-11-12 and 2026-11-18).
+//!
+//! After a workspace test build the build compiles nothing, as the workspace hack gives `-p` and
+//! `--workspace` one feature set. When a crate only the app uses counted as headless, the hack
+//! took in its AppKit crates, and the build compiled the core and the service again while every
+//! command-line test waited, past their deadline on CI's macOS runner (2026-11-29). `cargo
+//! xtask`'s hack check refuses such a crate.
 //!
 //! The profile folder is the one holding Cargo's lock, which every build takes there. Cargo 1.100
 //! moved test programs from `target/<profile>/deps` to `target/<profile>/build/<package>/<hash>/out`
@@ -22,15 +27,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
-/// `name`, a binary of the workspace's `package`. When the caller selects the owning packages'
-/// integration tests, `KCHESS_TEST_USE_PREBUILT_BINARIES=1` reuses their binaries. Otherwise the
-/// fixture is built under a lock held until `Built` is dropped, so copy it before then.
+/// `name`, a binary of the workspace's `package`, as this test run built it. The lock it holds
+/// keeps every other test process from building until it is dropped: copy it before then.
 pub fn workspace_binary(package: &str, name: &str) -> io::Result<Built> {
     let profile = profile_dir()?;
-    if kchess_host::env::var("KCHESS_TEST_USE_PREBUILT_BINARIES").as_deref() == Some("1") {
-        return prebuilt(&profile, name);
-    }
-
     let mut command = build_command(Path::new(env!("CARGO")), &profile, package, name);
     built(&profile, name, &run_key(), || {
         #[expect(
@@ -46,10 +46,10 @@ pub fn workspace_binary(package: &str, name: &str) -> io::Result<Built> {
     })
 }
 
-/// A binary from this test run, with the build lock if a test had to build it.
+/// A binary as this run built it, and the build lock, held until it is dropped.
 pub struct Built {
     path: PathBuf,
-    _lock: Option<File>,
+    _lock: File,
 }
 
 impl Built {
@@ -76,24 +76,6 @@ impl Built {
     }
 }
 
-fn binary_path(profile: &Path, name: &str) -> PathBuf {
-    profile.join(format!("{name}{}", std::env::consts::EXE_SUFFIX))
-}
-
-fn prebuilt(profile: &Path, name: &str) -> io::Result<Built> {
-    let path = binary_path(profile, name);
-    if !path.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::NotFound,
-            format!(
-                "test fixture was not built by the workspace run: {}",
-                path.display()
-            ),
-        ));
-    }
-    Ok(Built { path, _lock: None })
-}
-
 /// `name` in `profile`, once `build` has made it, unless this run (`run`) did already and it is
 /// still there. Holds the profile's build lock, taken first.
 fn built(
@@ -108,17 +90,14 @@ fn built(
         .write(true)
         .open(profile.join(".kchess-test-builds.lock"))?;
     lock.lock()?;
-    let path = binary_path(profile, name);
+    let path = profile.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
     let stamp = profile.join(format!("{name}.test-run"));
     let current = std::fs::read_to_string(&stamp).is_ok_and(|built| built == run);
     if !current || !path.exists() {
         build()?;
         std::fs::write(&stamp, run)?;
     }
-    Ok(Built {
-        path,
-        _lock: Some(lock),
-    })
+    Ok(Built { path, _lock: lock })
 }
 
 /// The test run this process belongs to: nextest's for its run, whose tests each have a process,
@@ -217,26 +196,9 @@ mod tests {
     ) -> impl FnOnce() -> io::Result<()> + 'a {
         move || {
             builds.set(builds.get() + 1);
-            let path = binary_path(profile, "tool");
+            let path = profile.join(format!("tool{}", std::env::consts::EXE_SUFFIX));
             std::fs::write(path, content)
         }
-    }
-
-    #[test]
-    fn a_workspace_fixture_is_reused_without_a_build_lock() {
-        let profile = tempfile::tempdir().unwrap();
-        let path = binary_path(profile.path(), "tool");
-        let Err(missing) = prebuilt(profile.path(), "tool") else {
-            panic!("the workspace build did not produce the fixture");
-        };
-        assert_eq!(missing.kind(), io::ErrorKind::NotFound);
-
-        std::fs::write(&path, "built by Cargo").unwrap();
-        let fixture = prebuilt(profile.path(), "tool").unwrap();
-        let copy = profile.path().join("copied-tool");
-        fixture.copy_to(&copy).unwrap();
-        assert_eq!(std::fs::read_to_string(copy).unwrap(), "built by Cargo");
-        assert!(!profile.path().join(".kchess-test-builds.lock").exists());
     }
 
     #[test]
