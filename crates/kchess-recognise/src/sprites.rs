@@ -81,27 +81,22 @@ pub(crate) fn together(seen: &mut [Seen], printed: bool) {
     if n == 0 {
         return;
     }
+    let bits: Vec<Outline> = seen.iter().map(|seen| Outline::of(seen.shape)).collect();
     let outline: Vec<Vec<f32>> = (0..n)
-        .map(|i| {
-            (0..n)
-                .map(|j| outline_apart(seen[i].shape, seen[j].shape))
-                .collect()
-        })
+        .map(|i| (0..n).map(|j| outline_apart(&bits[i], &bits[j])).collect())
         .collect();
     // One sprite is drawn alike and outlined as one kind: a square's own colour that differs
     // across it (a check's glow, a highlight's gradient) can pass for the share of the square a
-    // piece lets through, never for its outline.
-    let drawn: Vec<Vec<f32>> = (0..n)
-        .map(|i| {
-            (0..n)
-                .map(|j| {
-                    let drawn =
-                        drawn_apart((seen[i].cell, seen[i].shape), (seen[j].cell, seen[j].shape));
-                    drawn.max(outline[i][j] * ALIKE / ONE_KIND)
-                })
-                .collect()
-        })
-        .collect();
+    // piece lets through, never for its outline. Two squares are drawn as far apart either way
+    // round (to the bit), so each pair is measured once, not twice.
+    let mut drawn = vec![vec![0f32; n]; n];
+    for i in 0..n {
+        for j in i..n {
+            let apart = drawn_apart((seen[i].cell, seen[i].shape), (seen[j].cell, seen[j].shape));
+            drawn[i][j] = apart.max(outline[i][j] * ALIKE / ONE_KIND);
+            drawn[j][i] = apart.max(outline[j][i] * ALIKE / ONE_KIND);
+        }
+    }
     let mut sprites: Vec<Sprite> = cluster(&drawn, ALIKE)
         .into_iter()
         .map(|members| {
@@ -492,23 +487,53 @@ fn drawn_apart(a: (&Cell, &Silhouette), b: (&Cell, &Silhouette)) -> f32 {
     nearest.min(1.)
 }
 
+/// A silhouette's rows as bits, pixel `x` of a row its bit `x`, so `outline_apart` counts a row's
+/// pixels at once: every pair of a picture's squares is compared, at every shift.
+struct Outline {
+    rows: Vec<u128>,
+}
+
+impl Outline {
+    fn of(shape: &Silhouette) -> Outline {
+        // A square is resampled to at most `LARGEST_CELL` pixels a side.
+        assert!(shape.size <= 128, "a row of {} pixels", shape.size);
+        let rows = shape
+            .inside
+            .chunks(shape.size.max(1))
+            .map(|row| {
+                row.iter()
+                    .enumerate()
+                    .fold(0u128, |bits, (x, &on)| bits | (u128::from(on) << x))
+            })
+            .collect();
+        Outline { rows }
+    }
+}
+
 /// How unlike two silhouettes' outlines are, whatever their colours: the part of what either
 /// covers that the other does not, at the nearest of a pixel's shifts either way.
-fn outline_apart(a: &Silhouette, b: &Silhouette) -> f32 {
-    let size = a.size;
+fn outline_apart(a: &Outline, b: &Outline) -> f32 {
+    let size = a.rows.len();
+    let square = if size >= 128 {
+        u128::MAX
+    } else {
+        (1u128 << size) - 1
+    };
     let mut nearest = 1f32;
     for (dx, dy) in SHIFTS {
-        let (mut both, mut either) = (0usize, 0usize);
-        for y in 0..size {
-            for x in 0..size {
-                let i = y * size + x;
-                let (ina, inb) = (
-                    a.inside[i],
-                    shifted(size, x, y, dx, dy).is_some_and(|j| b.inside[j]),
-                );
-                both += usize::from(ina && inb);
-                either += usize::from(ina || inb);
-            }
+        let (mut both, mut either) = (0u32, 0u32);
+        for (y, &row) in a.rows.iter().enumerate() {
+            // `b`'s pixel `(x + dx, y + dy)` at bit `x`, none past the square's edges.
+            let under = y
+                .checked_add_signed(dy)
+                .and_then(|y| b.rows.get(y))
+                .map_or(0, |&row| match dx {
+                    1 => row >> 1,
+                    -1 => (row << 1) & square,
+                    _ => row,
+                });
+            both += (row & under).count_ones();
+            either += (row | under).count_ones();
         }
         if either > 0 {
             nearest = nearest.min(1. - both as f32 / either as f32);
@@ -596,11 +621,78 @@ mod tests {
             shape(&tower),
         );
         assert!(drawn_apart((&on_light, &a), (&on_dark, &b)) < ALIKE / 4.);
-        assert!(outline_apart(&a, &b) < ONE_KIND / 4.);
+        assert!(outline_apart(&Outline::of(&a), &Outline::of(&b)) < ONE_KIND / 4.);
         assert!(drawn_apart((&on_dark, &b), (&black_pawn, &c)) > 2. * ALIKE);
-        assert!(outline_apart(&b, &c) < ONE_KIND / 4.);
+        assert!(outline_apart(&Outline::of(&b), &Outline::of(&c)) < ONE_KIND / 4.);
         assert!(drawn_apart((&on_dark, &b), (&tower, &d)) > 2. * ALIKE);
-        assert!(outline_apart(&b, &d) > 2. * ONE_KIND);
+        assert!(outline_apart(&Outline::of(&b), &Outline::of(&d)) > 2. * ONE_KIND);
+    }
+
+    /// `together` measures each pair of squares once: two squares are drawn exactly as far apart
+    /// either way round, whatever their pieces and squares.
+    #[test]
+    fn two_squares_are_drawn_as_far_apart_either_way_round() {
+        let cells: Vec<Cell> = (0..5)
+            .flat_map(|kind| {
+                [
+                    piece(kind, [250.; 3], LIGHT),
+                    piece(kind, [40., 60., 90.], DARK),
+                ]
+            })
+            .collect();
+        let shapes: Vec<Silhouette> = cells.iter().map(shape).collect();
+        for (a, sa) in cells.iter().zip(&shapes) {
+            for (b, sb) in cells.iter().zip(&shapes) {
+                assert_eq!(
+                    drawn_apart((a, sa), (b, sb)).to_bits(),
+                    drawn_apart((b, sb), (a, sa)).to_bits()
+                );
+            }
+        }
+    }
+
+    /// Two outlines compared a row of bits at a time are exactly as unlike as compared a pixel
+    /// at a time, at every size a square is read at, shapes against the square's edges included:
+    /// a pixel shifted off the square is in neither.
+    #[test]
+    fn outlines_compared_by_rows_count_what_their_pixels_count() {
+        let by_pixel = |a: &Silhouette, b: &Silhouette| {
+            let size = a.size;
+            let mut nearest = 1f32;
+            for (dx, dy) in SHIFTS {
+                let (mut both, mut either) = (0usize, 0usize);
+                for y in 0..size {
+                    for x in 0..size {
+                        let ina = a.inside[y * size + x];
+                        let inb = shifted(size, x, y, dx, dy).is_some_and(|j| b.inside[j]);
+                        both += usize::from(ina && inb);
+                        either += usize::from(ina || inb);
+                    }
+                }
+                if either > 0 {
+                    nearest = nearest.min(1. - both as f32 / either as f32);
+                }
+            }
+            nearest
+        };
+        kchess_testkit::random::check(20, |rng| {
+            let size = [1, 24, 48, 63, 64, 65, 72, 127, 128][rng.below(9)];
+            let mut shape = || {
+                let fill = 1 + rng.below(99) as u32;
+                Silhouette {
+                    size,
+                    inside: (0..size * size).map(|_| rng.chance(fill)).collect(),
+                    area: 0.,
+                    bounds: [0, 0, size, size],
+                }
+            };
+            let (a, b) = (shape(), shape());
+            assert_eq!(
+                outline_apart(&Outline::of(&a), &Outline::of(&b)).to_bits(),
+                by_pixel(&a, &b).to_bits(),
+                "{size} pixels"
+            );
+        });
     }
 
     /// The pieces of one sprite read as most of them read; seven pieces of one sprite read

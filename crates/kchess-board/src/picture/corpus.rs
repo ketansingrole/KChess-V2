@@ -165,12 +165,16 @@ pub(super) fn draw(case: &Case) -> (DynamicImage, Board) {
         Change::Margin => image = on_a_page(&image, &mut rng),
         Change::Scaled => {
             let factor = if rng.chance(50) { 0.85 } else { 1.25 };
-            image = image::imageops::resize(
-                &image,
+            // Through `DynamicImage`, whose `imageops::resize` the image crate compiles
+            // optimized: called here, it was compiled in this crate's test build, unoptimized,
+            // and took 7% of the corpus's time.
+            let (width, height) = (
                 (image.width() as f32 * factor).round() as u32,
                 (image.height() as f32 * factor).round() as u32,
-                image::imageops::FilterType::Triangle,
             );
+            image = DynamicImage::ImageRgba8(image)
+                .resize_exact(width, height, image::imageops::FilterType::Triangle)
+                .into_rgba8();
         }
         Change::Jpeg => {
             let mut jpeg = Vec::new();
