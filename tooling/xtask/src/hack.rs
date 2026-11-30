@@ -69,6 +69,38 @@ pub fn check() -> Result {
         return Err(format!("{CONFIG} names no platforms."));
     }
     let members = crate::check::members()?;
+    let mut shipped = BTreeSet::new();
+    for platform in &platforms {
+        let mut args = vec!["tree", "--locked"];
+        for program in crate::members::shipped()
+            .filter(|member| crate::members::role(member) == crate::members::Role::Program)
+        {
+            args.extend(["-p", program]);
+        }
+        args.extend([
+            "-e",
+            "normal,build,dev",
+            "--target",
+            platform,
+            "--prefix",
+            "none",
+            "-f",
+            "{p}",
+        ]);
+        shipped.extend(packages(&output("cargo", &args)?));
+    }
+    if let unreached @ [_, ..] = unreached(&members, &shipped).as_slice() {
+        return Err(format!(
+            "{} {} counted headless, but no program depends on {}: name {} role in `ROLES` \
+             (tooling/xtask/src/members.rs), or the hack makes every headless package build {} \
+             dependencies.",
+            unreached.join(", "),
+            if unreached.len() == 1 { "is" } else { "are" },
+            if unreached.len() == 1 { "it" } else { "them" },
+            if unreached.len() == 1 { "its" } else { "their" },
+            if unreached.len() == 1 { "its" } else { "their" },
+        ));
+    }
     let mut headless = BTreeSet::new();
     for platform in &platforms {
         let mut args = vec!["tree", "--locked", "--prune", "kchess-hack"];
@@ -316,6 +348,16 @@ fn outside(hack: &BTreeSet<String>, headless: &BTreeSet<String>) -> Vec<String> 
     hack.difference(headless).cloned().collect()
 }
 
+/// The members counted headless (`members::headless`) that no shipped program depends on: a crate
+/// only the app uses, which the role table does not name, so it defaults to a library.
+fn unreached(members: &[String], shipped: &BTreeSet<String>) -> Vec<String> {
+    members
+        .iter()
+        .filter(|member| crate::members::headless(member) && !shipped.contains(*member))
+        .cloned()
+        .collect()
+}
+
 /// Each package of a `cargo tree -f '{p} [{f}]'` with the features it is built with.
 fn feature_sets(tree: &str) -> BTreeMap<String, BTreeSet<String>> {
     let mut sets = BTreeMap::<String, BTreeSet<String>>::new();
@@ -417,6 +459,25 @@ mod tests {
         let hack = set(&["image", "serde", "tokio"]);
         assert_eq!(outside(&hack, &set(&["serde", "tokio", "zip"])), ["image"]);
         assert!(outside(&hack, &hack).is_empty());
+    }
+
+    /// 2026-11-22 to 11-29: the tray (`kchess-background`), the PDF reader (`kchess-books`) and
+    /// the diagram reader (`kchess-recognise`) were not in the role table, so they counted as
+    /// headless and the hack gained their AppKit and font crates. Every headless package then
+    /// built them, with the features of whichever packages a build selected: the CLI tests'
+    /// `cargo build -p kchess-service` compiled the hack, the core and the service again under a
+    /// new hash while the tests waited, past their deadline on CI's macOS runner.
+    #[test]
+    fn a_headless_member_no_program_depends_on_is_refused() {
+        // A crate the table does not name, which only the app depends on; and the app, which is
+        // not headless.
+        let members: Vec<String> = ["kchess-core", "kchess-tray", "kchess-gpui", "kchess-cli"]
+            .map(str::to_string)
+            .into();
+        let shipped = set(&["kchess-cli", "kchess-core"]);
+        assert_eq!(unreached(&members, &shipped), ["kchess-tray"]);
+        let members = ["kchess-books", "kchess-recognise", "kchess-background"].map(str::to_string);
+        assert!(unreached(&members, &shipped).is_empty());
     }
 
     #[test]
