@@ -46,3 +46,10 @@ priority = 90
 [[profile.default.overrides]]
 filter = 'package(kchess-core) & binary(memory)'
 priority = 80
+
+# The board-picture corpus reads 2,145 pictures on every core: 2.6 s here, but on CI's 3-core macOS
+# runner, sharing them with the rest of the suite, 85 to 104 s, and it was the run's last test,
+# alone for its final 26 s, after starting 9 s in (run 46335683042, 2026-11-30).
+[[profile.default.overrides]]
+filter = 'package(kchess-board) & test(picture::tests::every_set_on_every_board_is_read)'
+priority = 100
