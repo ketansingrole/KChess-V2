@@ -62,7 +62,8 @@ jobs:
     env:
       KCHESS_MAC_SIGNING: ${{ secrets.MAC_CSC_LINK != '' && 'true' || 'false' }}
       # Used for source builds when the main-push artifacts are unavailable.
-      CARGO_PROFILE_RELEASE_LTO: fat
+      # As CI's release builds link (ci.yml's package job): thin LTO on macOS.
+      CARGO_PROFILE_RELEASE_LTO: ${{ matrix.os == 'macos-latest' && 'thin' || 'fat' }}
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

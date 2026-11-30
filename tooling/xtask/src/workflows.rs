@@ -1046,3 +1046,31 @@ fn packages_take_their_profile_from_the_release_profile() {
         "${{ needs.changes.outputs.release-profile != 'true' }}"
     );
 }
+
+/// A macOS release build took 45 minutes with fat LTO on CI's runner, and 24 with thin LTO; on
+/// Linux and Windows thin LTO built no faster (2026-11-30). Every release build of the programs,
+/// CI's, the tag's source build and the App Store's, links with thin LTO on macOS and fat LTO
+/// elsewhere.
+#[test]
+fn macos_release_builds_link_with_thin_lto() {
+    let workflows = crate::util::root().join(".github/workflows");
+    let lto = |name: &str, job: &str| {
+        let text = std::fs::read_to_string(workflows.join(name)).unwrap();
+        let workflow = &yaml_rust2::YamlLoader::load_from_str(&text).unwrap()[0];
+        workflow["jobs"][job]["env"]["CARGO_PROFILE_RELEASE_LTO"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string()
+    };
+    let by_os = "matrix.os == 'macos-latest' && 'thin' || 'fat'";
+    assert_eq!(
+        lto("ci.yml", "package"),
+        format!("${{{{ needs.changes.outputs.release-profile != 'true' && 'off' || {by_os} }}}}")
+    );
+    assert_eq!(lto("release.yml", "package"), format!("${{{{ {by_os} }}}}"));
+    assert_eq!(lto("app-store-build.yml", "package"), "thin");
+    assert_eq!(
+        lto("windows-upgrade.yml", "build"),
+        "${{ inputs.fast && 'off' || 'fat' }}"
+    );
+}
