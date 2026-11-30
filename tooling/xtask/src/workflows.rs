@@ -415,19 +415,58 @@ fn rust_caches_are_keyed_by_the_build() {
     );
 }
 
-/// For v2026.11.10, CI set opt-level 3 explicitly, but the tag used Cargo's default.
-/// rust-cache hashes the environment variable, so the tag missed CI's package cache.
+/// The rust-cache steps of `yaml` that may restore or save the release profile's build: a
+/// `shared-key` of `package`, alone or as an expression's choice. By their path from the root.
+fn release_profile_caches(yaml: &yaml_rust2::Yaml, path: &str) -> Vec<String> {
+    rust_caches(yaml, path)
+        .into_iter()
+        .filter(|(_, step)| {
+            step["with"]["shared-key"]
+                .as_str()
+                .is_some_and(|key| key == "package" || key.contains("'package'"))
+        })
+        .map(|(path, _)| path)
+        .collect()
+}
+
+/// The release commit's packages saved 3.5 GB of release-profile caches, which pushed main's
+/// past the 10 GB limit: GitHub evicted the macOS and Windows `package-fast` caches, and the next
+/// packaging pull request took 24 to 29 minutes, not 19 (2026-11-30). No run read them: four
+/// release commits found none, and the tag reuses CI's executables. The release profile's build
+/// keeps no cache.
 #[test]
-fn release_source_builds_use_the_package_cache_optimization_level() {
-    let workflows = crate::util::root().join(".github/workflows");
-    for name in ["release.yml", "app-store-build.yml"] {
-        let text = std::fs::read_to_string(workflows.join(name)).unwrap();
-        let docs = yaml_rust2::YamlLoader::load_from_str(&text).unwrap();
-        let env = &docs[0]["jobs"]["package"]["env"];
-        assert_eq!(
-            env["CARGO_PROFILE_RELEASE_OPT_LEVEL"].as_str(),
-            Some("3"),
-            "{name}'s source build must set the same opt-level as release-commit CI"
+fn the_release_profile_keeps_no_rust_cache() {
+    let parse = |text: &str| {
+        yaml_rust2::YamlLoader::load_from_str(text)
+            .unwrap()
+            .remove(0)
+    };
+    let steps = parse(
+        "jobs:
+  a:
+    steps:
+      - uses: ./.github/actions/rust-cache
+        with:
+          shared-key: package
+      - uses: ./.github/actions/rust-cache
+        with:
+          shared-key: ${{ inputs.fast && 'package-fast' || 'package' }}
+      - uses: ./.github/actions/rust-cache
+        with:
+          shared-key: package-fast
+",
+    );
+    assert_eq!(
+        release_profile_caches(&steps, ""),
+        [".jobs.a.steps[0]", ".jobs.a.steps[1]"]
+    );
+    for path in workflow_files() {
+        let workflow = parse(&std::fs::read_to_string(&path).unwrap());
+        let found = release_profile_caches(&workflow, "");
+        assert!(
+            found.is_empty(),
+            "{} caches the release profile's build at {found:?}",
+            path.display()
         );
     }
 }

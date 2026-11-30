@@ -64,8 +64,6 @@ jobs:
       # Used for source builds when the main-push artifacts are unavailable.
       CARGO_PROFILE_RELEASE_LTO: fat
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
-      # rust-cache hashes this variable, so match release-commit CI explicitly.
-      CARGO_PROFILE_RELEASE_OPT_LEVEL: '3'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -74,12 +72,6 @@ jobs:
       - name: Install NSIS
         if: runner.os == 'Windows'
         uses: ./.github/actions/install-nsis
-      # Restored only for source builds (see .github/zizmor.yml).
-      - if: needs.validate.outputs.ci-run == ''
-        uses: ./.github/actions/rust-cache
-        with:
-          shared-key: package
-          save-if: false
       - uses: ./.github/actions/xtask
       - if: needs.validate.outputs.ci-run != ''
         uses: ./.github/actions/restore-release-binaries
@@ -168,28 +160,6 @@ jobs:
       # attaches); the store publishes it from the published release (snap-publish.yml).
       - if: runner.os == 'Linux'
         uses: ./.github/actions/snap
-
-  # Keep room for pull-request caches after the release. The tag uses the compiled executables
-  # and only reads these dependency caches if it needs to build from source.
-  drop-caches:
-    needs: [package, app-store]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-          sparse-checkout: .github/actions
-      # Not `v0-rust-package-` alone, which `package-fast`'s keys start with too.
-      - uses: ./.github/actions/drop-caches
-        with:
-          prefix: |
-            v0-rust-package-Darwin-
-            v0-rust-package-Linux-
-            v0-rust-package-Windows_NT-
 
   # The Mac App Store's KChess: a tag's build goes to App Store Connect (TestFlight), and review
   # follows the published release (app-store-publish.yml). It is no release asset.
