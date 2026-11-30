@@ -1,0 +1,30 @@
+name: Install asc
+description: >-
+  Install the pinned App Store Connect CLI (asc) from its GitHub release. Homebrew on the runner
+  installs whatever its image last fetched: on 2026-11-30 that was 7.2.0, which lacks
+  `asc review details set`, and the App Store submission stopped there.
+
+runs:
+  using: composite
+  steps:
+    # The pins are also in tooling/xtask/src/pinned.rs, so the weekly Pins workflow reports a
+    # newer asc; xtask's tests hold the two to the same release.
+    - shell: bash
+      run: |
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          macOS-ARM64)
+            url='https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.9.0/asc_7.9.0_macOS_arm64'
+            sha256='d7bd97ba03667244e13f282a54a8330884032d58e450b5b3d93f400bd373e74c' ;;
+          macOS-X64)
+            url='https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.9.0/asc_7.9.0_macOS_amd64'
+            sha256='bb3a6079b3b4e7986c0560d0971e1d56059874f98fd604dbcaaf2fba55bb562b' ;;
+          *) echo "::error::No pinned asc for $RUNNER_OS $RUNNER_ARCH"; exit 1 ;;
+        esac
+        download="$RUNNER_TEMP/asc"
+        curl --fail --silent --show-error --location --retry 3 --max-time 120 --output "$download" "$url"
+        echo "$sha256  $download" | shasum -a 256 -c - >/dev/null || { echo "::error::$url does not match its pinned SHA-256"; exit 1; }
+        # Homebrew's bin is on the runner's PATH and is where `brew install asc` put it; adding
+        # a folder to GITHUB_PATH instead is what zizmor refuses in an action.
+        install -m 755 "$download" "$(brew --prefix)/bin/asc"
+        test "$(command -v asc)" = "$(brew --prefix)/bin/asc" || { echo "::error::asc on PATH is $(command -v asc)"; exit 1; }
+        asc --version
