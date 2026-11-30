@@ -415,6 +415,23 @@ fn rust_caches_are_keyed_by_the_build() {
     );
 }
 
+/// For v2026.11.10, CI set opt-level 3 explicitly, but the tag used Cargo's default.
+/// rust-cache hashes the environment variable, so the tag missed CI's package cache.
+#[test]
+fn release_source_builds_use_the_package_cache_optimization_level() {
+    let workflows = crate::util::root().join(".github/workflows");
+    for name in ["release.yml", "app-store-build.yml"] {
+        let text = std::fs::read_to_string(workflows.join(name)).unwrap();
+        let docs = yaml_rust2::YamlLoader::load_from_str(&text).unwrap();
+        let env = &docs[0]["jobs"]["package"]["env"];
+        assert_eq!(
+            env["CARGO_PROFILE_RELEASE_OPT_LEVEL"].as_str(),
+            Some("3"),
+            "{name}'s source build must set the same opt-level as release-commit CI"
+        );
+    }
+}
+
 /// The repository's cache of the vendored GPUI's build (`.github/actions/vendor-gpui`).
 const VENDOR_GPUI_ACTION: &str = "./.github/actions/vendor-gpui";
 
