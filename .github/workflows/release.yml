@@ -31,10 +31,12 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/install-gpui-libs
+      # The release jobs run xtask's program as main's CI built it (`.github/actions/xtask`).
+      - uses: ./.github/actions/xtask
       # Its CI ran `cargo xtask check` on this very commit.
       - name: Verify release metadata and the commit's CI
         id: verify
-        run: cargo xtask release-verify --github-output
+        run: target/debug/xtask release-verify --github-output
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -72,16 +74,17 @@ jobs:
       - name: Install NSIS
         if: runner.os == 'Windows'
         uses: ./.github/actions/install-nsis
-      - if: needs.validate.outputs.ci-run != ''
-        uses: ./.github/actions/restore-release-binaries
-        with:
-          ci-run: ${{ needs.validate.outputs.ci-run }}
       # Restored only for source builds (see .github/zizmor.yml).
       - if: needs.validate.outputs.ci-run == ''
         uses: ./.github/actions/rust-cache
         with:
           shared-key: package
           save-if: false
+      - uses: ./.github/actions/xtask
+      - if: needs.validate.outputs.ci-run != ''
+        uses: ./.github/actions/restore-release-binaries
+        with:
+          ci-run: ${{ needs.validate.outputs.ci-run }}
       # The packager signs with codesign directly, so the certificate goes into a keychain of this
       # job's own, and the identity is named by its hash.
       - name: Import the Developer ID certificate
@@ -111,7 +114,7 @@ jobs:
         run: |
           args=()
           if [ -n "$CI_RUN" ]; then args+=(--skip-build); fi
-          cargo xtask package "${args[@]}"
+          target/debug/xtask package "${args[@]}"
         env:
           CI_RUN: ${{ needs.validate.outputs.ci-run }}
           # Stockfish's release check; shared runners hit GitHub's anonymous rate limit.
@@ -150,7 +153,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          cargo xtask deltas apps/gpui/dist || { echo "::warning::No update patches for $RUNNER_OS: installations download the whole package."; exit 1; }
+          target/debug/xtask deltas apps/gpui/dist || { echo "::warning::No update patches for $RUNNER_OS: installations download the whole package."; exit 1; }
       # `cargo xtask package` fails without every package this platform releases. The release job
       # writes one SHA256SUMS.txt for every package.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -228,6 +231,7 @@ jobs:
           pattern: kchess-*
           path: packages
           merge-multiple: true
+      - uses: ./.github/actions/xtask
       # Electron's updater reads `latest*.yml` from the newest release: they send every Electron
       # installation to the frozen stepping-stone release's own installers, checked against the
       # pins and its signed checksums first (`tooling/xtask/src/electron_step.rs`). Never skip it.
@@ -235,16 +239,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: cargo xtask electron-step packages
+        run: target/debug/xtask electron-step packages
       - name: Add checksums
-        run: cargo xtask sums packages
+        run: target/debug/xtask sums packages
       # Installed apps refuse checksums the release key has not signed (apps/gpui/update-key.pub).
       - name: Sign the checksums
         env:
           KCHESS_UPDATE_SIGNING_KEY: ${{ secrets.KCHESS_UPDATE_SIGNING_KEY }}
-        run: cargo xtask sign-sums packages/SHA256SUMS.txt
+        run: target/debug/xtask sign-sums packages/SHA256SUMS.txt
       - name: Attach to a draft release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: cargo xtask attach-draft-release packages
+        run: target/debug/xtask attach-draft-release packages

@@ -70,31 +70,13 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       # `xtask scope` says which files run what (tooling/xtask/src/check.rs). It reads only git, so
-      # xtask's program is all this job needs, kept by the sources it is built from
-      # (`workflows::xtask_program_is_keyed_by_its_sources`): every job waits for this one, and
-      # restoring the 839 MB check cache and the toolchain to build it took 26 of its 36 seconds
-      # (2026-11-20). A change to them builds it from the check cache, read only.
-      - id: xtask
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # xtask's program is all this job needs: every job waits for this one, and restoring the
+      # 839 MB check cache and the toolchain to build it took 26 of its 36 seconds (2026-11-20). A
+      # change to its sources builds it from the check cache, read only.
+      - uses: ./.github/actions/xtask
         with:
-          path: target/debug/xtask
-          key: xtask-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tooling/xtask/**', 'crates/kchess-delta/**', 'crates/kchess-hack/**', 'crates/kchess-host/**', 'crates/kchess-testkit/**', 'crates/kchess-voice/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml') }}
-      - if: steps.xtask.outputs.cache-hit != 'true'
-        uses: ./.github/actions/rust-cache
-        with:
-          shared-key: check
-          save-if: false
-      - if: steps.xtask.outputs.cache-hit != 'true'
-        run: cargo build -p xtask --locked
-      - if: steps.xtask.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
-        uses: ./.github/actions/drop-caches
-        with:
-          prefix: xtask-${{ runner.os }}-${{ runner.arch }}-
-      - if: steps.xtask.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/debug/xtask
-          key: ${{ steps.xtask.outputs.cache-primary-key }}
+          save: ${{ github.ref == 'refs/heads/main' }}
+          rust-cache: check
       - id: docs
         env:
           BASE: ${{ github.event.pull_request.base.sha || inputs.base || github.event.before }}
@@ -453,6 +435,12 @@ jobs:
           KCHESS_SIGN_IDENTITY: ''
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.release == 'true'
         uses: ./.github/actions/publish-release-binaries
+      # xtask's program for this runner's image, which the release tag's jobs run
+      # (`.github/actions/xtask`).
+      - if: github.ref == 'refs/heads/main'
+        uses: ./.github/actions/xtask
+        with:
+          save: true
       - if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/drop-caches
         with:

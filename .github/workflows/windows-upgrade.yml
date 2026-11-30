@@ -81,6 +81,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.release-version
         uses: ./.github/actions/publish-release-binaries
+      # xtask's program for this runner's image, which the release tag's jobs run
+      # (`.github/actions/xtask`).
+      - if: github.ref == 'refs/heads/main'
+        uses: ./.github/actions/xtask
+        with:
+          save: true
       - if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/drop-caches
         with:

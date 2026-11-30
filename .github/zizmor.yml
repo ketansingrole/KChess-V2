@@ -6,9 +6,10 @@ rules:
   self-repository:
     disable: true
   # A release that restores a cache could ship what an untrusted run put in it. The Release
-  # workflow restores the release commit's dependencies (it saves none), and a tag's run reads only
-  # main's caches, never a pull request's, which CI saves from main's runs alone (`save-if`).
-  # Building them afresh would double the release's time.
+  # workflow restores the release commit's dependencies and xtask's program (it saves none), and a
+  # tag's run reads only main's caches, never a pull request's, which CI saves from main's runs
+  # alone (`save-if`, the xtask action's `save`). Building them afresh would double the release's
+  # time; xtask's program alone took 2.5 to 3.7 minutes in each of its jobs.
   cache-poisoning:
     ignore:
       - release.yml

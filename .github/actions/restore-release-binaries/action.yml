@@ -1,5 +1,7 @@
 name: Restore release executables
-description: Restore the platform's executables from the verified main-push CI run.
+description: >-
+  Restore the platform's executables from the verified main-push CI run, with xtask's program
+  already in place (`.github/actions/xtask`).
 inputs:
   ci-run:
     description: The successful CI run ID verified for the exact release commit.
@@ -15,4 +17,4 @@ runs:
         run-id: ${{ inputs.ci-run }}
         digest-mismatch: error
     - shell: bash
-      run: cargo xtask package-binaries restore target/release-binaries.tar
+      run: target/debug/xtask package-binaries restore target/release-binaries.tar
