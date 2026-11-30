@@ -79,7 +79,9 @@ fn begin<T, W>(
         return;
     };
     let call = kchess_core::tasks::started(work(core));
-    tokio::spawn(async move {
+    // Boxed, so tokio's task machinery is compiled once rather than once per kind of call (201
+    // copies, most of this crate's build).
+    let task: BoxFuture<()> = Box::pin(async move {
         // Its caller dropped it: the core stops the work, not only the reply.
         let answered = tokio::select! {
             biased;
@@ -90,6 +92,7 @@ fn begin<T, W>(
             let _ = answer.send(answered);
         }
     });
+    tokio::spawn(task);
 }
 
 fn open(embedding: Embedding) -> Result<Arc<Embedded>, String> {

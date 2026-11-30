@@ -118,12 +118,18 @@ pub async fn serve<F>(handler: F) -> Fixture
 where
     F: FnMut(&Request) -> Reply + Send + 'static,
 {
+    serve_boxed(Box::new(handler)).await
+}
+
+/// `serve`, not generic: its tasks are compiled once, rather than once per test's handler (297
+/// copies of tokio's task machinery, most of the `core` tests' build).
+async fn serve_boxed(handler: Handler) -> Fixture {
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind fixture");
     let base = format!("http://{}", listener.local_addr().expect("address"));
     let seen = Arc::new(watch::Sender::new(Vec::new()));
-    let handler: Arc<Mutex<Handler>> = Arc::new(Mutex::new(Box::new(handler)));
+    let handler: Arc<Mutex<Handler>> = Arc::new(Mutex::new(handler));
     let seen_for_task = Arc::clone(&seen);
     tokio::spawn(async move {
         loop {

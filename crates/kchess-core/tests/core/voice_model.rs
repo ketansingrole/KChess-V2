@@ -48,13 +48,17 @@ impl Server {
 
 /// Serve `handler(n)` as the reply to the n-th request (counting from zero).
 async fn serve(handler: impl Fn(usize) -> Reply + Send + Sync + 'static) -> Server {
+    serve_shared(Arc::new(handler)).await
+}
+
+/// `serve`, not generic: its tasks are compiled once, not once per test's handler.
+async fn serve_shared(handler: Arc<dyn Fn(usize) -> Reply + Send + Sync>) -> Server {
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind fixture");
     let base = format!("http://{}", listener.local_addr().expect("address"));
     let requests = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&requests);
-    let handler = Arc::new(handler);
     tokio::spawn(async move {
         loop {
             let Ok((mut socket, _)) = listener.accept().await else {
