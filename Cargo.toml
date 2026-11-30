@@ -108,6 +108,14 @@ debug = false
 [profile.dev.package.kchess-recognise]
 opt-level = 2
 
+# The rules, which every test and debug run plays through. A game database stores each move as
+# its place among the position's legal moves, sorted: unoptimized, that sorting made a test that
+# replays games take 6.1 s instead of 2.3 s, and the headless tests 102 s of processor time
+# instead of 87 s (2026-11-30). Opt-level 1 does as well as 2 and adds 2 s to the crate's 3 s
+# build.
+[profile.dev.package.kchess-domain]
+opt-level = 1
+
 [profile.release]
 lto = "fat"
 overflow-checks = true
