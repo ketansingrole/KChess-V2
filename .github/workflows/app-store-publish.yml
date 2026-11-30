@@ -36,13 +36,13 @@ jobs:
         with:
           persist-credentials: false
           ref: main
-      - name: Install asc
+      - name: Check the App Store Connect settings
         env:
           HAS_KEY: ${{ secrets.ASC_KEY_ID != '' }}
         run: |
           test -n "$ASC_APP_ID" || { echo "::error::Set the ASC_APP_ID repository variable."; exit 1; }
           test "$HAS_KEY" = true || { echo "::error::Add the ASC_KEY_ID, ASC_ISSUER_ID and ASC_PRIVATE_KEY secrets."; exit 1; }
-          brew install asc
+      - uses: ./.github/actions/install-asc
       # The release's notes as the plain text App Store Connect takes (no Markdown, no symbols
       # it refuses) for What to Test and What's New; no App Store key reaches this step.
       - name: Write the store's notes
