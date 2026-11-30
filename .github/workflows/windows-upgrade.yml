@@ -53,10 +53,12 @@ jobs:
           persist-credentials: false
       - name: Install NSIS
         uses: ./.github/actions/install-nsis
+      # The release profile's build has no cache, as in ci.yml's package job.
       - id: cache
+        if: inputs.fast
         uses: ./.github/actions/rust-cache
         with:
-          shared-key: ${{ inputs.fast && 'package-fast' || 'package' }}
+          shared-key: package-fast
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - id: version
         name: Select versions for the upgrade
@@ -87,10 +89,10 @@ jobs:
         uses: ./.github/actions/xtask
         with:
           save: true
-      - if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+      - if: github.ref == 'refs/heads/main' && inputs.fast && steps.cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/drop-caches
         with:
-          rust-cache: ${{ inputs.fast && 'package-fast' || 'package' }}
+          rust-cache: package-fast
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: windows-installer
