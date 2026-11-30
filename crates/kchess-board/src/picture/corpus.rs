@@ -1,5 +1,5 @@
 //! How well a board picture is read, measured on the app's own pictures: random legal positions
-//! drawn by the image export (`game_image::position_png`) on every board theme with every
+//! drawn by the image export (`game_image::position_image`) on every board theme with every
 //! bundled piece set, at several sizes, from either side, with and without the last move
 //! highlighted, with coordinate labels on the edge squares, on a page with a margin around it,
 //! scaled, and saved as JPEG.
@@ -11,7 +11,7 @@ use kchess_testkit::random::Rng;
 use shakmaty::{Board, CastlingMode, Chess, Color, EnPassantMode, Position as _};
 
 use crate::board::looks;
-use crate::game_image::{ImageOptions, position_png};
+use crate::game_image::{ImageOptions, position_image};
 
 /// What is done to a picture after it is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,10 +155,8 @@ pub(super) fn draw(case: &Case) -> (DynamicImage, Board) {
         black: String::new(),
         size: case.size,
     };
-    let png = position_png(&options, options.moves.len()).expect("the picture is drawn");
-    let mut image = image::load_from_memory(&png)
-        .expect("the export decodes")
-        .to_rgba8();
+    // The export's pixels, as its PNG holds them (`an_exported_picture_is_read` reads one).
+    let mut image = position_image(&options, options.moves.len()).expect("the picture is drawn");
     match case.change {
         Change::None => {}
         Change::Coordinates => coordinates(&mut image, 28, case.size / 8, &case.board),
@@ -177,10 +175,17 @@ pub(super) fn draw(case: &Case) -> (DynamicImage, Board) {
                 .into_rgba8();
         }
         Change::Jpeg => {
-            let mut jpeg = Vec::new();
-            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 75)
-                .encode_image(&DynamicImage::ImageRgba8(image.clone()).to_rgb8())
+            // Saved as a file: the image crate encodes that with its own, optimized, encoder (at
+            // quality 75), where one written to memory here was compiled in this crate's test
+            // build, unoptimized.
+            let rgb = DynamicImage::ImageRgba8(image).to_rgb8();
+            let file = tempfile::Builder::new()
+                .suffix(".jpg")
+                .tempfile()
+                .expect("a scratch file");
+            rgb.save_with_format(file.path(), image::ImageFormat::Jpeg)
                 .expect("the JPEG is written");
+            let jpeg = std::fs::read(file.path()).expect("the JPEG is read");
             image = image::load_from_memory(&jpeg)
                 .expect("the JPEG decodes")
                 .to_rgba8();
