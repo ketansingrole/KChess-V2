@@ -1,8 +1,9 @@
 name: Snap
 description: >-
-  The Snap Store's KChess, packed from the release build `cargo xtask package` just made in this
-  job, uploaded as the `kchess-snap` artifact. Linux was compiled twice, once for the AppImage and
-  .deb and again in a Snap job of its own (2026-11-09: 743 s and 1,413 s, both from cold).
+  The Snap Store's KChess, packed by xtask's program in `target/debug` from the release build
+  `cargo xtask package` just made in this job, uploaded as the `kchess-snap` artifact. Linux was
+  compiled twice, once for the AppImage and .deb and again in a Snap job of its own (2026-11-09:
+  743 s and 1,413 s, both from cold).
 
 runs:
   using: composite
@@ -19,7 +20,7 @@ runs:
       run: sudo snap install snapcraft --classic
     - name: Build the Snap
       shell: bash
-      run: cargo xtask package --snap --skip-build
+      run: target/debug/xtask package --snap --skip-build
       env:
         GH_TOKEN: ${{ github.token }}
         KCHESS_SNAP_DESTRUCTIVE: '1'

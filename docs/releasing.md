@@ -28,7 +28,9 @@ tags; it does not guess using a stale local list.
 The tag workflow takes the linked executables from the successful `main` CI run for the exact
 tagged commit, then packages them on macOS, Windows and Linux. The Mac App Store build uses the
 same macOS executables and signs them for the store. If the CI artifacts are missing or expired,
-the verified commit is built from source. Release CI tests Windows upgrades to the actual release
+the verified commit is built from source. Every release job runs xtask's program as `main`'s CI
+built it from the same sources, for the same runner image (`.github/actions/xtask`), and builds
+it only when that cache is missing. Release CI tests Windows upgrades to the actual release
 version, using a published Windows installer older than that version as its starting point.
 
 The workflow attaches the installers, the Snap,

@@ -42,15 +42,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - if: inputs.ci-run != ''
-        uses: ./.github/actions/restore-release-binaries
-        with:
-          ci-run: ${{ inputs.ci-run }}
       - if: inputs.ci-run == ''
         uses: ./.github/actions/rust-cache
         with:
           shared-key: package
           save-if: false
+      - uses: ./.github/actions/xtask
+      - if: inputs.ci-run != ''
+        uses: ./.github/actions/restore-release-binaries
+        with:
+          ci-run: ${{ inputs.ci-run }}
       # Both identities go into a keychain of this job's own; the profile into a file beside it.
       - name: Import the App Store signing identities
         id: signing
@@ -92,7 +93,7 @@ jobs:
         run: |
           args=(--mas)
           if [ -n "$CI_RUN" ]; then args+=(--skip-build); fi
-          cargo xtask package "${args[@]}"
+          target/debug/xtask package "${args[@]}"
         env:
           CI_RUN: ${{ inputs.ci-run }}
           GH_TOKEN: ${{ github.token }}

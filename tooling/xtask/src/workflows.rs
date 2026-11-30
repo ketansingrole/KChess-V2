@@ -686,10 +686,11 @@ fn hashed_files(key: &str) -> Vec<String> {
         .collect()
 }
 
-/// CI's `changes` job, which every other job waits for, runs xtask's program from a cache kept
-/// by the sources it is built from (2026-11-20: building it from the check cache took 26 of the
-/// job's 36 seconds). A crate xtask comes to build on and the key leaves out would let a pull
-/// request that changes it run the program main built: its key names every one.
+/// CI's `changes` job, which every other job waits for, and the release tag's jobs run xtask's
+/// program from a cache kept by the sources it is built from (`.github/actions/xtask`;
+/// 2026-11-20: building it from the check cache took 26 of the `changes` job's 36 seconds). A
+/// crate xtask comes to build on and the key leaves out would let a pull request that changes it,
+/// or a release, run a program main built from other sources: its key names every one.
 #[test]
 fn xtask_program_is_keyed_by_its_sources() {
     let metadata = serde_json::json!({
@@ -729,18 +730,19 @@ fn xtask_program_is_keyed_by_its_sources() {
         sources.contains(&"tooling/xtask".to_string()),
         "{sources:?}"
     );
-    let ci = yaml_rust2::YamlLoader::load_from_str(
-        &std::fs::read_to_string(crate::util::root().join(".github/workflows/ci.yml")).unwrap(),
+    let action = yaml_rust2::YamlLoader::load_from_str(
+        &std::fs::read_to_string(crate::util::root().join(".github/actions/xtask/action.yml"))
+            .unwrap(),
     )
     .unwrap()
     .remove(0);
-    let steps = ci["jobs"]["changes"]["steps"]
+    let steps = action["runs"]["steps"]
         .as_vec()
-        .expect("the changes job's steps");
+        .expect("the xtask action's steps");
     let restore = steps
         .iter()
-        .find(|step| step["id"].as_str() == Some("xtask"))
-        .expect("the changes job restores xtask's program");
+        .find(|step| step["id"].as_str() == Some("cache"))
+        .expect("the xtask action restores xtask's program");
     let hashed = hashed_files(restore["with"]["key"].as_str().unwrap_or_default());
     let missing: Vec<String> = sources
         .iter()
@@ -760,6 +762,104 @@ fn xtask_program_is_keyed_by_its_sources() {
         missing.is_empty(),
         "the key of xtask's program leaves out {missing:?}"
     );
+}
+
+/// The steps of a release job (`steps`, at `path`) that compile xtask's program, `cargo xtask`, or
+/// run it before `.github/actions/xtask` restored it, by their path; the repository's own actions
+/// they use, read by `action`, are walked as part of the job.
+fn release_steps_building_xtask(
+    steps: &yaml_rust2::Yaml,
+    path: &str,
+    action: &dyn Fn(&str) -> Option<yaml_rust2::Yaml>,
+    restored: &mut bool,
+) -> Vec<String> {
+    let mut found = Vec::new();
+    for (index, step) in steps.as_vec().into_iter().flatten().enumerate() {
+        let at = format!("{path}[{index}]");
+        if let Some(uses) = step["uses"].as_str() {
+            // A conditional restore leaves the program missing whenever its condition is false.
+            if uses == "./.github/actions/xtask" && step["if"].is_badvalue() {
+                *restored = true;
+            } else if let Some(steps) = uses
+                .strip_prefix("./.github/actions/")
+                .and_then(action)
+                .map(|action| action["runs"]["steps"].clone())
+            {
+                found.extend(release_steps_building_xtask(&steps, &at, action, restored));
+            }
+        }
+        let script = step["run"].as_str().unwrap_or_default();
+        let lines = || {
+            script
+                .lines()
+                .filter(|line| !line.trim_start().starts_with('#'))
+        };
+        if lines().any(|line| line.contains("cargo xtask")) {
+            found.push(format!("{at} compiles xtask (`cargo xtask`)"));
+        } else if !*restored && lines().any(|line| line.contains("target/debug/xtask")) {
+            found.push(format!("{at} runs xtask's program before restoring it"));
+        }
+    }
+    found
+}
+
+/// 2026-11-30: the release tag compiled xtask from scratch in each of its six jobs, 2.5 to 3.7
+/// minutes apiece and about 9 of the 24 from tag to draft: `cargo xtask` finds no build of it
+/// there, since those jobs restore no Rust cache. They restore the program main's CI built from
+/// the same sources (`.github/actions/xtask`) and run it, never `cargo xtask`.
+#[test]
+fn release_jobs_run_the_program_main_built() {
+    let parse = |text: &str| {
+        yaml_rust2::YamlLoader::load_from_str(text)
+            .unwrap()
+            .remove(0)
+    };
+    let fixture = parse(
+        "steps:
+  - run: target/debug/xtask early
+  - uses: ./.github/actions/xtask
+  - run: |
+      # cargo xtask, only named
+      target/debug/xtask fine
+  - uses: ./.github/actions/nested
+",
+    );
+    let conditional = parse(
+        "steps:
+  - if: false
+    uses: ./.github/actions/xtask
+  - run: target/debug/xtask late
+",
+    );
+    assert_eq!(
+        release_steps_building_xtask(&conditional["steps"], "", &|_| None, &mut false),
+        ["[1] runs xtask's program before restoring it"]
+    );
+    let nested = |name: &str| {
+        (name == "nested").then(|| parse("runs:\n  steps:\n    - run: cargo xtask package\n"))
+    };
+    assert_eq!(
+        release_steps_building_xtask(&fixture["steps"], "", &nested, &mut false),
+        [
+            "[0] runs xtask's program before restoring it",
+            "[3][0] compiles xtask (`cargo xtask`)"
+        ]
+    );
+
+    let root = crate::util::root().join(".github");
+    let action = |name: &str| {
+        std::fs::read_to_string(root.join(format!("actions/{name}/action.yml")))
+            .ok()
+            .map(|text| parse(&text))
+    };
+    for name in ["release.yml", "app-store-build.yml"] {
+        let workflow = parse(&std::fs::read_to_string(root.join("workflows").join(name)).unwrap());
+        for (job, body) in workflow["jobs"].as_hash().into_iter().flatten() {
+            let path = format!("{name}:{}.steps", job.as_str().unwrap_or_default());
+            let found = release_steps_building_xtask(&body["steps"], &path, &action, &mut false);
+            assert!(found.is_empty(), "{found:#?}");
+        }
+    }
 }
 
 #[test]
