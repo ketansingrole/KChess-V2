@@ -829,13 +829,7 @@ pub fn games_at(
     }
     let start = (query.offset as usize).min(order.len());
     let end = start.saturating_add(query.limit as usize).min(order.len());
-    let mut select = db
-        .prepare_cached(&format!(
-            "SELECT {} FROM games g {} WHERE g.id = ?1",
-            search::COLUMNS,
-            search::JOINS
-        ))
-        .sql()?;
+    let mut select = db.prepare_cached(&search::one_game()).sql()?;
     let mut rows = Vec::with_capacity(end - start);
     for game in &order[start..end] {
         rows.extend(select.query_row([game.id], search::row).optional().sql()?);
@@ -850,11 +844,7 @@ pub fn games_at(
 /// One game as the explorer lists it, with the move it played from the position.
 fn listed(db: &Connection, game: i64, san: String) -> Result<Option<ExplorerGame>> {
     let row = db
-        .prepare_cached(&format!(
-            "SELECT {} FROM games g {} WHERE g.id = ?1",
-            search::COLUMNS,
-            search::JOINS
-        ))
+        .prepare_cached(&search::one_game())
         .sql()?
         .query_row([game], search::row)
         .optional()

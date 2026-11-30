@@ -1806,6 +1806,42 @@ fn a_position_past_the_tree_is_found_in_every_game_that_reached_it() {
     });
 }
 
+/// The games listed at a position are read from their rows with one statement, prepared once
+/// however many games a page holds: SQLite prepared it again for every game it read (9,267
+/// times in the test above, most of its time), weighing an index by each game's id.
+#[test]
+fn the_games_at_a_position_are_read_without_preparing_again() {
+    let profile = tempfile::tempdir().unwrap();
+    let pgn: String = (0..40)
+        .map(|game| {
+            format!(
+                "[White \"P{game}\"]\n[Black \"Q\"]\n[Result \"1-0\"]\n\n1. e4 e5 2. Nf3 Nc6 1-0\n\n"
+            )
+        })
+        .collect();
+    let id = write_database(profile.path(), "L", &pgn).unwrap();
+    let db =
+        schema::open_read(&profile.path().join("databases").join(format!("{id}.kdb"))).unwrap();
+    let page = explore::games_at(
+        &db,
+        &GameDbQuery {
+            database: id.clone(),
+            position: Some(START.into()),
+            limit: 40,
+            ..GameDbQuery::default()
+        },
+        &explore::Listed::default(),
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    assert_eq!(page.games.len(), 40);
+    let prepared_again = db
+        .prepare_cached(&search::one_game())
+        .unwrap()
+        .get_status(rusqlite::StatementStatus::RePrepare);
+    assert!(prepared_again <= 1, "prepared again {prepared_again} times");
+}
+
 fn gamedb_key(pos: &shakmaty::variant::VariantPosition) -> u64 {
     kchess_domain::gamedb::position_key(pos)
 }
