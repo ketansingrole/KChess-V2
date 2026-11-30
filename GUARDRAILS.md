@@ -52,7 +52,8 @@ changed since `main` last packaged successfully; a push to `main` otherwise does
 pull request packaged. The Snap is the exception: never on a pull request, since its build depends
 on the Snap Store, whose outages held pull requests. Run `CI` by hand (`gh workflow run ci.yml`) to
 package `main` now, or with `--ref <branch>` to build a branch's Snap before it merges.
-Only a release commit's packages use the release profile's fat LTO; the others link without it.
+Only a release commit's packages off a pull request use the release profile's fat LTO; the
+others, its version pull request's included, link without it.
 A change to documents alone (`docs/` and the top-level guides) runs none of it. `cargo xtask release-verify` refuses a commit
 whose CI did not run and pass every job, and every push to `main` runs CI to the end.
 
