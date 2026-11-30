@@ -1,7 +1,9 @@
 //! Every file the build downloads by a fixed version, with its SHA-256: the builders fetch these
 //! (`util::pinned` refuses any other bytes), and `cargo xtask pins --check` asks upstream whether
-//! a newer one is out. CI keys its engine cache on this file and on the shipped Stockfish's own pin
-//! (`crates/kchess-core/src/engine/managed/shipped.rs`, which the core installs at run time).
+//! a newer one is out. asc, which the App Store workflows install (`.github/actions/install-asc`),
+//! is pinned here too so that check covers it. CI keys its engine cache on this file and on the
+//! shipped Stockfish's own pin (`crates/kchess-core/src/engine/managed/shipped.rs`, which the core
+//! installs at run time).
 //!
 //! A pin changes only in a reviewed pull request, which CI packages and tests.
 
@@ -107,6 +109,25 @@ pub const VOSK_WINDOWS_X64: Pin = Pin {
     source: Source::Release,
 };
 
+/// asc, the App Store Connect CLI the App Store workflows run, installed by
+/// `.github/actions/install-asc`, which names the same releases.
+pub const ASC_MACOS_ARM64: Pin = Pin {
+    name: "asc for Apple silicon",
+    repo: "rorkai/App-Store-Connect-CLI",
+    version: "7.9.0",
+    file: "asc_7.9.0_macOS_arm64",
+    sha256: "d7bd97ba03667244e13f282a54a8330884032d58e450b5b3d93f400bd373e74c",
+    source: Source::Release,
+};
+pub const ASC_MACOS_X64: Pin = Pin {
+    name: "asc for Intel Macs",
+    repo: "rorkai/App-Store-Connect-CLI",
+    version: "7.9.0",
+    file: "asc_7.9.0_macOS_amd64",
+    sha256: "bb3a6079b3b4e7986c0560d0971e1d56059874f98fd604dbcaaf2fba55bb562b",
+    source: Source::Release,
+};
+
 pub fn stockfish_tag() -> &'static str {
     shipped::SHIPPED.tag
 }
@@ -143,6 +164,11 @@ pub fn all() -> Vec<(Pin, &'static str)> {
     .into_iter()
     .map(|pin| (pin, here))
     .collect();
+    pins.extend(
+        [ASC_MACOS_ARM64, ASC_MACOS_X64]
+            .into_iter()
+            .map(|pin| (pin, ".github/actions/install-asc/action.yml")),
+    );
     pins.extend(
         stockfish()
             .into_iter()
@@ -197,10 +223,40 @@ mod tests {
         for pin in [APPIMAGETOOL, FAIRY_STOCKFISH, VOSK_MACOS] {
             assert!(names.contains(&pin.name), "{names:?}");
         }
-        assert_eq!(all.len(), 6 + stockfish().len());
+        assert_eq!(all.len(), 8 + stockfish().len());
         assert!(all.iter().any(|(pin, file)| pin.name == "Stockfish"
             && *file == "crates/kchess-core/src/engine/managed/shipped.rs"));
         assert!(stockfish_tag().starts_with("sf_"), "{}", stockfish_tag());
         assert_eq!(stockfish_tag(), shipped::SHIPPED.tag);
+    }
+
+    /// The asc action downloads the pinned releases and checks their digests, so moving a pin
+    /// moves what CI runs, and the Pins workflow reports a newer asc.
+    #[test]
+    fn the_asc_action_installs_the_pinned_releases() {
+        let file = ".github/actions/install-asc/action.yml";
+        let action = std::fs::read_to_string(crate::util::root().join(file)).unwrap();
+        for pin in [ASC_MACOS_ARM64, ASC_MACOS_X64] {
+            assert!(
+                action.contains(&format!("url='{}'", pin.url())),
+                "{}",
+                pin.name
+            );
+            assert!(
+                action.contains(&format!("sha256='{}'", pin.sha256)),
+                "{}",
+                pin.name
+            );
+        }
+        assert_eq!(
+            action.matches("url='").count(),
+            2,
+            "{file} names an unpinned asc"
+        );
+        assert_eq!(
+            action.matches("sha256='").count(),
+            2,
+            "{file} names an unpinned asc"
+        );
     }
 }
