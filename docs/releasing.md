@@ -16,8 +16,9 @@ git add Cargo.toml Cargo.lock fuzz/Cargo.lock apps/gpui/WHATS_NEW.md
 git commit -m "Release <version>"
 ```
 
-Merge the reviewed version commit into `main` and wait for green CI. The version change runs CI's
-packages, Snap build and Windows upgrade, which on `main` otherwise run only nightly, when
+Merge the reviewed version commit into `main` and wait for green CI. Its pull request packages
+with the fast profile other pull requests use; on `main` the version change runs CI's packages
+with the release profile, the Snap build and the Windows upgrade, which on `main` otherwise run only nightly, when
 packaging may have changed since main last packaged. So does every later push to `main` until its
 version is tagged, so a fix merged after the version change can be the release commit. From a clean checkout of that commit, `cargo xtask release-verify` checks
 the metadata and that its CI ran and passed every job. Then create an annotated tag derived from

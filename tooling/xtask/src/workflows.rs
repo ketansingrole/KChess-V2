@@ -775,6 +775,7 @@ fn bash_steps_are_found_with_their_shell() {
 
 /// What CI's `changes` job decides for a commit: its `docs` step's script from ci.yml, run in
 /// `repo` for `event` on `reference` from `base`, with xtask's `scope` answering `code=true`.
+/// Its `release` and `release-profile` outputs, joined by a `/`.
 #[cfg(unix)]
 fn release_decision(repo: &std::path::Path, event: &str, reference: &str, base: &str) -> String {
     let text =
@@ -810,12 +811,15 @@ fn release_decision(repo: &std::path::Path, event: &str, reference: &str, base: 
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    std::fs::read_to_string(&outputs)
-        .unwrap()
-        .lines()
-        .find_map(|line| line.strip_prefix("release="))
-        .unwrap()
-        .to_string()
+    let outputs = std::fs::read_to_string(&outputs).unwrap();
+    let output = |name: &str| {
+        outputs
+            .lines()
+            .find_map(|line| line.strip_prefix(name)?.strip_prefix('='))
+            .unwrap()
+            .to_string()
+    };
+    format!("{}/{}", output("release"), output("release-profile"))
 }
 
 /// A push to main packages as a release while its version has no tag: 2026.11.8's
@@ -845,26 +849,61 @@ fn a_push_of_an_untagged_version_is_a_release_commit() {
     git(&["add", "fix.rs"]);
     git(&["commit", "-q", "-m", "A fix after the version change"]);
     let main = "refs/heads/main";
-    // The version change, pushed or in its pull request.
+    // The version change, pushed or in its pull request. Only the push builds with the release
+    // profile: its pull request built the same packages first (2026-11-30: 46 minutes).
     assert_eq!(
         release_decision(repo.path(), "push", main, &released),
-        "true"
+        "true/true"
     );
     assert_eq!(
         release_decision(repo.path(), "pull_request", "refs/pull/1/merge", &released),
-        "true"
+        "true/false"
     );
     // A later push while 2026.11.8 has no tag; not its pull request, nor another branch.
-    assert_eq!(release_decision(repo.path(), "push", main, &bump), "true");
+    assert_eq!(
+        release_decision(repo.path(), "push", main, &bump),
+        "true/true"
+    );
     assert_eq!(
         release_decision(repo.path(), "pull_request", "refs/pull/2/merge", &bump),
-        "false"
+        "false/false"
     );
     assert_eq!(
         release_decision(repo.path(), "push", "refs/heads/other", &bump),
-        "false"
+        "false/false"
     );
     // Once tagged, a push to main is not a release commit.
     git(&["tag", "v2026.11.8", &bump]);
-    assert_eq!(release_decision(repo.path(), "push", main, &bump), "false");
+    assert_eq!(
+        release_decision(repo.path(), "push", main, &bump),
+        "false/false"
+    );
+}
+
+/// CI's packages build with the release profile by `release-profile`, not `release`: a version
+/// pull request is a release commit too, and built every package twice (2026-11-30).
+#[test]
+fn packages_take_their_profile_from_the_release_profile() {
+    let text =
+        std::fs::read_to_string(crate::util::root().join(".github/workflows/ci.yml")).unwrap();
+    let ci = &yaml_rust2::YamlLoader::load_from_str(&text).unwrap()[0];
+    let env = &ci["jobs"]["package"]["env"];
+    for name in [
+        "CARGO_PROFILE_RELEASE_LTO",
+        "CARGO_PROFILE_RELEASE_CODEGEN_UNITS",
+        "CARGO_PROFILE_RELEASE_OPT_LEVEL",
+    ] {
+        let value = env[name].as_str().unwrap_or_default();
+        assert!(
+            value.contains("needs.changes.outputs.release-profile "),
+            "the package job's {name} is `{value}`"
+        );
+    }
+    let fast = ci["jobs"]["windows-upgrade"]["with"]["fast"]
+        .as_str()
+        .unwrap_or_default();
+    assert_eq!(
+        fast,
+        "${{ needs.changes.outputs.release-profile != 'true' }}"
+    );
 }
