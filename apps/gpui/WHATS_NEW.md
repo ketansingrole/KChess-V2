@@ -9,10 +9,11 @@ with nothing there.
 
 ## Unreleased
 
-KChess has sounds for the end of a game, a berserk and Atomic's explosions.
+A Chess.com game link opens your game on the analysis board, and games now have sounds for their end, a berserk and Atomic's explosions.
 
 ### Added
 
+- Paste a Chess.com game link into Quick Pick or the analysis board's Import to open that game, from your side, once your Chess.com games are synced.
 - A game you win, lose or draw ends with a sound of its own, and so does going berserk in an arena and a capture in Atomic, which explodes. Settings → Game sounds turns them off with the move sounds.
 
 ## 2026.11.11 (2026-11-30)

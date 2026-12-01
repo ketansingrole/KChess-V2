@@ -972,23 +972,10 @@ pub fn game_row(
 
 /// Review a synced game on the analysis board, opened at the move being looked at.
 pub(super) fn open_review(game: LichessGame, ply: usize, window: &mut Window, cx: &mut App) {
+    let origin = GameOrigin::synced(&game);
+    let color = game.color;
     let Some(pgn) = game.pgn else {
         return;
-    };
-    let color = game.color;
-    let (account, opponent) = (game.account, game.opponent);
-    let (white, black) = if color == Color::White {
-        (account.clone(), opponent)
-    } else {
-        (opponent, account.clone())
-    };
-    let origin = GameOrigin {
-        player: Some(color),
-        game_id: Some(game.id),
-        account: Some(account),
-        white: Some(white),
-        black: Some(black),
-        database: None,
     };
     kchess_board::analysis::open(
         kchess_board::analysis::Open::Pgn {
@@ -996,7 +983,7 @@ pub(super) fn open_review(game: LichessGame, ply: usize, window: &mut Window, cx
             opening: Opening {
                 ply,
                 orientation: Some(color),
-                origin: Some(origin.clone()),
+                origin: Some(origin),
                 review: true,
             },
             unreadable: false,

@@ -276,24 +276,82 @@ fn open_fetched(
             let pgn = pgn.await;
             cx.update(|window, cx| match pgn {
                 _ if !is_latest_open(turn, cx) => {}
-                // A variant the analysis board cannot play (Crazyhouse, Atomic…): say so before
-                // asking to replace anything.
-                Ok(pgn)
-                    if !crate::game::pgn_analysable(&pgn)
-                        || crate::game::tree::TreeNode::from_pgn(&pgn).is_none() =>
-                {
-                    window.push_notification("The analysis board cannot open this game", cx)
-                }
-                Ok(pgn) => {
-                    crate::pages::analysis::replace(window, cx, move |analysis, _, cx| {
-                        analysis.open_pgn(&pgn, opening.clone(), cx)
-                    });
-                }
+                Ok(pgn) => show_fetched(pgn, opening, window, cx),
                 Err(message) => window.push_notification(message, cx),
             })
             .ok();
         })
         .detach();
+}
+
+/// A fetched game on the analysis board. A variant the board cannot play (Crazyhouse,
+/// Atomic…) is said so before asking to replace anything.
+fn show_fetched(pgn: String, opening: Opening, window: &mut Window, cx: &mut App) {
+    if !crate::game::pgn_analysable(&pgn) || crate::game::tree::TreeNode::from_pgn(&pgn).is_none() {
+        window.push_notification("The analysis board cannot open this game", cx);
+        return;
+    }
+    crate::pages::analysis::replace(window, cx, move |analysis, _, cx| {
+        analysis.open_pgn(&pgn, opening.clone(), cx)
+    });
+}
+
+/// A synced game a pasted Chess.com link names (`kchess_domain::chesscom::pasted_game_link`),
+/// from the side its player played. One not synced here is said so, with Sync (or, with no
+/// Chess.com player yet, a way to add one).
+pub fn open_synced(id: &str, window: &mut Window, cx: &mut App) {
+    let turn = start_open(cx);
+    let read = cx.global::<AppCore>().request(calls::SyncedGame {
+        id: GameId(id.to_string()),
+    });
+    window
+        .spawn(cx, async move |cx| {
+            let read = read.await;
+            cx.update(|window, cx| match read {
+                _ if !is_latest_open(turn, cx) => {}
+                Ok(Some(game)) if game.pgn.is_some() => {
+                    let opening = Opening {
+                        ply: 0,
+                        orientation: Some(game.color),
+                        origin: Some(GameOrigin::synced(&game)),
+                        review: false,
+                    };
+                    show_fetched(game.pgn.unwrap_or_default(), opening, window, cx);
+                }
+                Ok(_) => not_synced(window, cx),
+                Err(cause) => window.push_notification(
+                    format!(
+                        "Could not open the game: {}",
+                        kchess_app::loading::failure("analysis", &cause)
+                    ),
+                    cx,
+                ),
+            })
+            .ok();
+        })
+        .detach();
+}
+
+/// A Chess.com game that is not among the synced ones: Sync fetches the players' new games;
+/// with no player to sync, Add player opens where one is added.
+fn not_synced(window: &mut Window, cx: &mut App) {
+    let note = Notification::new().message("That game isn’t in your synced Chess.com games");
+    let note = if crate::accounts::handle(cx).read(cx).chesscom().is_empty() {
+        crate::widgets::action_notification(
+            note,
+            "chesscom-link-add",
+            "Add player",
+            |window, cx| {
+                crate::shell::open_settings(crate::pages::settings::Section::Accounts, window, cx)
+            },
+        )
+    } else {
+        crate::widgets::action_notification(note, "chesscom-link-sync", "Sync", |window, cx| {
+            crate::accounts::handle(cx)
+                .update(cx, |accounts, cx| accounts.sync_chesscom(None, window, cx))
+        })
+    };
+    window.push_notification(note, cx);
 }
 
 /// Show a library study; never silently throw away an unsaved board.
