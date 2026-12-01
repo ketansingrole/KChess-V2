@@ -187,6 +187,32 @@ fn lichess(path: &str, query: &str) -> Reply {
             ]),
         ),
         "/api/import" => json(json!({ "id": "imported", "url": "https://lichess.org/imported" })),
+        "/api/player" => json(json!({
+            "bullet": [{ "id": "dave", "username": "Dave", "title": "GM",
+                         "perfs": { "bullet": { "rating": 3100, "progress": -4 } } }],
+            "atomic": [{ "id": "erin", "username": "Erin",
+                         "perfs": { "atomic": { "rating": 2400, "progress": 0 } } }],
+        })),
+        "/api/user/Bob/note" => json(json!([
+            { "from": { "id": "alice", "name": "Alice" }, "to": { "id": "bob", "name": "Bob" },
+              "text": "plays the London", "date": 1789846005170_i64 },
+        ])),
+        "/api/games/export/imports" => Reply::Text(
+            200,
+            "application/x-chess-pgn",
+            "[Event \"Casual game\"]\n[Date \"1858.11.02\"]\n[White \"Paul Morphy\"]\n\
+             [Black \"Duke Karl\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0\n\n\n"
+                .into(),
+        ),
+        "/api/puzzle/replay/30/fork" => json(json!({
+            "replay": { "days": 30, "theme": "fork", "nb": 2, "remaining": ["8cQU4", "DqEoW"] },
+            "angle": { "key": "fork", "name": "Fork", "desc": "" },
+        })),
+        "/api/racer/nkEw7" => json(json!({
+            "id": "nkEw7", "owner": "lichess",
+            "players": [{ "name": "Bob", "id": "bob", "score": 30 }, { "name": "SlyFox", "score": 12 }],
+            "puzzles": [], "startsAt": 1000, "finishesAt": 91000,
+        })),
         // Chess.com
         "/pub/player/alice" => {
             json(json!({ "username": "alice", "url": "https://www.chess.com/member/Alice" }))
@@ -419,6 +445,32 @@ async fn the_account_and_player_answers_keep_their_bytes() {
         "bookmarkedGames.reconnect",
         call("bookmarkedGames", vec![json!("Carol")]).await,
     );
+    record("topPlayers", call("topPlayers", vec![]).await);
+    record(
+        "playerNotes",
+        call("playerNotes", vec![json!("Alice"), json!("Bob")]).await,
+    );
+    record(
+        "importedGames",
+        call("importedGames", vec![json!("Alice")]).await,
+    );
+    record(
+        "setBookmark",
+        call(
+            "setBookmark",
+            vec![json!("Alice"), json!("abcdEFGH"), json!(true)],
+        )
+        .await,
+    );
+    record(
+        "puzzleReplay",
+        call(
+            "puzzleReplay",
+            vec![json!("Alice"), json!(30), json!("fork")],
+        )
+        .await,
+    );
+    record("puzzleRace", call("puzzleRace", vec![json!("nkEw7")]).await);
 
     // Chess.com.
     record(

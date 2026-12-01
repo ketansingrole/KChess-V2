@@ -102,6 +102,26 @@ impl Validate for MessageText {
     }
 }
 
+/// A private note about a player, trimmed: 1 to 2,000 characters.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[serde(transparent)]
+pub struct NoteText(pub String);
+
+impl Validate for NoteText {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        let text: String = decode(value, |_| Some("Invalid note."))?;
+        let text = js::trim(&text);
+        min_chars(text, 1, Some("Type a note first."), "")?;
+        max_chars(
+            text,
+            2000,
+            Some("Notes are limited to 2,000 characters."),
+            "",
+        )?;
+        Ok(NoteText(text.to_owned()))
+    }
+}
+
 /// A FIDE player's id: a whole number from 1 to 999,999,999.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[serde(transparent)]

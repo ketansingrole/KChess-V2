@@ -105,6 +105,22 @@ pub struct GameLibraryOverview {
     pub versus: BTreeMap<String, GameRecord>,
 }
 
+/// A game the account imported to Lichess, as its PGN reads.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadedGame {
+    pub white: String,
+    pub black: String,
+    /// `1-0`, `0-1`, `1/2-1/2` or `*`.
+    pub result: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event: Option<String>,
+    /// As the PGN dates it (`2026.11.02`, or with `??` for what is unknown).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    pub pgn: String,
+}
+
 /// A game uploaded to Lichess, with the address of its page.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]

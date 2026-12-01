@@ -9,7 +9,7 @@ fn puzzles(cx: &mut gpui_kit::TestAppContext) -> Harness {
 }
 
 /// Open a tab of the page.
-fn tab(app: &mut Harness, tab: crate::pages::puzzles::Tab) {
+pub(super) fn tab(app: &mut Harness, tab: crate::pages::puzzles::Tab) {
     app.click(super::tab("puzzle-tabs", tab));
     assert_eq!(
         app.find(super::tab("puzzle-tabs", tab)).selected(),
