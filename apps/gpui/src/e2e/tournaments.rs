@@ -228,8 +228,8 @@ fn download_games_makes_a_database_of_the_events_games(cx: &mut gpui_kit::TestAp
 #[gpui_kit::test]
 fn edit_saves_the_accounts_own_arena(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, lichess) = Harness::signed_in(cx, false);
-    open_event(&mut app, "arena", DONE_ARENA);
-    app.find("tournament-download");
+    open_event(&mut app, "arena", ARENA);
+    app.find("tournament-join");
     assert!(!app.shows("tournament-edit"));
     open_event(&mut app, "arena", BATTLE);
     app.click("tournament-edit");
