@@ -1,5 +1,6 @@
 //! The arena schedule: one row per series, a bar per arena coloured by
-//! kind, the hours along the top and a line for now, scrolled to now when it opens.
+//! kind, the hours along the top and a line for now, scrolled to now when it opens. Under it,
+//! the Swiss events of the account's teams, one row each.
 
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::{h_flex, v_flex};
@@ -206,6 +207,64 @@ fn perf_icon(arena: &TournamentSummary) -> gpui_kit::component::Icon {
     }
 }
 
+/// One event as a row that opens it: its icon, name, clock, start, and `detail` (a player's
+/// rank and score, say) at the end. The Swiss list and a player's tournaments draw these.
+pub(crate) fn event_row(
+    id: impl Into<ElementId>,
+    event: &TournamentSummary,
+    detail: Option<SharedString>,
+    open: impl Fn(&mut Window, &mut App) + 'static,
+    palette: &Palette,
+) -> AnyElement {
+    let start = crate::dates::local_format(start_of(event), "%b %-d, %H:%M");
+    let sub = format!(
+        "{} {} · {start}",
+        control(&event.clock),
+        if event.rated { "Rated" } else { "Casual" }
+    );
+    h_flex()
+        .id(id)
+        .role(Role::Button)
+        .keyboard_focus(palette.primary)
+        .aria_label(describe(event))
+        .gap(px(10.))
+        .px(px(8.))
+        .py(px(6.))
+        .rounded(radii::BOX)
+        .cursor_pointer()
+        .hover(|row| row.bg(palette.elevated))
+        .on_click(move |_, window, cx| open(window, cx))
+        .child(perf_icon(event).size(px(20.)).flex_none())
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .truncate()
+                        .child(event.name.clone()),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .truncate()
+                        .child(sub),
+                ),
+        )
+        .children(detail.map(|detail| {
+            div()
+                .flex_none()
+                .text_size(px(13.))
+                .text_color(palette.text_muted)
+                .child(detail)
+        }))
+        .test_support()
+        .into_any_element()
+}
+
 /// "Hourly Blitz Arena, 3+0 rated, 120 players, running".
 fn describe(arena: &TournamentSummary) -> String {
     let state = match arena.status {
@@ -282,10 +341,13 @@ impl TournamentsPage {
             .filter(|arena| !self.playable_only || arena.playable)
             .cloned()
             .collect();
+        let swiss = self.swiss_list(list, cx, palette);
         if arenas.is_empty() {
-            return body
-                .child(widgets::hint("No arenas to show right now", palette))
-                .into_any_element();
+            return match swiss {
+                Some(swiss) => body.child(swiss),
+                None => body.child(widgets::hint("No arenas to show right now", palette)),
+            }
+            .into_any_element();
         }
         let now = kchess_games::now_ms();
         let (start, end) = range(&arenas, now);
@@ -485,7 +547,47 @@ impl TournamentsPage {
                     .child(canvas),
             ),
         )
+        .children(swiss)
         .into_any_element()
+    }
+
+    /// The Swiss events of the account's teams, soonest first; none, no card.
+    fn swiss_list(
+        &self,
+        list: &kchess_contracts::types::TournamentList,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> Option<Div> {
+        let mut events: Vec<&TournamentSummary> = list
+            .swiss
+            .iter()
+            .filter(|event| !self.playable_only || event.playable)
+            .collect();
+        if events.is_empty() {
+            return None;
+        }
+        events.sort_by_key(|event| event.starts_at);
+        let page = cx.entity().downgrade();
+        Some(
+            widgets::card(palette)
+                .gap(px(4.))
+                .child(widgets::heading("Swiss", palette))
+                .children(events.into_iter().enumerate().map(|(index, event)| {
+                    let id = event.id.clone();
+                    let page = page.clone();
+                    let detail = event.team.as_ref().map(|team| team.name.clone().into());
+                    event_row(
+                        ("swiss-event", index),
+                        event,
+                        detail,
+                        move |_, cx| {
+                            page.update(cx, |page, cx| page.show_event("swiss", &id, cx))
+                                .ok();
+                        },
+                        palette,
+                    )
+                })),
+        )
     }
 }
 

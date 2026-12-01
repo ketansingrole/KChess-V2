@@ -117,6 +117,11 @@ core_api! {
         LogoutAll = "logoutAll" fn logout_all() -> AppData;
         #[writes(Accounts)]
         RemoveAccount = "removeAccount" fn remove_account(username: Username) -> AppData;
+        /// The connected accounts whose login lacks a permission KChess asks for now, so they
+        /// can be connected again before a feature needs it; accounts with every one are left out.
+        LoginChecks = "loginChecks" fn login_checks() -> Vec<crate::types::LoginCheck>;
+        /// The Lichess server code running now (`GET /api/version`).
+        LichessServer = "lichessServer" fn lichess_server() -> crate::types::LichessServer;
     }
 
     /// Chess.com players, whose games sync like Lichess games.
@@ -457,6 +462,136 @@ core_api! {
             account: Username,
             arena: NewArena
         ) -> Reply<TournamentSummary>;
+        /// The account's new settings for an arena it made.
+        #[writes(Tournaments)]
+        UpdateTournament = "updateTournament" fn update_tournament(
+            account: Username,
+            id: TournamentId,
+            arena: NewArena
+        ) -> Reply<TournamentSummary>;
+        /// Ends an arena or Swiss event the account made. Answers `true` once ended.
+        #[writes(Tournaments)]
+        TerminateTournament = "terminateTournament" fn terminate_tournament(
+            system: TournamentSystem,
+            id: TournamentId,
+            account: Username
+        ) -> Reply<bool>;
+        /// The teams of a team battle the account made, and how many leaders of each score.
+        /// Answers `true` once set.
+        #[writes(Tournaments)]
+        UpdateTeamBattle = "updateTeamBattle" fn update_team_battle(
+            account: Username,
+            id: TournamentId,
+            teams: TeamIds,
+            leaders: LeaderCount
+        ) -> Reply<bool>;
+        /// A finished arena's results, best first: the first `nb` players (100 when absent).
+        TournamentResults = "tournamentResults" fn tournament_results(
+            id: TournamentId;
+            nb: Option<ResultCount>
+        ) -> Vec<TournamentStanding>;
+        /// A team battle's teams, best first, with their top players.
+        TournamentTeams = "tournamentTeams" fn tournament_teams(
+            id: TournamentId
+        ) -> Vec<TeamStanding>;
+        /// The arenas a player made, the last starting first (at most 30).
+        CreatedTournaments = "createdTournaments" fn created_tournaments(
+            username: Username
+        ) -> Vec<TournamentSummary>;
+        /// The arenas a player played, the last first, with their rank and score (at most 30).
+        PlayedTournaments = "playedTournaments" fn played_tournaments(
+            username: Username
+        ) -> Vec<PlayedTournament>;
+        /// Creates a Swiss event for a team the account leads.
+        #[writes(Tournaments)]
+        CreateSwiss = "createSwiss" fn create_swiss(
+            account: Username,
+            team: TeamId,
+            swiss: NewSwiss
+        ) -> Reply<TournamentSummary>;
+        /// The account's new settings for a Swiss event it made.
+        #[writes(Tournaments)]
+        UpdateSwiss = "updateSwiss" fn update_swiss(
+            account: Username,
+            id: TournamentId,
+            swiss: NewSwiss
+        ) -> Reply<TournamentSummary>;
+        /// Starts the next round of a Swiss event the account made at `date` (milliseconds);
+        /// later rounds then wait to be started too. Answers `true` once set.
+        #[writes(Tournaments)]
+        ScheduleSwissRound = "scheduleSwissRound" fn schedule_swiss_round(
+            account: Username,
+            id: TournamentId,
+            date: RoundDate
+        ) -> Reply<bool>;
+        /// A Swiss event in FIDE's Tournament Report File format.
+        SwissTrf = "swissTrf" fn swiss_trf(id: TournamentId) -> String;
+    }
+
+    /// Lichess teams.
+    trait TeamsApi {
+        /// The teams a player is in.
+        TeamsOf = "teamsOf" fn teams_of(username: Username) -> Vec<LichessTeam>;
+        /// Teams whose name matches `text`, or the most popular ones when it is empty or
+        /// absent; `page` from 1 (the first when absent).
+        SearchTeams = "searchTeams" fn search_teams(
+            ; text: Option<TeamQuery>,
+            page: Option<TeamListPage>
+        ) -> TeamList;
+        /// One team; as `account`, whether it is a member or asked to join, when it has a login.
+        Team = "team" fn team(id: TeamId, account: OptionalAccount) -> LichessTeam;
+        /// A team's arenas and Swiss events, the latest ten of each.
+        TeamTournaments = "teamTournaments" fn team_tournaments(
+            id: TeamId
+        ) -> Vec<TournamentSummary>;
+        /// A team's members, the latest to join first (at most 5,000); as `account` when the list
+        /// is private to its members.
+        TeamMembers = "teamMembers" fn team_members(
+            id: TeamId,
+            account: OptionalAccount
+        ) -> Vec<TeamMember>;
+        /// Joins a team as the account; a team that reviews who joins needs `message`, and one
+        /// with a password its `password`. Answers `true` once joined or asked.
+        JoinTeam = "joinTeam" fn join_team(
+            account: Username,
+            id: TeamId;
+            message: Option<TeamJoinMessage>,
+            password: Option<TeamPassword>
+        ) -> Reply<bool>;
+        /// Answers `true` once left.
+        LeaveTeam = "leaveTeam" fn leave_team(account: Username, id: TeamId) -> Reply<bool>;
+        /// The messages leaders sent the account's teams, or one team's when `team` is given,
+        /// the newest first; `page` from 1.
+        TeamUpdates = "teamUpdates" fn team_updates(
+            account: Username;
+            team: Option<TeamId>,
+            page: Option<TeamListPage>
+        ) -> Reply<TeamUpdatePage>;
+        /// The requests to join a team the account leads, waiting for an answer.
+        TeamRequests = "teamRequests" fn team_requests(
+            account: Username,
+            id: TeamId
+        ) -> Reply<Vec<TeamJoinRequest>>;
+        /// Lets `username` into a team the account leads (`accept`), or turns them down.
+        /// Answers `true` once done.
+        AnswerTeamRequest = "answerTeamRequest" fn answer_team_request(
+            account: Username,
+            id: TeamId,
+            username: Username,
+            accept: bool
+        ) -> Reply<bool>;
+        /// Removes a member from a team the account leads. Answers `true` once done.
+        KickTeamMember = "kickTeamMember" fn kick_team_member(
+            account: Username,
+            id: TeamId,
+            username: Username
+        ) -> Reply<bool>;
+        /// Sends every member of a team the account leads a message. Answers `true` once sent.
+        MessageTeam = "messageTeam" fn message_team(
+            account: Username,
+            id: TeamId,
+            text: MessageText
+        ) -> Reply<bool>;
     }
 
     /// Puzzles, the puzzle database, training runs and the voice input log.
@@ -895,6 +1030,16 @@ core_api! {
         /// as it was.
         #[writes(GameDb)]
         GameDbTcecInstall = "gameDbTcecInstall" fn game_db_tcec_install() -> GameDbImported;
+        /// Downloads the games of a Lichess arena or Swiss event into the database `into`, or a
+        /// new one named `name`. Progress arrives as `gamedb:progress` (`downloading`, then the
+        /// import); `gameDbCancel` stops it and leaves the database as it was.
+        #[writes(GameDb)]
+        GameDbTournamentInstall = "gameDbTournamentInstall" fn game_db_tournament_install(
+            system: TournamentSystem,
+            id: TournamentId;
+            into: Option<DatabaseId>,
+            name: Option<DatabaseName>
+        ) -> GameDbImported;
         /// Downloads one player's games from Lichess or Chess.com into a database of their own,
         /// which the request names and keeps: a later call for the same player replaces its games
         /// with those the new request brings. Progress arrives as `gamedb:progress`

@@ -66,6 +66,9 @@ pub struct TournamentList {
     pub swiss: Vec<TournamentSummary>,
     /// Teams of the account whose Swiss events could not be read, and other notes.
     pub problems: Vec<String>,
+    /// The account's teams it leads, for which it may create Swiss events.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub led_teams: Vec<TournamentTeam>,
 }
 
 /// One row of a leaderboard.
@@ -85,6 +88,52 @@ pub struct TournamentStanding {
     pub sheet: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fire: Option<bool>,
+    /// A finished arena's result: the rating the player performed at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub performance: Option<Number>,
+    /// A team battle: the player's team.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<String>,
+}
+
+/// One player of a team battle's team, with what they scored for it.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TeamPlayer {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score: Option<Number>,
+}
+
+/// One team of a team battle's standings, with its top players.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TeamStanding {
+    pub rank: Number,
+    pub id: String,
+    pub score: Number,
+    pub players: Vec<TeamPlayer>,
+}
+
+/// A team battle's teams and how many of each team's leaders score.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamBattle {
+    pub teams: Vec<TournamentTeam>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nb_leaders: Option<Number>,
+}
+
+/// An arena a player played, with their place in it.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayedTournament {
+    pub tournament: TournamentSummary,
+    pub rank: Number,
+    pub score: Number,
+    pub games: Number,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub performance: Option<Number>,
 }
 
 /// A player of an arena's featured game or of a game in progress.
@@ -222,6 +271,12 @@ pub struct TournamentDetail {
     /// Swiss: when the next round starts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_round_in: Option<Number>,
+    /// Who made it, as Lichess names them (lower case).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_by: Option<String>,
+    /// An arena played as a team battle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team_battle: Option<TeamBattle>,
     #[serde(flatten)]
     pub extras: TournamentExtras,
 }
@@ -243,6 +298,34 @@ pub struct NewArena {
     /// Milliseconds since the Unix epoch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_date: Option<i64>,
+    pub variant: Variant,
+    pub rated: bool,
+    /// An entry code players must type to join.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+/// A Swiss event to create on Lichess for a team, or the new settings of one.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NewSwiss {
+    /// Empty for a random Grandmaster name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Seconds on each clock.
+    pub clock_limit: u32,
+    /// Seconds added each move.
+    pub clock_increment: u32,
+    pub nb_rounds: u32,
+    /// Milliseconds since the Unix epoch; ten minutes from now when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starts_at: Option<i64>,
+    /// Seconds between rounds: absent (or -1) for Lichess's choice, 99999999 for rounds started
+    /// by hand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round_interval: Option<i64>,
     pub variant: Variant,
     pub rated: bool,
     /// An entry code players must type to join.

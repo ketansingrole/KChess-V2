@@ -1,5 +1,5 @@
-//! One tournament: joining, its details, the standings, the top game,
-//! the games in progress and the totals.
+//! One tournament: joining, its details and tools, the standings (a finished arena's results),
+//! a team battle's teams, the top game, the games in progress and the totals.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
@@ -12,7 +12,7 @@ use kchess_domain::training::clock::format_clock;
 use serde_json::Number;
 use shakmaty::Color;
 
-use super::{TournamentsPage, control};
+use super::{RESULTS_PAGE, TournamentsPage, control};
 use crate::assets::icon;
 use crate::board::{BoardState, ChessBoard};
 use crate::pages::players::player_link;
@@ -128,6 +128,7 @@ impl TournamentsPage {
                         v_flex()
                             .w(px(340.))
                             .gap(px(20.))
+                            .children(self.teams(&detail, palette))
                             .children(self.featured(&detail, cx, palette))
                             .children(duels(&detail, palette))
                             .children(totals(&detail, palette)),
@@ -206,6 +207,7 @@ impl TournamentsPage {
             " · {} players · ",
             summary.nb_players.as_f64().unwrap_or_default()
         ));
+        let tools = self.tools(detail, cx);
         widgets::card(palette)
             .gap(px(14.))
             .child(
@@ -239,6 +241,7 @@ impl TournamentsPage {
                     )
                     .children(actions),
             )
+            .children(tools)
             .children(summary.problem.clone().map(|problem| {
                 h_flex()
                     .gap(px(8.))
@@ -300,49 +303,63 @@ impl TournamentsPage {
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> Div {
-        let pages =
-            ((detail.summary.nb_players.as_f64().unwrap_or_default() / 10.).ceil() as usize).max(1);
+        let open = self.open.as_ref();
+        let results = open.is_some_and(|open| open.shows_results());
+        let per_page = if results { RESULTS_PAGE } else { 10 };
+        let players = detail.summary.nb_players.as_f64().unwrap_or_default();
+        let mut pages = ((players / per_page as f64).ceil() as usize).max(1);
+        if results {
+            pages = pages.min(super::MAX_RESULTS / RESULTS_PAGE);
+        }
         let me = Self::account(cx).unwrap_or_default().to_lowercase();
-        let rows = &detail.standing;
+        let shown: &[kchess_contracts::types::TournamentStanding] = if results {
+            open.and_then(|open| open.results.as_deref())
+                .map_or(&[], |rows| rows.get((page - 1) * per_page..).unwrap_or(&[]))
+        } else {
+            &detail.standing
+        };
+        let waiting = results && open.is_some_and(|open| open.results.is_none());
+        let failed = open
+            .filter(|_| results)
+            .and_then(|open| open.results_error.clone());
+        let rows: Vec<widgets::Standing> = shown
+            .iter()
+            .map(|row| widgets::Standing {
+                rank: row.rank.as_f64().unwrap_or_default() as u32,
+                title: row.title.clone().map(SharedString::from),
+                name: row.name.clone(),
+                rating: number(row.rating.as_ref()).map(|rating| rating as i64),
+                detail: number(row.performance.as_ref())
+                    .map(|performance| SharedString::from(format!("perf {performance}")))
+                    .or_else(|| row.sheet.clone().map(SharedString::from)),
+                score: number(row.score.as_ref())
+                    .map_or(String::new(), |score| score.to_string())
+                    .into(),
+                hot: row.fire == Some(true),
+                mine: row.name.to_lowercase() == me,
+                team: false,
+            })
+            .collect();
         widgets::card(palette)
             .gap(px(8.))
             .child(
                 h_flex()
                     .justify_between()
-                    .child(widgets::heading("Standings", palette))
+                    .child(widgets::heading(
+                        if results { "Results" } else { "Standings" },
+                        palette,
+                    ))
                     .when(pages > 1, |header| {
-                        header.child(
-                            h_flex()
-                                .gap(px(4.))
-                                .child(
-                                    Button::new("standings-previous")
-                                        .small()
-                                        .ghost()
-                                        .icon(icon("chevron-left"))
-                                        .accessibility_label("Previous page")
-                                        .disabled(page <= 1)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.go_to_page(page - 1, cx)
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(12.))
-                                        .text_color(palette.text_muted)
-                                        .child(format!("{page} / {pages}")),
-                                )
-                                .child(
-                                    Button::new("standings-next")
-                                        .small()
-                                        .ghost()
-                                        .icon(icon("chevron-right"))
-                                        .accessibility_label("Next page")
-                                        .disabled(page >= pages)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.go_to_page(page + 1, cx)
-                                        })),
-                                ),
-                        )
+                        let this = cx.entity().downgrade();
+                        header.child(widgets::pager(
+                            "standings",
+                            page - 1,
+                            pages,
+                            move |chosen, _, cx| {
+                                this.update(cx, |this, cx| this.go_to_page(chosen + 1, cx))
+                                    .ok();
+                            },
+                        ))
                     }),
             )
             .children(
@@ -393,67 +410,68 @@ impl TournamentsPage {
                         ))
                     }),
             )
-            .when(rows.is_empty(), |card| {
+            .when(waiting && failed.is_none(), |card| {
+                card.child(widgets::loading_rows(
+                    "tournament-results-loading",
+                    "Loading…",
+                    4,
+                    palette,
+                ))
+            })
+            .children(failed.map(|error| {
+                widgets::retry_line(
+                    "tournament-results-retry",
+                    error,
+                    palette.text_muted,
+                    cx.listener(|this, _, _, cx| this.load_results(cx)),
+                )
+            }))
+            .when(rows.is_empty() && !waiting, |card| {
                 card.child(widgets::hint("No players yet", palette))
             })
-            .children(rows.iter().enumerate().map(|(index, row)| {
-                let name = row.name.clone();
-                let mine = name.to_lowercase() == me;
-                h_flex()
-                    .gap(px(8.))
-                    .px(px(8.))
-                    .py(px(6.))
-                    .rounded(radii::BOX)
-                    .text_size(px(13.))
-                    .when(mine, |row| row.bg(crate::theme::tint(palette.primary, 14.)))
-                    .child(
-                        div()
-                            .w(px(32.))
-                            .text_color(palette.text_muted)
-                            .child(format!("{}", row.rank.as_f64().unwrap_or_default())),
-                    )
-                    .child(
-                        h_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .gap(px(8.))
-                            .children(row.title.clone().map(|title| {
-                                div()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(palette.primary)
-                                    .child(title)
-                            }))
-                            .child(player_link(("standing", index), name, palette.primary))
-                            .children(number(row.rating.as_ref()).map(|rating| {
-                                div()
-                                    .text_color(palette.text_muted)
-                                    .child(rating.to_string())
-                            })),
-                    )
-                    .children(row.sheet.clone().map(|sheet| {
-                        div()
-                            .max_w(px(160.))
-                            .truncate()
-                            .text_color(palette.text_muted)
-                            .child(sheet)
-                    }))
-                    .child(
-                        h_flex()
-                            .w(px(48.))
-                            .justify_end()
-                            .gap(px(2.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .when(row.fire == Some(true), |score| {
-                                score
-                                    .text_color(palette.warning)
-                                    .child(icon("flame").size(px(14.)))
-                            })
-                            .child(
-                                number(row.score.as_ref())
-                                    .map_or(String::new(), |score| score.to_string()),
-                            ),
-                    )
-            }))
+            .children(widgets::standings_rows("standing", &rows, palette))
+    }
+
+    /// A team battle's teams, best first, each with its top players.
+    fn teams(&self, detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
+        let battle = detail.team_battle.as_ref()?;
+        let teams = self.open.as_ref()?.teams.as_ref()?;
+        let rows: Vec<widgets::Standing> = teams
+            .iter()
+            .map(|team| widgets::Standing {
+                rank: team.rank.as_f64().unwrap_or_default() as u32,
+                name: battle
+                    .teams
+                    .iter()
+                    .find(|entry| entry.id == team.id)
+                    .map_or_else(|| team.id.clone(), |entry| entry.name.clone()),
+                detail: Some(
+                    team.players
+                        .iter()
+                        .take(3)
+                        .map(|player| player.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                        .into(),
+                )
+                .filter(|players: &SharedString| !players.is_empty()),
+                score: number(Some(&team.score))
+                    .unwrap_or_default()
+                    .to_string()
+                    .into(),
+                team: true,
+                ..Default::default()
+            })
+            .collect();
+        Some(
+            widgets::card(palette)
+                .gap(px(4.))
+                .child(widgets::heading("Teams", palette))
+                .when(rows.is_empty(), |card| {
+                    card.child(widgets::hint("No teams yet", palette))
+                })
+                .children(widgets::standings_rows("team", &rows, palette)),
+        )
     }
 
     /// The top game, watched with a click.
