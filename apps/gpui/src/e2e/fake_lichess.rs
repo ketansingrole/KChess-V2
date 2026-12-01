@@ -1363,6 +1363,7 @@ fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
     } else {
         path.strip_prefix("/api/tv/")
             .and_then(|rest| rest.strip_suffix("/feed"))
+            .filter(|channel| *channel != "featured")
     };
     if request.method == "GET"
         && let Some(channel) = channel
