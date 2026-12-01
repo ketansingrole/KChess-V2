@@ -117,6 +117,24 @@ core_api! {
         LogoutAll = "logoutAll" fn logout_all() -> AppData;
         #[writes(Accounts)]
         RemoveAccount = "removeAccount" fn remove_account(username: Username) -> AppData;
+        /// The connected accounts whose login lacks a permission KChess asks for now, so they
+        /// can be connected again before a feature needs it; accounts with every one are left out.
+        LoginChecks = "loginChecks" fn login_checks() -> Vec<crate::types::LoginCheck>;
+        /// The Lichess server code running now (`GET /api/version`).
+        LichessServer = "lichessServer" fn lichess_server() -> crate::types::LichessServer;
+        /// A connected account's Lichess preferences that KChess has settings for.
+        AccountPreferences = "accountPreferences" fn account_preferences(
+            account: Username
+        ) -> Reply<crate::types::LichessPreferences>;
+        /// A connected account's email address on Lichess.
+        AccountEmail = "accountEmail" fn account_email(account: Username) -> Reply<String>;
+        /// Whether a connected account is in Lichess's kid mode.
+        AccountKid = "accountKid" fn account_kid(account: Username) -> Reply<bool>;
+        /// Turn a connected account's kid mode on or off on Lichess. Answers `true` once done.
+        SetAccountKid = "setAccountKid" fn set_account_kid(
+            account: Username,
+            on: bool
+        ) -> Reply<bool>;
     }
 
     /// Chess.com players, whose games sync like Lichess games.

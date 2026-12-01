@@ -43,6 +43,9 @@ pub struct Session {
     pub listening: usize,
     /// The login no longer works: its streams close and Lichess answers 401.
     pub revoked: bool,
+    /// The login was granted before KChess asked for its newer permissions: `/api/token/test`
+    /// lists only the first few.
+    pub old_login: bool,
     /// A game is under way: reported on the event stream and in `account/playing`.
     pub game: bool,
     /// A correspondence game on the account's move is listed in `account/playing` too. The app
@@ -104,6 +107,8 @@ pub struct Session {
     pub checked: bool,
     /// A solved puzzle's result waits while this is set: Lichess still answering.
     pub hold_solves: bool,
+    /// The account is in kid mode.
+    pub kid: bool,
     /// Counts changes: a game stream sends the state again whenever this moves on.
     version: usize,
 }
@@ -262,6 +267,41 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             .unwrap_or_else(PoisonError::into_inner);
         sessions.get(&login).cloned()
     });
+    // Lichess says which permissions each login has, by the logins in the body: every one KChess
+    // asks for, or the first few for a login granted before the rest were added.
+    if (request.method.as_str(), request.path()) == ("POST", "/api/token/test") {
+        let sessions = server()
+            .sessions
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let answer: serde_json::Map<String, Value> = request
+            .body
+            .split(',')
+            .map(|token| {
+                let known = token
+                    .strip_prefix("lip_e2e_")
+                    .and_then(|code| sessions.get(code))
+                    .map(|session| {
+                        let scopes = if session.lock().old_login {
+                            "board:play,challenge:read,challenge:write".to_string()
+                        } else {
+                            kchess_core::lichess::oauth::OAUTH_SCOPES.join(",")
+                        };
+                        json!({ "scopes": scopes, "expires": null })
+                    })
+                    .unwrap_or(Value::Null);
+                (token.to_string(), known)
+            })
+            .collect();
+        drop(sessions);
+        return reply(out, &Value::Object(answer));
+    }
+    if (request.method.as_str(), request.path()) == ("GET", "/api/version") {
+        return reply(
+            out,
+            &json!({ "server": { "date": "2026-11-30T16:36:04Z", "commit": "090c812efcf2" } }),
+        );
+    }
     // A player's activity is public too: a few weeks of it, which each name staggers. Frank's
     // fails while `FRANK_FAILS` is set (a failed timeline tried again).
     if let Some(name) = request
@@ -859,9 +899,34 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             ndjson_lines(out, &synced)
         }
         ("POST", "/api/games/export/_ids") => ndjson(out),
+        ("GET", "/api/account/email") => reply(out, &json!({ "email": ACCOUNT_EMAIL })),
+        ("GET", "/api/account/kid") => {
+            let kid = session.lock().kid;
+            reply(out, &json!({ "kid": kid }))
+        }
+        ("POST", "/api/account/kid") => {
+            let mut session = session.lock();
+            session.kid = request.query("v").as_deref() == Some("true");
+            session
+                .writes
+                .push(format!("POST /api/account/kid?{}", request.query_string()));
+            reply(out, &json!({ "ok": true }))
+        }
+        // Merida pieces on the blue board, always a queen, coordinates outside; the rest as a new
+        // KChess profile has it.
+        ("GET", "/api/account/preferences") => reply(
+            out,
+            &json!({ "prefs": {
+                "pieceSet": "merida", "theme": "blue", "autoQueen": 3, "coords": 2,
+                "premove": true, "destination": true, "highlight": true
+            }, "language": "en-GB" }),
+        ),
         _ => not_found(out),
     }
 }
+
+/// The connected account's email address.
+pub const ACCOUNT_EMAIL: &str = "tester@example.org";
 
 /// The account's game download waits while `hold_games` is set: a sync still running.
 fn hold_games(session: &Handle) {

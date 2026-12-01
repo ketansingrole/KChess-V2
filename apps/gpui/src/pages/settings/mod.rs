@@ -7,6 +7,7 @@ mod appearance;
 mod data;
 pub(crate) mod defaults;
 mod engine;
+mod lichess_prefs;
 mod rows;
 mod speech_model;
 mod storage;
@@ -299,6 +300,8 @@ pub struct SettingsPage {
     /// The reads of `engine`, in any order as `size_reads`. A read from before a new engine
     /// path was chosen showed the engine it replaced.
     engine_reads: crate::loading::Epoch,
+    /// Updates: the Lichess server code running now, read when the section opens.
+    lichess_server: Option<kchess_contracts::types::LichessServer>,
     /// My accounts: the Chess.com username to add.
     chesscom_input: Entity<gpui_kit::component::input::InputState>,
     focus: FocusHandle,
@@ -585,6 +588,7 @@ impl SettingsPage {
             tablebase_progress: None,
             tablebase_error: None,
             tablebase_reads: crate::loading::Epoch::default(),
+            lichess_server: None,
             engine_reads: crate::loading::Epoch::default(),
             chesscom_input,
             focus: cx.focus_handle(),
@@ -621,6 +625,9 @@ impl SettingsPage {
         }
         if section == Section::Ai {
             crate::ai::handle(cx).update(cx, |ai, cx| ai.refresh(cx));
+        }
+        if section == Section::Updates && self.lichess_server.is_none() {
+            self.read_lichess_server(cx);
         }
         if section == Section::Storage {
             self.voice_model_error = None;

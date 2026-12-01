@@ -42,6 +42,25 @@ fn is_alerted(on: &bool) -> bool {
     *on
 }
 
+/// A connected account whose Lichess login lacks permissions KChess asks for now.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LoginCheck {
+    pub username: String,
+    /// The missing permissions (Lichess's scope names); every one when the login no longer
+    /// works.
+    pub missing: Vec<String>,
+}
+
+/// The Lichess server code running now: when it was built and its commit.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct LichessServer {
+    /// When it was built (ISO 8601).
+    pub date: String,
+    pub commit: String,
+}
+
 /// The core's settings, the accounts and how many games are synced.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -192,4 +211,42 @@ pub struct UsageReport {
     /// Size of the profile's own database (games, studies, accounts) on disk; the puzzles and
     /// game databases report theirs.
     pub db_bytes: u64,
+}
+
+/// The Lichess preferences of an account that have a KChess setting of the same meaning
+/// (`GET /api/account/preferences`), as Lichess numbers them; each is absent when Lichess
+/// did not send it.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct LichessPreferences {
+    /// Premoves allowed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub premove: Option<bool>,
+    /// Promote to a queen: 1 never, 2 when premoving, 3 always.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_queen: Option<u8>,
+    /// Piece animation: 0 none, 1 fast, 2 normal, 3 slow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub animation: Option<u8>,
+    /// Board coordinates: 0 none, 1 inside the board, 2 outside it, 3 on every square.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coords: Option<u8>,
+    /// Dots on the squares a piece can move to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination: Option<bool>,
+    /// The last move and a check marked on the board.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub highlight: Option<bool>,
+    /// Zen mode: 0 off, 1 on, 2 only in games.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zen: Option<u8>,
+    /// Blindfold: 0 off, 1 on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blindfold: Option<u8>,
+    /// The piece set's name, as Lichess names it (`cburnett`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub piece_set: Option<String>,
+    /// The board's colours, as Lichess names them (`brown`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub board_theme: Option<String>,
 }
