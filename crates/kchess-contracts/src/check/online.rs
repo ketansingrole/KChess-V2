@@ -295,6 +295,7 @@ struct SentOnlineOptions {
     fen: Option<String>,
     account: Option<String>,
     target: Option<String>,
+    ai_level: Option<u64>,
 }
 
 impl Validate for OnlineOptions {
@@ -310,6 +311,7 @@ impl Validate for OnlineOptions {
             ["fen"] => Some("Invalid position."),
             ["account"] => Some(USERNAME),
             ["target"] => Some("Invalid opponent."),
+            ["aiLevel"] => Some("Invalid computer level."),
             _ => None,
         })?;
         within(sent.minutes, 1, 180, Some("Invalid time control."), "")?;
@@ -341,6 +343,11 @@ impl Validate for OnlineOptions {
             }
             None => None,
         };
+        if let Some(level) = sent.ai_level {
+            within(level, 1, 8, Some("Invalid computer level."), "")?;
+            // The computer is the opponent: no player is challenged as well.
+            ensure(target.is_none(), Some("Invalid opponent."), "", String::new)?;
+        }
         // Both within 180: whole minutes and seconds.
         let small = |n: u64| u32::try_from(n).map_err(|error| error.to_string());
         Ok(OnlineOptions {
@@ -353,6 +360,7 @@ impl Validate for OnlineOptions {
             rated: sent.rated,
             target,
             account,
+            ai_level: sent.ai_level.map(|level| level as u8),
         })
     }
 }
@@ -674,6 +682,28 @@ mod tests {
             check::<OnlineOptions>(long),
             Err("Invalid time control.".into())
         );
+        // Lichess's computer plays at levels 1 to 8, and never beside a challenged player.
+        let computer = |level: Value, target: &str| {
+            check::<OnlineOptions>(obj(vec![
+                ("minutes", json!(10.0)),
+                ("increment", json!(0.0)),
+                ("color", Value::String("white".into())),
+                ("rated", Value::Bool(false)),
+                ("aiLevel", level),
+                ("target", Value::String(target.into())),
+            ]))
+            .map(|options| options.ai_level)
+        };
+        assert_eq!(computer(json!(8), ""), Ok(Some(8)));
+        assert_eq!(
+            computer(json!(9), ""),
+            Err("Invalid computer level.".into())
+        );
+        assert_eq!(
+            computer(json!(0), ""),
+            Err("Invalid computer level.".into())
+        );
+        assert_eq!(computer(json!(3), "Bob"), Err("Invalid opponent.".into()));
     }
 
     #[test]

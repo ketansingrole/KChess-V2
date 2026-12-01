@@ -71,6 +71,7 @@ mod lichess_fide;
 mod lichess_lookups;
 mod lichess_oauth;
 mod lichess_online;
+mod lichess_play;
 mod lichess_policy;
 mod lichess_puzzles;
 mod lichess_reviews;

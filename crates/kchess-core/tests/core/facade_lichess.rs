@@ -331,6 +331,33 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             true,
         ),
         (
+            "createGameLink",
+            vec![
+                json!({ "minutes": 10, "increment": 0, "color": "random", "rated": false,
+                         "account": "Alice" }),
+            ],
+            vec!["POST /api/challenge/open"],
+            true,
+        ),
+        (
+            "cancelGameLink",
+            vec![json!("Alice"), json!("Bm9vM8bj")],
+            vec!["POST /api/challenge/Bm9vM8bj/cancel"],
+            true,
+        ),
+        (
+            "showChallenge",
+            vec![json!("Alice"), json!("Chal1234")],
+            vec!["GET /api/challenge/Chal1234/show"],
+            true,
+        ),
+        (
+            "onlineBots",
+            vec![],
+            vec!["GET /api/bot/online?nb=50"],
+            false,
+        ),
+        (
             "accountPreferences",
             vec![json!("Alice")],
             vec!["GET /api/account/preferences"],
@@ -636,6 +663,12 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
     );
     assert_eq!(
         core.call("leaveTeam", vec![json!("Alice"), json!("club")])
+            .await
+            .unwrap(),
+        json!({ "needsReconnect": true })
+    );
+    assert_eq!(
+        core.call("showChallenge", vec![json!("Alice"), json!("Chal1234")])
             .await
             .unwrap(),
         json!({ "needsReconnect": true })

@@ -17,6 +17,8 @@ use serde_json::{Value, json};
 
 const OPPONENT: &str = "Opponent";
 const GAME: &str = "E2eGame1";
+/// The game link the account makes.
+pub const GAME_LINK: &str = "E2eLink1";
 /// The correspondence game `Session::correspondence_turn` lists.
 const CORRESPONDENCE_GAME: &str = "E2eCorr1";
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -108,6 +110,8 @@ pub struct Session {
     pub tournament: Option<&'static str>,
     /// The player went berserk: their clock is halved.
     pub berserked: bool,
+    /// The game is against Lichess's computer at this level, which has no account.
+    pub ai: Option<u8>,
     /// The game's board stream says it is correspondence: three days a move, no clock. (Its
     /// listing stays rapid, so it still comes to the board on its own.)
     pub correspondence: bool,
@@ -621,6 +625,19 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     }
     match (request.method.as_str(), request.path()) {
         ("GET", "/api/broadcast/top") => return reply(out, &broadcast_listing()),
+        // The bots online are public: two, one with a rating in each speed KChess plays.
+        ("GET", "/api/bot/online") => {
+            return ndjson_lines(
+                out,
+                &[
+                    json!({ "id": "maia1", "username": "maia1", "title": "BOT",
+                            "perfs": { "blitz": { "rating": 1342 }, "rapid": { "rating": 1560 },
+                                       "classical": { "rating": 1693 } } }),
+                    json!({ "id": "e2ebot", "username": "E2eBot", "title": "BOT",
+                            "perfs": { "rapid": { "rating": 2100 } } }),
+                ],
+            );
+        }
         ("GET", "/display") => {
             let cover: &[u8] = match request.query("path").as_deref() {
                 Some("light.png") => include_bytes!("../../build/icon-light.png"),
@@ -725,6 +742,8 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             }
             return pgn(out, "");
         }
+        // Any other game is one Lichess has not got (a challenge's id, say): it exports nothing.
+        ("POST", "/api/games/export/_ids") => return pgn(out, ""),
         _ => {}
     }
     // Nobody signed in: no answer at all.
@@ -942,6 +961,82 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
                 .collect();
             reply(out, &json!({ "in": inbox, "out": [] }))
         }
+        // A game against the computer starts at once, as the event stream then says.
+        ("POST", "/api/challenge/ai") => {
+            let mut session = session.lock();
+            session
+                .writes
+                .push(format!("POST /api/challenge/ai {}", request.body));
+            session.game = true;
+            let level = request
+                .body
+                .split('&')
+                .find_map(|pair| pair.strip_prefix("level="))
+                .and_then(|level| level.parse().ok());
+            session.ai = level;
+            let mut game = summary(false, None);
+            game["opponent"] = json!({
+                "id": null,
+                "username": format!("A.I. level {}", level.unwrap_or(1)),
+                "ai": level,
+            });
+            session
+                .events
+                .push(json!({ "type": "gameStart", "game": game }));
+            session.changed();
+            kchess_testkit::json(
+                out,
+                201,
+                &json!({ "id": GAME, "speed": "rapid", "rated": false, "player": "white",
+                         "fullId": format!("{GAME}abcd") }),
+            )
+        }
+        // A game link, which nobody opens.
+        ("POST", "/api/challenge/open") => {
+            session
+                .lock()
+                .writes
+                .push(format!("POST /api/challenge/open {}", request.body));
+            let url = format!("https://lichess.org/{GAME_LINK}");
+            reply(
+                out,
+                &json!({
+                    "id": GAME_LINK, "url": url, "status": "created",
+                    "challenger": null, "destUser": null,
+                    "urlWhite": format!("{url}?color=white"), "urlBlack": format!("{url}?color=black"),
+                }),
+            )
+        }
+        // A challenge by its link: Bob's to the account, still open.
+        ("GET", p) if p.starts_with("/api/challenge/") && p.ends_with("/show") => {
+            let id = p
+                .trim_start_matches("/api/challenge/")
+                .trim_end_matches("/show")
+                .to_string();
+            let username = session.lock().username.clone();
+            reply(
+                out,
+                &json!({
+                    "id": id,
+                    "url": format!("https://lichess.org/{id}"),
+                    "status": "created",
+                    "challenger": { "id": "bob", "name": "Bob", "rating": 1700 },
+                    "destUser": { "id": username.to_lowercase(), "name": username, "rating": 1500 },
+                    "variant": { "key": "standard", "name": "Standard" },
+                    "rated": false,
+                    "speed": "rapid",
+                    "timeControl": { "type": "clock", "limit": 600, "increment": 5 },
+                    "color": "white",
+                    "perf": { "icon": "", "name": "Rapid" },
+                    "direction": "in",
+                }),
+            )
+        }
+        // Time given to the opponent of the game under way.
+        ("POST", p) if p.starts_with("/api/round/") => {
+            session.lock().writes.push(format!("POST {p}"));
+            reply(out, &json!({ "ok": true }))
+        }
         ("POST", p) if p.starts_with("/api/challenge/") => {
             let mut answered = session.lock();
             answered.writes.push(format!("POST {p}"));
@@ -965,7 +1060,6 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             let synced = session.lock().synced.clone();
             ndjson_lines(out, &synced)
         }
-        ("POST", "/api/games/export/_ids") => ndjson(out),
         ("GET", "/api/account/email") => reply(out, &json!({ "email": ACCOUNT_EMAIL })),
         ("GET", "/api/account/kid") => {
             let kid = session.lock().kid;
@@ -2140,6 +2234,9 @@ fn full(session: &Session) -> Value {
     });
     if let Some(tournament) = session.tournament {
         full["tournamentId"] = json!(tournament);
+    }
+    if let Some(level) = session.ai {
+        full["black"] = json!({ "aiLevel": level });
     }
     if session.correspondence {
         full["clock"] = Value::Null;
