@@ -34,6 +34,8 @@ fn the_lichess_ai_is_played_from_the_form(cx: &mut gpui_kit::TestAppContext) {
         "POST /api/challenge/ai level=5&clock.limit=900&clock.increment=10&color=random",
     );
     app.find("online-abort");
+    // The computer takes no time given: "+15 seconds" is a player's.
+    assert!(!app.shows("online-add-time"));
     assert!(
         !writes(&lichess)
             .iter()
@@ -97,6 +99,22 @@ fn a_pasted_challenge_link_shows_the_challenge_to_accept(cx: &mut gpui_kit::Test
     app.cx
         .write_to_clipboard(gpui_kit::ClipboardItem::new_string(
             "https://lichess.org/Chal1234?color=black".into(),
+        ));
+    app.press("secondary-v");
+    app.wait_for_page(crate::pages::Page::Online);
+    app.click(("challenge-accept", 0usize));
+    wait_for_write(&mut app, &lichess, "POST /api/challenge/Chal1234/accept");
+}
+
+/// A challenge's plain link reads as a game's: Lichess has no game by it yet, so the challenge is
+/// shown, and Accept answers it. It once ended at "That game is not on Lichess".
+#[gpui_kit::test]
+fn a_pasted_plain_link_with_no_game_shows_its_challenge(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, lichess) = Harness::signed_in(cx, false);
+    app.open("Puzzles");
+    app.cx
+        .write_to_clipboard(gpui_kit::ClipboardItem::new_string(
+            "https://lichess.org/Chal1234".into(),
         ));
     app.press("secondary-v");
     app.wait_for_page(crate::pages::Page::Online);

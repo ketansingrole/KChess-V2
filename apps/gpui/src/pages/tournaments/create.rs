@@ -353,25 +353,11 @@ impl Render for CreateArena {
                 )
             })
             .when(self.reconnect, |form| {
-                form.child(widgets::StatusBanner::new(widgets::Tone::Alert, icon("key-round"), "Lichess needs a new permission".into()).detail(format!(
-                            "Connect @{} again to allow creating tournaments",
-                            self.account
-                        )
-                        .into(),).extra(h_flex()
-                            .child(
-                                Button::new("arena-reconnect")
-                                    .small()
-                                    .outline()
-                                    .icon(icon("log-in"))
-                                    .label("Reconnect")
-                                    .on_click(|_, window, cx| {
-                                        window.close_dialog(cx);
-                                        crate::accounts::handle(cx).update(cx, |accounts, cx| {
-                                            accounts.connect(window, cx)
-                                        })
-                                    }),
-                            )
-                            .into_any_element(),))
+                form.child(widgets::reconnect_banner(
+                    "arena-reconnect",
+                    format!("Connect @{} again to allow creating tournaments", self.account),
+                    true,
+                ))
             })
             .child(crate::widgets::dialog_footer(
                 self.creating

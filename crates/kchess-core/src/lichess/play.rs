@@ -8,7 +8,7 @@ use super::accounts::{Lichess, Reply, path_segment};
 use super::client::Lane;
 use super::decode::Loose;
 use super::online::requests::game_body;
-use kchess_contracts::error::{CoreError, Result as CoreResult};
+use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::types::{GameLinks, OnlineBot, OnlineOptions, UsageKind};
 
 /// How many bots the list asks for.
@@ -102,7 +102,8 @@ impl Lichess {
         .await
     }
 
-    /// `POST /api/challenge/{id}/cancel` as the account that made the game link.
+    /// `POST /api/challenge/{id}/cancel` as the account that made the game link: `false` when
+    /// Lichess no longer has it (someone joined, or it expired), so nothing was left to withdraw.
     pub async fn cancel_game_link(&self, account: &str, id: &str) -> CoreResult<Reply<bool>> {
         self.as_account(account, UsageKind::Play, |auth| async move {
             self.client()
@@ -114,6 +115,10 @@ impl Lichess {
                 .read_json::<Value>()
                 .await
                 .map(|_| true)
+                .or_else(|cause| match cause.kind {
+                    Some(ErrorKind::NotFound) => Ok(false),
+                    _ => Err(cause),
+                })
         })
         .await
     }

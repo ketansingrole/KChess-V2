@@ -12,7 +12,7 @@ use kchess_contracts::types::{ChallengeColor, GameLinks, OnlineOptions, Reply};
 use super::OnlinePage;
 use crate::assets::icon;
 use crate::core::AppCore;
-use crate::theme::{Palette, radii};
+use crate::theme::Palette;
 use crate::widgets;
 
 /// The game link made on the page, and its requests.
@@ -180,7 +180,11 @@ impl OnlinePage {
             }
         }
         if let Some(account) = &link.reconnect {
-            card = card.child(reconnect_banner("online-link-reconnect", account, palette));
+            card = card.child(widgets::reconnect_banner(
+                "online-link-reconnect",
+                format!("Connect @{account} again to allow game links"),
+                false,
+            ));
         }
         card.children(link.request.error().cloned().map(|error| {
             div()
@@ -189,31 +193,6 @@ impl OnlinePage {
                 .child(error)
         }))
     }
-}
-
-/// Lichess refused `account`'s login: connect it again, as a message's dialog asks.
-pub(super) fn reconnect_banner(id: &'static str, account: &str, palette: &Palette) -> Div {
-    h_flex()
-        .gap(px(8.))
-        .p(px(12.))
-        .rounded(radii::BOX)
-        .bg(crate::theme::tint(palette.warning, 10.))
-        .text_size(px(13.))
-        .child(icon("key-round").size(px(16.)).text_color(palette.warning))
-        .child(v_flex().flex_1().child(format!(
-            "Lichess needs a new permission. Connect @{account} again."
-        )))
-        .child(
-            Button::new(id)
-                .small()
-                .outline()
-                .icon(icon("log-in"))
-                .label("Reconnect")
-                .on_click(|_, window, cx| {
-                    crate::accounts::handle(cx)
-                        .update(cx, |accounts, cx| accounts.connect(window, cx));
-                }),
-        )
 }
 
 #[cfg(test)]

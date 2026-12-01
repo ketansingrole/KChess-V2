@@ -83,7 +83,6 @@ impl OnlinePage {
             .child(self.challenge_list(cx, palette))
             .child(self.game_link_card(cx, palette))
             .child(self.ongoing_list(cx, palette))
-            .child(self.bot_list(cx, palette))
             .child(
                 Button::new("online-tournaments")
                     .outline()
@@ -92,6 +91,8 @@ impl OnlinePage {
                     .label("Tournaments")
                     .on_click(|_, window, cx| crate::shell::open(Page::Tournaments, window, cx)),
             )
+            // Last: however many bots come, nothing under them moves as they load.
+            .child(self.bot_list(cx, palette))
     }
 
     fn challenge_list(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {

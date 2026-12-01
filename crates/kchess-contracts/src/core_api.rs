@@ -344,7 +344,8 @@ core_api! {
         CreateGameLink = "createGameLink" fn create_game_link(
             options: crate::types::OnlineOptions
         ) -> Reply<GameLinks>;
-        /// Withdraw a game link `account` made. Answers `true` once done.
+        /// Withdraw a game link `account` made. Answers `true` once done, `false` when Lichess no
+        /// longer has it (someone joined, or it expired).
         CancelGameLink = "cancelGameLink" fn cancel_game_link(
             account: Username,
             id: GameId

@@ -76,6 +76,8 @@ pub struct Session {
     pub tournament: Option<&'static str>,
     /// The player went berserk: their clock is halved.
     pub berserked: bool,
+    /// The game is against Lichess's computer at this level, which has no account.
+    pub ai: Option<u8>,
     /// The game's board stream says it is correspondence: three days a move, no clock. (Its
     /// listing stays rapid, so it still comes to the board on its own.)
     pub correspondence: bool,
@@ -672,6 +674,8 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             }
             return pgn(out, "");
         }
+        // Any other game is one Lichess has not got (a challenge's id, say): it exports nothing.
+        ("POST", "/api/games/export/_ids") => return pgn(out, ""),
         _ => {}
     }
     // Nobody signed in: no answer at all.
@@ -893,9 +897,21 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
                 .writes
                 .push(format!("POST /api/challenge/ai {}", request.body));
             session.game = true;
+            let level = request
+                .body
+                .split('&')
+                .find_map(|pair| pair.strip_prefix("level="))
+                .and_then(|level| level.parse().ok());
+            session.ai = level;
+            let mut game = summary(false, None);
+            game["opponent"] = json!({
+                "id": null,
+                "username": format!("A.I. level {}", level.unwrap_or(1)),
+                "ai": level,
+            });
             session
                 .events
-                .push(json!({ "type": "gameStart", "game": summary(false, None) }));
+                .push(json!({ "type": "gameStart", "game": game }));
             session.changed();
             kchess_testkit::json(
                 out,
@@ -975,7 +991,6 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             let synced = session.lock().synced.clone();
             ndjson_lines(out, &synced)
         }
-        ("POST", "/api/games/export/_ids") => ndjson(out),
         _ => not_found(out),
     }
 }
@@ -1453,6 +1468,9 @@ fn full(session: &Session) -> Value {
     });
     if let Some(tournament) = session.tournament {
         full["tournamentId"] = json!(tournament);
+    }
+    if let Some(level) = session.ai {
+        full["black"] = json!({ "aiLevel": level });
     }
     if session.correspondence {
         full["clock"] = Value::Null;

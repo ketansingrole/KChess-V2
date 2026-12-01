@@ -173,9 +173,9 @@ pub fn game_link(text: &str) -> Option<GameLink> {
     })
 }
 
-/// The challenge a Lichess challenge link names: a colour link (`lichess.org/abcdefgh?color=white`,
-/// as a game link's makes them) or `lichess.org/game/abcdefgh`. A plain `lichess.org/abcdefgh`
-/// names a game or a challenge alike, and is read as a game (`game_link`).
+/// The challenge a Lichess colour link names (`lichess.org/abcdefgh?color=white`, as a game link's
+/// makes them). A plain `lichess.org/abcdefgh` names a game or a challenge alike, and is read as a
+/// game (`game_link`) that is shown as a challenge when Lichess has no game for it.
 pub fn challenge_link(text: &str) -> Option<String> {
     let rest = lichess_path(text)?;
     let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
@@ -184,12 +184,8 @@ pub fn challenge_link(text: &str) -> Option<String> {
     let colour = query
         .split(['&', '#'])
         .any(|pair| matches!(pair, "color=white" | "color=black"));
-    let id = match path.strip_prefix("game/") {
-        Some(id) => id,
-        None if colour => path,
-        None => return None,
-    };
-    (id.len() == 8 && id.bytes().all(|byte| byte.is_ascii_alphanumeric())).then(|| id.to_string())
+    (colour && path.len() == 8 && path.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+        .then(|| path.to_string())
 }
 
 #[cfg(test)]
@@ -202,11 +198,6 @@ mod link_tests {
         for (text, id) in [
             ("https://lichess.org/Bm9vM8bj?color=white", Some("Bm9vM8bj")),
             ("lichess.org/Bm9vM8bj?color=black", Some("Bm9vM8bj")),
-            ("https://lichess.org/game/Bm9vM8bj", Some("Bm9vM8bj")),
-            (
-                "https://lichess.org/game/Bm9vM8bj?color=white",
-                Some("Bm9vM8bj"),
-            ),
             // A game's link, or a colour that is not one.
             ("https://lichess.org/Bm9vM8bj", None),
             ("https://lichess.org/Bm9vM8bj/black", None),

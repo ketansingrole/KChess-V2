@@ -66,6 +66,9 @@ async fn a_game_link_is_made_and_withdrawn_as_the_account() {
             })
             .to_string(),
         ),
+        "/api/challenge/Gone0000/cancel" => {
+            Reply::Json(404, json!({ "error": "Not found" }).to_string())
+        }
         _ => Reply::Json(200, json!({ "ok": true }).to_string()),
     })
     .await;
@@ -105,6 +108,10 @@ async fn a_game_link_is_made_and_withdrawn_as_the_account() {
     let cancel = fixture.to("/api/challenge/Bm9vM8bj/cancel");
     assert_eq!(cancel[0].method, "POST");
     assert_eq!(cancel[0].header("Authorization"), Some("Bearer lip_alice"));
+    // A link someone joined, or that expired, is gone already: nothing is left to withdraw. Its
+    // failure once kept the link on the page for good.
+    let gone = lichess.cancel_game_link("Alice", "Gone0000").await.unwrap();
+    assert_eq!(gone, Outcome::Done(false));
 }
 
 /// A game link names no opponent: one asked for with a player or the computer sends nothing.

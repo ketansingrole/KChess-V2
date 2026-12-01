@@ -1,4 +1,4 @@
-use super::describe_control;
+use super::{correspondence_started, describe_control};
 use kchess_board::testing::Started;
 
 /// A board page's app with the live game of its own, its Lichess at `origin`.
@@ -15,6 +15,15 @@ fn clock(limit: u64, increment: u64) -> ChallengeTimeControl {
         limit: Number::from(limit),
         increment: Number::from(increment),
     }
+}
+
+/// A correspondence game against Lichess's computer starts at once: it was once told as a seek
+/// left open on Lichess for someone to join.
+#[test]
+fn a_correspondence_start_says_what_it_became() {
+    assert!(correspondence_started(None, true).contains("against Lichess AI started"));
+    assert!(correspondence_started(Some("Bob".into()), false).contains("sent to @Bob"));
+    assert!(correspondence_started(None, false).contains("seek created"));
 }
 
 #[test]

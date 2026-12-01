@@ -93,17 +93,13 @@ impl OnlinePage {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .child(
-                                h_flex()
-                                    .gap(px(4.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .children(bot.title.clone())
-                                    .child(player_link(
-                                        ("online-bot", index),
-                                        bot.username.clone(),
-                                        palette.primary,
-                                    )),
-                            )
+                            .child(h_flex().gap(px(4.)).font_weight(FontWeight::MEDIUM).child(
+                                player_link(
+                                    ("online-bot", index),
+                                    bot.username.clone(),
+                                    palette.primary,
+                                ),
+                            ))
                             .child(
                                 div()
                                     .text_size(px(12.))

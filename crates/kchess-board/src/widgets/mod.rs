@@ -14,6 +14,7 @@ use crate::theme::{Palette, radii, tint};
 
 mod moves;
 mod players;
+mod reconnect;
 mod setting_rows;
 mod standings;
 #[cfg(test)]
@@ -21,6 +22,7 @@ mod tests;
 
 pub use moves::*;
 pub use players::*;
+pub use reconnect::*;
 pub use setting_rows::*;
 pub use standings::*;
 

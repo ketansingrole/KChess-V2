@@ -185,20 +185,18 @@ impl Link {
             Link::Challenge(id) => vec![answer_challenge(id)],
             Link::Game(link) => {
                 let id = link.id.clone();
-                // A challenge's link reads as a game's: the challenge is offered after the game.
-                vec![
-                    command(
-                        ActionInfo::new(
-                            format!("pasted:game:{id}"),
-                            "Open this game on the analysis board",
-                            "microscope",
-                            "",
-                        ),
-                        Some(id.clone()),
-                        move |window, cx| crate::pages::analysis::open_linked(&link, window, cx),
+                // A plain link may name a challenge: one with no game is shown as one
+                // (`open_linked`).
+                vec![command(
+                    ActionInfo::new(
+                        format!("pasted:game:{id}"),
+                        "Open this game on the analysis board",
+                        "microscope",
+                        "",
                     ),
-                    answer_challenge(id),
-                ]
+                    Some(id),
+                    move |window, cx| crate::pages::analysis::open_linked(&link, window, cx),
+                )]
             }
             Link::ChesscomGame(id) => vec![command(
                 ActionInfo::new(

@@ -570,7 +570,40 @@ impl OnlinePage {
             .gap(px(16.))
             .flex_1()
             .min_w(px(340.))
-            .child(widgets::heading("Find a game", palette));
+            // Who to play, beside the heading: a row of its own pushed Start below a 880 px
+            // window.
+            .child(
+                h_flex()
+                    .justify_between()
+                    .gap(px(12.))
+                    .child(widgets::heading("Find a game", palette))
+                    .child(widgets::pills(
+                        "online-opponent",
+                        vec![
+                            Pill {
+                                icon: Some(icon("users")),
+                                label: SharedString::new_static("A person"),
+                                badge: None,
+                                disabled: false,
+                            },
+                            Pill {
+                                icon: Some(icon("cpu")),
+                                label: SharedString::new_static("Lichess AI"),
+                                badge: None,
+                                disabled: false,
+                            },
+                        ],
+                        usize::from(form.computer),
+                        |index, _, cx| {
+                            crate::online::handle(cx).update(cx, |online, cx| {
+                                online.form.computer = index == 1;
+                                cx.notify();
+                            })
+                        },
+                        true,
+                        palette,
+                    )),
+            );
         if connected.len() > 1 {
             card = card.child(field(
                 "Account",
@@ -580,35 +613,20 @@ impl OnlinePage {
                     .into_any_element(),
             ));
         }
-        card = card
-            .child(field(
-                "Kind of game",
-                None,
-                pills(
-                    "online-mode",
-                    vec![
-                        (Some(icon("timer")), "Real time".into()),
-                        (Some(icon("mail")), "Correspondence".into()),
-                    ],
-                    usize::from(form.correspondence),
-                    |form, index| form.correspondence = index == 1,
-                )
-                .into_any_element(),
-            ))
-            .child(field(
-                "Opponent",
-                None,
-                pills(
-                    "online-opponent",
-                    vec![
-                        (Some(icon("users")), "A person".into()),
-                        (Some(icon("cpu")), "Lichess AI".into()),
-                    ],
-                    usize::from(form.computer),
-                    |form, index| form.computer = index == 1,
-                )
-                .into_any_element(),
-            ));
+        card = card.child(field(
+            "Kind of game",
+            None,
+            pills(
+                "online-mode",
+                vec![
+                    (Some(icon("timer")), "Real time".into()),
+                    (Some(icon("mail")), "Correspondence".into()),
+                ],
+                usize::from(form.correspondence),
+                |form, index| form.correspondence = index == 1,
+            )
+            .into_any_element(),
+        ));
         if form.computer {
             card = card.child(field(
                 "Level",

@@ -94,8 +94,10 @@ fn playing_actions(online: &OnlineState) -> Vec<LiveAction> {
     if started && model.draw_offer == Offer::None {
         actions.push(LiveAction::OfferDraw);
     }
-    // Time is given only on a running clock, and not in an arena, whose clocks are its own.
+    // Time is given only on a running clock, to a player (Lichess's computer takes none), and not
+    // in an arena, whose clocks are its own.
     if !online.correspondence()
+        && !model.opponent_id.is_empty()
         && model.online_clock_config.is_some()
         && model.online_tournament.is_empty()
     {
