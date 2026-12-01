@@ -489,6 +489,24 @@ fn the_retention_cap_is_applied_once_per_completed_sync_not_on_every_page() {
     );
 }
 
+/// A pasted link names a game but not who synced it: the game is found by its id alone, with its
+/// PGN, from the first account by name when several played it, and a game not synced is none.
+#[test]
+fn a_synced_game_is_found_by_its_id_alone() {
+    let store = fresh();
+    seed_shared_and_private(&store);
+    let found = |id: &str| {
+        store
+            .read(|c| games::synced_game(c.db, id))
+            .expect("syncedGame")
+    };
+    let private = found("Private1");
+    assert_eq!(private["account"], json!("Alice"));
+    assert_eq!(private["pgn"], json!("1. e4 e5 *"));
+    assert_eq!(found("Shared01")["account"], json!("Alice"));
+    assert_eq!(found("Missing1"), Value::Null);
+}
+
 /// Alice and Bob both played Shared01; Private1 is Alice's alone, with a review and lookups.
 fn seed_shared_and_private(store: &Store) {
     save_games(

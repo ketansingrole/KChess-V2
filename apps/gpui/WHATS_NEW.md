@@ -9,10 +9,11 @@ with nothing there.
 
 ## Unreleased
 
-You can rename your game databases.
+A Chess.com game link opens your game on the analysis board, and you can rename your game databases.
 
 ### Added
 
+- Paste a Chess.com game link into Quick Pick or the analysis board's Import to open that game, from your side, once your Chess.com games are synced.
 - Rename on the Database page, and in Manage, gives a game database a new name.
 
 ## 2026.11.11 (2026-11-30)

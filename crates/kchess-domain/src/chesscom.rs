@@ -46,6 +46,32 @@ pub fn is_game_id(id: &str) -> bool {
         })
 }
 
+/// The game a pasted chess.com link names, as KChess keeps its id: `chess.com/game/live/123`
+/// and `chess.com/game/daily/123`, the older `chess.com/live/game/123` and
+/// `chess.com/daily/game/123`, and each under `chess.com/analysis/`; with or without the scheme,
+/// `www.` or `m.`, a query or an anchor. `None` for anything else, a Lichess link included.
+pub fn pasted_game_link(text: &str) -> Option<String> {
+    let text = text.trim();
+    let rest = text
+        .strip_prefix("https://")
+        .or_else(|| text.strip_prefix("http://"))
+        .unwrap_or(text);
+    let rest = rest
+        .strip_prefix("www.")
+        .or_else(|| rest.strip_prefix("m."))
+        .unwrap_or(rest);
+    let path = rest.strip_prefix("chess.com/")?;
+    let path = path.split(['?', '#']).next()?.trim_end_matches('/');
+    let path = path.strip_prefix("analysis/").unwrap_or(path);
+    let parts: Vec<&str> = path.split('/').collect();
+    let (kind, number) = match parts.as_slice() {
+        ["game", kind @ ("live" | "daily"), number]
+        | [kind @ ("live" | "daily"), "game", number] => (*kind, *number),
+        _ => return None,
+    };
+    game_id(&format!("{kind}/{number}"))
+}
+
 /// A game's id from its link: `https://www.chess.com/game/live/123` is `cc-l123`.
 pub fn game_id(url: &str) -> Option<String> {
     let path = url.split(['?', '#']).next()?.trim_end_matches('/');
@@ -388,6 +414,47 @@ mod tests {
         assert_eq!(row["id"], "cc-d987654");
         assert_eq!(row["speed"], "correspondence");
         assert_eq!(row["perf"], "correspondence");
+    }
+
+    /// Each form of a pasted Chess.com game link reads as the id its synced game is kept under.
+    #[test]
+    fn pasted_game_links_name_their_game() {
+        for (link, id) in [
+            (
+                "https://www.chess.com/game/live/104785391234",
+                "cc-l104785391234",
+            ),
+            ("https://www.chess.com/game/daily/987654", "cc-d987654"),
+            ("chess.com/game/live/42/", "cc-l42"),
+            ("http://chess.com/live/game/42", "cc-l42"),
+            ("https://www.chess.com/daily/game/987654", "cc-d987654"),
+            (
+                "https://m.chess.com/game/live/42?username=someone",
+                "cc-l42",
+            ),
+            ("https://www.chess.com/game/live/42#3", "cc-l42"),
+            (
+                "https://www.chess.com/analysis/game/live/42?tab=review",
+                "cc-l42",
+            ),
+            ("https://www.chess.com/analysis/game/daily/42", "cc-d42"),
+            ("  https://www.chess.com/game/live/42\n", "cc-l42"),
+        ] {
+            assert_eq!(pasted_game_link(link).as_deref(), Some(id), "{link}");
+        }
+        for link in [
+            "https://www.chess.com/game/computer/42",
+            "https://www.chess.com/game/live/abc",
+            "https://www.chess.com/game/live",
+            "https://www.chess.com/member/hikaru",
+            "https://www.chess.com/game/live/42/extra",
+            "https://api.chess.com/pub/game/live/42",
+            "https://notchess.com/game/live/42",
+            "https://lichess.org/game/live/42",
+            "https://lichess.org/abcdEFGH",
+        ] {
+            assert_eq!(pasted_game_link(link), None, "{link}");
+        }
     }
 
     #[test]
