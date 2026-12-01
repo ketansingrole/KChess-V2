@@ -962,6 +962,15 @@ mod tests {
         }
 
         assert!(Arc::ptr_eq(&shape("held"), &held));
+        // KChess patch: a layout nothing holds is kept in `retained`, not dropped, until new
+        // fonts are added.
+        assert!(dropped.upgrade().is_some());
+        text_system
+            .line_layout_cache
+            .state
+            .borrow_mut()
+            .retained
+            .clear();
         assert!(dropped.upgrade().is_none());
     }
 
