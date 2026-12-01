@@ -658,6 +658,16 @@ impl GameDbService {
         if !file.is_file() {
             return Err(CoreError::new("That database is not on this computer."));
         }
+        // Two databases of one name could not be told apart in a picker.
+        let taken = self.status().await?.databases.into_iter().any(|other| {
+            other.id != id && other.name.trim().to_lowercase() == name.trim().to_lowercase()
+        });
+        if taken {
+            return Err(CoreError::new(format!(
+                "Another database is named “{}”.",
+                name.trim()
+            )));
+        }
         let result = tokio::task::spawn_blocking(move || {
             let db = schema::open_write(&file)?;
             db.execute("UPDATE meta SET name = ?1 WHERE id = 1", [name])

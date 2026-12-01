@@ -393,6 +393,30 @@ impl GameDb {
         .detach();
     }
 
+    /// Renames database `id` to `name`; the list follows the core's answer. A refusal (a name
+    /// another database has, say) is the asker's to show, so it is answered, not shown here.
+    pub fn rename(
+        &mut self,
+        id: String,
+        name: String,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<(), kchess_contracts::CoreError>> {
+        self.reads.invalidate();
+        let rename = cx.global::<AppCore>().request(calls::GameDbRename {
+            database: DatabaseId(id),
+            name: DatabaseName(name),
+        });
+        cx.spawn(async move |this, cx| {
+            let status = rename.await?;
+            this.update(cx, |this, cx| {
+                this.status = status;
+                cx.notify();
+            })
+            .ok();
+            Ok(())
+        })
+    }
+
     pub fn cancel(&mut self, cx: &mut Context<Self>) {
         self.cancelling = true;
         let cancel = cx.global::<AppCore>().request(calls::GameDbCancel {});

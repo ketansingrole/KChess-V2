@@ -9,15 +9,15 @@ with nothing there.
 
 ## Unreleased
 
-Players looks up Chess.com players too, and a Chess.com game link opens your game on the analysis board. Insights shows which tactics your mistakes come from and Practice drills that kind. Puzzles you miss come back for another try, Home lists the ones due today, and games have sounds for their end, a berserk and Atomic's explosions.
+A Chess.com game link opens your game on the analysis board, Insights shows which tactics your mistakes come from and Practice drills that kind, and games have sounds for their end, a berserk and Atomic's explosions. Puzzles you miss come back for another try, Home lists the ones due today, and you can rename your game databases.
 
 ### Added
 
-- Players looks up Chess.com players too: choose Chess.com above the search to see a player's rating in each speed, their best rating and their wins, draws and losses.
 - Paste a Chess.com game link into Quick Pick or the analysis board's Import to open that game, from your side, once your Chess.com games are synced.
 - Insights counts the tactics behind your mistakes and blunders in your reviewed games, such as pieces left hanging or forks missed. Click one to practise only those positions in Your mistakes.
 - A game you win, lose or draw ends with a sound of its own, and so does going berserk in an arena and a capture in Atomic, which explodes. Settings → Game sounds turns them off with the move sounds.
 - A puzzle you miss comes back the next day, then further apart each time you solve it. Today's practice on Home lists the ones due and plays them one after another.
+- Rename on the Database page, and in Manage, gives a game database a new name.
 
 ## 2026.11.11 (2026-11-30)
 

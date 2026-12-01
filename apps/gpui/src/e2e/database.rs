@@ -1,5 +1,5 @@
 //! The Database page: importing a PGN file, searching and paging its games, opening one on the
-//! analysis board, the games with a position, and deleting the database.
+//! analysis board, the games with a position, and renaming and deleting the database.
 
 use gpui_kit::test::TestWindowExt as _;
 
@@ -237,6 +237,70 @@ fn an_earlier_status_read_does_not_undo_a_rename_elsewhere(cx: &mut gpui_kit::Te
     app.wait_for("the database renamed elsewhere", |_, cx| renamed(cx));
     early.release();
     app.holds_for_a_while("the new name", |_, cx| renamed(cx));
+}
+
+/// The database shown is renamed from the page: another database's name, whatever its case, is
+/// refused in the dialog, which stays open; a new name closes it and shows in the picker and in
+/// Manage, which renames too.
+#[gpui_kit::test]
+fn a_database_is_renamed_unless_another_has_the_name(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_board::game_db::GameDbHandle;
+    use kchess_contracts::calls::GameDbImport;
+    use kchess_contracts::check::{DatabaseName, PgnFilePath};
+    use kchess_contracts::types::ProfileArea;
+    let mut app = Harness::start(cx);
+    import_games(&mut app);
+    let files = tempfile::tempdir().expect("a folder for the file");
+    let path = files.path().join("club.pgn");
+    std::fs::write(&path, GAMES).expect("the file");
+    app.request(GameDbImport {
+        path: PgnFilePath(path.to_string_lossy().into_owned()),
+        into: None,
+        name: Some(DatabaseName("Club games".into())),
+    });
+    app.changed_elsewhere(&[ProfileArea::GameDb]);
+    let names = |cx: &gpui_kit::App| -> Vec<String> {
+        cx.global::<GameDbHandle>()
+            .0
+            .read(cx)
+            .databases()
+            .iter()
+            .map(|database| database.name.clone())
+            .collect()
+    };
+    app.wait_for("both databases listed", |_, cx| {
+        names(cx) == ["Club games", "tata"]
+    });
+
+    app.click("database-rename");
+    app.fill_in_dialog("Name", "CLUB games");
+    app.click("name-confirm");
+    assert_eq!(
+        app.find("name-error").label(),
+        Some("Another database is named “CLUB games”.")
+    );
+    assert_eq!(app.cx.update(|cx| names(cx)), ["Club games", "tata"]);
+    app.fill_in_dialog("Name", "Tata Steel 2024");
+    app.click("name-confirm");
+    app.wait_gone("name-confirm");
+    app.wait_for("the new name listed", |_, cx| {
+        names(cx) == ["Club games", "Tata Steel 2024"]
+    });
+
+    // Manage renames each database too.
+    app.click("database-manage");
+    app.click(("manage-rename", 0usize));
+    app.fill_in_dialog("Name", "Club 2023");
+    app.click("name-confirm");
+    app.wait_for("the name from Manage", |_, cx| {
+        names(cx) == ["Club 2023", "Tata Steel 2024"]
+    });
+    let row = app
+        .find(("manage-database", 0usize))
+        .label()
+        .unwrap_or_default()
+        .to_string();
+    assert!(row.starts_with("Club 2023, "), "{row}");
 }
 
 /// Every game database is listed to manage, with where it came from, its games and size, and
