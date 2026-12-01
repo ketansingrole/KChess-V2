@@ -73,10 +73,21 @@ jobs:
       # xtask's program is all this job needs: every job waits for this one, and restoring the
       # 839 MB check cache and the toolchain to build it took 26 of its 36 seconds (2026-11-20). A
       # change to its sources builds it from the check cache, read only.
-      - uses: ./.github/actions/xtask
+      - id: xtask
+        uses: ./.github/actions/xtask
+        with:
+          build: false
+      # Here, not in the xtask action, so that `save-if` reaches rust-cache's post step
+      # (`.github/actions/xtask`).
+      - if: steps.xtask.outputs.found != 'true'
+        uses: ./.github/actions/rust-cache
+        with:
+          shared-key: check
+          save-if: false
+      - if: steps.xtask.outputs.found != 'true'
+        uses: ./.github/actions/xtask
         with:
           save: ${{ github.ref == 'refs/heads/main' }}
-          rust-cache: check
       - id: docs
         env:
           BASE: ${{ github.event.pull_request.base.sha || inputs.base || github.event.before }}
