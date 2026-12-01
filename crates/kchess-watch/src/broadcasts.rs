@@ -176,6 +176,10 @@ pub struct Broadcasts {
     pub(super) alerts: Vec<BroadcastAlert>,
     /// Why the last change of an alert failed.
     alert_error: Option<String>,
+    /// The reads of `alerts`: the core answers them in any order, so only the latest counts,
+    /// and an alert set or removed since makes them out of date. A read asked before the bell
+    /// was pressed, answered after it, turned the alert back off.
+    alert_reads: crate::loading::Epoch,
     round: String,
     round_select: Entity<SelectState<Vec<Choice>>>,
     /// The round's boards in the order they first came, by id.
@@ -227,6 +231,7 @@ impl Broadcasts {
             tour: None,
             alerts: Vec::new(),
             alert_error: None,
+            alert_reads: crate::loading::Epoch::default(),
             round: String::new(),
             round_select,
             games: Vec::new(),
@@ -423,10 +428,13 @@ impl Broadcasts {
 impl WatchPage {
     /// The broadcasts the player is alerted to, afresh.
     pub(super) fn load_alerts(&mut self, cx: &mut Context<Self>) {
+        let read = self.broadcasts.alert_reads.start();
         let call = cx.global::<AppCore>().request(calls::BroadcastAlerts {});
-        crate::loading::fetch(cx, "watch", call, |this: &mut Self, alerts, cx| {
-            this.broadcasts.alerts = alerts;
-            cx.notify();
+        crate::loading::fetch(cx, "watch", call, move |this: &mut Self, alerts, cx| {
+            if this.broadcasts.alert_reads.is_current(read) {
+                this.broadcasts.alerts = alerts;
+                cx.notify();
+            }
         });
     }
 
@@ -449,7 +457,11 @@ impl WatchPage {
             // The page may have closed meanwhile.
             this.update(cx, |this, cx| {
                 match answer {
-                    Ok(alerts) => this.broadcasts.alerts = alerts,
+                    Ok(alerts) => {
+                        // Newer than every read asked before it.
+                        this.broadcasts.alert_reads.invalidate();
+                        this.broadcasts.alerts = alerts;
+                    }
                     Err(cause) => {
                         this.broadcasts.alert_error = Some(crate::loading::failure("watch", &cause))
                     }

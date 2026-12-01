@@ -146,6 +146,30 @@ fn watch_shows_its_feed_failing_and_the_following_and_broadcasts(
 
 /// A broadcast's bell alerts you to its rounds: the alert is listed on Broadcasts until you
 /// remove it, and the bell shows it.
+/// An alert read asked before the bell was pressed, answered after it, no longer turns the alert
+/// back off.
+#[gpui_kit::test]
+fn an_earlier_alert_read_does_not_undo_the_bell(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_contracts::calls::BroadcastAlerts;
+    let mut app = open(cx, "Watch", true);
+    app.click(super::tab(
+        "watch-tabs",
+        crate::pages::watch::Tab::Broadcasts,
+    ));
+    let bell = ("broadcast-bell", 1usize);
+    app.find(bell);
+    let early = app.hold_answers::<BroadcastAlerts>();
+    app.changed_elsewhere(&[kchess_contracts::types::ProfileArea::Broadcasts]);
+    early.stop_holding();
+    app.click(bell);
+    app.find(("broadcast-alert", 0usize));
+    early.release();
+    app.holds_for_a_while("the alert set", |window, _| {
+        use gpui_kit::test::TestWindowExt as _;
+        window.try_find(("broadcast-alert", 0usize)).is_some()
+    });
+}
+
 #[gpui_kit::test]
 fn a_broadcasts_bell_lists_its_alert_until_removed(cx: &mut gpui_kit::TestAppContext) {
     let mut app = open(cx, "Watch", true);
