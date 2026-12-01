@@ -1,0 +1,177 @@
+//! A player's Lichess tournaments: the arenas they played, with their rank and score, and the
+//! ones they organised. Each row opens the event on the Tournaments page.
+
+use gpui_kit::component::v_flex;
+use gpui_kit::*;
+use kchess_contracts::calls;
+use kchess_contracts::check::Username;
+use kchess_contracts::types::{PlayedTournament, TournamentSummary};
+
+use super::PlayersPage;
+use crate::core::AppCore;
+use crate::theme::Palette;
+use crate::widgets::{self, Pill};
+
+/// Which of a player's tournaments the card shows.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub(super) enum EventsTab {
+    #[default]
+    Played,
+    Organised,
+}
+
+/// A player's tournaments, each list None until Lichess answered and Err once it could not.
+#[derive(Default)]
+pub(super) struct PlayerEvents {
+    pub tab: EventsTab,
+    pub played: Option<Result<Vec<PlayedTournament>, ()>>,
+    pub organised: Option<Result<Vec<TournamentSummary>, ()>>,
+}
+
+impl PlayersPage {
+    /// Reads both of the player's lists, for the profile being shown.
+    pub(super) fn load_events(&mut self, cx: &mut Context<Self>) {
+        let Some(username) = self.username() else {
+            return;
+        };
+        let epoch = self.profile_loading.current();
+        self.events.played = None;
+        self.events.organised = None;
+        let core = cx.global::<AppCore>().clone();
+        let played = core.request(calls::PlayedTournaments {
+            username: Username(username.clone()),
+        });
+        let organised = core.request(calls::CreatedTournaments {
+            username: Username(username),
+        });
+        cx.spawn(async move |this, cx| {
+            let played = played.await;
+            this.update(cx, |this, cx| {
+                if !this.profile_loading.is_current(epoch) {
+                    return;
+                }
+                this.events.played = Some(played.map_err(|cause| {
+                    crate::loading::failure("players", &cause);
+                }));
+                cx.notify();
+            })
+            .ok();
+            let organised = organised.await;
+            this.update(cx, |this, cx| {
+                if !this.profile_loading.is_current(epoch) {
+                    return;
+                }
+                this.events.organised = Some(organised.map_err(|cause| {
+                    crate::loading::failure("players", &cause);
+                }));
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub(super) fn events_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
+        let page = cx.entity().downgrade();
+        let tab = self.events.tab;
+        let choose = move |index: usize, _: &mut Window, cx: &mut App| {
+            page.update(cx, |page, cx| {
+                page.events.tab = if index == 0 {
+                    EventsTab::Played
+                } else {
+                    EventsTab::Organised
+                };
+                cx.notify();
+            })
+            .ok();
+        };
+        let pill = |label: &'static str| Pill {
+            icon: None,
+            label: SharedString::new_static(label),
+            badge: None,
+            disabled: false,
+        };
+        let card = widgets::card(palette)
+            .gap(px(8.))
+            .child(widgets::heading("Tournaments", palette))
+            .child(widgets::pills(
+                "players-events-tab",
+                vec![pill("Played"), pill("Organised")],
+                usize::from(tab == EventsTab::Organised),
+                choose,
+                true,
+                palette,
+            ));
+        let open = |id: &str| {
+            let id = id.to_string();
+            move |window: &mut Window, cx: &mut App| {
+                crate::pages::tournaments::open_event("arena", &id, window, cx)
+            }
+        };
+        let rows: Option<Result<Vec<Stateful<Div>>, ()>> = match tab {
+            EventsTab::Played => self.events.played.as_ref().map(|played| {
+                played.as_ref().map_err(|_| ()).map(|played| {
+                    played
+                        .iter()
+                        .enumerate()
+                        .map(|(index, entry)| {
+                            let event = &entry.tournament;
+                            let detail = format!(
+                                "#{} · {}",
+                                entry.rank.as_f64().unwrap_or_default(),
+                                entry.score.as_f64().unwrap_or_default()
+                            );
+                            crate::pages::tournaments::event_row(
+                                ("players-played", index),
+                                event,
+                                Some(detail.into()),
+                                open(&event.id),
+                                palette,
+                            )
+                        })
+                        .collect()
+                })
+            }),
+            EventsTab::Organised => self.events.organised.as_ref().map(|organised| {
+                organised.as_ref().map_err(|_| ()).map(|organised| {
+                    organised
+                        .iter()
+                        .enumerate()
+                        .map(|(index, event)| {
+                            crate::pages::tournaments::event_row(
+                                ("players-organised", index),
+                                event,
+                                None,
+                                open(&event.id),
+                                palette,
+                            )
+                        })
+                        .collect()
+                })
+            }),
+        };
+        match rows {
+            None => card.child(widgets::loading_rows(
+                "players-events-loading",
+                "Loading…",
+                3,
+                palette,
+            )),
+            Some(Err(())) => card.child(widgets::retry_line(
+                "players-events-retry",
+                "Lichess isn’t sending this player’s tournaments right now",
+                palette.text_muted,
+                cx.listener(|this, _, _, cx| this.load_events(cx)),
+            )),
+            Some(Ok(rows)) if rows.is_empty() => card.child(widgets::hint(
+                if tab == EventsTab::Played {
+                    "No tournaments played yet"
+                } else {
+                    "No tournaments organised yet"
+                },
+                palette,
+            )),
+            Some(Ok(rows)) => card.child(v_flex().children(rows)),
+        }
+    }
+}
