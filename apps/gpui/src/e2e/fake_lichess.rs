@@ -67,6 +67,10 @@ pub struct Session {
     pub moves: Vec<String>,
     /// The game's Lichess variant key; standard when unset.
     pub variant: Option<&'static str>,
+    /// The arena the game is played in, where the player may berserk; none for a lobby game.
+    pub tournament: Option<&'static str>,
+    /// The player went berserk: their clock is halved.
+    pub berserked: bool,
     /// The game's board stream says it is correspondence: three days a move, no clock. (Its
     /// listing stays rapid, so it still comes to the board on its own.)
     pub correspondence: bool,
@@ -884,6 +888,7 @@ fn write_game(session: &Handle, path: &str) {
             session.winner = Some("black");
         }
         ["abort"] => session.finished = Some("aborted"),
+        ["berserk"] if session.tournament.is_some() => session.berserked = true,
         ["draw", "yes"] if session.draw_offered => {
             session.draw_offered = false;
             session.finished = Some("draw");
@@ -1329,6 +1334,9 @@ fn full(session: &Session) -> Value {
         "initialFen": "startpos",
         "state": state(session)
     });
+    if let Some(tournament) = session.tournament {
+        full["tournamentId"] = json!(tournament);
+    }
     if session.correspondence {
         full["clock"] = Value::Null;
         full["daysPerTurn"] = json!(3);
@@ -1342,7 +1350,7 @@ fn state(session: &Session) -> Value {
     let mut state = json!({
         "type": "gameState",
         "moves": session.moves.join(" "),
-        "wtime": 600_000,
+        "wtime": if session.berserked { 300_000 } else { 600_000 },
         "btime": 600_000,
         "winc": 5_000,
         "binc": 5_000,

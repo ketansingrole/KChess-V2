@@ -1,8 +1,8 @@
 //! A live Lichess game, against the stand-in (`fake_lichess`): moves go out once and answers come
 //! back, the game's offers and endings show, and no help appears until it is over.
 
-use super::Harness;
 use super::fake_lichess::Handle;
+use super::{Harness, game_sounds, hear_sounds};
 
 /// Whether the app listens to `lichess`'s account on its own event stream: the lobby says that
 /// stream is open, and Lichess is sending one with this login. Not how many streams opened: a
@@ -998,4 +998,51 @@ fn zen_mode_hides_the_sidebar_in_a_lichess_game(cx: &mut gpui_kit::TestAppContex
     app.find("sidebar");
     app.click("zen");
     app.wait_gone("sidebar");
+}
+
+/// A game lost on Lichess sounds as a loss, where every ending played the same notification.
+#[gpui_kit::test]
+fn a_lost_game_sounds_as_a_loss(cx: &mut gpui_kit::TestAppContext) {
+    use crate::sound::Sound;
+    let (mut app, lichess) = in_a_game(cx);
+    hear_sounds(&mut app);
+    {
+        let mut session = lichess.lock();
+        session.finished = Some("outoftime");
+        session.winner = Some("black");
+        session.changed();
+    }
+    app.find("online-analyse");
+    assert_eq!(game_sounds(&mut app), [Sound::Defeat]);
+}
+
+/// A draw agreed sounds as a draw.
+#[gpui_kit::test]
+fn an_agreed_draw_sounds_as_a_draw(cx: &mut gpui_kit::TestAppContext) {
+    use crate::sound::Sound;
+    let (mut app, lichess) = in_a_game(cx);
+    {
+        let mut session = lichess.lock();
+        session.draw_offered = true;
+        session.changed();
+    }
+    app.find("draw-accept");
+    hear_sounds(&mut app);
+    app.click("draw-accept");
+    app.find("online-analyse");
+    assert_eq!(game_sounds(&mut app), [Sound::Draw]);
+}
+
+/// Going berserk in an arena sounds once Lichess has halved the clock.
+#[gpui_kit::test]
+fn going_berserk_sounds(cx: &mut gpui_kit::TestAppContext) {
+    use crate::sound::Sound;
+    let (app, lichess) = Harness::signed_in(cx, true);
+    lichess.lock().tournament = Some("arena1");
+    let mut app = app.restart();
+    app.open("Play on Lichess");
+    hear_sounds(&mut app);
+    app.click("online-berserk");
+    app.wait_gone("online-berserk");
+    assert_eq!(game_sounds(&mut app), [Sound::Berserk]);
 }

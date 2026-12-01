@@ -115,6 +115,8 @@ pub struct LocalPage {
     /// longer turned releases its texture (`App::drop_image`).
     turned: std::collections::HashMap<usize, (String, std::sync::Arc<RenderImage>)>,
     game: LocalGame,
+    /// The game's end, sounded as it happens.
+    end_sound: sound::EndSound,
     board: Entity<ChessBoard>,
     exporter: Entity<Exporter>,
     moves: MoveBox,
@@ -186,7 +188,10 @@ impl Resumes for LocalPage {
         if let Some(mut saved) = saved {
             if let Some(game) = saved.local.take() {
                 match LocalGame::resume(Some(game.into()), self.now()) {
-                    Ok(game) => self.game = game,
+                    Ok(game) => {
+                        self.end_sound = sound::EndSound::opened(game.over());
+                        self.game = game;
+                    }
                     Err(cause) => crate::log::write(
                         Level::Warn,
                         "local",
@@ -325,6 +330,7 @@ impl LocalPage {
         });
         LocalPage {
             game,
+            end_sound: sound::EndSound::default(),
             board,
             moves,
             started,
@@ -441,7 +447,7 @@ impl LocalPage {
         let (san, flagged) = self.game.play(uci, now);
         if let Some(san) = san {
             self.shown = None;
-            crate::sound::move_sound(&san, cx);
+            crate::sound::move_sound_in(&san, self.setup().variant, cx);
         }
         self.flagged(flagged, cx);
         self.changed(cx);
@@ -512,6 +518,8 @@ impl LocalPage {
 
     /// The game changed: show it, keep the clock running, save it shortly, keep its history place.
     fn changed(&mut self, cx: &mut Context<Self>) {
+        // Both players are at this board: a decisive end sounds as a win.
+        self.end_sound.changed(self.game.outcome(), None, cx);
         self.after_change(cx);
         SessionSaver::changed(self, cx);
         let (source, has_play) = (self.game.archive_snapshot(), self.has_play());

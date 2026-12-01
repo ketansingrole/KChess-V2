@@ -25,7 +25,7 @@ Features worth building next, roughly in order.
   speed, best ratings and record, from Chess.com's public profile and stats.
 - [x] **Following tells you when they play**: a notification, with Watch, when a player you follow
   starts a game.
-- [ ] **Game sounds**: a sound when a game is won, lost or drawn, and for berserk and Atomic's
+- [x] **Game sounds**: a sound when a game is won, lost or drawn, and for berserk and Atomic's
   explosions.
 - [ ] **Rename a database** on the Database page.
 - [x] **Open a Chess.com game link** pasted into Quick Pick or Import, when the game is among your
