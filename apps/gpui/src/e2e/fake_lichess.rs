@@ -146,6 +146,8 @@ pub struct Session {
     /// The other stand-in teams the account joined, and those it asked to join.
     pub joined_teams: Vec<String>,
     pub requested_teams: Vec<String>,
+    /// The bulk pairings the account scheduled, as Lichess lists them.
+    pub bulks: Vec<Value>,
     /// Counts changes: a game stream sends the state again whenever this moves on.
     version: usize,
 }
@@ -715,6 +717,9 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     if session.lock().revoked {
         return unauthorized(out);
     }
+    if let Some(answer) = bulk_pairings(out, &request, &session) {
+        return answer;
+    }
     let path = request.path();
     let stream_path = format!("/api/board/game/stream/{GAME}");
     if session.lock().showcase {
@@ -1167,6 +1172,121 @@ pub const TV_CLASSICAL: &str = "kcTvCls1";
 pub static TV_CLASSICAL_EXPORTED: AtomicBool = AtomicBool::new(false);
 
 /// TV's feeds and the featured games' exports.
+/// The username a test login belongs to (`lip_e2e_<code>`).
+fn login_owner(token: &str) -> Option<String> {
+    let code = token.strip_prefix("lip_e2e_")?;
+    let sessions = server()
+        .sessions
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let owner = sessions.get(code)?.lock().username.clone();
+    Some(owner)
+}
+
+/// Form text as sent, decoded.
+fn form_value(body: &str, name: &str) -> Option<String> {
+    body.split('&').find_map(|pair| {
+        let (key, value) = pair.split_once('=')?;
+        (key == name).then(|| {
+            value
+                .replace("%3A", ":")
+                .replace("%2C", ",")
+                .replace("%7B", "{")
+                .replace("%7D", "}")
+        })
+    })
+}
+
+/// The account's bulk pairings: scheduled between the players whose logins it sends (paired at
+/// once unless `pairAt` says later), listed, cancelled, their clocks started and their games
+/// downloaded; and a game's clocks started with both players' logins. Each write is kept.
+fn bulk_pairings(
+    out: &mut TcpStream,
+    request: &Request,
+    session: &Handle,
+) -> Option<std::io::Result<()>> {
+    let path = request.path();
+    if let Some(game) = path
+        .strip_prefix("/api/challenge/")
+        .and_then(|rest| rest.strip_suffix("/start-clocks"))
+    {
+        let players: Vec<String> = ["token1", "token2"]
+            .iter()
+            .filter_map(|name| login_owner(&request.query(name)?))
+            .collect();
+        session
+            .lock()
+            .writes
+            .push(format!("POST {game} start-clocks {}", players.join(" ")));
+        return Some(reply(out, &json!({ "ok": true })));
+    }
+    let rest = path.strip_prefix("/api/bulk-pairing")?;
+    // The players' names first: the organiser is one of them, and its session is locked below.
+    let players: Vec<(String, String)> = form_value(&request.body, "players")
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|pair| {
+            let (white, black) = pair.split_once(':')?;
+            Some((
+                login_owner(white).unwrap_or_default().to_lowercase(),
+                login_owner(black).unwrap_or_default().to_lowercase(),
+            ))
+        })
+        .collect();
+    let mut session = session.lock();
+    let answer = match (request.method.as_str(), rest) {
+        ("GET", "") => reply(out, &json!({ "bulks": session.bulks })),
+        ("POST", "") => {
+            let body = &request.body;
+            let now = kchess_games::now_ms() as i64;
+            let pair_at = form_value(body, "pairAt").and_then(|at| at.parse::<i64>().ok());
+            let games: Vec<Value> = players
+                .iter()
+                .enumerate()
+                .map(|(index, (white, black))| {
+                    json!({ "id": format!("kcBulkG{index}"), "white": white, "black": black })
+                })
+                .collect();
+            let limit = form_value(body, "clock.limit").and_then(|v| v.parse::<u32>().ok());
+            let increment = form_value(body, "clock.increment").and_then(|v| v.parse::<u32>().ok());
+            let bulk = json!({
+                "id": format!("Bulk{:04}", session.bulks.len() + 1),
+                "games": games,
+                "variant": form_value(body, "variant").unwrap_or_else(|| "standard".into()),
+                "clock": { "limit": limit.unwrap_or(0), "increment": increment.unwrap_or(0) },
+                "rated": form_value(body, "rated").as_deref() == Some("true"),
+                "pairAt": pair_at.unwrap_or(now),
+                "pairedAt": if pair_at.is_some() { Value::Null } else { json!(now) },
+                "startClocksAt": form_value(body, "startClocksAt").and_then(|at| at.parse::<i64>().ok()),
+                "scheduledAt": now,
+            });
+            session.bulks.push(bulk.clone());
+            session
+                .writes
+                .push(format!("POST /api/bulk-pairing {body}"));
+            reply(out, &bulk)
+        }
+        ("DELETE", id) => {
+            let id = id.trim_start_matches('/').to_string();
+            session.bulks.retain(|bulk| bulk["id"] != id.as_str());
+            session
+                .writes
+                .push(format!("DELETE /api/bulk-pairing/{id}"));
+            reply(out, &json!({ "ok": true }))
+        }
+        ("POST", id) if id.ends_with("/start-clocks") => {
+            session.writes.push(format!("POST /api/bulk-pairing{id}"));
+            reply(out, &json!({ "ok": true }))
+        }
+        ("GET", id) if id.ends_with("/games") => pgn(
+            out,
+            "[Event \"Bulk\"]\n[White \"tester\"]\n[Black \"second\"]\n[Result \"*\"]\n\n1. e4 e5 *\n",
+        ),
+        _ => return None,
+    };
+    Some(answer)
+}
+
 fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
     let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     let games = [
