@@ -86,11 +86,15 @@ impl OnlineState {
         .detach();
     }
 
-    pub(super) fn load_challenges(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn load_challenges(&mut self, cx: &mut Context<Self>) {
+        let read = self.challenge_reads.start();
         let call = cx.global::<AppCore>().request(calls::Challenges {});
         cx.spawn(async move |this, cx| {
             if let Some(list) = call.await.warn_on_err() {
                 this.update(cx, |this, cx| {
+                    if !this.challenge_reads.is_current(read) {
+                        return;
+                    }
                     this.challenges = list;
                     cx.notify();
                 })
