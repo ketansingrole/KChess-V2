@@ -1,7 +1,7 @@
 //! Play with computer, against the scripted engine (it always answers `e2e4`, so the computer
 //! moves only when it has White).
 
-use super::Harness;
+use super::{Harness, game_sounds, hear_sounds};
 
 /// The page, once its game takes moves: the board shows at once, but moves wait for the engine to
 /// be ready. Clicks before that were ignored, and Windows CI, where each test binary's engine
@@ -718,4 +718,27 @@ fn people_of_a_rating_play_the_moves_they_play(cx: &mut gpui_kit::TestAppContext
     app.wait_for("the dialog opens on them", |window, _| {
         value(window, "Opponent").as_deref() == Some("Players rated 1600")
     });
+}
+
+/// A game against the computer you resign sounds as a loss, once; opened again after a restart,
+/// the finished game stays quiet.
+#[gpui_kit::test]
+fn a_resigned_game_sounds_as_a_loss_once(cx: &mut gpui_kit::TestAppContext) {
+    use crate::sound::Sound;
+    let mut app = computer(cx);
+    hear_sounds(&mut app);
+    app.click_square("e2", true);
+    app.click_square("e4", true);
+    app.wait_for_moves(&["e4"]);
+    app.click("resign");
+    app.click("ok");
+    app.wait_gone("resign");
+    assert_eq!(game_sounds(&mut app), [Sound::Defeat]);
+
+    let mut app = app.restart();
+    hear_sounds(&mut app);
+    app.open("Play with computer");
+    app.wait_for_moves(&["e4"]);
+    app.click("flip");
+    assert_eq!(game_sounds(&mut app), []);
 }
