@@ -247,7 +247,8 @@ fn rust_caches<'a>(yaml: &'a yaml_rust2::Yaml, path: &str) -> Vec<(String, &'a y
 
 /// The `rust-cache` steps of `yaml` that may save a cache from a pull request: those with no
 /// `save-if`, or one that does not name main (`false` saves nothing; the action passes its own
-/// `save-if` on, whose callers are checked). By their path from the root.
+/// `save-if` on, whose callers are checked, and is never nested in another action, where its post
+/// step would lose it: `no_action_nests_the_rust_cache`). By their path from the root.
 fn caches_saved_from_any_branch(yaml: &yaml_rust2::Yaml, path: &str) -> Vec<String> {
     use yaml_rust2::Yaml;
     rust_caches(yaml, path)
@@ -288,6 +289,64 @@ fn caches_not_keyed_by_the_build(
         })
         .map(|(path, _)| path)
         .collect()
+}
+
+/// The Rust cache steps of a repository action (`yaml`, the action named `name`), by their path:
+/// only the Rust cache's own action may restore one.
+fn rust_caches_nested_in_action(yaml: &yaml_rust2::Yaml, name: &str) -> Vec<String> {
+    if format!("./.github/actions/{name}") == RUST_CACHE_ACTION {
+        return Vec::new();
+    }
+    rust_caches(yaml, &format!("actions/{name}"))
+        .into_iter()
+        .map(|(path, _)| path)
+        .collect()
+}
+
+/// 2026-12-01: the xtask action restored the check cache with `save-if: false` from inside it,
+/// which put rust-cache two composite actions deep, where GitHub gives a post step none of its
+/// inputs: rust-cache read `save-if` as its default `true`. The `changes` job saved the xtask
+/// build alone as main's check cache (338 MB for 1,067) under check's own key; check found it
+/// whole, never saved its own, and compiled every dependency twice a run, 12 minutes for 5.5. A
+/// job restores the Rust cache itself; no other action of the repository does.
+#[test]
+fn no_action_nests_the_rust_cache() {
+    let parse = |text: &str| {
+        yaml_rust2::YamlLoader::load_from_str(text)
+            .unwrap()
+            .remove(0)
+    };
+    let nesting = parse(
+        "runs:
+  steps:
+    - run: true
+    - if: always()
+      uses: ./.github/actions/rust-cache
+      with:
+        save-if: false
+",
+    );
+    assert_eq!(
+        rust_caches_nested_in_action(&nesting, "other"),
+        ["actions/other.runs.steps[1]"]
+    );
+    assert!(rust_caches_nested_in_action(&nesting, "rust-cache").is_empty());
+
+    let root = crate::util::root().join(".github/actions");
+    for entry in std::fs::read_dir(&root).unwrap().flatten() {
+        let path = entry.path().join("action.yml");
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let found = rust_caches_nested_in_action(&parse(&text), &name);
+        assert!(
+            found.is_empty(),
+            "{} restores a Rust cache inside an action, where its post step loses `save-if`: \
+             {found:?}; restore it in the job",
+            path.display()
+        );
+    }
 }
 
 /// The repository's caches share 10 GB, and main's alone take about 9 (2026-11-20). The Fuzz

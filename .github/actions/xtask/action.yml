@@ -7,13 +7,26 @@ description: >-
   finds no build of it to reuse and compiles it again, which took the release tag's jobs 2.5 to
   3.7 minutes each (2026-11-30).
 
+  To build the program from a Rust cache, restore it with `build: false`, then, when `found` is not
+  'true', restore the Rust cache in the job and use this action again. Never from inside this
+  action: a post step two composite actions deep gets none of its inputs, so rust-cache read
+  `save-if: false` as its default `true`, and the `changes` job saved the xtask build alone as
+  main's check cache, under check's key (2026-12-01: 338 MB for 1,067); check then found it whole,
+  never saved its own, and compiled every dependency twice in each run, 12 minutes for 5.5
+  (`workflows::no_action_nests_the_rust_cache`).
+
 inputs:
   save:
     description: Whether this job saves the program it built; only main does.
     default: 'false'
-  rust-cache:
-    description: The `shared-key` of a Rust cache restored, read only, to build the program from.
-    default: ''
+  build:
+    description: "'false' only restores the program; `found` says whether it was there."
+    default: 'true'
+
+outputs:
+  found:
+    description: Whether main's cache had the program for these sources ('true' or 'false').
+    value: ${{ steps.cache.outputs.cache-hit == 'true' }}
 
 runs:
   using: composite
@@ -27,19 +40,14 @@ runs:
       with:
         path: target/debug/xtask${{ runner.os == 'Windows' && '.exe' || '' }}
         key: xtask-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.name }}-${{ hashFiles('tooling/xtask/**', 'crates/kchess-delta/**', 'crates/kchess-hack/**', 'crates/kchess-host/**', 'crates/kchess-testkit/**', 'crates/kchess-voice/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml') }}
-    - if: steps.cache.outputs.cache-hit != 'true' && inputs.rust-cache != ''
-      uses: ./.github/actions/rust-cache
-      with:
-        shared-key: ${{ inputs.rust-cache }}
-        save-if: false
-    - if: steps.cache.outputs.cache-hit != 'true'
+    - if: steps.cache.outputs.cache-hit != 'true' && inputs.build == 'true'
       shell: bash
       run: cargo build -p xtask --locked
-    - if: steps.cache.outputs.cache-hit != 'true' && inputs.save == 'true'
+    - if: steps.cache.outputs.cache-hit != 'true' && inputs.build == 'true' && inputs.save == 'true'
       uses: ./.github/actions/drop-caches
       with:
         prefix: xtask-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.name }}-
-    - if: steps.cache.outputs.cache-hit != 'true' && inputs.save == 'true'
+    - if: steps.cache.outputs.cache-hit != 'true' && inputs.build == 'true' && inputs.save == 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: target/debug/xtask${{ runner.os == 'Windows' && '.exe' || '' }}
