@@ -33,6 +33,7 @@ mod tournaments;
 
 pub use accounts::*;
 pub use ai::*;
+pub use engine::{LichessEngineId, LichessEngineName};
 pub use gamedb::*;
 pub use library::*;
 pub use lookups::*;

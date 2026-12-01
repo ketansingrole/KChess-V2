@@ -153,6 +153,9 @@ view_preferences! {
     analysis_infinite AnalysisInfinite: bool = "kchess:analysis-infinite";
     analysis_arrows AnalysisArrows: bool = "kchess:analysis-arrows";
     analysis_tool AnalysisTool: String = "kchess:analysis-tool";
+    /// The engine registered on Lichess the board analyses with; this computer's when unset.
+    analysis_lichess_engine AnalysisLichessEngine: LichessEngineChoice =
+        "kchess:analysis-lichess-engine";
     /// The board's side in points; fitted to the page when unset.
     board_size BoardSize: f32 = "kchess:board-size";
 

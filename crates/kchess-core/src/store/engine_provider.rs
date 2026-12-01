@@ -1,0 +1,32 @@
+//! Serving engines registered on Lichess from this profile: the provider secret (sealed by the
+//! credential store), whether serving is on, and the engines registered with that secret.
+
+use serde::{Deserialize, Serialize};
+
+use super::StoreContext;
+use super::documents::{read_document, write_document};
+use kchess_contracts::error::{CoreError, Result};
+
+const PROVIDER: &str = "lichess:engine-provider";
+
+#[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ProviderState {
+    /// The provider secret, sealed.
+    pub sealed: Option<String>,
+    pub serving: bool,
+    /// The ids of the engines registered with the secret, by account.
+    pub engines: Vec<String>,
+}
+
+pub fn provider(ctx: &StoreContext) -> Result<ProviderState> {
+    Ok(read_document(ctx.host, ctx.db, PROVIDER)?
+        .and_then(|value| serde_json::from_value(value).ok())
+        .unwrap_or_default())
+}
+
+pub fn save_provider(ctx: &StoreContext, state: &ProviderState) -> Result<()> {
+    let value = serde_json::to_value(state)
+        .map_err(|_| CoreError::new("The engine's registration could not be saved."))?;
+    write_document(ctx.db, PROVIDER, &value, "Too many engines are registered.").map(|_| ())
+}

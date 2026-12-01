@@ -289,6 +289,41 @@ core_api! {
         ReviewSummaries = "reviewSummaries" fn review_summaries(ids: GameIds) -> Keyed<ReviewSummary>;
         /// Trusts the Stockfish executable at `path`, chosen with the file picker.
         TrustEnginePath = "trustEnginePath" fn trust_engine_path(path: String) -> ();
+        /// The engines registered on a connected account's Lichess (`engine:read`).
+        LichessEngines = "lichessEngines" fn lichess_engines(
+            account: Username
+        ) -> Reply<Vec<crate::types::LichessEngine>>;
+        /// One engine registered on a connected account's Lichess.
+        LichessEngine = "lichessEngine" fn lichess_engine(
+            account: Username,
+            id: LichessEngineId
+        ) -> Reply<crate::types::LichessEngine>;
+        /// Register this computer's engine on a connected account's Lichess, served from here
+        /// while serving is on (`engine:write`).
+        #[writes(Engine)]
+        RegisterLichessEngine = "registerLichessEngine" fn register_lichess_engine(
+            account: Username
+        ) -> Reply<crate::types::LichessEngine>;
+        /// Rename an engine registered on Lichess. One that another computer served is served
+        /// from here afterwards.
+        #[writes(Engine)]
+        RenameLichessEngine = "renameLichessEngine" fn rename_lichess_engine(
+            account: Username,
+            id: LichessEngineId,
+            name: LichessEngineName
+        ) -> Reply<crate::types::LichessEngine>;
+        /// Unregister an engine from Lichess. Answers `true` once done.
+        #[writes(Engine)]
+        DeleteLichessEngine = "deleteLichessEngine" fn delete_lichess_engine(
+            account: Username,
+            id: LichessEngineId
+        ) -> Reply<bool>;
+        /// Whether this computer answers the analysis requests of the engines it serves.
+        LichessEngineServing = "lichessEngineServing" fn lichess_engine_serving() -> bool;
+        /// Start or stop answering them. Never during a live game of yours. Answers whether it
+        /// serves now.
+        #[writes(Engine)]
+        ServeLichessEngines = "serveLichessEngines" fn serve_lichess_engines(on: bool) -> bool;
     }
 
     /// Online play and challenges.

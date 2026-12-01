@@ -9,6 +9,7 @@ use tokio_util::sync::CancellationToken;
 use super::accounts::Lichess;
 use super::adapters::{DbExplorerLogin, DbLichessStore, DbLookups, DbTokens};
 use super::client::{LichessClient, TokenSource, http_client_builder};
+use super::external_engine::EngineHost;
 use super::lookups::{CloudCache, Endpoints, PositionLookups};
 use super::online::OnlineSession;
 use super::policy::Policy;
@@ -25,6 +26,7 @@ pub struct Services {
     spectator: Spectators,
     lookups: PositionLookups,
     cloud: CloudCache,
+    engine_host: EngineHost,
     usage: Arc<UsageBatch>,
     lifetime: CancellationToken,
 }
@@ -54,16 +56,26 @@ impl Services {
         } = live;
         let http = http_client_builder().build().unwrap_or_default();
         let meter: Arc<dyn crate::usage::Meter> = usage.clone();
-        let policy = Policy::new(Arc::clone(&host), meter, http.clone(), lifetime.clone());
+        let policy = Policy::new(
+            Arc::clone(&host),
+            meter.clone(),
+            http.clone(),
+            lifetime.clone(),
+        );
+        // The engine host's long polls and streamed searches each hold a request until they
+        // end: under their own policy, they never take Lichess's lanes from everything else.
+        let engine_policy = Policy::new(Arc::clone(&host), meter, http.clone(), lifetime.clone());
         // A test origin replaces Lichess for every request (`origin` is only set by the tests).
-        let (client, endpoints) = match &origin {
+        let (client, endpoints, engine_host) = match &origin {
             Some(base) => (
                 LichessClient::with_base(base, Arc::clone(&policy)),
                 Endpoints::at(base),
+                LichessClient::with_base(&format!("{base}/engine"), engine_policy),
             ),
             None => (
                 LichessClient::new(Arc::clone(&policy)),
                 Endpoints::default(),
+                LichessClient::with_base(crate::sources::LICHESS_ENGINE.url, engine_policy),
             ),
         };
         let tokens: Arc<dyn TokenSource> = Arc::new(DbTokens::new(
@@ -107,6 +119,7 @@ impl Services {
             spectator,
             lookups,
             cloud: CloudCache::default(),
+            engine_host: EngineHost::new(engine_host),
             usage,
             lifetime,
         }
@@ -115,6 +128,11 @@ impl Services {
     /// The Lichess service, for the review queue's analysis fetch.
     pub fn lichess(&self) -> &Arc<Lichess> {
         &self.lichess
+    }
+
+    /// Lichess's external engine host.
+    pub fn engine_host(&self) -> &EngineHost {
+        &self.engine_host
     }
 
     /// The online session, for the engines' busy check and the facade.
