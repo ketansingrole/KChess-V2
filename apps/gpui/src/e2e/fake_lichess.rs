@@ -355,9 +355,20 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             ] }),
         );
     }
-    // Presence is public: nobody asked about is online.
+    // Presence is public: a row for each player asked about, as Lichess answers, none online but
+    // `COMES_ONLINE` once it has come.
     if request.path() == "/api/users/status" {
-        return reply(out, &json!([]));
+        let asked = request.query("ids").unwrap_or_default().replace("%2C", ",");
+        let rows: Vec<Value> = asked
+            .split(',')
+            .filter(|name| !name.is_empty())
+            .map(|name| {
+                let online = name.eq_ignore_ascii_case(COMES_ONLINE)
+                    && COMES_ONLINE_NOW.load(Ordering::SeqCst);
+                json!({ "id": name.to_lowercase(), "name": name, "online": online })
+            })
+            .collect();
+        return reply(out, &json!(rows));
     }
     // Leaderboards are public, so they are asked for without the login. Racing Kings' fails
     // while `RACING_KINGS_FAILS` is set (a failed load tried again).
@@ -1151,6 +1162,9 @@ pub static HELD_ARENA_RELEASED: AtomicBool = AtomicBool::new(false);
 pub const HELD_ARENA_B: &str = "kcHeldA2";
 pub static HELD_ARENA_B_ASKED: AtomicBool = AtomicBool::new(false);
 pub static HELD_ARENA_B_RELEASED: AtomicBool = AtomicBool::new(false);
+/// A player only one test follows, online once `COMES_ONLINE_NOW` is set.
+pub const COMES_ONLINE: &str = "Ollie";
+pub static COMES_ONLINE_NOW: AtomicBool = AtomicBool::new(false);
 pub const STUDY: &str = "kcStudy1";
 pub const STUDY_CHAPTER: &str = "kcChap01";
 pub const VARIANT_STUDY: &str = "kcStudy2";

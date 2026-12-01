@@ -544,6 +544,92 @@ fn following_keeps_its_order_as_players_come_online(cx: &mut gpui_kit::TestAppCo
     assert_eq!(names(&mut app)[0], before[1], "sorted when it opens again");
 }
 
+/// Your record against a player shows once you follow them. The page reads the records as it
+/// opens and again as the list changes; on a loaded machine the read from before the follow could
+/// come after the one from after it, and the page showed it over the record.
+#[gpui_kit::test]
+fn following_shows_your_record_against_the_player(cx: &mut gpui_kit::TestAppContext) {
+    use super::fake_lichess::set_up;
+    use crate::pages::friends::FriendsPage;
+    use kchess_contracts::calls::GameLibraryOverview;
+    const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    let mut app = Harness::start(cx);
+    let _lichess = app.connect_with("Tester", false, |session| {
+        session.synced = vec![set_up(
+            "VsBob001",
+            "Tester",
+            true,
+            START,
+            "e4 e5",
+            Some("white"),
+        )];
+    });
+    app.wait_for_app("the sign-in's sync to end", |cx| {
+        !crate::accounts::handle(cx).read(cx).working()
+    });
+    let early = app.hold_answers::<GameLibraryOverview>();
+    app.open("Following");
+    early.stop_holding();
+    follow(&mut app, "Bob");
+    let record = |cx: &mut gpui_kit::App| {
+        crate::shell::view::<FriendsPage>(cx).and_then(|page| page.read(cx).record("Bob"))
+    };
+    app.wait_for_app("the record against Bob, with the accounts at rest", |cx| {
+        let accounts = crate::accounts::handle(cx).read(cx);
+        !accounts.busy && !accounts.working() && record(cx).as_deref() == Some("1W 0L 0D")
+    });
+    early.release();
+    // Every frame while the early answers come: a later read would cover one shown for a frame.
+    let mut frames = 0;
+    let mut shown = Vec::new();
+    app.wait_for("the early answers to be taken", |_, cx| {
+        shown.push(record(cx));
+        frames += 1;
+        frames > 120
+    });
+    assert!(
+        shown
+            .iter()
+            .all(|shown| shown.as_deref() == Some("1W 0L 0D")),
+        "a read from before the follow was shown over the one after it: {shown:?}"
+    );
+}
+
+/// A player who comes online shows online. The page asks who is online every 20 seconds and as it
+/// opens; on a loaded machine an earlier answer could come after a later one, and the page showed
+/// the player offline again.
+#[gpui_kit::test]
+fn a_player_who_comes_online_stays_online(cx: &mut gpui_kit::TestAppContext) {
+    use super::fake_lichess::{COMES_ONLINE, COMES_ONLINE_NOW};
+    use crate::pages::friends::FriendsPage;
+    use kchess_contracts::calls::Presence;
+    use std::sync::atomic::Ordering;
+    COMES_ONLINE_NOW.store(false, Ordering::SeqCst);
+    let (mut app, _lichess) = Harness::signed_in(cx, false);
+    app.open("Following");
+    follow(&mut app, COMES_ONLINE);
+    app.find(("friend-name", 0usize));
+    let early = app.hold_answers::<Presence>();
+    app.open("Home");
+    app.open("Following");
+    COMES_ONLINE_NOW.store(true, Ordering::SeqCst);
+    early.stop_holding();
+    // Someone else followed: the poll asks for both, which the core has not answered yet.
+    follow(&mut app, "dana");
+    let online = |cx: &mut gpui_kit::App| {
+        crate::shell::view::<FriendsPage>(cx).is_some_and(|page| page.read(cx).online(COMES_ONLINE))
+    };
+    app.wait_for_app("the player to show online", |cx| online(cx));
+    early.release();
+    app.settle();
+    let still = app.with_window(|_, cx| online(cx));
+    COMES_ONLINE_NOW.store(false, Ordering::SeqCst);
+    assert!(
+        still,
+        "an answer from before the player came online was shown over a later one"
+    );
+}
+
 #[gpui_kit::test]
 fn insights_without_games_lead_to_following_or_analysis(cx: &mut gpui_kit::TestAppContext) {
     let mut app = open(cx, "Insights", true);
