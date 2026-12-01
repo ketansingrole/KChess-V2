@@ -33,6 +33,17 @@ pub fn standings_rows<'a>(
     rows: &'a [Standing],
     palette: &'a Palette,
 ) -> impl Iterator<Item = Div> + 'a {
+    standings_rows_linked(id, rows, |_| true, palette)
+}
+
+/// `standings_rows`, where only the players `linked` says have a profile to open: a name
+/// Lichess made up for an anonymous player is plain text.
+pub fn standings_rows_linked<'a>(
+    id: &'static str,
+    rows: &'a [Standing],
+    linked: impl Fn(&Standing) -> bool + 'a,
+    palette: &'a Palette,
+) -> impl Iterator<Item = Div> + 'a {
     rows.iter().enumerate().map(move |(index, row)| {
         h_flex()
             .gap(px(8.))
@@ -58,7 +69,12 @@ pub fn standings_rows<'a>(
                             .text_color(palette.primary)
                             .child(title)
                     }))
-                    .child(player_link((id, index), row.name.clone(), palette.primary))
+                    .child(if linked(row) {
+                        player_link((id, index), row.name.clone(), palette.primary)
+                            .into_any_element()
+                    } else {
+                        div().truncate().child(row.name.clone()).into_any_element()
+                    })
                     .children(row.rating.map(|rating| {
                         div()
                             .text_color(palette.text_muted)

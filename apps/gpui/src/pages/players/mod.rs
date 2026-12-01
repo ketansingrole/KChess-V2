@@ -6,6 +6,7 @@
 mod cards;
 mod chesscom;
 mod message;
+mod notes;
 mod rating_speeds;
 
 use crate::loading::{Epoch, Loading, Turn};
@@ -16,7 +17,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{MessageText, PresenceUsers, Username};
 use kchess_contracts::types::{
     ActivityDay, Crosstable, GameSite, LeaderboardEntry, LichessGame, LichessRelation, PerfResult,
-    PerfStats, PerfType, RelationAction, Reply, UserPresence,
+    PerfStats, PerfType, RelationAction, Reply, TopList, UserPresence,
 };
 use std::rc::Rc;
 
@@ -46,6 +47,9 @@ use rating_speeds::RatingSpeeds;
 const TITLES: [&str; 11] = [
     "GM", "IM", "FM", "CM", "NM", "WGM", "WIM", "WFM", "WCM", "LM", "BOT",
 ];
+/// The leaderboard choice that shows every category's top ten at once.
+const ALL_CATEGORIES: &str = "top";
+
 /// Rating categories with a Lichess leaderboard: every one but correspondence.
 fn board_perfs() -> impl Iterator<Item = Perf> {
     Perf::ALL
@@ -143,8 +147,15 @@ pub struct PlayersPage {
     extras_account: Option<String>,
     /// Each read of `record` and `relation`; answers to an older one are dropped.
     account_epoch: Epoch,
+    /// The active account's private notes about the player; None until read.
+    notes: Option<Vec<kchess_contracts::types::PlayerNote>>,
+    notes_loading: Loading,
+    /// Lichess refused the notes for want of a permission.
+    notes_reconnect: bool,
     /// The leaderboard shown while no player is open.
     board: Option<Vec<LeaderboardEntry>>,
+    /// Every category's top ten, shown instead while All categories is chosen.
+    tops: Option<Vec<TopList>>,
     /// `board`'s load.
     board_loading: Loading,
     board_perf: String,
@@ -178,9 +189,10 @@ impl PlayersPage {
             .leaderboard_perf
             .clone()
             .unwrap_or_else(|| "blitz".into());
-        let board_items: Vec<Choice> = board_perfs()
-            .map(|perf| Choice::new(perf.key(), perf.label()))
-            .collect();
+        let board_items: Vec<Choice> =
+            std::iter::once(Choice::new(ALL_CATEGORIES, "All categories"))
+                .chain(board_perfs().map(|perf| Choice::new(perf.key(), perf.label())))
+                .collect();
         let chosen = SharedString::from(board_perf.clone());
         let board_select = cx.new(|cx| {
             let mut select = SelectState::new(board_items, None, window, cx);
@@ -283,7 +295,11 @@ impl PlayersPage {
             relation: None,
             extras_account: None,
             account_epoch: Epoch::default(),
+            notes: None,
+            notes_loading: Loading::default(),
+            notes_reconnect: false,
             board: None,
+            tops: None,
             board_loading: Loading::default(),
             board_perf,
             board_select,
@@ -306,6 +322,19 @@ impl PlayersPage {
     /// The leaderboard of the chosen category, while no player is open.
     fn load_board(&mut self, cx: &mut Context<Self>) {
         self.board = None;
+        self.tops = None;
+        if self.board_perf == ALL_CATEGORIES {
+            let tops = cx.global::<AppCore>().request(calls::TopPlayers {});
+            self.board_loading.load(
+                cx,
+                "players",
+                |this: &mut Self| &mut this.board_loading,
+                tops,
+                |this, answer, _| this.tops = answer.ok(),
+            );
+            cx.notify();
+            return;
+        }
         let board = cx.global::<AppCore>().request(calls::Leaderboard {
             perf: perf_type(&self.board_perf),
         });
@@ -317,6 +346,20 @@ impl PlayersPage {
             |this, answer, _| this.board = answer.ok(),
         );
         cx.notify();
+    }
+
+    /// The leaderboard of one category, chosen from All categories.
+    fn show_category(&mut self, key: String, window: &mut Window, cx: &mut Context<Self>) {
+        let chosen = SharedString::from(key.clone());
+        self.board_select.update(cx, |select, cx| {
+            select.set_selected_value(&chosen, window, cx)
+        });
+        self.board_perf = key;
+        crate::prefs::set(
+            cx,
+            ViewPreference::LeaderboardPerf(Some(self.board_perf.clone())),
+        );
+        self.load_board(cx);
     }
 
     /// Show only the leaderboard's players with `filter` (`all`, `titled` or one title).
@@ -399,7 +442,7 @@ impl PlayersPage {
         self.names.clear();
         self.input
             .update(cx, |input, cx| input.set_value("", window, cx));
-        if self.board.is_none() && !self.board_loading.busy() {
+        if self.board.is_none() && self.tops.is_none() && !self.board_loading.busy() {
             self.load_board(cx);
         }
         cx.notify();
@@ -636,6 +679,8 @@ impl PlayersPage {
         self.relation = None;
         self.extras_failed.retain(|failed| *failed != "your record");
         self.extras_account = Self::active_account(cx);
+        self.notes = None;
+        self.notes_loading.stop();
         let Some(me) = self
             .extras_account
             .clone()
@@ -643,6 +688,7 @@ impl PlayersPage {
         else {
             return;
         };
+        self.load_notes(me.clone(), username, cx);
         let core = cx.global::<AppCore>().clone();
         let relation = core.request(calls::Relation {
             account: Username(me.clone()),
@@ -895,6 +941,7 @@ impl Render for PlayersPage {
         let body = self.profile.clone().map(|profile| {
             let profile_card = self.profile_card(&profile, cx, &palette);
             let record = self.record_card(&palette, cx);
+            let notes = self.notes_card(&palette, cx);
             let games = self.games_card(cx, &palette);
             let days = self.days_card(narrow, &palette);
             if narrow {
@@ -902,6 +949,7 @@ impl Render for PlayersPage {
                     .gap(px(16.))
                     .child(profile_card)
                     .child(record)
+                    .children(notes)
                     .child(games)
                     .child(days)
             } else {
@@ -920,7 +968,14 @@ impl Render for PlayersPage {
                                     .child(profile_card)
                                     .child(games),
                             )
-                            .child(div().w(px(380.)).flex_none().child(record)),
+                            .child(
+                                v_flex()
+                                    .w(px(380.))
+                                    .flex_none()
+                                    .gap(px(16.))
+                                    .child(record)
+                                    .children(notes),
+                            ),
                     )
                     .child(days)
             }

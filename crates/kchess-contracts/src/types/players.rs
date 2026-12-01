@@ -155,6 +155,9 @@ pub struct PuzzleResults {
     /// Solved at the first try.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub first_wins: Option<i64>,
+    /// Failed at first, then solved when played again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replay_wins: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub performance: Option<i64>,
 }

@@ -1,0 +1,370 @@
+//! The games an account keeps on Lichess beyond those it played: its bookmarks, which can be
+//! added and removed here, and the games it imported.
+
+use super::*;
+use kchess_contracts::check::LichessId;
+use kchess_contracts::types::UploadedGame;
+
+/// A list read from Lichess as the active account: the games once read, or why they are not.
+pub(crate) struct AccountGames<T> {
+    pub games: Option<Vec<T>>,
+    pub loading: Loading,
+    /// Lichess refused the account's login for want of a permission.
+    pub reconnect: bool,
+}
+
+impl<T> Default for AccountGames<T> {
+    fn default() -> Self {
+        AccountGames {
+            games: None,
+            loading: Loading::default(),
+            reconnect: false,
+        }
+    }
+}
+
+impl<T> AccountGames<T> {
+    /// Forget what was read, before reading again.
+    fn reset(&mut self) {
+        self.games = None;
+        self.reconnect = false;
+    }
+
+    fn adopt(&mut self, answer: Result<Reply<Vec<T>>, kchess_contracts::CoreError>) {
+        match answer {
+            Ok(Reply::Done(games)) => self.games = Some(games),
+            Ok(Reply::NeedsReconnect) => self.reconnect = true,
+            Err(_) => {}
+        }
+    }
+}
+
+/// The active account, while online: the one these lists are read as.
+fn online_account(cx: &App) -> Option<String> {
+    crate::accounts::handle(cx)
+        .read(cx)
+        .active(cx)
+        .filter(|_| crate::network::online(cx))
+}
+
+impl HistoryPage {
+    pub(super) fn load_bookmarks(&mut self, cx: &mut Context<Self>) {
+        self.bookmarks.reset();
+        let Some(account) = online_account(cx) else {
+            self.bookmarks.loading.stop();
+            return;
+        };
+        let games = cx
+            .global::<crate::core::AppCore>()
+            .request(calls::BookmarkedGames {
+                account: Username(account),
+            });
+        self.bookmarks.loading.load(
+            cx,
+            "history",
+            |this: &mut Self| &mut this.bookmarks.loading,
+            games,
+            |this, answer, _| this.bookmarks.adopt(answer),
+        );
+    }
+
+    pub(super) fn load_imported(&mut self, cx: &mut Context<Self>) {
+        self.imported.reset();
+        let Some(account) = online_account(cx) else {
+            self.imported.loading.stop();
+            return;
+        };
+        let games = cx
+            .global::<crate::core::AppCore>()
+            .request(calls::ImportedGames {
+                account: Username(account),
+            });
+        self.imported.loading.load(
+            cx,
+            "history",
+            |this: &mut Self| &mut this.imported.loading,
+            games,
+            |this, answer, _| this.imported.adopt(answer),
+        );
+    }
+
+    /// Whether the account bookmarked the game `id`: None until its bookmarks are read.
+    pub(super) fn bookmarked(&self, id: &str) -> Option<bool> {
+        let games = self.bookmarks.games.as_ref()?;
+        Some(games.iter().any(|game| game.id == id))
+    }
+
+    /// The bookmarks, read when a game opens so its Bookmark button can say whether it is one.
+    pub(super) fn want_bookmarks(&mut self, cx: &mut Context<Self>) {
+        if self.bookmarks.games.is_none() && !self.bookmarks.loading.busy() {
+            self.load_bookmarks(cx);
+        }
+    }
+
+    /// Bookmark `game` on Lichess (`on`), or remove its bookmark.
+    pub(super) fn set_bookmark(
+        &mut self,
+        game: LichessGame,
+        on: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(account) = online_account(cx) else {
+            return;
+        };
+        if !self.bookmarking.insert(game.id.clone()) {
+            return;
+        }
+        cx.notify();
+        let set = cx
+            .global::<crate::core::AppCore>()
+            .request(calls::SetBookmark {
+                account: Username(account),
+                id: LichessId(game.id.clone()),
+                on,
+            });
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = set.await;
+            this.update_in(cx, |this, window, cx| {
+                this.bookmarking.remove(&game.id);
+                match answer {
+                    Ok(Reply::Done(_)) => {
+                        if let Some(games) = &mut this.bookmarks.games {
+                            games.retain(|kept| kept.id != game.id);
+                            if on {
+                                games.insert(0, game);
+                            }
+                        }
+                    }
+                    Ok(Reply::NeedsReconnect) => this.bookmarks.reconnect = true,
+                    Err(cause) => {
+                        let message = crate::loading::failure("history", &cause);
+                        window.push_notification(Notification::error(message), cx);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// The open Lichess game's Bookmark button: what it is, once the bookmarks are read.
+    pub(super) fn bookmark_button(&self, game: &LichessGame, cx: &mut Context<Self>) -> Button {
+        let on = self.bookmarked(&game.id);
+        let busy = self.bookmarking.contains(&game.id);
+        let chosen = game.clone();
+        Button::new("lichess-bookmark")
+            .ghost()
+            .small()
+            .icon(icon(if on == Some(true) {
+                "bookmark-check"
+            } else {
+                "bookmark"
+            }))
+            .label(if on == Some(true) {
+                "Bookmarked"
+            } else {
+                "Bookmark"
+            })
+            .loading(busy)
+            .disabled(on.is_none() || busy || !crate::network::online(cx))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                let on = this.bookmarked(&chosen.id) != Some(true);
+                this.set_bookmark(chosen.clone(), on, window, cx)
+            }))
+    }
+
+    pub(super) fn render_bookmarks(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
+        let rows = self.bookmarks.games.as_ref().map(|games| {
+            games
+                .iter()
+                .enumerate()
+                .map(|(index, game)| {
+                    let (chosen, removed) = (game.clone(), game.clone());
+                    let busy = self.bookmarking.contains(&game.id);
+                    h_flex()
+                        .gap(px(4.))
+                        .child(div().flex_1().min_w_0().child(lichess::game_row(
+                            ("history-bookmark", index),
+                            game,
+                            None,
+                            lichess::RowDetail::NoReview,
+                            move |window, cx| {
+                                kchess_board::analysis::open_lichess_game(
+                                    chosen.clone(),
+                                    window,
+                                    cx,
+                                )
+                            },
+                            palette,
+                        )))
+                        .child(
+                            Button::new(("history-unbookmark", index))
+                                .ghost()
+                                .small()
+                                .icon(icon("bookmark-x"))
+                                .accessibility_label(format!(
+                                    "Remove the bookmark of the game against {}",
+                                    game.opponent
+                                ))
+                                .tooltip("Remove bookmark")
+                                .loading(busy)
+                                .disabled(busy)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.set_bookmark(removed.clone(), false, window, cx)
+                                })),
+                        )
+                        .into_any_element()
+                })
+                .collect()
+        });
+        self.account_card(
+            "bookmarks",
+            &self.bookmarks.loading,
+            self.bookmarks.reconnect,
+            rows,
+            (icon("bookmark"), "No bookmarks"),
+            cx,
+            palette,
+        )
+    }
+
+    pub(super) fn render_imported(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
+        let rows = self.imported.games.as_ref().map(|games| {
+            games
+                .iter()
+                .enumerate()
+                .map(|(index, game)| imported_row(index, game, palette))
+                .collect()
+        });
+        self.account_card(
+            "imported",
+            &self.imported.loading,
+            self.imported.reconnect,
+            rows,
+            (icon("upload"), "No imported games"),
+            cx,
+            palette,
+        )
+    }
+
+    /// A list of the active account's: offline, reconnect, failure, loading, empty or its
+    /// `rows`.
+    #[allow(clippy::too_many_arguments)]
+    fn account_card(
+        &self,
+        what: &'static str,
+        loading: &Loading,
+        reconnect: bool,
+        rows: Option<Vec<AnyElement>>,
+        (glyph, none): (Icon, &'static str),
+        cx: &App,
+        palette: &Palette,
+    ) -> AnyElement {
+        let account = crate::accounts::handle(cx)
+            .read(cx)
+            .active(cx)
+            .unwrap_or_default();
+        let card = widgets::card(palette).gap(px(8.));
+        let note =
+            |text: String, color: Hsla| div().text_size(px(13.)).text_color(color).child(text);
+        if !crate::network::online(cx) {
+            return card
+                .child(note(
+                    format!("Offline · reconnect to see {what}"),
+                    palette.text_muted,
+                ))
+                .into_any_element();
+        }
+        if reconnect {
+            return card
+                .child(widgets::reconnect_banner(
+                    SharedString::from(format!("{what}-reconnect")),
+                    format!("Connect @{account} again to see your {what}"),
+                    false,
+                ))
+                .into_any_element();
+        }
+        if let Some(error) = loading.error() {
+            return card
+                .child(note(error.to_string(), palette.error))
+                .into_any_element();
+        }
+        match rows {
+            None => card
+                .child(widgets::loading_rows(
+                    SharedString::from(format!("history-{what}-loading")),
+                    "Loading…",
+                    3,
+                    palette,
+                ))
+                .into_any_element(),
+            Some(rows) if rows.is_empty() => card
+                .items_center()
+                .py(px(28.))
+                .child(widgets::empty_state(
+                    glyph,
+                    format!("{none} on @{account}"),
+                    None,
+                    palette,
+                ))
+                .into_any_element(),
+            Some(rows) => card.children(rows).into_any_element(),
+        }
+    }
+}
+
+/// A game the account imported: who played it, how it ended, and where and when; it opens on
+/// the analysis board.
+fn imported_row(index: usize, game: &UploadedGame, palette: &Palette) -> AnyElement {
+    let players = format!("{} – {}", game.white, game.black);
+    let place: Vec<&str> = [game.event.as_deref(), game.date.as_deref()]
+        .into_iter()
+        .flatten()
+        .filter(|part| !part.is_empty() && !part.contains('?'))
+        .collect();
+    let pgn = game.pgn.clone();
+    h_flex()
+        .id(("history-imported", index))
+        .test_support()
+        .role(Role::Button)
+        .keyboard_focus(palette.primary)
+        .aria_label(SharedString::from(players.clone()))
+        .px(px(12.))
+        .py(px(8.))
+        .gap(px(12.))
+        .rounded(crate::theme::radii::BOX)
+        .text_size(px(13.))
+        .cursor_pointer()
+        .pressable(palette)
+        .on_click(move |_, window, cx| {
+            kchess_board::analysis::open(
+                kchess_board::analysis::Open::Import(pgn.clone()),
+                window,
+                cx,
+            )
+        })
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(div().truncate().child(players))
+                .when(!place.is_empty(), |column| {
+                    column.child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(palette.text_muted)
+                            .truncate()
+                            .child(place.join(" · ")),
+                    )
+                }),
+        )
+        .child(
+            div()
+                .font_weight(FontWeight::MEDIUM)
+                .font_features(widgets::tabular())
+                .child(game.result.clone()),
+        )
+        .into_any_element()
+}

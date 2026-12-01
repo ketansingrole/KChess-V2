@@ -550,6 +550,9 @@ impl PlayersPage {
                 cx.listener(|this, _, _, cx| this.load_board(cx)),
             ));
         }
+        if self.board_perf == super::ALL_CATEGORIES {
+            return card.child(self.tops_grid(palette, cx));
+        }
         let Some(board) = &self.board else {
             return card.child(widgets::loading_rows(
                 "players-board-loading",
@@ -662,6 +665,74 @@ impl PlayersPage {
                     )
             })),
         )
+    }
+
+    /// Every category's top ten, side by side; a category's name opens its whole leaderboard.
+    fn tops_grid(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let Some(tops) = &self.tops else {
+            return widgets::loading_rows("players-tops-loading", "Loading…", 5, palette)
+                .into_any_element();
+        };
+        h_flex()
+            .id("players-tops")
+            .test_support()
+            .flex_wrap()
+            .items_start()
+            .gap(px(16.))
+            .text_size(px(13.))
+            .children(tops.iter().enumerate().map(|(list, top)| {
+                let key = top.perf.as_str().to_string();
+                let label = kchess_domain::records::ratings::perf_label(&key)
+                    .unwrap_or(top.perf.as_str())
+                    .to_string();
+                v_flex()
+                    .w(px(220.))
+                    .gap(px(2.))
+                    .child(
+                        widgets::text_button(("players-tops-category", list))
+                            .label(label)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.show_category(key.clone(), window, cx)
+                            })),
+                    )
+                    .children(top.players.iter().enumerate().map(|(index, entry)| {
+                        h_flex()
+                            .id(("players-tops-row", list * 10 + index))
+                            .test_support()
+                            .aria_label(SharedString::from(format!(
+                                "{}. {}, {}",
+                                index + 1,
+                                entry.username,
+                                entry.rating.round()
+                            )))
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .w(px(20.))
+                                    .flex_none()
+                                    .text_right()
+                                    .text_color(palette.text_muted)
+                                    .child((index + 1).to_string()),
+                            )
+                            .children(entry.title.clone().map(|title| {
+                                div()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(palette.warning)
+                                    .child(title)
+                            }))
+                            .child(div().flex_1().min_w_0().child(player_link(
+                                ("players-tops-name", list * 10 + index),
+                                entry.username.clone(),
+                                palette.primary,
+                            )))
+                            .child(
+                                div()
+                                    .font_features(widgets::tabular())
+                                    .child(entry.rating.round().to_string()),
+                            )
+                    }))
+            }))
+            .into_any_element()
     }
 
     pub(super) fn days_card(&self, narrow: bool, palette: &Palette) -> Div {

@@ -234,7 +234,9 @@ async fn imported_games_read_from_their_pgn() {
     let Outcome::Done(games) = lichess.imported_games("Alice").await.unwrap() else {
         panic!("the login is connected");
     };
-    let read: Vec<(&str, &str, &str, Option<&str>, Option<&str>)> = games
+    // White, Black, the result, the event and the date.
+    type Read<'a> = (&'a str, &'a str, &'a str, Option<&'a str>, Option<&'a str>);
+    let read: Vec<Read> = games
         .iter()
         .map(|game| {
             (
