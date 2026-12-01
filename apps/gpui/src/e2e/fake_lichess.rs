@@ -565,7 +565,8 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     // Lichess TV is public: a Rapid game two moves in and an Atomic one at its start, each
     // channel's feed open until the app hangs up. Other channels and the channel list send
     // nothing, as a test of TV out of reach needs.
-    if let Some(answer) = tv(out, &request) {
+    // So are the tournaments' pages: results, teams, games, a Swiss event and a player's arenas.
+    if let Some(answer) = tv(out, &request).or_else(|| tournament_public(&request, out)) {
         return answer;
     }
     // Broadcasts are public: a listing whose covers are KChess's icons, as Lichess names its
@@ -940,7 +941,8 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             ndjson_lines(out, &synced)
         }
         ("POST", "/api/games/export/_ids") => ndjson(out),
-        _ => not_found(out),
+        // The organiser's writes, recorded with what they send.
+        _ => organiser_write(&session, &request, out).unwrap_or_else(|| not_found(out)),
     }
 }
 
@@ -1358,6 +1360,184 @@ pub static HELD_GAME_ASKED: AtomicBool = AtomicBool::new(false);
 pub static HELD_GAME_RELEASED: AtomicBool = AtomicBool::new(false);
 /// A public study, the chapter its link names, and one in a variant the board cannot play.
 pub const ARENA: &str = "kcArena1";
+/// The writes of the events the test account organises (`BATTLE`'s, `SWISS`'s and a new Swiss
+/// event of its team), recorded with their bodies and answered as Lichess does; None for another
+/// request.
+fn organiser_write(
+    session: &Handle,
+    request: &Request,
+    out: &mut TcpStream,
+) -> Option<std::io::Result<()>> {
+    let path = request.path();
+    let organised = path.starts_with(&format!("/api/tournament/{BATTLE}"))
+        || path.starts_with(&format!("/api/tournament/team-battle/{BATTLE}"))
+        || path.starts_with(&format!("/api/swiss/{SWISS}/"))
+        || path == "/api/swiss/new/kc-club";
+    if request.method != "POST" || !organised {
+        return None;
+    }
+    session
+        .lock()
+        .writes
+        .push(format!("POST {path} {}", request.body));
+    Some(
+        if path.ends_with("/terminate") || path.ends_with("/schedule-next-round") {
+            reply(out, &json!({ "ok": true }))
+        } else if path.starts_with("/api/swiss/") {
+            reply(out, &swiss_event())
+        } else {
+            reply(out, &battle())
+        },
+    )
+}
+
+/// The public tournament routes `serve` answers, or None for another path.
+fn tournament_public(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> {
+    Some(match (request.method.as_str(), request.path()) {
+        // A finished arena of 30 players: its results, a page of 25 at a time, and its games.
+        ("GET", path) if path == format!("/api/tournament/{DONE_ARENA}") => {
+            reply(out, &done_arena())
+        }
+        ("GET", path) if path == format!("/api/tournament/{DONE_ARENA}/results") => {
+            let asked: usize = request
+                .query("nb")
+                .and_then(|nb| nb.parse().ok())
+                .unwrap_or(10);
+            let rows: Vec<Value> = (1..=30usize.min(asked))
+                .map(|rank| {
+                    json!({ "rank": rank, "score": 40 - rank, "rating": 2000 - rank,
+                            "username": format!("Finisher{rank}"), "performance": 2100 - rank })
+                })
+                .collect();
+            ndjson_lines(out, &rows)
+        }
+        ("GET", path)
+            if path == format!("/api/tournament/{DONE_ARENA}/games")
+                || path == format!("/api/swiss/{SWISS}/games") =>
+        {
+            pgn(out, EVENT_GAMES)
+        }
+        // A team battle the test account made, before it starts, and its teams.
+        ("GET", path) if path == format!("/api/tournament/{BATTLE}") => reply(out, &battle()),
+        ("GET", path) if path == format!("/api/tournament/{BATTLE}/teams") => reply(
+            out,
+            &json!({ "id": BATTLE, "teams": [
+                    { "rank": 1, "id": "kc-club", "score": 12, "players": [
+                        { "user": { "name": "Clubber", "id": "clubber" }, "score": 7 },
+                    ] },
+                    { "rank": 2, "id": "kc-rivals", "score": 5, "players": [] },
+                ] }),
+        ),
+        // A running Swiss event the test account made, its results and its report file.
+        ("GET", path) if path == format!("/api/swiss/{SWISS}") => reply(out, &swiss_event()),
+        ("GET", path) if path == format!("/api/swiss/{SWISS}/results") => ndjson_lines(
+            out,
+            &[json!({ "rank": 1, "username": "Tester", "rating": 1800, "points": 1 })],
+        ),
+        ("GET", path) if path == format!("/swiss/{SWISS}.trf") => {
+            kchess_testkit::respond(out, 200, "text/plain", SWISS_TRF.as_bytes())
+        }
+        ("GET", path) if path == format!("/api/user/{ORGANISER}") => {
+            reply(out, &account(ORGANISER))
+        }
+        // The arenas `ORGANISER` played and made.
+        ("GET", path) if path == format!("/api/user/{ORGANISER}/tournament/played") => {
+            let mut played = done_arena_listed();
+            played["fullName"] = json!("Played Arena");
+            ndjson_lines(
+                out,
+                &[json!({ "tournament": played,
+                          "player": { "rank": 4, "score": 21, "games": 9, "performance": 1990 } })],
+            )
+        }
+        ("GET", path) if path == format!("/api/user/{ORGANISER}/tournament/created") => {
+            let mut made = done_arena_listed();
+            made["fullName"] = json!("Organised Arena");
+            ndjson_lines(out, &[made])
+        }
+        _ => return None,
+    })
+}
+
+/// A finished arena of 30 players, with results and games.
+pub const DONE_ARENA: &str = "kcDoneA1";
+/// A team battle the test account (`Tester`) made, not yet started.
+pub const BATTLE: &str = "kcBattle";
+/// A running Swiss event of `kc-club` the test account made.
+pub const SWISS: &str = "kcSwiss1";
+/// A player whose arenas played and made are listed.
+pub const ORGANISER: &str = "Orla";
+pub const SWISS_TRF: &str =
+    "012 KChess Club Swiss\n001    1 m    Tester                            1800\n";
+const EVENT_GAMES: &str = "[Event \"Club Arena\"]\n[White \"Finisher1\"]\n[Black \"Finisher2\"]\n\
+[Result \"1-0\"]\n\n1. e4 e5 2. Nf3 1-0\n\n[Event \"Club Arena\"]\n[White \"Finisher3\"]\n\
+[Black \"Finisher1\"]\n[Result \"0-1\"]\n\n1. d4 d5 0-1\n\n";
+
+fn done_arena() -> Value {
+    json!({
+        "id": DONE_ARENA,
+        "fullName": "Finished Club Arena",
+        "clock": { "limit": 600, "increment": 0 },
+        "variant": "standard",
+        "rated": true,
+        "minutes": 60,
+        "nbPlayers": 30,
+        "isFinished": true,
+        "createdBy": "someone",
+        "startsAt": "2026-11-01T18:00:00Z",
+        "standing": { "page": 1, "players": [] },
+    })
+}
+
+/// `DONE_ARENA` as a list sends it.
+fn done_arena_listed() -> Value {
+    json!({
+        "id": DONE_ARENA,
+        "fullName": "Finished Club Arena",
+        "status": 30,
+        "variant": { "key": "standard", "name": "Standard" },
+        "rated": true,
+        "clock": { "limit": 600, "increment": 0 },
+        "minutes": 60,
+        "nbPlayers": 30,
+        "startsAt": 1_793_556_000_000i64,
+        "finishesAt": 1_793_559_600_000i64,
+        "perf": { "key": "rapid" },
+    })
+}
+
+fn battle() -> Value {
+    json!({
+        "id": BATTLE,
+        "fullName": "Club Battle Arena",
+        "clock": { "limit": 600, "increment": 0 },
+        "variant": "standard",
+        "rated": true,
+        "minutes": 60,
+        "nbPlayers": 2,
+        "secondsToStart": 3600,
+        "createdBy": "tester",
+        "startsAt": "2030-01-01T18:00:00Z",
+        "teamBattle": { "teams": { "kc-club": "KChess Club", "kc-rivals": "Rivals" }, "nbLeaders": 5 },
+        "standing": { "page": 1, "players": [] },
+    })
+}
+
+fn swiss_event() -> Value {
+    json!({
+        "id": SWISS,
+        "name": "KChess Club Swiss",
+        "status": "started",
+        "variant": "standard",
+        "rated": true,
+        "clock": { "limit": 600, "increment": 5 },
+        "round": 1,
+        "nbRounds": 7,
+        "nbPlayers": 4,
+        "startsAt": "2026-11-01T18:00:00Z",
+        "createdBy": "Tester",
+    })
+}
 /// An arena whose details are held until `HELD_ARENA_RELEASED` (one test uses it).
 pub const HELD_ARENA: &str = "kcHeldA1";
 pub static HELD_ARENA_ASKED: AtomicBool = AtomicBool::new(false);
