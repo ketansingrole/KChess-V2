@@ -1,8 +1,8 @@
 //! Today's practice: what is due now in each practice that comes back on a schedule, the
-//! repertoires' lines, the mistakes from your games and the endgames you missed, counted as
-//! each counts them, for Home to list.
+//! repertoires' lines, the mistakes from your games, the endgames and the puzzles you missed,
+//! counted as each counts them, for Home to list.
 
-use kchess_contracts::types::{Library, RunCard};
+use kchess_contracts::types::{Library, Puzzle, PuzzleCard, RunCard};
 use shakmaty::Color;
 
 /// A repertoire with lines due: its study, the study's name and the side drilled.
@@ -21,13 +21,16 @@ pub struct Today {
     pub repertoires: Vec<DueRepertoire>,
     pub mistakes: usize,
     pub endgames: usize,
+    /// The missed puzzles due, the one due longest first.
+    pub puzzles: Vec<Puzzle>,
 }
 
 impl Today {
     /// What is due at `now`: of the repertoires drilled from a study still saved, in `library`'s
     /// schedule; of the mistakes `library` keeps; of the endgame drills `missed` (the core's
-    /// `runSchedule`) that are the app's drills or your games' endgames.
-    pub fn at(library: &Library, missed: &[RunCard], now: f64) -> Today {
+    /// `runSchedule`) that are the app's drills or your games' endgames; of the puzzles
+    /// `puzzles` (the core's `puzzleSchedule`, soonest first).
+    pub fn at(library: &Library, missed: &[RunCard], puzzles: &[PuzzleCard], now: f64) -> Today {
         let mut repertoires: Vec<DueRepertoire> = library
             .repertoire_schedule
             .0
@@ -70,12 +73,20 @@ impl Today {
                             .any(|drill| drill.id == card.variant)
                 })
                 .count(),
+            puzzles: puzzles
+                .iter()
+                .filter(|card| card.card.is_due(now))
+                .map(|card| card.puzzle.clone())
+                .collect(),
         }
     }
 
     /// Nothing is due.
     pub fn is_empty(&self) -> bool {
-        self.repertoires.is_empty() && self.mistakes == 0 && self.endgames == 0
+        self.repertoires.is_empty()
+            && self.mistakes == 0
+            && self.endgames == 0
+            && self.puzzles.is_empty()
     }
 
     /// The repertoire lines due, in every repertoire.
@@ -108,7 +119,7 @@ mod tests {
     /// A study's repertoire counts its lines due, as Practice → Repertoire does: a line no longer
     /// in the study, a line not due yet, an opening's repertoire and a deleted study's count
     /// for nothing. Mistakes count when due; endgames when their card is, and the drill is one
-    /// the app has or your game's.
+    /// the app has or your game's; puzzles when their card is.
     #[test]
     fn what_is_due_is_counted_as_each_practice_counts_it() {
         let library: Library = serde_json::from_value(json!({
@@ -170,7 +181,32 @@ mod tests {
                 card: card(NOW),
             },
         ];
-        let today = Today::at(&library, &missed, NOW);
+        let puzzle = |id: &str| Puzzle {
+            id: id.into(),
+            fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1".into(),
+            last_move: None,
+            solution: vec!["d1d8".into()],
+            rating: 1500.0,
+            themes: Vec::new(),
+            plays: None,
+            game_id: None,
+            variant: kchess_domain::variant::Variant::Standard,
+        };
+        let puzzles = [
+            PuzzleCard {
+                puzzle: puzzle("overdue"),
+                card: card(NOW - DAY_MS),
+            },
+            PuzzleCard {
+                puzzle: puzzle("due"),
+                card: card(NOW),
+            },
+            PuzzleCard {
+                puzzle: puzzle("tomorrow"),
+                card: card(NOW + DAY_MS),
+            },
+        ];
+        let today = Today::at(&library, &missed, &puzzles, NOW);
         assert_eq!(
             today.repertoires,
             [
@@ -189,7 +225,11 @@ mod tests {
             ]
         );
         assert_eq!((today.lines(), today.mistakes, today.endgames), (2, 1, 2));
+        let ids: Vec<&str> = today.puzzles.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(ids, ["overdue", "due"]);
         assert!(!today.is_empty());
-        assert!(Today::at(&Library::default(), &[], NOW).is_empty());
+        assert!(Today::at(&Library::default(), &[], &[], NOW).is_empty());
+        let only_puzzles = Today::at(&Library::default(), &[], &puzzles, NOW);
+        assert!(!only_puzzles.is_empty());
     }
 }

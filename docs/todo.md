@@ -15,7 +15,7 @@ Features worth building next, roughly in order.
   board, several as a study import.
 - [x] **Time use in Insights**: from the clocks synced games carry, results short of time, the
   clock against the opponent's, blunders short of time and time per move by phase.
-- [ ] **Missed puzzles come back**: a puzzle you fail returns on a schedule (the next day, then
+- [x] **Missed puzzles come back**: a puzzle you fail returns on a schedule (the next day, then
   further apart), and Home's Today's practice lists the ones due, as missed endgames do.
 - [x] **Tactics you miss**: Insights counts the tactics behind your mistakes and blunders (a piece
   left hanging, a missed fork, …) from your reviewed games, and Practise drills only that kind.

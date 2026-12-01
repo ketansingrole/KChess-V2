@@ -4,7 +4,7 @@ use kchess_contracts::check::{ActivityMax, Days, PuzzleId, Username, VoiceId, Vo
 use kchess_contracts::core_api::PuzzlesApi;
 use kchess_contracts::types::{
     LocalLadderQuery, LocalPuzzleQuery, Puzzle, PuzzleActivityEntry, PuzzleAttemptInput,
-    PuzzleDashboard, PuzzleDbStatus, PuzzleDraw, PuzzleProgress, PuzzleProgressQuery,
+    PuzzleCard, PuzzleDashboard, PuzzleDbStatus, PuzzleDraw, PuzzleProgress, PuzzleProgressQuery,
     PuzzleRequest, PuzzleSolveRequest, PuzzleSolveResult, Reply, RunCard, RunInput, RunKind,
     RunSaved, RunSummary, StormDashboard, VoiceAttempt, VoiceAttemptInput, VoiceUpdate,
 };
@@ -82,6 +82,10 @@ impl PuzzlesApi for Core {
 
     async fn puzzle_progress(&self, query: PuzzleProgressQuery) -> Result<PuzzleProgress> {
         self.puzzles.progress(query).await
+    }
+
+    async fn puzzle_schedule(&self) -> Result<Vec<PuzzleCard>> {
+        self.puzzles.schedule().await
     }
 
     async fn save_run(&self, run: RunInput) -> Result<RunSaved> {
