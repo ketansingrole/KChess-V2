@@ -9,10 +9,11 @@ with nothing there.
 
 ## Unreleased
 
-Puzzles you miss come back for another try, and Home lists the ones due today.
+A Chess.com game link opens your game on the analysis board, and puzzles you miss come back for another try, with Home listing the ones due today.
 
 ### Added
 
+- Paste a Chess.com game link into Quick Pick or the analysis board's Import to open that game, from your side, once your Chess.com games are synced.
 - A puzzle you miss comes back the next day, then further apart each time you solve it. Today's practice on Home lists the ones due and plays them one after another.
 
 ## 2026.11.11 (2026-11-30)
