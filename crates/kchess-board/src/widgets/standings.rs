@@ -1,5 +1,5 @@
 //! A ranked list of players: place, title, name (which opens the player), rating, a short line of
-//! detail, and score; the account's own row lit. Arena, Swiss, team-battle and broadcast standings
+//! detail, and score; the account's own row lit. A team battle's teams draw with it too. Arena, Swiss, team-battle and broadcast standings
 //! all draw with it, with `widgets::pager` for their pages.
 
 use gpui_kit::component::h_flex;
@@ -24,6 +24,8 @@ pub struct Standing {
     pub hot: bool,
     /// The account's own line.
     pub mine: bool,
+    /// A team's line (a team battle's): its name is shown as it is, not as a player to open.
+    pub team: bool,
 }
 
 /// The standings' rows, each player's name a link that opens them; `id` tells this list's links
@@ -69,8 +71,19 @@ pub fn standings_rows_linked<'a>(
                             .text_color(palette.primary)
                             .child(title)
                     }))
-                    .child(if linked(row) {
+                    .child(if row.team {
+                        div()
+                            .id((id, index))
+                            .aria_label(row.name.clone())
+                            .min_w_0()
+                            .truncate()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(row.name.clone())
+                            .test_support()
+                            .into_any_element()
+                    } else if linked(row) {
                         player_link((id, index), row.name.clone(), palette.primary)
+                            .test_support()
                             .into_any_element()
                     } else {
                         div().truncate().child(row.name.clone()).into_any_element()

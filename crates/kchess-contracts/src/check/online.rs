@@ -11,8 +11,9 @@ use kchess_domain::variant::{VARIANTS, Variant};
 
 use super::*;
 use crate::types::{
-    CHALLENGE_COLORS, CHAT_ROOMS, ChallengeColor, ChatRoom, DECLINE_REASONS, DeclineReason,
-    NewArena, ONLINE_ACTIONS, OnlineAction, OnlineOptions, TournamentSystem, WatchTarget,
+    BulkClock, BulkPair, BulkRule, CHALLENGE_COLORS, CHAT_ROOMS, ChallengeColor, ChatRoom,
+    DECLINE_REASONS, DeclineReason, NewArena, NewBulkPairing, ONLINE_ACTIONS, OnlineAction,
+    OnlineOptions, TournamentSystem, WatchTarget,
 };
 
 /// Some text, every rejection of it `msg`.
@@ -394,6 +395,117 @@ impl Validate for NewArena {
             rated: sent.rated,
             password: sent.password,
             description: sent.description,
+        })
+    }
+}
+
+/// A bulk pairing as sent.
+#[derive(Deserialize)]
+#[serde(expecting = "an object")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SentBulkPairing {
+    pairs: Vec<BulkPair>,
+    clock: Option<BulkClock>,
+    days: Option<u32>,
+    rated: bool,
+    variant: String,
+    fen: Option<String>,
+    pair_at: Option<i64>,
+    start_clocks_at: Option<i64>,
+    message: Option<String>,
+    #[serde(default)]
+    rules: Vec<BulkRule>,
+}
+
+impl Validate for NewBulkPairing {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        let sent: SentBulkPairing = decode(value, |keys| match keys {
+            ["pairs", ..] => Some("Invalid pairings."),
+            ["clock", ..] => Some("Invalid clock."),
+            ["days"] => Some("Invalid days."),
+            ["variant"] => Some("Invalid variant."),
+            ["rules", ..] => Some("Invalid rule."),
+            _ => None,
+        })?;
+        ensure(
+            (1..=500).contains(&sent.pairs.len()),
+            Some("Pair 1 to 500 games."),
+            "pairs",
+            || "1 to 500 pairs".into(),
+        )?;
+        let mut players = Vec::new();
+        let mut pairs = Vec::new();
+        for pair in &sent.pairs {
+            let white = username(&pair.white)?;
+            let black = username(&pair.black)?;
+            ensure(
+                !white.eq_ignore_ascii_case(&black),
+                Some("A player can't play themselves."),
+                "pairs",
+                || "two players".into(),
+            )?;
+            for name in [&white, &black] {
+                let twice = players
+                    .iter()
+                    .any(|known: &String| known.eq_ignore_ascii_case(name));
+                // Correspondence games may pair a player more than once.
+                ensure(
+                    !twice || sent.days.is_some(),
+                    Some("Each player plays one game."),
+                    "pairs",
+                    || "each player once".into(),
+                )?;
+                players.push(name.clone());
+            }
+            pairs.push(BulkPair { white, black });
+        }
+        match (sent.clock, sent.days) {
+            (Some(clock), None) => ensure(
+                clock.limit <= 10_800 && clock.increment <= 60 && clock.limit + clock.increment > 0,
+                Some("Invalid clock."),
+                "clock",
+                || "a clock".into(),
+            )?,
+            (None, Some(days)) => one_of_numbers(
+                f64::from(days),
+                &CORRESPONDENCE_DAYS,
+                Some("Invalid days."),
+                "days",
+            )?,
+            _ => return Err("Choose a clock or days per move.".into()),
+        }
+        one_of(&sent.variant, VARIANTS, Some("Invalid variant."), "variant")?;
+        let variant = Variant::from_key(&sent.variant).ok_or("Invalid variant.")?;
+        if let Some(fen) = &sent.fen {
+            Fen::validate(Value::String(fen.clone()))?;
+        }
+        for time in [sent.pair_at, sent.start_clocks_at].into_iter().flatten() {
+            ensure(time >= 0, None, "pairAt", || {
+                "a time in milliseconds".into()
+            })?;
+        }
+        if let Some(message) = &sent.message {
+            max_chars(message, 400, None, "message")?;
+            ensure(
+                message.contains("{game}") || message == "{noMessage}",
+                Some("The message needs {game}, where the game's link goes."),
+                "message",
+                || "{game}".into(),
+            )?;
+        }
+        let mut rules = sent.rules;
+        rules.dedup();
+        Ok(NewBulkPairing {
+            pairs,
+            clock: sent.clock,
+            days: sent.days,
+            rated: sent.rated,
+            variant,
+            fen: sent.fen,
+            pair_at: sent.pair_at,
+            start_clocks_at: sent.start_clocks_at,
+            message: sent.message,
+            rules,
         })
     }
 }

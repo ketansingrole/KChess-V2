@@ -1,8 +1,8 @@
 //! Players: look up any Lichess player — their profile, whether they are
 //! online, your record against them, their rating history, their record in a speed, and their
-//! recent games — and follow, challenge, message or watch them. A Chess.com player is looked up
-//! too, with their rating, best rating and record in each speed (`chesscom`). Or look a player up
-//! on FIDE's rating lists, for their FIDE ratings and history (`fide`).
+//! recent games and tournaments — and follow, challenge, message or watch them. A Chess.com
+//! player is looked up too, with their rating, best rating and record in each speed (`chesscom`).
+//! Or look a player up on FIDE's rating lists, for their FIDE ratings and history (`fide`).
 
 mod cards;
 mod chesscom;
@@ -10,6 +10,7 @@ mod fide;
 mod message;
 mod notes;
 mod rating_speeds;
+mod tournaments;
 
 use crate::loading::{Epoch, Loading, Turn};
 use crate::pages::PageView;
@@ -138,6 +139,8 @@ pub struct PlayersPage {
     extras_failed: Vec<&'static str>,
     games: Option<Vec<LichessGame>>,
     games_error: bool,
+    /// The tournaments they played and organised.
+    events: tournaments::PlayerEvents,
     history: Entity<RatingSpeeds>,
     /// `ActivityDay`s, once Lichess sent them.
     days: Option<Vec<ActivityDay>>,
@@ -314,6 +317,7 @@ impl PlayersPage {
             extras_failed: Vec::new(),
             games: None,
             games_error: false,
+            events: tournaments::PlayerEvents::default(),
             history,
             days: None,
             days_error: false,
@@ -512,6 +516,7 @@ impl PlayersPage {
         self.extras_failed.clear();
         self.games = None;
         self.games_error = false;
+        self.events = tournaments::PlayerEvents::default();
         self.days = None;
         self.days_error = false;
         self.relation = None;
@@ -563,6 +568,7 @@ impl PlayersPage {
         self.load_stats(cx);
         self.load_extras(&username, cx);
         self.load_activity(cx);
+        self.load_events(cx);
         self.load_days(&username, cx);
     }
 
@@ -982,6 +988,7 @@ impl Render for PlayersPage {
             let record = self.record_card(&palette, cx);
             let notes = self.notes_card(&palette, cx);
             let games = self.games_card(cx, &palette);
+            let events = self.events_card(cx, &palette);
             let days = self.days_card(narrow, &palette);
             if narrow {
                 v_flex()
@@ -990,6 +997,7 @@ impl Render for PlayersPage {
                     .child(record)
                     .children(notes)
                     .child(games)
+                    .child(events)
                     .child(days)
             } else {
                 // Record is a sidebar beside the profile and the games; activity runs under both.
@@ -1013,6 +1021,7 @@ impl Render for PlayersPage {
                                     .flex_none()
                                     .gap(px(16.))
                                     .child(record)
+                                    .child(events)
                                     .children(notes),
                             ),
                     )
