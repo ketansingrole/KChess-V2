@@ -240,7 +240,8 @@ impl AnalysisPage {
         Some(false)
     }
 
-    fn answer_mistake(&mut self, item: &Drill, clean: bool, cx: &mut Context<Self>) {
+    pub(super) fn answer_mistake(&mut self, item: &Drill, clean: bool, cx: &mut Context<Self>) {
+        let turn = self.review.mistake_answers.start();
         let answered = cx.global::<AppCore>().request(calls::AnswerMistake {
             id: LibraryId(item.id.clone()),
             solved: clean,
@@ -248,7 +249,9 @@ impl AnalysisPage {
         cx.spawn(async move |this, cx| match answered.await {
             Ok(items) => {
                 this.update(cx, |this, _| {
-                    this.review.mistakes = items;
+                    if this.review.mistake_answers.is_current(turn) {
+                        this.review.mistakes = items;
+                    }
                 })
                 .ok();
             }
