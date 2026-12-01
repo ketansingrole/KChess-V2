@@ -9,10 +9,11 @@ with nothing there.
 
 ## Unreleased
 
-KChess tells you when a player you follow starts a game, so you can watch it as it happens.
+A Chess.com game link opens your game on the analysis board, and KChess tells you when a player you follow starts a game, so you can watch it as it happens.
 
 ### Added
 
+- Paste a Chess.com game link into Quick Pick or the analysis board's Import to open that game, from your side, once your Chess.com games are synced.
 - When a player on your Following list starts a game on Lichess, KChess tells you, and Watch opens the game. Turn it off in Settings → Notifications.
 
 ## 2026.11.11 (2026-11-30)

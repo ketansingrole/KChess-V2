@@ -27,7 +27,7 @@ impl AnalysisPage {
                         div()
                             .text_size(px(14.))
                             .text_color(cx.global::<Palette>().text_muted)
-                            .child("Paste a FEN, a PGN, or a Lichess game or study link"),
+                            .child("Paste a FEN, a PGN, a Lichess game or study link, or a Chess.com game link"),
                     )
                     .child(Textarea::new(&import).aria_label("FEN, PGN or Lichess link"))
                     .child(crate::widgets::dialog_footer(
@@ -105,8 +105,8 @@ impl AnalysisPage {
         self.run_import(window, cx);
     }
 
-    /// A FEN starts a new analysis there; a Lichess game link fetches that game;
-    /// otherwise the text is read as one PGN game.
+    /// A FEN starts a new analysis there; a Lichess game link fetches that game, a Chess.com
+    /// one opens it from the synced games; otherwise the text is read as one PGN game.
     pub(super) fn run_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.import.read(cx).value().trim().to_string();
         if text.is_empty() {
@@ -117,6 +117,15 @@ impl AnalysisPage {
             Some(crate::links::Link::Game(link)) => return self.import_game(link, window, cx),
             Some(crate::links::Link::StudyChapter { study, chapter }) => {
                 return self.import_study(study, chapter, window, cx);
+            }
+            // Opened from the synced games, where a missing one is said with Sync.
+            Some(crate::links::Link::ChesscomGame(id)) => {
+                self.importing = None;
+                window.close_dialog(cx);
+                window.defer(cx, move |window, cx| {
+                    crate::pages::analysis::open_synced(&id, window, cx)
+                });
+                return;
             }
             _ => {}
         }
