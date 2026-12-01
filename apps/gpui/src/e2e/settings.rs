@@ -546,6 +546,58 @@ fn storage_lists_every_download_and_asks_before_filling_the_disk(
     assert!(app.shows("db-install"), "nothing downloads");
 }
 
+/// Sizes read before Clean up, answered after the read Clean up started, no longer bring the
+/// removed files back.
+#[gpui_kit::test]
+fn an_earlier_size_read_does_not_bring_cleaned_up_files_back(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    use kchess_contracts::calls::LeftoverSize;
+    let mut app = Harness::start_with(cx, |dir| {
+        std::fs::create_dir_all(dir.join("IndexedDB/app.leveldb")).expect("IndexedDB");
+        std::fs::write(
+            dir.join("IndexedDB/app.leveldb/000003.log"),
+            vec![0; 3 << 20],
+        )
+        .expect("a leftover");
+    });
+    app.open_settings("Storage");
+    app.find("storage-leftovers");
+    let early = app.hold_answers::<LeftoverSize>();
+    // Storage shown again reads the sizes again.
+    app.open_settings("Sound");
+    app.open_settings("Storage");
+    early.stop_holding();
+    app.click("storage-leftovers-remove");
+    app.click_label("Clean up");
+    app.wait_gone("storage-leftovers");
+    early.release();
+    app.holds_for_a_while("the files cleaned up", |window, _| {
+        window.try_find("storage-leftovers").is_none()
+    });
+}
+
+/// A tablebase read asked before they were deleted, answered after the delete, no longer shows
+/// them installed again.
+#[gpui_kit::test]
+fn an_earlier_tablebase_read_does_not_bring_deleted_ones_back(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    use kchess_contracts::calls::TablebaseStatus;
+    let mut app = Harness::start_with(cx, super::practice::with_tablebases);
+    app.open_settings("Storage");
+    app.find("storage-tablebases-delete");
+    let early = app.hold_answers::<TablebaseStatus>();
+    app.open_settings("Sound");
+    app.open_settings("Storage");
+    early.stop_holding();
+    app.click("storage-tablebases-delete");
+    app.click_label("Delete");
+    app.wait_gone("storage-tablebases-delete");
+    early.release();
+    app.holds_for_a_while("the tablebases deleted", |window, _| {
+        window.try_find("storage-tablebases-delete").is_none()
+    });
+}
+
 /// What the Electron app left in the profile is listed with its size, and Clean up, once
 /// confirmed, removes it and nothing of KChess's own.
 #[gpui_kit::test]

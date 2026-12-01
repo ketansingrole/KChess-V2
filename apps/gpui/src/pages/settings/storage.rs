@@ -136,6 +136,7 @@ impl SettingsPage {
     /// The bytes free on the profile's disk, what the profile holds, what the Electron app left
     /// in it, and what the app and its service take, read again.
     pub(super) fn refresh_free_space(&mut self, cx: &mut Context<Self>) {
+        let read = self.size_reads.start();
         let free = cx.global::<AppCore>().request(calls::FreeSpace {});
         let profile = cx.global::<AppCore>().request(calls::ProfileSize {});
         let leftovers = cx.global::<AppCore>().request(calls::LeftoverSize {});
@@ -152,6 +153,9 @@ impl SettingsPage {
             let leftovers = leftovers.await.warn_on_err();
             let app = app.await;
             this.update(cx, |this, cx| {
+                if !this.size_reads.is_current(read) {
+                    return;
+                }
                 this.free_space = free;
                 this.profile_bytes = profile;
                 this.leftover_bytes = leftovers;

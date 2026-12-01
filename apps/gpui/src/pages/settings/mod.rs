@@ -274,6 +274,10 @@ pub struct SettingsPage {
     /// Storage: what the Electron app left in the profile, whether Clean up runs, and why it
     /// failed.
     leftover_bytes: Option<u64>,
+    /// The reads of the sizes above: the core answers them in any order, so only the latest
+    /// counts. Sizes read before Clean up, answered after the read it started, brought the
+    /// removed files back.
+    size_reads: crate::loading::Epoch,
     leftovers_busy: bool,
     leftovers_error: Option<SharedString>,
     /// Storage: what clearing the scores and exporting diagnostics said.
@@ -289,6 +293,9 @@ pub struct SettingsPage {
     tablebases: Option<kchess_contracts::types::TablebaseStatus>,
     tablebase_progress: Option<kchess_contracts::types::TablebaseProgress>,
     tablebase_error: Option<SharedString>,
+    /// The reads of `tablebases`, in any order as `size_reads`; an install or a delete makes
+    /// every earlier one out of date. A read from before a delete showed them installed again.
+    tablebase_reads: crate::loading::Epoch,
     /// My accounts: the Chess.com username to add.
     chesscom_input: Entity<gpui_kit::component::input::InputState>,
     focus: FocusHandle,
@@ -561,6 +568,7 @@ impl SettingsPage {
             profile_bytes: None,
             app_bytes: None,
             leftover_bytes: None,
+            size_reads: crate::loading::Epoch::default(),
             leftovers_busy: false,
             leftovers_error: None,
             runs_note: None,
@@ -573,6 +581,7 @@ impl SettingsPage {
             tablebases: None,
             tablebase_progress: None,
             tablebase_error: None,
+            tablebase_reads: crate::loading::Epoch::default(),
             chesscom_input,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
