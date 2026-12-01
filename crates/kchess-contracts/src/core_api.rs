@@ -117,6 +117,11 @@ core_api! {
         LogoutAll = "logoutAll" fn logout_all() -> AppData;
         #[writes(Accounts)]
         RemoveAccount = "removeAccount" fn remove_account(username: Username) -> AppData;
+        /// The connected accounts whose login lacks a permission KChess asks for now, so they
+        /// can be connected again before a feature needs it; accounts with every one are left out.
+        LoginChecks = "loginChecks" fn login_checks() -> Vec<crate::types::LoginCheck>;
+        /// The Lichess server code running now (`GET /api/version`).
+        LichessServer = "lichessServer" fn lichess_server() -> crate::types::LichessServer;
     }
 
     /// Chess.com players, whose games sync like Lichess games.
@@ -379,6 +384,15 @@ core_api! {
         SearchPlayers = "searchPlayers" fn search_players(
             term: Username
         ) -> Vec<PlayerSuggestion>;
+        /// The players on FIDE's rating lists whose names match `query` (three characters or
+        /// more).
+        SearchFidePlayers = "searchFidePlayers" fn search_fide_players(
+            query: FideQuery
+        ) -> Vec<crate::types::FidePlayer>;
+        /// A player on FIDE's rating lists, by their FIDE id.
+        FidePlayer = "fidePlayer" fn fide_player(id: FideId) -> crate::types::FidePlayer;
+        /// A FIDE player's rating history in standard, rapid and blitz.
+        FideRatings = "fideRatings" fn fide_ratings(id: FideId) -> FideRatingHistory;
         /// A player's recent Lichess activity, by day.
         Activity = "activity" fn activity(username: Username) -> Vec<ActivityDay>;
         /// What the players on the Following list did lately, newest first.

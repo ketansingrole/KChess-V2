@@ -15,12 +15,14 @@ use crate::theme::{Palette, radii, tint};
 mod moves;
 mod players;
 mod setting_rows;
+mod standings;
 #[cfg(test)]
 mod tests;
 
 pub use moves::*;
 pub use players::*;
 pub use setting_rows::*;
+pub use standings::*;
 
 /// A speed's name on its filter button (`toggle_button`): correspondence is shortened to fit
 /// the row.

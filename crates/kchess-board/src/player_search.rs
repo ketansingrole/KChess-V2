@@ -1,15 +1,17 @@
 //! Finding a player by name, wherever a page asks for one (Players, the guess trainer's game
 //! finder, the game database's player download): the Lichess players whose names start with what
-//! is typed, the players looked up lately on each site, and the list under the field that offers them. Also a name that opens the player's profile (`player_link`),
-//! which the Players page answers (`OpenPlayer`).
+//! is typed, or the FIDE players it matches, the players looked up lately on each site, and the
+//! list under the field that offers them. Also a name that opens the player's profile
+//! (`player_link`), and a FIDE id that opens the player's FIDE card (`open_fide_player`), which
+//! the Players page answers (`OpenPlayer`, `OpenFidePlayer`).
 
 use gpui_kit::component::input::InputEvent;
 use gpui_kit::*;
 use kchess_app::log::ResultExt as _;
 use kchess_app::prefs::ViewPreference;
 use kchess_contracts::calls;
-use kchess_contracts::check::Username;
-use kchess_contracts::types::{GameSite, PlayerSuggestion};
+use kchess_contracts::check::{FideQuery, Username};
+use kchess_contracts::types::{FidePlayer, GameSite, PlayerSuggestion};
 
 use crate::core::AppCore;
 use crate::loading::Epoch;
@@ -27,6 +29,21 @@ impl Global for OpenPlayer {}
 pub fn open_player(username: &str, window: &mut Window, cx: &mut App) {
     if let Some(OpenPlayer(open)) = cx.try_global::<OpenPlayer>().copied() {
         open(username, window, cx);
+    }
+}
+
+/// How a FIDE id opens its player's card: the Players page's `open_fide_player`, which the app
+/// sets as it starts; until then an id opens nothing.
+#[derive(Clone, Copy)]
+pub struct OpenFidePlayer(pub fn(u64, &mut Window, &mut App));
+
+impl Global for OpenFidePlayer {}
+
+/// Open the FIDE card of the player with FIDE id `id` on the Players page (a broadcast's player,
+/// a lichess.org/fide link).
+pub fn open_fide_player(id: u64, window: &mut Window, cx: &mut App) {
+    if let Some(OpenFidePlayer(open)) = cx.try_global::<OpenFidePlayer>().copied() {
+        open(id, window, cx);
     }
 }
 
@@ -85,12 +102,60 @@ pub fn clear_recent(site: GameSite, cx: &mut App) {
     crate::prefs::set(cx, keep_recent(site, Vec::new()));
 }
 
-/// The players whose names start with what is typed, once typing settles, and the list under
-/// the field that offers them (`name_search`): open while the field has the keys, with the row
-/// the arrows or the pointer chose.
+/// One player a search found: what choosing them gives the owner (`pick`: a Lichess username,
+/// a FIDE id), their name and title, whether they are online, and a line about them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+    pub pick: String,
+    pub name: String,
+    pub title: Option<String>,
+    pub online: bool,
+    pub detail: Option<String>,
+}
+
+impl Found {
+    fn lichess(player: PlayerSuggestion) -> Found {
+        Found {
+            pick: player.username.clone(),
+            name: player.username,
+            title: player.title,
+            online: player.online == Some(true),
+            detail: None,
+        }
+    }
+
+    /// A FIDE player, picked by their FIDE id: their federation and their standard, rapid and
+    /// blitz ratings after the name.
+    fn fide(player: FidePlayer) -> Found {
+        Found {
+            pick: player.id.to_string(),
+            detail: Some(fide_detail(&player)),
+            name: player.name,
+            title: player.title,
+            online: false,
+        }
+    }
+}
+
+/// A FIDE player's federation and ratings (`IND · 2746 · 2740 · 2766`), a dash for a time control
+/// they have no rating in.
+pub fn fide_detail(player: &FidePlayer) -> String {
+    let rating =
+        |rating: Option<u16>| rating.map_or("–".to_string(), |rating| rating.to_string());
+    let mut parts = Vec::new();
+    if !player.federation.is_empty() {
+        parts.push(player.federation.clone());
+    }
+    parts.extend([player.standard, player.rapid, player.blitz].map(rating));
+    parts.join(" · ")
+}
+
+/// The players whose names start with what is typed (or match it, on FIDE's lists), once typing
+/// settles, and the list under the field that offers them (`name_search`): open while the field
+/// has the keys, with the row the arrows or the pointer chose.
 #[derive(Default)]
 pub struct NameMatches {
-    found: Vec<PlayerSuggestion>,
+    found: Vec<Found>,
     epoch: Epoch,
     open: bool,
     /// The row chosen with the arrows or the pointer, and its name; none until one is.
@@ -98,7 +163,7 @@ pub struct NameMatches {
 }
 
 impl NameMatches {
-    pub fn found(&self) -> &[PlayerSuggestion] {
+    pub fn found(&self) -> &[Found] {
         &self.found
     }
 
@@ -136,7 +201,7 @@ impl NameMatches {
         }
     }
 
-    /// The name Enter opens: the row chosen, or else what is typed. The list closes.
+    /// What Enter opens: the row chosen (its `pick`), or else what is typed. The list closes.
     pub fn entered(&mut self, typed: &str) -> Option<String> {
         let chosen = self.chosen.take().map(|(_, name)| name);
         self.close();
@@ -153,13 +218,61 @@ impl NameMatches {
         matches: fn(&mut V) -> &mut NameMatches,
         cx: &mut Context<V>,
     ) {
-        let epoch = self.epoch.start();
         let term = typed.trim().to_string();
-        if term.chars().count() < 3
-            || !crate::game::is_username(&term)
-            || shown.is_some_and(|name| name.eq_ignore_ascii_case(&term))
-            || !crate::network::online(cx)
-        {
+        let asked = term.chars().count() >= 3
+            && crate::game::is_username(&term)
+            && !shown.is_some_and(|name| name.eq_ignore_ascii_case(&term));
+        self.run(asked, matches, cx, async move |core| {
+            let found = core.request(calls::SearchPlayers {
+                term: Username(term),
+            });
+            Some(
+                found
+                    .await
+                    .warn_on_err()?
+                    .into_iter()
+                    .map(Found::lichess)
+                    .collect(),
+            )
+        });
+    }
+
+    /// Search FIDE's rating lists for the players `typed` names, unless it is too short to say
+    /// or there is no connection. Each row picks the player's FIDE id.
+    pub fn search_fide<V: 'static>(
+        &mut self,
+        typed: &str,
+        matches: fn(&mut V) -> &mut NameMatches,
+        cx: &mut Context<V>,
+    ) {
+        let query = typed.trim().to_string();
+        let asked = query.chars().count() >= 3;
+        self.run(asked, matches, cx, async move |core| {
+            let found = core.request(calls::SearchFidePlayers {
+                query: FideQuery(query),
+            });
+            Some(
+                found
+                    .await
+                    .warn_on_err()?
+                    .into_iter()
+                    .map(Found::fide)
+                    .collect(),
+            )
+        });
+    }
+
+    /// A search: unless `asked` is false or there is no connection, once typing settles, `ask`
+    /// finds the rows, which count while this is the latest search.
+    fn run<V: 'static>(
+        &mut self,
+        asked: bool,
+        matches: fn(&mut V) -> &mut NameMatches,
+        cx: &mut Context<V>,
+        ask: impl AsyncFnOnce(AppCore) -> Option<Vec<Found>> + 'static,
+    ) {
+        let epoch = self.epoch.start();
+        if !asked || !crate::network::online(cx) {
             self.found.clear();
             cx.notify();
             return;
@@ -173,17 +286,13 @@ impl NameMatches {
             if !current {
                 return;
             }
-            let found = core
-                .request(calls::SearchPlayers {
-                    term: Username(term),
-                })
-                .await;
+            let found = ask(core).await;
             this.update(cx, |owner, cx| {
                 let matches = matches(owner);
                 if !matches.epoch.is_current(epoch) {
                     return;
                 }
-                if let Some(mut found) = found.warn_on_err() {
+                if let Some(mut found) = found {
                     found.truncate(SUGGESTED);
                     matches.found = found;
                 }
@@ -303,9 +412,13 @@ pub struct NameSearch<'a> {
 /// One row of a search's list.
 struct NameRow {
     id: ElementId,
+    /// What choosing the row gives the owner.
+    pick: String,
     name: String,
     title: Option<String>,
     online: bool,
+    /// A line about the player, after the name.
+    detail: Option<String>,
     /// What opening the typed name does, on its row.
     hint: Option<&'static str>,
 }
@@ -334,19 +447,18 @@ pub fn name_search<V: 'static>(
     if let Some(hint) = typed_hint
         && crate::game::is_username(typed)
         && !shown.is_some_and(|shown| same(shown, typed))
-        && !found
-            .found
-            .iter()
-            .any(|player| same(&player.username, typed))
+        && !found.found.iter().any(|player| same(&player.name, typed))
     {
         sections.push((
             None,
             None,
             vec![NameRow {
                 id: SharedString::from(format!("{id}-typed")).into(),
+                pick: typed.to_string(),
                 name: typed.to_string(),
                 title: None,
                 online: false,
+                detail: None,
                 hint: Some(hint),
             }],
         ));
@@ -358,9 +470,11 @@ pub fn name_search<V: 'static>(
             .enumerate()
             .map(|(index, player)| NameRow {
                 id: (id, index).into(),
-                name: player.username.clone(),
+                pick: player.pick.clone(),
+                name: player.name.clone(),
                 title: player.title.clone(),
-                online: player.online == Some(true),
+                online: player.online,
+                detail: player.detail.clone(),
                 hint: None,
             })
             .collect();
@@ -391,9 +505,11 @@ pub fn name_search<V: 'static>(
                 .enumerate()
                 .map(|(index, name)| NameRow {
                     id: (group.id, index).into(),
+                    pick: name.clone(),
                     name,
                     title: None,
                     online: false,
+                    detail: None,
                     hint: None,
                 })
                 .collect();
@@ -402,7 +518,7 @@ pub fn name_search<V: 'static>(
     }
     let names: Vec<String> = sections
         .iter()
-        .flat_map(|(_, _, rows)| rows.iter().map(|row| row.name.clone()))
+        .flat_map(|(_, _, rows)| rows.iter().map(|row| row.pick.clone()))
         .collect();
     // The typed name is chosen until the arrows or the pointer choose another row.
     let chosen = found.chosen.as_ref().map(|(at, _)| *at).or_else(|| {
@@ -461,11 +577,14 @@ pub fn name_search<V: 'static>(
                         let index = at;
                         at += 1;
                         let selected = chosen == Some(index);
-                        let (hover_name, pick_name) = (row.name.clone(), row.name.clone());
-                        let label = match &row.title {
+                        let (hover_name, pick_name) = (row.pick.clone(), row.pick.clone());
+                        let mut label = match &row.title {
                             Some(title) => format!("{title} {}", row.name),
                             None => row.name.clone(),
                         };
+                        if let Some(detail) = &row.detail {
+                            label = format!("{label}, {detail}");
+                        }
                         h_flex()
                             .id(row.id)
                             .test_support()
@@ -541,6 +660,14 @@ pub fn name_search<V: 'static>(
                                         )
                                     }),
                             )
+                            .children(row.detail.map(|detail| {
+                                div()
+                                    .flex_none()
+                                    .text_size(px(12.))
+                                    .text_color(palette.text_muted)
+                                    .font_features(crate::widgets::tabular())
+                                    .child(detail)
+                            }))
                             .children(row.hint.map(|hint| {
                                 div()
                                     .flex_none()
@@ -604,8 +731,8 @@ pub fn name_search<V: 'static>(
 }
 
 /// A page's player search as Players and Following lay it out: the field centred, as wide as a
-/// name needs, with what goes before it (a way back) at the left. The two sides share the room
-/// left, so the field stays in the middle.
+/// name needs, with what goes before it (a way back) at the left and what goes after it (where
+/// to search) at its right. The two sides share the room left, so the field stays in the middle.
 pub fn centred_search(search: impl IntoElement, before: Option<AnyElement>) -> Div {
     use gpui_kit::component::h_flex;
     h_flex()
