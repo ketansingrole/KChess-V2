@@ -34,6 +34,40 @@ const KEEP_ALIVE: Duration = Duration::from_secs(5);
 pub static FRANK_FAILS: AtomicBool = AtomicBool::new(false);
 pub static RACING_KINGS_FAILS: AtomicBool = AtomicBool::new(false);
 
+/// The FIDE player the stand-in Lichess knows, as its spec's example has him.
+pub const FIDE_PLAYER: u64 = 35009192;
+
+/// The answer to a FIDE request, as Lichess's spec examples have them: a search for a name with
+/// "erigaisi" in it lists two players (none for another), `FIDE_PLAYER` has a card and a history,
+/// and any other id is not found (none).
+fn fide(request: &Request) -> Option<Value> {
+    let arjun = json!({
+        "id": FIDE_PLAYER, "name": "Erigaisi Arjun", "federation": "IND", "year": 2003,
+        "title": "GM", "standard": 2746, "rapid": 2740, "blitz": 2766, "gender": "M",
+    });
+    let path = request.path().strip_prefix("/api/fide/player")?;
+    match path {
+        "" => {
+            let query = request.query("q").unwrap_or_default().to_lowercase();
+            Some(if query.contains("erigaisi") {
+                json!([arjun, {
+                    "id": 35009060, "name": "Erigaisi Keerthana", "federation": "IND",
+                    "year": 2002, "gender": "F", "inactive": 1,
+                }])
+            } else {
+                json!([])
+            })
+        }
+        "/35009192" => Some(arjun),
+        "/35009192/ratings" => Some(json!({
+            "standard": [2026032745, 2026042751, 2026062761, 2026072757, 2026082759, 2026102746],
+            "rapid": [2026012746, 2026022741, 2026062741, 2026072745, 2026082745, 2026102740],
+            "blitz": [2025122749, 2026012777, 2026022776, 2026062776, 2026072766, 2026102766],
+        })),
+        _ => None,
+    }
+}
+
 /// What Lichess holds for one signed-in test.
 #[derive(Default)]
 pub struct Session {
@@ -400,6 +434,10 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
                 { "id": "magnolia_77", "name": "Magnolia_77" },
             ] }),
         );
+    }
+    // FIDE's players are public: a search lists the Erigaisis, Arjun's card and his history.
+    if let Some(reply_to) = fide(&request) {
+        return reply(out, &reply_to);
     }
     // Presence is public: a row for each player asked about, as Lichess answers, none online but
     // `COMES_ONLINE` and `COMES_ONLINE_ON_WATCH` once each has come.
