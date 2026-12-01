@@ -501,6 +501,41 @@ fn missed_endgame_drills_come_back(cx: &mut gpui_kit::TestAppContext) {
     });
 }
 
+/// Endgames reads the missed drills again on each way back to the courses; a read from before
+/// the drill was solved again, answered last, brought back its Missed endgames card.
+#[gpui_kit::test]
+fn an_earlier_schedule_read_does_not_bring_back_a_solved_drill(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    let mut app = practice(cx);
+    let save = |app: &mut Harness, success: bool| {
+        let detail = serde_json::json!({ "moves": 3, "success": success });
+        app.request(kchess_contracts::calls::SaveRun {
+            run: kchess_contracts::types::RunInput {
+                kind: kchess_contracts::types::RunKind::Endgame,
+                variant: "kr-vs-k".to_string(),
+                score: if success { 1. } else { 0. },
+                detail: detail.as_object().cloned().unwrap_or_default(),
+            },
+        });
+    };
+    save(&mut app, false);
+    let early = app.hold_answers::<kchess_contracts::calls::RunSchedule>();
+    tab(&mut app, crate::pages::practice::Tab::Endgames);
+    reveal(&mut app, "endgame-courses", "card-drills");
+    early.stop_holding();
+    save(&mut app, true);
+    app.click("card-drills");
+    app.click("drills-back");
+    reveal(&mut app, "endgame-courses", "card-drills");
+    app.wait_for("the courses", |window, _| {
+        window.try_find("card-drills").is_some()
+    });
+    early.release();
+    app.holds_for_a_while("no missed drill", |window, _| {
+        window.try_find("card-due").is_none()
+    });
+}
+
 /// Home → Today's practice: a repertoire line answered wrong and an endgame drill missed are
 /// listed, and nothing for mistakes with none saved; each opens its practice on what is due.
 #[gpui_kit::test]
