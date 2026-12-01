@@ -97,6 +97,10 @@ pub struct ComputerPage {
     moves: MoveBox,
     started: Instant,
     engine: Engine,
+    /// The engine checks: each new game checks for its variant's engine, and the core answers
+    /// them in any order, so only the latest check's answer counts. A restored Atomic game's
+    /// check answered after a new Standard game's showed its engine missing.
+    engine_checks: crate::loading::Epoch,
     /// No live Lichess game blocks the engine.
     allowed: bool,
     /// The unfinished game the profile keeps, read to resume it and saved as it changes.
@@ -252,6 +256,7 @@ impl ComputerPage {
             moves,
             started,
             engine: Engine::Checking,
+            engine_checks: crate::loading::Epoch::default(),
             allowed: cx
                 .global::<crate::online::OnlineHandle>()
                 .0
@@ -335,22 +340,47 @@ impl ComputerPage {
     fn check_engine(&mut self, cx: &mut Context<Self>) {
         self.engine = Engine::Checking;
         cx.notify();
+        let check = self.engine_checks.start();
         let status = cx.global::<AppCore>().request(calls::EngineStatus {
             variant: Some(self.game.setup().variant),
         });
         cx.spawn(async move |this, cx| {
             let ready = matches!(status.await, Ok(status) if status.ready);
-            this.update(cx, |this, cx| {
-                this.engine = if ready {
-                    Engine::Ready
-                } else {
-                    Engine::Missing
-                };
-                this.availability(cx);
-            })
-            .ok();
+            this.update(cx, |this, cx| this.engine_checked(check, ready, cx))
+                .ok();
         })
         .detach();
+    }
+
+    /// The answer to the engine check `check`: shown only while it is the latest.
+    fn engine_checked(&mut self, check: crate::loading::Turn, ready: bool, cx: &mut Context<Self>) {
+        if !self.engine_checks.is_current(check) {
+            return;
+        }
+        self.engine = if ready {
+            Engine::Ready
+        } else {
+            Engine::Missing
+        };
+        self.availability(cx);
+    }
+
+    /// Two engine checks under way, the earlier first, for a test to answer in either order.
+    #[cfg(test)]
+    pub(crate) fn two_engine_checks(&mut self) -> (crate::loading::Turn, crate::loading::Turn) {
+        self.engine = Engine::Checking;
+        (self.engine_checks.start(), self.engine_checks.start())
+    }
+
+    /// Answer the engine check `check` as a test says.
+    #[cfg(test)]
+    pub(crate) fn answer_engine_check(
+        &mut self,
+        check: crate::loading::Turn,
+        ready: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.engine_checked(check, ready, cx);
     }
 
     /// The player may move now: the saved game is restored and the engine ready.
