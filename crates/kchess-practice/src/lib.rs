@@ -36,6 +36,7 @@ pub mod visualise;
 
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
+use kchess_contracts::types::{InsightsQuery, MissedTactic};
 
 use crate::game::surface::TakesKeys as _;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -337,6 +338,27 @@ impl PracticePage {
         cx.notify();
     }
 
+    /// Practice → Your mistakes, on the drills of `tactic` alone from `query`'s reviewed games.
+    pub(crate) fn practise_tactic(
+        &mut self,
+        query: InsightsQuery,
+        tactic: MissedTactic,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Opened at the tactic, not at the overview `follow_tab` would open it at.
+        self.shown_tab = Some(Tab::Mistakes);
+        Tab::Mistakes.store(cx);
+        let mistakes = self
+            .mistakes
+            .get_or_insert_with(|| cx.new(|cx| mistakes::Mistakes::new(window, cx)))
+            .clone();
+        mistakes.update(cx, |mistakes, cx| {
+            mistakes.practise_tactic(query, tactic, cx)
+        });
+        cx.notify();
+    }
+
     /// Show `tab`, as its pill does.
     pub fn show_tab(&mut self, tab: Tab, _: &mut Window, cx: &mut Context<Self>) {
         tab.store(cx);
@@ -632,6 +654,18 @@ pub fn open_tab(tab: Tab, window: &mut Window, cx: &mut App) {
 pub fn your_endgames(positions: Vec<String>, window: &mut Window, cx: &mut App) {
     kchess_nav::shell::show::<PracticePage>(window, cx, move |practice, _, cx| {
         practice.your_endgames(positions, cx)
+    });
+}
+
+/// The drills of one kind of tactic from an Insights filter's reviewed games, on Practice.
+pub fn practise_tactic(
+    query: InsightsQuery,
+    tactic: MissedTactic,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    kchess_nav::shell::show::<PracticePage>(window, cx, move |practice, window, cx| {
+        practice.practise_tactic(query, tactic, window, cx)
     });
 }
 
