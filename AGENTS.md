@@ -33,7 +33,10 @@ request (Dependabot included), bad config and a measurement that surprises you.
   you do not need `cargo xtask check` for a PR.
 - When CI fails, read every failed job (`gh run view <id> --log-failed`) and fix them all in one
   push: each push restarts the whole run and cancels the one before it.
-- Once the PR is open, carry on. Merge it once CI is green, with auto-merge if it is enabled. Fix
+- Once the PR is open, carry on. Mergify's merge queue (`.mergify.yml`) merges it: the user's
+  pull requests join it once CI is green, others with a `@mergifyio queue` comment, and the
+  `hold` label keeps one out. Do not rebase a green pull request onto a newer `main` by hand;
+  the queue tests it on top of `main` and merges it. Do not turn on GitHub auto-merge. Fix
   failures with new commits on the branch, not on `main`. Watch CI in the background
   (`gh run watch <id> --exit-status` with the tool's background mode); do not sit idle on it
   unless the next step needs its result.

@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://docs.mergify.com/mergify-configuration-schema.json
+#
+# The merge queue: a green pull request waits its turn here instead of being rebased by hand
+# after every merge ahead of it. The queue tests it on top of main and the pull requests ahead
+# of it, in a draft pull request (`mergify/merge-queue/*`) that ci.yml runs on as on any other,
+# then merges it. Docs: https://docs.mergify.com/merge-queue/
+queue_rules:
+  - name: default
+    # A merge commit for each pull request, as before: GitHub refuses squash merges here.
+    merge_method: merge
+    # Up to three pull requests tested in one CI run. A run takes 15 to 30 minutes on three
+    # systems, so one at a time would queue as long as rebasing by hand did.
+    batch_size: 3
+    batch_max_wait_time: 1 min
+    queue_conditions:
+      - base = main
+      - -draft
+      - check-success = ci-passed
+    merge_conditions:
+      - check-success = ci-passed
+
+# Your own pull requests join the queue once CI is green, as auto-merge did. Others join with a
+# `@mergifyio queue` comment. The `hold` label keeps one out.
+merge_protections_settings:
+  auto_merge_conditions:
+    - author = ketansingrole
+    - -label = hold
