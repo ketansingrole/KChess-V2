@@ -1,12 +1,15 @@
 //! Lichess TV and broadcasts.
 
 use kchess_contracts::check::{
-    BroadcastQuery, GameId, GameIds, LichessId, StreamUsers, TvChannelKey, Username, WatchSession,
+    BroadcastPageNumber, BroadcastPlayerId, BroadcastQuery, GameId, GameIds, LichessId, PgnText,
+    StreamUsers, TvChannelKey, Username, WatchSession,
 };
 use kchess_contracts::core_api::SpectateApi;
 use kchess_contracts::types::{
-    BroadcastAlert, BroadcastRoundPlace, BroadcastSummary, BroadcastTourDetail, ChatLine, LiveGame,
-    LiveStreamer, PlayerGame, TvChannel, WatchTarget,
+    BroadcastAlert, BroadcastForm, BroadcastPage, BroadcastPlayer, BroadcastPlayerDetail,
+    BroadcastPushed, BroadcastRoundForm, BroadcastRoundPlace, BroadcastRoundRef, BroadcastSummary,
+    BroadcastTeam, BroadcastTourDetail, ChatLine, LiveGame, LiveStreamer, MyBroadcastRound,
+    PlayerGame, Reply, TvChannel, WatchTarget,
 };
 
 use crate::core::Core;
@@ -130,5 +133,105 @@ impl SpectateApi for Core {
             .await?;
         self.broadcast_alerts.wake();
         Ok(alerts)
+    }
+
+    async fn official_broadcasts(&self) -> Result<Vec<BroadcastSummary>> {
+        watch::official_broadcasts(self.services.lichess()).await
+    }
+
+    async fn user_broadcasts(
+        &self,
+        username: Username,
+        page: Option<BroadcastPageNumber>,
+    ) -> Result<BroadcastPage> {
+        let page = page.map_or(1, |page| page.0);
+        watch::user_broadcasts(self.services.lichess(), &username.0, page).await
+    }
+
+    async fn my_broadcast_rounds(&self, account: Username) -> Result<Reply<Vec<MyBroadcastRound>>> {
+        watch::my_broadcast_rounds(self.services.lichess(), &account.0).await
+    }
+
+    async fn broadcast_players(&self, tour_id: LichessId) -> Result<Vec<BroadcastPlayer>> {
+        watch::broadcast_players(self.services.lichess(), &tour_id.0).await
+    }
+
+    async fn broadcast_player_games(
+        &self,
+        tour_id: LichessId,
+        player: BroadcastPlayerId,
+    ) -> Result<BroadcastPlayerDetail> {
+        watch::broadcast_player_games(self.services.lichess(), &tour_id.0, &player.0).await
+    }
+
+    async fn broadcast_teams(&self, tour_id: LichessId) -> Result<Vec<BroadcastTeam>> {
+        watch::broadcast_teams(self.services.lichess(), &tour_id.0).await
+    }
+
+    async fn watch_broadcast_tour(
+        &self,
+        tour_id: LichessId,
+        group_id: Option<LichessId>,
+    ) -> Result<u64> {
+        self.refuse_watch_while_playing()?;
+        let group = group_id.as_ref().map(|group| group.0.as_str());
+        Ok(self
+            .services
+            .spectator()
+            .mine()
+            .watch_tour(&tour_id.0, group))
+    }
+
+    async fn create_broadcast(
+        &self,
+        account: Username,
+        form: BroadcastForm,
+    ) -> Result<Reply<BroadcastTourDetail>> {
+        watch::create_broadcast(self.services.lichess(), &account.0, &form).await
+    }
+
+    async fn update_broadcast(
+        &self,
+        account: Username,
+        tour_id: LichessId,
+        form: BroadcastForm,
+    ) -> Result<Reply<bool>> {
+        watch::update_broadcast(self.services.lichess(), &account.0, &tour_id.0, &form).await
+    }
+
+    async fn create_broadcast_round(
+        &self,
+        account: Username,
+        tour_id: LichessId,
+        round: BroadcastRoundForm,
+    ) -> Result<Reply<BroadcastRoundRef>> {
+        watch::create_broadcast_round(self.services.lichess(), &account.0, &tour_id.0, &round).await
+    }
+
+    async fn update_broadcast_round(
+        &self,
+        account: Username,
+        round_id: LichessId,
+        round: BroadcastRoundForm,
+    ) -> Result<Reply<BroadcastRoundRef>> {
+        watch::update_broadcast_round(self.services.lichess(), &account.0, &round_id.0, &round)
+            .await
+    }
+
+    async fn reset_broadcast_round(
+        &self,
+        account: Username,
+        round_id: LichessId,
+    ) -> Result<Reply<bool>> {
+        watch::reset_broadcast_round(self.services.lichess(), &account.0, &round_id.0).await
+    }
+
+    async fn push_broadcast_round(
+        &self,
+        account: Username,
+        round_id: LichessId,
+        pgn: PgnText,
+    ) -> Result<Reply<BroadcastPushed>> {
+        watch::push_broadcast_round(self.services.lichess(), &account.0, &round_id.0, &pgn.0).await
     }
 }

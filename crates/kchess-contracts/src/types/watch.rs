@@ -227,6 +227,15 @@ pub struct BroadcastTourDetail {
     pub rounds: Vec<BroadcastRoundRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_round_id: Option<String>,
+    /// What it says of itself beside its name.
+    #[serde(default)]
+    pub info: BroadcastInfo,
+    /// It shows team standings.
+    #[serde(default)]
+    pub team_table: bool,
+    /// The broadcasts it is grouped with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<BroadcastGroup>,
 }
 
 /// The tournament a broadcast round is in, as a round's link names only the round.

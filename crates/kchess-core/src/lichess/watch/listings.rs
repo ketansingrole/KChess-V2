@@ -12,7 +12,9 @@ use crate::lichess::client::Lane;
 use crate::lichess::decode::{Loose, Millis, Text, read};
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{
-    BroadcastSection, ChatLine, ChatRoom, LiveGame, LiveStreamer, PlayerGame, UsageKind,
+    BroadcastGroup, BroadcastInfo, BroadcastPage, BroadcastPlayer, BroadcastPlayerDetail,
+    BroadcastPlayerGame, BroadcastSection, BroadcastTeam, ChatLine, ChatRoom, LiveGame,
+    LiveStreamer, PlayerGame, UsageKind,
 };
 use kchess_domain::js;
 
@@ -83,29 +85,74 @@ struct ListingRaw {
     round: Option<RoundRaw>,
 }
 
+/// What a tournament says of itself: each line read when it is text of a likely length.
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct InfoRaw {
     #[serde(default)]
     players: Option<Text<500>>,
+    #[serde(default)]
+    format: Loose<Text<200>>,
+    #[serde(default)]
+    tc: Loose<Text<200>>,
+    #[serde(default, rename = "fideTC")]
+    fide_tc: Loose<Text<20>>,
+    #[serde(default)]
+    time_zone: Loose<Text<100>>,
+    #[serde(default)]
+    location: Loose<Text<200>>,
+    #[serde(default)]
+    website: Loose<Text<600>>,
+    #[serde(default)]
+    standings: Loose<Text<600>>,
+    #[serde(default)]
+    regulations: Loose<Text<600>>,
+}
+
+impl InfoRaw {
+    fn info(self) -> BroadcastInfo {
+        let text = |text: Loose<Text<600>>| text.0.map(String::from);
+        BroadcastInfo {
+            format: self.format.0.map(String::from),
+            time_control: self.tc.0.map(String::from),
+            fide_time_control: self.fide_tc.0.map(String::from),
+            time_zone: self.time_zone.0.map(String::from),
+            location: self.location.0.map(String::from),
+            players: self.players.map(String::from),
+            website: text(self.website),
+            standings: text(self.standings),
+            regulations: text(self.regulations),
+        }
+    }
 }
 
 /// A broadcast tournament: absent or null optional fields are fine, other shapes are not.
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct TourRaw {
     id: Text<12>,
     name: Text<200>,
     #[serde(default)]
-    description: Option<Text<4000>>,
+    description: Option<Text<20000>>,
     #[serde(default)]
     image: Option<Text<400>>,
     #[serde(default)]
     info: Option<InfoRaw>,
+    #[serde(default, deserialize_with = "flag")]
+    team_table: bool,
+}
+
+/// The broadcasts a tournament is grouped with.
+#[derive(Deserialize)]
+struct GroupRaw {
+    id: Text<12>,
+    name: Text<200>,
 }
 
 /// A broadcast round; absent or null flags are false.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct RoundRaw {
+pub(super) struct RoundRaw {
     id: Text<12>,
     name: Text<120>,
     #[serde(default, deserialize_with = "flag")]
@@ -113,7 +160,7 @@ struct RoundRaw {
     #[serde(default, deserialize_with = "flag")]
     finished: bool,
     #[serde(default)]
-    finished_at: Option<f64>,
+    pub(super) finished_at: Option<f64>,
     #[serde(default)]
     starts_at: Option<Millis>,
 }
@@ -158,13 +205,15 @@ struct TourIdRaw {
 /// A broadcast tournament with its rounds.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct TourDetailRaw {
+pub(super) struct TourDetailRaw {
     #[serde(default)]
     tour: Loose<TourRaw>,
     #[serde(default)]
     rounds: Loose<Vec<Loose<RoundRaw>>>,
     #[serde(default)]
     default_round_id: Loose<String>,
+    #[serde(default)]
+    group: Loose<GroupRaw>,
 }
 
 #[derive(Deserialize)]
@@ -298,12 +347,20 @@ pub async fn broadcast_tour(lichess: &Lichess, id: &str) -> CoreResult<Broadcast
         .read_json()
         .await?;
     let unreadable = || CoreError::new("Lichess sent an unreadable broadcast.");
+    tour_detail(raw.0.ok_or_else(unreadable)?)
+}
+
+/// A tournament with its rounds (at most 100), as Lichess describes one.
+pub(super) fn tour_detail(raw: TourDetailRaw) -> CoreResult<BroadcastTourDetail> {
     let TourDetailRaw {
         tour,
         rounds,
         default_round_id,
-    } = raw.0.ok_or_else(unreadable)?;
-    let tour = tour.0.ok_or_else(unreadable)?;
+        group,
+    } = raw;
+    let tour = tour
+        .0
+        .ok_or_else(|| CoreError::new("Lichess sent an unreadable broadcast."))?;
     let rounds = rounds
         .0
         .map(|rounds| {
@@ -311,13 +368,7 @@ pub async fn broadcast_tour(lichess: &Lichess, id: &str) -> CoreResult<Broadcast
                 .into_iter()
                 .take(100)
                 .filter_map(|round| round.0)
-                .map(|round| BroadcastRoundRef {
-                    id: round.id.into(),
-                    name: round.name.into(),
-                    ongoing: round.ongoing,
-                    finished: round.finished,
-                    starts_at: round.starts_at.map(|at| at.0),
-                })
+                .map(RoundRaw::round_ref)
                 .collect()
         })
         .unwrap_or_default();
@@ -327,7 +378,288 @@ pub async fn broadcast_tour(lichess: &Lichess, id: &str) -> CoreResult<Broadcast
         description: tour.description.map(String::from),
         rounds,
         default_round_id: default_round_id.0,
+        info: tour.info.map(InfoRaw::info).unwrap_or_default(),
+        team_table: tour.team_table,
+        group: group.0.map(|group| BroadcastGroup {
+            id: group.id.into(),
+            name: group.name.into(),
+        }),
     })
+}
+
+impl RoundRaw {
+    pub(super) fn round_ref(self) -> BroadcastRoundRef {
+        BroadcastRoundRef {
+            id: self.id.into(),
+            name: self.name.into(),
+            ongoing: self.ongoing,
+            finished: self.finished,
+            starts_at: self.starts_at.map(|at| at.0),
+        }
+    }
+}
+
+/* ── Official broadcasts, a creator's, and a tournament's players and teams ── */
+
+/// How many official broadcasts are listed.
+const OFFICIAL: usize = 30;
+
+/// The round a listing shows for a tournament: the one on now, else the next to come, else the
+/// last.
+fn shown_round(rounds: &[Value]) -> Option<Value> {
+    let state = |round: &Value| read::<RoundRaw>(round);
+    rounds
+        .iter()
+        .find(|round| state(round).is_some_and(|round| round.ongoing))
+        .or_else(|| {
+            rounds.iter().find(|round| {
+                state(round).is_some_and(|round| {
+                    !round.finished && round.finished_at.is_none_or(|at| at == 0.0)
+                })
+            })
+        })
+        .or_else(|| rounds.last())
+        .cloned()
+}
+
+/// `officialBroadcasts()`: Lichess's official broadcasts, those with a round on or to come first.
+pub async fn official_broadcasts(lichess: &Lichess) -> CoreResult<Vec<BroadcastSummary>> {
+    let entries = lichess
+        .client()
+        .get("/api/broadcast", &lichess.anonymous(UsageKind::Watch))
+        .query(&[("nb", OFFICIAL.to_string())])
+        .lane(Lane::Export)
+        .records("broadcast", OFFICIAL, |raw: Value| {
+            let rounds = raw
+                .get("rounds")
+                .and_then(Value::as_array)
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            let round = shown_round(rounds).unwrap_or(Value::Null);
+            Some(serde_json::json!({ "tour": raw.get("tour"), "round": round }))
+        })
+        .await?;
+    Ok(broadcast_summaries(&entries, BroadcastSection::Past))
+}
+
+/// A page of a creator's broadcasts.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreatorPageRaw {
+    #[serde(default)]
+    current_page: Loose<u32>,
+    #[serde(default)]
+    nb_pages: Loose<u32>,
+    #[serde(default)]
+    current_page_results: Loose<Vec<Value>>,
+}
+
+/// `userBroadcasts(username, page)`: the broadcasts `username` made, newest first; as that
+/// player when they are connected here, which shows their private ones too.
+pub async fn user_broadcasts(
+    lichess: &Lichess,
+    username: &str,
+    page: u64,
+) -> CoreResult<BroadcastPage> {
+    let path = format!("/api/broadcast/by/{}", path_segment(username));
+    let raw: Loose<CreatorPageRaw> = lichess
+        .as_any_account(Some(username), UsageKind::Watch, |auth| {
+            let path = path.clone();
+            async move {
+                lichess
+                    .client()
+                    .get(&path, &auth)
+                    .query(&[("page", page.to_string())])
+                    .read_json()
+                    .await
+            }
+        })
+        .await?;
+    let raw = raw.0.unwrap_or_default();
+    let items = broadcast_summaries(
+        &raw.current_page_results.0.unwrap_or_default(),
+        BroadcastSection::Past,
+    );
+    let page = raw.current_page.0.unwrap_or(page as u32).max(1);
+    Ok(BroadcastPage {
+        items,
+        page,
+        pages: raw.nb_pages.0.unwrap_or(page).max(page),
+    })
+}
+
+/// A player of a broadcast tournament, each field read when it has the right shape.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PlayerRaw {
+    name: Text<200>,
+    #[serde(default)]
+    title: Loose<Text<8>>,
+    #[serde(default)]
+    rating: Loose<i64>,
+    #[serde(default)]
+    fide_id: Loose<u64>,
+    #[serde(default)]
+    fed: Loose<Text<8>>,
+    #[serde(default)]
+    team: Loose<Text<200>>,
+    #[serde(default)]
+    score: Loose<f64>,
+    #[serde(default)]
+    played: Loose<u32>,
+    #[serde(default)]
+    rank: Loose<u32>,
+}
+
+impl PlayerRaw {
+    fn player(self) -> BroadcastPlayer {
+        let name = String::from(self.name);
+        BroadcastPlayer {
+            // Lichess finds a player by their FIDE id, or else by their name.
+            id: self
+                .fide_id
+                .0
+                .filter(|id| *id > 0)
+                .map_or_else(|| name.clone(), |id| id.to_string()),
+            name,
+            title: self.title.0.map(String::from),
+            rating: self.rating.0,
+            fide_id: self.fide_id.0.filter(|id| *id > 0),
+            federation: self.fed.0.map(String::from),
+            team: self.team.0.map(String::from),
+            score: self.score.0,
+            played: self.played.0,
+            rank: self.rank.0,
+        }
+    }
+}
+
+/// The most players or teams a tournament lists here.
+const PLAYERS_KEPT: usize = 1000;
+
+/// `broadcastPlayers(tourId)`: a broadcast tournament's players, as Lichess ranks them.
+pub async fn broadcast_players(lichess: &Lichess, tour: &str) -> CoreResult<Vec<BroadcastPlayer>> {
+    let path = format!("/broadcast/{}/players", path_segment(tour));
+    let raw: Loose<Vec<Loose<PlayerRaw>>> = lichess
+        .client()
+        .get(&path, &lichess.anonymous(UsageKind::Watch))
+        .accept("application/json")
+        .read_json()
+        .await?;
+    Ok(raw
+        .0
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|player| player.0)
+        .take(PLAYERS_KEPT)
+        .map(PlayerRaw::player)
+        .collect())
+}
+
+/// One game of a broadcast player.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PlayerGameRaw {
+    round: Text<12>,
+    id: Text<12>,
+    opponent: PlayerRaw,
+    color: Text<5>,
+    #[serde(default)]
+    points: Loose<Text<3>>,
+    #[serde(default)]
+    rating_diff: Loose<i64>,
+    #[serde(default, deserialize_with = "flag")]
+    ongoing: bool,
+}
+
+#[derive(Deserialize)]
+struct PlayerDetailRaw {
+    #[serde(flatten)]
+    player: PlayerRaw,
+    #[serde(default)]
+    games: Loose<Vec<Loose<PlayerGameRaw>>>,
+}
+
+/// `broadcastPlayerGames(tourId, player)`: a broadcast player and their games in the tournament.
+pub async fn broadcast_player_games(
+    lichess: &Lichess,
+    tour: &str,
+    player: &str,
+) -> CoreResult<BroadcastPlayerDetail> {
+    let path = format!(
+        "/broadcast/{}/players/{}",
+        path_segment(tour),
+        path_segment(player)
+    );
+    let raw: PlayerDetailRaw = lichess
+        .client()
+        .get(&path, &lichess.anonymous(UsageKind::Watch))
+        .accept("application/json")
+        .read_json()
+        .await?;
+    let games = raw
+        .games
+        .0
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|game| game.0)
+        .take(200)
+        .filter_map(|game| {
+            Some(BroadcastPlayerGame {
+                color: kchess_domain::color::from_name(&game.color)?,
+                round_id: game.round.into(),
+                game_id: game.id.into(),
+                opponent: game.opponent.player(),
+                points: game.points.0.map(String::from),
+                rating_diff: game.rating_diff.0,
+                ongoing: game.ongoing,
+            })
+        })
+        .collect();
+    Ok(BroadcastPlayerDetail {
+        player: raw.player.player(),
+        games,
+    })
+}
+
+/// A team of a broadcast's team standings.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TeamRaw {
+    name: Text<200>,
+    #[serde(default)]
+    mp: Loose<f64>,
+    #[serde(default)]
+    gp: Loose<f64>,
+    #[serde(default)]
+    average_rating: Loose<i64>,
+    #[serde(default)]
+    matches: Loose<Vec<Value>>,
+}
+
+/// `broadcastTeams(tourId)`: a broadcast tournament's team standings, as Lichess ranks them.
+pub async fn broadcast_teams(lichess: &Lichess, tour: &str) -> CoreResult<Vec<BroadcastTeam>> {
+    let path = format!("/broadcast/{}/teams/standings", path_segment(tour));
+    let raw: Loose<Vec<Loose<TeamRaw>>> = lichess
+        .client()
+        .get(&path, &lichess.anonymous(UsageKind::Watch))
+        .accept("application/json")
+        .read_json()
+        .await?;
+    Ok(raw
+        .0
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|team| team.0)
+        .take(PLAYERS_KEPT)
+        .map(|team| BroadcastTeam {
+            name: team.name.into(),
+            match_points: team.mp.0.unwrap_or_default(),
+            game_points: team.gp.0.unwrap_or_default(),
+            average_rating: team.average_rating.0,
+            matches: team.matches.0.map_or(0, |matches| matches.len() as u32),
+        })
+        .collect())
 }
 
 /* ── Players' games, chat and streamers ── */
