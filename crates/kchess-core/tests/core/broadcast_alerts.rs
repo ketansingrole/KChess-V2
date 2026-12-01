@@ -255,6 +255,9 @@ fn detail(rounds: &[(&str, State, Option<i64>)]) -> BroadcastTourDetail {
             })
             .collect(),
         default_round_id: None,
+        info: Default::default(),
+        team_table: false,
+        group: None,
     }
 }
 

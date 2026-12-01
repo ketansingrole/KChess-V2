@@ -259,19 +259,45 @@ impl Spectator {
 
     /// Follows a broadcast round's live PGN; returns the session number.
     pub fn watch_round(&self, round_id: &str) -> u64 {
+        let path = format!("/api/stream/broadcast/round/{}.pgn", path_segment(round_id));
+        self.watch_pgn(path, round_id, true)
+    }
+
+    /// Follows every live round of a broadcast tournament, or of the group `group_id` it is in,
+    /// in one PGN feed: each round's games are reported under that round. Returns the session
+    /// number.
+    pub fn watch_tour(&self, tour_id: &str, group_id: Option<&str>) -> u64 {
+        let (path, id) = match group_id {
+            Some(group) => (
+                format!("/api/stream/broadcast/group/{}.pgn", path_segment(group)),
+                group,
+            ),
+            None => (
+                format!("/api/stream/broadcast/tour/{}.pgn", path_segment(tour_id)),
+                tour_id,
+            ),
+        };
+        self.watch_pgn(path, id, false)
+    }
+
+    /// Follows the broadcast PGN feed at `path`, of the round or tournament `id`: every game is
+    /// that round's (`one_round`), or else the round its `BroadcastURL` names. The feed's end is
+    /// reported under `id`.
+    fn watch_pgn(&self, path: String, id: &str, one_round: bool) -> u64 {
         let (session, token) = self.inner.begin();
         let inner = Arc::clone(&self.inner);
-        let round_id = round_id.to_string();
+        let id = id.to_string();
         tokio::spawn(async move {
-            let followed = inner.follow_round(&round_id, session, &token);
-            let what = format!("Broadcast feed failed: {round_id}");
+            let round = one_round.then_some(id.as_str());
+            let followed = inner.follow_pgn(&path, round, session, &token);
+            let what = format!("Broadcast feed failed: {id}");
             let Some(outcome) = inner.outcome(&token, &what, followed).await else {
                 return;
             };
             if inner.is_current(session) && !token.is_cancelled() {
                 inner.sink.broadcast(BroadcastUpdate {
                     session,
-                    round_id: round_id.clone(),
+                    round_id: id.clone(),
                     games: Vec::new(),
                     ended: Some(true),
                     error: outcome
@@ -282,6 +308,16 @@ impl Spectator {
         });
         session
     }
+}
+
+/// The round a broadcast game's PGN is in: the last part of its `BroadcastURL`.
+fn round_of(pgn: &str) -> Option<String> {
+    let url = pgn
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("[BroadcastURL \""))?;
+    let url = url.split('"').next()?;
+    let (_, id) = url.trim_end_matches('/').rsplit_once('/')?;
+    crate::lichess::is_lichess_id(id).then(|| id.to_string())
 }
 
 /// A failure's message, or `fallback` when it says nothing.
@@ -401,7 +437,12 @@ impl Inner {
         session: u64,
         token: &CancellationToken,
     ) -> CoreResult<()> {
-        let path = format!("/api/tv/{}/feed", path_segment(channel));
+        // Lichess's featured game has a feed of its own, of the same records.
+        let path = if channel == kchess_contracts::types::FEATURED_CHANNEL {
+            "/api/tv/feed".to_string()
+        } else {
+            format!("/api/tv/{}/feed", path_segment(channel))
+        };
         let live = Arc::new(Mutex::new(TvLive::default()));
         loop {
             let live_for_lines = Arc::clone(&live);
@@ -1030,22 +1071,36 @@ impl Inner {
         Ok(current.is_some_and(|frame| frame.finished))
     }
 
-    /// `watchRound`'s feed: the PGN text is read as it arrives and split at the
-    /// two blank lines Lichess ends every game with. Each read hands over the games that parsed,
-    /// so the sink gets one batch per chunk; the last part of the feed is taken at its end.
-    async fn follow_round(
+    /// A broadcast feed: the PGN text is read as it arrives and split at the two blank lines
+    /// Lichess ends every game with. Each read hands over the games that parsed, so the sink gets
+    /// one batch per round per chunk; the last part of the feed is taken at its end. Every game
+    /// is `round`'s, or else the round it names (a game naming none is passed over).
+    async fn follow_pgn(
         &self,
-        round_id: &str,
+        path: &str,
+        round: Option<&str>,
         session: u64,
         token: &CancellationToken,
     ) -> CoreResult<()> {
-        let path = format!("/api/stream/broadcast/round/{}.pgn", path_segment(round_id));
         let mut buffer = String::new();
         let deliver = |games: Vec<BroadcastGame>| {
-            if !games.is_empty() && self.is_current(session) && !token.is_cancelled() {
+            if games.is_empty() || !self.is_current(session) || token.is_cancelled() {
+                return;
+            }
+            let mut rounds: Vec<(String, Vec<BroadcastGame>)> = Vec::new();
+            for game in games {
+                let Some(id) = round.map(str::to_string).or_else(|| round_of(&game.pgn)) else {
+                    continue;
+                };
+                match rounds.iter_mut().find(|(known, _)| *known == id) {
+                    Some((_, games)) => games.push(game),
+                    None => rounds.push((id, vec![game])),
+                }
+            }
+            for (round_id, games) in rounds {
                 self.sink.broadcast(BroadcastUpdate {
                     session,
-                    round_id: round_id.to_string(),
+                    round_id,
                     games,
                     ended: None,
                     error: None,
@@ -1054,7 +1109,7 @@ impl Inner {
         };
         self.lichess
             .client()
-            .get(&path, &self.watcher())
+            .get(path, &self.watcher())
             .lane(Lane::Live)
             .cancel(token)
             .chunks(|chunk| {

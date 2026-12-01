@@ -91,6 +91,30 @@ async fn a_live_games_calls_reach_lichess_until_it_is_left() {
         .await
         .expect_err("watching while playing");
     assert_eq!(refused.message, "Finish your game before watching another.");
+    // Nor are games followed, watched side by side or a broadcast's rounds followed, and
+    // nothing is asked of Lichess.
+    let before = fixture.requests().len();
+    for (method, args) in [
+        ("watchPlayersGames", vec![json!(["Bob"])]),
+        ("watchGames", vec![json!(["Game0001"])]),
+        ("addWatchedGames", vec![json!(1), json!(["Game0002"])]),
+        (
+            "watchBroadcastTour",
+            vec![json!("EUHb3ssn"), json!("grpAAAAA")],
+        ),
+    ] {
+        let refused = core.call(method, args).await.expect_err(method);
+        assert_eq!(
+            refused.message, "Finish your game before watching another.",
+            "{method}"
+        );
+    }
+    assert!(
+        fixture.requests()[before..]
+            .iter()
+            .all(|seen| !seen.path().starts_with("/api/stream/")),
+        "no games or broadcast stream opened"
+    );
     // Leaving it reports the board as disconnected: the game stays protected until Lichess
     // says it is over.
     let last_phase = || {
