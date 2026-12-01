@@ -245,17 +245,7 @@ pub fn package(
         &["-c", "-k", "--sequesterRsrc", &text(&zipped), &text(&zip)],
     )?;
     say("Making the disk image…");
-    let image = stage.join("dmg");
-    std::fs::create_dir_all(&image).map_err(|cause| cause.to_string())?;
-    run(
-        "ditto",
-        &[
-            &text(&app),
-            &text(&image.join(format!("{}.app", identity.name))),
-        ],
-    )?;
-    std::os::unix::fs::symlink("/Applications", image.join("Applications"))
-        .map_err(|cause| cause.to_string())?;
+    let image = stage_disk_image(&app, identity.name, stage)?;
     let dmg = out.join(identity.asset(Asset::MacDmg));
     // hdiutil sometimes finds the disk-image driver busy ("Resource busy") on a runner that just
     // made the zip; it succeeds when tried again.
@@ -267,7 +257,7 @@ pub fn package(
                 "-volname",
                 identity.name,
                 "-srcfolder",
-                &text(&image),
+                &text(image.path()),
                 "-fs",
                 "HFS+",
                 "-format",
@@ -279,8 +269,35 @@ pub fn package(
             ],
         )
     })?;
+    image
+        .close()
+        .map_err(|cause| format!("Could not remove the disk image staging folder: {cause}"))?;
     verify_zip(identity, &zip)?;
     Ok(vec![zip, dmg])
+}
+
+/// Keep the Applications shortcut only while building the disk image. The CI cache action
+/// follows symlinks when it scans `target/`, so a leftover shortcut traverses the runner's apps.
+fn stage_disk_image(app: &Path, app_name: &str, stage: &Path) -> Result<tempfile::TempDir> {
+    let image = tempfile::Builder::new()
+        .prefix("dmg-")
+        .tempdir_in(stage)
+        .map_err(|cause| {
+            format!(
+                "Could not stage the disk image in {}: {cause}",
+                stage.display()
+            )
+        })?;
+    run(
+        "ditto",
+        &[
+            &text(app),
+            &text(&image.path().join(format!("{app_name}.app"))),
+        ],
+    )?;
+    std::os::unix::fs::symlink("/Applications", image.path().join("Applications"))
+        .map_err(|cause| cause.to_string())?;
+    Ok(image)
 }
 
 /// `work`, tried up to `attempts` times with `pause` between: the last failure is the error.
@@ -376,6 +393,28 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn the_disk_image_shortcut_lives_only_in_temporary_staging() {
+        let stage = tempfile::tempdir().unwrap();
+        let app = stage.path().join("KChess.app");
+        std::fs::create_dir(&app).unwrap();
+        std::fs::write(app.join("fixture"), b"app").unwrap();
+
+        let image = stage_disk_image(&app, "KChess", stage.path()).unwrap();
+        let image_path = image.path().to_path_buf();
+        assert_eq!(
+            std::fs::read_link(image_path.join("Applications")).unwrap(),
+            Path::new("/Applications")
+        );
+        assert_eq!(
+            std::fs::read(image_path.join("KChess.app/fixture")).unwrap(),
+            b"app"
+        );
+        drop(image);
+        assert!(!image_path.exists());
+        assert!(app.is_dir());
+    }
 
     fn zip_of(identity: &Identity) -> std::collections::HashMap<String, Vec<u8>> {
         let mut files = std::collections::HashMap::new();
