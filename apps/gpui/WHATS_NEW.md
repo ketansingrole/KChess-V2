@@ -9,10 +9,11 @@ with nothing there.
 
 ## Unreleased
 
-Insights shows which tactics your mistakes come from, and Practice drills that kind.
+A Chess.com game link opens your game on the analysis board, Insights shows which tactics your mistakes come from, and Practice drills that kind.
 
 ### Added
 
+- Paste a Chess.com game link into Quick Pick or the analysis board's Import to open that game, from your side, once your Chess.com games are synced.
 - Insights counts the tactics behind your mistakes and blunders in your reviewed games, such as pieces left hanging or forks missed. Click one to practise only those positions in Your mistakes.
 
 ## 2026.11.11 (2026-11-30)
