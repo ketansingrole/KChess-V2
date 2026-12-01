@@ -812,7 +812,7 @@ impl TournamentsPage {
             widgets::reconnect_banner(
                 "tournaments-reconnect",
                 format!("Connect @{account} again to allow joining and creating tournaments"),
-                cx,
+                false,
             )
             .into_any_element(),
         )

@@ -176,7 +176,7 @@ impl SettingsPage {
                 widgets::reconnect_banner(
                     SharedString::from(format!("lichess-engine-reconnect-{account}")),
                     format!("Connect @{account} again to allow Lichess engines"),
-                    cx,
+                    false,
                 )
             }))
             .when_some(error, |header, error| {

@@ -37,39 +37,6 @@ pub fn speed_label(speed: kchess_contracts::types::Speed) -> &'static str {
     }
 }
 
-/// A connected account whose login lacks a permission a feature needs: what it would allow, and
-/// Reconnect, which signs in again in the browser.
-pub fn reconnect_banner(
-    id: impl Into<ElementId>,
-    detail: impl Into<SharedString>,
-    cx: &App,
-) -> StatusBanner {
-    let busy = kchess_app::accounts::handle(cx).read(cx).busy;
-    StatusBanner::new(
-        Tone::Alert,
-        icon("key-round"),
-        "Lichess needs a new permission".into(),
-    )
-    .detail(detail.into())
-    .extra(
-        h_flex()
-            .child(
-                Button::new(id)
-                    .small()
-                    .outline()
-                    .icon(icon("log-in"))
-                    .label("Reconnect")
-                    .loading(busy)
-                    .disabled(busy)
-                    .on_click(|_, window, cx| {
-                        kchess_app::accounts::handle(cx)
-                            .update(cx, |accounts, cx| accounts.connect(window, cx))
-                    }),
-            )
-            .into_any_element(),
-    )
-}
-
 /// Connect Lichess, wherever a page needs an account: it signs in in the browser, and spins,
 /// unavailable, while a sign-in runs.
 pub fn connect_lichess(id: impl Into<ElementId>, cx: &App) -> Button {
