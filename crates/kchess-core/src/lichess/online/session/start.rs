@@ -41,7 +41,10 @@ impl OnlineSession {
         let has_fen = options.fen.as_deref().is_some_and(|fen| !fen.is_empty());
         // Lichess's computer is played as a player is challenged: under the same clock rules.
         let direct = !target.is_empty() || options.ai_level.is_some();
-        let rejection = if has_fen && (!direct || options.rated) {
+        // A game against the computer is never rated (`ai_body`), so being asked for one does not
+        // refuse its position.
+        let rated = options.rated && options.ai_level.is_none();
+        let rejection = if has_fen && (!direct || rated) {
             Some(
                 "A game from a set-up position must be a casual challenge to a player.".to_string(),
             )
@@ -179,27 +182,26 @@ impl OnlineSession {
             });
         }
         self.start_event_stream(auth.clone(), handle.clone());
-        if let Some(level) = options.ai_level {
-            // The game starts at once: its id comes back, and the event stream just opened
-            // brings it to the board as it does an accepted challenge.
-            let form = ai_body(options, level, None);
-            let game = self
-                .post_form("/api/challenge/ai", &form, &auth, &handle.token)
-                .await?;
-            return Ok(StartResult {
-                id: game["id"].as_str().map(str::to_string),
-                url: None,
-                seeking: None,
-                correspondence: None,
-            });
-        }
-        if !target.is_empty() {
+        // Lichess's computer starts its game at once; a player is challenged. Either way the
+        // event stream just opened brings the game to the board, and the id that comes back is
+        // the game's: one created for a start cancelled meanwhile is withdrawn (for a game against
+        // the computer, `cancel` aborts it).
+        let direct_request = if let Some(level) = options.ai_level {
+            Some((
+                "/api/challenge/ai".to_string(),
+                ai_body(options, level, None),
+            ))
+        } else if !target.is_empty() {
             let mut form: Vec<(&'static str, String)> = vec![
                 ("clock.limit", (options.minutes * 60).to_string()),
                 ("clock.increment", options.increment.to_string()),
             ];
             form.extend(game_body(options));
-            let path = format!("/api/challenge/{}", path_segment(target));
+            Some((format!("/api/challenge/{}", path_segment(target)), form))
+        } else {
+            None
+        };
+        if let Some((path, form)) = direct_request {
             // Cancellation does not cut the creation short: Lichess may already have created the
             // challenge, and its id is cancelled once the answer arrives. The creation runs on its
             // own task, so a start dropped by its caller still withdraws it.
