@@ -401,7 +401,7 @@ impl PositionLookups {
             return Err(CoreError::new("That position is not legal."));
         }
         if kind == Kind::Tablebase {
-            let (pieces, castling) = material(fen);
+            let (pieces, castling) = material(variant, fen);
             if pieces > 7 || castling {
                 return Err(CoreError::new(
                     "Tablebases cover positions with up to seven pieces and no castling rights.",
@@ -410,12 +410,15 @@ impl PositionLookups {
         }
         let filters = filters_json(kind, &options);
         // The original keys stay readable for lookups saved before filters existed.
-        let key =
-            if kind == Kind::Tablebase || (kind == Kind::Opening && filters == DEFAULT_OPENING) {
-                format!("{}:{fen}", kind.as_str())
-            } else {
-                format!("{}:{filters}:{fen}", kind.as_str())
-            };
+        // A variant's tablebase answers differently for the same position: its own key.
+        let tablebase = tablebase_path(variant);
+        let key = if kind == Kind::Tablebase && tablebase != "/standard" {
+            format!("{}{tablebase}:{fen}", kind.as_str())
+        } else if kind == Kind::Tablebase || (kind == Kind::Opening && filters == DEFAULT_OPENING) {
+            format!("{}:{fen}", kind.as_str())
+        } else {
+            format!("{}:{filters}:{fen}", kind.as_str())
+        };
         let candidate = decode_cached(self.cache.read(&key).await?.as_ref());
         let saved = candidate.filter(|candidate| {
             candidate.fen == fen
@@ -485,7 +488,7 @@ impl PositionLookups {
             let raw: Value = serde_json::from_str(&body)
                 .map_err(|_| CoreError::new("Position lookup returned unreadable data."))?;
             let result = if kind == Kind::Tablebase {
-                tablebase_result(fen, (self.now)(), &raw)?
+                tablebase_result(options.variant.unwrap_or_default(), fen, (self.now)(), &raw)?
             } else {
                 explorer_result(
                     kind,
@@ -585,9 +588,10 @@ impl PositionLookups {
         let query = PositionLookups::query(kind, fen, options);
         let failed = |cause: CoreError| lookup_error(cause, kind, options);
         let request = match kind {
-            Kind::Tablebase => self
-                .tablebase
-                .get("/standard", &self.tablebase.anonymous(UsageKind::Analysis)),
+            Kind::Tablebase => self.tablebase.get(
+                tablebase_path(options.variant.unwrap_or_default()),
+                &self.tablebase.anonymous(UsageKind::Analysis),
+            ),
             Kind::Opening => self.explorer_get("/lichess").await?,
             Kind::Masters => self.explorer_get("/masters").await?,
             Kind::Player => self.explorer_get("/player").await?,
@@ -710,19 +714,41 @@ fn not_lichess() -> CoreError {
     CoreError::new("A game database is not on Lichess.")
 }
 
+/// The variants Lichess keeps a tablebase of besides standard chess (Chess960 positions without
+/// castling rights are standard ones).
+pub fn has_tablebase(variant: Variant) -> bool {
+    matches!(
+        variant,
+        Variant::Atomic | Variant::Antichess | Variant::Chess960
+    )
+}
+
+/// The tablebase's path for `variant`: Chess960 endgames are standard chess.
+fn tablebase_path(variant: Variant) -> &'static str {
+    match variant {
+        Variant::Atomic => "/atomic",
+        Variant::Antichess => "/antichess",
+        _ => "/standard",
+    }
+}
+
 /// The filters each database understands, in a fixed order; standard chess has no variant.
 fn normalize_options(kind: Kind, options: &LookupOptions) -> CoreResult<LookupOptions> {
     let variant = options
         .variant
         .filter(|variant| *variant != Variant::Standard);
-    if variant.is_some() && matches!(kind, Kind::Masters | Kind::Tablebase) {
-        return Err(CoreError::new(
-            "Masters games and tablebases are standard chess only.",
-        ));
+    if variant.is_some() && kind == Kind::Masters {
+        return Err(CoreError::new("Masters games are standard chess only."));
     }
     match kind {
         Kind::Database => Err(not_lichess()),
-        Kind::Tablebase => Ok(LookupOptions::default()),
+        Kind::Tablebase if variant.is_some_and(|variant| !has_tablebase(variant)) => Err(
+            CoreError::new("Tablebases cover standard chess, Atomic and Antichess."),
+        ),
+        Kind::Tablebase => Ok(LookupOptions {
+            variant,
+            ..LookupOptions::default()
+        }),
         Kind::Masters => Ok(LookupOptions {
             since: options
                 .since
@@ -839,8 +865,8 @@ fn is_legal_position(variant: Variant, fen: &str) -> bool {
 }
 
 /// The piece count and whether any castling right remains, for the tablebase limits.
-fn material(fen: &str) -> (usize, bool) {
-    let Some(replay) = replay::replay_setup::<&str>(Variant::Standard, fen, &[]) else {
+fn material(variant: Variant, fen: &str) -> (usize, bool) {
+    let Some(replay) = replay::replay_setup::<&str>(variant, fen, &[]) else {
         return (usize::MAX, true);
     };
     let mut fields = replay.fen.split(' ');
@@ -959,14 +985,14 @@ fn count(n: u64) -> i64 {
     i64::try_from(n).unwrap_or(i64::MAX)
 }
 
-fn tablebase_result(fen: &str, now: i64, raw: &Value) -> CoreResult<Cached> {
+fn tablebase_result(variant: Variant, fen: &str, now: i64, raw: &Value) -> CoreResult<Cached> {
     let unreadable = || CoreError::new("Position lookup returned unreadable data.");
     let tablebase = read::<RawTablebase>(raw)
         .filter(|tablebase| tablebase.moves.len() <= MAX_MOVES)
         .ok_or_else(unreadable)?;
     let mut moves = Vec::with_capacity(tablebase.moves.len());
     for item in tablebase.moves {
-        let san = legal_san(Variant::Standard, fen, &item.uci)
+        let san = legal_san(variant, fen, &item.uci)
             .ok_or_else(|| CoreError::new("Position lookup returned an illegal move."))?;
         moves.push(LookupMove {
             uci: item.uci.into(),

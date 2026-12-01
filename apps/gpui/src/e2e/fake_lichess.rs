@@ -571,7 +571,10 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     // channel's feed open until the app hangs up. Other channels and the channel list send
     // nothing, as a test of TV out of reach needs.
     // So are the tournaments' pages: results, teams, games, a Swiss event and a player's arenas.
-    if let Some(answer) = tv(out, &request).or_else(|| tournament_public(&request, out)) {
+    if let Some(answer) = tv(out, &request)
+        .or_else(|| variant_tablebase(out, &request))
+        .or_else(|| tournament_public(&request, out))
+    {
         return answer;
     }
     // Watch's other public reads: a player's game and its chat, streamers, a channel's other
@@ -1362,6 +1365,17 @@ fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()
 }
 
 /// TV's feeds and the featured games' exports.
+/// Lichess's Antichess tablebase: taking the last piece wins for the side left with none.
+fn variant_tablebase(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
+    (request.path() == "/tablebase/antichess").then(|| {
+        reply(
+            out,
+            &json!({ "category": "loss", "dtz": -1,
+                     "moves": [{ "uci": "a1h1", "category": "win", "dtz": 1 }] }),
+        )
+    })
+}
+
 /// The username a test login belongs to (`lip_e2e_<code>`).
 fn login_owner(token: &str) -> Option<String> {
     let code = token.strip_prefix("lip_e2e_")?;
