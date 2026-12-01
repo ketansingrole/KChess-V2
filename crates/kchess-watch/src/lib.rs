@@ -63,6 +63,7 @@ pub enum Tab {
     Tv,
     Friends,
     Streamers,
+    Simuls,
     Boards,
     Broadcasts,
 }
@@ -78,6 +79,7 @@ impl PageTab for Tab {
         Tab::Tv,
         Tab::Friends,
         Tab::Streamers,
+        Tab::Simuls,
         Tab::Boards,
         Tab::Broadcasts,
     ];
@@ -100,6 +102,13 @@ impl PageTab for Tab {
                 "Streamers",
                 "monitor",
                 "streaming live stream twitch youtube",
+            ),
+            Tab::Simuls => (
+                "simuls",
+                "Simuls",
+                "Simuls",
+                "swords",
+                "simul simultaneous exhibition host",
             ),
             Tab::Boards => (
                 "boards",
@@ -453,6 +462,9 @@ impl WatchPage {
     fn resume(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.tab == Tab::Streamers {
             self.load_streamers(cx);
+        }
+        if self.tab == Tab::Simuls {
+            self.load_simuls(cx);
         }
         if Self::playing_own_game(cx) {
             return;
@@ -943,7 +955,9 @@ impl Render for WatchPage {
         let notices = self.notices(cx, &palette);
         let body = match self.tab {
             Tab::Tv if self.tv_unreachable() => self.tv_error(cx, &palette),
-            Tab::Tv | Tab::Friends | Tab::Streamers => self.live_layout(window, cx, &palette),
+            Tab::Tv | Tab::Friends | Tab::Streamers | Tab::Simuls => {
+                self.live_layout(window, cx, &palette)
+            }
             Tab::Boards => self.boards_body(window, cx, &palette),
             Tab::Broadcasts => self.broadcasts_body(window, cx, &palette),
         };
@@ -1110,7 +1124,7 @@ impl Steps for WatchPage {
     fn steps(&self, _: &App) -> Option<(usize, usize)> {
         match self.tab {
             Tab::Broadcasts => self.broadcasts.steps(),
-            Tab::Tv | Tab::Friends | Tab::Streamers => self.live.steps(),
+            Tab::Tv | Tab::Friends | Tab::Streamers | Tab::Simuls => self.live.steps(),
             Tab::Boards => None,
         }
     }
@@ -1121,7 +1135,7 @@ impl Steps for WatchPage {
                 self.broadcasts.go_to(ply, cx);
                 self.engine_changed(cx);
             }
-            Tab::Tv | Tab::Friends | Tab::Streamers => self.live.go_to(ply, cx),
+            Tab::Tv | Tab::Friends | Tab::Streamers | Tab::Simuls => self.live.go_to(ply, cx),
             Tab::Boards => {}
         }
         cx.notify();

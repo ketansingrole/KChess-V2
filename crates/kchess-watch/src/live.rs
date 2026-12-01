@@ -853,6 +853,7 @@ impl WatchPage {
         let list = match self.tab {
             super::Tab::Friends => self.friends_list(cx, &palette),
             super::Tab::Streamers => self.streamers_list(cx, &palette),
+            super::Tab::Simuls => self.simuls_list(cx, &palette),
             _ => self.channel_list(cx, &palette),
         };
         if self.live.frame.is_none() || self.layout.is_stacked() {

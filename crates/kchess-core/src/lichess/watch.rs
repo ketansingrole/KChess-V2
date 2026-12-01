@@ -33,8 +33,8 @@ pub use feed::{
 };
 pub use games::GameStreams;
 pub use listings::{
-    broadcast_round, broadcast_summaries, broadcast_tour, broadcasts, current_game, game_chat,
-    live_streamers, tv_channel_games, tv_channels,
+    broadcast_round, broadcast_summaries, broadcast_tour, broadcasts, current_game, current_simuls,
+    game_chat, live_streamers, tv_channel_games, tv_channels,
 };
 pub use spectator::Spectator;
 

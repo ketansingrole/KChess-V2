@@ -533,7 +533,7 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     if let Some(answer) = tv(out, &request) {
         return answer;
     }
-    // Watch's other public reads: a player's game and its chat, streamers, a channel's other
+    // Watch's other public reads: a player's game and its chat, streamers, simuls, a channel's other
     // games, the followed players' games and boards side by side.
     if let Some(answer) = watching(out, &request) {
         return answer;
@@ -1135,6 +1135,10 @@ pub const WATCHED_GAME: &str = "kcPetra1";
 pub const IDLE_PLAYER: &str = "Ivo";
 pub const STREAMER: &str = "Stella";
 pub const STREAMED_GAME: &str = "kcStell1";
+/// The host of the simul running now, playing `SIMUL_GAME` in it; another simul still takes
+/// players.
+pub const SIMUL_HOST: &str = "Simone";
+pub const SIMUL_GAME: &str = "kcSimul1";
 /// Two followed players playing each other: the only pair the followed players' games stream
 /// lists a game for.
 pub const FOLLOWED_PAIR: [&str; 2] = ["Fern", "Gus"];
@@ -1187,6 +1191,7 @@ fn watched_players(id: &str) -> Option<(&'static str, &'static str)> {
     match id {
         WATCHED_GAME => Some((WATCHED_PLAYER, "Rook")),
         STREAMED_GAME => Some((STREAMER, "Bishop")),
+        SIMUL_GAME => Some((SIMUL_HOST, "Knight")),
         FOLLOWED_GAME => Some((FOLLOWED_PAIR[0], FOLLOWED_PAIR[1])),
         id if id == MORE_GAMES[0] => Some(("Ada", "Bo")),
         id if id == MORE_GAMES[1] => Some(("Cy", "Di")),
@@ -1256,6 +1261,29 @@ fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()
                 "stream": { "service": "twitch", "status": "Blitz with viewers", "lang": "en" },
                 "streamer": { "name": STREAMER, "headline": "Daily blitz" },
             }]),
+        ));
+    }
+    if (method, path) == ("GET", "/api/simul") {
+        sent(request);
+        let simul = |id: &str, host: &str, running: bool| {
+            json!({
+                "id": id, "name": host, "fullName": format!("{host} simul"),
+                "host": { "name": host, "id": host.to_lowercase(), "rating": 2210,
+                          "gameId": running.then_some(SIMUL_GAME) },
+                "variants": [{ "key": "standard", "name": "Standard" }],
+                "isCreated": !running, "isRunning": running, "isFinished": false,
+                "nbApplicants": if running { 0 } else { 4 },
+                "nbPairings": if running { 12 } else { 0 },
+            })
+        };
+        return Some(reply(
+            out,
+            &json!({
+                "pending": [],
+                "created": [simul("kcSimWt1", "Walter", false)],
+                "started": [simul("kcSimRn1", SIMUL_HOST, true)],
+                "finished": [],
+            }),
         ));
     }
     // Rapid's best games in progress.

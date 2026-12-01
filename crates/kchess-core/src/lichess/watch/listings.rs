@@ -12,7 +12,7 @@ use crate::lichess::client::Lane;
 use crate::lichess::decode::{Loose, Millis, Text, read};
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{
-    BroadcastSection, ChatLine, ChatRoom, LiveGame, LiveStreamer, PlayerGame, UsageKind,
+    BroadcastSection, ChatLine, ChatRoom, LiveGame, LiveStreamer, PlayerGame, Simul, UsageKind,
 };
 use kchess_domain::js;
 
@@ -479,5 +479,88 @@ pub async fn live_streamers(lichess: &Lichess) -> CoreResult<Vec<LiveStreamer>> 
                 .and_then(|streamer| streamer.headline.0)
                 .map(String::from),
         })
+        .collect())
+}
+
+/* ── Simuls ── */
+
+#[derive(Deserialize)]
+struct SimulHostRaw {
+    name: Text<40>,
+    #[serde(default)]
+    title: Loose<Text<8>>,
+    #[serde(default)]
+    rating: Loose<i64>,
+    #[serde(default, rename = "gameId")]
+    game_id: Loose<Text<12>>,
+}
+
+#[derive(Deserialize)]
+struct SimulVariantRaw {
+    name: Text<40>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SimulRaw {
+    id: Text<12>,
+    host: SimulHostRaw,
+    full_name: Text<200>,
+    #[serde(default)]
+    variants: Loose<Vec<Loose<SimulVariantRaw>>>,
+    #[serde(default)]
+    nb_applicants: Loose<i64>,
+    #[serde(default)]
+    nb_pairings: Loose<i64>,
+    #[serde(default)]
+    estimated_start_at: Loose<Millis>,
+}
+
+#[derive(Default, Deserialize)]
+struct SimulsRaw {
+    #[serde(default)]
+    started: Loose<Vec<Loose<SimulRaw>>>,
+    #[serde(default)]
+    created: Loose<Vec<Loose<SimulRaw>>>,
+}
+
+fn simuls_of(list: Loose<Vec<Loose<SimulRaw>>>, running: bool) -> impl Iterator<Item = Simul> {
+    list.0
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|entry| entry.0)
+        .map(move |raw| Simul {
+            id: raw.id.into(),
+            name: raw.full_name.into(),
+            host: raw.host.name.into(),
+            host_title: raw.host.title.0.map(String::from),
+            host_rating: raw.host.rating.0,
+            host_game: raw.host.game_id.0.map(String::from).filter(|_| running),
+            variants: raw
+                .variants
+                .0
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|variant| variant.0.map(|variant| variant.name.into()))
+                .collect(),
+            running,
+            applicants: raw.nb_applicants.0.unwrap_or_default(),
+            pairings: raw.nb_pairings.0.unwrap_or_default(),
+            starts_at: raw.estimated_start_at.0.map(|at| at.0),
+        })
+}
+
+/// `currentSimuls()`: the simuls running now, then those still taking players. Lichess lists
+/// only those with a strong enough host, as its own simul page does.
+pub async fn current_simuls(lichess: &Lichess) -> CoreResult<Vec<Simul>> {
+    let raw: Loose<SimulsRaw> = lichess
+        .client()
+        .get("/api/simul", &lichess.anonymous(UsageKind::Watch))
+        .read_json()
+        .await?;
+    let raw = raw.0.unwrap_or_default();
+    Ok(simuls_of(raw.started, true)
+        .chain(simuls_of(raw.created, false))
+        .take(100)
         .collect())
 }
