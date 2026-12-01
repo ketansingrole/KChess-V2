@@ -48,13 +48,16 @@ fn reveal(app: &mut Harness, id: impl Into<gpui_kit::ElementId>) {
     app.find(id);
 }
 
-/// Scroll `id` into view and click it. Signing in leaves notifications in the window's corner,
-/// which go after a while; the test's clock stands still, so they are closed first.
+/// Scroll `id` into view and click it. Notifications in the window's corner cover a row's
+/// buttons and go only after a while, which the test's clock never reaches, so they are closed
+/// once `id` is in place, just before the click. Closed before scrolling, one that came after
+/// took the click meant for a member's Remove on Windows (2026-12-01).
 fn click(app: &mut Harness, id: impl Into<gpui_kit::ElementId>) {
     use gpui_kit::component::WindowExt as _;
     let id = id.into();
-    app.with_window(|window, cx| window.clear_notifications(cx));
     reveal(app, id.clone());
+    app.with_window(|window, cx| window.clear_notifications(cx));
+    app.cx.run_until_parked();
     app.click(id);
 }
 
