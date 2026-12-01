@@ -1790,6 +1790,65 @@ fn an_earlier_miss_answer_does_not_undo_forget_mistakes(cx: &mut gpui_kit::TestA
     });
 }
 
+/// Answering a drill answers with every drill, its next visit scheduled; a read of the drills
+/// from before it, arriving after, made the drill due again.
+#[gpui_kit::test]
+fn an_earlier_mistakes_read_does_not_undo_an_answer(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    // The tablebases judge the review, so its blunder is a drill whatever the engine says.
+    let mut app = Harness::start_with(cx, with_tablebases);
+    app.open("Analysis board");
+    super::analysis::import(
+        &mut app,
+        "[SetUp \"1\"]\n[FEN \"8/8/8/8/8/8/1k6/R3K3 w - - 0 1\"]\n\n1. Ra2+ Kxa2 1/2-1/2",
+    );
+    app.wait_gone("import-run");
+    app.click("Review");
+    app.click("review-start");
+    app.wait_for("the review to finish", |window, _| {
+        window.try_find("practice-review-mistakes").is_some()
+            && window.try_find("review-stop").is_none()
+            && window.try_find("review-start").is_none()
+    });
+    app.click("practice-review-mistakes");
+    let mut drills = Vec::new();
+    for _ in 0..100 {
+        drills = app.request(kchess_contracts::calls::Mistakes {});
+        if !drills.is_empty() {
+            break;
+        }
+        app.settle();
+    }
+    assert!(!drills.is_empty(), "the review's mistakes as drills");
+    drills.sort_by(|a, b| a.due_at_ms().total_cmp(&b.due_at_ms()));
+    let solution = drills[0].solution.clone();
+    app.open("Practice");
+    tab(&mut app, crate::pages::practice::Tab::Mistakes);
+    let mistakes = app.cx.update(|cx| {
+        crate::shell::view::<crate::pages::practice::PracticePage>(cx)
+            .and_then(|page| page.read(cx).mistakes())
+            .expect("the mistakes trainer")
+    });
+    let total = drills.len();
+    app.wait_for("the drills", |_, cx| mistakes.read(cx).due_count() == total);
+    app.click("practice-due");
+    let early = app.hold_answers::<kchess_contracts::calls::Mistakes>();
+    app.changed_elsewhere(&[kchess_contracts::types::ProfileArea::Drills]);
+    early.stop_holding();
+    let white_at_bottom = app.white_at_bottom();
+    for uci in solution.iter().step_by(2) {
+        app.drag_square(&uci[0..2], &uci[2..4], white_at_bottom);
+        app.settle();
+    }
+    app.wait_for("the drill answered", |_, cx| {
+        mistakes.read(cx).due_count() == total - 1
+    });
+    early.release();
+    app.holds_for_a_while("the answered drill not due", |_, cx| {
+        mistakes.read(cx).due_count() == total - 1
+    });
+}
+
 /// Another window added or answered drills: the open Mistakes tab lists the profile's. It kept
 /// the drills it had until the tab was opened again.
 #[gpui_kit::test]

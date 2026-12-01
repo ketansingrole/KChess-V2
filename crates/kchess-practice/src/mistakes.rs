@@ -98,6 +98,9 @@ pub struct Mistakes {
     items: Vec<Drill>,
     /// The overview's load: until the saved drills arrive, "no mistakes yet" would not be true.
     loading: crate::loading::Loading,
+    /// The latest read or answer of the drills, each with them all: the core answers them in any
+    /// order. A read from before a drill was answered, arriving after, made it due again.
+    items_reads: crate::loading::Epoch,
     games: Vec<MistakeGame>,
     has_accounts: bool,
     /// The drill on the board, or none on the home view.
@@ -149,6 +152,7 @@ impl Mistakes {
         let mut trainer = Mistakes {
             items: Vec::new(),
             loading: Default::default(),
+            items_reads: Default::default(),
             games: Vec::new(),
             has_accounts: false,
             current: None,
@@ -181,6 +185,7 @@ impl Mistakes {
     fn reload(&mut self, cx: &mut Context<Self>) {
         self.now = kchess_games::now_ms();
         let turn = self.loading.start();
+        let read = self.items_reads.start();
         let core = cx.global::<AppCore>().clone();
         let (library, games, data) = (
             core.request(calls::Mistakes {}),
@@ -194,7 +199,9 @@ impl Mistakes {
                 if !this.loading.settle(turn, "mistake-trainer", &library) {
                     return;
                 }
-                if let Ok(mistakes) = library {
+                if let Ok(mistakes) = library
+                    && this.items_reads.is_current(read)
+                {
                     this.items = mistakes;
                 }
                 match games {
@@ -221,6 +228,12 @@ impl Mistakes {
             .iter()
             .filter(|item| item.due_at_ms() <= self.now)
             .collect()
+    }
+
+    /// How many drills are due, as the overview counts them.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn due_count(&self) -> usize {
+        self.due().len()
     }
 
     /// The board the drills are played on.
@@ -318,12 +331,15 @@ impl Mistakes {
             id: LibraryId(id.to_string()),
             solved: clean,
         });
+        let turn = self.items_reads.start();
         cx.spawn(async move |this, cx| {
             let answer = answer.await;
             this.update(cx, |this, cx| {
                 match answer {
                     Ok(items) => {
-                        this.items = items;
+                        if this.items_reads.is_current(turn) {
+                            this.items = items;
+                        }
                         this.loading.clear_error();
                     }
                     Err(cause) => this.loading.failed("mistakes", &cause),
