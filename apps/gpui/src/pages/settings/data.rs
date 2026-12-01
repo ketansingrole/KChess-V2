@@ -394,6 +394,7 @@ mod tests {
             connected,
             last_synced_at: None,
             synced_play_time: None,
+            game_alerts: true,
         };
         let accounts = vec![account("Me", true), account("Friend", false)];
         let usage = json!({

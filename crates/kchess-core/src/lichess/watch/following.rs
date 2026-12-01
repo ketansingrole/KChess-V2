@@ -122,7 +122,7 @@ async fn players(database: &Arc<Database>) -> kchess_contracts::error::Result<Ve
             Ok(games::load_app_data(ctx.db)?
                 .accounts
                 .into_iter()
-                .filter(|account| !account.connected)
+                .filter(|account| !account.connected && account.game_alerts)
                 .map(|account| account.username)
                 .collect())
         })

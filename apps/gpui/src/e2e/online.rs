@@ -946,7 +946,7 @@ fn a_failed_leaderboard_can_be_tried_again(cx: &mut gpui_kit::TestAppContext) {
 
 /// Follow `name` from the Following page. Following waits while the accounts are busy, as they
 /// are with signing in's first sync, so Enter waits for it too.
-fn follow(app: &mut Harness, name: &str) {
+pub(super) fn follow(app: &mut Harness, name: &str) {
     app.wait_for_app("the accounts to settle", |cx| {
         !crate::accounts::handle(cx).read(cx).busy
     });

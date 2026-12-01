@@ -124,6 +124,37 @@ async fn a_game_someone_followed_starts_is_told_once() {
         assert_eq!(request.query("ids").as_deref(), Some("bob%2Ccarol"));
     }
 
+    // Bob's alerts turned off: he is not looked up, and his next game is not told.
+    let data = core
+        .call("setGameAlerts", vec![json!("bob"), json!(false)])
+        .await
+        .unwrap();
+    assert_eq!(data["accounts"][0]["gameAlerts"], json!(false));
+    let asked = fixture.requests().len();
+    play(&playing, "bob", Some("bobgame3"));
+    look(&core).await;
+    assert_eq!(told(&host).len(), 3, "{:?}", told(&host));
+    let since = &fixture.requests()[asked..];
+    assert!(!since.is_empty());
+    for request in since {
+        assert_eq!(request.query("ids").as_deref(), Some("carol"));
+    }
+    // On again: the game he is in by then is not news, the next one is.
+    core.call("setGameAlerts", vec![json!("Bob"), json!(true)])
+        .await
+        .unwrap();
+    look(&core).await;
+    assert_eq!(told(&host).len(), 3);
+    play(&playing, "bob", Some("bobgame4"));
+    look(&core).await;
+    assert_eq!(told(&host)[3], ("Bob".into(), "bobgame4".into()));
+    // Only a player on the list has alerts to turn off.
+    assert!(
+        core.call("setGameAlerts", vec![json!("nobody"), json!(false)])
+            .await
+            .is_err()
+    );
+
     tokio::time::timeout(Duration::from_secs(20), core.close())
         .await
         .expect("the core closed");

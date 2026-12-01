@@ -293,6 +293,8 @@ pub const MIGRATIONS: &[&str] = &[
     // save checks the limit from the index rather than reading every other game
     // (`library::write_game`).
     r#"CREATE INDEX idx_archived_games_size ON archived_games(id, length(body));"#,
+    // An added player's games announced as they start, unless the player turned that one off.
+    r#"ALTER TABLE accounts ADD COLUMN gameAlerts INTEGER NOT NULL DEFAULT 1;"#,
 ];
 
 /// Apply every migration newer than the database's `user_version`, each in its own transaction.

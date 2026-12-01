@@ -152,6 +152,7 @@ impl Started {
                         connected,
                         last_synced_at: None,
                         synced_play_time: None,
+                        game_alerts: true,
                     }],
                     game_count: 0,
                 });

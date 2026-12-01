@@ -170,6 +170,12 @@ impl GamesApi for Core {
         self.services.lichess().prime_profiles(&names).await?;
         Ok(data)
     }
+
+    async fn set_game_alerts(&self, username: Username, on: bool) -> Result<AppData> {
+        self.database
+            .write_async(move |ctx| games::set_game_alerts(ctx.db, &username.0, on))
+            .await
+    }
 }
 
 /// An Insights report as the database answers it: kept from before, or read with its games to

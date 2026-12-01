@@ -242,3 +242,31 @@ fn a_followed_player_starting_a_game_offers_watch(cx: &mut gpui_kit::TestAppCont
     });
     assert_eq!(outcome, Outcome::CategoryOff);
 }
+
+/// Each player on the Following list has a bell: turned off, their games are not announced, and
+/// the list keeps that choice.
+#[gpui_kit::test]
+fn a_followed_players_bell_turns_their_alerts_off(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, _lichess) = Harness::signed_in(cx, false);
+    app.open("Following");
+    super::online::follow(&mut app, "dana");
+    app.find(("friend-name", 0usize));
+    let bell = ("friend-alerts", 0usize);
+    assert_eq!(app.find(bell).label(), Some("Stop alerts when they play"));
+    let alerted = |cx: &mut gpui_kit::App| {
+        crate::accounts::handle(cx)
+            .read(cx)
+            .all()
+            .iter()
+            .find(|account| account.username.eq_ignore_ascii_case("dana"))
+            .map(|account| account.game_alerts)
+    };
+    assert_eq!(app.cx.update(alerted), Some(true));
+
+    app.click(bell);
+    app.wait_for_app("Dana's alerts off", |cx| alerted(cx) == Some(false));
+    assert_eq!(app.find(bell).label(), Some("Alert me when they play"));
+
+    app.click(bell);
+    app.wait_for_app("Dana's alerts on again", |cx| alerted(cx) == Some(true));
+}
