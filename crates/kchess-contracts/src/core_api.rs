@@ -627,6 +627,41 @@ core_api! {
         ) -> Reply<bool>;
         /// A Swiss event in FIDE's Tournament Report File format.
         SwissTrf = "swissTrf" fn swiss_trf(id: TournamentId) -> String;
+        /// The bulk pairings the account scheduled.
+        BulkPairings = "bulkPairings" fn bulk_pairings(account: Username) -> Reply<Vec<BulkPairing>>;
+        BulkPairingShow = "bulkPairing" fn bulk_pairing(
+            account: Username,
+            id: LichessId
+        ) -> Reply<BulkPairing>;
+        /// Schedules games between connected accounts, run by `account`; every player's own
+        /// login goes with it. Lichess takes all of the games or none.
+        CreateBulkPairing = "createBulkPairing" fn create_bulk_pairing(
+            account: Username,
+            pairing: NewBulkPairing
+        ) -> Reply<BulkPairing>;
+        /// Cancels a bulk pairing whose games are not yet created; answers `true` once it is.
+        CancelBulkPairing = "cancelBulkPairing" fn cancel_bulk_pairing(
+            account: Username,
+            id: LichessId
+        ) -> Reply<bool>;
+        /// Starts every clock of a bulk pairing's games now.
+        StartBulkPairingClocks = "startBulkPairingClocks" fn start_bulk_pairing_clocks(
+            account: Username,
+            id: LichessId
+        ) -> Reply<bool>;
+        /// Adds a bulk pairing's games to a new database named `name`.
+        #[writes(GameDb)]
+        BulkPairingGames = "bulkPairingGames" fn bulk_pairing_games(
+            account: Username,
+            id: LichessId,
+            name: DatabaseName
+        ) -> Reply<GameDbSaved>;
+        /// Starts a game's clocks now, with both players' logins: both are connected accounts.
+        StartGameClocks = "startGameClocks" fn start_game_clocks(
+            game: GameId,
+            white: Username,
+            black: Username
+        ) -> Reply<bool>;
     }
 
     /// Puzzles, the puzzle database, training runs and the voice input log.

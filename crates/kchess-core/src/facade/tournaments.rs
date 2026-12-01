@@ -1,14 +1,15 @@
 //! Lichess tournaments.
 
 use kchess_contracts::check::{
-    LeaderCount, OptionalAccount, ResultCount, RoundDate, StandingPage, TeamId, TeamIds,
-    TournamentId, TournamentPassword, Username,
+    DatabaseName, GameId, LeaderCount, LichessId, OptionalAccount, ResultCount, RoundDate,
+    StandingPage, TeamId, TeamIds, TournamentId, TournamentPassword, Username,
 };
 use kchess_contracts::core_api::TournamentsApi;
 use kchess_contracts::types::JoinedTournament;
 use kchess_contracts::types::{
-    NewArena, NewSwiss, PlayedTournament, Reply, TeamStanding, TournamentDetail, TournamentList,
-    TournamentStanding, TournamentStatus, TournamentSummary, TournamentSystem,
+    BulkPairing, GameDbSaved, NewArena, NewBulkPairing, NewSwiss, PlayedTournament, Reply,
+    TeamStanding, TournamentDetail, TournamentList, TournamentStanding, TournamentStatus,
+    TournamentSummary, TournamentSystem,
 };
 
 use crate::core::Core;
@@ -367,5 +368,84 @@ impl TournamentsApi for Core {
 
     async fn swiss_trf(&self, id: TournamentId) -> Result<String> {
         tournaments::swiss_trf(self.services.lichess(), &id.0).await
+    }
+
+    async fn bulk_pairings(&self, account: Username) -> Result<Reply<Vec<BulkPairing>>> {
+        self.services.lichess().bulk_pairings(&account.0).await
+    }
+
+    async fn bulk_pairing(&self, account: Username, id: LichessId) -> Result<Reply<BulkPairing>> {
+        self.services
+            .lichess()
+            .bulk_pairing(&account.0, &id.0)
+            .await
+    }
+
+    async fn create_bulk_pairing(
+        &self,
+        account: Username,
+        pairing: NewBulkPairing,
+    ) -> Result<Reply<BulkPairing>> {
+        self.services
+            .lichess()
+            .create_bulk_pairing(&account.0, &pairing)
+            .await
+    }
+
+    async fn cancel_bulk_pairing(&self, account: Username, id: LichessId) -> Result<Reply<bool>> {
+        self.services
+            .lichess()
+            .cancel_bulk_pairing(&account.0, &id.0)
+            .await
+    }
+
+    async fn start_bulk_pairing_clocks(
+        &self,
+        account: Username,
+        id: LichessId,
+    ) -> Result<Reply<bool>> {
+        self.services
+            .lichess()
+            .start_bulk_pairing_clocks(&account.0, &id.0)
+            .await
+    }
+
+    async fn bulk_pairing_games(
+        &self,
+        account: Username,
+        id: LichessId,
+        name: DatabaseName,
+    ) -> Result<Reply<GameDbSaved>> {
+        let pgn = match self
+            .services
+            .lichess()
+            .bulk_pairing_games(&account.0, &id.0)
+            .await?
+        {
+            Reply::Done(pgn) => pgn,
+            Reply::NeedsReconnect => return Ok(Reply::NeedsReconnect),
+        };
+        if pgn.trim().is_empty() {
+            return Err(kchess_contracts::error::CoreError::new(
+                "This bulk pairing has no games yet.",
+            ));
+        }
+        let saved = self
+            .gamedb
+            .add_games(crate::gamedb::edit::Into::New(name.0), pgn)
+            .await?;
+        Ok(Reply::Done(saved))
+    }
+
+    async fn start_game_clocks(
+        &self,
+        game: GameId,
+        white: Username,
+        black: Username,
+    ) -> Result<Reply<bool>> {
+        self.services
+            .lichess()
+            .start_game_clocks(&game.0, &white.0, &black.0)
+            .await
     }
 }

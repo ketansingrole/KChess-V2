@@ -63,6 +63,7 @@ mod gamedb_tidy;
 mod gamedb_tournament;
 mod lichess_accounts;
 mod lichess_broadcasts;
+mod lichess_bulk_pairing;
 mod lichess_client;
 mod lichess_endpoints;
 mod lichess_fide;
