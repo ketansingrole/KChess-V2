@@ -63,6 +63,7 @@ mod gamedb_tidy;
 mod lichess_accounts;
 mod lichess_client;
 mod lichess_endpoints;
+mod lichess_external_engine;
 mod lichess_lookups;
 mod lichess_oauth;
 mod lichess_online;

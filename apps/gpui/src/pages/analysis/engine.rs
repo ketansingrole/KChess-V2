@@ -138,6 +138,7 @@ impl AnalysisPage {
             variant: self
                 .fairy_variant()
                 .map(|variant| variant.as_str().to_string()),
+            lichess_engine: None,
         };
         // Every look searches again: the board asks only when what it shows changed, or to retry.
         self.search

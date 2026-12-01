@@ -753,6 +753,7 @@ fn three_lines(fen: String) -> AnalysisRequest {
         moves: None,
         client_id: None,
         variant: None,
+        lichess_engine: None,
     }
 }
 

@@ -163,8 +163,16 @@ async fn read_request(socket: &mut TcpStream) -> std::io::Result<Option<Request>
     else {
         return Ok(None);
     };
-    let length = request.content_length();
     let mut body = buffer[head_end + 4..].to_vec();
+    // A body streamed up as it is made (an engine provider's analysis): chunks until the empty one.
+    if request
+        .header("transfer-encoding")
+        .is_some_and(|coding| coding.eq_ignore_ascii_case("chunked"))
+    {
+        request.body = read_chunked(socket, body).await?;
+        return Ok(Some(request));
+    }
+    let length = request.content_length();
     while body.len() < length {
         let read = socket.read(&mut chunk).await?;
         if read == 0 {
@@ -175,6 +183,34 @@ async fn read_request(socket: &mut TcpStream) -> std::io::Result<Option<Request>
     body.truncate(length);
     request.body = String::from_utf8_lossy(&body).into_owned();
     Ok(Some(request))
+}
+
+/// A chunked body, its chunks joined, read until the final empty chunk.
+async fn read_chunked(socket: &mut TcpStream, mut pending: Vec<u8>) -> std::io::Result<String> {
+    let mut body = Vec::new();
+    let mut chunk = [0u8; 1024];
+    loop {
+        // One chunk: its size line, its bytes and their CRLF.
+        if let Some(line_end) = pending.windows(2).position(|window| window == b"\r\n") {
+            let size =
+                usize::from_str_radix(String::from_utf8_lossy(&pending[..line_end]).trim(), 16)
+                    .unwrap_or(0);
+            if size == 0 {
+                return Ok(String::from_utf8_lossy(&body).into_owned());
+            }
+            let end = line_end + 2 + size + 2;
+            if pending.len() >= end {
+                body.extend_from_slice(&pending[line_end + 2..line_end + 2 + size]);
+                pending.drain(..end);
+                continue;
+            }
+        }
+        let read = socket.read(&mut chunk).await?;
+        if read == 0 {
+            return Ok(String::from_utf8_lossy(&body).into_owned());
+        }
+        pending.extend_from_slice(&chunk[..read]);
+    }
 }
 
 async fn handle(

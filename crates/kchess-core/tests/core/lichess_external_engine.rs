@@ -1,0 +1,334 @@
+//! Engines registered on Lichess: an account's list, registering this computer's engine and
+//! serving it, renaming and unregistering one, analysing with one, and the provider answering a
+//! request with this computer's engine, streamed up as it searches.
+
+use crate::fixtures;
+use crate::signed_in;
+use crate::support;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use fixtures::{Reply, Request, serve};
+use kchess_core::engine::provider::{Provider, ProviderParts};
+use kchess_core::host::Host;
+use kchess_core::lichess::client::LichessClient;
+use kchess_core::lichess::external_engine::EngineHost;
+use kchess_core::lichess::policy::Policy;
+use serde_json::{Value, json};
+use signed_in::ALICE_LOGIN;
+
+const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+fn engine(id: &str, name: &str) -> Value {
+    json!({ "id": id, "name": name, "clientSecret": format!("ees_{id}"), "userId": "alice",
+            "maxThreads": 4, "maxHash": 512, "variants": ["chess"], "providerData": null })
+}
+
+fn body(request: &Request) -> Value {
+    serde_json::from_str(&request.body).expect("a JSON body")
+}
+
+/// The facade's methods reach Lichess as the account; registering starts serving with the
+/// profile's own secret, which renaming reuses; deleting the last engine served stops serving;
+/// an analysis with a registered engine asks the engine host with that engine's secret and its
+/// reports arrive as lines.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn registered_engines_are_listed_registered_renamed_used_and_deleted() {
+    let fixture = serve(|seen| match (seen.method.as_str(), seen.path()) {
+        (_, "/api/stream/event") => Reply::Hang,
+        (_, "/api/account/playing") => Reply::Json(200, json!({ "nowPlaying": [] }).to_string()),
+        ("GET", "/api/external-engine") => {
+            Reply::Json(200, json!([engine("eei_one", "Home PC")]).to_string())
+        }
+        ("POST", "/api/external-engine") => {
+            Reply::Json(200, engine("eei_kchess", "KChess").to_string())
+        }
+        ("GET", "/api/external-engine/eei_one") => {
+            Reply::Json(200, engine("eei_one", "Home PC").to_string())
+        }
+        ("PUT", "/api/external-engine/eei_one") => {
+            Reply::Json(200, engine("eei_one", "Study PC").to_string())
+        }
+        ("DELETE", _) => Reply::Json(200, json!({ "ok": true }).to_string()),
+        // The provider's long poll: nothing comes.
+        (_, "/engine/api/external-engine/work") => Reply::Hang,
+        (_, "/engine/api/external-engine/eei_one/analyse") => Reply::Text(
+            200,
+            "application/x-ndjson",
+            format!(
+                "{}\n",
+                json!({ "time": 100, "depth": 18, "nodes": 50000,
+                        "pvs": [{ "depth": 18, "cp": 31, "moves": ["e2e4", "e7e5"] }] })
+            ),
+        ),
+        _ => Reply::Json(200, "{}".into()),
+    })
+    .await;
+    let profile = signed_in::open(&fixture.base).await;
+    let core = &profile.core;
+    core.call("resumeOnline", vec![]).await.unwrap();
+
+    let listed = core
+        .call("lichessEngines", vec![json!("Alice")])
+        .await
+        .unwrap();
+    assert_eq!(
+        listed,
+        json!([{ "id": "eei_one", "name": "Home PC", "maxThreads": 4, "maxHash": 512,
+                 "variants": ["chess"], "here": false }])
+    );
+    let asked = fixture.to("/api/external-engine");
+    assert_eq!(asked[0].header("Authorization"), Some(ALICE_LOGIN));
+    // The client secret never leaves the core.
+    assert!(!listed.to_string().contains("ees_"));
+
+    // Registering this computer's engine serves it at once.
+    assert_eq!(
+        core.call("lichessEngineServing", vec![]).await.unwrap(),
+        json!(false)
+    );
+    let registered = core
+        .call("registerLichessEngine", vec![json!("Alice")])
+        .await
+        .unwrap();
+    assert_eq!(registered["id"], "eei_kchess");
+    assert_eq!(registered["here"], true);
+    let registration = body(
+        fixture
+            .requests()
+            .iter()
+            .find(|seen| seen.method == "POST" && seen.path() == "/api/external-engine")
+            .expect("the registration"),
+    );
+    assert_eq!(registration["name"], "KChess");
+    assert_eq!(registration["providerData"], "kchess");
+    assert_eq!(registration["maxHash"], 1024);
+    assert!(registration["maxThreads"].as_u64().unwrap() >= 1);
+    let variants = registration["variants"].as_array().unwrap();
+    assert_eq!(variants[0], "chess");
+    assert!(variants.contains(&json!("3check")));
+    let secret = registration["providerSecret"].as_str().unwrap().to_string();
+    assert_eq!(secret.len(), 48, "{secret}");
+    assert_eq!(
+        core.call("lichessEngineServing", vec![]).await.unwrap(),
+        json!(true)
+    );
+    let polled = fixture
+        .requested("/engine/api/external-engine/work", 1)
+        .await;
+    assert_eq!(body(&polled[0]), json!({ "providerSecret": secret }));
+    // The engine host carries no login: its secrets say who asks.
+    assert_eq!(polled[0].header("Authorization"), None);
+
+    // Renaming keeps the engine's limits and serves it with the same secret.
+    let renamed = core
+        .call(
+            "renameLichessEngine",
+            vec![json!("Alice"), json!("eei_one"), json!("  Study PC ")],
+        )
+        .await
+        .unwrap();
+    assert_eq!(renamed["name"], "Study PC");
+    assert_eq!(renamed["here"], true);
+    let update = body(&fixture.to("/api/external-engine/eei_one")[1]);
+    assert_eq!(
+        update,
+        json!({ "name": "Study PC", "maxThreads": 4, "maxHash": 512, "variants": ["chess"],
+                "providerSecret": secret, "providerData": "kchess" })
+    );
+    let listed = core
+        .call("lichessEngines", vec![json!("Alice")])
+        .await
+        .unwrap();
+    assert_eq!(listed[0]["here"], true);
+
+    // An analysis with a registered engine: its secret goes to the engine host, its report
+    // comes back as a line.
+    core.call(
+        "startAnalysis",
+        vec![
+            json!({ "fen": START, "lines": 2, "rootFen": START, "moves": [],
+                     "lichessEngine": { "account": "Alice", "id": "eei_one" } }),
+        ],
+    )
+    .await
+    .unwrap();
+    let asked = fixture
+        .requested("/engine/api/external-engine/eei_one/analyse", 1)
+        .await;
+    let request = body(&asked[0]);
+    assert_eq!(request["clientSecret"], "ees_eei_one");
+    assert_eq!(request["work"]["variant"], "chess");
+    assert_eq!(request["work"]["multiPv"], 2);
+    assert_eq!(request["work"]["initialFen"], START);
+    assert_eq!(request["work"]["depth"], 26);
+    let done = support::wait_until(Duration::from_secs(20), "the finished analysis", || {
+        profile
+            .events()
+            .into_iter()
+            .find(|(name, update)| name == "engine:analysis" && update["done"] == true)
+    })
+    .await;
+    let update = done.1;
+    assert_eq!(update["reason"], "completed");
+    assert_eq!(update["engine"], "lichess:eei_one");
+    assert_eq!(update["lines"][0]["cp"], 31.0);
+    assert_eq!(update["lines"][0]["pv"], json!(["e2e4", "e7e5"]));
+
+    // Deleting one engine served keeps serving the other; deleting the last stops it.
+    for id in ["eei_kchess", "eei_one"] {
+        assert_eq!(
+            core.call("deleteLichessEngine", vec![json!("Alice"), json!(id)])
+                .await
+                .unwrap(),
+            json!(true)
+        );
+    }
+    let deleted: Vec<String> = fixture
+        .requests()
+        .iter()
+        .filter(|seen| seen.method == "DELETE")
+        .map(|seen| seen.path().to_string())
+        .collect();
+    assert_eq!(
+        deleted,
+        [
+            "/api/external-engine/eei_kchess",
+            "/api/external-engine/eei_one"
+        ]
+    );
+    assert_eq!(
+        core.call("lichessEngineServing", vec![]).await.unwrap(),
+        json!(false)
+    );
+    // Serving can be turned on and off by hand.
+    assert_eq!(
+        core.call("serveLichessEngines", vec![json!(true)])
+            .await
+            .unwrap(),
+        json!(true)
+    );
+    assert_eq!(
+        core.call("serveLichessEngines", vec![json!(false)])
+            .await
+            .unwrap(),
+        json!(false)
+    );
+
+    // Signed out, the account's engines ask to reconnect and nothing is sent.
+    core.call("logout", vec![json!("Alice")]).await.unwrap();
+    let before = fixture.requests().len();
+    assert_eq!(
+        core.call("lichessEngines", vec![json!("Alice")])
+            .await
+            .unwrap(),
+        json!({ "needsReconnect": true })
+    );
+    assert!(
+        fixture.requests()[before..]
+            .iter()
+            .all(|seen| seen.path() != "/api/external-engine")
+    );
+    core.close().await;
+}
+
+/// An id that is not Lichess's, or a name too short, is refused before anything is sent.
+#[tokio::test]
+async fn a_bad_engine_or_name_is_refused() {
+    let fixture = serve(|_| Reply::Json(200, "{}".into())).await;
+    let profile = signed_in::open(&fixture.base).await;
+    let core = &profile.core;
+    let refused = core
+        .call("lichessEngine", vec![json!("Alice"), json!("../token")])
+        .await
+        .unwrap_err();
+    assert_eq!(refused.message, "Invalid engine.");
+    let refused = core
+        .call(
+            "renameLichessEngine",
+            vec![json!("Alice"), json!("eei_one"), json!(" ab ")],
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.message, "Names are 3 characters or more.");
+    assert!(
+        fixture
+            .requests()
+            .iter()
+            .all(|seen| !seen.path().starts_with("/api/external-engine"))
+    );
+    core.close().await;
+}
+
+/// A provider takes a request, searches it with this computer's engine to the limit asked, and
+/// streams the engine's `info` lines and its `bestmove` up as one body.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_provider_streams_its_search_for_a_request() {
+    let mut handed = false;
+    let fixture = serve(move |seen| match seen.path() {
+        "/api/external-engine/work" if !handed => {
+            handed = true;
+            Reply::Json(
+                200,
+                json!({ "id": "job1",
+                        "work": { "sessionId": "s", "threads": 64, "hash": 99999, "multiPv": 1,
+                                  "variant": "chess", "initialFen": START,
+                                  "moves": ["e2e4"], "depth": 12 },
+                        "engine": engine("eei_kchess", "KChess") })
+                .to_string(),
+            )
+        }
+        "/api/external-engine/work" => Reply::Hang,
+        _ => Reply::Json(200, "{}".into()),
+    })
+    .await;
+    let host = support::host();
+    let log = support::log_path("provider-stream");
+    let ctx = support::context(&host, support::scheduler(2, false), "search", &log);
+    let provider = Provider::new(ctx);
+    let policy = Policy::new(
+        Arc::clone(&host) as Arc<dyn Host>,
+        Arc::new(kchess_core::usage::Unmetered) as Arc<dyn kchess_core::usage::Meter>,
+        fixtures::http_client(),
+        tokio_util::sync::CancellationToken::new(),
+    );
+    provider.start(
+        "provider-secret".to_string(),
+        ProviderParts {
+            host: EngineHost::new(LichessClient::with_base(&fixture.base, policy)),
+            configured: Arc::new(|| Box::pin(async { Ok(support::fake_path()) })),
+            blocked: Arc::new(|| false),
+        },
+    );
+    assert!(provider.serving());
+    let answered = fixture.requested("/api/external-engine/work/job1", 1).await;
+    let lines: Vec<&str> = answered[0].body.lines().collect();
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with("info ") && line.contains(" pv ")),
+        "{lines:?}"
+    );
+    assert!(lines.last().unwrap().starts_with("bestmove "), "{lines:?}");
+    // The engine searched the request's position, to its depth, within this computer's limits.
+    let received = support::received(&log);
+    assert!(
+        received.contains(&format!("position fen {START} moves e2e4")),
+        "{received:?}"
+    );
+    assert!(
+        received.contains(&"go depth 12".to_string()),
+        "{received:?}"
+    );
+    assert!(received.contains(&"setoption name Hash value 1024".to_string()));
+    assert!(received.contains(&"setoption name Threads value 2".to_string()));
+    assert!(received.contains(&"setoption name UCI_Chess960 value true".to_string()));
+    let polls = fixture.to("/api/external-engine/work");
+    assert_eq!(
+        body(&polls[0]),
+        json!({ "providerSecret": "provider-secret" })
+    );
+    provider.stop();
+    assert!(!provider.serving());
+}

@@ -1000,6 +1000,7 @@ impl BooksPage {
                 moves: Some(study.moves.iter().map(|(uci, _, _)| uci.clone()).collect()),
                 client_id: None,
                 variant: None,
+                lichess_engine: None,
             });
         self.engine.search(request, engine_of, cx);
         self.redraw_board(cx);

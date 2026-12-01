@@ -55,6 +55,10 @@ pub enum Lane {
     /// A live stream (events, games, seeks, TV feeds): no deadline, and an uncompressed body,
     /// since a compressor on the way would buffer the lines until it had a block.
     Live,
+    /// An engine provider's long poll for work, or its analysis streamed up as it goes: Lichess
+    /// answers once the request or the search ends, so neither the headers nor the body have a
+    /// deadline. Its own cancellation ends it.
+    Provide,
 }
 
 impl Lane {
@@ -64,7 +68,7 @@ impl Lane {
 
     /// Whether the body is read without the request deadline.
     pub(crate) fn streamed(self) -> bool {
-        matches!(self, Lane::Export | Lane::Feed | Lane::Live)
+        matches!(self, Lane::Export | Lane::Feed | Lane::Live | Lane::Provide)
     }
 }
 
@@ -469,9 +473,15 @@ impl Policy {
         }
         let fut = self.http.execute(request);
         // The deadline covers the headers; `read_body` extends it to the body of a non-stream.
+        // A provider's request is answered when it ends, however long that is.
+        let deadline = if lane == Lane::Provide {
+            Duration::MAX
+        } else {
+            self.timeout
+        };
         let response = tokio::select! {
             _ = cancel.cancelled() => return Err(aborted()),
-            answer = tokio::time::timeout(self.timeout, fut) => match answer {
+            answer = tokio::time::timeout(deadline, fut) => match answer {
                 Ok(Ok(response)) => response,
                 Ok(Err(cause)) => {
                     // The cause is for the log: it names the address, which says nothing to a player.
