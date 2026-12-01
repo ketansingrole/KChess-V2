@@ -2,22 +2,14 @@
 
 The app shows these notes before an update installs and once after it, and keeps them under
 Settings → Updates → What's new; the GitHub release and the App Store use them too. They are for
-players, not developers: see "What's new" in AGENTS.md. Under Unreleased below, keep the summary
-up to date and add one plain sentence (280 characters at most) under Added, Changed or Fixed;
-`cargo xtask release-version` turns it into the new version and its date, and refuses to release
-with nothing there.
+players, not developers: see "What's new" in AGENTS.md. The next release's items are not written
+here: each is a file of its own in `whats-new/` (its README says how), so pull requests never
+edit the same lines. `cargo xtask release-version` writes them under Unreleased below, with the
+summary written there before it runs, as the new version and its date.
 
 ## Unreleased
 
 A Chess.com game link opens your game on the analysis board, Insights shows which tactics your mistakes come from and Practice drills that kind, and games have sounds for their end, a berserk and Atomic's explosions. Puzzles you miss come back for another try, Home lists the ones due today, and you can rename your game databases.
-
-### Added
-
-- Paste a Chess.com game link into Quick Pick or the analysis board's Import to open that game, from your side, once your Chess.com games are synced.
-- Insights counts the tactics behind your mistakes and blunders in your reviewed games, such as pieces left hanging or forks missed. Click one to practise only those positions in Your mistakes.
-- A game you win, lose or draw ends with a sound of its own, and so does going berserk in an arena and a capture in Atomic, which explodes. Settings → Game sounds turns them off with the move sounds.
-- A puzzle you miss comes back the next day, then further apart each time you solve it. Today's practice on Home lists the ones due and plays them one after another.
-- Rename on the Database page, and in Manage, gives a game database a new name.
 
 ## 2026.11.11 (2026-11-30)
 

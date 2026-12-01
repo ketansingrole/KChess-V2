@@ -1,4 +1,5 @@
-//! The release version every part of the app reports (`KCHESS_VERSION`), and on Windows the
+//! The release version every part of the app reports (`KCHESS_VERSION`), the next release's
+//! notes (`whats-new/`, one file per item, listed for `whats_new.rs`), and on Windows the
 //! executable's own resources: the icon Start menu and desktop shortcuts show, and the version
 //! Windows reads from the file.
 
@@ -24,11 +25,47 @@ fn main() {
         .filter(|version| !version.is_empty())
         .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string());
     println!("cargo:rustc-env=KCHESS_VERSION={version}");
+    next_notes(root);
 
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         windows_resources(root, &version);
     }
     windows_stack();
+}
+
+/// `$OUT_DIR/whats_new.rs`: each item file of `whats-new/`, as `(name, text)`, by name.
+/// The files are a folder's, not one each, so the list is written here and the app includes it.
+fn next_notes(root: &Path) {
+    let dir = root.join("whats-new");
+    // A folder: Cargo looks at every file in it, so an item added or removed builds again.
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let mut files: Vec<_> = std::fs::read_dir(&dir)
+        .map(|entries| {
+            entries
+                .filter_map(Result::ok)
+                .map(|entry| entry.path())
+                .collect()
+        })
+        .unwrap_or_default();
+    // Not its README, nor a file the system hides there (macOS's `.DS_Store`).
+    files.retain(|path| {
+        path.file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name != "README.md" && !name.starts_with('.'))
+    });
+    files.sort();
+    let items: String = files
+        .iter()
+        .map(|path| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            format!(
+                "({name:?}, include_str!({:?})),\n",
+                path.display().to_string()
+            )
+        })
+        .collect();
+    let out = Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("whats_new.rs");
+    std::fs::write(&out, format!("&[\n{items}]\n")).expect("the next release's notes");
 }
 
 /// An 8 MiB main-thread stack on Windows, as macOS and Linux give. MSVC's default is 1 MiB, and
