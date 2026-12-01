@@ -468,7 +468,7 @@ pub fn export_menu(
                         .when_some(broadcaster, |menu, account| {
                             menu.item(
                                 PopupMenuItem::new("Send to a broadcast")
-                                    .icon(icon("radio-tower"))
+                                    .icon(icon("radio"))
                                     .on_click(move |_, window, cx| {
                                         crate::broadcast_push::open(
                                             account.clone(),

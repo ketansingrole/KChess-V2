@@ -282,7 +282,7 @@ impl WatchPage {
             );
         }
         (directory.mine.is_some() && directory.mine().is_empty()).then(|| {
-            widgets::empty_state(icon("radio-tower"), "No broadcasts yet", None, palette)
+            widgets::empty_state(icon("radio"), "No broadcasts yet", None, palette)
                 .child(self.new_broadcast_button(cx))
                 .into_any_element()
         })
