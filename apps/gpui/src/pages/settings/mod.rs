@@ -993,6 +993,7 @@ impl SettingsPage {
             "notify-games",
             "notify-computer",
             "notify-challenges",
+            "notify-following",
             "notify-sound",
         ] {
             rows = rows.switch(id, settings, enabled, palette);

@@ -251,6 +251,7 @@ fn glyph(link: &NotificationLink) -> &'static str {
         NotificationLink::ComputerGame => "cpu",
         NotificationLink::BroadcastRound { .. } => "radio",
         NotificationLink::Update { .. } => "download",
+        NotificationLink::Watch { .. } => "tv",
     }
 }
 
@@ -371,6 +372,7 @@ pub fn go(entry: &NotificationEntry, window: &mut Window, cx: &mut App) {
         NotificationLink::Update { .. } => {
             crate::shell::open_settings(crate::pages::settings::Section::Updates, window, cx)
         }
+        NotificationLink::Watch { game } => crate::pages::watch::watch_game(game, window, cx),
     }
 }
 

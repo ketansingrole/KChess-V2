@@ -64,7 +64,7 @@ const fn quick(id: &'static str, icon: &'static str, keywords: &'static str) -> 
     })
 }
 
-pub(crate) static TOGGLES: [Toggle; 34] = [
+pub(crate) static TOGGLES: [Toggle; 35] = [
     Toggle {
         id: "legal-moves",
         title: "Show possible moves",
@@ -315,6 +315,15 @@ pub(crate) static TOGGLES: [Toggle; 34] = [
         section: Section::Notifications,
         on: |s| s.frontend.notify_challenges,
         set: |s, on| s.frontend.notify_challenges = on,
+        quick: None,
+    },
+    Toggle {
+        id: "notify-following",
+        title: "Following starts a game",
+        hint: None,
+        section: Section::Notifications,
+        on: |s| s.frontend.notify_following,
+        set: |s, on| s.frontend.notify_following = on,
         quick: None,
     },
     Toggle {

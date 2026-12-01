@@ -23,7 +23,7 @@ Features worth building next, roughly in order.
   with each of your moves rated as you go, a hint, and a takeback after a mistake.
 - [x] **Chess.com players**: Players looks up a Chess.com username too, with its ratings per
   speed, best ratings and record, from Chess.com's public profile and stats.
-- [ ] **Following tells you when they play**: a notification, with Watch, when a player you follow
+- [x] **Following tells you when they play**: a notification, with Watch, when a player you follow
   starts a game.
 - [x] **Game sounds**: a sound when a game is won, lost or drawn, and for berserk and Atomic's
   explosions.

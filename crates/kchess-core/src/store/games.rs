@@ -268,7 +268,7 @@ pub fn get_settings(db: &Connection) -> Result<Settings> {
 pub fn load_app_data(db: &Connection) -> Result<AppData> {
     let mut statement = db
         .prepare(
-            "SELECT username, connected, lastSyncedAt, syncedPlayTime FROM accounts ORDER BY rowid",
+            "SELECT username, connected, lastSyncedAt, syncedPlayTime, gameAlerts FROM accounts ORDER BY rowid",
         )
         .sql()?;
     let accounts = statement
@@ -278,6 +278,7 @@ pub fn load_app_data(db: &Connection) -> Result<AppData> {
                 connected: row.get::<_, i64>(1)? == 1,
                 last_synced_at: row.get(2)?,
                 synced_play_time: row.get(3)?,
+                game_alerts: row.get::<_, i64>(4)? == 1,
             })
         })
         .sql()?
@@ -823,6 +824,20 @@ pub fn logout_accounts(db: &Connection, username: Option<&str>) -> Result<AppDat
         }
         Ok(())
     })?;
+    load_app_data(db)
+}
+
+/// Announce (`on`) or not the games the added player `username` starts.
+pub fn set_game_alerts(db: &Connection, username: &str, on: bool) -> Result<AppData> {
+    let changed = db
+        .execute(
+            "UPDATE accounts SET gameAlerts = ? WHERE username = ? COLLATE NOCASE AND connected = 0",
+            params![on as i64, username],
+        )
+        .sql()?;
+    if changed == 0 {
+        return Err(CoreError::new("That player is not on your Following list."));
+    }
     load_app_data(db)
 }
 

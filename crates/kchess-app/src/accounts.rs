@@ -638,6 +638,32 @@ impl Accounts {
         self.after_sign_out(call, None, window, cx);
     }
 
+    /// Announce (`on`) or not the games the added player `username` starts.
+    pub fn set_game_alerts(
+        &mut self,
+        username: String,
+        on: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let call = cx.global::<AppCore>().request(calls::SetGameAlerts {
+            username: Username(username),
+            on,
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let result = call.await;
+            this.update_in(cx, |this, window, cx| {
+                match result {
+                    Ok(data) => this.adopt(data),
+                    Err(cause) => say(window, cx, crate::loading::failure("accounts", &cause)),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// `removeAccount`: disconnect one's own account (signing it out), or stop tracking another.
     pub fn remove(&mut self, username: String, window: &mut Window, cx: &mut Context<Self>) {
         let connected = self
@@ -765,6 +791,7 @@ mod tests {
             connected,
             last_synced_at: None,
             synced_play_time: None,
+            game_alerts: true,
         }
     }
 
@@ -1047,6 +1074,7 @@ mod tests {
                 connected: true,
                 last_synced_at: None,
                 synced_play_time: None,
+                game_alerts: true,
             }],
             game_count: 0,
         });

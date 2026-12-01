@@ -66,6 +66,7 @@ pub fn default_settings() -> Result<Settings, String> {
             update_auto_download: true,
             update_install_on_quit: true,
             notify_challenges: true,
+            notify_following: true,
             zen_mode: false,
             blindfold: false,
             show_opening_name: true,
