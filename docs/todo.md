@@ -21,7 +21,7 @@ Features worth building next, roughly in order.
   left hanging, a missed fork, …) from your reviewed games, and Practise drills only that kind.
 - [ ] **Practice with the computer**: from any position on the analysis board, play the engine
   with each of your moves rated as you go, a hint, and a takeback after a mistake.
-- [ ] **Chess.com players**: Players looks up a Chess.com username too, with its ratings per
+- [x] **Chess.com players**: Players looks up a Chess.com username too, with its ratings per
   speed, best ratings and record, from Chess.com's public profile and stats.
 - [ ] **Following tells you when they play**: a notification, with Watch, when a player you follow
   starts a game.

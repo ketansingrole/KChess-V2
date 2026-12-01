@@ -108,3 +108,94 @@ fn an_unknown_chesscom_player_is_not_added(cx: &mut gpui_kit::TestAppContext) {
             .update(|cx| crate::accounts::handle(cx).read(cx).chesscom().is_empty())
     );
 }
+
+/// Players looks a Chess.com player up from their public profile and stats: their rating in each
+/// speed, and the Record card's rating, best rating and results in the speed chosen.
+#[gpui_kit::test]
+fn players_looks_up_a_chesscom_player(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    let mut app = Harness::start(cx);
+    app.set_online(true);
+    app.open("Players");
+    app.click(("players-site", 1usize));
+    assert!(
+        !app.shows("players-board"),
+        "Chess.com has no leaderboard here"
+    );
+
+    // An unknown player is said so, and nothing is shown.
+    app.click_label("Chess.com username");
+    app.type_text("nobody_at_all");
+    app.press("enter");
+    app.wait_for("the unknown player's message", |window, _| {
+        window
+            .try_find("players-error")
+            .and_then(|error| error.label().map(str::to_string))
+            == Some("No Chess.com player is called nobody_at_all.".to_string())
+    });
+    assert!(!app.shows("players-chesscom"));
+
+    app.press("secondary-a");
+    app.type_text("e2e_erin");
+    app.press("enter");
+    app.find("players-chesscom");
+    // The speed played most is the one the record opens on.
+    let rating = |app: &mut Harness| {
+        app.find("players-rating")
+            .label()
+            .map(str::to_string)
+            .unwrap_or_default()
+    };
+    assert_eq!(rating(&mut app), "1500");
+    let shown = app.cx.update(|cx| {
+        let page =
+            crate::shell::view::<crate::pages::players::PlayersPage>(cx).expect("the Players page");
+        page.read(cx).chesscom_record()
+    });
+    assert_eq!(
+        shown,
+        Some((
+            "e2e_erin".to_string(),
+            "rapid",
+            vec!["rapid", "daily", "blitz"]
+        ))
+    );
+
+    // Another speed's record.
+    // Daily is the second speed offered.
+    app.click_label("Rating speed");
+    app.press("down");
+    app.press("enter");
+    app.wait_for("the daily record", |window, _| {
+        window
+            .try_find("players-rating")
+            .and_then(|rating| rating.label().map(str::to_string))
+            == Some("1710".to_string())
+    });
+
+    // After another player, the first is offered under Recent once the field is emptied (the
+    // player open is not), and picking them looks them up again.
+    app.click_label("Chess.com username");
+    app.press("secondary-a");
+    app.type_text("e2e_finn");
+    app.press("enter");
+    app.wait_for("the second player", |_, cx| {
+        crate::player_search::recent(kchess_contracts::types::GameSite::Chesscom, cx)
+            == ["e2e_finn", "e2e_erin"]
+    });
+    app.press("secondary-a");
+    app.press("backspace");
+    app.click(("players-suggestion", 0usize));
+    app.wait_for("the first player again", |_, cx| {
+        crate::shell::view::<crate::pages::players::PlayersPage>(cx)
+            .and_then(|page| page.read(cx).chesscom_record())
+            .is_some_and(|(name, _, _)| name == "e2e_erin")
+    });
+
+    // Back on Lichess, the field is Lichess's again.
+    app.click(("players-site", 0usize));
+    app.with_window(|window, _| {
+        assert!(window.try_find_by_label("Lichess username").is_some());
+    });
+    assert!(!app.shows("players-chesscom"));
+}
