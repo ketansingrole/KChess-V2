@@ -68,7 +68,27 @@ impl PuzzlesPage {
         }
     }
 
+    /// Play `puzzles` (missed ones due) one after another, then go on training as before.
+    pub(crate) fn review(&mut self, puzzles: Vec<Puzzle>, cx: &mut Context<Self>) {
+        self.reviews = puzzles.into();
+        self.next(cx);
+    }
+
+    /// The next puzzle: the next missed one to review, or a new one.
+    pub(super) fn next(&mut self, cx: &mut Context<Self>) {
+        match self.reviews.pop_front() {
+            Some(puzzle) => {
+                self.retry(puzzle, cx);
+                self.reviewing = true;
+            }
+            None => self.load_next(cx),
+        }
+    }
+
+    /// A new puzzle, as chosen; the missed puzzles left to review are left for Home to offer.
     pub(super) fn load_next(&mut self, cx: &mut Context<Self>) {
+        self.reviews.clear();
+        self.reviewing = false;
         let step = self
             .session
             .load_begin(&self.selection(cx), true, &local_day());
@@ -255,7 +275,7 @@ impl PuzzlesPage {
                 this.update(cx, |this, cx| {
                     // Moving on by hand, or changing what to train, already replaced the puzzle.
                     if this.session.puzzle_key() == key && this.session.phase() == Phase::Ready {
-                        this.load_next(cx);
+                        this.next(cx);
                     }
                 })
                 .ok();
@@ -302,6 +322,7 @@ impl PuzzlesPage {
     /// `retry`: play an earlier puzzle again on the Train tab (unrated, not counted).
     pub(crate) fn retry(&mut self, puzzle: Puzzle, cx: &mut Context<Self>) {
         Tab::Train.store(cx);
+        self.reviewing = false;
         let step = self
             .session
             .retry(puzzle, &self.selection(cx), &local_day());

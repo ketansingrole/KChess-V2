@@ -192,6 +192,15 @@ pub struct PuzzleProgress {
     pub all: PuzzleTotals,
 }
 
+/// A puzzle missed at least once in the attempt log, and when it comes back: its
+/// spaced-repetition card, from its attempts in order.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PuzzleCard {
+    /// As its latest attempt kept it.
+    pub puzzle: Puzzle,
+    pub card: kchess_domain::training::repetition::Card,
+}
+
 /// Which local day is today, and how many recent attempts to list.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]

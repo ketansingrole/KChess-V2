@@ -183,6 +183,10 @@ pub struct PuzzlesPage {
     /// order: a read from before a solve, arriving after it, took the solve out of the latest
     /// attempts.
     progress_reads: crate::loading::Epoch,
+    /// The missed puzzles due that Home's Today's practice opened, still to come after the one
+    /// shown, and whether the one shown is one of them.
+    reviews: std::collections::VecDeque<Puzzle>,
+    reviewing: bool,
     started: bool,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -384,6 +388,8 @@ impl PuzzlesPage {
             shown_tab: String::new(),
             progress: PuzzleProgress::default(),
             progress_reads: crate::loading::Epoch::default(),
+            reviews: std::collections::VecDeque::new(),
+            reviewing: false,
             started: false,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
@@ -419,7 +425,9 @@ impl PuzzlesPage {
                 {
                     this.progress = progress;
                 }
-                if first || this.session.phase() == Phase::Idle {
+                // A missed puzzle opened from Home is already on the board.
+                if (first && !this.session.state().is_retry) || this.session.phase() == Phase::Idle
+                {
                     this.load_next(cx);
                 }
                 cx.notify();
@@ -602,7 +610,7 @@ impl PuzzlesPage {
             Action::Hint => board.update(cx, |board, cx| board.hint(cx)),
             Action::Solution => board.update(cx, |board, cx| board.show_solution(cx)),
             Action::Flip => board.update(cx, |board, cx| board.flip(cx)),
-            Action::Next => self.load_next(cx),
+            Action::Next => self.next(cx),
             Action::Analyse | Action::Rush(_) => {}
         }
     }
@@ -808,6 +816,11 @@ pub fn open_puzzle(id: String, window: &mut Window, cx: &mut App) {
     kchess_nav::shell::show::<PuzzlesPage>(window, cx, move |puzzles, window, cx| {
         puzzles.open_puzzle(id, window, cx)
     });
+}
+
+/// Play the missed puzzles due, one after another, on Puzzles → Train.
+pub fn review_missed(puzzles: Vec<Puzzle>, window: &mut Window, cx: &mut App) {
+    kchess_nav::shell::show::<PuzzlesPage>(window, cx, move |page, _, cx| page.review(puzzles, cx));
 }
 
 /// Puzzles from one opening, by the key Lichess names its puzzles by.
