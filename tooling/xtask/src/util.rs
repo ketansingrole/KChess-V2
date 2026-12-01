@@ -344,12 +344,15 @@ pub fn download(url: &str, path: &Path) -> Result {
 
 /// curl's arguments for `download`: it gives up on a server that does not answer in 30 s or
 /// sends under 1 KB/s for `stall_seconds`, which a slow but working connection never does, rather
-/// than wait on it for ever. Each try is retried up to three times.
+/// than wait on it for ever. Each try is retried up to three times, whatever the failure: GitHub's
+/// release downloads have answered with a passing, non-standard HTTP 618, which plain `--retry`
+/// takes for final, and the pin's digest still checks the bytes that arrive.
 fn curl_args(url: &str, target: &str, stall_seconds: u32) -> Vec<String> {
     [
         "-fsSL",
         "--retry",
         "3",
+        "--retry-all-errors",
         "--connect-timeout",
         "30",
         "--speed-limit",
@@ -479,7 +482,34 @@ mod tests {
             started.elapsed()
         );
         assert!(args.windows(2).any(|pair| pair == ["--speed-time", "1"]));
-        assert_eq!(curl_args("u", "t", 60)[7..9], ["--speed-time", "60"]);
+        assert!(
+            curl_args("u", "t", 60)
+                .windows(2)
+                .any(|pair| pair == ["--speed-time", "60"])
+        );
+    }
+
+    #[test]
+    fn a_download_answered_once_with_an_unusual_error_is_retried() {
+        // GitHub's release downloads once answered a pinned file with HTTP 618, and curl's plain
+        // `--retry` gave up on it at once, failing the Linux packaging.
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/runtime", server.local_addr().unwrap());
+        let serving = std::thread::spawn(move || {
+            for answer in [
+                "HTTP/1.1 618 Unknown\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello",
+            ] {
+                let (mut stream, _) = server.accept().unwrap();
+                let mut request = [0u8; 4096];
+                std::io::Read::read(&mut stream, &mut request).unwrap();
+                std::io::Write::write_all(&mut stream, answer.as_bytes()).unwrap();
+            }
+        });
+        let target = scratch("retried-download");
+        download(&url, &target).unwrap();
+        serving.join().unwrap();
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "hello");
     }
 
     #[cfg(unix)]
