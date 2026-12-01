@@ -819,6 +819,12 @@ impl WatchPage {
             .is_some_and(|presence| presence.online)
     }
 
+    /// The game on the board, for the end-to-end tests.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn watched_game(&self) -> Option<String> {
+        self.live.frame.as_ref().map(|frame| frame.game_id.clone())
+    }
+
     /// The channel list as Lichess would answer it, for the end-to-end tests: the fake Lichess
     /// leaves the list unanswered, which TV's unreachable state needs, and every test shares it.
     #[cfg(any(test, feature = "test-support"))]

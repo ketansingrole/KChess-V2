@@ -48,9 +48,10 @@ async fn a_players_current_game_is_asked_for_without_its_moves() {
             200,
             json!({ "id": "abcdEFGH", "status": "started", "players": {} }).to_string(),
         ),
-        "/api/user/Carol/current-game" => {
-            Reply::Json(200, json!({ "id": "doneGAME", "status": "mate" }).to_string())
-        }
+        "/api/user/Carol/current-game" => Reply::Json(
+            200,
+            json!({ "id": "doneGAME", "status": "mate" }).to_string(),
+        ),
         _ => Reply::Json(404, json!({ "error": "Not found" }).to_string()),
     })
     .await;
@@ -229,7 +230,10 @@ async fn the_players_games_stream_lists_the_games_being_played_until_they_end() 
         .wait_for("the stream", |seen| !seen.is_empty())
         .await;
     assert_eq!(opened[0].method, "POST");
-    assert_eq!(opened[0].target, "/api/stream/games-by-users?withCurrentGames=true");
+    assert_eq!(
+        opened[0].target,
+        "/api/stream/games-by-users?withCurrentGames=true"
+    );
     assert_eq!(opened[0].body, "Alice,bob");
     assert_eq!(opened[0].header("authorization"), None);
     // It says when it opens, so none playing reads as none rather than unknown.
@@ -239,7 +243,9 @@ async fn the_players_games_stream_lists_the_games_being_played_until_they_end() 
     send.send(streamed("Game0001", "alice", "bob", "started", None))
         .unwrap();
     until("the game listed", || {
-        updates(&host).last().is_some_and(|update| update.games.len() == 1)
+        updates(&host)
+            .last()
+            .is_some_and(|update| update.games.len() == 1)
     })
     .await;
     let listed = updates(&host).last().cloned().unwrap();
@@ -252,7 +258,9 @@ async fn the_players_games_stream_lists_the_games_being_played_until_they_end() 
     send.send(streamed("Game0001", "alice", "bob", "mate", Some("white")))
         .unwrap();
     until("the game gone", || {
-        updates(&host).last().is_some_and(|update| update.games.is_empty())
+        updates(&host)
+            .last()
+            .is_some_and(|update| update.games.is_empty())
     })
     .await;
 
@@ -335,7 +343,8 @@ async fn boards_side_by_side_show_each_position_and_take_more_games() {
 
     let stream = fixture
         .wait_for("the boards' stream", |seen| {
-            seen.iter().any(|seen| seen.path().starts_with("/api/stream/games/"))
+            seen.iter()
+                .any(|seen| seen.path().starts_with("/api/stream/games/"))
         })
         .await
         .into_iter()
@@ -344,7 +353,10 @@ async fn boards_side_by_side_show_each_position_and_take_more_games() {
     assert_eq!(stream.method, "POST");
     assert_eq!(stream.body, "Game0001");
     let stream_path = stream.path().to_string();
-    assert!(stream_path.starts_with("/api/stream/games/kchess-"), "{stream_path}");
+    assert!(
+        stream_path.starts_with("/api/stream/games/kchess-"),
+        "{stream_path}"
+    );
 
     // Its position comes from the export: one game, its moves, no clocks or tags.
     until("the first board's position", || {
@@ -367,7 +379,10 @@ async fn boards_side_by_side_show_each_position_and_take_more_games() {
         .unwrap();
     let add = &fixture.to(&format!("{stream_path}/add"))[0];
     assert_eq!(add.method, "POST");
-    assert_eq!(add.body, "Game0002", "a game already shown is not sent again");
+    assert_eq!(
+        add.body, "Game0002",
+        "a game already shown is not sent again"
+    );
     until("both boards", || {
         updates(&host).last().is_some_and(|update| {
             update.games.len() == 2
@@ -387,8 +402,14 @@ async fn boards_side_by_side_show_each_position_and_take_more_games() {
     );
 
     // The stream says when one ends, with its result.
-    send.send(streamed("Game0002", "alice", "bob", "resign", Some("black")))
-        .unwrap();
+    send.send(streamed(
+        "Game0002",
+        "alice",
+        "bob",
+        "resign",
+        Some("black"),
+    ))
+    .unwrap();
     until("the result", || {
         updates(&host).last().is_some_and(|update| {
             update.games.iter().any(|game| {
@@ -399,7 +420,11 @@ async fn boards_side_by_side_show_each_position_and_take_more_games() {
         })
     })
     .await;
-    assert!(updates(&host).iter().all(|update| update.session == session));
+    assert!(
+        updates(&host)
+            .iter()
+            .all(|update| update.session == session)
+    );
 
     // Stopped, nothing more can be added.
     streams.stop(session);

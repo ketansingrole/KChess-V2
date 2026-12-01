@@ -66,6 +66,7 @@ impl WatchPage {
                                 };
                                 h_flex()
                                     .id(("watch-channel", index))
+                                    .test_support()
                                     .role(Role::Button)
                                     .keyboard_focus(palette.primary)
                                     .aria_label(channel.label.clone())

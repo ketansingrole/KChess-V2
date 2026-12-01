@@ -409,7 +409,12 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
                     && COMES_ONLINE_NOW.load(Ordering::SeqCst))
                     || (name.eq_ignore_ascii_case(COMES_ONLINE_ON_WATCH)
                         && COMES_ONLINE_ON_WATCH_NOW.load(Ordering::SeqCst));
-                json!({ "id": name.to_lowercase(), "name": name, "online": online })
+                // The watched player is playing, which is all Watch needs to find their game.
+                let playing = name.eq_ignore_ascii_case(WATCHED_PLAYER);
+                json!({
+                    "id": name.to_lowercase(), "name": name,
+                    "online": online || playing, "playing": playing,
+                })
             })
             .collect();
         return reply(out, &json!(rows));
@@ -526,6 +531,11 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     // channel's feed open until the app hangs up. Other channels and the channel list send
     // nothing, as a test of TV out of reach needs.
     if let Some(answer) = tv(out, &request) {
+        return answer;
+    }
+    // Watch's other public reads: a player's game and its chat, streamers, a channel's other
+    // games, the followed players' games and boards side by side.
+    if let Some(answer) = watching(out, &request) {
         return answer;
     }
     // Broadcasts are public: a listing whose covers are KChess's icons, as Lichess names its
@@ -1115,6 +1125,189 @@ pub const TV_BLITZ: &str = "kcTvBlz1";
 pub const TV_BULLET: &str = "kcTvBul1";
 pub const TV_CLASSICAL: &str = "kcTvCls1";
 pub static TV_CLASSICAL_EXPORTED: AtomicBool = AtomicBool::new(false);
+/// The game Lichess TV features above its channels.
+pub const TV_FEATURED: &str = "kcTvFea1";
+
+/// A player who is playing `WATCHED_GAME`, whose spectators chat in it; one who played and is
+/// not playing now; and a streamer, playing `STREAMED_GAME`.
+pub const WATCHED_PLAYER: &str = "Petra";
+pub const WATCHED_GAME: &str = "kcPetra1";
+pub const IDLE_PLAYER: &str = "Ivo";
+pub const STREAMER: &str = "Stella";
+pub const STREAMED_GAME: &str = "kcStell1";
+/// Two followed players playing each other: the only pair the followed players' games stream
+/// lists a game for.
+pub const FOLLOWED_PAIR: [&str; 2] = ["Fern", "Gus"];
+pub const FOLLOWED_GAME: &str = "kcFollo1";
+/// Rapid's other games in progress, beside its featured one.
+pub const MORE_GAMES: [&str; 2] = ["kcMore01", "kcMore02"];
+
+/// Watch's public requests, as "POST /api/stream/games/kchess-…/add kcMore02" (method, path,
+/// then the body if any): tests run side by side, so each reads the lines naming its own ids.
+static WATCH_SENT: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn sent(request: &Request) {
+    let line = format!(
+        "{} {} {}",
+        request.method,
+        request.path(),
+        request.body.trim()
+    );
+    WATCH_SENT
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(line.trim_end().to_string());
+}
+
+/// The lines of `WATCH_SENT` that contain `text`.
+pub fn watch_sent(text: &str) -> Vec<String> {
+    WATCH_SENT
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .filter(|line| line.contains(text))
+        .cloned()
+        .collect()
+}
+
+/// A game of Watch's fixtures as Lichess's export writes it, two moves in.
+fn watched_game(id: &str, white: &str, black: &str) -> Value {
+    json!({
+        "id": id, "variant": "standard", "speed": "rapid", "rated": true,
+        "status": "started", "moves": "e4 c5",
+        "players": {
+            "white": { "user": { "name": white }, "rating": 1900 },
+            "black": { "user": { "name": black }, "rating": 1850 },
+        },
+    })
+}
+
+/// The players of each of Watch's games.
+fn watched_players(id: &str) -> Option<(&'static str, &'static str)> {
+    match id {
+        WATCHED_GAME => Some((WATCHED_PLAYER, "Rook")),
+        STREAMED_GAME => Some((STREAMER, "Bishop")),
+        FOLLOWED_GAME => Some((FOLLOWED_PAIR[0], FOLLOWED_PAIR[1])),
+        id if id == MORE_GAMES[0] => Some(("Ada", "Bo")),
+        id if id == MORE_GAMES[1] => Some(("Cy", "Di")),
+        _ => None,
+    }
+}
+
+/// Watch's public reads; `None` for any other request.
+fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
+    let path = request.path();
+    let method = request.method.as_str();
+    // A player's game: the one they are playing, or the last they played.
+    if let Some(name) = path
+        .strip_prefix("/api/user/")
+        .and_then(|rest| rest.strip_suffix("/current-game"))
+    {
+        let (id, status) = if name.eq_ignore_ascii_case(WATCHED_PLAYER) {
+            (WATCHED_GAME, "started")
+        } else if name.eq_ignore_ascii_case(STREAMER) {
+            (STREAMED_GAME, "started")
+        } else if name.eq_ignore_ascii_case(IDLE_PLAYER) {
+            ("kcIvoOld", "mate")
+        } else {
+            return None;
+        };
+        sent(request);
+        return Some(reply(out, &json!({ "id": id, "status": status })));
+    }
+    // The watched player's profile, which Players opens.
+    if method == "GET" && path.eq_ignore_ascii_case(&format!("/api/user/{WATCHED_PLAYER}")) {
+        return Some(reply(out, &account(WATCHED_PLAYER)));
+    }
+    // A game's spectator stream: its description, then nothing until the app hangs up.
+    if let Some(id) = path.strip_prefix("/api/stream/game/")
+        && let Some((white, black)) = watched_players(id)
+    {
+        sent(request);
+        let description = json!({
+            "id": id, "variant": { "key": "standard" }, "speed": "rapid",
+            "status": { "name": "started" },
+            "fen": "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "lastMove": "c7c5",
+            "players": {
+                "white": { "user": { "name": white }, "rating": 1900 },
+                "black": { "user": { "name": black }, "rating": 1850 },
+            },
+        });
+        return Some(stream(out, vec![description], || true, |_| None));
+    }
+    // The watched player's game has a spectator chat.
+    if path == format!("/api/game/{WATCHED_GAME}/chat") {
+        sent(request);
+        return Some(reply(
+            out,
+            &json!({ "lines": [
+                { "user": "kibitzer", "text": "Nice opening" },
+                { "user": "lichess", "text": "Good luck" },
+            ] }),
+        ));
+    }
+    if (method, path) == ("GET", "/api/streamer/live") {
+        sent(request);
+        return Some(reply(
+            out,
+            &json!([{
+                "name": STREAMER, "id": STREAMER.to_lowercase(), "title": "IM",
+                "stream": { "service": "twitch", "status": "Blitz with viewers", "lang": "en" },
+                "streamer": { "name": STREAMER, "headline": "Daily blitz" },
+            }]),
+        ));
+    }
+    // Rapid's best games in progress.
+    if (method, path) == ("GET", "/api/tv/rapid") {
+        sent(request);
+        let games: Vec<Value> = MORE_GAMES
+            .iter()
+            .filter_map(|id| watched_players(id).map(|(w, b)| watched_game(id, w, b)))
+            .collect();
+        return Some(ndjson_lines(out, &games));
+    }
+    // The followed players' games: a game only between two of the players named, as Lichess.
+    if (method, path) == ("POST", "/api/stream/games-by-users") {
+        sent(request);
+        let names: Vec<String> = request
+            .body
+            .split(',')
+            .map(|name| name.trim().to_lowercase())
+            .collect();
+        let both = FOLLOWED_PAIR
+            .iter()
+            .all(|player| names.contains(&player.to_lowercase()));
+        let game = json!({
+            "id": FOLLOWED_GAME, "rated": true, "variant": "standard", "speed": "rapid",
+            "status": 20, "statusName": "started",
+            "players": {
+                "white": { "userId": FOLLOWED_PAIR[0].to_lowercase(), "rating": 1900 },
+                "black": { "userId": FOLLOWED_PAIR[1].to_lowercase(), "rating": 1850 },
+            },
+        });
+        let first = if both { vec![game] } else { Vec::new() };
+        return Some(stream(out, first, || true, |_| None));
+    }
+    // Boards side by side: games added to an open stream, and the stream itself.
+    if method == "POST" && path.starts_with("/api/stream/games/") {
+        sent(request);
+        if path.ends_with("/add") {
+            return Some(reply(out, &json!({ "ok": true })));
+        }
+        return Some(stream(out, Vec::new(), || true, |_| None));
+    }
+    // The boards' positions, read from the export.
+    if (method, path) == ("POST", "/api/games/export/_ids") {
+        let games: Option<Vec<Value>> = request
+            .body
+            .split(',')
+            .map(|id| watched_players(id.trim()).map(|(w, b)| watched_game(id.trim(), w, b)))
+            .collect();
+        return games.map(|games| ndjson_lines(out, &games));
+    }
+    None
+}
 
 /// TV's feeds and the featured games' exports.
 fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
@@ -1128,6 +1321,13 @@ fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
             "e4 c5",
         ),
         ("atomic", TV_ATOMIC, "atomic", start, ""),
+        (
+            "featured",
+            TV_FEATURED,
+            "standard",
+            "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "e4 c5",
+        ),
         (
             "blitz",
             TV_BLITZ,
@@ -1157,11 +1357,19 @@ fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
         { "color": "black", "user": { "name": "B" }, "rating": 2000, "seconds": 600 },
     ]);
     let path = request.path();
-    if request.method == "GET"
-        && let Some(channel) = path
-            .strip_prefix("/api/tv/")
+    // Lichess's featured game has a feed of its own, with no channel in its path.
+    let channel = if path == "/api/tv/feed" {
+        Some("featured")
+    } else {
+        path.strip_prefix("/api/tv/")
             .and_then(|rest| rest.strip_suffix("/feed"))
+    };
+    if request.method == "GET"
+        && let Some(channel) = channel
     {
+        if channel == "featured" {
+            sent(request);
+        }
         let (_, id, _, fen, _) = games.iter().find(|game| game.0 == channel)?;
         let featured = json!({
             "t": "featured",

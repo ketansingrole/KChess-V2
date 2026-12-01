@@ -85,6 +85,7 @@ pub(super) fn game_card(
         .child(
             div()
                 .id(board_id)
+                .test_support()
                 .role(Role::Button)
                 .keyboard_focus(palette.primary)
                 .aria_label(open_label)
@@ -361,7 +362,10 @@ impl WatchPage {
 
     /// The channel's best games in progress, beside its featured one.
     pub(super) fn load_more_games(&mut self, channel: &str, cx: &mut Context<Self>) {
-        if self.games.more_channel.as_deref() == Some(channel) && !self.games.more.is_empty() {
+        // Shown, or on its way: the page showing again does not ask twice.
+        if self.games.more_channel.as_deref() == Some(channel)
+            && (!self.games.more.is_empty() || self.games.more_load.busy())
+        {
             return;
         }
         self.games.more.clear();
@@ -526,7 +530,7 @@ impl WatchPage {
             v_flex()
                 .gap(px(4.))
                 .child(widgets::heading("Chat", palette))
-                .child(widgets::chat_log("watch-chat", rows, px(96.), palette))
+                .child(widgets::chat_log("watch-chat", rows, px(96.), palette).test_support())
                 .into_any_element(),
         )
     }
@@ -708,6 +712,7 @@ impl WatchPage {
                                     player_label(streamer.title.as_deref(), &streamer.name, None);
                                 h_flex()
                                     .id(("watch-streamer", index))
+                                    .test_support()
                                     .role(Role::Button)
                                     .keyboard_focus(palette.primary)
                                     .aria_label(format!("Watch {shown}"))
