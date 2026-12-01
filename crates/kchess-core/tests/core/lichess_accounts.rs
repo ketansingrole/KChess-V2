@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
-fn service(
+pub(crate) fn service(
     base: &str,
     host: &Arc<Recording>,
     store: Arc<MemoryStore>,
