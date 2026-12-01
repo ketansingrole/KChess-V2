@@ -328,6 +328,9 @@ pub struct AnalysisPage {
     /// to set Stockfish up nor makes room for nothing while it asks.
     engine_ready: Option<bool>,
     engine_identity: Option<String>,
+    /// The engine registered on Lichess the board analyses with, while it is still registered
+    /// and plays this variant; this computer's engine otherwise.
+    lichess_engine: Option<kchess_contracts::types::LichessEngineChoice>,
     evaluations: HashMap<String, AnalysisUpdate>,
     /// The cache's keys, oldest first.
     order: VecDeque<String>,
@@ -518,6 +521,9 @@ impl AnalysisPage {
                 this.ask_cloud(cx);
                 this.redraw(cx);
             }),
+            cx.observe(&crate::lichess_engines::handle(cx), |this, _, cx| {
+                this.pick_lichess_engine(cx)
+            }),
             cx.observe(&online, |this, _, cx| {
                 this.engine_changed(cx);
                 let assisted = Self::assistance_allowed(cx);
@@ -603,6 +609,7 @@ impl AnalysisPage {
             attached: false,
             engine_ready: None,
             engine_identity: None,
+            lichess_engine: None,
             evaluations: HashMap::new(),
             order: VecDeque::new(),
             search: Default::default(),

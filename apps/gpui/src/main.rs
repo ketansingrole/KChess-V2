@@ -24,6 +24,7 @@ mod gallery;
 #[cfg(test)]
 mod gpui_patches;
 mod interface_zoom;
+mod lichess_engines;
 mod links;
 mod menu;
 mod notifications;
@@ -150,6 +151,7 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
     cx.set_global(player_search::OpenPlayer(pages::players::open_player));
     accounts::init(cx);
     ai::init(cx);
+    lichess_engines::init(cx);
     puzzle_db::init(cx);
     game_db::init(cx);
     updates::init(cx);

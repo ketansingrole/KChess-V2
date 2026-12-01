@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -606,29 +606,10 @@ impl TournamentsPage {
         }
         let account = Self::account(cx).unwrap_or_default();
         Some(
-            widgets::StatusBanner::new(
-                widgets::Tone::Alert,
-                icon("key-round"),
-                "Lichess needs a new permission".into(),
-            )
-            .detail(
-                format!("Connect @{account} again to allow joining and creating tournaments")
-                    .into(),
-            )
-            .extra(
-                h_flex()
-                    .child(
-                        Button::new("tournaments-reconnect")
-                            .small()
-                            .outline()
-                            .icon(icon("log-in"))
-                            .label("Reconnect")
-                            .on_click(|_, window, cx| {
-                                crate::accounts::handle(cx)
-                                    .update(cx, |accounts, cx| accounts.connect(window, cx))
-                            }),
-                    )
-                    .into_any_element(),
+            widgets::reconnect_banner(
+                "tournaments-reconnect",
+                format!("Connect @{account} again to allow joining and creating tournaments"),
+                cx,
             )
             .into_any_element(),
         )

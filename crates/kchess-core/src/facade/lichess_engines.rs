@@ -20,12 +20,12 @@ const UNREADABLE: &str = "The engine's registration saved in this profile could 
 
 impl Core {
     async fn provider_state(&self) -> Result<ProviderState> {
-        self.database.read_async(|ctx| stored::provider(&ctx)).await
+        self.database.read_async(stored::provider).await
     }
 
     async fn save_provider_state(&self, state: ProviderState) -> Result<()> {
         self.database
-            .write_async(move |ctx| stored::save_provider(&ctx, &state))
+            .write_async(move |ctx| stored::save_provider(ctx, &state))
             .await
     }
 
@@ -77,7 +77,7 @@ impl Core {
         let (provider, parts) = (self.provider.clone(), self.provider_parts());
         runtime.spawn(async move {
             let resumed = async {
-                let state = database.read_async(|ctx| stored::provider(&ctx)).await?;
+                let state = database.read_async(stored::provider).await?;
                 let (true, Some(sealed)) = (state.serving, state.sealed) else {
                     return Ok(());
                 };

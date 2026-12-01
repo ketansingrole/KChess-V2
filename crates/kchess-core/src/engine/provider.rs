@@ -271,11 +271,9 @@ async fn answer(
     let body = reqwest::Body::wrap_stream(futures_util::stream::unfold(
         received,
         |mut received| async move {
-            let line = received.recv().await?;
-            Some((
-                Ok::<Bytes, std::io::Error>(Bytes::from(line + "\n")),
-                received,
-            ))
+            let mut line = received.recv().await?;
+            line.push('\n');
+            Some((Ok::<Bytes, std::io::Error>(Bytes::from(line)), received))
         },
     ));
     let upload = parts.host.submit(&id, body, job);
