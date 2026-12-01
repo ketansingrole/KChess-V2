@@ -700,7 +700,8 @@ fn tactics_count_the_kinds_behind_the_players_mistakes() {
 }
 
 /// Practising a kind adds drills of that kind alone, from the player's side of the reviewed
-/// games in the filter, once each; another kind adds none.
+/// games in the filter, once each; another kind adds none, and a review that cannot be analysed
+/// is left out rather than failing the rest.
 #[test]
 fn practising_a_tactic_adds_drills_of_that_kind_alone() {
     use kchess_contracts::types::MissedTactic;
@@ -714,11 +715,22 @@ fn practising_a_tactic_adds_drills_of_that_kind_alone() {
                 "AsBlack1",
                 &[("createdAt", json!(NOW - 1.0)), ("color", json!("black"))],
             ),
+            game("Broken01", &[("createdAt", json!(NOW))]),
         ],
     );
     for game in ["Forked01", "AsBlack1"] {
         store_fork_review(&store, game);
     }
+    let broken = json!({
+        "key": "Broken01-review", "fen": "not a position", "moves": ["a2a3"],
+        "source": "local", "depth": 20, "complete": true, "updatedAt": 1,
+        "evals": [{ "cp": 0 }, { "cp": 0 }],
+    });
+    store.exec(&format!(
+        "INSERT INTO reviews (key, source, complete, depth, data, summary, updatedAt)
+           VALUES ('Broken01-review', 'local', 1, 20, '{broken}', '{{}}', 1);
+         INSERT INTO game_reviews VALUES ('Broken01', 'Broken01-review');"
+    ));
     let query = insights_query(&json!({ "account": "Alice" }));
     let practise = |tactic| {
         store

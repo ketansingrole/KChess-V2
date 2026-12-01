@@ -111,6 +111,8 @@ pub struct Mistakes {
     tactic: Option<MissedTactic>,
     /// The first drill of `tactic` goes on the board once the drills with it have arrived.
     start_tactic: bool,
+    /// The drills of `tactic` are being added: until they are, a read without them still waits.
+    tactic_asked: bool,
     done: bool,
     show_all: bool,
     now: f64,
@@ -164,6 +166,7 @@ impl Mistakes {
             current: None,
             tactic: None,
             start_tactic: false,
+            tactic_asked: false,
             done: false,
             show_all: false,
             now: kchess_games::now_ms(),
@@ -214,6 +217,10 @@ impl Mistakes {
                 {
                     this.items = mistakes;
                     this.start_pending(cx);
+                    // Read after the tactic's drills were added: none of the kind can be practised.
+                    if !this.tactic_asked {
+                        this.start_tactic = false;
+                    }
                 }
                 match games {
                     Ok(games) => this.games = games,
@@ -244,8 +251,10 @@ impl Mistakes {
     ) {
         self.tactic = Some(tactic);
         self.start_tactic = true;
+        self.tactic_asked = true;
         self.current = None;
         self.done = false;
+        let turn = self.loading.start();
         let read = self.items_reads.start();
         let added = cx
             .global::<AppCore>()
@@ -253,20 +262,22 @@ impl Mistakes {
         cx.spawn(async move |this, cx| {
             let added = added.await;
             this.update(cx, |this, cx| {
+                this.tactic_asked = false;
+                this.loading.answered(turn);
                 match added {
-                    Ok(added) => {
-                        // A read started since (the change this made) answers with them too.
-                        if this.items_reads.is_current(read) {
-                            this.items = added.items;
-                            this.start_pending(cx);
-                            // None of the kind can be practised: the overview says so.
-                            this.start_tactic = false;
-                        }
+                    Ok(added) if this.items_reads.is_current(read) => {
+                        this.items = added.items;
+                        this.start_pending(cx);
+                        // None of the kind can be practised: the overview says so.
+                        this.start_tactic = false;
                         this.loading.clear_error();
                     }
+                    // A read started since may have read before these drills were added: read
+                    // again, after them.
+                    Ok(_) => this.reload(cx),
                     Err(cause) => {
                         this.start_tactic = false;
-                        this.loading.failed("mistakes", &cause);
+                        this.loading.failed("mistake-trainer", &cause);
                     }
                 }
                 cx.notify();
@@ -785,7 +796,7 @@ impl Mistakes {
                 )
                 .when(due == 0, |card| {
                     card.child(div().mt(px(12.)).child(widgets::hint(
-                        if pool == 0 {
+                        if pool == 0 && !self.loading.busy() {
                             "No positions of this kind to practise"
                         } else {
                             "You're caught up"
@@ -896,8 +907,7 @@ mod tests {
     }
 
     /// Practising one kind of tactic counts and plays its drills alone, and starts the first of
-    /// them once a read brings them, though the answer that asked for them came too late to count
-    /// (a read of the change it made started after it).
+    /// them only once drills of the kind have arrived.
     #[gpui_kit::test]
     fn one_kind_of_tactic_is_practised_alone_once_its_drills_arrive(
         cx: &mut gpui_kit::TestAppContext,
@@ -934,6 +944,41 @@ mod tests {
                     (3, "Practice your mistakes")
                 );
             })
+        });
+    }
+
+    /// The answer that adds a tactic's drills, overtaken by a read started after it (another
+    /// window's change), reads them again, and that read ends the wait for the first drill of the
+    /// kind: one arriving later, from a review, does not jump onto the board.
+    #[gpui_kit::test]
+    fn an_overtaken_answer_reads_again_and_stops_waiting(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        use kchess_contracts::types::{InsightsQuery, MissedTactic};
+        let mut app = kchess_board::testing::Started::new(cx);
+        let page = app.with_window(|window, cx| cx.new(|cx| super::Mistakes::new(window, cx)));
+        app.wait_for("the first load", |_, cx| !page.read(cx).loading.busy());
+        let query = InsightsQuery {
+            account: "Nobody".into(),
+            speed: None,
+            rated: None,
+            days: None,
+            variant: None,
+        };
+        app.with_window(|_, cx| {
+            page.update(cx, |page, cx| {
+                page.practise_tactic(query, MissedTactic::MissedFork, cx);
+                assert!(page.loading.busy(), "adding them shows as loading");
+                page.items_reads.start();
+            })
+        });
+        app.wait_for("the answer and the read after it", |_, cx| {
+            let page = page.read(cx);
+            !page.tactic_asked && !page.loading.busy()
+        });
+        page.read_with(app.cx(), |page, _| {
+            assert!(!page.start_tactic, "no longer waiting for a drill");
+            assert_eq!(page.tactic, Some(MissedTactic::MissedFork));
+            assert_eq!(page.current, None);
         });
     }
 

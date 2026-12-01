@@ -5,8 +5,8 @@
 use kchess_contracts::types::{
     BroadcastAlert, BroadcastRoundStarted, BroadcastTourDetail, ClearedMisses, Drill,
     InsightsQuery, JoinedTournament, Judgment, Keyed, MissedTactic, MistakeGame, MistakesAdded,
-    PlayedGame, RepertoireMisses, RepertoireSchedule, ReviewSource, SessionDocument, SessionKind,
-    StoredReview, StudyCommand, StudyCommandResult, TournamentSystem,
+    PlayedGame, RepertoireMisses, RepertoireSchedule, SessionDocument, SessionKind, StoredReview,
+    StudyCommand, StudyCommandResult, TournamentSystem,
 };
 use kchess_domain::color::Color;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -266,7 +266,15 @@ pub fn practise_tactic(
             }
         };
         let color = kchess_domain::color::from_name(&color);
-        found += drills_from(&review, &mut items, color, Some(tactic), room, now)?;
+        // A review that cannot be analysed is left out, as Insights leaves it out.
+        match drills_from(&review, &mut items, color, Some(tactic), room, now) {
+            Ok(more) => found += more,
+            Err(cause) => host.log(
+                Level::Debug,
+                "library",
+                &format!("Review left out of tactic drills: {}", cause.message),
+            ),
+        }
     }
     let items = keep_last(items, MAX_MISTAKES);
     if found.changed() {
@@ -332,21 +340,15 @@ fn drills_from(
         if color.is_some_and(|wanted| verdict.color != wanted) {
             continue;
         }
+        if !kchess_domain::tactics::has_answer(review, index) {
+            continue;
+        }
         let evaluation = review.evals.get(index).and_then(Option::as_ref);
-        let best = evaluation
-            .and_then(|e| e.best.as_deref())
-            .filter(|s| !s.is_empty());
+        let best = evaluation.and_then(|e| e.best.as_deref());
         let position = positions.get(index).map(|p| p.fen.clone());
         let (Some(best), Some(evaluation), Some(position)) = (best, evaluation, position) else {
             continue;
         };
-        let depth = evaluation.depth.unwrap_or(0.0);
-        // A shallow engine score is no answer to drill; the tablebases' always is.
-        if review.moves.get(index).map(String::as_str) == Some(best)
-            || (review.source == ReviewSource::Local && depth < 10.0 && !evaluation.tablebase)
-        {
-            continue;
-        }
         // Insights counts the tactics behind mistakes and blunders, so only theirs are named.
         let named = matches!(judgment, Judgment::Mistake | Judgment::Blunder)
             .then(|| kchess_domain::tactics::missed_at(review, index, position.clone()))

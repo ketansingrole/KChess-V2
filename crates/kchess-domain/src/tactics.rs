@@ -12,7 +12,7 @@ use shakmaty::variant::VariantPosition;
 use shakmaty::{Bitboard, Color, Move, Position, Role, Square};
 
 use crate::material::{self, name as role_name, value};
-use crate::records::review::{Judgment, ReviewEval, StoredReview};
+use crate::records::review::{Judgment, ReviewEval, ReviewSource, StoredReview};
 use crate::review::MoveVerdict;
 use crate::rules;
 
@@ -516,8 +516,27 @@ pub fn missed_at(review: &StoredReview, index: usize, fen: String) -> Option<Mis
     MissedTactic::of(&facts)
 }
 
-/// The tactics behind `side`'s mistakes and blunders in `review`, by move index, as `verdicts`
-/// (the review's analysis) judge them. None in a variant's review.
+/// Whether move `index` of `review` has an answer to practise: the engine's move there, other
+/// than the one played, from a deep enough search (any for Lichess's analysis), or the endgame
+/// tablebases'. A mistake drill is made only from such a move, and the tactics counted are
+/// those of such moves, so every kind counted can be practised.
+pub fn has_answer(review: &StoredReview, index: usize) -> bool {
+    let Some(eval) = review.evals.get(index).and_then(Option::as_ref) else {
+        return false;
+    };
+    let Some(best) = eval.best.as_deref().filter(|best| !best.is_empty()) else {
+        return false;
+    };
+    // A shallow engine score is no answer to drill; the tablebases' always is.
+    let deep = review.source == ReviewSource::Lichess
+        || eval.tablebase
+        || eval.depth.unwrap_or(0.0) >= 10.0;
+    deep && review.moves.get(index).map(String::as_str) != Some(best)
+}
+
+/// The tactics behind `side`'s mistakes and blunders in `review` that have an answer to
+/// practise (`has_answer`), by move index, as `verdicts` (the review's analysis) judge them.
+/// None in a variant's review.
 pub fn missed_in(
     review: &StoredReview,
     verdicts: &[MoveVerdict],
@@ -542,7 +561,10 @@ pub fn missed_in(
                     Some(Judgment::Mistake | Judgment::Blunder)
                 )
         });
-        if judged && let Some(tactic) = missed_at(review, index, rules::make_fen(&pos)) {
+        if judged
+            && has_answer(review, index)
+            && let Some(tactic) = missed_at(review, index, rules::make_fen(&pos))
+        {
             found.push((index, tactic));
         }
         pos.play_unchecked(chosen);
@@ -1030,7 +1052,7 @@ mod tests {
         // White misses Nc7 twice: once a blunder, once an inaccuracy. Black's own mistake is
         // Black's.
         let fen = format!("{FORK_START} w - - 0 1");
-        let fork = serde_json::json!({ "cp": 600, "pv": ["b5c7", "e8d7", "c7a8"] });
+        let fork = serde_json::json!({ "cp": 600, "best": "b5c7", "depth": 20, "pv": ["b5c7", "e8d7", "c7a8"] });
         let evals = serde_json::json!([fork, { "cp": 0 }, fork, { "cp": 0 }, fork]);
         let moves = ["a2a3", "h7h6", "a3a4", "h6h5"];
         let review = review(&fen, &moves, evals.clone(), None);
@@ -1053,6 +1075,19 @@ mod tests {
             ),
             Some(MissedTactic::MissedFork)
         );
+        // A shallow local search, or one that picked the move played, is no answer to practise.
+        let mut shallow = review.clone();
+        if let Some(Some(eval)) = shallow.evals.get_mut(0) {
+            eval.depth = Some(8.0);
+        }
+        assert!(!has_answer(&shallow, 0));
+        assert!(missed_in(&shallow, &verdicts, Color::White).is_empty());
+        let mut lichess = shallow.clone();
+        lichess.source = ReviewSource::Lichess;
+        assert!(has_answer(&lichess, 0), "Lichess's analysis has no depth");
+        let mut same = review.clone();
+        same.moves[0] = "b5c7".into();
+        assert!(!has_answer(&same, 0));
         // A variant's review names none.
         let crazy = self::review(&fen, &moves, evals, Some("crazyhouse"));
         assert!(missed_in(&crazy, &verdicts, Color::White).is_empty());
