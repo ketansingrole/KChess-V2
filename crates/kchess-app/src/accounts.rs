@@ -1093,6 +1093,7 @@ mod tests {
             data: None,
             usage: Default::default(),
             chesscom: Vec::new(),
+            login_checks: Vec::new(),
             busy: false,
             syncs: 0,
             reads: Reads::default(),
