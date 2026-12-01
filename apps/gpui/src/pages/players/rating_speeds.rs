@@ -1,6 +1,7 @@
 //! A player's rating history in every speed at once (on Players): a
 //! line per speed in its own colour, chips that show or hide each with its current rating, and a
-//! range. Lichess's history comes first; speeds it has no points for are filled from games.
+//! range. Lichess's history comes first; speeds it has no points for are filled from games. A
+//! FIDE card draws its standard, rapid and blitz ratings the same way (`RatingSpeeds::fide`).
 
 use std::collections::HashSet;
 
@@ -31,7 +32,37 @@ const FIXED_SLOT_KEYS: [&str; 7] = [
     "chess960",
 ];
 const VARIANT_SLOT: usize = 8;
-const RANGES: [(&str, f64); 4] = [("1M", 31.), ("3M", 92.), ("1Y", 366.), ("All", 0.)];
+
+/// The ranges a chart offers, as labels and days (0 for all of it), and what it says with no
+/// line to draw.
+pub struct Wording {
+    ranges: &'static [(&'static str, f64)],
+    none: &'static str,
+    too_few: &'static str,
+}
+
+/// A Lichess player's: ratings change game by game.
+const LICHESS: Wording = Wording {
+    ranges: &[("1M", 31.), ("3M", 92.), ("1Y", 366.), ("All", 0.)],
+    none: "No rated games yet",
+    too_few: "Not enough rated games in this range",
+};
+
+/// A FIDE player's: FIDE publishes ratings once a month.
+const FIDE: Wording = Wording {
+    ranges: &[("1Y", 366.), ("5Y", 1827.), ("All", 0.)],
+    none: "No FIDE ratings yet",
+    too_few: "Not enough ratings in this range",
+};
+
+/// The speed whose colour a line takes: FIDE's standard is classical chess.
+fn slot_key(key: &str) -> &str {
+    if key.eq_ignore_ascii_case("standard") {
+        "classical"
+    } else {
+        key
+    }
+}
 
 fn slot_color(slot: usize, dark: bool) -> Hsla {
     kchess_ui::theme::categorical(slot, dark)
@@ -66,7 +97,9 @@ pub fn speeds(history: &[RatingSeries]) -> Vec<Speed> {
     let mut chosen: Vec<Speed> = with_points
         .iter()
         .filter_map(|speed| {
-            let index = FIXED_SLOT_KEYS.iter().position(|key| *key == speed.key)?;
+            let index = FIXED_SLOT_KEYS
+                .iter()
+                .position(|key| *key == slot_key(&speed.key))?;
             Some(Speed {
                 slot: index + 1,
                 ..speed.clone()
@@ -76,7 +109,7 @@ pub fn speeds(history: &[RatingSeries]) -> Vec<Speed> {
     // More than eight lines cannot stay apart; the most played variant gets the last slot.
     if let Some(variant) = with_points
         .iter()
-        .filter(|speed| !FIXED_SLOT_KEYS.contains(&speed.key.as_str()))
+        .filter(|speed| !FIXED_SLOT_KEYS.contains(&slot_key(&speed.key)))
         .max_by_key(|speed| speed.points.len())
     {
         chosen.push(Speed {
@@ -141,6 +174,7 @@ pub struct RatingSpeeds {
     withheld: Option<(SharedString, Retry)>,
     /// The player's history has come (`set`): until then the chart's place says it is loading.
     loaded: bool,
+    wording: &'static Wording,
 }
 
 /// The chart's height, which its place keeps in every state.
@@ -148,12 +182,26 @@ const CHART_HEIGHT: Pixels = px(260.);
 
 impl RatingSpeeds {
     pub fn new(games_hint: impl Into<SharedString>, cx: &mut Context<Self>) -> RatingSpeeds {
+        RatingSpeeds::with(games_hint, &LICHESS, cx)
+    }
+
+    /// A FIDE player's history: by the year, ratings from FIDE's monthly lists.
+    pub fn fide(cx: &mut Context<Self>) -> RatingSpeeds {
+        RatingSpeeds::with("", &FIDE, cx)
+    }
+
+    fn with(
+        games_hint: impl Into<SharedString>,
+        wording: &'static Wording,
+        cx: &mut Context<Self>,
+    ) -> RatingSpeeds {
         RatingSpeeds {
             official: Vec::new(),
             fallback: Vec::new(),
             current: BTreeMap::new(),
             hidden: HashSet::new(),
             range: "All",
+            wording,
             chart: cx.new(|_| LineChart::new(CHART_HEIGHT, |rating| format!("{}", rating.round()))),
             games_hint: games_hint.into(),
             withheld: None,
@@ -203,7 +251,9 @@ impl RatingSpeeds {
     }
 
     fn since(&self) -> f64 {
-        let days = RANGES
+        let days = self
+            .wording
+            .ranges
             .iter()
             .find(|(label, _)| *label == self.range)
             .map_or(0., |(_, days)| *days);
@@ -296,6 +346,7 @@ impl RatingSpeeds {
         let action = if hidden { "Show" } else { "Hide" };
         h_flex()
             .id(SharedString::from(format!("speed-{}", speed.key)))
+            .test_support()
             .gap(px(8.))
             .px(px(12.))
             .py(px(4.))
@@ -378,9 +429,10 @@ impl Render for RatingSpeeds {
             .collect();
         // The compact pills every page's small choices use, spaced as they are.
         let page = cx.entity().downgrade();
+        let ranges_of = self.wording.ranges;
         let ranges = widgets::pills(
             "speeds-range",
-            RANGES
+            ranges_of
                 .iter()
                 .map(|(label, _)| widgets::Pill {
                     icon: None,
@@ -389,12 +441,12 @@ impl Render for RatingSpeeds {
                     disabled: false,
                 })
                 .collect(),
-            RANGES
+            ranges_of
                 .iter()
                 .position(|(label, _)| self.range == *label)
-                .unwrap_or(RANGES.len() - 1),
+                .unwrap_or(ranges_of.len() - 1),
             move |index, _, cx| {
-                page.update(cx, |this, cx| this.choose_range(RANGES[index].0, cx))
+                page.update(cx, |this, cx| this.choose_range(ranges_of[index].0, cx))
                     .ok();
             },
             true,
@@ -446,12 +498,12 @@ impl Render for RatingSpeeds {
                                 .into_any_element(),
                             )
                         }
-                        None => empty("No rated games yet".into()),
+                        None => empty(self.wording.none.into()),
                     })
                 } else if shown == 0 {
                     card.child(empty("Pick a speed to show".into()))
                 } else if !enough {
-                    card.child(empty("Not enough rated games in this range".into()))
+                    card.child(empty(self.wording.too_few.into()))
                 } else {
                     card.child(area(self.chart.clone().into_any_element()))
                         .when(from_games, |card| {

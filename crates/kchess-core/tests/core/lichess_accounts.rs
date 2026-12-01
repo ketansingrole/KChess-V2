@@ -1219,3 +1219,87 @@ async fn a_reset_ends_the_login_and_forgets_the_profiles_in_memory() {
     lichess.profile("Bob").await.expect("the profile again");
     assert_eq!(fixture.to("/api/user/Bob").len(), 2);
 }
+
+/// Accounts connected before a permission was added found out only when a feature was refused;
+/// `loginChecks` asks Lichess about every stored login at once and names what each lacks.
+#[tokio::test]
+async fn login_checks_name_the_permissions_each_login_lacks() {
+    use kchess_core::lichess::oauth::OAUTH_SCOPES;
+    let every = OAUTH_SCOPES.join(",");
+    let fixture = serve(move |request| {
+        assert_eq!(request.path(), "/api/token/test");
+        assert_eq!(request.body, "lip_alice,lip_bob,lip_gone");
+        Reply::Json(
+            200,
+            json!({
+                "lip_alice": { "userId": "alice", "scopes": every, "expires": null },
+                "lip_bob": { "userId": "bob", "scopes": "board:play,team:read", "expires": null },
+                "lip_gone": null,
+            })
+            .to_string(),
+        )
+    })
+    .await;
+    let host = Arc::new(Recording::default());
+    let lichess = service(
+        &fixture.base,
+        &host,
+        MemoryStore::with_accounts(&[
+            ("Alice", true),
+            ("Bob", true),
+            ("Carol", true),
+            ("Dave", false),
+        ]),
+        MemoryTokens::with(&[
+            ("Alice", "lip_alice"),
+            ("Bob", "lip_bob"),
+            ("Carol", "lip_gone"),
+        ]),
+    );
+
+    let checks = lichess.login_checks().await.unwrap();
+    let names: Vec<&str> = checks.iter().map(|check| check.username.as_str()).collect();
+    assert_eq!(names, ["Bob", "Carol"]);
+    assert!(!checks[0].missing.contains(&"board:play".to_string()));
+    assert!(checks[0].missing.contains(&"team:lead".to_string()));
+    assert_eq!(checks[1].missing.len(), OAUTH_SCOPES.len());
+    assert_eq!(fixture.requests().len(), 1);
+    assert!(!host.logged().contains("lip_"), "a login was logged");
+}
+
+#[tokio::test]
+async fn login_checks_ask_nothing_without_a_login() {
+    let fixture = serve(|_| Reply::Json(200, "{}".into())).await;
+    let host = Arc::new(Recording::default());
+    let lichess = service(
+        &fixture.base,
+        &host,
+        MemoryStore::with_accounts(&[("Alice", true)]),
+        MemoryTokens::with(&[]),
+    );
+    assert!(lichess.login_checks().await.unwrap().is_empty());
+    assert!(fixture.requests().is_empty());
+}
+
+#[tokio::test]
+async fn the_server_version_is_read_without_a_login() {
+    let fixture = serve(|request| {
+        assert_eq!(request.target, "/api/version");
+        assert!(request.header("authorization").is_none());
+        Reply::Json(
+            200,
+            r#"{"server":{"date":"2026-11-30T16:36:04Z","commit":"090c812"}}"#.into(),
+        )
+    })
+    .await;
+    let host = Arc::new(Recording::default());
+    let lichess = service(
+        &fixture.base,
+        &host,
+        MemoryStore::with_accounts(&[("Alice", true)]),
+        MemoryTokens::with(&[("Alice", "lip_alice")]),
+    );
+    let server = lichess.server_version().await.unwrap();
+    assert_eq!(server.commit, "090c812");
+    assert_eq!(server.date, "2026-11-30T16:36:04Z");
+}

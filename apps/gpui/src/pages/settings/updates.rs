@@ -10,6 +10,7 @@ use kchess_contracts::types::Settings;
 
 use super::SettingsPage;
 use crate::assets::icon;
+use crate::log::ResultExt as _;
 use crate::theme::Palette;
 use crate::updates::{Phase, Updates, UpdatesHandle};
 use crate::widgets::Pressable as _;
@@ -446,7 +447,17 @@ impl SettingsPage {
             .border_color(palette.border)
             .child(external("about-website", "Website", WEBSITE.into()))
             .child(external("about-source", "Source code", SOURCE.into()))
-            .child(external("about-issues", "Report a problem", ISSUES.into()));
+            .child(external("about-issues", "Report a problem", ISSUES.into()))
+            .children(self.lichess_server.as_ref().map(|server| {
+                let line = lichess_server_line(server);
+                div()
+                    .id("about-lichess-server")
+                    .test_support()
+                    .aria_label(line.clone())
+                    .text_size(px(13.))
+                    .text_color(palette.text_muted)
+                    .child(line)
+            }));
         let status = widgets::card(palette)
             .gap(px(14.))
             .child(head)
@@ -474,5 +485,52 @@ impl SettingsPage {
             .gap(px(16.))
             .child(status)
             .child(rows.card(palette))
+    }
+}
+
+/// The Lichess server running now, as About shows it: "Lichess server Nov 30, 2026 · 090c812".
+fn lichess_server_line(server: &kchess_contracts::types::LichessServer) -> String {
+    let commit: String = server.commit.chars().take(7).collect();
+    match crate::dates::written_date(&server.date) {
+        Some(built) => format!("Lichess server {} · {commit}", built.strftime("%b %-d, %Y")),
+        None => format!("Lichess server {commit}"),
+    }
+}
+
+impl SettingsPage {
+    /// Reads the Lichess server version for About; a failure leaves the line out and is logged.
+    pub(super) fn read_lichess_server(&mut self, cx: &mut Context<Self>) {
+        let server = cx
+            .global::<crate::core::AppCore>()
+            .request(kchess_contracts::calls::LichessServer {});
+        cx.spawn(async move |this, cx| {
+            let Some(server) = server.await.warn_on_err() else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                this.lichess_server = Some(server);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
+
+#[cfg(test)]
+mod lichess_server_tests {
+    use super::lichess_server_line;
+    use kchess_contracts::types::LichessServer;
+
+    #[test]
+    fn the_server_line_names_its_build_and_commit() {
+        let server = LichessServer {
+            date: "2026-11-30T16:36:04Z".into(),
+            commit: "090c812efcf2f14104c60b7655ce7140c32ede25".into(),
+        };
+        assert_eq!(
+            lichess_server_line(&server),
+            "Lichess server Nov 30, 2026 · 090c812"
+        );
     }
 }

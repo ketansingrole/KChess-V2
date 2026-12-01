@@ -971,3 +971,34 @@ fn the_settings_page_ends_above_the_dialogs_rounded_corners(cx: &mut gpui_kit::T
         "the page ({page:?}) reaches into the dialog's ({dialog:?}) rounded corners",
     );
 }
+
+/// An account connected before KChess asked for its newer permissions found out only when a
+/// feature was refused; My accounts offers to reconnect it up front.
+#[gpui_kit::test]
+fn an_account_without_the_newer_permissions_offers_to_reconnect(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.connect_with("Elder", false, |session| session.old_login = true);
+    app.connect("Tester", false);
+    app.with_window(|window, cx| {
+        crate::shell::open_settings(crate::pages::settings::Section::Accounts, window, cx)
+    });
+    app.find("account-reconnect-Elder");
+    app.find("account-sync-Tester");
+    assert!(!app.shows("account-reconnect-Tester"));
+}
+
+/// About names the Lichess server running now (`/api/version`).
+#[gpui_kit::test]
+fn about_names_the_lichess_server(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, _session) = Harness::signed_in(cx, false);
+    app.with_window(|window, cx| {
+        crate::shell::open_settings(crate::pages::settings::Section::Updates, window, cx)
+    });
+    app.find("about-lichess-server");
+    let shown = app.with_window(|window, _| {
+        window
+            .try_find_by_label("Lichess server Nov 30, 2026 · 090c812")
+            .is_some()
+    });
+    assert!(shown, "the server line");
+}
