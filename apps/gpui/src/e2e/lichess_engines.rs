@@ -28,6 +28,14 @@ fn settings_registers_renames_serves_and_deletes_this_computers_engine(
 ) {
     let (mut app, lichess) = Harness::signed_in(cx, false);
     app.open_settings("Chess engine");
+    // Register stays disabled until the account's engines are read: a click before that does
+    // nothing, as it did on a slow Windows runner.
+    app.wait_for_app("the account's engines to be read", |cx| {
+        crate::lichess_engines::handle(cx)
+            .read(cx)
+            .engines
+            .is_some()
+    });
     app.click_label("Register this computer");
     wait_for_write(&mut app, &lichess, "POST /api/external-engine");
     app.find("lichess-engine-rename-eei_e2e1");
