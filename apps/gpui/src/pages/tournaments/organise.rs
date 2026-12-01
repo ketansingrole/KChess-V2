@@ -23,33 +23,6 @@ use crate::widgets::{self, Choice};
 /// How many leaders of each team may score in a team battle, as Lichess offers them.
 const LEADERS: [u64; 12] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20];
 
-/// "Connect @name again to allow …", with Reconnect, which closes the dialog it is in first.
-pub(super) fn reconnect_banner(id: &'static str, account: &str, allow: &str) -> AnyElement {
-    widgets::StatusBanner::new(
-        widgets::Tone::Alert,
-        icon("key-round"),
-        "Lichess needs a new permission".into(),
-    )
-    .detail(format!("Connect @{account} again to allow {allow}").into())
-    .extra(
-        h_flex()
-            .child(
-                Button::new(id)
-                    .small()
-                    .outline()
-                    .icon(icon("log-in"))
-                    .label("Reconnect")
-                    .on_click(|_, window, cx| {
-                        window.close_dialog(cx);
-                        crate::accounts::handle(cx)
-                            .update(cx, |accounts, cx| accounts.connect(window, cx))
-                    }),
-            )
-            .into_any_element(),
-    )
-    .into_any_element()
-}
-
 impl TournamentsPage {
     /// Whether the active account made the event.
     pub(super) fn made_here(detail: &TournamentDetail, cx: &App) -> bool {
@@ -440,10 +413,13 @@ impl Render for TeamBattleForm {
                 &palette,
             ))
             .when(self.reconnect, |form| {
-                form.child(reconnect_banner(
+                form.child(widgets::reconnect_banner(
                     "team-battle-reconnect",
-                    &self.account,
-                    "organising tournaments",
+                    format!(
+                        "Connect @{} again to allow organising tournaments",
+                        self.account
+                    ),
+                    true,
                 ))
             })
             .child(dialog_buttons(
@@ -530,7 +506,7 @@ impl NextRound {
     /// The time typed, when it is in the future.
     fn date(&self, cx: &App) -> Option<f64> {
         let soon = kchess_games::now_ms() + 60_000.;
-        super::create::parse_start(&self.at.read(cx).value()).filter(|at| *at >= soon)
+        crate::dates::parse_start(&self.at.read(cx).value()).filter(|at| *at >= soon)
     }
 
     fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -588,10 +564,13 @@ impl Render for NextRound {
                 &palette,
             ))
             .when(self.reconnect, |form| {
-                form.child(reconnect_banner(
+                form.child(widgets::reconnect_banner(
                     "next-round-reconnect",
-                    &self.account,
-                    "organising tournaments",
+                    format!(
+                        "Connect @{} again to allow organising tournaments",
+                        self.account
+                    ),
+                    true,
                 ))
             })
             .child(dialog_buttons(

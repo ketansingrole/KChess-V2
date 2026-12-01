@@ -120,29 +120,19 @@ impl OnlinePage {
                 .gap(px(8.))
                 .px(px(12.))
                 .pb(px(12.))
-                .child(
-                    v_flex()
-                        .id("chat-log")
-                        .h(px(200.))
-                        .overflow_y_scroll()
-                        .gap(px(4.))
-                        .text_size(px(13.))
-                        .when(lines.is_empty(), |log| {
-                            log.child(widgets::hint("No messages", palette))
+                .child(widgets::chat_log(
+                    "chat-log",
+                    lines
+                        .iter()
+                        .map(|line| widgets::ChatRow {
+                            user: line.user.clone().unwrap_or_default().into(),
+                            text: line.text.clone().unwrap_or_default().into(),
+                            muted: !line.players(),
                         })
-                        .children(lines.iter().map(|line| {
-                            let spectator = !line.players();
-                            h_flex()
-                                .gap(px(8.))
-                                .when(spectator, |row| row.text_color(palette.text_muted))
-                                .child(
-                                    div()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .child(line.user.clone().unwrap_or_default()),
-                                )
-                                .child(line.text.clone().unwrap_or_default())
-                        })),
-                )
+                        .collect(),
+                    px(200.),
+                    palette,
+                ))
                 .when(presets, |body| {
                     body.child(h_flex().flex_wrap().gap(px(4.)).children(
                         PRESETS.iter().enumerate().map(|(index, preset)| {
