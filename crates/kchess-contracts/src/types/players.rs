@@ -379,6 +379,52 @@ pub struct PlayerNote {
     pub date: i64,
 }
 
+/// A player on FIDE's rating lists, as Lichess shows them. FIDE leaves out what a player has
+/// not got: a title, a birth year, a rating in a time control.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct FidePlayer {
+    /// Their FIDE id.
+    pub id: u64,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The federation they play for, as FIDE's three-letter code (`IND`).
+    pub federation: String,
+    /// The year they were born.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub year: Option<u16>,
+    /// FIDE lists them as inactive.
+    #[serde(default)]
+    pub inactive: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub standard: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rapid: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blitz: Option<u16>,
+}
+
+/// A FIDE rating from one month's list on.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FideRatingPoint {
+    pub year: u16,
+    /// 1 for January.
+    pub month: u8,
+    pub rating: u16,
+}
+
+/// A FIDE player's rating history in each time control, oldest first. A rating holds until the
+/// next point: of months in a row at one rating only the first and last are listed.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct FideRatingHistory {
+    pub standard: Vec<FideRatingPoint>,
+    pub rapid: Vec<FideRatingPoint>,
+    pub blitz: Vec<FideRatingPoint>,
+}
+
 /// A player whose name starts with what was typed.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]

@@ -1,5 +1,5 @@
-//! Lichess links pasted into a frontend: which game, study, broadcast, puzzle or player a
-//! lichess.org address names. The app's import, Quick Pick and the command line share them.
+//! Lichess links pasted into a frontend: which game, study, broadcast, puzzle, player or FIDE
+//! player a lichess.org address names. The app's import, Quick Pick and the command line share them.
 
 /// A Lichess game link pasted in place of a PGN: the game's id, the side the link looks from
 /// (`/black`), and the move it points at (`#23`).
@@ -36,6 +36,17 @@ pub fn profile_link(text: &str) -> Option<String> {
     let path = lichess_path(text)?.strip_prefix("@/")?;
     let name = path.split(['/', '?', '#']).next().unwrap_or_default();
     is_username(name).then(|| name.to_string())
+}
+
+/// The FIDE id a lichess.org FIDE player link names (`lichess.org/fide/35009192`, with the
+/// player's name after it: `/Erigaisi_Arjun`).
+pub fn fide_link(text: &str) -> Option<u64> {
+    let path = lichess_path(text)?.strip_prefix("fide/")?;
+    let id = path.split(['/', '?', '#']).next().unwrap_or_default();
+    (!id.is_empty() && id.len() <= 9 && id.bytes().all(|byte| byte.is_ascii_digit()))
+        .then(|| id.parse().ok())
+        .flatten()
+        .filter(|id| *id > 0)
 }
 
 /// A Lichess study link (`lichess.org/study/STUDYID`, with `/CHAPTERID` after it): the study's
@@ -301,6 +312,26 @@ mod link_tests {
             "https://lichess.org/Hb3sLw0T",
         ] {
             assert_eq!(tournament_link(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn a_fide_link_names_its_player() {
+        use super::fide_link;
+        for (text, id) in [
+            (
+                "https://lichess.org/fide/35009192/Erigaisi_Arjun",
+                Some(35009192),
+            ),
+            ("lichess.org/fide/1503014", Some(1503014)),
+            ("https://lichess.org/fide/1503014?x#y", Some(1503014)),
+            ("https://lichess.org/fide", None),
+            ("https://lichess.org/fide/federation/India", None),
+            ("https://lichess.org/fide/0", None),
+            ("https://lichess.org/fide/1234567890", None),
+            ("https://lichess.org/@/fide", None),
+        ] {
+            assert_eq!(fide_link(text), id, "{text}");
         }
     }
 

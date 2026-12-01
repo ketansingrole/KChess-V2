@@ -122,6 +122,41 @@ impl Validate for NoteText {
     }
 }
 
+/// A FIDE player's id: a whole number from 1 to 999,999,999.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[serde(transparent)]
+pub struct FideId(pub u64);
+
+impl Validate for FideId {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        const INVALID: &str = "Invalid FIDE id.";
+        let id: u64 = decode(value, |_| Some(INVALID))?;
+        within(id, 1, 999_999_999, Some(INVALID), "")?;
+        Ok(FideId(id))
+    }
+}
+
+/// A FIDE player's name to search for, trimmed: at most 100 characters.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[serde(transparent)]
+pub struct FideQuery(pub String);
+
+impl Validate for FideQuery {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        const INVALID: &str = "Invalid search.";
+        let text: String = decode(value, |_| Some(INVALID))?;
+        let text = js::trim(&text);
+        max_chars(text, 100, Some(INVALID), "")?;
+        ensure(
+            !text.chars().any(char::is_control),
+            Some(INVALID),
+            "",
+            String::new,
+        )?;
+        Ok(FideQuery(text.to_owned()))
+    }
+}
+
 impl Validate for PerfType {
     fn validate(value: Value) -> Result<Self, Refusal> {
         picked(value, PERF_TYPES, Some("Invalid rating category."))
@@ -579,6 +614,31 @@ mod tests {
         assert_eq!(
             checked::<InsightsQuery>(json!({ "account": "Alice", "days": 4000 })),
             Err("Invalid period.".into())
+        );
+    }
+
+    /// A FIDE id is a whole number FIDE could have given, and a FIDE search is trimmed text.
+    #[test]
+    fn fide_ids_and_searches_are_checked() {
+        assert_eq!(checked::<FideId>(json!(35009192)), Ok(json!(35009192)));
+        for refused in [json!(0), json!(1_000_000_000), json!("35009192"), json!(-3)] {
+            assert_eq!(
+                checked::<FideId>(refused.clone()),
+                Err("Invalid FIDE id.".into()),
+                "{refused}"
+            );
+        }
+        assert_eq!(
+            checked::<FideQuery>(json!("  Erigaisi Arjun ")),
+            Ok(json!("Erigaisi Arjun"))
+        );
+        assert_eq!(
+            checked::<FideQuery>(json!("x".repeat(101))),
+            Err("Invalid search.".into())
+        );
+        assert_eq!(
+            checked::<FideQuery>(json!("a\nb")),
+            Err("Invalid search.".into())
         );
     }
 

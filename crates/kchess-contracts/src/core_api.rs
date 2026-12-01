@@ -384,6 +384,15 @@ core_api! {
         SearchPlayers = "searchPlayers" fn search_players(
             term: Username
         ) -> Vec<PlayerSuggestion>;
+        /// The players on FIDE's rating lists whose names match `query` (three characters or
+        /// more).
+        SearchFidePlayers = "searchFidePlayers" fn search_fide_players(
+            query: FideQuery
+        ) -> Vec<crate::types::FidePlayer>;
+        /// A player on FIDE's rating lists, by their FIDE id.
+        FidePlayer = "fidePlayer" fn fide_player(id: FideId) -> crate::types::FidePlayer;
+        /// A FIDE player's rating history in standard, rapid and blitz.
+        FideRatings = "fideRatings" fn fide_ratings(id: FideId) -> FideRatingHistory;
         /// A player's recent Lichess activity, by day.
         Activity = "activity" fn activity(username: Username) -> Vec<ActivityDay>;
         /// What the players on the Following list did lately, newest first.

@@ -1,10 +1,12 @@
 //! Players: look up any Lichess player — their profile, whether they are
 //! online, your record against them, their rating history, their record in a speed, and their
 //! recent games — and follow, challenge, message or watch them. A Chess.com player is looked up
-//! too, with their rating, best rating and record in each speed (`chesscom`).
+//! too, with their rating, best rating and record in each speed (`chesscom`). Or look a player up
+//! on FIDE's rating lists, for their FIDE ratings and history (`fide`).
 
 mod cards;
 mod chesscom;
+mod fide;
 mod message;
 mod notes;
 mod rating_speeds;
@@ -28,7 +30,7 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_contracts::types::LichessUser;
+use kchess_contracts::types::{FidePlayer, LichessUser};
 use kchess_domain::perf::{Perf, Speed};
 
 use crate::assets::icon;
@@ -169,6 +171,13 @@ pub struct PlayersPage {
     /// Each lookup of a player: the profile, and the requests that follow from it, which count
     /// only while it is the latest.
     profile_loading: Loading,
+    /// The search looks in FIDE's rating lists rather than among Lichess's players.
+    fide_search: bool,
+    /// The FIDE player open, in place of a Lichess one.
+    fide: Option<FidePlayer>,
+    /// Each lookup of a FIDE player: the card, and their history after it.
+    fide_loading: Loading,
+    fide_history: Entity<RatingSpeeds>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -181,9 +190,17 @@ impl Focusable for PlayersPage {
 
 impl PlayersPage {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> PlayersPage {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Lichess username"));
+        let fide_search = crate::prefs::get(cx).players_fide == Some(true);
+        let input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(if fide_search {
+                "FIDE player"
+            } else {
+                "Lichess username"
+            })
+        });
         let perf_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let history = cx.new(|cx| RatingSpeeds::new("Built from the last 200 rated games", cx));
+        let fide_history = cx.new(RatingSpeeds::fide);
         let accounts = crate::accounts::handle(cx);
         let board_perf: String = crate::prefs::get(cx)
             .leaderboard_perf
@@ -213,6 +230,9 @@ impl PlayersPage {
                     this.names.follow(event, focused);
                     match event {
                         // The row chosen in the list under the field, or else the name typed.
+                        InputEvent::PressEnter { .. } if this.fide_search => {
+                            this.enter_fide(window, cx)
+                        }
                         InputEvent::PressEnter { .. } => {
                             let typed = this.input.read(cx).value().to_string();
                             match this.names.entered(&typed) {
@@ -223,7 +243,12 @@ impl PlayersPage {
                         InputEvent::Change => {
                             // A message about what was typed before goes with it.
                             this.profile_loading.clear_error();
-                            this.search_names(cx)
+                            this.fide_loading.clear_error();
+                            if this.fide_search {
+                                this.search_fide(cx)
+                            } else {
+                                this.search_names(cx)
+                            }
                         }
                         _ => {}
                     }
@@ -308,6 +333,10 @@ impl PlayersPage {
             title_choices_for: None,
             names: NameMatches::default(),
             profile_loading: Loading::default(),
+            fide_search,
+            fide: None,
+            fide_loading: Loading::default(),
+            fide_history,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         }
@@ -413,6 +442,7 @@ impl PlayersPage {
     /// A profile link opened elsewhere (`/players?name=`): look the Lichess player up, unless
     /// shown.
     pub fn show_player(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.choose_fide(false, window, cx);
         self.choose_site(GameSite::Lichess, window, cx);
         let shown = self.profile.as_ref().map(|p| p.username.as_str());
         if shown.is_some_and(|shown| shown.eq_ignore_ascii_case(name)) {
@@ -425,7 +455,7 @@ impl PlayersPage {
     }
 
     /// A name offered under the field: looked up on the site chosen.
-    fn pick(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
+    fn pick_name(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
         if self.site == GameSite::Lichess {
             return self.show_player(&name, window, cx);
         }
@@ -439,6 +469,8 @@ impl PlayersPage {
     fn show_leaderboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.profile_loading.stop();
         self.profile = None;
+        self.fide_loading.stop();
+        self.fide = None;
         self.names.clear();
         self.input
             .update(cx, |input, cx| input.set_value("", window, cx));
@@ -470,6 +502,9 @@ impl PlayersPage {
             return;
         }
         let turn = self.profile_loading.start();
+        // A Lichess player replaces a FIDE one, and any look-up of one on its way.
+        self.fide_loading.stop();
+        self.fide = None;
         self.stats_loading.stop();
         self.stats = None;
         self.record = None;
@@ -938,6 +973,10 @@ impl Render for PlayersPage {
             .collect();
         let search = self.search(&followed, cx, &palette);
         let narrow = window.viewport_size().width < px(1060.);
+        let fide = self
+            .fide
+            .as_ref()
+            .map(|player| self.fide_card(player, &palette));
         let body = self.profile.clone().map(|profile| {
             let profile_card = self.profile_card(&profile, cx, &palette);
             let record = self.record_card(&palette, cx);
@@ -994,13 +1033,12 @@ impl Render for PlayersPage {
                     .child(div().w(px(380.)).flex_none().child(record))
             })
         });
-        let board = (self.site == GameSite::Lichess
-            && self.profile.is_none()
-            && crate::network::online(cx))
-        .then(|| {
-            self.sync_title_choices(window, cx);
-            self.board_card(&palette, cx)
-        });
+        let open = self.profile.is_some() || self.fide.is_some();
+        let board =
+            (self.site == GameSite::Lichess && !open && crate::network::online(cx)).then(|| {
+                self.sync_title_choices(window, cx);
+                self.board_card(&palette, cx)
+            });
         div()
             .id("players-page")
             .track_focus(&self.focus)
@@ -1014,6 +1052,7 @@ impl Render for PlayersPage {
                     .pb(PAGE_BOTTOM)
                     .child(search)
                     .children(board)
+                    .children(fide)
                     .children(body),
             )
     }
@@ -1100,6 +1139,13 @@ pub fn open_player(username: &str, window: &mut Window, cx: &mut App) {
     let username = username.to_string();
     crate::shell::show::<PlayersPage>(window, cx, move |players, window, cx| {
         players.show_player(&username, window, cx)
+    });
+}
+
+/// A FIDE player's card on Players, by their FIDE id.
+pub fn open_fide_player(id: u64, window: &mut Window, cx: &mut App) {
+    crate::shell::show::<PlayersPage>(window, cx, move |players, window, cx| {
+        players.show_fide(id, window, cx)
     });
 }
 

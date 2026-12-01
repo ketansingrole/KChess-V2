@@ -24,6 +24,8 @@ pub enum Link {
         id: String,
     },
     Profile(String),
+    /// A FIDE player, by their FIDE id.
+    FidePlayer(u64),
     Puzzle(String),
     /// A Lichess puzzle race, by its id.
     Racer(String),
@@ -37,8 +39,8 @@ pub enum Link {
 }
 
 /// What `text` is, tried in this order: a Lichess link (a study chapter, a broadcast, a TV
-/// channel, a tournament, a profile, a puzzle, a puzzle race, a game), a Chess.com game link,
-/// numbered moves,
+/// channel, a tournament, a profile, a FIDE player, a puzzle, a puzzle race, a game), a Chess.com
+/// game link, numbered moves,
 /// then a FEN.
 pub fn classify(text: &str) -> Option<Link> {
     if let Some((study, chapter)) = crate::game::study_link(text) {
@@ -55,6 +57,9 @@ pub fn classify(text: &str) -> Option<Link> {
     }
     if let Some(name) = crate::game::profile_link(text) {
         return Some(Link::Profile(name));
+    }
+    if let Some(id) = kchess_domain::links::fide_link(text) {
+        return Some(Link::FidePlayer(id));
     }
     if let Some(id) = kchess_domain::links::training_link(text) {
         return Some(Link::Puzzle(id));
@@ -158,6 +163,16 @@ impl Link {
                 ),
                 None,
                 move |window, cx| crate::pages::players::open_player(&name, window, cx),
+            )],
+            Link::FidePlayer(id) => vec![command(
+                ActionInfo::new(
+                    format!("pasted:fide:{id}"),
+                    "Open this FIDE player",
+                    "user-search",
+                    "",
+                ),
+                None,
+                move |window, cx| crate::pages::players::open_fide_player(id, window, cx),
             )],
             Link::Puzzle(id) => vec![command(
                 ActionInfo::new(
@@ -422,6 +437,7 @@ mod tests {
             Some(Link::Tv(_)) => "tv",
             Some(Link::Tournament { .. }) => "tournament",
             Some(Link::Profile(_)) => "profile",
+            Some(Link::FidePlayer(_)) => "fide player",
             Some(Link::Puzzle(_)) => "puzzle",
             Some(Link::Racer(_)) => "racer",
             Some(Link::Game(_)) => "game",
@@ -432,6 +448,10 @@ mod tests {
         };
         assert_eq!(kind("https://lichess.org/study/abcdEFGH/ijklMNOP"), "study");
         assert_eq!(kind("https://lichess.org/@/someone"), "profile");
+        assert_eq!(
+            kind("https://lichess.org/fide/35009192/Erigaisi_Arjun"),
+            "fide player"
+        );
         assert_eq!(kind("https://lichess.org/tv/blitz"), "tv");
         assert_eq!(kind("https://lichess.org/abcdEFGH"), "game");
         assert_eq!(kind("https://lichess.org/racer/nkEw7"), "racer");
