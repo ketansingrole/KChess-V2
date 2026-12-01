@@ -1194,7 +1194,7 @@ fn bulk_pairings(
                 .iter()
                 .enumerate()
                 .map(|(index, (white, black))| {
-                    json!({ "id": format!("BulkGam{index}"), "white": white, "black": black })
+                    json!({ "id": format!("kcBulkG{index}"), "white": white, "black": black })
                 })
                 .collect();
             let limit = form_value(body, "clock.limit").and_then(|v| v.parse::<u32>().ok());

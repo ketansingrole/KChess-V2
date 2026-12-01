@@ -182,7 +182,7 @@ fn bulk_pairings_schedule_games_between_connected_accounts(cx: &mut gpui_kit::Te
     app.wait_for("both logins to start the game's clocks", |_, _| {
         [&tester, &second].iter().any(|session| {
             session.lock().writes.iter().any(|write| {
-                write.starts_with("POST BulkGam0 start-clocks")
+                write.starts_with("POST kcBulkG0 start-clocks")
                     && write.contains("Tester")
                     && write.contains("Second")
             })
@@ -214,7 +214,7 @@ fn a_bulk_pairing_not_yet_paired_is_cancelled(cx: &mut gpui_kit::TestAppContext)
     let later = kchess_games::now_ms() as i64 + 3_600_000;
     let second = app.connect_with("Second", false, |session| {
         session.bulks.push(serde_json::json!({
-            "id": "BulkLate", "games": [{ "id": "LateGam0", "white": "tester", "black": "second" }],
+            "id": "BulkLate", "games": [{ "id": "kcLateG0", "white": "tester", "black": "second" }],
             "variant": "standard", "clock": { "limit": 600, "increment": 0 }, "rated": false,
             "pairAt": later, "pairedAt": null, "startClocksAt": null, "scheduledAt": later,
         }));
