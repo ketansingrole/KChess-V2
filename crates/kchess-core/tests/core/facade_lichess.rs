@@ -199,6 +199,30 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             vec!["POST /api/import"],
             true,
         ),
+        (
+            "accountPreferences",
+            vec![json!("Alice")],
+            vec!["GET /api/account/preferences"],
+            true,
+        ),
+        (
+            "accountEmail",
+            vec![json!("Alice")],
+            vec!["GET /api/account/email"],
+            true,
+        ),
+        (
+            "accountKid",
+            vec![json!("Alice")],
+            vec!["GET /api/account/kid"],
+            true,
+        ),
+        (
+            "setAccountKid",
+            vec![json!("Alice"), json!(true)],
+            vec!["POST /api/account/kid?v=true"],
+            true,
+        ),
     ];
     let mut answers = std::collections::HashMap::new();
     for (method, args, expected, signed) in calls {
