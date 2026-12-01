@@ -490,6 +490,8 @@ core_api! {
         PuzzleProgress = "puzzleProgress" fn puzzle_progress(
             query: PuzzleProgressQuery
         ) -> crate::types::PuzzleProgress;
+        /// The puzzles missed at least once in the training log, the one due soonest first.
+        PuzzleSchedule = "puzzleSchedule" fn puzzle_schedule() -> Vec<crate::types::PuzzleCard>;
         /// Local scores (Storm, Streak, Rush and the practice drills). They never leave this
         /// computer.
         #[writes(Puzzles)]

@@ -21,8 +21,8 @@ use crate::tasks::lock;
 use crate::usage::Meter;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{
-    LocalLadderQuery, LocalPuzzleQuery, Puzzle, PuzzleAttemptInput, PuzzleDbStatus, PuzzleProgress,
-    PuzzleProgressQuery,
+    LocalLadderQuery, LocalPuzzleQuery, Puzzle, PuzzleAttemptInput, PuzzleCard, PuzzleDbStatus,
+    PuzzleProgress, PuzzleProgressQuery,
 };
 use kchess_domain::puzzle::{Random, Sampler};
 
@@ -279,6 +279,13 @@ impl PuzzleService {
             .with_db(move |db| attempts::progress(db, &query))
             .await;
         self.logged("progress", result)
+    }
+
+    /// The puzzles missed in the training log, each with when it comes back, the one due
+    /// soonest first.
+    pub async fn schedule(&self) -> Result<Vec<PuzzleCard>> {
+        let result = self.inner.with_db(attempts::schedule).await;
+        self.logged("schedule", result)
     }
 
     pub async fn delete(&self) -> Result<PuzzleDbStatus> {

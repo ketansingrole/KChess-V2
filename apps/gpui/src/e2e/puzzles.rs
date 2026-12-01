@@ -1166,3 +1166,83 @@ fn the_rush_panel_ends_with_the_board(cx: &mut gpui_kit::TestAppContext) {
     app.find("rush-end");
     panel_ends_with_the_board(&mut app, "rush-panel");
 }
+
+/// A missed puzzle comes back the next day: Home → Today's practice lists the ones due (not one
+/// only ever solved), and opens them on Puzzles one after another, the first not replaced by a
+/// new puzzle as the page loads.
+#[gpui_kit::test]
+fn missed_puzzles_come_back_on_todays_practice(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    let mut app = Harness::start(cx);
+    for (id, win) in [("aaaaa", false), ("bbbbb", false), ("ccccc", true)] {
+        let attempt = serde_json::json!({
+            "puzzle": {
+                "id": id,
+                "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 2 4",
+                "solution": ["f3f7", "e8f7"],
+                "rating": 1500,
+                "themes": ["mateIn1"],
+            },
+            "mode": "practice",
+            "retry": false,
+            "win": win,
+            "revealed": false,
+            "hinted": false,
+            "found": u32::from(win),
+            "wrong": u32::from(!win),
+            "total": 1,
+            "day": crate::game::puzzle::local_day(),
+        });
+        app.request(kchess_contracts::calls::RecordPuzzleAttempt {
+            attempt: serde_json::from_value(attempt).expect("an attempt"),
+        });
+    }
+    let due = |app: &mut Harness| {
+        app.request(kchess_contracts::calls::PuzzleSchedule {})
+            .into_iter()
+            .filter(|card| card.card.is_due(kchess_games::now_ms()))
+            .count()
+    };
+    // Missed just now: back tomorrow, not yet.
+    assert_eq!(due(&mut app), 0);
+    {
+        let profile = app.profile.as_ref().expect("the profile").path();
+        let db = rusqlite::Connection::open(profile.join("puzzles.db")).expect("the puzzle log");
+        db.busy_timeout(super::TIMEOUT).expect("a busy timeout");
+        db.execute("UPDATE puzzle_attempts SET at = at - 86400000", [])
+            .expect("played a day ago");
+    }
+    assert_eq!(due(&mut app), 2);
+    // Home reads what is due each time it is shown.
+    app.open("Practice");
+    app.open("Home");
+    app.wait_for("today's practice", |window, _| {
+        window.try_find("home-due-puzzles").is_some()
+    });
+    assert_eq!(
+        app.find("home-due-puzzles").label(),
+        Some("Missed puzzles: 2 puzzles")
+    );
+    let shown = |app: &mut Harness| {
+        app.with_window(|_, cx| {
+            crate::shell::view::<crate::pages::puzzles::PuzzlesPage>(cx)
+                .and_then(|page| {
+                    let board = page.read(cx).board();
+                    board.read(cx).puzzle().map(|on| on.puzzle.id.clone())
+                })
+                .unwrap_or_default()
+        })
+    };
+    app.click("home-due-puzzles");
+    app.wait_for_page(crate::pages::Page::Puzzles);
+    app.find("puzzle-next");
+    app.settle();
+    assert_eq!(shown(&mut app), "aaaaa");
+    app.click("puzzle-next");
+    app.wait_for("the second missed puzzle", |window, cx| {
+        crate::shell::view::<crate::pages::puzzles::PuzzlesPage>(cx).is_some_and(|page| {
+            let board = page.read(cx).board();
+            board.read(cx).puzzle().map(|on| on.puzzle.id.as_str()) == Some("bbbbb")
+        }) && window.try_find("puzzle-next").is_some()
+    });
+}

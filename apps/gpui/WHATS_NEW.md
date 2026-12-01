@@ -9,6 +9,12 @@ with nothing there.
 
 ## Unreleased
 
+Puzzles you miss come back for another try, and Home lists the ones due today.
+
+### Added
+
+- A puzzle you miss comes back the next day, then further apart each time you solve it. Today's practice on Home lists the ones due and plays them one after another.
+
 ## 2026.11.11 (2026-11-30)
 
 The board editor sets up well-known openings and endgames in one click, and Guess the move has 22 famous games and takes games from your databases. Settings → Storage shows what KChess keeps and helps you free up space, KChess stays connected to Lichess when left open, the board plays as Lichess's does, and many pages are cleaner.

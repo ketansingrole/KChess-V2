@@ -6,6 +6,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::training::repetition::{self, Card, DAY_MS};
+
 /// How an attempt went. Each player move of the solution is scored by the first try at it, so a
 /// mistake does not end the scoring: wrong, right, wrong on a 3-move puzzle is 1 found, 2 wrong.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -151,6 +153,26 @@ pub fn day_streak<'a>(days: impl IntoIterator<Item = &'a str>, today: &str) -> D
     streak
 }
 
+/// When a missed puzzle comes back: the spaced-repetition card its attempts leave, `(outcome,
+/// at)` oldest first, a solve (with or without a hint) answered right and anything else wrong.
+/// A miss brings the puzzle back the next day, not at once; solved then, it comes back a day
+/// later, then six, then further apart. None for a puzzle never missed.
+pub fn review_card(attempts: impl IntoIterator<Item = (Outcome, f64)>) -> Option<Card> {
+    let mut missed = false;
+    let mut card = repetition::replay(attempts.into_iter().map(|(outcome, at)| {
+        missed |= !outcome.solved();
+        (outcome.solved(), at)
+    }))?;
+    if !missed {
+        return None;
+    }
+    // Only a lapse leaves no right answers in a row.
+    if card.reps == 0 {
+        card.due += DAY_MS;
+    }
+    Some(card)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,5 +276,37 @@ mod tests {
         }
         assert_eq!(Outcome::parse("won"), None);
         assert_eq!(Outcome::parse(""), None);
+    }
+
+    /// A missed puzzle is due the next day, not at once; solved then, a day after that, then
+    /// six; missed again, the next day again. A puzzle only ever solved has no card.
+    #[test]
+    fn a_missed_puzzle_comes_back_the_next_day_then_further_apart() {
+        const DAY: f64 = DAY_MS;
+        let t = 1_800_000_000_000.0;
+        let due = |attempts: &[(Outcome, f64)]| {
+            review_card(attempts.iter().copied()).map(|card| (card.due, card.reps, card.lapses))
+        };
+        assert_eq!(due(&[(Outcome::Missed, t)]), Some((t + DAY, 0, 1)));
+        assert_eq!(due(&[(Outcome::Revealed, t)]), Some((t + DAY, 0, 1)));
+        let solved_next_day = [(Outcome::Partial, t), (Outcome::Solved, t + DAY)];
+        assert_eq!(due(&solved_next_day), Some((t + 2.0 * DAY, 1, 1)));
+        let twice = [
+            (Outcome::Partial, t),
+            (Outcome::Solved, t + DAY),
+            (Outcome::Hinted, t + 2.0 * DAY),
+        ];
+        assert_eq!(due(&twice), Some((t + 8.0 * DAY, 2, 1)));
+        let again = [
+            (Outcome::Missed, t),
+            (Outcome::Solved, t + DAY),
+            (Outcome::Missed, t + 2.0 * DAY),
+        ];
+        assert_eq!(due(&again), Some((t + 3.0 * DAY, 0, 2)));
+        assert_eq!(
+            due(&[(Outcome::Solved, t), (Outcome::Hinted, t + DAY)]),
+            None
+        );
+        assert_eq!(due(&[]), None);
     }
 }
