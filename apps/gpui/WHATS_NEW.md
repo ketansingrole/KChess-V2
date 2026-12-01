@@ -11,10 +11,6 @@ summary written there before it runs, as the new version and its date.
 
 A Chess.com game link opens your game on the analysis board, Insights shows which tactics your mistakes come from and Practice drills that kind, and games have sounds for their end, a berserk and Atomic's explosions. Puzzles you miss come back for another try, Home lists the ones due today, and you can rename your game databases.
 
-### Changed
-
-- Settings → My accounts shows Reconnect beside a Lichess account connected before KChess asked for its newer permissions, so features that need them work the first time you use them.
-
 ## 2026.11.11 (2026-11-30)
 
 The board editor sets up well-known openings and endgames in one click, and Guess the move has 22 famous games and takes games from your databases. Settings → Storage shows what KChess keeps and helps you free up space, KChess stays connected to Lichess when left open, the board plays as Lichess's does, and many pages are cleaner.
