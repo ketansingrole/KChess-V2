@@ -765,7 +765,10 @@ fn a_saved_drill_learns_the_tactic_behind_it() {
         .db
         .read(|c| kchess_core::store::library_import::library(c.host, c.db, NOW))
         .expect("library");
-    assert_eq!(stored.mistakes[0].tactic, None, "saved as an older release did");
+    assert_eq!(
+        stored.mistakes[0].tactic, None,
+        "saved as an older release did"
+    );
     let again = add();
     assert_eq!(again.added, 0);
     assert_eq!(again.items[0].tactic, Some(MissedTactic::MissedFork));
