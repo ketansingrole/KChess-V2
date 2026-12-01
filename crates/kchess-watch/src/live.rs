@@ -496,44 +496,33 @@ impl Live {
                         )
                 };
                 let open = entry.clone();
-                v_flex()
-                    .gap(px(4.))
-                    .p(px(8.))
-                    .w(px(190.))
-                    .rounded(radii::BOX)
-                    .border_1()
-                    .border_color(palette.border)
-                    .bg(palette.elevated)
-                    .child(line(!orientation, 0))
-                    .child(
-                        div()
-                            .id(("watch-past-board", index))
-                            .role(Role::Button)
-                            .keyboard_focus(palette.primary)
-                            .aria_label("Open game on the analysis board")
-                            .cursor_pointer()
-                            .on_click(move |_, window, cx| {
-                                kchess_board::analysis::open(
-                                    kchess_board::analysis::Open::Exported {
-                                        id: open.game_id.clone(),
-                                        white: open.white.name.clone(),
-                                        black: open.black.name.clone(),
-                                        orientation: open.orientation,
-                                    },
-                                    window,
-                                    cx,
-                                )
-                            })
-                            .child(div().w_full().h(px(174.)).child(board)),
-                    )
-                    .child(line(orientation, 1))
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(past_result(entry)),
-                    )
-                    .into_any_element()
+                super::games::game_card(
+                    ("watch-past-board", index).into(),
+                    board,
+                    px(190.),
+                    line(!orientation, 0).into_any_element(),
+                    line(orientation, 1).into_any_element(),
+                    div()
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .child(past_result(entry))
+                        .into_any_element(),
+                    "Open game on the analysis board".into(),
+                    move |_, window, cx| {
+                        kchess_board::analysis::open(
+                            kchess_board::analysis::Open::Exported {
+                                id: open.game_id.clone(),
+                                white: open.white.name.clone(),
+                                black: open.black.name.clone(),
+                                orientation: open.orientation,
+                            },
+                            window,
+                            cx,
+                        )
+                    },
+                    palette,
+                )
+                .into_any_element()
             })
             .collect();
         Some(
@@ -809,6 +798,7 @@ impl WatchPage {
                     })),
             )
             .children(behind_hint(self.live.behind(), palette))
+            .children(self.chat_section(palette))
             .child(widgets::move_controls(
                 self.live.shown_ply(),
                 self.live.end(),
@@ -860,10 +850,11 @@ impl WatchPage {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let palette = *cx.global::<Palette>();
-        let list = if self.tab == super::Tab::Friends {
-            self.friends_list(cx, &palette)
-        } else {
-            self.channel_list(cx, &palette)
+        let list = match self.tab {
+            super::Tab::Friends => self.friends_list(cx, &palette),
+            super::Tab::Streamers => self.streamers_list(cx, &palette),
+            super::Tab::Simuls => self.simuls_list(cx, &palette),
+            _ => self.channel_list(cx, &palette),
         };
         if self.live.frame.is_none() || self.layout.is_stacked() {
             return list.into_any_element();

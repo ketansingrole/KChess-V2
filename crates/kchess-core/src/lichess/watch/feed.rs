@@ -6,8 +6,9 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{BroadcastGame, MAX_BROADCAST_PGN, WatchClock, WatchPlayer};
-use crate::lichess::decode::{Text, present, read};
+use crate::lichess::decode::{Loose, Text, present, read};
 use crate::lichess::reviews::split_whitespace;
+use kchess_contracts::types::LiveGame;
 use kchess_domain::color::Color;
 use kchess_domain::variant::{Setup, Variant};
 use kchess_domain::{js, position, rules};
@@ -294,6 +295,131 @@ pub fn parse_tv_game(raw: &Value) -> TvGame {
         status: status.map(str::to_string),
         winner,
     }
+}
+
+/* ── Lists of games (pure) ── */
+
+/// Whether a game of this Lichess status is still being played.
+fn playing(status: &str) -> bool {
+    matches!(status, "created" | "started")
+}
+
+/// The fields of a listed game (an export, or a TV channel's) that `parse_tv_game` leaves out.
+#[derive(Deserialize)]
+struct RawListed {
+    id: Text<12>,
+    #[serde(default)]
+    players: Loose<serde_json::Map<String, Value>>,
+    #[serde(default)]
+    variant: Loose<String>,
+    #[serde(default)]
+    speed: Loose<String>,
+}
+
+/// A game as Lichess exports it (JSON): its players, result and position as far as the moves
+/// go. None without an id.
+pub fn live_game(raw: &Value) -> Option<LiveGame> {
+    let listed: RawListed = read(raw)?;
+    let game = parse_tv_game(raw);
+    let players = listed.players.0.unwrap_or_default();
+    let position = game.setup.as_ref().and_then(|setup| {
+        let start = rules::setup_start(setup.variant, &setup.fen)?;
+        let start_fen = rules::make_fen(&start);
+        let (_, line) = position::line(start, &game.san, true, false);
+        let (fen, last) = match line.last() {
+            Some(last) => (last.fen.clone(), Some(last.uci.clone())),
+            None => (start_fen, None),
+        };
+        Some((display_fen(&fen)?, last))
+    });
+    let (fen, last_move) = position.map_or((None, None), |(fen, last)| (Some(fen), last));
+    Some(LiveGame {
+        id: listed.id.into(),
+        white: player_of(players.get("white")),
+        black: player_of(players.get("black")),
+        variant: listed.variant.0.unwrap_or_else(|| "standard".into()),
+        speed: listed.speed.0,
+        finished: game
+            .status
+            .as_deref()
+            .is_some_and(|status| !playing(status)),
+        status: game.status,
+        winner: game.winner,
+        fen,
+        last_move,
+    })
+}
+
+/// A player of a games stream: their id and rating.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawStreamPlayer {
+    #[serde(default)]
+    user_id: Loose<String>,
+    #[serde(default)]
+    rating: Loose<f64>,
+}
+
+#[derive(Default, Deserialize)]
+struct RawStreamPlayers {
+    #[serde(default)]
+    white: Loose<RawStreamPlayer>,
+    #[serde(default)]
+    black: Loose<RawStreamPlayer>,
+}
+
+/// A record of a games stream (`/api/stream/games-by-users`, `/api/stream/games/{id}`): a game
+/// that started or ended.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawStreamed {
+    id: Text<12>,
+    #[serde(default)]
+    status_name: Loose<String>,
+    #[serde(default)]
+    players: Loose<RawStreamPlayers>,
+    #[serde(default)]
+    variant: Loose<String>,
+    #[serde(default)]
+    speed: Loose<String>,
+    #[serde(default)]
+    winner: Loose<String>,
+}
+
+/// A games stream's record: the game it names, its players known by id, without a position.
+/// None without an id.
+pub fn streamed_game(raw: &Value) -> Option<LiveGame> {
+    let game: RawStreamed = read(raw)?;
+    let players = game.players.0.unwrap_or_default();
+    let player = |raw: Loose<RawStreamPlayer>| {
+        let raw = raw.0.unwrap_or_default();
+        WatchPlayer {
+            name: raw
+                .user_id
+                .0
+                .filter(|id| !id.is_empty())
+                .unwrap_or_else(|| "Anonymous".into()),
+            title: None,
+            rating: raw.rating.0,
+        }
+    };
+    let status = game.status_name.0;
+    Some(LiveGame {
+        id: game.id.into(),
+        white: player(players.white),
+        black: player(players.black),
+        variant: game.variant.0.unwrap_or_else(|| "standard".into()),
+        speed: game.speed.0,
+        finished: status.as_deref().is_some_and(|status| !playing(status)),
+        status,
+        winner: game
+            .winner
+            .0
+            .as_deref()
+            .and_then(kchess_domain::color::from_name),
+        fen: None,
+        last_move: None,
+    })
 }
 
 /// The export's moves joined to the moves the feed sent

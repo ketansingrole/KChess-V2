@@ -430,6 +430,33 @@ core_api! {
         WatchBroadcast = "watchBroadcast" fn watch_broadcast(round_id: LichessId) -> u64;
         /// Stop watching; with `session`, only that watch, never one begun after it.
         StopWatching = "stopWatching" fn stop_watching(; session: Option<WatchSession>) -> ();
+        /// A player's game in progress, or else the last one they played.
+        CurrentGame = "currentGame" fn current_game(username: Username) -> PlayerGame;
+        /// The spectators' chat of a game.
+        GameChat = "gameChat" fn game_chat(id: GameId) -> Vec<ChatLine>;
+        /// A TV channel's best games in progress.
+        TvChannelGames = "tvChannelGames" fn tv_channel_games(
+            channel: TvChannelKey
+        ) -> Vec<LiveGame>;
+        /// Who is streaming chess now.
+        LiveStreamers = "liveStreamers" fn live_streamers() -> Vec<LiveStreamer>;
+        /// The simuls running now, then those still taking players, as Lichess lists them.
+        CurrentSimuls = "currentSimuls" fn current_simuls() -> Vec<Simul>;
+        /// Follow the games the players play against each other, as they start and end; the
+        /// games in progress on `watch:games`. Answers the stream's session.
+        WatchPlayersGames = "watchPlayersGames" fn watch_players_games(
+            usernames: StreamUsers
+        ) -> u64;
+        /// Follow games side by side: each one's position, and its result once it ends, on
+        /// `watch:games`. Answers the stream's session.
+        WatchGames = "watchGames" fn watch_games(ids: GameIds) -> u64;
+        /// Add games to the games `session` follows.
+        AddWatchedGames = "addWatchedGames" fn add_watched_games(
+            session: WatchSession,
+            ids: GameIds
+        ) -> ();
+        /// Stop the games stream `session`.
+        StopGames = "stopGames" fn stop_games(session: WatchSession) -> ();
         Broadcasts = "broadcasts" fn broadcasts(
             ; query: Option<BroadcastQuery>
         ) -> Vec<BroadcastSummary>;
