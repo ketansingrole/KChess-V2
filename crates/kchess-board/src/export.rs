@@ -381,6 +381,11 @@ pub fn export_menu(
     let can_upload =
         game.lichess_id.is_some() || (crate::network::online(cx) && !game.moves.is_empty());
     let target = exporter.downgrade();
+    // A game from the board goes to a broadcast round the account runs.
+    let broadcaster = crate::accounts::handle(cx)
+        .read(cx)
+        .active(cx)
+        .filter(|_| crate::network::online(cx) && !game.moves.is_empty());
     h_flex()
         .gap(px(4.))
         .when(busy, |row| {
@@ -430,6 +435,7 @@ pub fn export_menu(
                     };
                     let (upload_target, upload_game) = (target.clone(), game.clone());
                     let (pgn_game, fen_game) = (game.clone(), game.clone());
+                    let (broadcaster, push_game) = (broadcaster.clone(), game.clone());
                     menu.item(item("Animated GIF of the game", icon("film"), Kind::Gif))
                         .item(item("PNG of this position", icon("image"), Kind::Png))
                         .item(item("PGN file", icon("file-text"), Kind::Pgn))
@@ -459,6 +465,21 @@ pub fn export_menu(
                                         .ok();
                                 }),
                         )
+                        .when_some(broadcaster, |menu, account| {
+                            menu.item(
+                                PopupMenuItem::new("Send to a broadcast")
+                                    .icon(icon("radio-tower"))
+                                    .on_click(move |_, window, cx| {
+                                        crate::broadcast_push::open(
+                                            account.clone(),
+                                            None,
+                                            game_pgn(&push_game),
+                                            window,
+                                            cx,
+                                        )
+                                    }),
+                            )
+                        })
                 }),
         )
 }

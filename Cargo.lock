@@ -5111,6 +5111,7 @@ dependencies = [
  "kchess-app",
  "kchess-board",
  "kchess-contracts",
+ "kchess-database",
  "kchess-domain",
  "kchess-games",
  "kchess-hack",

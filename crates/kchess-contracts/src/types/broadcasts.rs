@@ -126,6 +126,13 @@ pub struct BroadcastInfo {
     pub regulations: Option<String>,
 }
 
+impl BroadcastInfo {
+    /// Nothing said: left out of an answer, as Lichess leaves it out.
+    pub fn is_empty(&self) -> bool {
+        *self == BroadcastInfo::default()
+    }
+}
+
 /// The broadcasts a tournament is grouped with (an Olympiad's open and women's sections).
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]

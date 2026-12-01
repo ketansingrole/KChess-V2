@@ -539,6 +539,11 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     if let Some(answer) = watching(out, &request) {
         return answer;
     }
+    // A broadcast's other public reads: the official list, a creator's, its players and team
+    // standings, its games, and every live round at once.
+    if let Some(answer) = broadcast_public(&request, out) {
+        return answer;
+    }
     // Broadcasts are public: a listing whose covers are KChess's icons, as Lichess names its
     // pictures (`image.lichess.org`, which the app reads here); and a tournament of two rounds,
     // which a round's link finds.
@@ -576,7 +581,7 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             return reply(
                 out,
                 &json!({
-                    "tour": { "id": BROADCAST_TOUR, "name": "KChess Open" },
+                    "tour": { "id": BROADCAST_TOUR, "name": "KChess Open", "teamTable": true },
                     "rounds": [
                         { "id": BROADCAST_ROUNDS[0], "name": "Round 1", "finished": true },
                         { "id": BROADCAST_ROUNDS[1], "name": "Round 2", "ongoing": true },
@@ -909,7 +914,9 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
         }
         ("POST", "/api/games/export/_ids") => ndjson(out),
         // The organiser's writes, recorded with what they send.
-        _ => organiser_write(&session, &request, out).unwrap_or_else(|| not_found(out)),
+        _ => organiser_write(&session, &request, out)
+            .or_else(|| broadcast_write(&session, &request, out))
+            .unwrap_or_else(|| not_found(out)),
     }
 }
 
@@ -2136,5 +2143,142 @@ fn showcase_public(path: &str) -> Option<Showcase> {
         0 => Showcase::Profile(username),
         1 => Showcase::History,
         _ => Showcase::Games(username),
+    })
+}
+
+/// The broadcast the official list names.
+pub const OFFICIAL_TOUR: &str = "kcOffic1";
+/// The creator whose broadcasts a search ("@name") lists, a page at a time.
+pub const BROADCAST_CREATOR: &str = "kcCreator";
+/// The player of `BROADCAST_TOUR` found by their FIDE id.
+pub const BROADCAST_PLAYER: &str = "1503014";
+
+/// The public broadcast routes `serve` answers, each recorded (`watch_sent`), or None for
+/// another path.
+fn broadcast_public(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> {
+    let path = request.path();
+    let tour = format!("/broadcast/{BROADCAST_TOUR}");
+    let answer = match (request.method.as_str(), path) {
+        ("GET", "/api/broadcast") => ndjson_lines(
+            out,
+            &[json!({
+                "tour": { "id": OFFICIAL_TOUR, "name": "KChess Official" },
+                "rounds": [{ "id": "kcOffR01", "name": "Round 1", "ongoing": true }],
+            })],
+        ),
+        ("GET", p) if p.starts_with("/api/broadcast/by/") => {
+            let page: u32 = request
+                .query("page")
+                .and_then(|page| page.parse().ok())
+                .unwrap_or(1);
+            let name = p.trim_start_matches("/api/broadcast/by/");
+            reply(
+                out,
+                &json!({
+                    "currentPage": page,
+                    "nbPages": 2,
+                    "currentPageResults": [
+                        { "tour": { "id": format!("kcByPg0{page}"), "name": format!("{name}'s Open {page}") } },
+                    ],
+                }),
+            )
+        }
+        ("GET", p) if p == format!("{tour}/players") => reply(
+            out,
+            &json!([
+                { "name": "Ada", "fideId": 1503014, "fed": "NOR", "rating": 2800, "title": "GM",
+                  "score": 1.5, "played": 2, "rank": 1 },
+                { "name": "Bo", "fed": "SWE", "rating": 2650, "score": 0.5, "played": 2, "rank": 2 },
+            ]),
+        ),
+        ("GET", p) if p == format!("{tour}/players/{BROADCAST_PLAYER}") => reply(
+            out,
+            &json!({
+                "name": "Ada", "fideId": 1503014, "title": "GM", "rating": 2800, "score": 1.5,
+                "played": 2,
+                "games": [
+                    { "round": BROADCAST_ROUNDS[0], "id": "kcBoard1",
+                      "opponent": { "name": "Bo", "rating": 2650 }, "color": "white",
+                      "points": "1" },
+                ],
+            }),
+        ),
+        ("GET", p) if p == format!("{tour}/teams/standings") => reply(
+            out,
+            &json!([
+                { "name": "KChess Club", "mp": 4, "gp": 6.5, "averageRating": 2400,
+                  "matches": [{}, {}] },
+            ]),
+        ),
+        ("GET", p)
+            if p == format!("/api/broadcast/{BROADCAST_TOUR}.pgn")
+                || BROADCAST_ROUNDS
+                    .iter()
+                    .any(|round| p == format!("/api/broadcast/round/{round}.pgn")) =>
+        {
+            pgn(out, BROADCAST_BOARD)
+        }
+        // Every live round at once: each game names its round, as Lichess's feed does.
+        ("GET", p) if p.starts_with("/api/stream/broadcast/tour/") => pgn(
+            out,
+            &BROADCAST_BOARD.replacen(
+                "[Result",
+                &format!(
+                    "[BroadcastURL \"https://lichess.org/broadcast/kchess-open/round-2/{}\"]\n[Result",
+                    BROADCAST_ROUNDS[1]
+                ),
+                1,
+            ),
+        ),
+        _ => return None,
+    };
+    sent(request);
+    Some(answer)
+}
+
+/// The organiser's broadcast routes, as the signed-in account: its rounds (`BROADCAST_TOUR`'s
+/// live one), and its writes, recorded with what they send.
+fn broadcast_write(
+    session: &Handle,
+    request: &Request,
+    out: &mut TcpStream,
+) -> Option<std::io::Result<()>> {
+    let path = request.path();
+    let round = |id: &str| {
+        json!({
+            "round": { "id": id, "name": "Round 2", "ongoing": true },
+            "tour": { "id": BROADCAST_TOUR, "name": "KChess Open" },
+            "study": { "writeable": true },
+        })
+    };
+    if request.method == "GET" && path == "/api/broadcast/my-rounds" {
+        session.lock().writes.push(format!("GET {path}"));
+        return Some(ndjson_lines(out, &[round(BROADCAST_ROUNDS[1])]));
+    }
+    let organised = path == "/broadcast/new"
+        || path.starts_with(&format!("/broadcast/{BROADCAST_TOUR}/"))
+        || path.starts_with("/broadcast/round/")
+        || path.starts_with("/api/broadcast/round/");
+    if request.method != "POST" || !organised {
+        return None;
+    }
+    session
+        .lock()
+        .writes
+        .push(format!("POST {path} {}", request.body.trim()));
+    Some(if path == "/broadcast/new" {
+        reply(
+            out,
+            &json!({ "tour": { "id": BROADCAST_TOUR, "name": "KChess Open" }, "rounds": [] }),
+        )
+    } else if path.ends_with("/edit") && !path.contains("/round/") || path.ends_with("/reset") {
+        reply(out, &json!({ "ok": true }))
+    } else if path.ends_with("/push") {
+        reply(
+            out,
+            &json!({ "games": [{ "tags": { "White": "White" }, "moves": 3 }] }),
+        )
+    } else {
+        reply(out, &round(BROADCAST_ROUNDS[1]))
     })
 }

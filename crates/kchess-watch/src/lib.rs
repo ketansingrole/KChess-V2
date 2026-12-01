@@ -274,7 +274,30 @@ impl WatchPage {
         let online = cx.global::<LiveGameHandle>().0.clone();
         let accounts = crate::accounts::handle(cx);
         let covers = crate::remote_image::handle(cx);
+        let databases = cx.global::<kchess_board::game_db::GameDbHandle>().0.clone();
         let subscriptions = vec![
+            // A broadcast's games, downloaded into a database from here.
+            cx.subscribe_in(
+                &databases,
+                window,
+                |_, _, event: &kchess_board::game_db::GameDbEvent, window, cx| {
+                    if let kchess_board::game_db::GameDbEvent::BroadcastDownloaded {
+                        database,
+                        added,
+                    } = event
+                    {
+                        use gpui_kit::component::WindowExt as _;
+                        window.push_notification(
+                            gpui_kit::component::notification::Notification::success(format!(
+                                "{} saved to {}",
+                                widgets::format_counted(*added as f64, "game", "games"),
+                                database.name
+                            )),
+                            cx,
+                        );
+                    }
+                },
+            ),
             cx.subscribe_in(
                 &events,
                 window,
@@ -924,22 +947,22 @@ impl Render for WatchPage {
             page.update(cx, |page, cx| page.choose_tab(tab, window, cx))
                 .ok();
         };
-        let header = h_flex()
+        // An open tournament's toolbar takes a row of its own under the tabs: beside them, the
+        // five tabs left it too little room, and its menu was drawn under them.
+        let header = v_flex()
             .gap(px(12.))
-            .child(
-                div().flex_1().min_w_0().children(
-                    (self.tab == Tab::Broadcasts)
-                        .then(|| self.broadcasts_toolbar(cx, &palette))
-                        .flatten(),
-                ),
-            )
             .child(widgets::header_pills(
                 "watch-tabs",
                 Tab::pills(),
                 selected,
                 choose,
                 &palette,
-            ));
+            ))
+            .children(
+                (self.tab == Tab::Broadcasts)
+                    .then(|| self.broadcasts_toolbar(cx, &palette))
+                    .flatten(),
+            );
         let notices = self.notices(cx, &palette);
         let body = match self.tab {
             Tab::Tv if self.tv_unreachable() => self.tv_error(cx, &palette),

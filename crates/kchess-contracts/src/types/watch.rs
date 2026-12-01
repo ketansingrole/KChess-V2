@@ -228,10 +228,10 @@ pub struct BroadcastTourDetail {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_round_id: Option<String>,
     /// What it says of itself beside its name.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BroadcastInfo::is_empty")]
     pub info: BroadcastInfo,
     /// It shows team standings.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub team_table: bool,
     /// The broadcasts it is grouped with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
