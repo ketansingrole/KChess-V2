@@ -179,7 +179,9 @@ impl ChallengeInbox {
         let board = !matches!(speed, "bullet" | "ultraBullet");
         let event = json!({ "type": "challenge", "challenge": raw, "compat": { "board": board } });
         let Some(read) = read_challenge_event(account, &event, (self.now)()) else {
-            return Err(CoreError::new("Lichess sent a challenge KChess cannot read."));
+            return Err(CoreError::new(
+                "Lichess sent a challenge KChess cannot read.",
+            ));
         };
         self.ingest(account, &event);
         Ok(self.get(&read.info.id).unwrap_or(read.info))
@@ -306,22 +308,40 @@ mod tests {
         let inbox = ChallengeInbox::new(Arc::clone(&host) as Arc<dyn Host>, Arc::new(|| 1_000));
         let shown = |overrides: Value| challenge(overrides)["challenge"].clone();
         let info = inbox.shown("Alice", &shown(json!({}))).unwrap();
-        assert_eq!(info.direction, kchess_contracts::types::ChallengeDirection::In);
+        assert_eq!(
+            info.direction,
+            kchess_contracts::types::ChallengeDirection::In
+        );
         assert_eq!(inbox.list().len(), 1);
         // An open challenge names nobody: anyone may take it.
         let open = shown(json!({ "id": "Open1234", "challenger": null, "destUser": null }));
         assert_eq!(inbox.shown("Carol", &open).unwrap().opponent.name, "Anyone");
         assert_eq!(inbox.list().len(), 2);
         let refused = [
-            (json!({ "id": "Took1234", "status": "accepted" }), "That challenge was already accepted."),
-            (json!({ "id": "Gone1234", "status": "canceled" }), "That challenge was withdrawn."),
-            (json!({ "id": "NoNo1234", "status": "declined" }), "That challenge was declined."),
+            (
+                json!({ "id": "Took1234", "status": "accepted" }),
+                "That challenge was already accepted.",
+            ),
+            (
+                json!({ "id": "Gone1234", "status": "canceled" }),
+                "That challenge was withdrawn.",
+            ),
+            (
+                json!({ "id": "NoNo1234", "status": "declined" }),
+                "That challenge was declined.",
+            ),
         ];
         for (overrides, message) in refused {
-            assert_eq!(inbox.shown("Alice", &shown(overrides)).unwrap_err().message, message);
+            assert_eq!(
+                inbox.shown("Alice", &shown(overrides)).unwrap_err().message,
+                message
+            );
         }
         assert_eq!(
-            inbox.shown("Carol", &shown(json!({ "id": "Else1234" }))).unwrap_err().message,
+            inbox
+                .shown("Carol", &shown(json!({ "id": "Else1234" })))
+                .unwrap_err()
+                .message,
             "That challenge is for another player, not @Carol."
         );
         assert_eq!(inbox.list().len(), 2);

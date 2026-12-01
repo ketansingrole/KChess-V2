@@ -173,9 +173,50 @@ pub fn game_link(text: &str) -> Option<GameLink> {
     })
 }
 
+/// The challenge a Lichess challenge link names: a colour link (`lichess.org/abcdefgh?color=white`,
+/// as a game link's makes them) or `lichess.org/game/abcdefgh`. A plain `lichess.org/abcdefgh`
+/// names a game or a challenge alike, and is read as a game (`game_link`).
+pub fn challenge_link(text: &str) -> Option<String> {
+    let rest = lichess_path(text)?;
+    let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
+    let path = path.split('#').next().unwrap_or_default();
+    let path = path.strip_suffix('/').unwrap_or(path);
+    let colour = query
+        .split(['&', '#'])
+        .any(|pair| matches!(pair, "color=white" | "color=black"));
+    let id = match path.strip_prefix("game/") {
+        Some(id) => id,
+        None if colour => path,
+        None => return None,
+    };
+    (id.len() == 8 && id.bytes().all(|byte| byte.is_ascii_alphanumeric())).then(|| id.to_string())
+}
+
 #[cfg(test)]
 mod link_tests {
     use super::{GameLink, game_link, profile_link};
+
+    #[test]
+    fn a_challenge_link_names_its_challenge() {
+        use super::challenge_link;
+        for (text, id) in [
+            ("https://lichess.org/Bm9vM8bj?color=white", Some("Bm9vM8bj")),
+            ("lichess.org/Bm9vM8bj?color=black", Some("Bm9vM8bj")),
+            ("https://lichess.org/game/Bm9vM8bj", Some("Bm9vM8bj")),
+            (
+                "https://lichess.org/game/Bm9vM8bj?color=white",
+                Some("Bm9vM8bj"),
+            ),
+            // A game's link, or a colour that is not one.
+            ("https://lichess.org/Bm9vM8bj", None),
+            ("https://lichess.org/Bm9vM8bj/black", None),
+            ("https://lichess.org/Bm9vM8bj?color=red", None),
+            ("https://lichess.org/game/export/Bm9vM8bj", None),
+            ("https://example.org/Bm9vM8bj?color=white", None),
+        ] {
+            assert_eq!(challenge_link(text).as_deref(), id, "{text}");
+        }
+    }
 
     #[test]
     fn a_broadcast_link_names_its_tournament_or_round() {

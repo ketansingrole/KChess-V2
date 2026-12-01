@@ -521,8 +521,14 @@ mod tests {
             .map(|options| options.ai_level)
         };
         assert_eq!(computer(json!(8), ""), Ok(Some(8)));
-        assert_eq!(computer(json!(9), ""), Err("Invalid computer level.".into()));
-        assert_eq!(computer(json!(0), ""), Err("Invalid computer level.".into()));
+        assert_eq!(
+            computer(json!(9), ""),
+            Err("Invalid computer level.".into())
+        );
+        assert_eq!(
+            computer(json!(0), ""),
+            Err("Invalid computer level.".into())
+        );
         assert_eq!(computer(json!(3), "Bob"), Err("Invalid opponent.".into()));
     }
 

@@ -106,7 +106,10 @@ impl Lichess {
     pub async fn cancel_game_link(&self, account: &str, id: &str) -> CoreResult<Reply<bool>> {
         self.as_account(account, UsageKind::Play, |auth| async move {
             self.client()
-                .post(&format!("/api/challenge/{}/cancel", path_segment(id)), &auth)
+                .post(
+                    &format!("/api/challenge/{}/cancel", path_segment(id)),
+                    &auth,
+                )
                 .form::<&str, &str>(&[])
                 .read_json::<Value>()
                 .await

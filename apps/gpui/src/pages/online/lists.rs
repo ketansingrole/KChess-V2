@@ -81,7 +81,9 @@ impl OnlinePage {
             .flex_none()
             .gap(px(20.))
             .child(self.challenge_list(cx, palette))
+            .child(self.game_link_card(cx, palette))
             .child(self.ongoing_list(cx, palette))
+            .child(self.bot_list(cx, palette))
             .child(
                 Button::new("online-tournaments")
                     .outline()

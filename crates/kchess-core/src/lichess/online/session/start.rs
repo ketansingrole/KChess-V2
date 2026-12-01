@@ -45,8 +45,7 @@ impl OnlineSession {
             Some(
                 "A game from a set-up position must be a casual challenge to a player.".to_string(),
             )
-        } else if !correspondence && direct && !can_direct_challenge(minutes, increment)
-        {
+        } else if !correspondence && direct && !can_direct_challenge(minutes, increment) {
             Some(format!(
                 "Lichess blocks {perf} ({label}) even for direct challenges. The Board API allows Blitz and slower — pick at least 3 minutes of estimated play (time + 40 × increment)."
             ))

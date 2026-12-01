@@ -26,8 +26,10 @@ use kchess_domain::records::time_control::{
 };
 use kchess_domain::variant::Variant;
 
+mod bots;
 mod chat;
 pub(crate) mod game;
+mod game_link;
 pub(crate) mod lists;
 
 /// The time controls offered.
@@ -47,7 +49,16 @@ pub fn summary(form: &crate::online::Form, variant_label: Option<&str>) -> Strin
         .filter(|_| form.variant != Variant::Standard)
         .map(|label| format!("{label} · "))
         .unwrap_or_default();
-    let mode = if form.rated { "Rated" } else { "Casual" };
+    let variant = if form.computer {
+        format!("Lichess AI level {} · {variant}", form.level)
+    } else {
+        variant
+    };
+    let mode = if form.rated && !form.computer {
+        "Rated"
+    } else {
+        "Casual"
+    };
     if form.correspondence {
         format!(
             "{variant}{} {} per move · {mode}",
@@ -84,6 +95,10 @@ pub struct OnlinePage {
     wheel: crate::game::view::Wheel,
     /// A correspondence move on the board, waiting for Confirm (`confirmCorrespondence`).
     pending: Option<Pending>,
+    /// The game link made here, while it is open, and making or withdrawing it.
+    game_link: game_link::GameLink,
+    /// The bots online, to challenge.
+    bots: bots::Bots,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -216,6 +231,8 @@ impl OnlinePage {
             focus: cx.focus_handle(),
             wheel: Default::default(),
             pending: None,
+            game_link: Default::default(),
+            bots: Default::default(),
             _subscriptions: subscriptions,
         };
         page.sync_accounts(window, cx);
@@ -226,6 +243,9 @@ impl OnlinePage {
     /// The page was shown: the games in progress afresh.
     pub fn shown(&mut self, cx: &mut Context<Self>) {
         crate::online::handle(cx).update(cx, |online, cx| online.refresh_ongoing(cx));
+        if !crate::accounts::handle(cx).read(cx).connected().is_empty() {
+            self.load_bots(cx);
+        }
     }
 
     /// Challenge a player casually.
@@ -269,6 +289,7 @@ impl OnlinePage {
                 form.increment = 0.;
             }
             form.correspondence = false;
+            form.computer = false;
             form.color = ChallengeColor::Random;
             form.target = username.clone();
             cx.notify();
@@ -427,10 +448,11 @@ impl OnlinePage {
             .read(cx)
             .active(cx)
             .unwrap_or_default();
-        let targeted = !form.target.trim().is_empty();
-        let allowed =
-            form.correspondence || can_play_online(form.minutes, form.increment, targeted);
-        let blitz_needs_target = !targeted
+        // Lichess's computer is played as a player is challenged: under the same clock rules.
+        let targeted = !form.target.trim().is_empty() && !form.computer;
+        let direct = targeted || form.computer;
+        let allowed = form.correspondence || can_play_online(form.minutes, form.increment, direct);
+        let blitz_needs_target = !direct
             && !can_play_online(form.minutes, form.increment, false)
             && can_direct_challenge(form.minutes, form.increment);
         let perf = perf_for(form.minutes, form.increment);
@@ -574,12 +596,39 @@ impl OnlinePage {
                 .into_any_element(),
             ))
             .child(field(
-                "Variant",
-                Some(variant_hint.to_string()),
-                Select::new(&self.variant_select)
-                    .accessibility_label("Variant")
-                    .into_any_element(),
+                "Opponent",
+                None,
+                pills(
+                    "online-opponent",
+                    vec![
+                        (Some(icon("users")), "A person".into()),
+                        (Some(icon("cpu")), "Lichess AI".into()),
+                    ],
+                    usize::from(form.computer),
+                    |form, index| form.computer = index == 1,
+                )
+                .into_any_element(),
             ));
+        if form.computer {
+            card = card.child(field(
+                "Level",
+                None,
+                pills(
+                    "online-level",
+                    (1..=8).map(|level| (None, level.to_string())).collect(),
+                    usize::from(form.level.clamp(1, 8) - 1),
+                    |form, index| form.level = index as u8 + 1,
+                )
+                .into_any_element(),
+            ));
+        }
+        card = card.child(field(
+            "Variant",
+            Some(variant_hint.to_string()),
+            Select::new(&self.variant_select)
+                .accessibility_label("Variant")
+                .into_any_element(),
+        ));
         if form.correspondence {
             card = card.child(field(
                 "Days per move",
@@ -621,46 +670,49 @@ impl OnlinePage {
                     .into_any_element(),
                 ));
         }
-        card = card
-            .child(field(
-                "Play as",
-                None,
-                pills(
-                    "online-color",
-                    vec![
-                        (Some(icon("shuffle")), "Random".into()),
-                        (Some(icon("circle")), "White".into()),
-                        (Some(icon("circle-dot")), "Black".into()),
-                    ],
-                    ChallengeColor::ALL
-                        .iter()
-                        .position(|color| *color == form.color)
-                        .unwrap_or_default(),
-                    |form, index| form.color = ChallengeColor::ALL[index],
-                )
-                .into_any_element(),
-            ))
-            .child(field(
-                "Game type",
-                None,
-                pills(
-                    "online-rated",
-                    vec![
-                        (Some(icon("coffee")), "Casual".into()),
-                        (Some(icon("trophy")), "Rated".into()),
-                    ],
-                    usize::from(form.rated),
-                    |form, index| form.rated = index == 1,
-                )
-                .into_any_element(),
-            ))
-            .child(field(
-                "Challenge a specific player",
-                Some("optional, unlocks Blitz".into()),
-                Input::new(&self.target)
-                    .prefix(icon("user-search").size(px(14.)))
+        card = card.child(field(
+            "Play as",
+            None,
+            pills(
+                "online-color",
+                vec![
+                    (Some(icon("shuffle")), "Random".into()),
+                    (Some(icon("circle")), "White".into()),
+                    (Some(icon("circle-dot")), "Black".into()),
+                ],
+                ChallengeColor::ALL
+                    .iter()
+                    .position(|color| *color == form.color)
+                    .unwrap_or_default(),
+                |form, index| form.color = ChallengeColor::ALL[index],
+            )
+            .into_any_element(),
+        ));
+        // The computer's games are casual, and it is the opponent: neither is asked.
+        if !form.computer {
+            card = card
+                .child(field(
+                    "Game type",
+                    None,
+                    pills(
+                        "online-rated",
+                        vec![
+                            (Some(icon("coffee")), "Casual".into()),
+                            (Some(icon("trophy")), "Rated".into()),
+                        ],
+                        usize::from(form.rated),
+                        |form, index| form.rated = index == 1,
+                    )
                     .into_any_element(),
-            ));
+                ))
+                .child(field(
+                    "Challenge a specific player",
+                    Some("optional, unlocks Blitz".into()),
+                    Input::new(&self.target)
+                        .prefix(icon("user-search").size(px(14.)))
+                        .into_any_element(),
+                ));
+        }
         if !allowed {
             card = card.child(widgets::StatusBanner::new(widgets::Tone::Alert, icon("triangle-alert"), format!(
                     "Lichess blocks {perf} ({}+{}) here",
@@ -672,7 +724,7 @@ impl OnlinePage {
                         "Pick Blitz or slower for a direct challenge, Rapid or slower for the public pool"
                     }
                     .into(),));
-        } else if form.correspondence && !targeted {
+        } else if form.correspondence && !direct {
             card = card.child(widgets::StatusBanner::new(widgets::Tone::Plain, icon("info"), "A public correspondence seek stays open on Lichess".into()).detail("Lichess has no way for apps to withdraw it; it closes when someone joins. Add a username to send a challenge you can withdraw instead.".into()));
         }
         let downloaded = crate::accounts::handle(cx).read(cx).downloaded(&active);
@@ -710,12 +762,16 @@ impl OnlinePage {
                     Button::new("online-start")
                         .primary()
                         .large()
-                        .icon(if targeted {
+                        .icon(if form.computer {
+                            icon("cpu")
+                        } else if targeted {
                             icon("send")
                         } else {
                             icon("search")
                         })
-                        .label(if targeted {
+                        .label(if form.computer {
+                            "Play Lichess AI"
+                        } else if targeted {
                             "Send challenge"
                         } else if form.correspondence {
                             "Create seek"
@@ -838,6 +894,12 @@ impl crate::pages::PageAction for game::LiveAction {
             LiveAction::Berserk => ("berserk", "Berserk", "flame", "arena half time"),
             LiveAction::Takeback => ("takeback", "Takeback", "undo-2", "undo take back"),
             LiveAction::OfferDraw => ("draw", "Offer draw", "handshake", "agree"),
+            LiveAction::AddTime => (
+                "add-time",
+                "+15 seconds",
+                "timer",
+                "give time opponent clock",
+            ),
             LiveAction::Resign => ("resign", "Resign", "flag", "give up"),
             LiveAction::Abort => ("abort", "Abort", "ban", "cancel"),
             LiveAction::Rematch => ("rematch", "Rematch", "repeat", "again"),
@@ -938,6 +1000,62 @@ pub fn play(minutes: f64, increment: f64, rated: bool, window: &mut Window, cx: 
         return;
     }
     online.update(cx, |online, cx| online.seek(minutes, increment, rated, cx));
+}
+
+/// A Lichess challenge opened by its link: read as the active account, it joins the challenges
+/// on Play on Lichess, where it is accepted or declined as any other. Without an account the page
+/// asks to connect one.
+pub fn show_challenge(id: &str, window: &mut Window, cx: &mut App) {
+    use kchess_contracts::calls;
+    use kchess_contracts::check::{GameId, Username};
+    use kchess_contracts::types::Reply;
+    crate::shell::open(Page::Online, window, cx);
+    let Some(account) = crate::accounts::handle(cx)
+        .read(cx)
+        .active(cx)
+        .filter(|account| !account.is_empty())
+    else {
+        return;
+    };
+    let call = cx
+        .global::<crate::core::AppCore>()
+        .request(calls::ShowChallenge {
+            account: Username(account.clone()),
+            id: GameId(id.to_string()),
+        });
+    window
+        .spawn(cx, async move |cx| {
+            let answer = call.await;
+            cx.update(|window, cx| match answer {
+                Ok(Reply::Done(challenge)) => crate::online::handle(cx).update(cx, |online, cx| {
+                    online.challenges.retain(|known| known.id != challenge.id);
+                    online.challenges.insert(0, challenge);
+                    cx.notify();
+                }),
+                Ok(Reply::NeedsReconnect) => ask_reconnect(account, window, cx),
+                Err(cause) => {
+                    crate::online::notice(cx, kchess_app::loading::failure("online-game", &cause))
+                }
+            })
+            .ok();
+        })
+        .detach();
+}
+
+/// Lichess refused `account`'s login for a challenge: connect it again.
+fn ask_reconnect(account: String, window: &mut Window, cx: &mut App) {
+    widgets::open_alert_dialog(window, cx, move |dialog, _, _| {
+        dialog
+            .title(format!("Connect @{account} again"))
+            .description("Lichess needs a new permission to show this challenge.")
+            .ok_text("Reconnect")
+            .cancel_text("Close")
+            .show_cancel(true)
+            .on_ok(|_, window, cx| {
+                crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.connect(window, cx));
+                true
+            })
+    });
 }
 
 /// Challenge a player to a casual game on Lichess.

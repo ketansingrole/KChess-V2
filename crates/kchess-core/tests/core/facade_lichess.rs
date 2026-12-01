@@ -201,8 +201,10 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
         ),
         (
             "createGameLink",
-            vec![json!({ "minutes": 10, "increment": 0, "color": "random", "rated": false,
-                         "account": "Alice" })],
+            vec![
+                json!({ "minutes": 10, "increment": 0, "color": "random", "rated": false,
+                         "account": "Alice" }),
+            ],
             vec!["POST /api/challenge/open"],
             true,
         ),

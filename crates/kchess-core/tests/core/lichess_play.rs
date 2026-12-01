@@ -70,10 +70,7 @@ async fn a_game_link_is_made_and_withdrawn_as_the_account() {
     })
     .await;
     let lichess = service(&fixture.base, MemoryTokens::with(&[("Alice", "lip_alice")]));
-    let made = lichess
-        .create_game_link("Alice", &options())
-        .await
-        .unwrap();
+    let made = lichess.create_game_link("Alice", &options()).await.unwrap();
     assert_eq!(
         made,
         Outcome::Done(GameLinks {
@@ -98,7 +95,10 @@ async fn a_game_link_is_made_and_withdrawn_as_the_account() {
         ..options()
     };
     lichess.create_game_link("Alice", &by_post).await.unwrap();
-    assert_eq!(fixture.to("/api/challenge/open")[1].body, "days=3&rated=false");
+    assert_eq!(
+        fixture.to("/api/challenge/open")[1].body,
+        "days=3&rated=false"
+    );
 
     let withdrawn = lichess.cancel_game_link("Alice", "Bm9vM8bj").await.unwrap();
     assert_eq!(withdrawn, Outcome::Done(true));

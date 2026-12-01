@@ -21,6 +21,7 @@ mod database;
 mod fake_chesscom;
 mod fake_lichess;
 mod history;
+mod lichess_play;
 mod live_game;
 mod local;
 mod memory;
