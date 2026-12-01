@@ -77,13 +77,14 @@ fn kind_label(kind: PositionLookupKind) -> &'static str {
     }
 }
 
-/// The databases that hold games of other variants: Masters games and the tablebase are standard
-/// chess only.
-fn holds_variants(kind: PositionLookupKind) -> bool {
-    matches!(
-        kind,
-        PositionLookupKind::Opening | PositionLookupKind::Player
-    )
+/// Whether a database holds a variant's positions: Lichess's and a player's games hold every
+/// variant, the tablebase Atomic and Antichess endings too, and Masters games none.
+fn holds_variant(kind: PositionLookupKind, variant: Variant) -> bool {
+    match kind {
+        PositionLookupKind::Opening | PositionLookupKind::Player => true,
+        PositionLookupKind::Tablebase => matches!(variant, Variant::Atomic | Variant::Antichess),
+        PositionLookupKind::Masters | PositionLookupKind::Database => false,
+    }
 }
 
 #[cfg(test)]
@@ -350,11 +351,16 @@ impl PositionExplorer {
             .is_some_and(|variant| variant != Variant::Chess960)
     }
 
+    /// Whether a database can answer for this position.
+    fn answers(&self, kind: PositionLookupKind) -> bool {
+        !self.variants_only() || self.variant.is_some_and(|variant| holds_variant(kind, variant))
+    }
+
     /// The settings as this position uses them: a variant is looked up in Lichess's database
     /// when the chosen one holds standard chess only, and the variant goes with the filters.
     fn shown_prefs(&self, cx: &App) -> Prefs {
         let mut prefs = Self::prefs(cx);
-        if self.variants_only() && !holds_variants(prefs.kind) {
+        if !self.answers(prefs.kind) {
             prefs.kind = PositionLookupKind::Opening;
         }
         prefs
@@ -363,7 +369,7 @@ impl PositionExplorer {
     fn options(&self, prefs: &Prefs) -> LookupOptions {
         let mut options = prefs.options();
         if let Some(variant) = self.variant
-            && holds_variants(prefs.kind)
+            && holds_variant(prefs.kind, variant)
         {
             options.variant = Some(variant);
         }

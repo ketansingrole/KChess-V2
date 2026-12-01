@@ -487,7 +487,7 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     // Lichess TV is public: a Rapid game two moves in and an Atomic one at its start, each
     // channel's feed open until the app hangs up. Other channels and the channel list send
     // nothing, as a test of TV out of reach needs.
-    if let Some(answer) = tv(out, &request) {
+    if let Some(answer) = tv(out, &request).or_else(|| variant_tablebase(out, &request)) {
         return answer;
     }
     // Broadcasts are public: a listing whose covers are KChess's icons, as Lichess names its
@@ -1079,6 +1079,17 @@ pub const TV_CLASSICAL: &str = "kcTvCls1";
 pub static TV_CLASSICAL_EXPORTED: AtomicBool = AtomicBool::new(false);
 
 /// TV's feeds and the featured games' exports.
+/// Lichess's Antichess tablebase: taking the last piece wins for the side left with none.
+fn variant_tablebase(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
+    (request.path() == "/tablebase/antichess").then(|| {
+        reply(
+            out,
+            &json!({ "category": "loss", "dtz": -1,
+                     "moves": [{ "uci": "a1h1", "category": "win", "dtz": 1 }] }),
+        )
+    })
+}
+
 fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
     let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     let games = [
