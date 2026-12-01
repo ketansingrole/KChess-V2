@@ -1472,6 +1472,9 @@ async fn a_burst_of_writes_is_one_rebuild_and_a_start_catches_up() {
 async fn a_rebuild_waits_for_the_import_running() {
     let own = Own::new(tempfile::tempdir().unwrap()).await;
     own.keep(NEVER_QUIET);
+    // The import runs until it is cancelled, however fast this computer reads it: on a slow one
+    // it once ended while the games were being synced, before the cancel.
+    own.games.hold_imports();
     let files = tempfile::tempdir().unwrap();
     let path = source(files.path(), "many.pgn", GAMES.repeat(2_000).as_bytes());
     let importing = {
