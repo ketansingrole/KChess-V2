@@ -9,7 +9,7 @@ summary written there before it runs, as the new version and its date.
 
 ## Unreleased
 
-A Chess.com game link opens your game on the analysis board, Insights shows which tactics your mistakes come from and Practice drills that kind, and games have sounds for their end, a berserk and Atomic's explosions. Puzzles you miss come back for another try, and Home lists the ones due today.
+A Chess.com game link opens your game on the analysis board, Insights shows which tactics your mistakes come from and Practice drills that kind, and games have sounds for their end, a berserk and Atomic's explosions. Puzzles you miss come back for another try, Home lists the ones due today, and you can rename your game databases.
 
 ## 2026.11.11 (2026-11-30)
 
