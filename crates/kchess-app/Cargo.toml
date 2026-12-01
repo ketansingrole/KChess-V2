@@ -23,7 +23,7 @@ kchess-ui.workspace = true
 gpui-kit = "=0.11.0"
 serde_json.workspace = true
 # The core's runtime: its calls are Tokio tasks.
-tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 # Channels from the core's threads to the UI thread.
 futures = "0.3"
 jiff = "1.0"

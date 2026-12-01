@@ -28,6 +28,49 @@ pub struct CoreBridge {
     handle: CoreHandle,
     /// The calls sent and not yet answered to the app (`waiting`).
     waiting: Arc<AtomicUsize>,
+    /// The method whose answers are held back, and when they go (`hold`).
+    #[cfg(any(test, feature = "test-support"))]
+    held: Held,
+}
+
+/// The method whose answers are held back, and the signal that releases them.
+#[cfg(any(test, feature = "test-support"))]
+type Held = Arc<std::sync::Mutex<Option<(&'static str, tokio::sync::watch::Receiver<bool>)>>>;
+
+/// The held method, as a test that panicked while holding it left it.
+#[cfg(any(test, feature = "test-support"))]
+fn held(
+    held: &Held,
+) -> std::sync::MutexGuard<'_, Option<(&'static str, tokio::sync::watch::Receiver<bool>)>> {
+    held.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// The answers `CoreBridge::hold` holds back: the core has answered, the app is not told until
+/// `release` (or the drop).
+#[cfg(any(test, feature = "test-support"))]
+pub struct HeldAnswers {
+    held: Held,
+    release: tokio::sync::watch::Sender<bool>,
+}
+
+#[cfg(any(test, feature = "test-support"))]
+impl HeldAnswers {
+    /// Calls sent from now on are answered as usual; the ones held stay held.
+    pub fn stop_holding(&self) {
+        held(&self.held).take();
+    }
+
+    /// The answers held reach the app.
+    pub fn release(self) {}
+}
+
+#[cfg(any(test, feature = "test-support"))]
+impl Drop for HeldAnswers {
+    fn drop(&mut self) {
+        self.stop_holding();
+        self.release.send_replace(true);
+    }
 }
 
 /// One call counted in `CoreBridge::waiting` until its answer is taken or the call is dropped.
@@ -53,6 +96,21 @@ impl CoreBridge {
             runtime,
             handle,
             waiting: Arc::default(),
+            #[cfg(any(test, feature = "test-support"))]
+            held: Arc::default(),
+        }
+    }
+
+    /// For tests: the answers to `method`'s calls sent until `HeldAnswers::stop_holding` reach the
+    /// app only once released, after answers to later calls. The core answers each call on its
+    /// own threads, so an answer can come after a later call's on a loaded machine.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn hold(&self, method: &'static str) -> HeldAnswers {
+        let (release, released) = tokio::sync::watch::channel(false);
+        *held(&self.held) = Some((method, released));
+        HeldAnswers {
+            held: Arc::clone(&self.held),
+            release,
         }
     }
 
@@ -119,7 +177,23 @@ impl CoreBridge {
     where
         C::Answer: Send,
     {
-        self.spawn(self.handle.request(call))
+        let answer = self.handle.request(call);
+        #[cfg(any(test, feature = "test-support"))]
+        let answer = {
+            let release = held(&self.held)
+                .as_ref()
+                .filter(|(method, _)| *method == C::METHOD)
+                .map(|(_, released)| released.clone());
+            async move {
+                let answer = answer.await;
+                if let Some(mut release) = release {
+                    // The sender is dropped only after it released them.
+                    release.wait_for(|released| *released).await.ok();
+                }
+                answer
+            }
+        };
+        self.spawn(answer)
     }
 
     /// A typed core call waited for: only before the window opens, as the app needs its library
