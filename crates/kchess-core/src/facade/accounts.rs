@@ -2,7 +2,7 @@
 
 use kchess_contracts::check::Username;
 use kchess_contracts::core_api::AccountsApi;
-use kchess_contracts::types::AppData;
+use kchess_contracts::types::{AppData, LichessServer, LoginCheck};
 
 use crate::core::Core;
 use crate::store::games;
@@ -35,5 +35,13 @@ impl AccountsApi for Core {
         self.database
             .write_async(move |ctx| games::remove_account(ctx.db, &name))
             .await
+    }
+
+    async fn login_checks(&self) -> Result<Vec<LoginCheck>> {
+        self.services.lichess().login_checks().await
+    }
+
+    async fn lichess_server(&self) -> Result<LichessServer> {
+        self.services.lichess().server_version().await
     }
 }

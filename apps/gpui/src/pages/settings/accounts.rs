@@ -106,6 +106,7 @@ fn account_row(
     let connected = account.connected;
     let plays = several && active == Some(username.as_str());
     let synced = synced_line(account.last_synced_at);
+    let reconnect = connected && accounts.needs_reconnect(&username);
     let (games, stored) = accounts.stored(&username);
     let usage = format!(
         "{} games · {} stored · {} downloaded",
@@ -146,7 +147,9 @@ fn account_row(
                 )),
                 plays.then(|| widgets::badge("Plays online", Look::Primary, palette)),
             ],
-            [synced, usage],
+            [synced, usage]
+                .into_iter()
+                .chain(reconnect.then(|| "Reconnect to allow newer features".to_string())),
             palette,
         ))
         .child(
@@ -161,6 +164,17 @@ fn account_row(
                             .label("Use for online play")
                             .disabled(busy)
                             .on_click(act(|accounts, name, _, cx| accounts.set_active(&name, cx))),
+                    )
+                })
+                .when(reconnect, |row| {
+                    row.child(
+                        Button::new(SharedString::from(format!("account-reconnect-{username}")))
+                            .primary()
+                            .small()
+                            .icon(icon("log-in"))
+                            .label("Reconnect")
+                            .disabled(busy)
+                            .on_click(act(|accounts, _, window, cx| accounts.connect(window, cx))),
                     )
                 })
                 .child(
