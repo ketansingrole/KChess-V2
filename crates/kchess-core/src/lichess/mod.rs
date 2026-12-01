@@ -12,6 +12,7 @@ pub mod fide;
 pub mod lookups;
 pub mod oauth;
 pub mod online;
+pub mod play;
 pub mod policy;
 pub mod puzzles;
 pub mod reviews;

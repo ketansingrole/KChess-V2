@@ -25,6 +25,7 @@ mod fake_lichess;
 mod fide;
 mod history;
 mod lichess_engines;
+mod lichess_play;
 mod live_game;
 mod local;
 mod memory;

@@ -386,6 +386,26 @@ core_api! {
         ) -> ();
         /// Withdraw a challenge you sent.
         CancelChallenge = "cancelChallenge" fn cancel_challenge(id: GameId) -> ();
+        /// A game link any two players can open to play each other, made by `options.account`
+        /// so it can withdraw it. The clock, variant and rating come from `options`; it has no
+        /// opponent and no colour.
+        CreateGameLink = "createGameLink" fn create_game_link(
+            options: crate::types::OnlineOptions
+        ) -> Reply<GameLinks>;
+        /// Withdraw a game link `account` made. Answers `true` once done, `false` when Lichess no
+        /// longer has it (someone joined, or it expired).
+        CancelGameLink = "cancelGameLink" fn cancel_game_link(
+            account: Username,
+            id: GameId
+        ) -> Reply<bool>;
+        /// A challenge by its link, as `account` sees it. One still open to the account joins
+        /// the pending challenges, where it is accepted or declined.
+        ShowChallenge = "showChallenge" fn show_challenge(
+            account: Username,
+            id: GameId
+        ) -> Reply<ChallengeInfo>;
+        /// The bots online on Lichess, to challenge.
+        OnlineBots = "onlineBots" fn online_bots() -> Vec<OnlineBot>;
         /// Games the connected accounts are playing, most urgent first.
         OngoingGames = "ongoingGames" fn ongoing_games() -> Vec<OngoingGame>;
         /// Open one of those games on the online board (a correspondence game, or a live one).
