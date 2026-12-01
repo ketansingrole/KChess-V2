@@ -26,6 +26,9 @@ use crate::updates::parse_version;
 
 /// The notes, newest release first, with the unreleased section that `release-version` dates.
 const NOTES: &str = include_str!("../WHATS_NEW.md");
+/// The next release's items, one file each (`whats-new/`, `kchess_delta::notes::NEXT`), as
+/// `(name, text)`: `release-version` writes them into the notes as it dates them.
+const NEXT: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/whats_new.rs"));
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Release {
@@ -111,7 +114,8 @@ pub fn to_show(text: &str, current: &str, seen: Option<&str>, used: bool) -> Vec
 pub fn releases() -> Vec<Release> {
     let mut releases = releases_up_to(NOTES, &crate::updates::current_version());
     if cfg!(debug_assertions)
-        && let Some(next) = unreleased(NOTES)
+        && let Ok(notes) = kchess_delta::notes::with_next(NOTES, NEXT)
+        && let Some(next) = unreleased(&notes)
     {
         releases.insert(0, next);
     }
@@ -414,7 +418,7 @@ fn list(releases: &[Release], palette: &Palette, height: Pixels) -> impl IntoEle
 
 #[cfg(test)]
 mod tests {
-    use super::{Item, Kind, NOTES, date_label, parse, releases_up_to, to_show};
+    use super::{Item, Kind, NEXT, NOTES, date_label, parse, releases_up_to, to_show};
 
     const SAMPLE: &str = "# What's new\n\nIntro text.\n\n## Unreleased\n\n- **Next**: not yet.\n\n\
         ## 2026.11.4 (2026-11-20)\n\n- **Guess the move**: a drill, see [Practice](https://x).\n  \
@@ -503,10 +507,17 @@ mod tests {
     }
 
     /// The notes built into the app read (`kchess_delta::notes::problems`, which
-    /// `cargo xtask release-verify` also runs), and the running release has its section.
+    /// `cargo xtask release-verify` also runs), with the next release's items as `release-version`
+    /// will write them, and the running release has its section.
     #[test]
     fn the_shipped_notes_are_well_formed() {
         assert_eq!(kchess_delta::notes::problems(NOTES), Vec::<String>::new());
+        let next = kchess_delta::notes::with_next(NOTES, NEXT);
+        assert_eq!(
+            next.as_ref()
+                .map(|notes| kchess_delta::notes::problems(notes)),
+            Ok(Vec::new())
+        );
         let all = parse(NOTES);
         for release in &all {
             assert!(
@@ -519,6 +530,25 @@ mod tests {
         assert!(
             all.iter().any(|release| release.version == current),
             "WHATS_NEW.md has a section for {current}"
+        );
+    }
+
+    /// Each pull request adds its items as files of their own in `whats-new/`: a line added to
+    /// the `## Unreleased` list instead is what made every two open pull requests conflict.
+    #[test]
+    fn the_next_releases_items_are_files_of_their_own() {
+        let written = kchess_delta::notes::section(NOTES, kchess_delta::notes::UNRELEASED)
+            .map(|section| section.items())
+            .unwrap_or_default();
+        assert!(
+            written.is_empty(),
+            "WHATS_NEW.md lists items under Unreleased: move each to a file of its own in \
+             apps/gpui/whats-new/, named <name>.added.md, .changed.md or .fixed.md. {written:?}"
+        );
+        // The list the build writes holds them.
+        assert!(
+            NEXT.iter()
+                .all(|(name, _)| name.ends_with(".md") && *name != "README.md")
         );
     }
 }

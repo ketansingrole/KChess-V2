@@ -6,11 +6,21 @@
 //! `### Added`, `### Changed` and `### Fixed`: each a `- ` line, one plain sentence, carried on by
 //! indented lines. Sections released before the groups list `- **Title**: text` items alone, and
 //! read as they were published.
+//!
+//! The next release's items are not written in the file: each is a note of its own in
+//! [`NEXT`], `<name>.<added|changed|fixed>.md`, which [`with_next`] lists under `## Unreleased`.
+//! Pull requests that each added a line to the same list conflicted whenever two were open at
+//! once; a file of their own never does. `release-version` writes them into the file as it dates
+//! the section, and deletes them.
 
 use crate::Version;
 
 /// The notes, from the repository's root.
 pub const FILE: &str = "apps/gpui/WHATS_NEW.md";
+/// The folder of the next release's items, one file each, from the repository's root.
+pub const NEXT: &str = "apps/gpui/whats-new";
+/// The one file in [`NEXT`] that is not an item: what the folder is for.
+pub const NEXT_README: &str = "README.md";
 /// The heading of the section the next release's notes go in.
 pub const UNRELEASED: &str = "Unreleased";
 /// The longest item, title and text together: a player reads a line at a glance, and skips a
@@ -46,6 +56,162 @@ impl Kind {
         Kind::ALL
             .into_iter()
             .find(|kind| kind.heading().eq_ignore_ascii_case(heading.trim()))
+    }
+}
+
+/// The item a file in [`NEXT`] holds: its group, from its name (`<name>.added.md`, `.changed.md`
+/// or `.fixed.md`), and its sentence as one `- ` line. Refused when the name names no group, or
+/// the file holds no sentence, more than one item, or a heading.
+pub fn next_item(name: &str, text: &str) -> Result<(Kind, String), String> {
+    let kind = name
+        .strip_suffix(".md")
+        .and_then(|stem| stem.rsplit_once('.'))
+        .filter(|(stem, _)| !stem.is_empty())
+        .and_then(|(_, group)| {
+            Kind::ALL
+                .into_iter()
+                .find(|kind| kind.heading().to_lowercase() == group)
+        })
+        .ok_or_else(|| {
+            format!(
+                "{NEXT}/{name} should be named <name>.added.md, <name>.changed.md or \
+                 <name>.fixed.md."
+            )
+        })?;
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    if lines.is_empty() {
+        return Err(format!(
+            "{NEXT}/{name} is empty: write the item's sentence in it."
+        ));
+    }
+    if lines.iter().any(|line| line.starts_with('#'))
+        || lines.iter().skip(1).any(|line| line.starts_with("- "))
+    {
+        return Err(format!(
+            "{NEXT}/{name} holds more than one item: give each item a file of its own, its group \
+             in its name."
+        ));
+    }
+    let sentence = lines.join(" ");
+    let sentence = sentence.strip_prefix("- ").unwrap_or(&sentence);
+    Ok((kind, format!("- {sentence}")))
+}
+
+/// `notes` with the items of `next` (each file of [`NEXT`], its name and text) listed under
+/// `## Unreleased`, after those already there, each group in file name order. Unchanged when
+/// `next` is empty. Refused with every file that does not read (`next_item`), or when the notes
+/// have no `## Unreleased` or a group there that is not Added, Changed or Fixed.
+pub fn with_next(notes: &str, next: &[(&str, &str)]) -> Result<String, Vec<String>> {
+    if next.is_empty() {
+        return Ok(notes.to_string());
+    }
+    let mut next: Vec<(&str, &str)> = next.to_vec();
+    next.sort_by_key(|(name, _)| *name);
+    let mut problems = Vec::new();
+    let mut added: Vec<(Kind, String)> = Vec::new();
+    for (name, text) in next {
+        match next_item(name, text) {
+            Ok(item) => added.push(item),
+            Err(problem) => problems.push(problem),
+        }
+    }
+    let heading = format!("## {UNRELEASED}");
+    let lines: Vec<&str> = notes.lines().collect();
+    let Some(start) = lines.iter().position(|line| line.trim_end() == heading) else {
+        problems.push(format!(
+            "{FILE} has no `{heading}` section for the next release."
+        ));
+        return Err(problems);
+    };
+    let end = lines
+        .iter()
+        .skip(start + 1)
+        .position(|line| line.starts_with("## "))
+        .map_or(lines.len(), |offset| start + 1 + offset);
+    // The section as written: its summary, then each item's lines by group.
+    let mut summary: Vec<&str> = Vec::new();
+    let mut loose: Vec<String> = Vec::new();
+    // In `Kind::ALL`'s order, as a section lists them.
+    let mut grouped: [Vec<String>; 3] = Default::default();
+    let mut group: Option<Kind> = None;
+    let mut in_items = false;
+    for line in lines.get(start + 1..end).unwrap_or_default() {
+        let trimmed = line.trim();
+        if let Some(name) = line.strip_prefix("### ") {
+            match Kind::of(name) {
+                Some(kind) => group = Some(kind),
+                None => problems.push(format!(
+                    "{UNRELEASED} has a group \"{name}\": list items under Added, Changed or Fixed."
+                )),
+            }
+            in_items = true;
+        } else if trimmed.starts_with("- ") {
+            in_items = true;
+            match group {
+                Some(kind) => bucket(&mut grouped, kind).push(line.to_string()),
+                None => loose.push(line.to_string()),
+            }
+        } else if !in_items {
+            summary.push(line);
+        } else if !trimmed.is_empty() {
+            // An item carried on by an indented line.
+            let last = match group {
+                Some(kind) => bucket(&mut grouped, kind).last_mut(),
+                None => loose.last_mut(),
+            };
+            if let Some(last) = last {
+                last.push('\n');
+                last.push_str(line);
+            }
+        }
+    }
+    if !problems.is_empty() {
+        return Err(problems);
+    }
+    for (kind, item) in added {
+        bucket(&mut grouped, kind).push(item);
+    }
+    let mut section = vec![heading.clone(), String::new()];
+    let summary = summary.join("\n");
+    if !summary.trim().is_empty() {
+        section.push(summary.trim().to_string());
+        section.push(String::new());
+    }
+    if !loose.is_empty() {
+        section.append(&mut loose);
+        section.push(String::new());
+    }
+    for (kind, items) in Kind::ALL.into_iter().zip(grouped) {
+        if items.is_empty() {
+            continue;
+        }
+        section.push(format!("### {}", kind.heading()));
+        section.push(String::new());
+        section.extend(items);
+        section.push(String::new());
+    }
+    let (before, after) = lines.split_at(start);
+    let after = after.get(end - start..).unwrap_or_default();
+    let mut out: Vec<String> = before.iter().map(|line| line.to_string()).collect();
+    out.extend(section);
+    out.extend(after.iter().map(|line| line.to_string()));
+    let mut text = out.join("\n");
+    if notes.ends_with('\n') {
+        text.push('\n');
+    }
+    Ok(text)
+}
+
+fn bucket(groups: &mut [Vec<String>; 3], kind: Kind) -> &mut Vec<String> {
+    let [added, changed, fixed] = groups;
+    match kind {
+        Kind::Added => added,
+        Kind::Changed => changed,
+        Kind::Fixed => fixed,
     }
 }
 
@@ -384,6 +550,95 @@ mod tests {
             problems(&long)[0].contains("summary over"),
             "{:?}",
             problems(&long)
+        );
+    }
+
+    /// Each item of the next release is a file of its own, so two pull requests that each add one
+    /// never edit the same lines; they are listed under `## Unreleased` by group, after any
+    /// written there, and the rest of the notes is left as it was.
+    #[test]
+    fn the_next_releases_items_are_listed_under_unreleased() {
+        let notes = "# What's new\n\nIntro.\n\n## Unreleased\n\nThe summary,\nwrapped.\n\n\
+            ### Fixed\n\n- Written here.\n  Carried on.\n\n## 2026.11.4 (2026-11-20)\n\n\
+            ### Added\n\n- Old.\n";
+        let next = [
+            ("zebra.added.md", "Second by name.\n"),
+            ("clock.fixed.md", "- Clocks no longer\nskip.\n"),
+            ("alpha.added.md", "First by name."),
+        ];
+        assert_eq!(
+            with_next(notes, &next).as_deref(),
+            Ok(
+                "# What's new\n\nIntro.\n\n## Unreleased\n\nThe summary,\nwrapped.\n\n\
+                ### Added\n\n- First by name.\n- Second by name.\n\n### Fixed\n\n\
+                - Written here.\n  Carried on.\n- Clocks no longer skip.\n\n\
+                ## 2026.11.4 (2026-11-20)\n\n### Added\n\n- Old.\n"
+            )
+        );
+        // Nothing to add leaves the notes as they are.
+        assert_eq!(with_next(notes, &[]).as_deref(), Ok(notes));
+        // An empty section takes them too, and they read as its items.
+        let fresh = with_next(
+            "## Unreleased\n\n## 2026.11.4 (2026-11-20)\n\n- **Old**: o.\n",
+            &next,
+        )
+        .unwrap();
+        let section = section(&fresh, UNRELEASED).unwrap();
+        let kinds: Vec<_> = section.items().into_iter().map(|item| item.kind).collect();
+        assert_eq!(
+            kinds,
+            [Some(Kind::Added), Some(Kind::Added), Some(Kind::Fixed)]
+        );
+        assert_eq!(sections(&fresh)[1].items().len(), 1);
+    }
+
+    /// A file names its group, and holds one item: what does not is named, every one at once.
+    #[test]
+    fn a_next_item_names_its_group_and_holds_one_sentence() {
+        assert_eq!(
+            next_item("board.changed.md", "  - The board\n  is larger.\n"),
+            Ok((Kind::Changed, "- The board is larger.".into()))
+        );
+        for name in [
+            "board.md",
+            "board.new.md",
+            "board.Added.md",
+            ".added.md",
+            "board.added.txt",
+        ] {
+            assert!(
+                next_item(name, "Text.")
+                    .unwrap_err()
+                    .contains("should be named"),
+                "{name}"
+            );
+        }
+        assert!(
+            next_item("a.added.md", "\n \n")
+                .unwrap_err()
+                .contains("is empty")
+        );
+        for text in ["- One.\n- Two.\n", "### Added\n\n- One.\n"] {
+            assert!(
+                next_item("a.added.md", text)
+                    .unwrap_err()
+                    .contains("more than one"),
+                "{text}"
+            );
+        }
+        assert_eq!(
+            with_next("## Unreleased\n", &[("a.md", "x"), ("b.fixed.md", "")])
+                .unwrap_err()
+                .len(),
+            2
+        );
+        assert!(
+            with_next("## 2026.11.4 (2026-11-20)\n", &[("a.added.md", "x")]).unwrap_err()[0]
+                .contains("no `## Unreleased`")
+        );
+        assert!(
+            with_next("## Unreleased\n\n### New\n\n- x\n", &[("a.added.md", "x")]).unwrap_err()[0]
+                .contains("group \"New\"")
         );
     }
 

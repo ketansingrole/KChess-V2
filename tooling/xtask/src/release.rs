@@ -1,7 +1,7 @@
 //! Releases: the next version (`kchess_delta::Version`), its notes, and the checks a release
 //! commit and its tag pass. The workspace version in Cargo.toml is the release.
 
-use kchess_delta::notes::{self, FILE as NOTES, UNRELEASED};
+use kchess_delta::notes::{self, FILE as NOTES, NEXT, NEXT_README, UNRELEASED};
 use kchess_delta::{Asset, Version};
 
 use crate::util::{Result, output, root, run, say, version, workspace_version};
@@ -52,15 +52,41 @@ pub fn date_notes(notes: &str, version: &str, date: &str) -> Result<String> {
     let empty = notes::section(notes, UNRELEASED).is_none_or(|section| section.items().is_empty());
     let Some((head, rest)) = split.filter(|_| !empty) else {
         return Err(format!(
-            "{NOTES} has nothing under {unreleased}. Write what this release brings there: a \
-             summary, then one plain sentence each under `### Added`, `### Changed` or \
-             `### Fixed`, then run release-version again."
+            "{NOTES} has nothing under {unreleased}, and {NEXT} no items. Write what this \
+             release brings: a file in {NEXT} for each item, named <name>.added.md, \
+             .changed.md or .fixed.md, then run release-version again."
         ));
     };
+    // Its items are written one by one, in their own pull requests; what the release is about is
+    // written once they are all in.
+    if notes::section(notes, UNRELEASED)
+        .is_some_and(|section| section.grouped() && section.summary().is_none())
+    {
+        return Err(format!(
+            "{NOTES} has no summary under {unreleased}. Write two or three sentences there on \
+             what this release is about, then run release-version again."
+        ));
+    }
     if notes::section(notes, version).is_some() {
         return Err(format!("{NOTES} already has a section for {version}."));
     }
     Ok(format!("{head}{heading}\n## {version} ({date})\n{rest}"))
+}
+
+/// Each item of the next release in `NEXT`: its file's name and text.
+fn next_items() -> Result<Vec<(String, String)>> {
+    let mut items = Vec::new();
+    for entry in std::fs::read_dir(root().join(NEXT)).map_err(|cause| cause.to_string())? {
+        let entry = entry.map_err(|cause| cause.to_string())?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        // Not its README, nor a file the system hides there (macOS's `.DS_Store`).
+        if name == NEXT_README || name.starts_with('.') {
+            continue;
+        }
+        let text = std::fs::read_to_string(entry.path()).map_err(|cause| cause.to_string())?;
+        items.push((name, text));
+    }
+    Ok(items)
 }
 
 /// The items of `version`'s section in `notes`, as the release's text; none when it has none.
@@ -94,11 +120,21 @@ pub fn next() -> Result {
     // The notes first: refused, nothing has changed.
     let notes_path = root().join(NOTES);
     let notes = std::fs::read_to_string(&notes_path).map_err(|cause| cause.to_string())?;
+    let items = next_items()?;
+    let named: Vec<(&str, &str)> = items
+        .iter()
+        .map(|(name, text)| (name.as_str(), text.as_str()))
+        .collect();
+    let notes = notes::with_next(&notes, &named).map_err(|problems| problems.join("\n"))?;
     let notes = date_notes(&notes, &next, &format!("{year}-{month:02}-{day:02}"))?;
     let path = root().join("Cargo.toml");
     let manifest = std::fs::read_to_string(&path).map_err(|cause| cause.to_string())?;
     std::fs::write(&path, with_version(&manifest, &next)?).map_err(|cause| cause.to_string())?;
     std::fs::write(&notes_path, notes).map_err(|cause| cause.to_string())?;
+    // Written into the notes, the items' files go: the next release starts with none.
+    for (name, _) in &items {
+        std::fs::remove_file(root().join(NEXT).join(name)).map_err(|cause| cause.to_string())?;
+    }
     // The workspace crates' versions in every lock follow.
     for manifest in LOCKED {
         run(
@@ -113,7 +149,8 @@ pub fn next() -> Result {
         )?;
     }
     say(&format!(
-        "Cargo.toml is now {next}. Review and stage Cargo.toml, Cargo.lock, fuzz/Cargo.lock and {NOTES}, run `cargo xtask check`,\n\
+        "Cargo.toml is now {next}. Review and stage Cargo.toml, Cargo.lock, fuzz/Cargo.lock, {NOTES} and the items\n\
+         deleted from {NEXT}, run `cargo xtask check`,\n\
          then commit the release change to main. The tag must be v{next}, pointing at that commit on\n\
          origin/main with green CI. Pushing the tag creates a draft release; publishing is separate."
     ));
@@ -727,5 +764,25 @@ mod tests {
         // Nothing new to say: no release yet.
         assert!(date_notes(&dated, "2026.11.5", "2026-11-21").is_err());
         assert!(date_notes("# What's new\n", "2026.11.4", "2026-11-20").is_err());
+    }
+
+    /// The items come from their own files, so nobody writes the summary along the way: a
+    /// release without one is refused until it is written, and with one, it goes out with them.
+    #[test]
+    fn a_release_needs_its_summary_once_its_items_are_in() {
+        let notes =
+            "# What's new\n\n## Unreleased\n\n## 2026.11.3 (2026-11-04)\n\n- **Old**: before.\n";
+        let items = kchess_delta::notes::with_next(notes, &[("a.added.md", "You can.")]).unwrap();
+        assert!(
+            date_notes(&items, "2026.11.4", "2026-11-20")
+                .unwrap_err()
+                .contains("no summary under ## Unreleased")
+        );
+        let summed = items.replace("## Unreleased\n", "## Unreleased\n\nWhat it is about.\n");
+        let dated = date_notes(&summed, "2026.11.4", "2026-11-20").unwrap();
+        assert_eq!(
+            release_notes(&dated, "2026.11.4").as_deref(),
+            Some("What it is about.\n\n### Added\n\n- You can.")
+        );
     }
 }

@@ -12,7 +12,7 @@ prepare the version change:
 ```bash
 cargo xtask release-version   # fetches origin's tags; updates Cargo.toml, both Cargo.locks and WHATS_NEW.md
 cargo xtask check
-git add Cargo.toml Cargo.lock fuzz/Cargo.lock apps/gpui/WHATS_NEW.md
+git add Cargo.toml Cargo.lock fuzz/Cargo.lock apps/gpui/WHATS_NEW.md apps/gpui/whats-new
 git commit -m "Release <version>"
 ```
 
@@ -83,12 +83,15 @@ creating/pushing a tag or publishing a release.
 - Use `cargo xtask release-version`. It must successfully fetch tags from `origin` first.
   If fetching fails, restore access and retry; do not select a version from stale tags.
   Commit `Cargo.toml`, `Cargo.lock` and `fuzz/Cargo.lock`; the lockfiles must match the workspace version.
-- The release's notes are `apps/gpui/WHATS_NEW.md`'s `## Unreleased` items, which
-  `release-version` turns into `## <version> (<date>)` and refuses to release without. The app
+- The release's notes are the items in `apps/gpui/whats-new/`, one file each, under the summary
+  in `apps/gpui/WHATS_NEW.md`'s `## Unreleased`. Write that summary first: two or three sentences
+  on what the release is about. `release-version` lists the items under it, turns the section
+  into `## <version> (<date>)` and deletes their files, and refuses to release without a summary
+  or items. The app
   shows them once after the update (Settings → Updates → What's new keeps them), and the draft
   release and the App Store's What's New take the same text. Read them in the release commit's
   diff as a player would: only what changed for them, no internals, nothing that did not ship.
-  Commit `WHATS_NEW.md` with the version.
+  Commit `WHATS_NEW.md` and the deleted files with the version.
 - Release only a commit on `origin/main` whose CI is green. Include every intended file,
   including new/untracked files; explicitly stage the files instead of relying on
   `git commit -am`. Keep the working tree clean before tagging and verify CI is green

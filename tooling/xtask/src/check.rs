@@ -1062,10 +1062,17 @@ mod tests {
         for file in [
             "THIRD_PARTY_NOTICES.md",
             "apps/gpui/WHATS_NEW.md",
+            "apps/gpui/whats-new/missed-puzzles-return.added.md",
             "deny.toml",
         ] {
             assert!(!is_document(file), "{file}");
         }
+        // The next release's items are read by the app's tests, which check them.
+        let item = "apps/gpui/whats-new/missed-puzzles-return.added.md";
+        assert_eq!(
+            scope_of(item, package_of(item)),
+            Scope::Packages(vec!["kchess-gpui".into()])
+        );
         let modules = packaging_modules(&root()).unwrap();
         for module in ["deltas", "fairy", "pinned", "util", "voice"] {
             assert!(modules.iter().any(|m| m == module), "{module}: {modules:?}");

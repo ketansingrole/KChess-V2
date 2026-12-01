@@ -50,8 +50,9 @@ versions, tagging, verification and assets.
 - Creating a release means preparing a **draft**. Publish only when the user asks. A request to
   fix code, build installers or reduce size does not authorize creating or pushing a tag.
 - Versions come from `cargo xtask release-version` (`YEAR.MONTH.COUNTER`, UTC month). Never pick
-  one by hand from stale tags. It dates the `## Unreleased` notes in `apps/gpui/WHATS_NEW.md` and
-  refuses an empty section; never invent notes to get past it: write what the release brings.
+  one by hand from stale tags. It writes the items in `apps/gpui/whats-new/` under `## Unreleased`
+  in `apps/gpui/WHATS_NEW.md`, dates that section and deletes the files; it refuses a release
+  with no items or no summary. Never invent notes to get past it: write what the release brings.
 - Release only a green commit on `origin/main`, after `cargo xtask release-verify`. Push only that
   tag. Never force-push, move, reuse or delete a release tag.
 - A published release is permanent: ship fixes in the next version. Replace assets only while
@@ -116,11 +117,14 @@ versions, tagging, verification and assets.
 on the GitHub release and in the App Store. Its readers play chess; they are not developers.
 
 - Each section opens with a summary: two or three sentences on what the release is about, 400
-  characters at most. Update the `## Unreleased` summary when a change shifts what the release
-  is about.
+  characters at most. The `## Unreleased` summary is written when the release is prepared;
+  `release-version` refuses a release without one.
 - Then its items, each under `### Added` (something you can do now), `### Changed` (something
   that works differently or better) or `### Fixed` (something that went wrong and no longer
-  does). A change a player would notice adds one `- ` line in the same pull request.
+  does). A change a player would notice adds its item in the same pull request as a file of its
+  own in `apps/gpui/whats-new/`, `<name>.added.md`, `.changed.md` or `.fixed.md`, holding the
+  sentence alone (its README). Never add a line under `## Unreleased`: two open pull requests
+  that each did conflicted, and the app's tests refuse it.
 - Each item is one plain sentence, two at most, saying what the app or a screen now does:
   "The Database page lists the games in your databases." "Voice input no longer freezes
   KChess." Write as you would tell a friend who plays chess: everyday words, "you" for the
@@ -136,7 +140,7 @@ on the GitHub release and in the App Store. Its readers play chess; they are not
   few fixes a player notices most and ends with "Many smaller fixes."
 - Only what is in the build and works. Changes with nothing a player would see (internal,
   tests, docs, tooling) add nothing.
-- Extend an existing item when a later change grows the same feature. Never edit a dated
+- Extend an existing item (its file) when a later change grows the same feature. Never edit a dated
   section: a published release's notes are permanent too. Sections released before the groups
   keep their `- **Title**: text` lines.
 
