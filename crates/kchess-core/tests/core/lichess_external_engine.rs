@@ -82,6 +82,11 @@ async fn registered_engines_are_listed_registered_renamed_used_and_deleted() {
     assert_eq!(asked[0].header("Authorization"), Some(ALICE_LOGIN));
     // The client secret never leaves the core.
     assert!(!listed.to_string().contains("ees_"));
+    let one = core
+        .call("lichessEngine", vec![json!("Alice"), json!("eei_one")])
+        .await
+        .unwrap();
+    assert_eq!(one, listed[0]);
 
     // Registering this computer's engine serves it at once.
     assert_eq!(
@@ -131,7 +136,13 @@ async fn registered_engines_are_listed_registered_renamed_used_and_deleted() {
         .unwrap();
     assert_eq!(renamed["name"], "Study PC");
     assert_eq!(renamed["here"], true);
-    let update = body(&fixture.to("/api/external-engine/eei_one")[1]);
+    let update = body(
+        fixture
+            .to("/api/external-engine/eei_one")
+            .iter()
+            .find(|seen| seen.method == "PUT")
+            .expect("the update"),
+    );
     assert_eq!(
         update,
         json!({ "name": "Study PC", "maxThreads": 4, "maxHash": 512, "variants": ["chess"],
@@ -239,19 +250,26 @@ async fn a_bad_engine_or_name_is_refused() {
     let fixture = serve(|_| Reply::Json(200, "{}".into())).await;
     let profile = signed_in::open(&fixture.base).await;
     let core = &profile.core;
-    let refused = core
-        .call("lichessEngine", vec![json!("Alice"), json!("../token")])
-        .await
-        .unwrap_err();
-    assert_eq!(refused.message, "Invalid engine.");
-    let refused = core
-        .call(
-            "renameLichessEngine",
-            vec![json!("Alice"), json!("eei_one"), json!(" ab ")],
-        )
-        .await
-        .unwrap_err();
-    assert_eq!(refused.message, "Names are 3 characters or more.");
+    for id in [json!("../token"), json!(7)] {
+        let refused = core
+            .call("lichessEngine", vec![json!("Alice"), id])
+            .await
+            .unwrap_err();
+        assert_eq!(refused.message, "Invalid engine.");
+    }
+    for (name, message) in [
+        (json!(" ab "), "Names are 3 characters or more."),
+        (json!(7), "Invalid name."),
+    ] {
+        let refused = core
+            .call(
+                "renameLichessEngine",
+                vec![json!("Alice"), json!("eei_one"), name],
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(refused.message, message);
+    }
     assert!(
         fixture
             .requests()
@@ -259,6 +277,29 @@ async fn a_bad_engine_or_name_is_refused() {
             .all(|seen| !seen.path().starts_with("/api/external-engine"))
     );
     core.close().await;
+}
+
+/// A provider serving the fake engine, logging to `log`, from the engine host at `base`.
+fn serving(base: &str, log: &std::path::Path) -> Provider {
+    let host = support::host();
+    let ctx = support::context(&host, support::scheduler(2, false), "search", log);
+    let provider = Provider::new(ctx);
+    let policy = Policy::new(
+        Arc::clone(&host) as Arc<dyn Host>,
+        Arc::new(kchess_core::usage::Unmetered) as Arc<dyn kchess_core::usage::Meter>,
+        fixtures::http_client(),
+        tokio_util::sync::CancellationToken::new(),
+    );
+    provider.start(
+        "provider-secret".to_string(),
+        ProviderParts {
+            host: EngineHost::new(LichessClient::with_base(base, policy)),
+            configured: Arc::new(|| Box::pin(async { Ok(support::fake_path()) })),
+            blocked: Arc::new(|| false),
+        },
+    );
+    assert!(provider.serving());
+    provider
 }
 
 /// A provider takes a request, searches it with this computer's engine to the limit asked, and
@@ -283,25 +324,8 @@ async fn a_provider_streams_its_search_for_a_request() {
         _ => Reply::Json(200, "{}".into()),
     })
     .await;
-    let host = support::host();
     let log = support::log_path("provider-stream");
-    let ctx = support::context(&host, support::scheduler(2, false), "search", &log);
-    let provider = Provider::new(ctx);
-    let policy = Policy::new(
-        Arc::clone(&host) as Arc<dyn Host>,
-        Arc::new(kchess_core::usage::Unmetered) as Arc<dyn kchess_core::usage::Meter>,
-        fixtures::http_client(),
-        tokio_util::sync::CancellationToken::new(),
-    );
-    provider.start(
-        "provider-secret".to_string(),
-        ProviderParts {
-            host: EngineHost::new(LichessClient::with_base(&fixture.base, policy)),
-            configured: Arc::new(|| Box::pin(async { Ok(support::fake_path()) })),
-            blocked: Arc::new(|| false),
-        },
-    );
-    assert!(provider.serving());
+    let provider = serving(&fixture.base, &log);
     let answered = fixture.requested("/api/external-engine/work/job1", 1).await;
     let lines: Vec<&str> = answered[0].body.lines().collect();
     assert!(
@@ -331,4 +355,75 @@ async fn a_provider_streams_its_search_for_a_request() {
     );
     provider.stop();
     assert!(!provider.serving());
+}
+
+/// A live game ends the search in progress, and an engine changed in Settings ends it and closes
+/// the engine; serving goes on, and the next request opens the engine again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_live_game_or_a_new_engine_ends_the_search_and_serving_goes_on() {
+    let mut handed = 0;
+    let fixture = serve(move |seen| match seen.path() {
+        "/api/external-engine/work" if handed < 3 => {
+            handed += 1;
+            // The first two search until they are stopped; the last to a depth.
+            let mut work = json!({ "sessionId": "s", "variant": "chess", "initialFen": START,
+                                   "moves": [] });
+            if handed < 3 {
+                work["movetime"] = json!(600_000);
+            } else {
+                work["depth"] = json!(12);
+            }
+            Reply::Json(
+                200,
+                json!({ "id": format!("job{handed}"), "work": work,
+                        "engine": engine("eei_kchess", "KChess") })
+                .to_string(),
+            )
+        }
+        "/api/external-engine/work" => Reply::Hang,
+        _ => Reply::Json(200, "{}".into()),
+    })
+    .await;
+    let log = support::log_path("provider-interrupt");
+    let provider = serving(&fixture.base, &log);
+    let searches = |log: &std::path::Path| {
+        support::received(log)
+            .iter()
+            .filter(|line| *line == "go movetime 600000")
+            .count()
+    };
+    let searching = |count: usize| {
+        let log = log.clone();
+        move || (searches(&log) == count).then_some(())
+    };
+
+    // A live game began: the search stops, and its upload ends without a best move, so the
+    // asker never takes the interrupted search for a finished one.
+    support::wait_until(Duration::from_secs(20), "the first search", searching(1)).await;
+    provider.interrupt();
+    let answered = fixture.requested("/api/external-engine/work/job1", 1).await;
+    assert!(
+        !answered[0].body.contains("bestmove"),
+        "{:?}",
+        answered[0].body
+    );
+    assert!(support::received(&log).contains(&"stop".to_string()));
+
+    // Serving went on; the engine changed in Settings: the search ends and the engine closes.
+    support::wait_until(Duration::from_secs(20), "the second search", searching(2)).await;
+    provider.restart_engine();
+    fixture.requested("/api/external-engine/work/job2", 1).await;
+
+    // The next request opens the engine again and is answered in full.
+    let answered = fixture.requested("/api/external-engine/work/job3", 1).await;
+    assert!(answered[0].body.lines().last().unwrap().starts_with("bestmove "));
+    let received = support::received(&log);
+    assert!(received.contains(&"go depth 12".to_string()), "{received:?}");
+    assert_eq!(
+        received.iter().filter(|line| *line == "uci").count(),
+        2,
+        "{received:?}"
+    );
+    assert!(provider.serving());
+    provider.stop();
 }
