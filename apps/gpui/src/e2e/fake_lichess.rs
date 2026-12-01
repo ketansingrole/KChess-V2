@@ -1219,11 +1219,11 @@ fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()
     if method == "GET" && path.eq_ignore_ascii_case(&format!("/api/user/{WATCHED_PLAYER}")) {
         return Some(reply(out, &account(WATCHED_PLAYER)));
     }
-    // A game's spectator stream: its description, then nothing until the app hangs up.
-    if let Some(id) = path.strip_prefix("/api/stream/game/")
-        && let Some((white, black)) = watched_players(id)
-    {
+    // A game's spectator stream: its description, then nothing until the app hangs up. Every
+    // one is noted, so a test sees a game opened that should not have been.
+    if let Some(id) = path.strip_prefix("/api/stream/game/") {
         sent(request);
+        let (white, black) = watched_players(id)?;
         let description = json!({
             "id": id, "variant": { "key": "standard" }, "speed": "rapid",
             "status": { "name": "started" },
