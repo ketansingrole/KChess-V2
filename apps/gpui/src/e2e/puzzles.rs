@@ -865,6 +865,42 @@ fn puzzles_deleted_in_another_window_are_gone_here_too(cx: &mut gpui_kit::TestAp
     app.wait_for("the deleted puzzles", |_, cx| !installed(cx));
 }
 
+/// A status read asked before another window deleted the puzzles, answered after the read the
+/// delete started, no longer shows them installed again: every read shared one turn, and the
+/// last to arrive was shown.
+#[gpui_kit::test]
+fn an_earlier_status_read_does_not_bring_deleted_puzzles_back(cx: &mut gpui_kit::TestAppContext) {
+    use crate::puzzle_db::PuzzleDbHandle;
+    use kchess_contracts::calls::PuzzleDbStatus;
+    let mut app = Harness::start_with(cx, |profile| {
+        let rows = vec![kchess_core::puzzles::queries::DbPuzzle {
+            id: "fixture00".into(),
+            fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 b - - 0 1".into(),
+            moves: "g8h8 d1d8".into(),
+            rating: 800.,
+            plays: Some(100.),
+            themes: "mateIn1".into(),
+            openings: String::new(),
+            game_id: String::new(),
+        }];
+        kchess_core::puzzles::write_database(profile, &rows).expect("the fixture's puzzles");
+    });
+    app.open("Puzzles");
+    let installed = |cx: &gpui_kit::App| cx.global::<PuzzleDbHandle>().0.read(cx).installed();
+    app.wait_for("the downloaded puzzles", |_, cx| installed(cx));
+    let early = app.hold_answers::<PuzzleDbStatus>();
+    app.cx.update(|cx| {
+        let db = cx.global::<PuzzleDbHandle>().0.clone();
+        db.update(cx, |db, cx| db.refresh(cx));
+    });
+    early.stop_holding();
+    app.request(kchess_contracts::calls::PuzzleDbDelete {});
+    app.changed_elsewhere(&[kchess_contracts::types::ProfileArea::Puzzles]);
+    app.wait_for("the deleted puzzles", |_, cx| !installed(cx));
+    early.release();
+    app.holds_for_a_while("the puzzles deleted", |_, cx| !installed(cx));
+}
+
 /// A download that ends without this window starting it (its window closed, or it failed) no
 /// longer shows here as running: a window that had read it busy kept its Cancel, which did nothing.
 #[gpui_kit::test]

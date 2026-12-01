@@ -24,6 +24,26 @@ pub(super) fn wait_playable(app: &mut Harness) {
     });
 }
 
+/// The engine check a new game made counts, not an earlier one answered after it: the restored
+/// game's check (another variant, its engine missing) could come last and leave the new game
+/// waiting for an engine that was there.
+#[gpui_kit::test]
+fn an_earlier_engine_check_does_not_stop_a_new_game(cx: &mut gpui_kit::TestAppContext) {
+    use crate::pages::computer::ComputerPage;
+    let mut app = computer(cx);
+    app.cx.update(|cx| {
+        let page = crate::shell::view::<ComputerPage>(cx).expect("the page");
+        page.update(cx, |page, cx| {
+            let (earlier, later) = page.two_engine_checks();
+            page.answer_engine_check(later, true, cx);
+            page.answer_engine_check(earlier, false, cx);
+        });
+    });
+    app.holds_for_a_while("the game taking moves", |_, cx| {
+        crate::shell::view::<ComputerPage>(cx).is_some_and(|page| page.read(cx).takes_moves())
+    });
+}
+
 #[gpui_kit::test]
 fn a_clicked_move_is_played(cx: &mut gpui_kit::TestAppContext) {
     let mut app = computer(cx);

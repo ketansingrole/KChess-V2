@@ -128,6 +128,27 @@ fn ai_settings_offer_a_chatgpt_plan(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
+/// A ChatGPT status read asked before an effort was chosen, answered after it, no longer undoes
+/// the choice.
+#[gpui_kit::test]
+fn an_earlier_chatgpt_read_does_not_undo_a_choice(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_contracts::calls::AiStatus;
+    use kchess_contracts::types::AiEffort;
+    let mut app = Harness::start(cx);
+    app.open_settings("AI");
+    let effort = |cx: &gpui_kit::App| crate::ai::handle(cx).read(cx).status.effort;
+    let early = app.hold_answers::<AiStatus>();
+    app.cx
+        .update(|cx| crate::ai::handle(cx).update(cx, |ai, cx| ai.refresh(cx)));
+    early.stop_holding();
+    app.cx.update(|cx| {
+        crate::ai::handle(cx).update(cx, |ai, cx| ai.choose(None, AiEffort::High, cx))
+    });
+    app.wait_for("the effort chosen", |_, cx| effort(cx) == AiEffort::High);
+    early.release();
+    app.holds_for_a_while("the effort chosen", |_, cx| effort(cx) == AiEffort::High);
+}
+
 #[gpui_kit::test]
 fn a_category_opened_in_a_short_window_scrolls_into_its_list(cx: &mut gpui_kit::TestAppContext) {
     let mut app = Harness::start_with(cx, |profile| {
@@ -544,6 +565,58 @@ fn storage_lists_every_download_and_asks_before_filling_the_disk(
         window.try_find_by_label("Download anyway").is_none()
     });
     assert!(app.shows("db-install"), "nothing downloads");
+}
+
+/// Sizes read before Clean up, answered after the read Clean up started, no longer bring the
+/// removed files back.
+#[gpui_kit::test]
+fn an_earlier_size_read_does_not_bring_cleaned_up_files_back(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    use kchess_contracts::calls::LeftoverSize;
+    let mut app = Harness::start_with(cx, |dir| {
+        std::fs::create_dir_all(dir.join("IndexedDB/app.leveldb")).expect("IndexedDB");
+        std::fs::write(
+            dir.join("IndexedDB/app.leveldb/000003.log"),
+            vec![0; 3 << 20],
+        )
+        .expect("a leftover");
+    });
+    app.open_settings("Storage");
+    app.find("storage-leftovers");
+    let early = app.hold_answers::<LeftoverSize>();
+    // Storage shown again reads the sizes again.
+    app.open_settings("Sound");
+    app.open_settings("Storage");
+    early.stop_holding();
+    app.click("storage-leftovers-remove");
+    app.click_label("Clean up");
+    app.wait_gone("storage-leftovers");
+    early.release();
+    app.holds_for_a_while("the files cleaned up", |window, _| {
+        window.try_find("storage-leftovers").is_none()
+    });
+}
+
+/// A tablebase read asked before they were deleted, answered after the delete, no longer shows
+/// them installed again.
+#[gpui_kit::test]
+fn an_earlier_tablebase_read_does_not_bring_deleted_ones_back(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    use kchess_contracts::calls::TablebaseStatus;
+    let mut app = Harness::start_with(cx, super::practice::with_tablebases);
+    app.open_settings("Storage");
+    app.find("storage-tablebases-delete");
+    let early = app.hold_answers::<TablebaseStatus>();
+    app.open_settings("Sound");
+    app.open_settings("Storage");
+    early.stop_holding();
+    app.click("storage-tablebases-delete");
+    app.click_label("Delete");
+    app.wait_gone("storage-tablebases-delete");
+    early.release();
+    app.holds_for_a_while("the tablebases deleted", |window, _| {
+        window.try_find("storage-tablebases-delete").is_none()
+    });
 }
 
 /// What the Electron app left in the profile is listed with its size, and Clean up, once

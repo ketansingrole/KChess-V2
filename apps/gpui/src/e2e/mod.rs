@@ -840,6 +840,26 @@ impl Harness {
             .unwrap_or_else(|cause| panic!("{}: {}", C::METHOD, cause.message))
     }
 
+    /// Check that `holds` stays true on every frame for a while (120 looks), as answers held back
+    /// arrive: a state shown for a frame and then covered again by a later read still fails.
+    pub fn holds_for_a_while(
+        &mut self,
+        what: &str,
+        mut holds: impl FnMut(&mut Window, &mut App) -> bool,
+    ) {
+        let mut frames = 0;
+        let mut broke = false;
+        self.wait_for(what, |window, cx| {
+            broke |= !holds(window, cx);
+            frames += 1;
+            broke || frames > 120
+        });
+        assert!(
+            !broke,
+            "{what}: an earlier answer was shown over a later one"
+        );
+    }
+
     /// Hold back the answers to the calls of `C` the app sends until `stop_holding`: they reach
     /// it once released, after the answers to later calls, as a loaded machine can deliver them.
     pub fn hold_answers<C: kchess_contracts::calls::CoreCall>(

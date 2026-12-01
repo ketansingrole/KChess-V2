@@ -28,6 +28,12 @@ pub struct Ai {
     /// Slug and display name.
     pub models: Vec<(String, String)>,
     pub busy: bool,
+    /// The reads of `status`: the core answers them in any order, so only the latest counts, and
+    /// connecting, disconnecting or choosing makes every earlier one out of date. A read from
+    /// before a disconnect showed ChatGPT connected again; one from before a choice undid it.
+    reads: crate::loading::Epoch,
+    /// The reads of `models`, likewise; a disconnect makes them out of date.
+    model_reads: crate::loading::Epoch,
 }
 
 #[derive(Clone)]
@@ -40,6 +46,8 @@ pub fn init(cx: &mut App) {
         status: AiConnection::default(),
         models: Vec::new(),
         busy: false,
+        reads: crate::loading::Epoch::default(),
+        model_reads: crate::loading::Epoch::default(),
     });
     cx.set_global(AiHandle(ai.clone()));
     ai.update(cx, |ai, cx| ai.refresh(cx));
@@ -60,23 +68,31 @@ impl Ai {
         if connected {
             self.load_models(cx);
         } else {
+            self.model_reads.invalidate();
             self.models.clear();
         }
         cx.notify();
     }
 
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        let turn = self.reads.start();
         let read = cx.global::<AppCore>().request(calls::AiStatus {});
         cx.spawn(async move |this, cx| {
             let Some(status) = read.await.warn_on_err() else {
                 return;
             };
-            this.update(cx, |this, cx| this.adopt(status, cx)).ok();
+            this.update(cx, |this, cx| {
+                if this.reads.is_current(turn) {
+                    this.adopt(status, cx);
+                }
+            })
+            .ok();
         })
         .detach();
     }
 
     fn load_models(&mut self, cx: &mut Context<Self>) {
+        let turn = self.model_reads.start();
         let read = cx.global::<AppCore>().request(calls::AiModels {});
         cx.spawn(async move |this, cx| {
             let Some(answer) = read.await.warn_on_err() else {
@@ -87,6 +103,9 @@ impl Ai {
                 AiModelList::Refused { .. } => Vec::new(),
             };
             this.update(cx, |this, cx| {
+                if !this.model_reads.is_current(turn) {
+                    return;
+                }
                 this.models = models
                     .into_iter()
                     .map(|model| (model.slug, model.name))
@@ -114,6 +133,7 @@ impl Ai {
                 cx.notify();
                 match result {
                     Ok(status) => {
+                        this.reads.invalidate();
                         this.adopt(status, cx);
                         if first {
                             welcome(window, cx);
@@ -135,7 +155,11 @@ impl Ai {
             let Some(status) = done.await.warn_on_err() else {
                 return;
             };
-            this.update(cx, |this, cx| this.adopt(status, cx)).ok();
+            this.update(cx, |this, cx| {
+                this.reads.invalidate();
+                this.adopt(status, cx);
+            })
+            .ok();
         })
         .detach();
     }
@@ -151,6 +175,7 @@ impl Ai {
                 return;
             };
             this.update(cx, |this, cx| {
+                this.reads.invalidate();
                 this.status = status;
                 cx.notify();
             })

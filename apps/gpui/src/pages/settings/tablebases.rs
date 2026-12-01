@@ -17,10 +17,14 @@ use crate::widgets::{self, DownloadRow, format_bytes};
 impl SettingsPage {
     /// What the profile holds of the tablebases (`tablebaseStatus`).
     pub(super) fn refresh_tablebases(&mut self, cx: &mut Context<Self>) {
+        let read = self.tablebase_reads.start();
         let status = cx.global::<AppCore>().request(calls::TablebaseStatus {});
         cx.spawn(async move |this, cx| {
             let status = status.await;
             this.update(cx, |this, cx| {
+                if !this.tablebase_reads.is_current(read) {
+                    return;
+                }
                 match status {
                     Ok(status) => this.tablebases = Some(status),
                     Err(cause) => {
@@ -83,7 +87,7 @@ impl SettingsPage {
             this.update(cx, |this, cx| {
                 this.tablebase_progress = None;
                 match installed {
-                    Ok(status) => this.tablebases = Some(status),
+                    Ok(status) => this.tablebases_changed(status),
                     Err(cause) => {
                         this.tablebase_error =
                             Some(kchess_app::loading::failure("tablebases", &cause).into());
@@ -127,7 +131,7 @@ impl SettingsPage {
             let deleted = delete.await;
             this.update(cx, |this, cx| {
                 match deleted {
-                    Ok(status) => this.tablebases = Some(status),
+                    Ok(status) => this.tablebases_changed(status),
                     Err(cause) => {
                         this.tablebase_error =
                             Some(kchess_app::loading::failure("tablebases", &cause).into())
@@ -139,6 +143,12 @@ impl SettingsPage {
             .ok();
         })
         .detach();
+    }
+
+    /// What an install or a delete left: newer than every read asked before it.
+    fn tablebases_changed(&mut self, status: kchess_contracts::types::TablebaseStatus) {
+        self.tablebase_reads.invalidate();
+        self.tablebases = Some(status);
     }
 
     /// The bytes the tablebases take on disk.
