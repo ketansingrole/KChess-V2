@@ -701,6 +701,38 @@ fn a_player_who_comes_online_stays_online(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
+/// Two reads of the profiles overlapping: the first to end stopped the spinner while the second
+/// still read.
+#[gpui_kit::test]
+fn the_spinner_shows_until_the_latest_profile_read_ends(cx: &mut gpui_kit::TestAppContext) {
+    use crate::pages::friends::FriendsPage;
+    use kchess_contracts::calls::{CachedProfile, Profiles};
+    let (mut app, _lichess) = Harness::signed_in(cx, false);
+    app.open("Following");
+    follow(&mut app, "Bob");
+    app.find(("friend-name", 0usize));
+    let page = |cx: &mut gpui_kit::App| crate::shell::view::<FriendsPage>(cx).expect("the page");
+    let loading = |cx: &mut gpui_kit::App| page(cx).read(cx).loading_profiles();
+    app.wait_for_app("the profiles read", |cx| !loading(cx));
+    // The first read waits on its profiles from Lichess, the second on the saved ones.
+    let first = app.hold_answers::<Profiles>();
+    app.cx
+        .update(|cx| page(cx).update(cx, |page, cx| page.reload_profiles(cx)));
+    app.wait_for_app("the first read to ask Lichess", |_| first.held() == 1);
+    first.stop_holding();
+    let second = app.hold_answers::<CachedProfile>();
+    app.cx
+        .update(|cx| page(cx).update(cx, |page, cx| page.reload_profiles(cx)));
+    app.wait_for_app("the second read to ask for a saved profile", |_| {
+        second.held() == 1
+    });
+    second.stop_holding();
+    first.release();
+    app.holds_for_a_while("the spinner", |_, cx| loading(cx));
+    second.release();
+    app.wait_for_app("the latest read to end", |cx| !loading(cx));
+}
+
 /// Watch's Following tab counts who is online, read each time the page shows: an earlier read
 /// could arrive after a later one and count a player who had come online as offline again.
 #[gpui_kit::test]

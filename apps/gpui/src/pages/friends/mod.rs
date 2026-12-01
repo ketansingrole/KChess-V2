@@ -81,6 +81,11 @@ pub struct FriendsPage {
     /// known.
     order: Option<Vec<String>>,
     loading: bool,
+    /// The profiles being read: a later read replaces it, so the spinner stops when the latest
+    /// one ends. Two overlapping, the first to end stopped it while the second still read.
+    profiles_work: Option<Task<()>>,
+    /// The read under way asks for every profile, which the one replacing it asks for too.
+    profiles_everyone: bool,
     /// `gameLibraryOverview().versus`: the connected accounts' record against each player.
     versus: BTreeMap<String, GameRecord>,
     /// The reads of `versus`, in any order as `presence_polls`: only the latest one's is shown.
@@ -171,6 +176,8 @@ impl FriendsPage {
             names: Default::default(),
             profiles: HashMap::new(),
             profiles_asked: None,
+            profiles_work: None,
+            profiles_everyone: false,
             status: HashMap::new(),
             presence_polls: Epoch::default(),
             order: None,
@@ -189,6 +196,18 @@ impl FriendsPage {
     }
 
     /// Whether the list shows `name` online.
+    /// Read the followed players' profiles again, as opening the page does.
+    #[cfg(test)]
+    pub(crate) fn reload_profiles(&mut self, cx: &mut Context<Self>) {
+        self.load_profiles(cx);
+    }
+
+    /// The spinner beside the list shows.
+    #[cfg(test)]
+    pub(crate) fn loading_profiles(&self) -> bool {
+        self.loading
+    }
+
     #[cfg(test)]
     pub(crate) fn online(&self, name: &str) -> bool {
         self.status
@@ -266,14 +285,16 @@ impl FriendsPage {
         }
         let everyone = self
             .profiles_asked
-            .is_none_or(|asked| asked.elapsed() >= PROFILES_EVERY);
+            .is_none_or(|asked| asked.elapsed() >= PROFILES_EVERY)
+            || (self.loading && self.profiles_everyone);
+        self.profiles_everyone = everyone;
         if everyone {
             self.profiles_asked = Some(std::time::Instant::now());
         }
         self.loading = true;
         cx.notify();
         let core = cx.global::<AppCore>().clone();
-        cx.spawn(async move |this, cx| {
+        self.profiles_work = Some(cx.spawn(async move |this, cx| {
             let mut fresh = HashSet::new();
             for name in &names {
                 if let Some(saved) = core
@@ -325,8 +346,7 @@ impl FriendsPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        }));
     }
 
     /// Who is online or playing, fifty names a request.
