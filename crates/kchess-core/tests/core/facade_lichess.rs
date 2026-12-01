@@ -368,6 +368,30 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             true,
         ),
         (
+            "accountPreferences",
+            vec![json!("Alice")],
+            vec!["GET /api/account/preferences"],
+            true,
+        ),
+        (
+            "accountEmail",
+            vec![json!("Alice")],
+            vec!["GET /api/account/email"],
+            true,
+        ),
+        (
+            "accountKid",
+            vec![json!("Alice")],
+            vec!["GET /api/account/kid"],
+            true,
+        ),
+        (
+            "setAccountKid",
+            vec![json!("Alice"), json!(true)],
+            vec!["POST /api/account/kid?v=true"],
+            true,
+        ),
+        (
             "tournamentResults",
             vec![json!("Done1234"), json!(25)],
             vec!["GET /api/tournament/Done1234/results?nb=25"],

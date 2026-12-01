@@ -911,6 +911,9 @@ impl PlayersPage {
     }
 
     fn open_message(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if crate::accounts::handle(cx).read(cx).kid_mode(cx) {
+            return;
+        }
         let (Some(username), Some(account)) = (self.username(), Self::active_account(cx)) else {
             return;
         };
@@ -1119,7 +1122,11 @@ impl PageView for PlayersPage {
             actions.push(Action::Follow);
         }
         if !accounts.connected().is_empty() && not_me {
-            actions.extend([Action::Challenge, Action::Message]);
+            actions.push(Action::Challenge);
+            // Kid mode on Lichess allows no messages.
+            if !accounts.kid_mode(cx) {
+                actions.push(Action::Message);
+            }
         }
         if self.status.as_ref().is_some_and(|status| status.playing) {
             actions.push(Action::Watch);

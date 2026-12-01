@@ -61,6 +61,7 @@ mod gamedb_scale;
 mod gamedb_tcec;
 mod gamedb_tidy;
 mod gamedb_tournament;
+mod lichess_account;
 mod lichess_accounts;
 mod lichess_broadcasts;
 mod lichess_bulk_pairing;

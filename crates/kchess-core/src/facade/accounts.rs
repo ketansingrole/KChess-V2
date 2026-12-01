@@ -2,7 +2,7 @@
 
 use kchess_contracts::check::Username;
 use kchess_contracts::core_api::AccountsApi;
-use kchess_contracts::types::{AppData, LichessServer, LoginCheck};
+use kchess_contracts::types::{AppData, LichessPreferences, LichessServer, LoginCheck, Reply};
 
 use crate::core::Core;
 use crate::store::games;
@@ -43,5 +43,27 @@ impl AccountsApi for Core {
 
     async fn lichess_server(&self) -> Result<LichessServer> {
         self.services.lichess().server_version().await
+    }
+
+    async fn account_preferences(&self, account: Username) -> Result<Reply<LichessPreferences>> {
+        self.services
+            .lichess()
+            .account_preferences(&account.0)
+            .await
+    }
+
+    async fn account_email(&self, account: Username) -> Result<Reply<String>> {
+        self.services.lichess().account_email(&account.0).await
+    }
+
+    async fn account_kid(&self, account: Username) -> Result<Reply<bool>> {
+        self.services.lichess().account_kid(&account.0).await
+    }
+
+    async fn set_account_kid(&self, account: Username, on: bool) -> Result<Reply<bool>> {
+        self.services
+            .lichess()
+            .set_account_kid(&account.0, on)
+            .await
     }
 }
