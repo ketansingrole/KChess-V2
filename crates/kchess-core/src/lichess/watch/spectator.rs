@@ -401,7 +401,12 @@ impl Inner {
         session: u64,
         token: &CancellationToken,
     ) -> CoreResult<()> {
-        let path = format!("/api/tv/{}/feed", path_segment(channel));
+        // Lichess's featured game has a feed of its own, of the same records.
+        let path = if channel == kchess_contracts::types::FEATURED_CHANNEL {
+            "/api/tv/feed".to_string()
+        } else {
+            format!("/api/tv/{}/feed", path_segment(channel))
+        };
         let live = Arc::new(Mutex::new(TvLive::default()));
         loop {
             let live_for_lines = Arc::clone(&live);

@@ -1,10 +1,12 @@
 //! Lichess TV and broadcasts.
 
-use kchess_contracts::check::{BroadcastQuery, LichessId, WatchSession};
+use kchess_contracts::check::{
+    BroadcastQuery, GameId, GameIds, LichessId, StreamUsers, TvChannelKey, Username, WatchSession,
+};
 use kchess_contracts::core_api::SpectateApi;
 use kchess_contracts::types::{
-    BroadcastAlert, BroadcastRoundPlace, BroadcastSummary, BroadcastTourDetail, TvChannel,
-    WatchTarget,
+    BroadcastAlert, BroadcastRoundPlace, BroadcastSummary, BroadcastTourDetail, ChatLine, LiveGame,
+    LiveStreamer, PlayerGame, TvChannel, WatchTarget,
 };
 
 use crate::core::Core;
@@ -39,6 +41,50 @@ impl SpectateApi for Core {
     async fn stop_watching(&self, session: Option<WatchSession>) -> Result<()> {
         let session = session.map(|session| session.0);
         self.services.spectator().stop_mine(session);
+        Ok(())
+    }
+
+    async fn current_game(&self, username: Username) -> Result<PlayerGame> {
+        watch::current_game(self.services.lichess(), &username.0).await
+    }
+
+    async fn game_chat(&self, id: GameId) -> Result<Vec<ChatLine>> {
+        watch::game_chat(self.services.lichess(), &id.0).await
+    }
+
+    async fn tv_channel_games(&self, channel: TvChannelKey) -> Result<Vec<LiveGame>> {
+        watch::tv_channel_games(self.services.lichess(), &channel.0).await
+    }
+
+    async fn live_streamers(&self) -> Result<Vec<LiveStreamer>> {
+        watch::live_streamers(self.services.lichess()).await
+    }
+
+    async fn watch_players_games(&self, usernames: StreamUsers) -> Result<u64> {
+        self.refuse_watch_while_playing()?;
+        Ok(self
+            .services
+            .spectator()
+            .games()
+            .follow_players(usernames.0))
+    }
+
+    async fn watch_games(&self, ids: GameIds) -> Result<u64> {
+        self.refuse_watch_while_playing()?;
+        self.services.spectator().games().follow_boards(ids.0)
+    }
+
+    async fn add_watched_games(&self, session: WatchSession, ids: GameIds) -> Result<()> {
+        self.refuse_watch_while_playing()?;
+        self.services
+            .spectator()
+            .games()
+            .add_boards(session.0, ids.0)
+            .await
+    }
+
+    async fn stop_games(&self, session: WatchSession) -> Result<()> {
+        self.services.spectator().games().stop(session.0);
         Ok(())
     }
 

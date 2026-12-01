@@ -160,7 +160,8 @@ impl PlayersPage {
             .as_deref()
             .is_none_or(|me| !me.eq_ignore_ascii_case(&username));
         let status = self.status.clone().unwrap_or_default();
-        let playing_id = status.playing_id.clone();
+        let playing = status.playing;
+        let watched = username.clone();
         let title = profile.title.as_deref();
         let mut line = format!(
             "{} games · joined {}",
@@ -262,16 +263,19 @@ impl PlayersPage {
                                         })),
                                 )
                             })
-                            .children(playing_id.map(|id| {
-                                Button::new("players-watch")
-                                    .small()
-                                    .outline()
-                                    .icon(icon("tv"))
-                                    .label("Watch")
-                                    .on_click(move |_, window, cx| {
-                                        crate::pages::watch::watch_game(&id, window, cx)
-                                    })
-                            }))
+                            // Lichess finds the game they are playing.
+                            .when(playing, |row| {
+                                row.child(
+                                    Button::new("players-watch")
+                                        .small()
+                                        .outline()
+                                        .icon(icon("tv"))
+                                        .label("Watch")
+                                        .on_click(move |_, window, cx| {
+                                            crate::pages::watch::watch_player(&watched, window, cx)
+                                        }),
+                                )
+                            })
                             .children(self.relation.as_ref().map(|relation| {
                                 let label = if relation.blocking {
                                     "Unblock"

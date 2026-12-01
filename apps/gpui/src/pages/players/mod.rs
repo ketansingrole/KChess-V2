@@ -812,15 +812,8 @@ impl PlayersPage {
             Action::Follow => follow(username, window, cx),
             Action::Challenge => crate::pages::online::challenge(&username, window, cx),
             Action::Message => self.open_message(window, cx),
-            Action::Watch => {
-                let playing = self
-                    .status
-                    .as_ref()
-                    .and_then(|status| status.playing_id.clone());
-                if let Some(id) = playing {
-                    crate::pages::watch::watch_game(&id, window, cx);
-                }
-            }
+            // Lichess finds the game they are playing.
+            Action::Watch => crate::pages::watch::watch_player(&username, window, cx),
         }
     }
 
@@ -1025,11 +1018,7 @@ impl PageView for PlayersPage {
         if !accounts.connected().is_empty() && not_me {
             actions.extend([Action::Challenge, Action::Message]);
         }
-        if self
-            .status
-            .as_ref()
-            .is_some_and(|status| status.playing_id.is_some())
-        {
+        if self.status.as_ref().is_some_and(|status| status.playing) {
             actions.push(Action::Watch);
         }
         actions

@@ -1,6 +1,6 @@
-//! The Watch page: Lichess TV by channel, the games followed
-//! players are playing, and tournament broadcasts. One feed streams at a time, and only while the
-//! page is shown: leaving it stops the stream.
+//! The Watch page: Lichess TV by channel, the games followed players are playing, who is
+//! streaming, games side by side and tournament broadcasts. One feed streams at a time, besides
+//! the lists of games, and only while the page is shown: leaving it stops the streams.
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
@@ -41,6 +41,7 @@ use kchess_ui::icon;
 
 mod broadcast_engine;
 mod broadcasts;
+mod games;
 mod lists;
 pub mod live;
 mod remote_image;
@@ -61,6 +62,8 @@ const EARLY_KEPT: usize = 8;
 pub enum Tab {
     Tv,
     Friends,
+    Streamers,
+    Boards,
     Broadcasts,
 }
 
@@ -71,7 +74,13 @@ impl Tab {
 }
 
 impl PageTab for Tab {
-    const ALL: &'static [Tab] = &[Tab::Tv, Tab::Friends, Tab::Broadcasts];
+    const ALL: &'static [Tab] = &[
+        Tab::Tv,
+        Tab::Friends,
+        Tab::Streamers,
+        Tab::Boards,
+        Tab::Broadcasts,
+    ];
     const KEPT: fn(&ViewPreferences) -> Option<&String> = |prefs| prefs.watch_tab.as_ref();
     const KEEP: fn(Option<String>) -> ViewPreference = ViewPreference::WatchTab;
 
@@ -84,6 +93,20 @@ impl PageTab for Tab {
                 "Following games",
                 "users",
                 "friends players live",
+            ),
+            Tab::Streamers => (
+                "streamers",
+                "Streamers",
+                "Streamers",
+                "monitor",
+                "streaming live stream twitch youtube",
+            ),
+            Tab::Boards => (
+                "boards",
+                "Boards",
+                "Boards side by side",
+                "layout-grid",
+                "multi board several games side by side",
             ),
             Tab::Broadcasts => (
                 "broadcasts",
@@ -210,6 +233,9 @@ pub struct WatchPage {
     feed_started: Option<FeedStarted>,
     live: Live,
     broadcasts: Broadcasts,
+    /// The lists of live games: Following's, TV's other games, streamers, the boards side by
+    /// side and the watched game's chat.
+    games: games::Games,
     /// Followed players' presence by lowercase name.
     presence: std::collections::HashMap<String, UserPresence>,
     presence_error: Option<SharedString>,
@@ -258,6 +284,9 @@ impl WatchPage {
                         | CoreEvent::WatchState(_)
                         | CoreEvent::WatchBroadcast(_)),
                     ) => this.receive(event.clone(), cx),
+                    ClientEvent::Event(CoreEvent::WatchGames(update)) => {
+                        this.receive_games(update.clone(), cx)
+                    }
                     ClientEvent::Event(CoreEvent::Analysis(update)) => {
                         this.engine_update(update, cx)
                     }
@@ -309,6 +338,7 @@ impl WatchPage {
             feed_started: None,
             live: Live::new(cx),
             broadcasts: Broadcasts::new(window, cx),
+            games: games::Games::default(),
             presence: std::collections::HashMap::new(),
             presence_error: None,
             presence_polls: Epoch::default(),
@@ -353,6 +383,7 @@ impl WatchPage {
         self.load_broadcasts(cx);
         self.load_alerts(cx);
         self.resume(window, cx);
+        self.start_boards(cx);
         self.start_ticking(cx);
         self.read_engine_status(cx);
     }
@@ -362,6 +393,8 @@ impl WatchPage {
         self.shown = false;
         self._tick = None;
         self.stop(cx);
+        self.stop_following(cx);
+        self.stop_boards(cx);
         self.engine_changed(cx);
     }
 
@@ -401,6 +434,11 @@ impl WatchPage {
             |page: &mut WatchPage| &mut page.broadcasts.engine.engine,
             cx,
         );
+        // The lists' streams ended with it too.
+        if self.tab == Tab::Friends {
+            self.follow_players_games(cx);
+        }
+        self.start_boards(cx);
         if let (Some(target), Some(_)) = (self.target.clone(), self.session) {
             self.watch(target, cx);
         } else if self.round_session.is_some()
@@ -413,17 +451,22 @@ impl WatchPage {
 
     /// What the tab shows when it opens: TV's last channel, an open tournament's round.
     fn resume(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tab == Tab::Streamers {
+            self.load_streamers(cx);
+        }
         if Self::playing_own_game(cx) {
             return;
         }
         match self.tab {
+            Tab::Friends => self.follow_players_games(cx),
             Tab::Tv if self.target.is_none() => {
                 let channel = crate::prefs::get(cx)
                     .watch_channel
                     .clone()
                     .unwrap_or_else(|| "best".into());
-                let known =
-                    self.channels.is_empty() || self.channels.iter().any(|c| c.key == channel);
+                let known = self.channels.is_empty()
+                    || channel == kchess_contracts::types::FEATURED_CHANNEL
+                    || self.channels.iter().any(|c| c.key == channel);
                 self.watch_channel(if known { channel } else { "best".into() }, cx);
             }
             Tab::Broadcasts => {
@@ -444,6 +487,9 @@ impl WatchPage {
     fn choose_tab(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
         if tab == self.tab {
             return;
+        }
+        if self.tab == Tab::Friends {
+            self.stop_following(cx);
         }
         self.tab = tab;
         crate::prefs::set(cx, ViewPreference::WatchTab(Some(tab.key().to_string())));
@@ -524,8 +570,12 @@ impl WatchPage {
 
     /// Watch a live game: the Following tab, streaming it.
     pub fn watch_game(&mut self, id: &str, cx: &mut Context<Self>) {
-        self.tab = Tab::Friends;
-        crate::prefs::set(cx, ViewPreference::WatchTab(Some("friends".to_string())));
+        if self.tab != Tab::Friends {
+            self.tab = Tab::Friends;
+            crate::prefs::set(cx, ViewPreference::WatchTab(Some("friends".to_string())));
+            self.refresh_presence(cx);
+            self.follow_players_games(cx);
+        }
         self.watch(Target::Game(id.to_string()), cx);
     }
 
@@ -557,11 +607,13 @@ impl WatchPage {
 
     fn watch_channel(&mut self, channel: String, cx: &mut Context<Self>) {
         crate::prefs::set(cx, ViewPreference::WatchChannel(Some(channel.clone())));
+        self.load_more_games(&channel, cx);
         self.watch(Target::Channel(channel), cx);
     }
 
     /// `watch`: stream a channel or a game; its updates carry the session the core answers.
     fn watch(&mut self, target: Target, cx: &mut Context<Self>) {
+        self.forget_player_lookup();
         self.target = Some(target.clone());
         self.start_feed(
             Pending::Watch,
@@ -662,6 +714,7 @@ impl WatchPage {
         self.phase = None;
         self.target = None;
         self.live.clear();
+        self.clear_chat();
         self.broadcasts.pause_clocks();
         cx.notify();
     }
@@ -693,6 +746,7 @@ impl WatchPage {
             CoreEvent::WatchFrame(frame) if Some(frame.session) == self.session => {
                 self.phase = Some(WatchPhase::Connected);
                 self.live.set_frame(*frame, cx);
+                self.read_chat(cx);
             }
             CoreEvent::WatchState(state) if Some(state.session) == self.session => {
                 let connected = Some(WatchPhase::Connected);
@@ -883,9 +937,11 @@ impl Render for WatchPage {
         let notices = self.notices(cx, &palette);
         let body = match self.tab {
             Tab::Tv if self.tv_unreachable() => self.tv_error(cx, &palette),
-            Tab::Tv | Tab::Friends => self.live_layout(window, cx, &palette),
+            Tab::Tv | Tab::Friends | Tab::Streamers => self.live_layout(window, cx, &palette),
+            Tab::Boards => self.boards_body(window, cx, &palette),
             Tab::Broadcasts => self.broadcasts_body(window, cx, &palette),
         };
+        let more = self.more_games(cx, &palette);
         crate::game::surface::keys(div().id("watch-page"), &self.focus, cx)
             .on_key_down(cx.listener(Self::key))
             .size_full()
@@ -901,6 +957,7 @@ impl Render for WatchPage {
                     .child(header)
                     .children(notices)
                     .child(body)
+                    .children(more)
                     .when(self.tab == Tab::Tv, |page| {
                         page.children(self.live.past_games(cx, &palette))
                     }),
@@ -1047,7 +1104,8 @@ impl Steps for WatchPage {
     fn steps(&self, _: &App) -> Option<(usize, usize)> {
         match self.tab {
             Tab::Broadcasts => self.broadcasts.steps(),
-            Tab::Tv | Tab::Friends => self.live.steps(),
+            Tab::Tv | Tab::Friends | Tab::Streamers => self.live.steps(),
+            Tab::Boards => None,
         }
     }
 
@@ -1057,7 +1115,8 @@ impl Steps for WatchPage {
                 self.broadcasts.go_to(ply, cx);
                 self.engine_changed(cx);
             }
-            Tab::Tv | Tab::Friends => self.live.go_to(ply, cx),
+            Tab::Tv | Tab::Friends | Tab::Streamers => self.live.go_to(ply, cx),
+            Tab::Boards => {}
         }
         cx.notify();
     }
@@ -1139,6 +1198,14 @@ impl PageView for WatchPage {
 pub fn open_channel(channel: String, window: &mut Window, cx: &mut App) {
     kchess_nav::shell::show::<WatchPage>(window, cx, move |watch, window, cx| {
         watch.open_channel(channel, window, cx)
+    });
+}
+
+/// Watch the game a Lichess player is playing, as Lichess finds it.
+pub fn watch_player(name: &str, window: &mut Window, cx: &mut App) {
+    let name = name.to_string();
+    kchess_nav::shell::show::<WatchPage>(window, cx, move |watch, _, cx| {
+        watch.watch_player(&name, cx)
     });
 }
 

@@ -291,3 +291,73 @@ pub struct BroadcastRoundStarted {
     pub round_id: String,
     pub round_name: String,
 }
+
+/// The TV channel Lichess features on its own TV page (`/api/tv/feed`), watched as a channel
+/// of this key.
+pub const FEATURED_CHANNEL: &str = "featured";
+
+/// A player's game in progress, or else the last one they played (`currentGame`).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerGame {
+    pub game_id: String,
+    /// Still being played; false for the last game they finished.
+    pub ongoing: bool,
+}
+
+/// A game in a list of live games: a TV channel's best, the followed players' or a board of the
+/// boards being watched together.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveGame {
+    pub id: String,
+    pub white: WatchPlayer,
+    pub black: WatchPlayer,
+    /// Lichess's variant key (`standard`, `chess960`, …).
+    pub variant: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<String>,
+    pub finished: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "kchess_domain::color::option_by_name"
+    )]
+    pub winner: Option<Color>,
+    /// The position as far as Lichess has told, once known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fen: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_move: Option<String>,
+}
+
+/// `watch:games`: the games a games stream (`watchPlayersGames`, `watchGames`) knows now, all of
+/// them each time.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GamesUpdate {
+    pub session: u64,
+    pub games: Vec<LiveGame>,
+    /// The stream ended: Lichess closed it or it failed (`error`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// Someone streaming chess now (`liveStreamers`).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveStreamer {
+    /// Their Lichess username.
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The stream's title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub headline: Option<String>,
+}

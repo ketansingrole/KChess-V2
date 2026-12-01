@@ -1,6 +1,7 @@
 //! The lists beside the watched board: TV's channels and the followed players playing now.
 
 use super::*;
+use kchess_contracts::types::FEATURED_CHANNEL;
 
 impl WatchPage {
     pub(super) fn channel_list(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
@@ -25,6 +26,13 @@ impl WatchPage {
             .channels_error
             .clone()
             .filter(|_| self.channels.is_empty());
+        // Lichess's featured game heads the channels, as on its TV page.
+        let featured = std::iter::once(TvChannel {
+            key: FEATURED_CHANNEL.into(),
+            label: "Featured".into(),
+            game_id: None,
+            player: None,
+        });
         list_card(palette)
             .child(header)
             .children(failed.map(|error| {
@@ -39,64 +47,75 @@ impl WatchPage {
                     .id("watch-channel-list")
                     .gap(px(2.))
                     .overflow_y_scroll()
-                    .children(self.channels.iter().enumerate().map(|(index, channel)| {
-                        let key = channel.key.clone();
-                        let chosen = current.as_deref() == Some(key.as_str());
-                        let sub = channel.player.as_ref().map_or("No game".into(), |player| {
-                            player_label(player.title.as_deref(), &player.name, player.rating)
-                        });
-                        h_flex()
-                            .id(("watch-channel", index))
-                            .role(Role::Button)
-                            .keyboard_focus(palette.primary)
-                            .aria_label(channel.label.clone())
-                            .aria_selected(chosen)
-                            .gap(px(12.))
-                            .p(px(8.))
-                            .rounded(radii::BOX)
-                            .when(chosen, |row| {
-                                row.bg(crate::theme::tint(palette.primary, 14.))
-                            })
-                            .when(disabled, |row| row.opacity(0.6))
-                            .when(!disabled, |row| {
-                                let key = key.clone();
-                                row.cursor_pointer()
-                                    .pressable(palette)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.watch_channel(key.clone(), cx)
-                                    }))
-                            })
-                            .child(channel_icon(&key).size(px(20.)).flex_none().text_color(
-                                if chosen {
-                                    palette.primary
-                                } else {
-                                    palette.text_muted
-                                },
-                            ))
-                            .child(
-                                v_flex()
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .text_size(px(14.))
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .truncate()
-                                            .child(channel.label.clone()),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(12.))
-                                            .text_color(palette.text_muted)
-                                            .truncate()
-                                            .child(sub),
+                    .children(
+                        featured
+                            .chain(self.channels.iter().cloned())
+                            .enumerate()
+                            .map(|(index, channel)| {
+                                let key = channel.key.clone();
+                                let chosen = current.as_deref() == Some(key.as_str());
+                                let sub = match &channel.player {
+                                    Some(player) => player_label(
+                                        player.title.as_deref(),
+                                        &player.name,
+                                        player.rating,
                                     ),
-                            )
-                    })),
+                                    // Lichess's own pick, whoever is playing.
+                                    None if key == FEATURED_CHANNEL => "Lichess TV".into(),
+                                    None => "No game".into(),
+                                };
+                                h_flex()
+                                    .id(("watch-channel", index))
+                                    .role(Role::Button)
+                                    .keyboard_focus(palette.primary)
+                                    .aria_label(channel.label.clone())
+                                    .aria_selected(chosen)
+                                    .gap(px(12.))
+                                    .p(px(8.))
+                                    .rounded(radii::BOX)
+                                    .when(chosen, |row| {
+                                        row.bg(crate::theme::tint(palette.primary, 14.))
+                                    })
+                                    .when(disabled, |row| row.opacity(0.6))
+                                    .when(!disabled, |row| {
+                                        let key = key.clone();
+                                        row.cursor_pointer().pressable(palette).on_click(
+                                            cx.listener(move |this, _, _, cx| {
+                                                this.watch_channel(key.clone(), cx)
+                                            }),
+                                        )
+                                    })
+                                    .child(channel_icon(&key).size(px(20.)).flex_none().text_color(
+                                        if chosen {
+                                            palette.primary
+                                        } else {
+                                            palette.text_muted
+                                        },
+                                    ))
+                                    .child(
+                                        v_flex()
+                                            .min_w_0()
+                                            .child(
+                                                div()
+                                                    .text_size(px(14.))
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .truncate()
+                                                    .child(channel.label.clone()),
+                                            )
+                                            .child(
+                                                div()
+                                                    .text_size(px(12.))
+                                                    .text_color(palette.text_muted)
+                                                    .truncate()
+                                                    .child(sub),
+                                            ),
+                                    )
+                            }),
+                    ),
             )
     }
 
     pub(super) fn friends_list(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
-        let disabled = Self::playing_own_game(cx);
         let friends = crate::accounts::handle(cx).read(cx).tracked();
         let online = friends
             .iter()
@@ -141,7 +160,10 @@ impl WatchPage {
                     .size(px(24.))
                     .icon(icon("refresh-cw"))
                     .accessibility_label("Refresh followed players")
-                    .on_click(cx.listener(|this, _, _, cx| this.refresh_presence(cx))),
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.refresh_presence(cx);
+                        this.follow_players_games(cx);
+                    })),
             );
         list_card(palette)
             .child(header)
@@ -152,9 +174,21 @@ impl WatchPage {
                     .text_color(palette.error)
                     .child(format!("Could not refresh followed players: {error}"))
             }))
+            .children(self.games.following_error.clone().map(|error| {
+                div()
+                    .id("watch-following-error")
+                    .test_support()
+                    .px(px(8.))
+                    .text_size(px(13.))
+                    .text_color(palette.error)
+                    .child(error)
+            }))
             // Said only of players followed, and not while the refresh failed: unknown, not none.
             .when(
-                playing.is_empty() && !friends.is_empty() && self.presence_error.is_none(),
+                playing.is_empty()
+                    && self.games.following.is_empty()
+                    && !friends.is_empty()
+                    && self.presence_error.is_none(),
                 |card| {
                     card.child(
                         div()
@@ -168,49 +202,7 @@ impl WatchPage {
                     )
                 },
             )
-            .children(
-                playing
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, (name, game))| {
-                        h_flex()
-                            .gap(px(8.))
-                            .p(px(8.))
-                            .child(icon("swords").size(px(16.)).text_color(palette.text_muted))
-                            .child(
-                                v_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(
-                                        kchess_board::player_search::player_link(
-                                            ("watch-friend", index),
-                                            name,
-                                            palette.primary,
-                                        )
-                                        .text_size(px(14.))
-                                        .font_weight(FontWeight::MEDIUM),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(12.))
-                                            .text_color(palette.text_muted)
-                                            .child("Playing now"),
-                                    ),
-                            )
-                            .child(
-                                Button::new(("watch-friend-game", index))
-                                    .small()
-                                    .primary()
-                                    .label("Watch")
-                                    .disabled(game.is_none() || disabled)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        if let Some(id) = game.clone() {
-                                            this.watch(Target::Game(id), cx);
-                                        }
-                                    })),
-                            )
-                    }),
-            )
+            .children(self.following_rows(playing, cx, palette))
     }
 }
 
