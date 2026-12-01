@@ -148,3 +148,87 @@ fn a_tournament_joined_in_another_window_shows_joined_here(cx: &mut gpui_kit::Te
         "a read from before the join was shown over the one after it"
     );
 }
+
+/// Bulk pairings schedule games between the connected accounts, with each player's login and
+/// the rules chosen; a paired game's clocks start with both players' logins, and its games save
+/// to a database.
+#[gpui_kit::test]
+fn bulk_pairings_schedule_games_between_connected_accounts(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, tester) = Harness::signed_in(cx, false);
+    let second = app.connect("Second", false);
+    app.open("Tournaments");
+    app.click("tournaments-pairings");
+    app.click("bulk-new");
+    app.click("bulk-rule-noAbort");
+    app.click("bulk-schedule");
+    app.wait_for("the pairing to reach Lichess", |_, _| {
+        second.lock().writes.iter().any(|write| {
+            write.starts_with("POST /api/bulk-pairing ")
+                && write.contains("rules=noAbort")
+                && write.contains("lip_e2e_")
+        })
+    });
+    // Paired at once, it offers its games' clocks and saving them.
+    app.find(("bulk-start-clocks", 0usize));
+    let game = app.with_window(|window, _| {
+        window
+            .elements()
+            .iter()
+            .filter_map(|element| element.label())
+            .find(|label| label.starts_with("Start the clocks of @"))
+            .map(|label| label.to_string())
+    });
+    app.click_label(&game.expect("a game's Start clocks"));
+    app.wait_for("both logins to start the game's clocks", |_, _| {
+        [&tester, &second].iter().any(|session| {
+            session.lock().writes.iter().any(|write| {
+                write.starts_with("POST BulkGam0 start-clocks")
+                    && write.contains("Tester")
+                    && write.contains("Second")
+            })
+        })
+    });
+    app.click(("bulk-save-games", 0usize));
+    let started = std::time::Instant::now();
+    loop {
+        let saved = app
+            .request(kchess_contracts::calls::GameDbStatus {})
+            .databases
+            .iter()
+            .any(|database| database.name.starts_with("Bulk pairing ") && database.games == 1);
+        if saved {
+            break;
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(30),
+            "the bulk pairing's games were not saved"
+        );
+        app.settle();
+    }
+}
+
+/// A pairing whose games are not yet created is cancelled once confirmed.
+#[gpui_kit::test]
+fn a_bulk_pairing_not_yet_paired_is_cancelled(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, _) = Harness::signed_in(cx, false);
+    let later = kchess_games::now_ms() as i64 + 3_600_000;
+    let second = app.connect_with("Second", false, |session| {
+        session.bulks.push(serde_json::json!({
+            "id": "BulkLate", "games": [{ "id": "LateGam0", "white": "tester", "black": "second" }],
+            "variant": "standard", "clock": { "limit": 600, "increment": 0 }, "rated": false,
+            "pairAt": later, "pairedAt": null, "startClocksAt": null, "scheduledAt": later,
+        }));
+    });
+    app.open("Tournaments");
+    app.click("tournaments-pairings");
+    app.click(("bulk-cancel", 0usize));
+    app.click_label("Cancel pairing");
+    app.wait_for("the cancel to reach Lichess", |_, _| {
+        second
+            .lock()
+            .writes
+            .iter()
+            .any(|write| write == "DELETE /api/bulk-pairing/BulkLate")
+    });
+    app.wait_gone(("bulk-cancel", 0usize));
+}
