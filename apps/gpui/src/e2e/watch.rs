@@ -53,11 +53,16 @@ fn reveal(app: &mut Harness, id: impl Into<gpui_kit::ElementId>) {
     app.find(id);
 }
 
-/// The spectator stream of `game` opened: the game is being watched.
+/// The spectator stream of `game` opened, and this app's Watch shows it (other tests watch the
+/// same games).
 fn watching(app: &mut Harness, game: &str) {
     let opened = wait_for_sent(app, &format!("/api/stream/game/{game}"));
     assert_eq!(opened[0], format!("GET /api/stream/game/{game}"));
     app.find("watch-stop");
+    app.wait_for(&format!("{game} on the board"), |_, cx| {
+        crate::shell::view::<crate::pages::watch::WatchPage>(cx)
+            .is_some_and(|page| page.read(cx).watched_game().as_deref() == Some(game))
+    });
 }
 
 /// Players' Watch button asks Lichess for the game the player is playing and watches it: before,
@@ -71,9 +76,10 @@ fn players_watch_finds_the_game_the_player_is_playing(cx: &mut gpui_kit::TestApp
         &mut app,
         &format!("/api/user/{WATCHED_PLAYER}/current-game"),
     );
+    // Following's test asks for the same player: every line is this same ask.
     assert_eq!(
-        asked,
-        [format!("GET /api/user/{WATCHED_PLAYER}/current-game")]
+        asked[0],
+        format!("GET /api/user/{WATCHED_PLAYER}/current-game")
     );
     watching(&mut app, WATCHED_GAME);
 }
@@ -142,11 +148,10 @@ fn following_lists_the_followed_players_games_and_adds_one_to_the_boards(
 
     reveal(&mut app, ("watch-following-board", 0usize));
     app.click(("watch-following-board", 0usize));
-    let opened = wait_for_sent(&mut app, "POST /api/stream/games/kchess-");
+    // Another test opens boards too: only a stream with this game is this one's.
+    let opened = wait_for_sent(&mut app, &format!(" {FOLLOWED_GAME}"));
     assert!(
-        opened
-            .iter()
-            .any(|line| line.ends_with(&format!(" {FOLLOWED_GAME}"))),
+        opened[0].starts_with("POST /api/stream/games/kchess-"),
         "{opened:?}"
     );
     choose_tab(&mut app, Tab::Boards);
