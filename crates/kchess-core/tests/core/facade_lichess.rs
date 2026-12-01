@@ -180,6 +180,93 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             false,
         ),
         (
+            "officialBroadcasts",
+            vec![],
+            vec!["GET /api/broadcast?nb=30"],
+            false,
+        ),
+        (
+            "userBroadcasts",
+            vec![json!("Bob"), json!(2)],
+            vec!["GET /api/broadcast/by/Bob?page=2"],
+            false,
+        ),
+        (
+            "myBroadcastRounds",
+            vec![json!("Alice")],
+            vec!["GET /api/broadcast/my-rounds?nb=100"],
+            true,
+        ),
+        (
+            "broadcastPlayers",
+            vec![json!("abcdEFGH")],
+            vec!["GET /broadcast/abcdEFGH/players"],
+            false,
+        ),
+        (
+            "broadcastPlayerGames",
+            vec![json!("abcdEFGH"), json!("1503014")],
+            vec!["GET /broadcast/abcdEFGH/players/1503014"],
+            false,
+        ),
+        (
+            "broadcastTeams",
+            vec![json!("abcdEFGH")],
+            vec!["GET /broadcast/abcdEFGH/teams/standings"],
+            false,
+        ),
+        (
+            "createBroadcast",
+            vec![
+                json!("Alice"),
+                json!({ "name": "Club Open", "visibility": "public" }),
+            ],
+            vec!["POST /broadcast/new"],
+            true,
+        ),
+        (
+            "updateBroadcast",
+            vec![
+                json!("Alice"),
+                json!("abcdEFGH"),
+                json!({ "name": "Club Open", "visibility": "public" }),
+            ],
+            vec!["POST /broadcast/abcdEFGH/edit"],
+            true,
+        ),
+        (
+            "createBroadcastRound",
+            vec![
+                json!("Alice"),
+                json!("abcdEFGH"),
+                json!({ "name": "Round 1" }),
+            ],
+            vec!["POST /broadcast/abcdEFGH/new"],
+            true,
+        ),
+        (
+            "updateBroadcastRound",
+            vec![
+                json!("Alice"),
+                json!("ijklMNOP"),
+                json!({ "name": "Round 1" }),
+            ],
+            vec!["POST /broadcast/round/ijklMNOP/edit?patch=true"],
+            true,
+        ),
+        (
+            "resetBroadcastRound",
+            vec![json!("Alice"), json!("ijklMNOP")],
+            vec!["POST /api/broadcast/round/ijklMNOP/reset"],
+            true,
+        ),
+        (
+            "pushBroadcastRound",
+            vec![json!("Alice"), json!("ijklMNOP"), json!("1. e4 *")],
+            vec!["POST /api/broadcast/round/ijklMNOP/push"],
+            true,
+        ),
+        (
             "cloudEval",
             vec![json!(START), json!(1)],
             vec!["GET /api/cloud-eval"],
