@@ -409,7 +409,12 @@ impl PuzzlesPage {
         );
         let is_retry = self.session.state().is_retry;
         let account = self.account(cx);
-        let source = if is_retry {
+        let source = if is_retry && self.reviewing {
+            Some(match self.reviews.len() {
+                0 => "Missed puzzle · unrated".to_string(),
+                left => format!("Missed puzzle · {left} more"),
+            })
+        } else if is_retry {
             Some("Retry · unrated".to_string())
         } else if mode == "rated" {
             Some(if account.is_empty() {
@@ -517,7 +522,7 @@ impl PuzzlesPage {
                         Some(Box::new({
                             let page = cx.entity().downgrade();
                             move |_, cx| {
-                                page.update(cx, |page, cx| page.load_next(cx)).ok();
+                                page.update(cx, |page, cx| page.next(cx)).ok();
                             }
                         })),
                         mode == "rated" && !is_retry,

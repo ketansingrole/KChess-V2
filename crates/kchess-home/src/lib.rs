@@ -547,21 +547,22 @@ impl HomePage {
     }
 
     /// Read what practice is due again: the library's repertoire schedule and mistakes, and the
-    /// endgame drills missed; the repertoires' lines are worked out from their studies off the
+    /// endgame drills and puzzles missed; the repertoires' lines are worked out from their studies off the
     /// main thread.
     fn refresh_today(&mut self, cx: &mut Context<Self>) {
         let turn = self.today_read.start();
         let core = cx.global::<AppCore>().clone();
-        let (library, missed) = (
+        let (library, missed, puzzles) = (
             core.request(calls::PracticeLibrary {}),
             core.request(calls::RunSchedule {
                 kind: kchess_contracts::types::RunKind::Endgame,
             }),
+            core.request(calls::PuzzleSchedule {}),
         );
         cx.spawn(async move |this, cx| {
-            let (library, missed) = match (library.await, missed.await) {
-                (Ok(library), Ok(missed)) => (library, missed),
-                (Err(cause), _) | (_, Err(cause)) => {
+            let (library, missed, puzzles) = match (library.await, missed.await, puzzles.await) {
+                (Ok(library), Ok(missed), Ok(puzzles)) => (library, missed, puzzles),
+                (Err(cause), _, _) | (_, Err(cause), _) | (_, _, Err(cause)) => {
                     crate::log::write(
                         kchess_contracts::Level::Warn,
                         "home",
@@ -572,7 +573,7 @@ impl HomePage {
             };
             let now = kchess_games::now_ms();
             let today = cx
-                .background_spawn(async move { Today::at(&library, &missed, now) })
+                .background_spawn(async move { Today::at(&library, &missed, &puzzles, now) })
                 .await;
             this.update(cx, |this, cx| {
                 if this.today_read.is_current(turn) {
@@ -812,8 +813,8 @@ fn tiles(per_row: usize, palette: &Palette) -> Div {
 /// What a row of Today's practice opens.
 type Opens = Box<dyn Fn(&mut Window, &mut App)>;
 
-/// What practice is due today: each repertoire with lines due, the mistakes from your games and
-/// the endgames you missed, each opening that practice.
+/// What practice is due today: each repertoire with lines due, the mistakes from your games, the
+/// endgames and the puzzles you missed, each opening that practice.
 fn today_card(today: &Today, palette: &Palette) -> Div {
     let plural = |count: usize, one: &str, many: &str| {
         if count == 1 {
@@ -887,6 +888,15 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
             Box::new(kchess_practice::missed_endgames),
         )
     });
+    let puzzles = (!today.puzzles.is_empty()).then(|| {
+        let due = today.puzzles.clone();
+        row(
+            "home-due-puzzles".into(),
+            "Missed puzzles".into(),
+            plural(due.len(), "puzzle", "puzzles"),
+            Box::new(move |window, cx| kchess_puzzles::review_missed(due.clone(), window, cx)),
+        )
+    });
     widgets::card(palette)
         .min_w_0()
         .gap(px(4.))
@@ -900,7 +910,8 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
                 .mx(px(-12.))
                 .children(repertoires)
                 .children(mistakes)
-                .children(endgames),
+                .children(endgames)
+                .children(puzzles),
         )
 }
 
