@@ -1,12 +1,14 @@
 //! Watch's lists of live games beside the watched one: the followed players' games (a games
-//! stream), a TV channel's other games, who is streaming, the boards watched side by side, and
+//! stream), a TV channel's other games, who is streaming, Lichess's simuls, the boards watched side by side, and
 //! the spectators' chat of the watched game.
 
 use super::*;
 use crate::board::{BoardState, ChessBoard, Previews};
 use kchess_app::loading::Loading;
 use kchess_contracts::check::{GameId, GameIds, StreamUsers, TvChannelKey, Username};
-use kchess_contracts::types::{ChatLine, FEATURED_CHANNEL, GamesUpdate, LiveGame, LiveStreamer};
+use kchess_contracts::types::{
+    ChatLine, FEATURED_CHANNEL, GamesUpdate, LiveGame, LiveStreamer, Simul,
+};
 use std::time::Instant;
 
 /// A watched game's chat is read again at most this often, as its moves arrive.
@@ -49,6 +51,9 @@ pub struct Games {
     more_previews: Previews,
     pub(super) streamers: Vec<LiveStreamer>,
     pub(super) streamers_load: Loading,
+    /// Lichess's simuls: those running, then those taking players.
+    pub(super) simuls: Vec<Simul>,
+    pub(super) simuls_load: Loading,
     /// The watched game's spectator chat.
     pub(super) chat: Vec<ChatLine>,
     chat_game: Option<String>,
@@ -407,11 +412,31 @@ impl WatchPage {
         );
     }
 
+    /* ── Simuls ── */
+
+    pub(super) fn load_simuls(&mut self, cx: &mut Context<Self>) {
+        let request = cx.global::<AppCore>().request(calls::CurrentSimuls {});
+        self.games.simuls_load.load(
+            cx,
+            "watch",
+            |page| &mut page.games.simuls_load,
+            request,
+            |page, answer, _| page.games.simuls = answer.unwrap_or_default(),
+        );
+    }
+
+    /// Watch a game a list of this tab offers, staying on the tab.
+    fn watch_from_list(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.stop(cx);
+        self.error = None;
+        self.watch(Target::Game(id.to_string()), cx);
+    }
+
     /* ── A player's game ── */
 
     /// Watch the game `name` is playing, as Lichess finds it; says so when they are not playing.
     pub fn watch_player(&mut self, name: &str, cx: &mut Context<Self>) {
-        if self.tab != Tab::Streamers && self.tab != Tab::Friends {
+        if !matches!(self.tab, Tab::Streamers | Tab::Simuls | Tab::Friends) {
             self.tab = Tab::Friends;
             crate::prefs::set(
                 cx,
@@ -658,23 +683,35 @@ impl WatchPage {
         rows
     }
 
-    /// The Streamers tab's list beside the watched game: who is streaming, each one's game a
-    /// click away.
-    pub(super) fn streamers_list(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
+    /// A list beside the watched game whose rows each watch someone's game (Streamers,
+    /// Simuls): its heading with a refresh button, the load's error, `empty` when there are no
+    /// rows, and the rows.
+    #[allow(clippy::too_many_arguments)]
+    fn watch_list(
+        &self,
+        heading: &'static str,
+        refresh: (&'static str, &'static str),
+        on_refresh: fn(&mut Self, &mut Context<Self>),
+        load: &Loading,
+        empty: (&'static str, &'static str),
+        rows: Vec<WatchRow>,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> Div {
         let disabled = Self::playing_own_game(cx);
         let header = h_flex()
             .justify_between()
             .px(px(8.))
-            .child(widgets::heading("Streaming now", palette))
+            .child(widgets::heading(heading, palette))
             .child(
-                Button::new("watch-streamers-refresh")
+                Button::new(refresh.0)
                     .ghost()
                     .small()
                     .icon(icon("refresh-cw"))
-                    .accessibility_label("Refresh streamers")
-                    .on_click(cx.listener(|this, _, _, cx| this.load_streamers(cx))),
+                    .accessibility_label(refresh.1)
+                    .on_click(cx.listener(move |this, _, _, cx| on_refresh(this, cx))),
             );
-        let load = &self.games.streamers_load;
+        let none = rows.is_empty() && !load.busy() && load.error().is_none();
         super::lists::list_card(palette)
             .child(header)
             .children(load.error().cloned().map(|error| {
@@ -684,76 +721,132 @@ impl WatchPage {
                     .text_color(palette.error)
                     .child(error)
             }))
-            .when(
-                self.games.streamers.is_empty() && !load.busy() && load.error().is_none(),
-                |card| {
-                    card.child(
-                        div()
-                            .id("watch-streamers-none")
-                            .test_support()
-                            .px(px(8.))
-                            .child(widgets::hint("Nobody is streaming right now", palette)),
-                    )
-                },
-            )
+            .when(none, |card| {
+                card.child(
+                    div()
+                        .id(empty.0)
+                        .test_support()
+                        .px(px(8.))
+                        .child(widgets::hint(empty.1, palette)),
+                )
+            })
             .child(
                 v_flex()
-                    .id("watch-streamer-list")
+                    .id(SharedString::from(format!("{}-list", rows_id(refresh.0))))
                     .gap(px(2.))
                     .overflow_y_scroll()
-                    .children(
-                        self.games
-                            .streamers
-                            .iter()
-                            .enumerate()
-                            .map(|(index, streamer)| {
-                                let name = streamer.name.clone();
-                                let shown =
-                                    player_label(streamer.title.as_deref(), &streamer.name, None);
-                                h_flex()
-                                    .id(("watch-streamer", index))
-                                    .test_support()
-                                    .role(Role::Button)
+                    .children(rows.into_iter().enumerate().map(|(index, row)| {
+                        let WatchRow {
+                            id,
+                            shown,
+                            line,
+                            watch,
+                        } = row;
+                        let enabled = !disabled && watch.is_some();
+                        h_flex()
+                            .id((id, index))
+                            .test_support()
+                            .when(watch.is_some(), |row| {
+                                row.role(Role::Button)
                                     .keyboard_focus(palette.primary)
                                     .aria_label(format!("Watch {shown}"))
-                                    .gap(px(12.))
-                                    .p(px(8.))
-                                    .rounded(radii::BOX)
-                                    .when(disabled, |row| row.opacity(0.6))
-                                    .when(!disabled, |row| {
-                                        row.cursor_pointer().pressable(palette).on_click(
-                                            cx.listener(move |this, _, _, cx| {
-                                                this.watch_player(&name, cx)
-                                            }),
-                                        )
-                                    })
+                            })
+                            .when(watch.is_none(), |row| {
+                                row.aria_label(match &line {
+                                    Some(line) => format!("{shown}, {line}"),
+                                    None => shown.clone(),
+                                })
+                            })
+                            .gap(px(12.))
+                            .p(px(8.))
+                            .rounded(radii::BOX)
+                            .when(disabled && watch.is_some(), |row| row.opacity(0.6))
+                            .when_some(watch.filter(|_| enabled), |row, watch| {
+                                row.cursor_pointer()
+                                    .pressable(palette)
+                                    .on_click(cx.listener(move |this, _, _, cx| match &watch {
+                                        Watch::Player(name) => this.watch_player(name, cx),
+                                        Watch::Game(id) => this.watch_from_list(id, cx),
+                                    }))
+                            })
+                            .child(
+                                v_flex()
+                                    .min_w_0()
                                     .child(
-                                        v_flex()
-                                            .min_w_0()
-                                            .child(
-                                                div()
-                                                    .text_size(px(14.))
-                                                    .font_weight(FontWeight::MEDIUM)
-                                                    .truncate()
-                                                    .child(shown),
-                                            )
-                                            .children(
-                                                streamer
-                                                    .status
-                                                    .clone()
-                                                    .or_else(|| streamer.headline.clone())
-                                                    .map(|line| {
-                                                        div()
-                                                            .text_size(px(12.))
-                                                            .text_color(palette.text_muted)
-                                                            .truncate()
-                                                            .child(line)
-                                                    }),
-                                            ),
+                                        div()
+                                            .text_size(px(14.))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .truncate()
+                                            .child(shown),
                                     )
-                            }),
-                    ),
+                                    .children(line.map(|line| {
+                                        div()
+                                            .text_size(px(12.))
+                                            .text_color(palette.text_muted)
+                                            .truncate()
+                                            .child(line)
+                                    })),
+                            )
+                    })),
             )
+    }
+
+    /// The Streamers tab's list beside the watched game: who is streaming, each one's game a
+    /// click away.
+    pub(super) fn streamers_list(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
+        let rows = self
+            .games
+            .streamers
+            .iter()
+            .map(|streamer| WatchRow {
+                id: "watch-streamer",
+                shown: player_label(streamer.title.as_deref(), &streamer.name, None),
+                line: streamer
+                    .status
+                    .clone()
+                    .or_else(|| streamer.headline.clone()),
+                watch: Some(Watch::Player(streamer.name.clone())),
+            })
+            .collect();
+        self.watch_list(
+            "Streaming now",
+            ("watch-streamers-refresh", "Refresh streamers"),
+            Self::load_streamers,
+            &self.games.streamers_load,
+            ("watch-streamers-none", "Nobody is streaming right now"),
+            rows,
+            cx,
+            palette,
+        )
+    }
+
+    /// The Simuls tab's list beside the watched game: the simuls running now, each host's game
+    /// a click away, then those still taking players.
+    pub(super) fn simuls_list(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
+        let rows = self
+            .games
+            .simuls
+            .iter()
+            .map(|simul| WatchRow {
+                id: "watch-simul",
+                shown: simul.name.clone(),
+                line: Some(simul_line(simul)),
+                watch: simul.running.then(|| match &simul.host_game {
+                    Some(game) => Watch::Game(game.clone()),
+                    None => Watch::Player(simul.host.clone()),
+                }),
+            })
+            .collect();
+        self.watch_list(
+            "Simuls",
+            ("watch-simuls-refresh", "Refresh simuls"),
+            Self::load_simuls,
+            &self.games.simuls_load,
+            ("watch-simuls-none", "No simuls right now"),
+            rows,
+            cx,
+            palette,
+        )
     }
 
     /// TV's "More games": the channel's best games in progress, each watchable.
@@ -988,6 +1081,57 @@ pub(crate) fn stop_games(session: Option<u64>, cx: &mut App) {
         }
     })
     .detach();
+}
+
+/// What a row of a list of people's games watches.
+enum Watch {
+    /// The game this player is playing, as Lichess finds it when the row is clicked.
+    Player(String),
+    Game(String),
+}
+
+/// A row of `watch_list`: who, a line under it, and what clicking it watches (nothing for a row
+/// that only informs).
+struct WatchRow {
+    id: &'static str,
+    shown: String,
+    line: Option<String>,
+    watch: Option<Watch>,
+}
+
+/// "watch-streamers" from "watch-streamers-refresh": the list's own id.
+fn rows_id(refresh: &'static str) -> &'static str {
+    refresh.strip_suffix("-refresh").unwrap_or(refresh)
+}
+
+/// A simul's line: its host's rating, its variants, and its games or the players waiting and
+/// when it starts.
+fn simul_line(simul: &Simul) -> String {
+    let mut parts = Vec::new();
+    if let Some(rating) = simul.host_rating {
+        parts.push(rating.to_string());
+    }
+    if !simul.variants.is_empty() {
+        parts.push(simul.variants.join(", "));
+    }
+    if simul.running {
+        parts.push(match simul.pairings {
+            1 => "1 game".to_string(),
+            games => format!("{games} games"),
+        });
+    } else {
+        parts.push(match simul.applicants {
+            1 => "1 waiting".to_string(),
+            waiting => format!("{waiting} waiting"),
+        });
+        if let Some(at) = simul.starts_at {
+            parts.push(format!(
+                "starts {}",
+                crate::dates::local_format(at as f64, "%b %-d, %-I:%M %p")
+            ));
+        }
+    }
+    parts.join(" · ")
 }
 
 #[cfg(test)]
