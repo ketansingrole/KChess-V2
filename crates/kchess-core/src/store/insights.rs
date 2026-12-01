@@ -27,12 +27,13 @@ use kchess_contracts::types::{
     AccuracyReport, BandRecord, Blunders, BlundersByTime, ByColor, ClockAt, EndgameRecord,
     EndgameReport, EndingRecord, GameDbStructure, GameRecord, InsightsQuery, InsightsReport,
     Judgment, MistakeRates, OpeningRecord, PhaseTime, SpeedRecord, StoredReview, Streaks,
-    StructureRecord, StructureReport, TimeUseReport,
+    StructureRecord, StructureReport, TacticRecord, TacticsReport, TimeUseReport,
 };
 use kchess_domain::gamedb::patterns;
 use kchess_domain::js;
 use kchess_domain::js::truthy;
 use kchess_domain::review::MoveVerdict;
+use kchess_domain::tactics::{self, MissedTactic};
 use kchess_domain::time_use::{PHASES, TimeUse, time_use};
 use kchess_domain::variant::{VARIANTS, Variant};
 
@@ -259,6 +260,7 @@ pub fn insights(
     let mut report = results(&query.account, &rows_out)?;
     report.accuracy = accuracy_report(host, db, query, now)?;
     report.time_use = time_use_report(host, db, query, now)?;
+    report.tactics = tactics_report(host, db, query, now)?;
     report.variants = played_variants(db, query)?;
     Ok(report)
 }
@@ -410,6 +412,7 @@ pub(crate) fn results(account: &str, rows: &[Row]) -> Result<InsightsReport> {
         },
         accuracy: None,
         time_use: None,
+        tactics: None,
         endgames: None,
         structures: None,
         variants: Vec::new(),
@@ -953,6 +956,120 @@ fn time_use_report(
         clocks.add(color == "white", &result, &time, verdicts);
     }
     Ok(clocks.finish())
+}
+
+/// The tactics behind the player's mistakes and blunders, across reviewed games.
+#[derive(Default)]
+pub(crate) struct Tactics {
+    games: i64,
+    /// Each kind's moves, and the results of the games it was in (each game once).
+    kinds: std::collections::BTreeMap<MissedTactic, (i64, GameRecord)>,
+}
+
+impl Tactics {
+    /// One reviewed game: its review, the review's verdicts, the player's side and its result.
+    pub(crate) fn add(
+        &mut self,
+        review: &StoredReview,
+        verdicts: &[MoveVerdict],
+        side: Color,
+        result: &str,
+    ) {
+        self.games += 1;
+        let mut seen = std::collections::BTreeSet::new();
+        for (_, tactic) in tactics::missed_in(review, verdicts, side) {
+            let (moves, record) = self.kinds.entry(tactic).or_default();
+            *moves += 1;
+            if seen.insert(tactic) {
+                add(record, result);
+            }
+        }
+    }
+
+    /// None without a reviewed game.
+    pub(crate) fn report(self) -> Option<TacticsReport> {
+        let games = self.games;
+        let mut kinds: Vec<TacticRecord> = self
+            .kinds
+            .into_iter()
+            .map(|(tactic, (moves, record))| TacticRecord {
+                tactic,
+                moves,
+                record,
+            })
+            .collect();
+        // Most often first; a tie keeps the kinds' own order.
+        kinds.sort_by_key(|kind| std::cmp::Reverse(kind.moves));
+        (games > 0).then_some(TacticsReport { games, kinds })
+    }
+}
+
+/// The tactics behind the player's mistakes and blunders in the newest reviewed games. None
+/// without a reviewed game.
+fn tactics_report(
+    host: &dyn Host,
+    db: &Connection,
+    query: &InsightsQuery,
+    now: f64,
+) -> Result<Option<TacticsReport>> {
+    let mut tactics = Tactics::default();
+    for (review, color, result) in reviewed_games(db, query, now)? {
+        // A review that cannot be read or analysed is left out.
+        let analysed = match serde_json::from_str::<StoredReview>(&review)
+            .map_err(|cause| cause.to_string())
+            .and_then(|review| {
+                kchess_domain::review::analyse(&review).map(|analysis| (review, analysis))
+            }) {
+            Ok(analysed) => analysed,
+            Err(cause) => {
+                host.log(
+                    Level::Debug,
+                    "insights",
+                    &format!("Review left out of tactics: {cause}"),
+                );
+                continue;
+            }
+        };
+        let (review, analysis) = analysed;
+        let side = if color == "white" {
+            Color::White
+        } else {
+            Color::Black
+        };
+        tactics.add(&review, &analysis.moves, side, &result);
+    }
+    Ok(tactics.report())
+}
+
+/// The newest reviewed games in `query`'s filter, as `REVIEW_LIMIT` reads them: each one's
+/// latest finished review (its stored JSON), the player's colour and the game's result.
+pub(crate) fn reviewed_games(
+    db: &Connection,
+    query: &InsightsQuery,
+    now: f64,
+) -> Result<Vec<(String, String, String)>> {
+    let (clauses, params) = clauses(query, "g.", now)?;
+    let where_sql = clauses.join(" AND ");
+    let sql = format!(
+        "SELECT r.data, g.color,
+           (CASE WHEN g.winner IS NULL THEN 'draw' WHEN g.winner = g.color THEN 'win' ELSE 'loss' END)
+         FROM games g JOIN reviews r ON r.key = (
+           SELECT r2.key FROM game_reviews gr JOIN reviews r2 ON r2.key = gr.reviewKey
+           WHERE gr.gameId = g.id AND r2.complete = 1 ORDER BY r2.updatedAt DESC LIMIT 1)
+         WHERE {where_sql} AND r.complete = 1
+         ORDER BY g.createdAt DESC LIMIT {REVIEW_LIMIT}"
+    );
+    let mut statement = db.prepare(&sql).sql()?;
+    let rows = statement
+        .query_map(params_from_iter(params.iter()), |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })
+        .sql()?;
+    let mut games = Vec::new();
+    for row in rows {
+        games.push(row.sql()?);
+    }
+    Ok(games)
 }
 
 /// A count; absent or null is 0.

@@ -633,3 +633,155 @@ fn structures_count_the_games_each_side_kept_one() {
         None
     );
 }
+
+/// A white knight on b5 forks the king and the rook with Nc7+; the start of the reviews below.
+const FORK_FEN: &str = "r3k3/pp3ppp/8/1N6/8/8/PPP2PPP/4K3 w - - 0 1";
+
+/// A finished local review of `game` from `FORK_FEN` where White's first move, a2a3, throws
+/// away Nc7+ (a blunder: from +6 to level), and Black's reply is the engine's.
+fn store_fork_review(store: &Store, game: &str) {
+    let fork = json!({ "cp": 600, "best": "b5c7", "pv": ["b5c7", "e8d7", "c7a8"], "depth": 20 });
+    let data = json!({
+        "key": format!("{game}-review"), "fen": FORK_FEN, "moves": ["a2a3", "h7h6"],
+        "source": "local", "depth": 20, "complete": true, "updatedAt": 1,
+        "evals": [fork, { "cp": 0, "best": "h7h6", "depth": 20 }, { "cp": 0, "depth": 20 }],
+    });
+    store.exec(&format!(
+        "INSERT INTO reviews (key, source, complete, depth, data, summary, updatedAt)
+           VALUES ('{game}-review', 'local', 1, 20, '{data}', '{{}}', 1);
+         INSERT INTO game_reviews VALUES ('{game}', '{game}-review');"
+    ));
+}
+
+/// Tactics count the kind behind each of the player's mistakes and blunders over the reviewed
+/// games, and the results of the games each kind was in; a game the player had Black in names
+/// none of White's.
+#[test]
+fn tactics_count_the_kinds_behind_the_players_mistakes() {
+    use kchess_contracts::types::{GameRecord, MissedTactic};
+    let store = fresh();
+    save_games(
+        &store,
+        vec![
+            game("Forked01", &[("createdAt", json!(NOW - 3.0))]),
+            game(
+                "Forked02",
+                &[("createdAt", json!(NOW - 2.0)), ("winner", json!("black"))],
+            ),
+            game(
+                "AsBlack1",
+                &[("createdAt", json!(NOW - 1.0)), ("color", json!("black"))],
+            ),
+            game("Unseen01", &[("createdAt", json!(NOW - 4.0))]),
+        ],
+    );
+    for game in ["Forked01", "Forked02", "AsBlack1"] {
+        store_fork_review(&store, game);
+    }
+    let tactics = report(&store, json!({ "account": "Alice" }))
+        .tactics
+        .expect("tactics");
+    assert_eq!(tactics.games, 3);
+    assert_eq!(tactics.kinds.len(), 1, "{tactics:?}");
+    let kind = &tactics.kinds[0];
+    assert_eq!((kind.tactic, kind.moves), (MissedTactic::MissedFork, 2));
+    assert_eq!(
+        kind.record,
+        GameRecord {
+            total: 2,
+            win: 1,
+            loss: 1,
+            draw: 0
+        }
+    );
+    // Without a reviewed game there is nothing to count.
+    store.exec("DELETE FROM game_reviews");
+    assert_eq!(report(&store, json!({ "account": "Alice" })).tactics, None);
+}
+
+/// Practising a kind adds drills of that kind alone, from the player's side of the reviewed
+/// games in the filter, once each; another kind adds none, and a review that cannot be analysed
+/// is left out rather than failing the rest.
+#[test]
+fn practising_a_tactic_adds_drills_of_that_kind_alone() {
+    use kchess_contracts::types::MissedTactic;
+    use kchess_core::store::library;
+    let store = fresh();
+    save_games(
+        &store,
+        vec![
+            game("Forked01", &[("createdAt", json!(NOW - 2.0))]),
+            game(
+                "AsBlack1",
+                &[("createdAt", json!(NOW - 1.0)), ("color", json!("black"))],
+            ),
+            game("Broken01", &[("createdAt", json!(NOW))]),
+        ],
+    );
+    for game in ["Forked01", "AsBlack1"] {
+        store_fork_review(&store, game);
+    }
+    let broken = json!({
+        "key": "Broken01-review", "fen": "not a position", "moves": ["a2a3"],
+        "source": "local", "depth": 20, "complete": true, "updatedAt": 1,
+        "evals": [{ "cp": 0 }, { "cp": 0 }],
+    });
+    store.exec(&format!(
+        "INSERT INTO reviews (key, source, complete, depth, data, summary, updatedAt)
+           VALUES ('Broken01-review', 'local', 1, 20, '{broken}', '{{}}', 1);
+         INSERT INTO game_reviews VALUES ('Broken01', 'Broken01-review');"
+    ));
+    let query = insights_query(&json!({ "account": "Alice" }));
+    let practise = |tactic| {
+        store
+            .db
+            .write(|c| library::practise_tactic(c.host, c.db, &query, tactic, NOW))
+            .expect("practise")
+    };
+    let none = practise(MissedTactic::Hanging);
+    assert_eq!((none.added, none.items.len()), (0, 0));
+    let forks = practise(MissedTactic::MissedFork);
+    assert_eq!(forks.added, 1);
+    let drill = &forks.items[0];
+    assert_eq!(drill.id, "Forked01-review:0");
+    assert_eq!(drill.tactic, Some(MissedTactic::MissedFork));
+    assert_eq!(drill.solution, ["b5c7", "e8d7", "c7a8"]);
+    assert_eq!(practise(MissedTactic::MissedFork).added, 0, "once each");
+}
+
+/// A drill saved before drills named their tactic learns it when its review is read again,
+/// whether by adding the game's mistakes or by practising that kind.
+#[test]
+fn a_saved_drill_learns_the_tactic_behind_it() {
+    use kchess_contracts::types::MissedTactic;
+    use kchess_core::store::library;
+    let store = fresh();
+    save_games(&store, vec![game("Forked01", &[("createdAt", json!(NOW))])]);
+    store_fork_review(&store, "Forked01");
+    let add = || {
+        store
+            .db
+            .write(|c| library::add_mistakes(c.host, c.db, "Forked01-review", None, NOW))
+            .expect("add")
+    };
+    let added = add();
+    assert_eq!(added.items[0].tactic, Some(MissedTactic::MissedFork));
+    // As an older release saved it.
+    let mut old = added.items[0].clone();
+    old.tactic = None;
+    let doc = json!({ "version": 1, "items": [old] });
+    store.exec(&format!(
+        "UPDATE documents SET body = '{doc}' WHERE key = 'mistakes'"
+    ));
+    let stored = store
+        .db
+        .read(|c| kchess_core::store::library_import::library(c.host, c.db, NOW))
+        .expect("library");
+    assert_eq!(
+        stored.mistakes[0].tactic, None,
+        "saved as an older release did"
+    );
+    let again = add();
+    assert_eq!(again.added, 0);
+    assert_eq!(again.items[0].tactic, Some(MissedTactic::MissedFork));
+}
