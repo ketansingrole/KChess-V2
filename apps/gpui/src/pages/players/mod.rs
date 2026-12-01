@@ -729,7 +729,10 @@ impl PlayersPage {
         else {
             return;
         };
-        self.load_notes(me.clone(), username, cx);
+        // Kid mode on Lichess keeps no notes.
+        if !crate::accounts::handle(cx).read(cx).kid_mode(cx) {
+            self.load_notes(me.clone(), username, cx);
+        }
         let core = cx.global::<AppCore>().clone();
         let relation = core.request(calls::Relation {
             account: Username(me.clone()),

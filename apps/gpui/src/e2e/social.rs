@@ -142,6 +142,27 @@ fn a_note_about_a_player_is_saved_on_lichess(cx: &mut gpui_kit::TestAppContext) 
     );
 }
 
+/// An account in kid mode on Lichess keeps no notes: Players neither reads nor shows them.
+#[gpui_kit::test]
+fn kid_mode_hides_notes(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.connect_with("Tester", false, |session| session.kid = true);
+    app.wait_for("kid mode read", |_, cx| {
+        crate::accounts::handle(cx).read(cx).kid_mode(cx)
+    });
+    app.open("Players");
+    app.with_window(|window, cx| {
+        let page = crate::shell::view::<crate::pages::players::PlayersPage>(cx).expect("Players");
+        page.update(cx, |page, cx| page.show_player(RIVAL, window, cx));
+    });
+    app.find("players-challenge");
+    assert!(!app.shows("players-note-add"));
+    app.with_window(|_, cx| {
+        let page = crate::shell::view::<crate::pages::players::PlayersPage>(cx).expect("Players");
+        assert!(!page.read(cx).notes_read());
+    });
+}
+
 /// Bookmarks lists the account's bookmarked games; removing one takes it off Lichess and the
 /// list.
 #[gpui_kit::test]

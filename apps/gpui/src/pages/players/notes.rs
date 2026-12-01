@@ -45,7 +45,10 @@ impl PlayersPage {
     pub(super) fn notes_card(&self, palette: &Palette, cx: &mut Context<Self>) -> Option<Div> {
         let account = self.extras_account.clone()?;
         let username = self.username()?;
-        if account.eq_ignore_ascii_case(&username) {
+        // Kid mode on Lichess keeps no notes.
+        if account.eq_ignore_ascii_case(&username)
+            || crate::accounts::handle(cx).read(cx).kid_mode(cx)
+        {
             return None;
         }
         let card = widgets::card(palette).gap(px(8.)).child(
