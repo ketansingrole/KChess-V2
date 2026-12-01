@@ -8,20 +8,24 @@
 unmaintained = "all"
 unsound = "all"
 yanked = "deny"
-# Unmaintained crates inside GPUI Kit (`apps/gpui`), with no GPUI release that drops them yet.
-# None is a vulnerability; review them when GPUI Kit is upgraded.
+# Unmaintained crates that GPUI Kit (`apps/gpui`) and a few Linux crates bring in. None is a
+# vulnerability, and none has a GPUI release without it yet; review them when GPUI Kit is
+# upgraded.
 ignore = [
   { id = "RUSTSEC-2024-0384", reason = "instant: unmaintained, through GPUI Kit" },
   { id = "RUSTSEC-2024-0436", reason = "paste: unmaintained, through GPUI Kit" },
   { id = "RUSTSEC-2025-0134", reason = "rustls-pemfile: unmaintained, through GPUI Kit" },
   { id = "RUSTSEC-2026-0192", reason = "ttf-parser: unmaintained, through GPUI Kit's text shaping" },
-  { id = "RUSTSEC-2026-0370", reason = "zvariant: unmaintained, through GPUI Kit on Linux (D-Bus)" },
-  { id = "RUSTSEC-2026-0371", reason = "zbus_names: unmaintained, through GPUI Kit on Linux (D-Bus)" },
-  { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: unmaintained, through GPUI Kit on Linux (D-Bus)" },
-  # KChess's own dates use jiff, as the advisory recommends; chrono stays in the public API of Zed's
-  # gpui-pre-scheduler (`Clock::utc_now`), which gpui-pre implements. GPUI Kit 0.12 no longer uses
-  # it itself. Upstream: https://github.com/chronotope/chrono/issues/1768
-  { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained, through Zed's scheduler" },
+  # zbus 6 merged these in; they leave once every zbus 5 user moves to it: GPUI's Linux platform
+  # (ashpd 0.13, oo7 0.6 and accesskit_unix, still so in gpui-pre-linux 0.3.15), and KChess's own
+  # tray (ksni 0.3) and keyring (zbus-secret-service-keyring-store 1.0), with no zbus 6 release yet.
+  { id = "RUSTSEC-2026-0370", reason = "zvariant: unmaintained, through zbus 5 on Linux (GPUI, ksni, keyring)" },
+  { id = "RUSTSEC-2026-0371", reason = "zbus_names: unmaintained, through zbus 5 on Linux (GPUI, ksni, keyring)" },
+  { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: unmaintained, through zbus 5 on Linux (GPUI, ksni, keyring)" },
+  # KChess's own dates use jiff, as the advisory recommends; chrono stays only in Zed's GPUI
+  # (gpui-pre's platform scheduler and gpui-pre-scheduler's `Clock::utc_now`, still so in 0.3.15).
+  # Upstream: https://github.com/chronotope/chrono/issues/1768
+  { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained, through Zed's GPUI scheduler" },
 ]
 
 [licenses]

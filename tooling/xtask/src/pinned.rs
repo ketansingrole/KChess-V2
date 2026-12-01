@@ -76,9 +76,9 @@ pub const APPIMAGE_RUNTIME: Pin = Pin {
 pub const FAIRY_STOCKFISH: Pin = Pin {
     name: "Fairy-Stockfish",
     repo: "fairy-stockfish/Fairy-Stockfish",
-    version: "52838835f7234e29fb48fd88eb39fb3c7e46fcfa",
+    version: "ac4564824deed7fd0ea3eb1dcc7b50b91907d1c5",
     file: "Fairy-Stockfish.tar.gz",
-    sha256: "445735acec711e1ca2b6dce8199f934705ea3af097fd006a05ea54bee0a5cf53",
+    sha256: "8994ba141cae9c164f2bb33f63a6d44973359c33af382d12ded9e74c6def48b7",
     source: Source::Commit { branch: "master" },
 };
 
