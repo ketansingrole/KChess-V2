@@ -61,7 +61,7 @@ fn watching(app: &mut Harness, game: &str) {
     app.find("watch-stop");
     app.wait_for(&format!("{game} on the board"), |_, cx| {
         crate::shell::view::<crate::pages::watch::WatchPage>(cx)
-            .is_some_and(|page| page.read(cx).watched_game().as_deref() == Some(game))
+            .is_some_and(|page| page.read(cx).board_game().as_deref() == Some(game))
     });
 }
 
@@ -246,7 +246,7 @@ fn featured_watches_lichess_tvs_own_game(cx: &mut gpui_kit::TestAppContext) {
     app.find("watch-stop");
     app.wait_for("the featured game", |_, cx| {
         crate::shell::view::<crate::pages::watch::WatchPage>(cx)
-            .is_some_and(|page| page.read(cx).watched_game().as_deref() == Some(TV_FEATURED))
+            .is_some_and(|page| page.read(cx).board_game().as_deref() == Some(TV_FEATURED))
     });
 }
 

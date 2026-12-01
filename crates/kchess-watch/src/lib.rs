@@ -821,7 +821,7 @@ impl WatchPage {
 
     /// The game on the board, for the end-to-end tests.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn watched_game(&self) -> Option<String> {
+    pub fn board_game(&self) -> Option<String> {
         self.live.frame.as_ref().map(|frame| frame.game_id.clone())
     }
 
