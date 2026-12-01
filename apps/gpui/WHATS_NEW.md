@@ -9,12 +9,11 @@ with nothing there.
 
 ## Unreleased
 
-Practise any position on the analysis board against the computer, with each move rated, and open Chess.com game links there. Insights shows which tactics your mistakes come from and Practice drills them, puzzles you miss come back on Home, games have sounds for their end, a berserk and Atomic's explosions, and you can rename your game databases.
+A Chess.com game link opens your game on the analysis board, Insights shows which tactics your mistakes come from and Practice drills that kind, and games have sounds for their end, a berserk and Atomic's explosions. Puzzles you miss come back for another try, Home lists the ones due today, and you can rename your game databases.
 
 ### Added
 
 - Paste a Chess.com game link into Quick Pick or the analysis board's Import to open that game, from your side, once your Chess.com games are synced.
-- Practice with the computer, in the analysis board's menu, plays Stockfish from the position shown and rates each of your moves as you go. Hint shows the piece to move, and Take back undoes a mistake.
 - Insights counts the tactics behind your mistakes and blunders in your reviewed games, such as pieces left hanging or forks missed. Click one to practise only those positions in Your mistakes.
 - A game you win, lose or draw ends with a sound of its own, and so does going berserk in an arena and a capture in Atomic, which explodes. Settings → Game sounds turns them off with the move sounds.
 - A puzzle you miss comes back the next day, then further apart each time you solve it. Today's practice on Home lists the ones due and plays them one after another.
