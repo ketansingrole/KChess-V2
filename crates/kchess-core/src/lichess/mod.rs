@@ -17,6 +17,7 @@ pub mod services;
 pub mod social;
 pub mod stream;
 pub mod studies;
+pub mod teams;
 pub mod tournaments;
 pub mod watch;
 

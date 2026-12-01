@@ -310,6 +310,99 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             vec!["GET /swiss/Swiss123.trf"],
             false,
         ),
+        (
+            "teamsOf",
+            vec![json!("Alice")],
+            vec!["GET /api/team/of/Alice"],
+            true,
+        ),
+        (
+            "searchTeams",
+            vec![],
+            vec!["GET /api/team/all?page=1"],
+            false,
+        ),
+        (
+            "searchTeams",
+            vec![json!("coders"), json!(2)],
+            vec!["GET /api/team/search?text=coders&page=2"],
+            false,
+        ),
+        (
+            "team",
+            vec![json!("club"), json!("Alice")],
+            vec!["GET /api/team/club"],
+            true,
+        ),
+        (
+            "teamTournaments",
+            vec![json!("club")],
+            vec![
+                "GET /api/team/club/arena?max=10",
+                "GET /api/team/club/swiss?max=10",
+            ],
+            false,
+        ),
+        (
+            "teamMembers",
+            vec![json!("club"), json!("Alice")],
+            vec!["GET /api/team/club/users"],
+            true,
+        ),
+        (
+            "joinTeam",
+            vec![json!("Alice"), json!("club")],
+            vec!["POST /team/club/join"],
+            true,
+        ),
+        (
+            "leaveTeam",
+            vec![json!("Alice"), json!("club")],
+            vec!["POST /team/club/quit"],
+            true,
+        ),
+        (
+            "teamUpdates",
+            vec![json!("Alice")],
+            vec!["GET /team/updates?page=1"],
+            true,
+        ),
+        (
+            "teamUpdates",
+            vec![json!("Alice"), json!("club"), json!(3)],
+            vec!["GET /team/updates/club?page=3"],
+            true,
+        ),
+        (
+            "teamRequests",
+            vec![json!("Alice"), json!("club")],
+            vec!["GET /api/team/club/requests"],
+            true,
+        ),
+        (
+            "answerTeamRequest",
+            vec![json!("Alice"), json!("club"), json!("Bob"), json!(true)],
+            vec!["POST /api/team/club/request/Bob/accept"],
+            true,
+        ),
+        (
+            "answerTeamRequest",
+            vec![json!("Alice"), json!("club"), json!("Bob"), json!(false)],
+            vec!["POST /api/team/club/request/Bob/decline"],
+            true,
+        ),
+        (
+            "kickTeamMember",
+            vec![json!("Alice"), json!("club"), json!("Bob")],
+            vec!["POST /api/team/club/kick/Bob"],
+            true,
+        ),
+        (
+            "messageTeam",
+            vec![json!("Alice"), json!("club"), json!("Swiss tonight")],
+            vec!["POST /team/club/pm-all"],
+            true,
+        ),
     ];
     let mut answers = std::collections::HashMap::new();
     for (method, args, expected, signed) in calls {
@@ -400,6 +493,12 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
     let before = fixture.requests().len();
     assert_eq!(
         core.call("bookmarkedGames", vec![json!("Alice")])
+            .await
+            .unwrap(),
+        json!({ "needsReconnect": true })
+    );
+    assert_eq!(
+        core.call("leaveTeam", vec![json!("Alice"), json!("club")])
             .await
             .unwrap(),
         json!({ "needsReconnect": true })
