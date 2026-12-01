@@ -614,10 +614,14 @@ impl PositionExplorer {
             Some(PositionLookupKind::Masters | PositionLookupKind::Database)
         );
         let id = game.id.clone();
+        let turn = crate::pages::analysis::start_open(cx);
         let call = self.game_pgn(&id, cx);
         cx.spawn_in(window, async move |_, cx| {
             let outcome = call.await;
             cx.update(|window, cx| {
+                if !crate::pages::analysis::is_latest_open(turn, cx) {
+                    return;
+                }
                 let pgn = match outcome {
                     Ok(pgn) => pgn,
                     Err(cause) => {
