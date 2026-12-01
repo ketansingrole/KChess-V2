@@ -4,9 +4,9 @@
 
 use kchess_contracts::types::{
     BroadcastAlert, BroadcastRoundStarted, BroadcastTourDetail, ClearedMisses, Drill,
-    JoinedTournament, Keyed, MistakeGame, MistakesAdded, PlayedGame, RepertoireMisses,
-    RepertoireSchedule, ReviewSource, SessionDocument, SessionKind, StudyCommand,
-    StudyCommandResult, TournamentSystem,
+    InsightsQuery, JoinedTournament, Judgment, Keyed, MissedTactic, MistakeGame, MistakesAdded,
+    PlayedGame, RepertoireMisses, RepertoireSchedule, ReviewSource, SessionDocument, SessionKind,
+    StoredReview, StudyCommand, StudyCommandResult, TournamentSystem,
 };
 use kchess_domain::color::Color;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -222,6 +222,94 @@ pub fn add_mistakes(
         Some(review) if review.complete => review,
         _ => return Ok(MistakesAdded { added: 0, items }),
     };
+    let found = drills_from(&review, &mut items, color, None, usize::MAX, now)?;
+    let items = keep_last(items, MAX_MISTAKES);
+    if found.changed() {
+        write_mistakes(db, items.clone())?;
+    }
+    Ok(MistakesAdded {
+        added: found.added,
+        items,
+    })
+}
+
+/// The most drills one kind of tactic adds at a time, so practising it never pushes many older
+/// drills out of the library.
+pub const TACTIC_DRILLS: usize = 30;
+
+/// Drills of `tactic` alone from the player's mistakes and blunders in the reviewed games of
+/// `query`, the newest games first and `TACTIC_DRILLS` new ones at most; drills already saved
+/// for those positions learn their tactic.
+pub fn practise_tactic(
+    host: &dyn Host,
+    db: &Connection,
+    query: &InsightsQuery,
+    tactic: MissedTactic,
+    now: f64,
+) -> Result<MistakesAdded> {
+    let mut items = read_mistakes(db)?;
+    let mut found = Found::default();
+    for (data, color, _) in super::insights::reviewed_games(db, query, now)? {
+        let room = TACTIC_DRILLS - found.added as usize;
+        if room == 0 {
+            break;
+        }
+        let review = match serde_json::from_str::<StoredReview>(&data) {
+            Ok(review) => review,
+            Err(cause) => {
+                host.log(
+                    Level::Debug,
+                    "library",
+                    &format!("Review left out of tactic drills: {cause}"),
+                );
+                continue;
+            }
+        };
+        let color = kchess_domain::color::from_name(&color);
+        found += drills_from(&review, &mut items, color, Some(tactic), room, now)?;
+    }
+    let items = keep_last(items, MAX_MISTAKES);
+    if found.changed() {
+        write_mistakes(db, items.clone())?;
+    }
+    Ok(MistakesAdded {
+        added: found.added,
+        items,
+    })
+}
+
+/// What reading a review into drills did.
+#[derive(Default)]
+struct Found {
+    added: u32,
+    /// Drills already saved that learned their tactic.
+    named: u32,
+}
+
+impl Found {
+    fn changed(&self) -> bool {
+        self.added + self.named > 0
+    }
+}
+
+impl std::ops::AddAssign for Found {
+    fn add_assign(&mut self, other: Found) {
+        self.added += other.added;
+        self.named += other.named;
+    }
+}
+
+/// Drills from `review`'s mistakes (`color`'s, when given; behind `tactic` alone, when given)
+/// added to `items`, `room` new ones at most. A drill already there takes the tactic named now
+/// when it had none.
+fn drills_from(
+    review: &StoredReview,
+    items: &mut Vec<Drill>,
+    color: Option<Color>,
+    tactic: Option<MissedTactic>,
+    room: usize,
+    now: f64,
+) -> Result<Found> {
     // A variant game's drills are played by its rules (Fairy-Stockfish reviewed it).
     let variant = review
         .variant
@@ -232,9 +320,12 @@ pub fn add_mistakes(
         None => kchess_domain::replay::replay_positions(fen, moves),
     };
     let positions = replay(&review.fen, &review.moves);
-    let analysis = super::reviews::analyse_stored(&review)?;
-    let mut added = 0;
+    let analysis = super::reviews::analyse_stored(review)?;
+    let mut found = Found::default();
     for (index, verdict) in analysis.moves.iter().enumerate() {
+        if found.added as usize >= room {
+            break;
+        }
         let Some(judgment) = verdict.judgment else {
             continue;
         };
@@ -256,6 +347,21 @@ pub fn add_mistakes(
         {
             continue;
         }
+        // Insights counts the tactics behind mistakes and blunders, so only theirs are named.
+        let named = matches!(judgment, Judgment::Mistake | Judgment::Blunder)
+            .then(|| kchess_domain::tactics::missed_at(review, index, position.clone()))
+            .flatten();
+        if tactic.is_some() && named != tactic {
+            continue;
+        }
+        let id = format!("{}:{index}", review.key);
+        if let Some(item) = items.iter_mut().find(|item| item.id == id) {
+            if item.tactic.is_none() && named.is_some() {
+                item.tactic = named;
+                found.named += 1;
+            }
+            continue;
+        }
         let mut solution: Vec<String> = match &evaluation.pv {
             Some(pv) if pv.first().map(String::as_str) == Some(best) => {
                 pv.iter().take(7).cloned().collect()
@@ -270,10 +376,6 @@ pub fn add_mistakes(
         if solution.is_empty() {
             continue;
         }
-        let id = format!("{}:{index}", review.key);
-        if items.iter().any(|item| item.id == id) {
-            continue;
-        }
         items.push(Drill {
             id,
             fen: position,
@@ -283,14 +385,11 @@ pub fn add_mistakes(
             streak: 0.into(),
             attempts: 0.into(),
             variant,
+            tactic: named,
         });
-        added += 1;
+        found.added += 1;
     }
-    let items = keep_last(items, MAX_MISTAKES);
-    if added > 0 {
-        write_mistakes(db, items.clone())?;
-    }
-    Ok(MistakesAdded { added, items })
+    Ok(found)
 }
 
 /// The review key of a line: that of its legal moves from its normalized start, as a review of

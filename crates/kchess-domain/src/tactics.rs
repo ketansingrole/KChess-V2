@@ -2,7 +2,9 @@
 //! that win it. The line is the proof and this only names it, so a pattern is reported only when
 //! the line goes on to collect from it. A pin the line ignores is not a fact.
 //!
-//! Standard chess only: the facts feed explanations of reviewed games and puzzles.
+//! Standard chess only: the facts feed explanations of reviewed games and puzzles, and the
+//! kinds of tactic (`MissedTactic`) behind a player's mistakes that Insights counts and Practice
+//! drills.
 
 use serde::Serialize;
 use shakmaty::attacks;
@@ -10,6 +12,8 @@ use shakmaty::variant::VariantPosition;
 use shakmaty::{Bitboard, Color, Move, Position, Role, Square};
 
 use crate::material::{self, name as role_name, value};
+use crate::records::review::{Judgment, ReviewEval, StoredReview};
+use crate::review::MoveVerdict;
 use crate::rules;
 
 /// The plies of a line read: long enough for a combination, short of the engine's far horizon,
@@ -392,6 +396,160 @@ pub fn puzzle_facts<S: AsRef<str>>(fen: &str, solution: &[S]) -> Option<LineFact
     line_facts(&start, solution, side)
 }
 
+/// One move of a stored review, as its facts are read: the position before it, the move, the
+/// engine's line there and its line after the move, and the mates the scores held.
+pub struct Moment<'a> {
+    pub fen: String,
+    pub played: &'a str,
+    pub best: Vec<String>,
+    pub refutation: Vec<String>,
+    pub mates: Mates,
+}
+
+/// Move `index` of `review`, played from `fen`.
+pub fn moment(review: &StoredReview, index: usize, fen: String) -> Option<Moment<'_>> {
+    let played = review.moves.get(index)?;
+    let eval = |i: usize| review.evals.get(i).and_then(Option::as_ref);
+    let (before, after) = (eval(index), eval(index + 1));
+    let line = |eval: Option<&ReviewEval>| -> Vec<String> {
+        let Some(eval) = eval else {
+            return Vec::new();
+        };
+        eval.pv
+            .clone()
+            .filter(|pv| !pv.is_empty())
+            .or_else(|| eval.best.clone().map(|best| vec![best]))
+            .unwrap_or_default()
+    };
+    Some(Moment {
+        fen,
+        played,
+        best: line(before),
+        refutation: line(after),
+        mates: Mates {
+            before: before.and_then(|eval| eval.mate).map(|mate| mate as i32),
+            after: after.and_then(|eval| eval.mate).map(|mate| mate as i32),
+        },
+    })
+}
+
+crate::wire_enum!(
+    #[doc = "The tactic behind a mistake: one the move let the opponent play, or one it missed."]
+    MissedTactic, MISSED_TACTICS {
+        /// The opponent took a piece left undefended.
+        Hanging = "hanging",
+        AllowedFork = "allowedFork",
+        AllowedPin = "allowedPin",
+        AllowedMate = "allowedMate",
+        /// A piece the opponent left undefended was there to take.
+        MissedCapture = "missedCapture",
+        MissedFork = "missedFork",
+        MissedPin = "missedPin",
+        MissedMate = "missedMate",
+    }
+);
+
+impl MissedTactic {
+    /// What a list of them calls this kind.
+    pub const fn label(self) -> &'static str {
+        match self {
+            MissedTactic::Hanging => "Pieces left hanging",
+            MissedTactic::AllowedFork => "Forks allowed",
+            MissedTactic::AllowedPin => "Pins allowed",
+            MissedTactic::AllowedMate => "Mates allowed",
+            MissedTactic::MissedCapture => "Free pieces missed",
+            MissedTactic::MissedFork => "Forks missed",
+            MissedTactic::MissedPin => "Pins missed",
+            MissedTactic::MissedMate => "Mates missed",
+        }
+    }
+
+    /// The tactic behind a move, read as `coach::reason` words it: a mate before anything,
+    /// then what the opponent's reply wins, then what the better move would have.
+    pub fn of(facts: &MoveFacts) -> Option<MissedTactic> {
+        let refutation = facts.refutation.as_ref();
+        let better = facts.better.as_ref();
+        if facts.mated_in.is_some() || refutation.is_some_and(LineFacts::ends_in_mate) {
+            return Some(MissedTactic::AllowedMate);
+        }
+        if facts.missed_mate.is_some() {
+            return Some(MissedTactic::MissedMate);
+        }
+        if let Some(line) = refutation {
+            if let Some(tactic) = line.tactics.first() {
+                return Some(match tactic {
+                    Tactic::Hanging { .. } => MissedTactic::Hanging,
+                    Tactic::Fork { .. } => MissedTactic::AllowedFork,
+                    Tactic::Pin { .. } => MissedTactic::AllowedPin,
+                });
+            }
+            // Material lost to no named tactic is no tactic missed, and no better line explains it.
+            if line.material > 0 {
+                return None;
+            }
+        }
+        let line = better?;
+        if line.ends_in_mate() {
+            return Some(MissedTactic::MissedMate);
+        }
+        line.tactics.first().map(|tactic| match tactic {
+            Tactic::Hanging { .. } => MissedTactic::MissedCapture,
+            Tactic::Fork { .. } => MissedTactic::MissedFork,
+            Tactic::Pin { .. } => MissedTactic::MissedPin,
+        })
+    }
+}
+
+/// The tactic behind move `index` of `review`, played from `fen`. None in a variant's review.
+pub fn missed_at(review: &StoredReview, index: usize, fen: String) -> Option<MissedTactic> {
+    if review.variant.is_some() {
+        return None;
+    }
+    let moment = moment(review, index, fen)?;
+    let facts = move_facts(
+        &moment.fen,
+        moment.played,
+        &moment.best,
+        &moment.refutation,
+        moment.mates,
+    )?;
+    MissedTactic::of(&facts)
+}
+
+/// The tactics behind `side`'s mistakes and blunders in `review`, by move index, as `verdicts`
+/// (the review's analysis) judge them. None in a variant's review.
+pub fn missed_in(
+    review: &StoredReview,
+    verdicts: &[MoveVerdict],
+    side: Color,
+) -> Vec<(usize, MissedTactic)> {
+    let mut found = Vec::new();
+    if review.variant.is_some() {
+        return found;
+    }
+    let Some(mut pos) = rules::standard_from_fen(&review.fen) else {
+        return found;
+    };
+    for (index, played) in review.moves.iter().enumerate() {
+        let Some(chosen) = rules::parse_uci(played).and_then(|uci| rules::legal_move(&pos, uci))
+        else {
+            break;
+        };
+        let judged = verdicts.get(index).is_some_and(|verdict| {
+            verdict.color == side
+                && matches!(
+                    verdict.judgment,
+                    Some(Judgment::Mistake | Judgment::Blunder)
+                )
+        });
+        if judged && let Some(tactic) = missed_at(review, index, rules::make_fen(&pos)) {
+            found.push((index, tactic));
+        }
+        pos.play_unchecked(chosen);
+    }
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -667,5 +825,237 @@ mod tests {
             found("k7/8/8/8/q7/8/8/R6K w - - 0 1"),
             [(Square::A1, Square::A4, Square::A8)]
         );
+    }
+
+    /// The kind behind `played` in `fen`, given the engine's best line there and its reply.
+    fn kind_of(
+        fen: &str,
+        played: &str,
+        best: &[&str],
+        reply: &[&str],
+        mates: Mates,
+    ) -> Option<MissedTactic> {
+        MissedTactic::of(&move_facts(fen, played, best, reply, mates).unwrap())
+    }
+
+    const FORK_START: &str = "r3k3/pp3ppp/8/1N6/8/8/PPP2PPP/4K3";
+    const PIN_START: &str = "4k3/7p/2n5/1B1P4/8/8/8/4K3";
+
+    #[test]
+    fn a_piece_taken_for_nothing_was_left_hanging() {
+        let kind = kind_of(
+            "4k3/8/8/4p3/8/8/8/3QK3 w - - 0 1",
+            "d1d4",
+            &["e1e2"],
+            &["e5d4", "e1e2"],
+            Mates::default(),
+        );
+        assert_eq!(kind, Some(MissedTactic::Hanging));
+    }
+
+    #[test]
+    fn a_fork_the_reply_plays_was_allowed() {
+        let kind = kind_of(
+            &format!("{FORK_START} b - - 0 1"),
+            "h7h6",
+            &["a8c8"],
+            &["b5c7", "e8d7", "c7a8"],
+            Mates::default(),
+        );
+        assert_eq!(kind, Some(MissedTactic::AllowedFork));
+    }
+
+    #[test]
+    fn a_pin_the_reply_collects_was_allowed() {
+        let kind = kind_of(
+            &format!("{PIN_START} b - - 0 1"),
+            "h7h6",
+            &["e8d8"],
+            &["d5c6", "e8e7", "e1d2"],
+            Mates::default(),
+        );
+        assert_eq!(kind, Some(MissedTactic::AllowedPin));
+    }
+
+    #[test]
+    fn a_forced_mate_against_the_mover_was_allowed() {
+        let after = Mates {
+            before: None,
+            after: Some(3),
+        };
+        let kind = kind_of(
+            "4k3/8/8/8/8/8/8/4K2R b - - 0 1",
+            "e8d8",
+            &["e8e7"],
+            &[],
+            after,
+        );
+        assert_eq!(kind, Some(MissedTactic::AllowedMate));
+        // A reply line that ends in mate says the same without a score.
+        let kind = kind_of(
+            "6k1/5ppp/8/8/8/8/5PPP/R5K1 b - - 0 1",
+            "g8h8",
+            &["h7h6"],
+            &["a1a8"],
+            Mates::default(),
+        );
+        assert_eq!(kind, Some(MissedTactic::AllowedMate));
+    }
+
+    #[test]
+    fn a_free_piece_the_better_move_takes_was_missed() {
+        let kind = kind_of(
+            "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1",
+            "e1d1",
+            &["e4d5", "e8e7"],
+            &[],
+            Mates::default(),
+        );
+        assert_eq!(kind, Some(MissedTactic::MissedCapture));
+    }
+
+    #[test]
+    fn a_fork_the_better_move_plays_was_missed() {
+        let kind = kind_of(
+            &format!("{FORK_START} w - - 0 1"),
+            "e1e2",
+            &["b5c7", "e8d7", "c7a8"],
+            &[],
+            Mates::default(),
+        );
+        assert_eq!(kind, Some(MissedTactic::MissedFork));
+    }
+
+    #[test]
+    fn a_pin_the_better_move_collects_was_missed() {
+        let kind = kind_of(
+            &format!("{PIN_START} w - - 0 1"),
+            "e1e2",
+            &["d5c6", "e8e7", "e1d2"],
+            &[],
+            Mates::default(),
+        );
+        assert_eq!(kind, Some(MissedTactic::MissedPin));
+    }
+
+    #[test]
+    fn a_forced_mate_the_mover_let_go_was_missed() {
+        let lost = Mates {
+            before: Some(4),
+            after: Some(0),
+        };
+        let kind = kind_of(
+            "4k3/8/8/8/8/8/8/4K2R w - - 0 1",
+            "e1e2",
+            &["h1h8"],
+            &[],
+            lost,
+        );
+        assert_eq!(kind, Some(MissedTactic::MissedMate));
+        // A better line that mates says the same without a score.
+        let kind = kind_of(
+            "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1",
+            "h2h3",
+            &["a1a8"],
+            &[],
+            Mates::default(),
+        );
+        assert_eq!(kind, Some(MissedTactic::MissedMate));
+    }
+
+    #[test]
+    fn what_the_reply_does_comes_before_what_was_missed() {
+        // The rook walks into the knight while exd5 was there: the rook left hanging is the
+        // tactic, not the free knight.
+        let kind = kind_of(
+            "4k3/8/8/3n4/4P3/8/8/2R1K3 w - - 0 1",
+            "c1c3",
+            &["e4d5", "e8e7"],
+            &["d5c3", "e1d2"],
+            Mates::default(),
+        );
+        assert_eq!(kind, Some(MissedTactic::Hanging));
+        // Material lost to no named tactic (a pawn queening) is no tactic, whatever the better
+        // move did.
+        let kind = kind_of(
+            "4k3/8/8/3n4/4P3/8/p7/4K3 w - - 0 1",
+            "e1f2",
+            &["e4d5", "e8e7"],
+            &["a2a1q"],
+            Mates::default(),
+        );
+        assert_eq!(kind, None);
+        // A quiet mistake has nothing to name.
+        let kind = kind_of(
+            "4k3/8/8/8/8/8/8/4K3 w - - 0 1",
+            "e1d1",
+            &["e1e2"],
+            &["e8e7"],
+            Mates::default(),
+        );
+        assert_eq!(kind, None);
+    }
+
+    #[test]
+    fn every_kind_has_its_own_name() {
+        let labels: std::collections::HashSet<_> =
+            MissedTactic::ALL.iter().map(|kind| kind.label()).collect();
+        assert_eq!(labels.len(), MissedTactic::ALL.len());
+    }
+
+    fn review(
+        fen: &str,
+        moves: &[&str],
+        evals: serde_json::Value,
+        variant: Option<&str>,
+    ) -> StoredReview {
+        serde_json::from_value(serde_json::json!({
+            "key": "k", "fen": fen, "moves": moves, "source": "local", "evals": evals,
+            "depth": 20, "complete": true, "updatedAt": 0, "variant": variant,
+        }))
+        .unwrap()
+    }
+
+    fn verdict(color: Color, judgment: Option<Judgment>) -> MoveVerdict {
+        MoveVerdict {
+            color,
+            chances: None,
+            judgment,
+            accuracy: None,
+        }
+    }
+
+    #[test]
+    fn a_review_names_the_tactics_behind_one_sides_mistakes_and_blunders() {
+        // White misses Nc7 twice: once a blunder, once an inaccuracy. Black's own mistake is
+        // Black's.
+        let fen = format!("{FORK_START} w - - 0 1");
+        let fork = serde_json::json!({ "cp": 600, "pv": ["b5c7", "e8d7", "c7a8"] });
+        let evals = serde_json::json!([fork, { "cp": 0 }, fork, { "cp": 0 }, fork]);
+        let moves = ["a2a3", "h7h6", "a3a4", "h6h5"];
+        let review = review(&fen, &moves, evals.clone(), None);
+        let verdicts = [
+            verdict(Color::White, Some(Judgment::Blunder)),
+            verdict(Color::Black, Some(Judgment::Mistake)),
+            verdict(Color::White, Some(Judgment::Inaccuracy)),
+            verdict(Color::Black, None),
+        ];
+        assert_eq!(
+            missed_in(&review, &verdicts, Color::White),
+            [(0, MissedTactic::MissedFork)]
+        );
+        // The same index read on its own, from the position before it.
+        assert_eq!(
+            missed_at(
+                &review,
+                2,
+                "r3k3/pp3pp1/7p/1N6/8/P7/1PP2PPP/4K3 w - - 0 2".into()
+            ),
+            Some(MissedTactic::MissedFork)
+        );
+        // A variant's review names none.
+        let crazy = self::review(&fen, &moves, evals, Some("crazyhouse"));
+        assert!(missed_in(&crazy, &verdicts, Color::White).is_empty());
+        assert_eq!(missed_at(&crazy, 0, fen), None);
     }
 }

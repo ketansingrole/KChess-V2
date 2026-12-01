@@ -289,6 +289,7 @@ fn a_wrong_answer_in_practice_goes_back_off_the_board(cx: &mut gpui_kit::TestApp
         streak: 0.into(),
         attempts: 0.into(),
         variant: None,
+        tactic: None,
     };
     app.with_window(|window, cx| {
         open(

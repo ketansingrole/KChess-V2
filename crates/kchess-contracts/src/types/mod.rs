@@ -44,6 +44,7 @@ pub use kchess_domain::records::ratings::RatingSeries;
 pub use kchess_domain::records::review::{
     Judgment, ReviewAccuracy, ReviewEval, ReviewSide, ReviewSource, ReviewSummary, StoredReview,
 };
+pub use kchess_domain::tactics::MissedTactic;
 pub use kchess_domain::training::puzzle::Puzzle;
 pub use kchess_domain::training::repetition::{RepertoireMisses, RepertoireSchedule};
 

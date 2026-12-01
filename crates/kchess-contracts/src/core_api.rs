@@ -567,6 +567,14 @@ core_api! {
             review_key: ReviewKey;
             color: Option<Side>
         ) -> MistakesAdded;
+        /// Drills of one kind of tactic from the player's mistakes and blunders in the reviewed
+        /// games of an Insights filter, the newest first, a few at a time; `added` counts new
+        /// ones.
+        #[writes(Drills)]
+        PractiseTactic = "practiseTactic" fn practise_tactic(
+            query: InsightsQuery,
+            tactic: crate::types::MissedTactic
+        ) -> MistakesAdded;
         /// Schedule a drill again; answers every drill.
         #[writes(Drills)]
         AnswerMistake = "answerMistake" fn answer_mistake(id: LibraryId, solved: bool) -> Vec<Drill>;
