@@ -1,7 +1,7 @@
 //! A stand-in Chess.com public API for the end-to-end tests: one HTTP/1.1 server on 127.0.0.1 for
 //! the whole test process, which the core reaches through its test origin
-//! (`KCHESS_TEST_CHESSCOM_BASE`). Players whose names start with `e2e` exist and have played two
-//! games in January 2020; every other player is unknown.
+//! (`KCHESS_TEST_CHESSCOM_BASE`). Players whose names start with `e2e` exist, have played two
+//! games in January 2020 and have the ratings of `stats`; every other player is unknown.
 
 use std::sync::OnceLock;
 
@@ -64,6 +64,23 @@ fn games(name: &str) -> Value {
     ]})
 }
 
+/// Every stand-in player's stats: rapid played most, blitz less, and a rating in daily too.
+fn stats() -> Value {
+    let speed = |rating: i64, best: i64, (win, draw, loss): (i64, i64, i64)| {
+        json!({
+            "last": { "rating": rating, "date": 1_579_000_000, "rd": 50 },
+            "best": { "rating": best, "date": 1_578_000_000, "game": "https://www.chess.com/game/live/1" },
+            "record": { "win": win, "draw": draw, "loss": loss },
+        })
+    };
+    json!({
+        "chess_rapid": speed(1500, 1620, (30, 5, 25)),
+        "chess_blitz": speed(1320, 1400, (4, 1, 5)),
+        "chess_daily": speed(1710, 1750, (12, 0, 3)),
+        "fide": 0,
+    })
+}
+
 fn answer(path: &str) -> (u16, Value) {
     let Some(rest) = path.strip_prefix("/pub/player/") else {
         return (404, json!({ "code": 0 }));
@@ -78,6 +95,7 @@ fn answer(path: &str) -> (u16, Value) {
             200,
             json!({ "username": name, "url": format!("https://www.chess.com/member/{name}") }),
         ),
+        Some("stats") => (200, stats()),
         Some("games/archives") => (
             200,
             json!({ "archives": [format!("https://api.chess.com/pub/player/{name}/games/{MONTH}")] }),
