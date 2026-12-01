@@ -490,3 +490,64 @@ async fn stopping_a_human_move_stops_its_search() {
         .expect("the next move");
     assert_eq!(next, "e2e4");
 }
+
+/// Practice's search: the engine's best move at full strength, with the score of its best line
+/// for the side to move.
+#[tokio::test]
+async fn a_best_line_is_the_full_strength_move_and_its_score() {
+    let log = log_path("best-line");
+    let (search, _) = search_with("search", false, &log);
+    let found = search
+        .best_line(json!(["e2e4"]), &fake_path(), json!({ "movetime": 50 }))
+        .await
+        .expect("a line");
+    assert_eq!(found.uci, "e2e4");
+    assert_eq!(
+        found.score,
+        Some(kchess_domain::training::guess::Eval::Cp(31))
+    );
+    let lines = received(&log);
+    for sent in [
+        "setoption name UCI_LimitStrength value false",
+        "setoption name Skill Level value 20",
+        "setoption name MultiPV value 1",
+        "position startpos moves e2e4",
+        "go movetime 50",
+    ] {
+        assert!(lines.iter().any(|line| line == sent), "{sent}: {lines:?}");
+    }
+}
+
+/// A takeback in practice stops its search as a computer game's does: the stop reaches the
+/// engine, the line rejects as superseded, and the next one searches.
+#[tokio::test]
+async fn stopping_a_best_line_stops_its_search() {
+    let log = log_path("best-line-stop");
+    let (search, _) = search_with("search", false, &log);
+    let running =
+        tokio::spawn(search.best_line(json!(["e2e4"]), &fake_path(), json!({ "movetime": 5000 })));
+    wait_until(
+        Duration::from_secs(10),
+        "the line's search to reach the engine",
+        || {
+            received(&log)
+                .iter()
+                .any(|line| line == "go movetime 5000")
+                .then_some(())
+        },
+    )
+    .await;
+    search.stop_connection(kchess_core::connection::current_or_app());
+    let stopped = running
+        .await
+        .expect("the task finishes")
+        .expect_err("stopped");
+    assert_eq!(stopped.message, SUPERSEDED);
+    assert!(stopped.aborted, "a stopped search is a cancellation");
+    assert!(received(&log).iter().any(|line| line == "stop"));
+    let next = search
+        .best_line(json!([]), &fake_path(), json!({ "movetime": 50 }))
+        .await
+        .expect("the next line");
+    assert_eq!(next.uci, "e2e4");
+}

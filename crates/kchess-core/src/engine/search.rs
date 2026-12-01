@@ -33,6 +33,7 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::BestMoveOptions;
 use kchess_domain::games::human::{self, Candidate};
 use kchess_domain::js::number_to_string as js_number;
+use kchess_domain::training::guess::Eval;
 use kchess_domain::training::uci_info::parse_info;
 
 /// The message a superseded search rejects with.
@@ -58,11 +59,20 @@ struct LevelProfile {
     random_move: Option<f64>,
 }
 
-/// How strong the move is: the engine's at a level, or one people of a rating would play.
+/// How strong the move is: the engine's at a level, or one people of a rating would play, or
+/// the engine's best at full strength with its score (`best_line`).
 #[derive(Clone, Debug)]
 enum Strength {
     Level(String),
     Human(u32),
+    Line,
+}
+
+/// A search's move, and its score for the side to move when the engine told one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+    pub uci: String,
+    pub score: Option<Eval>,
 }
 
 impl std::fmt::Display for Strength {
@@ -70,6 +80,7 @@ impl std::fmt::Display for Strength {
         match self {
             Strength::Level(level) => write!(f, "level={level}"),
             Strength::Human(rating) => write!(f, "rating={rating}"),
+            Strength::Line => write!(f, "line"),
         }
     }
 }
@@ -225,7 +236,18 @@ impl Search {
         options: Value,
     ) -> BoxFuture<'static, Result<String>> {
         let strength = Strength::Level(level.to_string());
-        self.checked_search(moves, strength, configured, options)
+        moved(self.checked_search(moves, strength, configured, options))
+    }
+
+    /// The engine's best move at full strength from the position the moves reach, with its
+    /// score for the side to move. In line, superseded and stopped as `best_move` is.
+    pub fn best_line(
+        &self,
+        moves: Value,
+        configured: &str,
+        options: Value,
+    ) -> BoxFuture<'static, Result<Found>> {
+        self.checked_search(moves, Strength::Line, configured, options)
     }
 
     /// The move people rated `rating` would play from the position the moves reach: one search
@@ -238,7 +260,7 @@ impl Search {
         configured: &str,
         options: Value,
     ) -> BoxFuture<'static, Result<String>> {
-        self.checked_search(moves, Strength::Human(rating), configured, options)
+        moved(self.checked_search(moves, Strength::Human(rating), configured, options))
     }
 
     /// `best_move` or `human_move` with its arguments checked as the core checks them.
@@ -248,7 +270,7 @@ impl Search {
         strength: Strength,
         configured: &str,
         options: Value,
-    ) -> BoxFuture<'static, Result<String>> {
+    ) -> BoxFuture<'static, Result<Found>> {
         let checked = check::<Moves>(moves).and_then(|Moves(moves)| {
             let options = match options {
                 Value::Null => BestMoveOptions::default(),
@@ -272,7 +294,17 @@ impl Search {
         configured: impl Future<Output = Result<String>> + Send + 'a,
     ) -> BoxFuture<'a, Result<String>> {
         let strength = Strength::Level(level.to_string());
-        self.search_with_settings(moves, strength, options, configured)
+        moved(self.search_with_settings(moves, strength, options, configured))
+    }
+
+    /// `best_line` with the engine settings still to be read.
+    pub(crate) fn best_line_with_settings<'a>(
+        &self,
+        moves: Vec<String>,
+        options: BestMoveOptions,
+        configured: impl Future<Output = Result<String>> + Send + 'a,
+    ) -> BoxFuture<'a, Result<Found>> {
+        self.search_with_settings(moves, Strength::Line, options, configured)
     }
 
     /// `best_move_with_settings` for the move people rated `rating` would play.
@@ -283,7 +315,7 @@ impl Search {
         options: BestMoveOptions,
         configured: impl Future<Output = Result<String>> + Send + 'a,
     ) -> BoxFuture<'a, Result<String>> {
-        self.search_with_settings(moves, Strength::Human(rating), options, configured)
+        moved(self.search_with_settings(moves, Strength::Human(rating), options, configured))
     }
 
     fn search_with_settings<'a>(
@@ -292,7 +324,7 @@ impl Search {
         strength: Strength,
         options: BestMoveOptions,
         configured: impl Future<Output = Result<String>> + Send + 'a,
-    ) -> BoxFuture<'a, Result<String>> {
+    ) -> BoxFuture<'a, Result<Found>> {
         let mut request = match prepare(moves, options, strength, "") {
             Ok(request) => request,
             Err(cause) => return Box::pin(ready(Err(cause))),
@@ -419,7 +451,7 @@ async fn attempt(
     epoch: u64,
     token: &CancellationToken,
     key: &mut String,
-) -> Result<String> {
+) -> Result<Found> {
     // A `stop_engine` moves the generation: checked before the engine is found, once the
     // engine budget is granted, and once the engine is ready.
     let wanted = || job::still_wanted(token, epoch, lock(&shared.state).generation);
@@ -433,6 +465,8 @@ async fn attempt(
     let target = shared.warm.open(&located, || token.is_cancelled())?.uci;
     let profile = match &request.strength {
         Strength::Level(level) => Some(level_profile(level)?),
+        // Full strength: the strongest level's profile.
+        Strength::Line => Some(level_profile("max")?),
         Strength::Human(_) => None,
     };
     shared
@@ -443,15 +477,18 @@ async fn attempt(
             wanted()?;
             target.write("ucinewgame")?;
             match (&request.strength, &profile) {
-                (Strength::Level(_), Some(profile)) => {
+                (Strength::Level(_) | Strength::Line, Some(profile)) => {
                     search_under_lease(shared, request, profile, &target, token).await
                 }
                 (Strength::Human(rating), _) => {
-                    human_search(shared, request, *rating, &target, token).await
+                    human_search(shared, request, *rating, &target, token)
+                        .await
+                        .map(|uci| Found { uci, score: None })
                 }
                 (Strength::Level(level), None) => {
                     Err(CoreError::new(format!("Unknown engine level {level}.")))
                 }
+                (Strength::Line, None) => Err(CoreError::new("Unknown engine level max.")),
             }
         })
         .await
@@ -559,7 +596,7 @@ async fn search_under_lease(
     profile: &LevelProfile,
     target: &UciController,
     token: &CancellationToken,
-) -> Result<String> {
+) -> Result<Found> {
     // Chess960 is set every time: the warm engine may have played a Chess960 game before. One
     // line, where a move people would play searched several.
     let threads = shared.ctx.scheduler.search_threads().to_string();
@@ -589,6 +626,9 @@ async fn search_under_lease(
     let random = (shared.random)() < profile.random_move.unwrap_or(0.0);
     let legal: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&legal);
+    // The latest score of the best line, from the side to move.
+    let scored: Arc<Mutex<Option<Eval>>> = Arc::new(Mutex::new(None));
+    let score_sink = Arc::clone(&scored);
     let command = if random {
         "go perft 1".to_string()
     } else {
@@ -601,6 +641,8 @@ async fn search_under_lease(
             move |line: &str| {
                 if let Some(mv) = perft_move(line) {
                     lock(&sink).push(mv);
+                } else if let Some(score) = best_score(line) {
+                    *lock(&score_sink) = Some(score);
                 }
             },
             Some(timeout),
@@ -619,9 +661,31 @@ async fn search_under_lease(
         response.split_whitespace().nth(1).map(str::to_string)
     };
     match mv {
-        Some(mv) if !mv.is_empty() && mv != "(none)" && mv != "0000" => Ok(mv),
+        Some(mv) if !mv.is_empty() && mv != "(none)" && mv != "0000" => Ok(Found {
+            uci: mv,
+            // A random move is not the line the engine scored.
+            score: if random { None } else { *lock(&scored) },
+        }),
         _ => Err(CoreError::new("Stockfish found no legal move.")),
     }
+}
+
+/// The score of an `info` line of the best line, from the side to move.
+fn best_score(line: &str) -> Option<Eval> {
+    let info = parse_info(line, true)?;
+    if info.line.rank != 1.0 {
+        return None;
+    }
+    match (info.line.mate, info.line.cp) {
+        (Some(mate), _) => Some(Eval::Mate(mate as i32)),
+        (None, Some(cp)) => Some(Eval::Cp(cp as i32)),
+        (None, None) => None,
+    }
+}
+
+/// A search's move alone.
+fn moved<'a>(search: BoxFuture<'a, Result<Found>>) -> BoxFuture<'a, Result<String>> {
+    Box::pin(async move { search.await.map(|found| found.uci) })
 }
 
 /// A `go perft 1` line `e2e4: 1` names one legal move.
