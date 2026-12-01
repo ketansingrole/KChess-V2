@@ -1,5 +1,6 @@
-//! Create an arena: a Lichess arena run by the active account.
+//! Create an arena run by the active account on Lichess, or edit one it made.
 
+use futures::FutureExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::select::{Select, SelectState};
@@ -9,8 +10,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Variant;
 use kchess_contracts::calls;
-use kchess_contracts::check::Username;
-use kchess_contracts::types::{NewArena, Reply};
+use kchess_contracts::check::{TournamentId, Username};
+use kchess_contracts::types::{NewArena, Reply, TournamentDetail, TournamentStatus};
 
 use super::TournamentsPage;
 use crate::assets::icon;
@@ -50,20 +51,39 @@ fn key(value: f64) -> String {
 }
 
 /// "2026-10-25 14:00" in local time, as milliseconds.
-fn parse_start(text: &str) -> Option<f64> {
+pub(super) fn parse_start(text: &str) -> Option<f64> {
     let time = jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M", text.trim()).ok()?;
     crate::dates::local_millis(time)
 }
 
-/// The round hour an hour of real time after `now`, as a set start reads it: across a
-/// daylight-saving change it is a time the clock shows, never one it skips.
-fn next_round_hour(now: &jiff::ZonedDateTime) -> String {
+/// The first round hour at least an hour of real time after `now`, as a set start reads it:
+/// across a daylight-saving change it is a time the clock shows, never one it skips. Rounding
+/// down instead offered 15:00 at 14:59:50, which passed while the form was being filled in and
+/// left its button refusing the start (Linux CI, 2026-12-01).
+pub(super) fn next_round_hour(now: &jiff::ZonedDateTime) -> String {
+    let up = jiff::ZonedDateTimeRound::new()
+        .smallest(jiff::Unit::Hour)
+        .mode(jiff::RoundMode::Ceil);
     now.checked_add(jiff::Span::new().hours(1))
-        .map(|next| next.strftime("%Y-%m-%d %H:00").to_string())
+        .and_then(|next| next.round(up))
+        .map(|next| next.strftime("%Y-%m-%d %H:%M").to_string())
         .unwrap_or_default()
 }
 
 type Choices = Entity<SelectState<Vec<Choice>>>;
+
+/// The arena being edited.
+struct Editing {
+    id: String,
+    /// It has begun: its start stays as it is.
+    started: bool,
+    starts_at: i64,
+}
+
+/// "Club Night" of "Club Night Arena": Lichess adds " Arena" to the name it was given.
+fn given_name(full: &str) -> &str {
+    full.strip_suffix(" Arena").unwrap_or(full)
+}
 
 pub struct CreateArena {
     account: String,
@@ -81,17 +101,32 @@ pub struct CreateArena {
     /// The tournament's creation, while Lichess answers.
     creating: crate::loading::Loading,
     reconnect: bool,
+    editing: Option<Editing>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl CreateArena {
+    /// Edit an arena the account made, its form filled in with the arena's settings.
+    pub fn edit(
+        account: String,
+        page: WeakEntity<TournamentsPage>,
+        detail: &TournamentDetail,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let view = cx.new(|cx| CreateArena::new(account, page, Some(detail), window, cx));
+        crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
+            dialog.title("Edit arena").w(px(560.)).child(view.clone())
+        });
+    }
+
     pub fn open(
         account: String,
         page: WeakEntity<TournamentsPage>,
         window: &mut Window,
         cx: &mut App,
     ) {
-        let view = cx.new(|cx| CreateArena::new(account, page, window, cx));
+        let view = cx.new(|cx| CreateArena::new(account, page, None, window, cx));
         crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
                 .title("Create an arena")
@@ -103,9 +138,12 @@ impl CreateArena {
     fn new(
         account: String,
         page: WeakEntity<TournamentsPage>,
+        editing: Option<&TournamentDetail>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> CreateArena {
+        let summary = editing.map(|detail| &detail.summary);
+        let seconds = |value: &serde_json::Number| value.as_f64().unwrap_or_default();
         let mut select = |items: Vec<Choice>, chosen: String| {
             let state = cx.new(|cx| SelectState::new(items, None, window, cx));
             state.update(cx, |state, cx| {
@@ -118,28 +156,30 @@ impl CreateArena {
                 .iter()
                 .map(|m| Choice::new(key(*m), minutes_label(*m)))
                 .collect(),
-            key(3.),
+            summary.map_or(key(3.), |summary| key(seconds(&summary.clock.limit) / 60.)),
         );
         let increment = select(
             INCREMENTS
                 .iter()
                 .map(|s| Choice::new(key(*s), format!("+{s} s")))
                 .collect(),
-            key(2.),
+            summary.map_or(key(2.), |summary| key(seconds(&summary.clock.increment))),
         );
         let duration = select(
             DURATIONS
                 .iter()
                 .map(|m| Choice::new(key(*m), duration_label(*m)))
                 .collect(),
-            key(60.),
+            summary
+                .and_then(|summary| summary.minutes.as_ref())
+                .map_or(key(60.), |minutes| key(seconds(minutes))),
         );
         let variant = select(
             kchess_domain::variant::Variant::ALL
                 .iter()
                 .map(|variant| Choice::new(variant.as_str(), variant.label()))
                 .collect(),
-            "standard".into(),
+            summary.map_or("standard".into(), |summary| summary.variant.clone()),
         );
         let start = select(
             WAITS
@@ -147,10 +187,18 @@ impl CreateArena {
                 .map(|m| Choice::new(key(*m), format!("In {m} min")))
                 .chain(std::iter::once(Choice::new(LATER, "At a set time")))
                 .collect(),
-            key(5.),
+            // An arena being edited keeps its start.
+            if summary.is_some() {
+                LATER.into()
+            } else {
+                key(5.)
+            },
         );
-        // A set start defaults to the next round hour.
-        let next_hour = next_round_hour(&jiff::ZonedDateTime::now());
+        // A set start defaults to the next round hour, or an edited arena's own.
+        let next_hour = match summary {
+            Some(summary) => crate::dates::local_format(summary.starts_at as f64, "%Y-%m-%d %H:%M"),
+            None => next_round_hour(&jiff::ZonedDateTime::now()),
+        };
         let start_at = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("YYYY-MM-DD HH:MM")
@@ -161,11 +209,20 @@ impl CreateArena {
             .map(|select| cx.observe(select, |_, _, cx| cx.notify()))
             .collect();
         subscriptions.push(cx.observe(&start_at, |_, _, cx| cx.notify()));
+        let name = summary.map_or(String::new(), |summary| {
+            given_name(&summary.name).to_string()
+        });
+        let description = editing
+            .and_then(|detail| detail.description.clone())
+            .unwrap_or_default();
         CreateArena {
             account,
             page,
-            name: cx
-                .new(|cx| InputState::new(window, cx).placeholder("Leave empty for a random name")),
+            name: cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder("Leave empty for a random name")
+                    .default_value(name)
+            }),
             clock,
             increment,
             duration,
@@ -177,10 +234,19 @@ impl CreateArena {
                     .masked(true)
                     .placeholder("Players need it to join")
             }),
-            description: cx.new(|cx| TextareaState::new(window, cx).rows(2)),
-            rated: true,
+            description: cx.new(|cx| {
+                TextareaState::new(window, cx)
+                    .rows(2)
+                    .default_value(description)
+            }),
+            rated: summary.is_none_or(|summary| summary.rated),
             creating: Default::default(),
             reconnect: false,
+            editing: summary.map(|summary| Editing {
+                id: summary.id.clone(),
+                started: summary.status != TournamentStatus::Created,
+                starts_at: summary.starts_at,
+            }),
             _subscriptions: subscriptions,
         }
     }
@@ -201,7 +267,7 @@ impl CreateArena {
     }
 
     fn start_problem(&self, cx: &App) -> Option<&'static str> {
-        if !self.later(cx) {
+        if !self.later(cx) || self.started() {
             return None;
         }
         let soon = kchess_games::now_ms() + 60_000.;
@@ -219,19 +285,31 @@ impl CreateArena {
         )
     }
 
+    /// An arena being edited that has begun: its start is not offered.
+    fn started(&self) -> bool {
+        self.editing.as_ref().is_some_and(|editing| editing.started)
+    }
+
     fn arena(&self, cx: &App) -> NewArena {
         let filled = |text: String| Some(text).filter(|text| !text.is_empty());
         let later = self.later(cx);
+        let kept_start = self
+            .editing
+            .as_ref()
+            .filter(|editing| editing.started)
+            .map(|editing| editing.starts_at);
         NewArena {
             name: filled(self.name.read(cx).value().trim().to_string()),
             clock_time: Self::number(&self.clock, cx),
             clock_increment: Self::number(&self.increment, cx),
             minutes: Self::number(&self.duration, cx),
-            wait_minutes: (!later).then(|| Self::number(&self.start, cx)),
-            start_date: later
-                .then(|| parse_start(&self.start_at.read(cx).value()))
-                .flatten()
-                .map(|at| at as i64),
+            wait_minutes: (!later && kept_start.is_none()).then(|| Self::number(&self.start, cx)),
+            start_date: kept_start.or_else(|| {
+                later
+                    .then(|| parse_start(&self.start_at.read(cx).value()))
+                    .flatten()
+                    .map(|at| at as i64)
+            }),
             variant: self
                 .variant
                 .read(cx)
@@ -251,10 +329,23 @@ impl CreateArena {
         let turn = self.creating.start();
         self.reconnect = false;
         cx.notify();
-        let call = cx.global::<AppCore>().request(calls::CreateTournament {
-            account: Username(self.account.clone()),
-            arena: self.arena(cx),
-        });
+        let account = Username(self.account.clone());
+        let arena = self.arena(cx);
+        let call = match &self.editing {
+            Some(editing) => cx
+                .global::<AppCore>()
+                .request(calls::UpdateTournament {
+                    account,
+                    id: TournamentId(editing.id.clone()),
+                    arena,
+                })
+                .boxed_local(),
+            None => cx
+                .global::<AppCore>()
+                .request(calls::CreateTournament { account, arena })
+                .boxed_local(),
+        };
+        let editing = self.editing.is_some();
         let page = self.page.clone();
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
@@ -266,8 +357,14 @@ impl CreateArena {
                     Ok(Reply::NeedsReconnect) => this.reconnect = true,
                     Ok(Reply::Done(created)) => {
                         window.close_dialog(cx);
-                        page.update(cx, |page, cx| page.created(&created, window, cx))
-                            .ok();
+                        page.update(cx, |page, cx| {
+                            if editing {
+                                page.edited(window, cx)
+                            } else {
+                                page.created(&created, window, cx)
+                            }
+                        })
+                        .ok();
                     }
                     Err(_) => {}
                 }
@@ -283,6 +380,7 @@ impl Render for CreateArena {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let later = self.later(cx);
+        let started = self.started();
         let problem = self.start_problem(cx);
         let playable = self.playable_here(cx);
         let pair = |a: Div, b: Div| h_flex().gap(px(16.)).child(a.flex_1()).child(b.flex_1());
@@ -297,7 +395,7 @@ impl Render for CreateArena {
                 widgets::field("Duration", Select::new(&self.duration).accessibility_label("Duration"), None, &palette),
                 widgets::field("Variant", Select::new(&self.variant).accessibility_label("Variant"), None, &palette),
             ))
-            .child(if later {
+            .when(!started, |form| form.child(if later {
                 pair(
                     widgets::field("Starts", Select::new(&self.start).accessibility_label("Starts"), None, &palette),
                     widgets::field(
@@ -309,7 +407,7 @@ impl Render for CreateArena {
                 )
             } else {
                 widgets::field("Starts", Select::new(&self.start).accessibility_label("Starts"), None, &palette)
-            })
+            }))
             .child(widgets::field(
                 "Entry code",
                 widgets::secret_input(&self.password, "Entry code", cx),
@@ -353,25 +451,11 @@ impl Render for CreateArena {
                 )
             })
             .when(self.reconnect, |form| {
-                form.child(widgets::StatusBanner::new(widgets::Tone::Alert, icon("key-round"), "Lichess needs a new permission".into()).detail(format!(
-                            "Connect @{} again to allow creating tournaments",
-                            self.account
-                        )
-                        .into(),).extra(h_flex()
-                            .child(
-                                Button::new("arena-reconnect")
-                                    .small()
-                                    .outline()
-                                    .icon(icon("log-in"))
-                                    .label("Reconnect")
-                                    .on_click(|_, window, cx| {
-                                        window.close_dialog(cx);
-                                        crate::accounts::handle(cx).update(cx, |accounts, cx| {
-                                            accounts.connect(window, cx)
-                                        })
-                                    }),
-                            )
-                            .into_any_element(),))
+                form.child(super::organise::reconnect_banner(
+                    "arena-reconnect",
+                    &self.account,
+                    "creating tournaments",
+                ))
             })
             .child(crate::widgets::dialog_footer(
                 self.creating
@@ -387,8 +471,8 @@ impl Render for CreateArena {
                         .into_any_element(),
                     Button::new("arena-create")
                         .primary()
-                        .icon(icon("plus"))
-                        .label("Create arena")
+                        .icon(icon(if self.editing.is_some() { "check" } else { "plus" }))
+                        .label(if self.editing.is_some() { "Save" } else { "Create arena" })
                         .loading(self.creating.busy())
                         .disabled(problem.is_some() || self.creating.busy())
                         .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)))
@@ -401,7 +485,13 @@ impl Render for CreateArena {
 
 #[cfg(test)]
 mod tests {
-    use super::{duration_label, minutes_label, next_round_hour, parse_start};
+    use super::{duration_label, given_name, minutes_label, next_round_hour, parse_start};
+
+    #[test]
+    fn an_edited_arenas_name_is_the_one_it_was_given() {
+        assert_eq!(given_name("Club Night Arena"), "Club Night");
+        assert_eq!(given_name("Arena of Champions"), "Arena of Champions");
+    }
 
     #[test]
     fn choices_read_like_lichess() {
@@ -418,16 +508,20 @@ mod tests {
     }
 
     #[test]
-    fn the_next_round_hour_skips_the_spring_forward_gap() {
+    fn the_next_round_hour_is_an_hour_away_and_skips_the_spring_forward_gap() {
         let zone = jiff::tz::TimeZone::get("America/New_York").unwrap();
-        let at = |hour, minute| {
-            jiff::civil::date(2026, 3, 8)
-                .at(hour, minute, 0, 0)
+        let at = |day, hour, minute, second| {
+            jiff::civil::date(2026, 3, day)
+                .at(hour, minute, second, 0)
                 .to_zoned_datetime(zone.clone())
                 .unwrap()
         };
-        assert_eq!(next_round_hour(&at(0, 30)), "2026-03-08 01:00");
-        // 01:30 EST plus an hour is 03:30 EDT: 02:00 never happens that night.
-        assert_eq!(next_round_hour(&at(1, 30)), "2026-03-08 03:00");
+        // Seconds before an hour, the start is still an hour away, not seconds.
+        assert_eq!(next_round_hour(&at(9, 14, 59, 50)), "2026-03-09 16:00");
+        assert_eq!(next_round_hour(&at(9, 14, 0, 0)), "2026-03-09 15:00");
+        // 00:30 plus an hour is 01:30; the next round hour, 02:00, never happens that night.
+        assert_eq!(next_round_hour(&at(8, 0, 30, 0)), "2026-03-08 03:00");
+        // 01:30 EST plus an hour is 03:30 EDT.
+        assert_eq!(next_round_hour(&at(8, 1, 30, 0)), "2026-03-08 04:00");
     }
 }

@@ -12,11 +12,11 @@ use gpui_kit::*;
 use kchess_app::log::ResultExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::check::{
-    DatabaseId, DatabaseName, GameDbGameId, GameDbGameIds, PgnFilePath, PgnText,
+    DatabaseId, DatabaseName, GameDbGameId, GameDbGameIds, PgnFilePath, PgnText, TournamentId,
 };
 use kchess_contracts::types::{
     DatabaseInfo, GameDbImported, GameDbPhase, GameDbProgress, GameDbQuery, GameDbSaved,
-    GameDbStatus, LichessGames, PlayerGames, ProfileArea,
+    GameDbStatus, LichessGames, PlayerGames, ProfileArea, TournamentSystem,
 };
 
 use crate::core::{AppCore, ClientEvent, CoreEvent};
@@ -51,6 +51,8 @@ pub enum GameDbEvent {
     Copied { database: DatabaseInfo, added: u64 },
     /// The copies of games in a database were removed, `removed` of them.
     DuplicatesRemoved { removed: u64 },
+    /// A tournament's games, `added` of them, were downloaded into `database`.
+    TournamentDownloaded { database: DatabaseInfo, added: u64 },
 }
 
 /// Saves `pgn` (a game from the board) in the database `into`, or a new one named `name`: a new
@@ -239,6 +241,39 @@ impl GameDb {
                     database: imported.database.id,
                     username,
                 });
+            },
+            cx,
+        );
+    }
+
+    /// Downloads the games of a Lichess arena or Swiss event into the database `into`, or a new
+    /// one named `name`; `GameDbEvent::TournamentDownloaded` follows once they are in.
+    pub fn install_tournament(
+        &mut self,
+        system: TournamentSystem,
+        id: String,
+        into: Option<String>,
+        name: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let target = into.clone().unwrap_or_default();
+        let install = cx
+            .global::<AppCore>()
+            .request(calls::GameDbTournamentInstall {
+                system,
+                id: TournamentId(id),
+                into: into.map(DatabaseId),
+                name: name.map(DatabaseName),
+            });
+        self.run(
+            GameDbPhase::Downloading,
+            &target,
+            install,
+            |imported: GameDbImported, cx| {
+                cx.emit(GameDbEvent::TournamentDownloaded {
+                    database: imported.database,
+                    added: imported.added,
+                })
             },
             cx,
         );
