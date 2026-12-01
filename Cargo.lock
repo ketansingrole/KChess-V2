@@ -4930,6 +4930,7 @@ dependencies = [
  "kchess-history",
  "kchess-nav",
  "kchess-practice",
+ "kchess-puzzles",
  "kchess-ui",
  "serde_json",
  "shakmaty",

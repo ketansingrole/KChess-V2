@@ -3,8 +3,8 @@
 //! kept as counters of their own. Deleting the downloaded puzzles leaves the log alone.
 
 use kchess_contracts::types::{
-    Puzzle, PuzzleAttempt, PuzzleAttemptInput, PuzzleProgress, PuzzleProgressQuery, PuzzleTotals,
-    PuzzleWrongMove,
+    Puzzle, PuzzleAttempt, PuzzleAttemptInput, PuzzleCard, PuzzleProgress, PuzzleProgressQuery,
+    PuzzleTotals, PuzzleWrongMove,
 };
 use rusqlite::{Connection, Row, params};
 
@@ -12,7 +12,9 @@ use crate::store::sql::Sql as _;
 use kchess_contracts::error::Result;
 use kchess_domain::variant::Variant;
 
-use kchess_domain::trainer::puzzle_progress::{Outcome, Verdict, classify, day_streak, moves};
+use kchess_domain::trainer::puzzle_progress::{
+    Outcome, Verdict, classify, day_streak, moves, review_card,
+};
 
 /// Appended migration: the attempt log. Later changes append to it; nothing here is rewritten.
 pub fn create_schema(db: &Connection) -> Result<()> {
@@ -50,6 +52,11 @@ CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_day ON puzzle_attempts(day);",
         )
         .sql()?;
     }
+    // Appended migration: each puzzle's attempts, for when a missed one comes back.
+    db.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_puzzle ON puzzle_attempts(puzzle_id);",
+    )
+    .sql()?;
     Ok(())
 }
 
@@ -231,6 +238,52 @@ pub fn progress(db: &Connection, query: &PuzzleProgressQuery) -> Result<PuzzlePr
     })
 }
 
+/// Every puzzle missed at least once (an attempt, first or retried, not solved), with the card
+/// its attempts leave in order and the puzzle as its latest attempt kept it, the one due
+/// soonest first.
+pub fn schedule(db: &Connection) -> Result<Vec<PuzzleCard>> {
+    let mut statement = db
+        .prepare(
+            "SELECT * FROM puzzle_attempts WHERE puzzle_id IN
+               (SELECT puzzle_id FROM puzzle_attempts WHERE outcome NOT IN ('solved', 'hinted'))
+             ORDER BY puzzle_id, at, id",
+        )
+        .sql()?;
+    let rows = statement
+        .query_map([], |row| {
+            let outcome: String = row.get("outcome")?;
+            Ok((attempt_from(row)?, outcome))
+        })
+        .sql()?;
+    let mut puzzles: Vec<(Puzzle, Vec<(Outcome, f64)>)> = Vec::new();
+    for row in rows {
+        let (attempt, outcome) = row.sql()?;
+        // `attempt_from` refuses an outcome no build writes, so this always parses.
+        let Some(outcome) = Outcome::parse(&outcome) else {
+            continue;
+        };
+        let answer = (outcome, attempt.at as f64);
+        match puzzles.last_mut() {
+            Some((puzzle, answers)) if puzzle.id == attempt.puzzle.id => {
+                *puzzle = attempt.puzzle;
+                answers.push(answer);
+            }
+            _ => puzzles.push((attempt.puzzle, vec![answer])),
+        }
+    }
+    let mut cards: Vec<PuzzleCard> = puzzles
+        .into_iter()
+        .filter_map(|(puzzle, answers)| {
+            Some(PuzzleCard {
+                puzzle,
+                card: review_card(answers)?,
+            })
+        })
+        .collect();
+    cards.sort_by(|a, b| a.card.due.total_cmp(&b.card.due));
+    Ok(cards)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -328,6 +381,42 @@ mod tests {
         assert_eq!(progress["recent"][0]["wrong"], 2);
         assert_eq!(progress["all"]["movesFound"], 1);
         assert_eq!(progress["all"]["movesTried"], 3);
+    }
+
+    /// Missed puzzles come back by their attempts in order, retries included: one missed is due
+    /// the next day; one missed, then solved on a retry the next day, a day after that; one only
+    /// ever solved has no card. The soonest due comes first, as its latest attempt kept it.
+    #[test]
+    fn missed_puzzles_come_back_by_their_attempts() {
+        const DAY: i64 = 86_400_000;
+        let t = 1_800_000_000_000_i64;
+        let db = setup();
+        let played = |id: &str, rating: f64, win: bool, retry: bool, at: i64| {
+            let mut attempt = attempt("2026-12-01", win, u32::from(win) * 3, false, retry);
+            attempt.puzzle.id = id.into();
+            attempt.puzzle.rating = rating;
+            record(&db, &attempt, at).expect("record");
+        };
+        played("later", 1500.0, false, false, t);
+        played("later", 1510.0, true, true, t + DAY);
+        played("sooner", 1600.0, false, false, t + 60_000);
+        played("solved", 1700.0, true, false, t);
+        played("solved", 1700.0, true, true, t + DAY);
+        let cards: Vec<(String, f64, i64, u32)> = schedule(&db)
+            .expect("schedule")
+            .into_iter()
+            .map(|card| {
+                let rating = card.puzzle.rating as i64;
+                (card.puzzle.id, card.card.due, rating, card.card.reps)
+            })
+            .collect();
+        assert_eq!(
+            cards,
+            [
+                ("sooner".into(), (t + 60_000 + DAY) as f64, 1600, 0),
+                ("later".into(), (t + 2 * DAY) as f64, 1510, 1),
+            ]
+        );
     }
 
     fn progress_at(db: &Connection, today: &str) -> Value {
