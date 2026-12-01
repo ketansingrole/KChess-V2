@@ -1,6 +1,6 @@
 //! Lichess puzzles: the next puzzle, a
-//! solved puzzle reported back, the daily puzzle, the account's dashboard and activity, and the
-//! public Storm dashboard.
+//! solved puzzle reported back, the daily puzzle, the account's dashboard, activity and failed
+//! puzzles to replay, the public Storm dashboard and a puzzle race's results.
 //!
 //! Puzzles are read with `kchess_domain`. Requests that need a login run through
 //! `Lichess::as_account`, so a refused login answers `Reply::NeedsReconnect`.
@@ -8,15 +8,17 @@
 use std::collections::VecDeque;
 
 use kchess_contracts::types::{
-    Puzzle, PuzzleActivityEntry, PuzzleDashboard, PuzzleDraw, PuzzleGlicko, PuzzleRequest,
-    PuzzleSolveRequest, PuzzleSolveResult, StormDashboard, UsageKind,
+    Puzzle, PuzzleActivityEntry, PuzzleDashboard, PuzzleDraw, PuzzleGlicko, PuzzleRace,
+    PuzzleReplay, PuzzleRequest, PuzzleSolveRequest, PuzzleSolveResult, RacePlayer, StormDashboard,
+    UsageKind,
 };
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 use serde_json::{Value, json};
 
 use super::accounts::{Lichess, Reply, no_such_user, path_segment};
 use super::client::Lane;
-use super::decode::{Loose, present, read};
+use super::decode::{List, Loose, each, present, read};
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_domain::training;
 
@@ -59,6 +61,55 @@ struct ActivityEntry {
     date: Loose<i64>,
     #[serde(default)]
     win: Loose<bool>,
+}
+
+/// `/api/puzzle/replay`'s answer: the failed puzzles left, and the theme's name.
+#[derive(Default, Deserialize)]
+struct ReplayAnswer {
+    #[serde(default)]
+    replay: Loose<ReplayRaw>,
+    #[serde(default)]
+    angle: Loose<AngleRaw>,
+}
+
+#[derive(Default, Deserialize)]
+struct ReplayRaw {
+    #[serde(default)]
+    remaining: List<String>,
+}
+
+#[derive(Default, Deserialize)]
+struct AngleRaw {
+    #[serde(default)]
+    name: Loose<String>,
+}
+
+/// `/api/racer/{id}`'s answer.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RaceRaw {
+    #[serde(default)]
+    id: Loose<String>,
+    #[serde(default)]
+    owner: Loose<String>,
+    #[serde(default)]
+    players: List<RacerRaw>,
+    #[serde(default)]
+    puzzles: List<IgnoredAny>,
+    #[serde(default)]
+    starts_at: Loose<i64>,
+    #[serde(default)]
+    finishes_at: Loose<i64>,
+}
+
+#[derive(Deserialize)]
+struct RacerRaw {
+    name: String,
+    #[serde(default)]
+    score: Loose<i64>,
+    /// Absent for an anonymous racer.
+    #[serde(default)]
+    id: Loose<String>,
 }
 
 /// A Lichess puzzle as KChess reads it.
@@ -290,6 +341,77 @@ pub async fn puzzle_activity(
             Ok(entries)
         })
         .await
+}
+
+/// The puzzles of `theme` the account failed in the last `days` days and has not solved since,
+/// the next to play first. None left is an empty list: Lichess answers that with a 404.
+pub async fn puzzle_replay(
+    lichess: &Lichess,
+    account: &str,
+    days: u32,
+    theme: &str,
+) -> CoreResult<Reply<PuzzleReplay>> {
+    lichess
+        .as_account(account, UsageKind::Puzzles, |auth| async move {
+            let path = format!("/api/puzzle/replay/{days}/{}", path_segment(theme));
+            let answer: CoreResult<Loose<ReplayAnswer>> =
+                lichess.client().get(&path, &auth).read_json().await;
+            let answer = match answer {
+                Err(error) if error.kind == Some(ErrorKind::NotFound) => ReplayAnswer::default(),
+                answer => answer?.0.unwrap_or_default(),
+            };
+            let remaining = answer
+                .replay
+                .0
+                .map(|replay| each(&replay.remaining).cloned().collect())
+                .unwrap_or_default();
+            Ok(PuzzleReplay {
+                days,
+                theme: theme.to_string(),
+                name: answer
+                    .angle
+                    .0
+                    .and_then(|angle| angle.name.0)
+                    .unwrap_or_else(|| theme.to_string()),
+                remaining,
+            })
+        })
+        .await
+}
+
+/// A puzzle race's results, best score first. Lichess keeps a race for half an hour; after
+/// that it is not found.
+pub async fn puzzle_race(lichess: &Lichess, id: &str) -> CoreResult<PuzzleRace> {
+    let path = format!("/api/racer/{}", path_segment(id));
+    let raw: Loose<RaceRaw> = lichess
+        .as_any_account(None, UsageKind::Puzzles, |auth| {
+            let path = &path;
+            async move { lichess.client().get(path, &auth).read_json().await }
+        })
+        .await
+        .map_err(|error| match error.kind {
+            Some(ErrorKind::NotFound) => CoreError::new(
+                "Lichess no longer has this puzzle race: it keeps them for 30 minutes.",
+            ),
+            _ => error,
+        })?;
+    let race = raw.0.unwrap_or_default();
+    let mut players: Vec<RacePlayer> = each(&race.players)
+        .map(|player| RacePlayer {
+            name: player.name.clone(),
+            score: player.score.0.unwrap_or(0),
+            user: player.id.0.as_deref().is_some_and(|id| !id.is_empty()),
+        })
+        .collect();
+    players.sort_by_key(|player| std::cmp::Reverse(player.score));
+    Ok(PuzzleRace {
+        id: race.id.0.unwrap_or_else(|| id.to_string()),
+        owner: race.owner.0.unwrap_or_default(),
+        players,
+        puzzles: u32::try_from(each(&race.puzzles).count()).unwrap_or(u32::MAX),
+        starts_at: race.starts_at.0.unwrap_or(0),
+        finishes_at: race.finishes_at.0.unwrap_or(0),
+    })
 }
 
 /// Anyone's public Storm results; needs no login.

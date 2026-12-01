@@ -202,6 +202,36 @@ fn puzzle_request(core: &AppCore, request: &Request) -> (&'static str, Sent) {
                 },
             ),
         ),
+        Request::PuzzleReplay(query) => (
+            calls::PuzzleReplay::METHOD,
+            answer(
+                core,
+                (|| {
+                    Ok(calls::PuzzleReplay {
+                        account: as_contract(&query.account)?,
+                        days: as_contract(&query.days)?,
+                        theme: as_contract(&query.theme)?,
+                    })
+                })(),
+                |reply| {
+                    lichess(reply, |replay| Answer::Replay {
+                        remaining: replay.remaining,
+                        name: replay.name,
+                    })
+                },
+            ),
+        ),
+        Request::PuzzleById(id) => (
+            calls::PuzzleById::METHOD,
+            answer(
+                core,
+                as_contract(id).map(|id| calls::PuzzleById { id }),
+                |puzzle| Answer::Drawn {
+                    puzzle: Some(puzzle),
+                    rating: None,
+                },
+            ),
+        ),
     }
 }
 
@@ -301,6 +331,10 @@ impl PuzzlesPage {
                 stats::StatsEvent::Train(key) => {
                     let key = key.clone();
                     this.train_theme(&key, window, cx);
+                }
+                stats::StatsEvent::Replay { theme, days } => {
+                    let theme = theme.clone();
+                    this.replay_mistakes(*days, &theme, cx);
                 }
                 stats::StatsEvent::Reconnect => {
                     crate::accounts::handle(cx)
@@ -404,6 +438,24 @@ impl PuzzlesPage {
             .clone()
             .unwrap_or_else(|| "mix".into());
         self.choose_angle(&angle, window, cx);
+    }
+
+    /// Back on Train, the puzzles of `theme` failed on Lichess in the last `days` days, one by
+    /// one, until they run out or another choice is made.
+    pub(super) fn replay_mistakes(&mut self, days: u32, theme: &str, cx: &mut Context<Self>) {
+        Tab::Train.store(cx);
+        let step = self
+            .session
+            .start_replay(days, theme, &self.selection(cx), true, &local_day());
+        self.follow(step, Settle::Load, cx);
+        self.sync_board(cx);
+    }
+
+    /// Back to training what was chosen.
+    pub(super) fn stop_replay(&mut self, cx: &mut Context<Self>) {
+        let step = self.session.stop_replay(&local_day());
+        self.follow(step, Settle::Load, cx);
+        self.load_next(cx);
     }
 
     pub(super) fn reset_session(&mut self, cx: &mut Context<Self>) {

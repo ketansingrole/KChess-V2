@@ -102,6 +102,28 @@ pub struct State {
     pub last_report: Option<Report>,
     #[serde(default)]
     pub attempt_outcome: Option<bool>,
+    /// Puzzles failed on Lichess, played again one by one in place of new ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replay: Option<Replay>,
+}
+
+/// Replaying the puzzles of a theme failed on Lichess: those left, and the choice they were
+/// asked for.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Replay {
+    pub days: u32,
+    /// The theme's key, which its results are sent under.
+    pub theme: String,
+    /// Its name, once Lichess has given it.
+    pub name: String,
+    /// The puzzles' ids not yet shown, the next first; empty until Lichess has listed them.
+    pub remaining: Vec<String>,
+    /// How many Lichess listed.
+    pub total: usize,
+    pub listed: bool,
+    /// What was chosen to train when the replay began: choosing anything else ends it.
+    base: Selection,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -165,12 +187,14 @@ struct Internal {
 
 crate::union!(
     /// Which call a reply answers: a downloaded puzzle, a Lichess puzzle, a practice puzzle drawn
-    /// again without the account, or a result sent to Lichess.
+    /// again without the account, a result sent to Lichess, or the list of failed puzzles to
+    /// replay.
     Stage {
         Offline = "offline",
         Draw = "draw",
         Anonymous = "anonymous",
         Solve = "solve",
+        Replay = "replay",
     }
 );
 
@@ -207,6 +231,18 @@ pub enum Request {
     PuzzleNext(Draw),
     /// A solved puzzle's result for Lichess (`puzzleSolve`).
     PuzzleSolve(Solve),
+    /// The puzzles of a theme failed on Lichess (`puzzleReplay`).
+    PuzzleReplay(ReplayQuery),
+    /// One Lichess puzzle by its id (`puzzleById`).
+    PuzzleById(String),
+}
+
+/// The failed puzzles asked for.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ReplayQuery {
+    pub account: String,
+    pub days: u32,
+    pub theme: String,
 }
 
 /// The downloaded puzzles asked for.
@@ -302,6 +338,29 @@ fn initial_state() -> State {
         session: Tally::default(),
         last_report: None,
         attempt_outcome: None,
+        replay: None,
+    }
+}
+
+/// What the session trains: while a replay runs, its theme, with results sent to Lichess even
+/// when downloaded puzzles were chosen (they are Lichess's puzzles). A choice other than the one
+/// the replay began with ends it.
+fn effective(state: &mut State, selection: &Selection) -> Selection {
+    let Some(replay) = &state.replay else {
+        return selection.clone();
+    };
+    if replay.base != *selection {
+        state.replay = None;
+        return selection.clone();
+    }
+    Selection {
+        angle: replay.theme.clone(),
+        mode: if selection.mode == "offline" {
+            "practice".into()
+        } else {
+            selection.mode.clone()
+        },
+        ..selection.clone()
     }
 }
 
@@ -348,6 +407,11 @@ pub enum Answer {
     },
     /// Lichess took the result, with the rating change when it rated it (`puzzleSolve`).
     Solved { rating_diff: Option<f64> },
+    /// The failed puzzles' ids, the next first, and the theme's name (`puzzleReplay`).
+    Replay {
+        remaining: Vec<String>,
+        name: String,
+    },
     /// The account must be reconnected to give the puzzle permission.
     NeedsReconnect,
 }
@@ -426,6 +490,38 @@ impl Session<'_> {
         self.state.train_error = String::new();
         self.state.last_report = None;
         self.state.is_retry = false;
+        if let Some(replay) = &self.state.replay {
+            if selection.account.is_empty() {
+                self.state.phase = Phase::NoAccount;
+                return;
+            }
+            if !online {
+                self.fail(selection, OFFLINE_TEXT, Some(ErrorKind::Offline));
+                return;
+            }
+            let request = if !replay.listed {
+                Request::PuzzleReplay(ReplayQuery {
+                    account: selection.account.clone(),
+                    days: replay.days,
+                    theme: replay.theme.clone(),
+                })
+            } else if let Some(id) = replay.remaining.first() {
+                Request::PuzzleById(id.clone())
+            } else {
+                // Every one played: the page offers to go back to training.
+                self.exhausted();
+                return;
+            };
+            let stage = match request {
+                Request::PuzzleReplay(_) => Stage::Replay,
+                _ => Stage::Draw,
+            };
+            self.call = Some(Call {
+                request,
+                resume: resume(stage, generation, selection),
+            });
+            return;
+        }
         if selection.mode == "offline" {
             let centre = self.state.rating.unwrap_or(1500.0) + offset(&selection.difficulty);
             self.call = Some(Call {
@@ -490,12 +586,33 @@ impl Session<'_> {
                     self.state.rating = Some(js::round(rating));
                 }
                 match puzzle {
-                    Some(puzzle) => self.show(puzzle, &selection, false),
+                    Some(puzzle) => {
+                        // A replayed puzzle is shown once: the next load asks for the one after.
+                        if let Some(replay) = self.state.replay.as_mut() {
+                            replay.remaining.retain(|id| *id != puzzle.id);
+                        }
+                        self.show(puzzle, &selection, false)
+                    }
                     None => self.exhausted(),
                 }
             }
             // A result's reply settles a report (`report_settled`), not a load.
             Stage::Solve => {}
+            Stage::Replay => match answer {
+                Answer::Replay { remaining, name } => {
+                    let Some(replay) = self.state.replay.as_mut() else {
+                        return;
+                    };
+                    replay.total = remaining.len();
+                    replay.remaining = remaining;
+                    replay.name = name;
+                    replay.listed = true;
+                    // The first of them, as the next load asks.
+                    self.load_begin(&selection, true);
+                }
+                Answer::NeedsReconnect => self.state.phase = Phase::Reconnect,
+                _ => self.exhausted(),
+            },
             Stage::Anonymous => {
                 if answer == Answer::NeedsReconnect {
                     return;
@@ -763,7 +880,41 @@ impl PuzzleSession {
 
     /// Asks for the next puzzle of `selection`, from Lichess when `online`.
     pub fn load_begin(&mut self, selection: &Selection, online: bool, day: &str) -> Step {
+        let selection = &effective(&mut self.state, selection);
         self.step(day, |session| session.load_begin(selection, online))
+    }
+
+    /// Plays the puzzles of `theme` the account failed on Lichess in the last `days` days, one by
+    /// one in place of new ones, until they run out or another choice is made.
+    pub fn start_replay(
+        &mut self,
+        days: u32,
+        theme: &str,
+        selection: &Selection,
+        online: bool,
+        day: &str,
+    ) -> Step {
+        self.state.replay = Some(Replay {
+            days,
+            theme: theme.to_string(),
+            name: String::new(),
+            remaining: Vec::new(),
+            total: 0,
+            listed: false,
+            base: selection.clone(),
+        });
+        self.load_begin(selection, online, day)
+    }
+
+    /// Back to training what was chosen; the caller loads the next puzzle.
+    pub fn stop_replay(&mut self, day: &str) -> Step {
+        self.state.replay = None;
+        self.invalidate(day)
+    }
+
+    /// The replay running, if any.
+    pub fn replay(&self) -> Option<&Replay> {
+        self.state.replay.as_ref()
     }
 
     /// The reply to a load, counted only while it is still current for `selection`.
@@ -774,6 +925,7 @@ impl PuzzleSession {
         selection: &Selection,
         day: &str,
     ) -> Step {
+        let selection = &effective(&mut self.state, selection);
         self.step(day, |session| {
             session.load_settled(resume, reply, selection)
         })
@@ -781,11 +933,13 @@ impl PuzzleSession {
 
     /// Plays an earlier `puzzle` again, unrated and uncounted.
     pub fn retry(&mut self, puzzle: Puzzle, selection: &Selection, day: &str) -> Step {
+        let selection = &effective(&mut self.state, selection);
         self.step(day, |session| session.retry(puzzle, selection))
     }
 
     /// Shows a chosen `puzzle`, replacing whatever a load still on its way would show.
     pub fn show(&mut self, puzzle: Puzzle, selection: &Selection, day: &str) -> Step {
+        let selection = &effective(&mut self.state, selection);
         self.step(day, |session| {
             session.internal.load_gen += 1;
             session.show(puzzle, selection, false);
@@ -799,6 +953,7 @@ impl PuzzleSession {
         detail: Option<Detail>,
         selection: &Selection,
     ) -> Step {
+        let selection = &effective(&mut self.state, selection);
         self.step("", |session| session.report_begin(win, detail, selection))
     }
 
@@ -814,6 +969,7 @@ impl PuzzleSession {
 
     /// Lichess's reply to a result, counted only while it is still current for `selection`.
     pub fn report_settled(&mut self, resume: Resume, reply: Reply, selection: &Selection) -> Step {
+        let selection = &effective(&mut self.state, selection);
         self.step("", |session| {
             session.report_settled(resume, reply, selection)
         })
@@ -938,6 +1094,136 @@ mod tests {
         };
         session.load_settled(token, Ok(drawn), &selection(), "");
         assert_eq!(session.current().map(|p| p.id.as_str()), Some("shown"));
+    }
+
+    fn signed_in(mode: &str) -> Selection {
+        Selection {
+            account: "alice".into(),
+            mode: mode.into(),
+            ..selection()
+        }
+    }
+
+    /// Replaying mistakes lists the failed puzzles, then plays them one by one by id, each
+    /// result sent under the replay's theme, until none are left.
+    #[test]
+    fn a_replay_plays_the_failed_puzzles_one_by_one() {
+        let chosen = signed_in("rated");
+        let mut session = PuzzleSession::new();
+        let call = session
+            .start_replay(30, "fork", &chosen, true, "")
+            .call
+            .unwrap();
+        assert_eq!(
+            call.request,
+            Request::PuzzleReplay(ReplayQuery {
+                account: "alice".into(),
+                days: 30,
+                theme: "fork".into(),
+            })
+        );
+        let listed = Ok(Answer::Replay {
+            remaining: vec!["one".into(), "two".into()],
+            name: "Fork".into(),
+        });
+        let call = session
+            .load_settled(call.resume, listed, &chosen, "")
+            .call
+            .unwrap();
+        assert_eq!(call.request, Request::PuzzleById("one".into()));
+        let drawn = Ok(Answer::Drawn {
+            puzzle: Some(puzzle("one")),
+            rating: None,
+        });
+        session.load_settled(call.resume, drawn, &chosen, "");
+        assert_eq!(session.current().map(|p| p.id.as_str()), Some("one"));
+        let replay = session.replay().unwrap();
+        assert_eq!((replay.remaining.len(), replay.total), (1, 2));
+        let solve = session.report_begin(true, None, &chosen).call.unwrap();
+        let Request::PuzzleSolve(solve) = solve.request else {
+            panic!("a result for Lichess");
+        };
+        assert_eq!(
+            (solve.angle.as_str(), solve.id.as_deref()),
+            ("fork", Some("one"))
+        );
+        assert!(solve.rated);
+        let call = session.load_begin(&chosen, true, "").call.unwrap();
+        assert_eq!(call.request, Request::PuzzleById("two".into()));
+        let drawn = Ok(Answer::Drawn {
+            puzzle: Some(puzzle("two")),
+            rating: None,
+        });
+        session.load_settled(call.resume, drawn, &chosen, "");
+        assert!(session.load_begin(&chosen, true, "").call.is_none());
+        assert_eq!(session.phase(), Phase::Exhausted);
+        assert!(session.replay().is_some(), "the page says they are done");
+    }
+
+    /// Choosing something else to train ends the replay: the next puzzle is a new one, and a
+    /// replayed puzzle's late answer no longer counts.
+    #[test]
+    fn another_choice_ends_a_replay() {
+        let chosen = signed_in("practice");
+        let mut session = PuzzleSession::new();
+        let call = session
+            .start_replay(30, "fork", &chosen, true, "")
+            .call
+            .unwrap();
+        let harder = Selection {
+            difficulty: "harder".into(),
+            ..chosen.clone()
+        };
+        let late = Ok(Answer::Replay {
+            remaining: vec!["one".into()],
+            name: "Fork".into(),
+        });
+        assert!(
+            session
+                .load_settled(call.resume, late, &harder, "")
+                .call
+                .is_none()
+        );
+        assert!(session.replay().is_none());
+        let call = session.load_begin(&harder, true, "").call.unwrap();
+        assert!(matches!(call.request, Request::PuzzleNext(_)));
+    }
+
+    /// Downloaded puzzles chosen: the replayed puzzles are Lichess's, their results sent unrated.
+    /// A login Lichess refuses for the list asks to reconnect.
+    #[test]
+    fn a_replay_sends_results_unrated_when_offline_was_chosen() {
+        let chosen = signed_in("offline");
+        let mut session = PuzzleSession::new();
+        let call = session
+            .start_replay(7, "mix", &chosen, true, "")
+            .call
+            .unwrap();
+        let listed = Ok(Answer::Replay {
+            remaining: vec!["one".into()],
+            name: "Healthy mix".into(),
+        });
+        let call = session
+            .load_settled(call.resume, listed, &chosen, "")
+            .call
+            .unwrap();
+        let drawn = Ok(Answer::Drawn {
+            puzzle: Some(puzzle("one")),
+            rating: None,
+        });
+        session.load_settled(call.resume, drawn, &chosen, "");
+        let solve = session.report_begin(false, None, &chosen).call.unwrap();
+        let Request::PuzzleSolve(solve) = solve.request else {
+            panic!("a result for Lichess");
+        };
+        assert!(!solve.rated);
+        let mut session = PuzzleSession::new();
+        let call = session
+            .start_replay(7, "mix", &chosen, true, "")
+            .call
+            .unwrap();
+        session.load_settled(call.resume, Ok(Answer::NeedsReconnect), &chosen, "");
+        assert_eq!(session.phase(), Phase::Reconnect);
     }
 
     #[test]

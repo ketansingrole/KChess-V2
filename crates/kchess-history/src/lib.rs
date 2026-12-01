@@ -37,6 +37,7 @@ use kchess_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, side_padding};
 use kchess_nav::replay::GameReplay;
 use kchess_ui::icon;
 
+mod account_games;
 pub mod lichess;
 mod list;
 use crate::theme::Palette;
@@ -56,6 +57,8 @@ enum Source {
     Lichess,
     /// The online account's games bookmarked on Lichess.
     Bookmarks,
+    /// The games the online account imported to Lichess.
+    Imported,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -270,9 +273,11 @@ pub struct HistoryPage {
     /// The Lichess tab: synced games, their filters and the game open.
     lichess: lichess::LichessTab,
     /// The Bookmarks tab: the games, once read, or why they are not.
-    bookmarks: Option<Vec<LichessGame>>,
-    bookmarks_loading: Loading,
-    bookmarks_reconnect: bool,
+    bookmarks: account_games::AccountGames<LichessGame>,
+    /// The games whose bookmark is being set or removed.
+    bookmarking: std::collections::HashSet<String>,
+    /// The Imported tab.
+    imported: account_games::AccountGames<kchess_contracts::types::UploadedGame>,
     area: Measured,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -326,9 +331,9 @@ impl HistoryPage {
             openings: Default::default(),
             outcomes: Default::default(),
             lichess,
-            bookmarks: None,
-            bookmarks_loading: Loading::default(),
-            bookmarks_reconnect: false,
+            bookmarks: Default::default(),
+            bookmarking: Default::default(),
+            imported: Default::default(),
             area: Measured::default(),
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
@@ -527,106 +532,10 @@ impl HistoryPage {
         if source == Source::Bookmarks {
             self.load_bookmarks(cx);
         }
+        if source == Source::Imported {
+            self.load_imported(cx);
+        }
         cx.notify();
-    }
-
-    fn load_bookmarks(&mut self, cx: &mut Context<Self>) {
-        self.bookmarks = None;
-        self.bookmarks_reconnect = false;
-        let account = crate::accounts::handle(cx).read(cx).active(cx);
-        let Some(account) = account.filter(|_| crate::network::online(cx)) else {
-            self.bookmarks_loading.stop();
-            return;
-        };
-        let games = cx
-            .global::<crate::core::AppCore>()
-            .request(calls::BookmarkedGames {
-                account: Username(account.clone()),
-            });
-        self.bookmarks_loading.load(
-            cx,
-            "history",
-            |this: &mut Self| &mut this.bookmarks_loading,
-            games,
-            |this, answer, _| match answer {
-                Ok(Reply::Done(games)) => this.bookmarks = Some(games),
-                Ok(Reply::NeedsReconnect) => this.bookmarks_reconnect = true,
-                Err(_) => {}
-            },
-        );
-    }
-
-    fn render_bookmarks(&self, cx: &App, palette: &Palette) -> AnyElement {
-        let account = crate::accounts::handle(cx)
-            .read(cx)
-            .active(cx)
-            .unwrap_or_default();
-        let card = widgets::card(palette).gap(px(8.));
-        let note =
-            |text: String, color: Hsla| div().text_size(px(13.)).text_color(color).child(text);
-        if !crate::network::online(cx) {
-            return card
-                .child(note(
-                    "Offline · reconnect to see bookmarks".into(),
-                    palette.text_muted,
-                ))
-                .into_any_element();
-        }
-        if self.bookmarks_reconnect {
-            return card
-                .child(note(format!("Connect @{account} again"), palette.warning))
-                .child(
-                    Button::new("bookmarks-reconnect")
-                        .small()
-                        .icon(icon("log-in"))
-                        .label("Reconnect")
-                        .on_click(|_, window, cx| {
-                            crate::accounts::handle(cx)
-                                .update(cx, |accounts, cx| accounts.connect(window, cx))
-                        }),
-                )
-                .into_any_element();
-        }
-        if let Some(error) = self.bookmarks_loading.error() {
-            return card
-                .child(note(error.to_string(), palette.error))
-                .into_any_element();
-        }
-        match &self.bookmarks {
-            None => card
-                .child(widgets::loading_rows(
-                    "history-bookmarks-loading",
-                    "Loading…",
-                    3,
-                    palette,
-                ))
-                .into_any_element(),
-            Some(games) if games.is_empty() => card
-                .items_center()
-                .py(px(28.))
-                .child(widgets::empty_state(
-                    icon("bookmark"),
-                    format!("No bookmarks on @{account}"),
-                    None,
-                    palette,
-                ))
-                .into_any_element(),
-            Some(games) => card
-                .children(games.iter().enumerate().map(|(index, game)| {
-                    let chosen = game.clone();
-                    lichess::game_row(
-                        ("history-bookmark", index),
-                        game,
-                        None,
-                        lichess::RowDetail::NoReview,
-                        move |window, cx| {
-                            kchess_board::analysis::open_lichess_game(chosen.clone(), window, cx)
-                        },
-                        palette,
-                    )
-                }))
-                .into_any_element(),
-        }
     }
 
     fn clear_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -864,7 +773,7 @@ impl Render for HistoryPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         // Bookmarks belong to a connected account; signing out leaves the synced games.
-        if self.source == Source::Bookmarks
+        if matches!(self.source, Source::Bookmarks | Source::Imported)
             && crate::accounts::handle(cx).read(cx).connected().is_empty()
         {
             self.choose_source(Source::Lichess, cx);
@@ -904,6 +813,7 @@ impl Render for HistoryPage {
         let body = match self.source {
             Source::Lichess => self.render_lichess(window, cx, &palette),
             Source::Bookmarks => self.render_bookmarks(cx, &palette),
+            Source::Imported => self.render_imported(cx, &palette),
             _ => self.render_list(cx, &palette),
         };
         div()

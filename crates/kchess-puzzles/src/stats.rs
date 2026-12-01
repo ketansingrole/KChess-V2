@@ -35,10 +35,17 @@ const SORTS: [(&str, &str); 3] = [
 ];
 /// Themes tried fewer times say little about strength.
 const MIN_ATTEMPTS: u64 = 3;
+/// The width of a theme's buttons: Replay and Train.
+const ACTIONS: f32 = 150.;
 
 pub enum StatsEvent {
     /// Train a theme.
     Train(String),
+    /// Play again the puzzles of a theme failed on Lichess in the last `days` days.
+    Replay {
+        theme: String,
+        days: u32,
+    },
     Reconnect,
     /// Another connected account's numbers.
     Account(String),
@@ -46,12 +53,14 @@ pub enum StatsEvent {
 
 impl EventEmitter<StatsEvent> for PuzzleStats {}
 
-/// One theme of the dashboard: key, attempts, first-try share, performance.
+/// One theme of the dashboard: key, attempts, first-try share, performance, and the puzzles
+/// failed and not yet solved again.
 struct ThemeRow {
     key: String,
     attempts: u64,
     first_try: u64,
     performance: f64,
+    unfixed: u64,
 }
 
 fn theme_rows(dashboard: &PuzzleDashboard, sort: &str) -> Vec<ThemeRow> {
@@ -63,6 +72,7 @@ fn theme_rows(dashboard: &PuzzleDashboard, sort: &str) -> Vec<ThemeRow> {
             let count = |count: Option<i64>| u64::try_from(count.unwrap_or_default()).unwrap_or(0);
             let attempts = count(results.nb);
             let wins = count(results.first_wins);
+            let fixed = count(results.replay_wins);
             ThemeRow {
                 key: key.clone(),
                 attempts,
@@ -70,6 +80,7 @@ fn theme_rows(dashboard: &PuzzleDashboard, sort: &str) -> Vec<ThemeRow> {
                     .checked_div(attempts)
                     .unwrap_or(0),
                 performance: results.performance.unwrap_or_default() as f64,
+                unfixed: attempts.saturating_sub(wins + fixed),
             }
         })
         .collect();
@@ -699,10 +710,31 @@ impl Render for PuzzleStats {
                         .child(cell(60.).child("PLAYED"))
                         .child(cell(76.).child("FIRST TRY"))
                         .child(cell(60.).child("PERF"))
-                        .child(div().w(px(60.))),
+                        .child(div().w(px(ACTIONS))),
                 )
                 .children(rows.into_iter().enumerate().map(|(index, row)| {
                     let key = row.key.clone();
+                    let replay = (row.unfixed > 0).then(|| {
+                        let theme = row.key.clone();
+                        Button::new(("stats-replay", index))
+                            .ghost()
+                            .small()
+                            .label(format!("Replay {}", row.unfixed))
+                            .accessibility_label(format!(
+                                "Replay {}",
+                                widgets::format_counted(
+                                    row.unfixed as f64,
+                                    "failed puzzle",
+                                    "failed puzzles"
+                                )
+                            ))
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(StatsEvent::Replay {
+                                    theme: theme.clone(),
+                                    days,
+                                })
+                            }))
+                    });
                     h_flex()
                         .py(px(4.))
                         .border_t_1()
@@ -718,15 +750,19 @@ impl Render for PuzzleStats {
                         .child(cell(76.).child(format!("{}%", row.first_try)))
                         .child(cell(60.).child(row.performance.to_string()))
                         .child(
-                            div().w(px(60.)).flex().justify_end().child(
-                                Button::new(("stats-train", index))
-                                    .ghost()
-                                    .small()
-                                    .label("Train")
-                                    .on_click(cx.listener(move |_, _, _, cx| {
-                                        cx.emit(StatsEvent::Train(key.clone()))
-                                    })),
-                            ),
+                            h_flex()
+                                .w(px(ACTIONS))
+                                .justify_end()
+                                .children(replay)
+                                .child(
+                                    Button::new(("stats-train", index))
+                                        .ghost()
+                                        .small()
+                                        .label("Train")
+                                        .on_click(cx.listener(move |_, _, _, cx| {
+                                            cx.emit(StatsEvent::Train(key.clone()))
+                                        })),
+                                ),
                         )
                 }))
                 .into_any_element()
@@ -870,7 +906,8 @@ mod tests {
     #[test]
     fn themes_sort_by_strength_and_leave_out_the_rarely_tried() {
         let dashboard = serde_json::from_value(json!({ "themes": {
-            "fork": { "results": { "nb": 10, "firstWins": 5, "performance": 1500 } },
+            "fork": { "results": { "nb": 10, "firstWins": 5, "replayWins": 2,
+                                   "performance": 1500 } },
             "pin": { "results": { "nb": 4, "firstWins": 4, "performance": 1900 } },
             "skewer": { "results": { "nb": 2, "firstWins": 0, "performance": 1100 } },
         }}))
@@ -889,5 +926,8 @@ mod tests {
         assert_eq!(played.len(), 3);
         assert_eq!(played[0].key, "fork");
         assert_eq!(played[0].first_try, 50);
+        // Five failed, two of them solved since: three to replay.
+        assert_eq!(played[0].unfixed, 3);
+        assert_eq!(played[1].unfixed, 0);
     }
 }

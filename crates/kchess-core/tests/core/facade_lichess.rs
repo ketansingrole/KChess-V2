@@ -307,6 +307,43 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             true,
         ),
         (
+            "setBookmark",
+            vec![json!("Alice"), json!("abcdEFGH"), json!(true)],
+            vec!["POST /bookmark/abcdEFGH?v=true"],
+            true,
+        ),
+        (
+            "importedGames",
+            vec![json!("Alice")],
+            vec!["GET /api/games/export/imports"],
+            true,
+        ),
+        ("topPlayers", vec![], vec!["GET /api/player"], false),
+        (
+            "playerNotes",
+            vec![json!("Alice"), json!("Bob")],
+            vec!["GET /api/user/Bob/note"],
+            true,
+        ),
+        (
+            "addPlayerNote",
+            vec![json!("Alice"), json!("Bob"), json!("plays the London")],
+            vec!["POST /api/user/Bob/note"],
+            true,
+        ),
+        (
+            "puzzleReplay",
+            vec![json!("Alice"), json!(30), json!("fork")],
+            vec!["GET /api/puzzle/replay/30/fork"],
+            true,
+        ),
+        (
+            "puzzleRace",
+            vec![json!("nkEw7")],
+            vec!["GET /api/racer/nkEw7"],
+            true,
+        ),
+        (
             "relation",
             vec![json!("Alice"), json!("Bob")],
             vec!["GET /api/user/Bob"],
@@ -503,6 +540,8 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
         &json!({ "sent": true })
     );
     assert_eq!(answers["setRelation"].as_ref().unwrap(), &json!(true));
+    assert_eq!(answers["setBookmark"].as_ref().unwrap(), &json!(true));
+    assert_eq!(answers["addPlayerNote"].as_ref().unwrap(), &json!(true));
     assert_eq!(
         answers["relation"].as_ref().unwrap(),
         &json!({ "following": false, "blocking": false })

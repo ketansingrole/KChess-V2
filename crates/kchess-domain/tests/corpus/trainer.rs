@@ -151,6 +151,8 @@ fn step_json(step: Step) -> Result<Value, String> {
                 session::Request::LocalPuzzles(query) => ("localPuzzles", json!(query)),
                 session::Request::PuzzleNext(draw) => ("puzzleNext", json!(draw)),
                 session::Request::PuzzleSolve(solve) => ("puzzleSolve", json!(solve)),
+                session::Request::PuzzleReplay(query) => ("puzzleReplay", json!(query)),
+                session::Request::PuzzleById(id) => ("puzzleById", json!([id])),
             };
             let resume = serde_json::to_value(&call.resume).map_err(|e| e.to_string())?;
             json!({ "method": method, "args": args, "resume": resume })

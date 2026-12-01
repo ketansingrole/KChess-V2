@@ -1,6 +1,6 @@
 //! Players beyond one profile: following and blocking, many profiles at once, leaderboards, name
-//! search, a player's activity, the Following list's timeline, uploading a game and bookmarked
-//! games.
+//! search, a player's activity, the Following list's timeline, private notes, uploading a game,
+//! the games an account imported, and bookmarked games.
 //! Activity and timeline lines are written here, so every frontend shows the same text.
 
 use std::collections::HashMap;
@@ -17,8 +17,8 @@ use super::decode::{Entries, List, Loose, each, read};
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::types::{
     ActivityDay, ActivityItem, ActivityKind, ImportedGame, LeaderboardEntry, LichessGame,
-    LichessRelation, LichessUser, PerfType, PlayerSuggestion, RatingChange, RelationAction,
-    TimelineEntry, UsageKind,
+    LichessRelation, LichessUser, PerfType, PlayerNote, PlayerSuggestion, RatingChange,
+    RelationAction, TimelineEntry, TopList, UploadedGame, UsageKind,
 };
 use kchess_domain::records::RATING_DISPLAY_NAMES;
 
@@ -32,6 +32,8 @@ const TIMELINE_SIZE: usize = 30;
 /// How many players of the Following list the timeline reads, at most.
 const TIMELINE_PLAYERS: usize = 15;
 const BOOKMARKS_MAX: usize = 100;
+/// The most imported games read; Lichess sends them newest first.
+const IMPORTS_MAX: usize = 100;
 
 /* ── What Lichess sends ──
  *
@@ -87,6 +89,15 @@ struct PerfRaw {
     rating: Loose<f64>,
     #[serde(default)]
     progress: Loose<f64>,
+}
+
+/// A private note as Lichess sends it; who wrote it and whom it is about are known already.
+#[derive(Deserialize)]
+struct NoteRaw {
+    #[serde(default)]
+    text: Loose<String>,
+    #[serde(default)]
+    date: Loose<i64>,
 }
 
 #[derive(Default, Deserialize)]
@@ -341,6 +352,34 @@ impl Lichess {
         Ok(read_leaderboard(&body.0.unwrap_or_default(), perf))
     }
 
+    /// Every rating category's top ten (`GET /api/player`), in Lichess's order; a category
+    /// Lichess leaves out, or whose list does not read, is left out.
+    pub async fn top_players(&self) -> CoreResult<Vec<TopList>> {
+        let body: Loose<Entries<List<LeaderRaw>>> = self
+            .client()
+            .get("/api/player", &self.anonymous(UsageKind::Profile))
+            .read_json()
+            .await?;
+        Ok(body
+            .0
+            .unwrap_or_default()
+            .0
+            .into_iter()
+            .filter_map(|(key, users)| {
+                let perf = PerfType::ALL
+                    .iter()
+                    .copied()
+                    .find(|perf| perf.as_str() == key)?;
+                let users = LeaderboardRaw { users };
+                Some(TopList {
+                    perf,
+                    players: read_leaderboard(&users, &key),
+                })
+            })
+            .filter(|list| !list.players.is_empty())
+            .collect())
+    }
+
     /// Players whose names start with `term`.
     pub async fn search_players(&self, term: &str) -> CoreResult<Vec<PlayerSuggestion>> {
         if term.chars().count() < SEARCH_MIN {
@@ -443,6 +482,97 @@ impl Lichess {
         }
     }
 
+    /// The private notes `account` wrote about `username`, newest first.
+    pub async fn player_notes(
+        &self,
+        account: &str,
+        username: &str,
+    ) -> CoreResult<Reply<Vec<PlayerNote>>> {
+        self.as_account(account, UsageKind::Profile, |auth| async move {
+            let notes: List<NoteRaw> = self
+                .client()
+                .get(&format!("/api/user/{}/note", path_segment(username)), &auth)
+                .read_json()
+                .await
+                .map_err(|failure| no_such_user(username, failure))?;
+            let mut notes: Vec<PlayerNote> = each(&notes)
+                .filter_map(|note| {
+                    Some(PlayerNote {
+                        text: text(&note.text)?,
+                        date: note.date.0.unwrap_or(0),
+                    })
+                })
+                .collect();
+            notes.sort_by_key(|note| std::cmp::Reverse(note.date));
+            Ok(notes)
+        })
+        .await
+    }
+
+    /// Adds a private note about `username` as `account`. Sent once: a note sent twice would be
+    /// kept twice.
+    pub async fn add_player_note(
+        &self,
+        account: &str,
+        username: &str,
+        note: &str,
+    ) -> CoreResult<Reply<()>> {
+        self.as_account(account, UsageKind::Profile, |auth| async move {
+            self.client()
+                .post(&format!("/api/user/{}/note", path_segment(username)), &auth)
+                .form(&[("text", note)])
+                .read_json::<IgnoredAny>()
+                .await
+                .map(|_| ())
+                .map_err(|failure| no_such_user(username, failure))
+        })
+        .await
+    }
+
+    /// Bookmarks game `id` as `account` (`on`), or removes the bookmark. Lichess toggles unless
+    /// told which (`v`), so the state is always sent: the request means the same however often
+    /// it arrives.
+    pub async fn set_bookmark(&self, account: &str, id: &str, on: bool) -> CoreResult<Reply<()>> {
+        self.as_account(account, UsageKind::Games, |auth| async move {
+            self.client()
+                .post(&format!("/bookmark/{}", path_segment(id)), &auth)
+                .query(&[("v", if on { "true" } else { "false" })])
+                .send()
+                .await
+        })
+        .await
+    }
+
+    /// The games `account` imported to Lichess, newest first, at most `IMPORTS_MAX`. Lichess
+    /// sends each as it was imported, so a game whose PGN does not read is left out.
+    pub async fn imported_games(&self, account: &str) -> CoreResult<Reply<Vec<UploadedGame>>> {
+        self.as_account(account, UsageKind::Games, |auth| async move {
+            let mut text = String::new();
+            let mut full = false;
+            let read = self
+                .client()
+                .get("/api/games/export/imports", &auth)
+                .accept("application/x-chess-pgn")
+                .lane(Lane::Export)
+                .chunks(|chunk| {
+                    text.push_str(chunk);
+                    // Enough games: the rest of the download is not needed. A game's tags start
+                    // with its event, so one more than the most kept means the last kept is whole.
+                    full = text.matches("[Event ").count() > IMPORTS_MAX;
+                    if full {
+                        return Err(CoreError::new("enough imported games"));
+                    }
+                    Ok(())
+                })
+                .await;
+            if !full {
+                read?;
+            }
+            Ok(read_imports(&text))
+        })
+        .await
+    }
+
     /// The games `account` bookmarked, newest first, from its side.
     pub async fn bookmarked_games(&self, account: &str) -> CoreResult<Reply<Vec<LichessGame>>> {
         let reply = self
@@ -523,6 +653,31 @@ fn read_leaderboard(body: &LeaderboardRaw, perf: &str) -> Vec<LeaderboardEntry> 
                 progress: stats.progress.0.unwrap_or(0.0),
                 online: user.online.0,
             })
+        })
+        .collect()
+}
+
+/// The imported games in a PGN download, at most `IMPORTS_MAX`.
+fn read_imports(text: &str) -> Vec<UploadedGame> {
+    kchess_domain::pgn::parse_pgn(text)
+        .iter()
+        .filter(|game| game.main_line().next().is_some() || game.header("FEN").is_some())
+        .take(IMPORTS_MAX)
+        .map(|game| {
+            let tag = |name: &str| {
+                game.header(name)
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty() && *value != "?")
+                    .map(str::to_string)
+            };
+            UploadedGame {
+                white: tag("White").unwrap_or_else(|| "?".into()),
+                black: tag("Black").unwrap_or_else(|| "?".into()),
+                result: tag("Result").unwrap_or_else(|| "*".into()),
+                event: tag("Event"),
+                date: tag("Date").filter(|date| date != "????.??.??"),
+                pgn: kchess_domain::pgn::make_pgn(game),
+            }
         })
         .collect()
 }
