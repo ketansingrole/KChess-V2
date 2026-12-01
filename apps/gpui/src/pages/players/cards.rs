@@ -34,8 +34,18 @@ impl PlayersPage {
                 player_search::recent(site, cx),
             )
         };
+        let fide = self.fide_search;
+        let field_name = self.field_name();
+        let busy = self.profile_loading.busy() || self.fide_loading.busy();
+        let shown = if fide {
+            self.fide.as_ref().map(|player| player.name.clone())
+        } else {
+            self.shown_name()
+        };
         let typed = self.input.read(cx).value().to_string();
+        // FIDE's lists offer only what the name matches.
         let known = match site {
+            _ if fide => Vec::new(),
             GameSite::Lichess => vec![
                 recent,
                 NameGroup::new("Following", "players-followed", followed.to_vec()),
@@ -64,29 +74,28 @@ impl PlayersPage {
             .prefix(icon("search").size(px(16.)))
             .cleanable(true)
             .disabled(!online)
-            .when(self.profile_loading.busy(), |field| {
-                field.suffix(widgets::spinner(px(14.)))
-            })
-            .aria_label(super::chesscom::field_label(site))
+            .when(busy, |field| field.suffix(widgets::spinner(px(14.))))
+            .aria_label(field_name)
             .into_any_element();
         let search = player_search::name_search(
             player_search::NameSearch {
                 id: "players-match",
                 field,
                 typed: &typed,
-                typed_hint: Some("Look up"),
+                typed_hint: (!fide).then_some("Look up"),
                 known,
-                shown: self.shown_name().as_deref(),
+                shown: shown.as_deref(),
             },
             &self.names,
             |page: &mut Self| &mut page.names,
-            |page, name, window, cx| page.pick(name, window, cx),
+            |page, pick, window, cx| page.pick(pick, window, cx),
             palette,
             cx,
         );
         // The page's search, centred over what it finds as Quick Pick is: a field as wide as a
         // name needs, the way back to the leaderboard at the left once a player is open.
-        let back = (self.profile.is_some() && online).then(|| {
+        let open = self.profile.is_some() || self.fide.is_some();
+        let back = (open && online).then(|| {
             Button::new("players-back")
                 .ghost()
                 .icon(icon("arrow-left"))
@@ -95,26 +104,37 @@ impl PlayersPage {
         });
         let page = cx.entity().downgrade();
         let sites = super::chesscom::SITES;
+        // The sites, then FIDE's rating lists.
         let site_pills = widgets::pills(
             "players-site",
             sites
                 .iter()
-                .map(|site| widgets::Pill {
+                .map(|site| super::chesscom::site_label(*site))
+                .chain(std::iter::once("FIDE"))
+                .map(|label| widgets::Pill {
                     icon: None,
-                    label: SharedString::new_static(super::chesscom::site_label(*site)),
+                    label: SharedString::new_static(label),
                     badge: None,
                     disabled: false,
                 })
                 .collect(),
-            sites
-                .iter()
-                .position(|chosen| *chosen == site)
-                .unwrap_or_default(),
+            if fide {
+                sites.len()
+            } else {
+                sites
+                    .iter()
+                    .position(|chosen| *chosen == site)
+                    .unwrap_or_default()
+            },
             move |index, window, cx| {
-                if let Some(&site) = sites.get(index) {
-                    page.update(cx, |page, cx| page.choose_site(site, window, cx))
-                        .ok();
-                }
+                page.update(cx, |page, cx| match sites.get(index) {
+                    Some(&site) => {
+                        page.choose_fide(false, window, cx);
+                        page.choose_site(site, window, cx);
+                    }
+                    None => page.choose_fide(true, window, cx),
+                })
+                .ok();
             },
             true,
             palette,
@@ -127,18 +147,24 @@ impl PlayersPage {
                 search,
                 back.map(IntoElement::into_any_element),
             ))
-            .children(self.profile_loading.error().cloned().map(|error| {
-                h_flex()
-                    .justify_center()
-                    .id("players-error")
-                    .test_support()
-                    .aria_label(error.clone())
-                    .gap(px(6.))
-                    .text_size(px(13.))
-                    .text_color(palette.error)
-                    .child(icon("circle-alert").size(px(14.)))
-                    .child(error)
-            }))
+            .children(
+                self.profile_loading
+                    .error()
+                    .or(self.fide_loading.error())
+                    .cloned()
+                    .map(|error| {
+                        h_flex()
+                            .justify_center()
+                            .id("players-error")
+                            .test_support()
+                            .aria_label(error.clone())
+                            .gap(px(6.))
+                            .text_size(px(13.))
+                            .text_color(palette.error)
+                            .child(icon("circle-alert").size(px(14.)))
+                            .child(error)
+                    }),
+            )
     }
 
     pub(super) fn profile_card(

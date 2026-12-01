@@ -35,6 +35,9 @@ mod tests {
             description: None,
             rounds,
             default_round_id: default_round_id.map(String::from),
+            info: Default::default(),
+            team_table: false,
+            group: None,
         }
     }
 

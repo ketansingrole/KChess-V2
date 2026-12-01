@@ -82,6 +82,24 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
         ),
         ("following", vec![], vec!["GET /api/rel/following"], true),
         (
+            "bulkPairing",
+            vec![json!("Alice"), json!("rd6H425E")],
+            vec!["GET /api/bulk-pairing/rd6H425E"],
+            true,
+        ),
+        (
+            "cancelBulkPairing",
+            vec![json!("Alice"), json!("rd6H425E")],
+            vec!["DELETE /api/bulk-pairing/rd6H425E"],
+            true,
+        ),
+        (
+            "startBulkPairingClocks",
+            vec![json!("Alice"), json!("rd6H425E")],
+            vec!["POST /api/bulk-pairing/rd6H425E/start-clocks"],
+            true,
+        ),
+        (
             "exportGame",
             vec![json!("abcdefgh")],
             vec!["POST /api/games/export/_ids?clocks=true&evals=false&opening=true"],
@@ -181,6 +199,93 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             false,
         ),
         (
+            "officialBroadcasts",
+            vec![],
+            vec!["GET /api/broadcast?nb=30"],
+            false,
+        ),
+        (
+            "userBroadcasts",
+            vec![json!("Bob"), json!(2)],
+            vec!["GET /api/broadcast/by/Bob?page=2"],
+            false,
+        ),
+        (
+            "myBroadcastRounds",
+            vec![json!("Alice")],
+            vec!["GET /api/broadcast/my-rounds?nb=100"],
+            true,
+        ),
+        (
+            "broadcastPlayers",
+            vec![json!("abcdEFGH")],
+            vec!["GET /broadcast/abcdEFGH/players"],
+            false,
+        ),
+        (
+            "broadcastPlayerGames",
+            vec![json!("abcdEFGH"), json!("1503014")],
+            vec!["GET /broadcast/abcdEFGH/players/1503014"],
+            false,
+        ),
+        (
+            "broadcastTeams",
+            vec![json!("abcdEFGH")],
+            vec!["GET /broadcast/abcdEFGH/teams/standings"],
+            false,
+        ),
+        (
+            "createBroadcast",
+            vec![
+                json!("Alice"),
+                json!({ "name": "Club Open", "visibility": "public" }),
+            ],
+            vec!["POST /broadcast/new"],
+            true,
+        ),
+        (
+            "updateBroadcast",
+            vec![
+                json!("Alice"),
+                json!("abcdEFGH"),
+                json!({ "name": "Club Open", "visibility": "public" }),
+            ],
+            vec!["POST /broadcast/abcdEFGH/edit"],
+            true,
+        ),
+        (
+            "createBroadcastRound",
+            vec![
+                json!("Alice"),
+                json!("abcdEFGH"),
+                json!({ "name": "Round 1" }),
+            ],
+            vec!["POST /broadcast/abcdEFGH/new"],
+            true,
+        ),
+        (
+            "updateBroadcastRound",
+            vec![
+                json!("Alice"),
+                json!("ijklMNOP"),
+                json!({ "name": "Round 1" }),
+            ],
+            vec!["POST /broadcast/round/ijklMNOP/edit?patch=true"],
+            true,
+        ),
+        (
+            "resetBroadcastRound",
+            vec![json!("Alice"), json!("ijklMNOP")],
+            vec!["POST /api/broadcast/round/ijklMNOP/reset"],
+            true,
+        ),
+        (
+            "pushBroadcastRound",
+            vec![json!("Alice"), json!("ijklMNOP"), json!("1. e4 *")],
+            vec!["POST /api/broadcast/round/ijklMNOP/push"],
+            true,
+        ),
+        (
             "cloudEval",
             vec![json!(START), json!(1)],
             vec!["GET /api/cloud-eval"],
@@ -225,6 +330,99 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             vec![json!("Alice"), json!("1. e4 *")],
             vec!["POST /api/import"],
             true,
+        ),
+        (
+            "tournamentResults",
+            vec![json!("Done1234"), json!(25)],
+            vec!["GET /api/tournament/Done1234/results?nb=25"],
+            false,
+        ),
+        (
+            "tournamentTeams",
+            vec![json!("Done1234")],
+            vec!["GET /api/tournament/Done1234/teams"],
+            false,
+        ),
+        (
+            "createdTournaments",
+            vec![json!("Bob")],
+            vec!["GET /api/user/Bob/tournament/created?nb=30"],
+            false,
+        ),
+        (
+            "playedTournaments",
+            vec![json!("Bob")],
+            vec!["GET /api/user/Bob/tournament/played?nb=30&performance=true"],
+            false,
+        ),
+        (
+            "updateTournament",
+            vec![
+                json!("Alice"),
+                json!("Mine1234"),
+                json!({ "clockTime": 3, "clockIncrement": 2, "minutes": 60, "variant": "standard", "rated": true }),
+            ],
+            vec!["POST /api/tournament/Mine1234"],
+            true,
+        ),
+        (
+            "updateTeamBattle",
+            vec![
+                json!("Alice"),
+                json!("Mine1234"),
+                json!(["club", "rivals"]),
+                json!(3),
+            ],
+            vec!["POST /api/tournament/team-battle/Mine1234"],
+            true,
+        ),
+        (
+            "terminateTournament",
+            vec![json!("arena"), json!("Mine1234"), json!("Alice")],
+            vec!["POST /api/tournament/Mine1234/terminate"],
+            true,
+        ),
+        (
+            "createSwiss",
+            vec![
+                json!("Alice"),
+                json!("club"),
+                json!({ "clockLimit": 300, "clockIncrement": 2, "nbRounds": 7, "variant": "standard", "rated": true }),
+            ],
+            vec!["POST /api/swiss/new/club"],
+            true,
+        ),
+        (
+            "updateSwiss",
+            vec![
+                json!("Alice"),
+                json!("Swiss123"),
+                json!({ "clockLimit": 300, "clockIncrement": 2, "nbRounds": 7, "variant": "standard", "rated": true }),
+            ],
+            vec!["POST /api/swiss/Swiss123/edit"],
+            true,
+        ),
+        (
+            "scheduleSwissRound",
+            vec![
+                json!("Alice"),
+                json!("Swiss123"),
+                json!(1_793_559_600_000i64),
+            ],
+            vec!["POST /api/swiss/Swiss123/schedule-next-round"],
+            true,
+        ),
+        (
+            "terminateTournament",
+            vec![json!("swiss"), json!("Swiss123"), json!("Alice")],
+            vec!["POST /api/swiss/Swiss123/terminate"],
+            true,
+        ),
+        (
+            "swissTrf",
+            vec![json!("Swiss123")],
+            vec!["GET /swiss/Swiss123.trf"],
+            false,
         ),
     ];
     let mut answers = std::collections::HashMap::new();
