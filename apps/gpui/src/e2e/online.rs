@@ -701,6 +701,39 @@ fn a_player_who_comes_online_stays_online(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
+/// Watch's Following tab counts who is online, read each time the page shows: an earlier read
+/// could arrive after a later one and count a player who had come online as offline again.
+#[gpui_kit::test]
+fn watch_keeps_a_player_who_comes_online_online(cx: &mut gpui_kit::TestAppContext) {
+    use super::fake_lichess::{COMES_ONLINE_ON_WATCH, COMES_ONLINE_ON_WATCH_NOW};
+    use crate::pages::watch::WatchPage;
+    use kchess_contracts::calls::Presence;
+    use std::sync::atomic::Ordering;
+    COMES_ONLINE_ON_WATCH_NOW.store(false, Ordering::SeqCst);
+    let (mut app, _lichess) = Harness::signed_in(cx, false);
+    app.open("Following");
+    follow(&mut app, COMES_ONLINE_ON_WATCH);
+    app.find(("friend-name", 0usize));
+    let early = app.hold_answers::<Presence>();
+    app.open("Watch");
+    app.wait_for("Watch's presence read", |_, _| early.held() == 1);
+    early.stop_holding();
+    COMES_ONLINE_ON_WATCH_NOW.store(true, Ordering::SeqCst);
+    // Someone else followed: Watch asks for both, which the core has not answered yet.
+    app.open("Following");
+    follow(&mut app, "dana");
+    app.find(("friend-name", 1usize));
+    app.open("Watch");
+    let online = |cx: &mut gpui_kit::App| {
+        crate::shell::view::<WatchPage>(cx)
+            .is_some_and(|page| page.read(cx).online(COMES_ONLINE_ON_WATCH))
+    };
+    app.wait_for_app("the player to show online", |cx| online(cx));
+    early.release();
+    app.holds_for_a_while("the player online", |_, cx| online(cx));
+    COMES_ONLINE_ON_WATCH_NOW.store(false, Ordering::SeqCst);
+}
+
 #[gpui_kit::test]
 fn insights_without_games_lead_to_following_or_analysis(cx: &mut gpui_kit::TestAppContext) {
     let mut app = open(cx, "Insights", true);
