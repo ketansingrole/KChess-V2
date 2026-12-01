@@ -15,14 +15,13 @@ ignore = [
   { id = "RUSTSEC-2024-0436", reason = "paste: unmaintained, through GPUI Kit" },
   { id = "RUSTSEC-2025-0134", reason = "rustls-pemfile: unmaintained, through GPUI Kit" },
   { id = "RUSTSEC-2026-0192", reason = "ttf-parser: unmaintained, through GPUI Kit's text shaping" },
-  { id = "RUSTSEC-2026-0206", reason = "rustybuzz: unmaintained, through GPUI Kit's text shaping" },
   { id = "RUSTSEC-2026-0370", reason = "zvariant: unmaintained, through GPUI Kit on Linux (D-Bus)" },
   { id = "RUSTSEC-2026-0371", reason = "zbus_names: unmaintained, through GPUI Kit on Linux (D-Bus)" },
   { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: unmaintained, through GPUI Kit on Linux (D-Bus)" },
-  # KChess's own dates use jiff, as the advisory recommends; chrono stays in public APIs of GPUI
-  # Kit 0.10 (gpui-base's calendar and time field, gpui-component's date picker) and of Zed's
-  # gpui-pre-scheduler (`Clock::utc_now`). Upstream: https://github.com/chronotope/chrono/issues/1768
-  { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained, through GPUI Kit's date picker and Zed's scheduler" },
+  # KChess's own dates use jiff, as the advisory recommends; chrono stays in the public API of Zed's
+  # gpui-pre-scheduler (`Clock::utc_now`), which gpui-pre implements. GPUI Kit 0.12 no longer uses
+  # it itself. Upstream: https://github.com/chronotope/chrono/issues/1768
+  { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained, through Zed's scheduler" },
 ]
 
 [licenses]
@@ -47,6 +46,9 @@ exceptions = [
   { crate = "enum-iterator", allow = ["0BSD"] },
   { crate = "enum-iterator-derive", allow = ["0BSD"] },
   { crate = "notify", allow = ["CC0-1.0"] },
+  # The hash notify 9 uses (through GPUI Kit's gpui-component); the Boost license is permissive and
+  # GPL-compatible.
+  { crate = "xxhash-rust", allow = ["BSL-1.0"] },
   { crate = "tiny-keccak", allow = ["CC0-1.0"] },
   # The PPMd decoder of `.7z` imports (through sevenz-rust2), CC0-1.0 OR MIT-0: a public-domain
   # dedication.
