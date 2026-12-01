@@ -514,6 +514,14 @@ impl WatchPage {
         }
     }
 
+    /// The live game being watched, if one is.
+    pub fn watched_game(&self) -> Option<&str> {
+        match &self.target {
+            Some(Target::Game(id)) => Some(id),
+            _ => None,
+        }
+    }
+
     /// Watch a live game: the Following tab, streaming it.
     pub fn watch_game(&mut self, id: &str, cx: &mut Context<Self>) {
         self.tab = Tab::Friends;

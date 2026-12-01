@@ -9,6 +9,12 @@ with nothing there.
 
 ## Unreleased
 
+KChess tells you when a player you follow starts a game, so you can watch it as it happens.
+
+### Added
+
+- When a player on your Following list starts a game on Lichess, KChess tells you, and Watch opens the game. Turn it off in Settings → Notifications.
+
 ## 2026.11.11 (2026-11-30)
 
 The board editor sets up well-known openings and endgames in one click, and Guess the move has 22 famous games and takes games from your databases. Settings → Storage shows what KChess keeps and helps you free up space, KChess stays connected to Lichess when left open, the board plays as Lichess's does, and many pages are cleaner.

@@ -495,7 +495,11 @@ impl OnlineSession {
         Ok(report)
     }
 
-    async fn fetch_presence(&self, ids: &[String], account: &str) -> CoreResult<PresenceReport> {
+    pub(crate) async fn fetch_presence(
+        &self,
+        ids: &[String],
+        account: &str,
+    ) -> CoreResult<PresenceReport> {
         let client = self.inner.lichess.client();
         let auth = self
             .inner

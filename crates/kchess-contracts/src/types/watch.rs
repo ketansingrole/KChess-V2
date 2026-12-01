@@ -273,6 +273,15 @@ impl BroadcastAlert {
     }
 }
 
+/// `following:game-started`: a player on the Following list started a game, told once.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FollowedGameStarted {
+    /// As the Following list spells it.
+    pub username: String,
+    pub game_id: String,
+}
+
 /// `broadcast:round-started`: a round the player was alerted to went live.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]

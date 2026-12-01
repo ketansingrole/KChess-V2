@@ -98,6 +98,12 @@ fn open_from(tag: &str, action: Option<&str>, cx: &mut App) {
     if let Some(place) = tag.strip_prefix(BROADCAST_TAG) {
         return open_broadcast_round(place, cx);
     }
+    if let Some(game) = tag.strip_prefix(FOLLOWING_TAG) {
+        let game = game.to_string();
+        return in_window(cx, move |window, cx| {
+            crate::pages::watch::watch_game(&game, window, cx)
+        });
+    }
     show_page(NotificationKind::from_key(tag).and_then(game_page), cx);
 }
 
@@ -151,6 +157,18 @@ fn open_broadcast_round(place: &str, cx: &mut App) {
         return show_page(Some(Page::Watch), cx);
     };
     let round = round.to_string();
+    in_window(cx, move |window, cx| {
+        let link = kchess_domain::links::BroadcastLink::Round {
+            round,
+            game: String::new(),
+        };
+        crate::pages::watch::open_broadcast(link, window, cx);
+    });
+}
+
+/// KChess comes forward and runs `open` in its window, opening one when it had none (in the
+/// background, in the tray or menu bar).
+fn in_window(cx: &mut App, open: impl FnOnce(&mut gpui_kit::Window, &mut App) + 'static) {
     cx.activate(true);
     if cx.windows().is_empty() && cx.has_global::<crate::startup::Started>() {
         crate::open_main_window(cx);
@@ -160,14 +178,51 @@ fn open_broadcast_round(place: &str, cx: &mut App) {
         window
             .update(cx, |_, window, cx| {
                 window.activate_window();
-                let link = kchess_domain::links::BroadcastLink::Round {
-                    round,
-                    game: String::new(),
-                };
-                crate::pages::watch::open_broadcast(link, window, cx);
+                open(window, cx);
             })
             .ok();
     }
+}
+
+/// A Following alert's tag: this, then the game's id.
+const FOLLOWING_TAG: &str = "following:";
+
+/// Alert the player when someone on the Following list starts a game (the core tells each game
+/// once), for as long as KChess runs, with or without a window.
+pub fn alert_on_following(cx: &mut App) {
+    let events = cx.global::<crate::core::AppCore>().events.clone();
+    cx.subscribe(&events, |_, event: &crate::core::ClientEvent, cx| {
+        if let crate::core::ClientEvent::Event(kchess_contracts::CoreEvent::FollowedGameStarted(
+            started,
+        )) = event
+        {
+            followed_game(started, cx);
+        }
+    })
+    .detach();
+}
+
+/// Alert the player that `started`'s player is playing; Watch, or a click, opens the game on
+/// Watch.
+pub fn followed_game(
+    started: &kchess_contracts::types::FollowedGameStarted,
+    cx: &mut App,
+) -> Outcome {
+    let tag = format!("{FOLLOWING_TAG}{}", started.game_id);
+    let announcement = Announcement {
+        kind: NotificationKind::Following,
+        title: format!("{} started a game", started.username),
+        body: String::new(),
+        link: NotificationLink::Watch {
+            game: started.game_id.clone(),
+        },
+        key: Some(tag.clone()),
+    };
+    alert(
+        announcement,
+        Some((tag, vec![button("watch", "Watch")])),
+        cx,
+    )
 }
 
 /// A challenge notification's tag: this, then the challenge's id.
@@ -460,6 +515,7 @@ fn category(settings: &Settings, kind: NotificationKind) -> bool {
         NotificationKind::GameEvents => core.notify_game_events,
         NotificationKind::ComputerMove => core.notify_computer_move,
         NotificationKind::Challenge => core.notify_challenges,
+        NotificationKind::Following => core.notify_following,
         // The player turned the broadcast's bell on for this.
         NotificationKind::Broadcast | NotificationKind::Test => true,
     }
@@ -481,7 +537,10 @@ fn game_page(kind: NotificationKind) -> Option<Page> {
         | NotificationKind::LowTime
         | NotificationKind::GameEvents => Some(Page::Online),
         NotificationKind::ComputerMove => Some(Page::Computer),
-        NotificationKind::Challenge | NotificationKind::Broadcast | NotificationKind::Test => None,
+        NotificationKind::Challenge
+        | NotificationKind::Broadcast
+        | NotificationKind::Following
+        | NotificationKind::Test => None,
     }
 }
 
@@ -601,7 +660,7 @@ fn alert(
     }
     let outcome = decide(&settings, kind, away, page);
     match outcome {
-        Outcome::InApp => crate::online::notice(cx, format!("{title}\n{body}")),
+        Outcome::InApp => in_app(&announcement.link, title, body, cx),
         Outcome::System if through_gpui() => {
             let sound = settings.frontend.notify_sound;
             match tagged {
@@ -617,6 +676,35 @@ fn alert(
     }
     outcome
 }
+
+/// An alert inside the window: a game being played offers Watch.
+fn in_app(link: &NotificationLink, title: &str, body: &str, cx: &mut App) {
+    let text = if body.is_empty() {
+        title.to_string()
+    } else {
+        format!("{title}\n{body}")
+    };
+    let NotificationLink::Watch { game } = link else {
+        return crate::online::notice(cx, text);
+    };
+    let Some(window) = cx.active_window().or_else(|| cx.windows().first().copied()) else {
+        return;
+    };
+    let game = game.clone();
+    let note = gpui_kit::component::notification::Notification::new().title(text);
+    let note = crate::widgets::action_notification(note, WATCH, "Watch", move |window, cx| {
+        crate::pages::watch::watch_game(&game, window, cx)
+    });
+    window
+        .update(cx, |_, window, cx| {
+            use gpui_kit::component::WindowExt as _;
+            window.push_notification(note, cx)
+        })
+        .ok();
+}
+
+/// The Watch button of an alert inside the window.
+pub const WATCH: &str = "notification-watch";
 
 /// A system notification through the notification library, for a binary GPUI cannot send as
 /// (`through_gpui`).

@@ -68,6 +68,7 @@ pub struct Core {
     battery_started: AtomicBool,
     /// The watch that tells the player when a broadcast round they are alerted to starts.
     pub(crate) broadcast_alerts: crate::lichess::watch::alerts::AlertWatch,
+    pub(crate) following_alerts: crate::lichess::watch::following::FollowingWatch,
     pub(crate) ctx: EngineContext,
     pub(crate) search: Search,
     pub(crate) analysis: Analysis,
@@ -294,6 +295,7 @@ impl Core {
             battery,
             battery_started: AtomicBool::new(false),
             broadcast_alerts: Default::default(),
+            following_alerts: Default::default(),
             ctx,
             search,
             analysis,
@@ -548,6 +550,15 @@ impl Core {
         }
     }
 
+    /// Tests only: the Following list is looked up on Lichess now, and this returns once it has.
+    #[doc(hidden)]
+    pub async fn look_at_following_for_tests(&self) {
+        let ticket = self.following_alerts.look_now();
+        while self.following_alerts.served() < ticket {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    }
+
     /// Tests only: once the "Your games" database follows the games as they are now, what its
     /// keeper has done (`GameDbService::settle_own`).
     #[doc(hidden)]
@@ -585,6 +596,15 @@ impl Core {
                 crate::lichess::watch::alerts::Watching {
                     database: Arc::clone(&self.database),
                     lichess: Arc::clone(self.services.lichess()),
+                    host: Arc::clone(&self.host),
+                    lifetime: self.services.lifetime(),
+                },
+            );
+            self.following_alerts.start(
+                &self.tracker,
+                crate::lichess::watch::following::Watching {
+                    database: Arc::clone(&self.database),
+                    online: self.services.online().clone(),
                     host: Arc::clone(&self.host),
                     lifetime: self.services.lifetime(),
                 },

@@ -44,6 +44,7 @@ mod facade_online_play;
 mod facade_puzzles;
 mod facade_sync_play_time;
 mod facade_tournaments;
+mod following_alerts;
 mod gamedb_edit;
 mod gamedb_event;
 mod gamedb_explore_scale;

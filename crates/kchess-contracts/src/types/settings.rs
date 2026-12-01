@@ -163,6 +163,8 @@ pub struct FrontendPreferences {
     pub update_install_on_quit: bool,
     /// Alert when someone challenges you.
     pub notify_challenges: bool,
+    /// Alert when a player on the Following list starts a game.
+    pub notify_following: bool,
     /// Hide everything but the board, clocks and essential controls while playing.
     pub zen_mode: bool,
     /// Hide the pieces in games you play (the move list and clocks stay).

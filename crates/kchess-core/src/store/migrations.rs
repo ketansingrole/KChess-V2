@@ -287,6 +287,8 @@ pub const MIGRATIONS: &[&str] = &[
     r#"ALTER TABLE settings ADD COLUMN highlightMoves INTEGER NOT NULL DEFAULT 1;"#,
     // Several premoves in a line, each played as its turn comes: off, as on Lichess.
     r#"ALTER TABLE settings ADD COLUMN premoveQueue INTEGER NOT NULL DEFAULT 0;"#,
+    // An alert when a player on the Following list starts a game: on, as the other alerts.
+    r#"ALTER TABLE settings ADD COLUMN notifyFollowing INTEGER NOT NULL DEFAULT 1;"#,
     // Each played game's size, as the archive's limit counts it, in an index of its own: a move's
     // save checks the limit from the index rather than reading every other game
     // (`library::write_game`).

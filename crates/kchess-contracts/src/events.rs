@@ -46,6 +46,7 @@ impl EventPayload for WatchState {}
 impl EventPayload for Box<WatchFrame> {}
 impl EventPayload for BroadcastUpdate {}
 impl EventPayload for BroadcastRoundStarted {}
+impl EventPayload for FollowedGameStarted {}
 impl EventPayload for Box<ChallengeInfo> {}
 impl EventPayload for CoreSettings {}
 impl EventPayload for ProfileChange {}
@@ -122,6 +123,9 @@ core_events! {
     /// A broadcast round the player asked to be alerted to went live (`broadcastAlerts`), told
     /// once; frontends decide how to alert.
     BroadcastRoundStarted = "broadcast:round-started" (BroadcastRoundStarted),
+    /// A player on the Following list started a game (`notifyFollowing`), told once; frontends
+    /// decide how to alert.
+    FollowedGameStarted = "following:game-started" (FollowedGameStarted),
     /// A challenge that was not pending before; frontends decide how to alert.
     ChallengeReceived = "challenge:received" (Box<ChallengeInfo>),
     SettingsSaved = "settings:saved" (CoreSettings),
