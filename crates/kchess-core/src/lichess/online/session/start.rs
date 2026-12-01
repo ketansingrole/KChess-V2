@@ -19,7 +19,8 @@ use crate::lichess::online::state::{
 use kchess_domain::records::time_control::{can_board_seek, can_direct_challenge, perf_for};
 
 impl OnlineSession {
-    /// `start(options)`: a challenge to a player, a public seek, or a correspondence game.
+    /// `start(options)`: a challenge to a player, a game against Lichess's computer, a public
+    /// seek, or a correspondence game.
     pub async fn start(&self, options: &OnlineOptions) -> CoreResult<StartResult> {
         {
             let st = self.st();
@@ -38,16 +39,20 @@ impl OnlineSession {
         let label = format!("{}+{}", js_number(minutes), js_number(increment));
         // Validate before any stream opens, so a rejected request leaves nothing running.
         let has_fen = options.fen.as_deref().is_some_and(|fen| !fen.is_empty());
-        let rejection = if has_fen && (target.is_empty() || options.rated) {
+        // Lichess's computer is played as a player is challenged: under the same clock rules.
+        let direct = !target.is_empty() || options.ai_level.is_some();
+        // A game against the computer is never rated (`ai_body`), so being asked for one does not
+        // refuse its position.
+        let rated = options.rated && options.ai_level.is_none();
+        let rejection = if has_fen && (!direct || rated) {
             Some(
                 "A game from a set-up position must be a casual challenge to a player.".to_string(),
             )
-        } else if !correspondence && !target.is_empty() && !can_direct_challenge(minutes, increment)
-        {
+        } else if !correspondence && direct && !can_direct_challenge(minutes, increment) {
             Some(format!(
                 "Lichess blocks {perf} ({label}) even for direct challenges. The Board API allows Blitz and slower — pick at least 3 minutes of estimated play (time + 40 × increment)."
             ))
-        } else if !correspondence && target.is_empty() && !can_board_seek(minutes, increment) {
+        } else if !correspondence && !direct && !can_board_seek(minutes, increment) {
             Some(format!(
                 "Lichess blocks {perf} ({label}) for public seeks. The Board API allows Rapid and slower for matchmaking — add a username to challenge directly (Blitz allowed) or pick a longer control."
             ))
@@ -177,13 +182,26 @@ impl OnlineSession {
             });
         }
         self.start_event_stream(auth.clone(), handle.clone());
-        if !target.is_empty() {
+        // Lichess's computer starts its game at once; a player is challenged. Either way the
+        // event stream just opened brings the game to the board, and the id that comes back is
+        // the game's: one created for a start cancelled meanwhile is withdrawn (for a game against
+        // the computer, `cancel` aborts it).
+        let direct_request = if let Some(level) = options.ai_level {
+            Some((
+                "/api/challenge/ai".to_string(),
+                ai_body(options, level, None),
+            ))
+        } else if !target.is_empty() {
             let mut form: Vec<(&'static str, String)> = vec![
                 ("clock.limit", (options.minutes * 60).to_string()),
                 ("clock.increment", options.increment.to_string()),
             ];
             form.extend(game_body(options));
-            let path = format!("/api/challenge/{}", path_segment(target));
+            Some((format!("/api/challenge/{}", path_segment(target)), form))
+        } else {
+            None
+        };
+        if let Some((path, form)) = direct_request {
             // Cancellation does not cut the creation short: Lichess may already have created the
             // challenge, and its id is cancelled once the answer arrives. The creation runs on its
             // own task, so a start dropped by its caller still withdraws it.
@@ -306,8 +324,20 @@ impl OnlineSession {
         cancel: &CancellationToken,
         target: &str,
     ) -> CoreResult<StartResult> {
-        let mut form: Vec<(&'static str, String)> =
-            vec![("days", options.days.unwrap_or_default().to_string())];
+        let days = options.days.unwrap_or_default();
+        if let Some(level) = options.ai_level {
+            let form = ai_body(options, level, Some(days));
+            let created = self
+                .post_form("/api/challenge/ai", &form, auth, cancel)
+                .await?;
+            return Ok(StartResult {
+                id: created["id"].as_str().map(str::to_string),
+                url: None,
+                seeking: None,
+                correspondence: None,
+            });
+        }
+        let mut form: Vec<(&'static str, String)> = vec![("days", days.to_string())];
         form.extend(game_body(options));
         let path = if target.is_empty() {
             "/api/board/seek".to_string()
@@ -437,6 +467,25 @@ impl OnlineSession {
         let path = format!("/api/challenge/{}/cancel", path_segment(&challenge.id));
         self.challenge_post(&auth, &path, &[]).await
     }
+}
+
+/// The form of a game against Lichess's computer (`POST /api/challenge/ai`): its level, the clock
+/// or `days` a move, and the colour, variant and position. Such a game is never rated.
+fn ai_body(options: &OnlineOptions, level: u8, days: Option<u32>) -> Vec<(&'static str, String)> {
+    let mut form: Vec<(&'static str, String)> = vec![("level", level.to_string())];
+    match days {
+        Some(days) => form.push(("days", days.to_string())),
+        None => form.extend([
+            ("clock.limit", (options.minutes * 60).to_string()),
+            ("clock.increment", options.increment.to_string()),
+        ]),
+    }
+    form.extend(
+        game_body(options)
+            .into_iter()
+            .filter(|(key, _)| *key != "rated"),
+    );
+    form
 }
 
 /// Ends a start dropped before it answered (`OnlineSession::end_start`): the event stream it

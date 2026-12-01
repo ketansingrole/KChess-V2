@@ -255,7 +255,7 @@ pub enum Op {
     Chat(String),
 }
 
-crate::wire_enum!(#[doc = "An action the player can take in an online game, such as resigning, aborting, offering or declining a takeback or draw, claiming a result, or going berserk."] OnlineAction, ONLINE_ACTIONS {
+crate::wire_enum!(#[doc = "An action the player can take in an online game, such as resigning, aborting, offering or declining a takeback or draw, claiming a result, going berserk, or giving the opponent 15 seconds."] OnlineAction, ONLINE_ACTIONS {
     Resign = "resign",
     Abort = "abort",
     Takeback = "takeback",
@@ -266,6 +266,7 @@ crate::wire_enum!(#[doc = "An action the player can take in an online game, such
     ClaimVictory = "claimVictory",
     ClaimDraw = "claimDraw",
     Berserk = "berserk",
+    AddTime = "addTime",
 });
 
 /// The core's reply to a call: what the rules read of its answer, or a failure whose cause the

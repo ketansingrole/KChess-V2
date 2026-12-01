@@ -93,3 +93,29 @@ impl OngoingGame {
         self.speed == kchess_domain::perf::Speed::Correspondence.as_str()
     }
 }
+
+/// A game link (`createGameLink`): the first two players to open `url` play each other, and the
+/// colour links seat whoever opens them as that colour.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameLinks {
+    pub id: String,
+    pub url: String,
+    pub url_white: String,
+    pub url_black: String,
+}
+
+/// A bot online on Lichess, with its ratings in the speeds KChess can play it at.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineBot {
+    pub username: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blitz: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rapid: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classical: Option<u32>,
+}

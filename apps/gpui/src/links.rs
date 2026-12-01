@@ -29,6 +29,8 @@ pub enum Link {
     Puzzle(String),
     /// A Lichess puzzle race, by its id.
     Racer(String),
+    /// A Lichess challenge, by its id: a game link's colour link.
+    Challenge(String),
     Game(GameLink),
     /// A Chess.com game, by the id its synced game is kept under (`cc-l123`).
     ChesscomGame(String),
@@ -39,8 +41,8 @@ pub enum Link {
 }
 
 /// What `text` is, tried in this order: a Lichess link (a study chapter, a broadcast, a TV
-/// channel, a tournament, a profile, a FIDE player, a puzzle, a puzzle race, a game), a Chess.com
-/// game link, numbered moves,
+/// channel, a tournament, a profile, a FIDE player, a puzzle, a puzzle race, a challenge, a
+/// game), a Chess.com game link, numbered moves,
 /// then a FEN.
 pub fn classify(text: &str) -> Option<Link> {
     if let Some((study, chapter)) = crate::game::study_link(text) {
@@ -66,6 +68,9 @@ pub fn classify(text: &str) -> Option<Link> {
     }
     if let Some(id) = kchess_domain::links::racer_link(text) {
         return Some(Link::Racer(id));
+    }
+    if let Some(id) = kchess_domain::links::challenge_link(text) {
+        return Some(Link::Challenge(id));
     }
     if let Some(link) = crate::game::game_link(text) {
         return Some(Link::Game(link));
@@ -104,6 +109,20 @@ fn command(
         detail: detail.map(Into::into),
         run: Rc::new(run),
     }
+}
+
+/// Show the challenge `id` on Play on Lichess, to accept or decline.
+fn answer_challenge(id: String) -> PageCommand {
+    command(
+        ActionInfo::new(
+            format!("pasted:challenge:{id}"),
+            "Answer this challenge",
+            "swords",
+            "",
+        ),
+        Some(id.clone()),
+        move |window, cx| crate::pages::online::show_challenge(&id, window, cx),
+    )
 }
 
 impl Link {
@@ -194,8 +213,11 @@ impl Link {
                 Some(id.clone()),
                 move |window, cx| crate::pages::puzzles::open_race(id.clone(), window, cx),
             )],
+            Link::Challenge(id) => vec![answer_challenge(id)],
             Link::Game(link) => {
                 let id = link.id.clone();
+                // A plain link may name a challenge: one with no game is shown as one
+                // (`open_linked`).
                 vec![command(
                     ActionInfo::new(
                         format!("pasted:game:{id}"),
@@ -440,6 +462,7 @@ mod tests {
             Some(Link::FidePlayer(_)) => "fide player",
             Some(Link::Puzzle(_)) => "puzzle",
             Some(Link::Racer(_)) => "racer",
+            Some(Link::Challenge(_)) => "challenge",
             Some(Link::Game(_)) => "game",
             Some(Link::ChesscomGame(_)) => "chesscom game",
             Some(Link::Moves(_)) => "moves",
@@ -455,6 +478,10 @@ mod tests {
         assert_eq!(kind("https://lichess.org/tv/blitz"), "tv");
         assert_eq!(kind("https://lichess.org/abcdEFGH"), "game");
         assert_eq!(kind("https://lichess.org/racer/nkEw7"), "racer");
+        assert_eq!(
+            kind("https://lichess.org/abcdEFGH?color=black"),
+            "challenge"
+        );
         assert_eq!(
             kind("https://www.chess.com/game/live/104785391234"),
             "chesscom game"

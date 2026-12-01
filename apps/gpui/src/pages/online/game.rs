@@ -40,6 +40,8 @@ pub enum LiveAction {
     Berserk,
     Takeback,
     OfferDraw,
+    /// Fifteen seconds on the opponent's clock.
+    AddTime,
     Resign,
     Abort,
     Rematch,
@@ -92,6 +94,15 @@ fn playing_actions(online: &OnlineState) -> Vec<LiveAction> {
     if started && model.draw_offer == Offer::None {
         actions.push(LiveAction::OfferDraw);
     }
+    // Time is given only on a running clock, to a player (Lichess's computer takes none), and not
+    // in an arena, whose clocks are its own.
+    if !online.correspondence()
+        && !model.opponent_id.is_empty()
+        && model.online_clock_config.is_some()
+        && model.online_tournament.is_empty()
+    {
+        actions.push(LiveAction::AddTime);
+    }
     actions.push(if started {
         LiveAction::Resign
     } else {
@@ -121,6 +132,7 @@ pub(crate) fn run_live_action(action: LiveAction, window: &mut Window, cx: &mut 
         LiveAction::Berserk => OnlineAction::Berserk,
         LiveAction::Takeback => OnlineAction::Takeback,
         LiveAction::OfferDraw => OnlineAction::OfferDraw,
+        LiveAction::AddTime => OnlineAction::AddTime,
         LiveAction::Abort => OnlineAction::Abort,
     };
     online.update(cx, |online, cx| online.action(name, cx));
@@ -1114,6 +1126,15 @@ impl OnlinePage {
                         .disabled(!live.contains(&LiveAction::OfferDraw))
                         .on_click(action(OnlineAction::OfferDraw)),
                 )
+                .when(live.contains(&LiveAction::AddTime), |row| {
+                    row.child(
+                        action_button("online-add-time")
+                            .outline()
+                            .icon(icon("timer"))
+                            .label("+15 seconds")
+                            .on_click(action(OnlineAction::AddTime)),
+                    )
+                })
                 .child(if live.contains(&LiveAction::Resign) {
                     action_button("online-resign")
                         .outline()
