@@ -82,6 +82,24 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
         ),
         ("following", vec![], vec!["GET /api/rel/following"], true),
         (
+            "bulkPairing",
+            vec![json!("Alice"), json!("rd6H425E")],
+            vec!["GET /api/bulk-pairing/rd6H425E"],
+            true,
+        ),
+        (
+            "cancelBulkPairing",
+            vec![json!("Alice"), json!("rd6H425E")],
+            vec!["DELETE /api/bulk-pairing/rd6H425E"],
+            true,
+        ),
+        (
+            "startBulkPairingClocks",
+            vec![json!("Alice"), json!("rd6H425E")],
+            vec!["POST /api/bulk-pairing/rd6H425E/start-clocks"],
+            true,
+        ),
+        (
             "exportGame",
             vec![json!("abcdefgh")],
             vec!["POST /api/games/export/_ids?clocks=true&evals=false&opening=true"],

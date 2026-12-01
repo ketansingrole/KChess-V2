@@ -32,6 +32,7 @@ use crate::widgets::{self, Pill};
 mod create;
 mod event;
 mod organise;
+mod pairings;
 mod swiss;
 mod timeline;
 
@@ -151,6 +152,8 @@ pub enum Action {
     TeamBattle,
     NextRound,
     End,
+    /// Bulk pairings between the connected accounts: two at least.
+    Pairings,
 }
 
 pub struct TournamentsPage {
@@ -756,6 +759,7 @@ impl TournamentsPage {
             Action::TeamBattle => self.edit_team_battle(window, cx),
             Action::NextRound => self.schedule_round(window, cx),
             Action::End => self.end(window, cx),
+            Action::Pairings => self.open_pairings(window, cx),
         }
     }
 
@@ -766,6 +770,19 @@ impl TournamentsPage {
         };
         let page = cx.entity().downgrade();
         create::CreateArena::open(account, page, window, cx);
+    }
+
+    /// Bulk pairings need two players, each a connected account.
+    fn can_pair(cx: &App) -> bool {
+        crate::accounts::handle(cx).read(cx).connected().len() >= 2
+    }
+
+    fn open_pairings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(account) = Self::account(cx) else {
+            Self::ask_connect(window, cx);
+            return;
+        };
+        pairings::BulkPairings::open(account, window, cx);
     }
 
     /// An arena or Swiss event was made: show it.
@@ -900,6 +917,17 @@ impl Render for TournamentsPage {
                                 })),
                         )
                     })
+                    .when(Self::can_pair(cx), |row| {
+                        row.child(
+                            Button::new("tournaments-pairings")
+                                .outline()
+                                .icon(icon("users"))
+                                .label("Bulk pairings")
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.open_pairings(window, cx)
+                                })),
+                        )
+                    })
                     .child(
                         Button::new("tournaments-create")
                             .primary()
@@ -978,6 +1006,12 @@ impl crate::pages::PageAction for Action {
                 "schedule swiss round",
             ),
             Action::End => ("end", "Cancel event", "circle-x", "terminate end organise"),
+            Action::Pairings => (
+                "pairings",
+                "Bulk pairings",
+                "users",
+                "schedule games between my accounts start clocks",
+            ),
         };
         ActionInfo::new(format!("tournaments:{id}"), label, glyph, keywords)
     }
@@ -1020,6 +1054,9 @@ impl PageView for TournamentsPage {
                 actions.push(Action::CreateSwiss);
             }
             actions.push(Action::Create);
+            if Self::can_pair(cx) {
+                actions.push(Action::Pairings);
+            }
             return actions;
         };
         // Create arena stays in the header while an event is open.

@@ -354,3 +354,114 @@ impl JoinedTournament {
         self.account.eq_ignore_ascii_case(account)
     }
 }
+
+/// A game of a bulk pairing: its id and its players' names.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct BulkGame {
+    pub id: String,
+    pub white: String,
+    pub black: String,
+}
+
+/// Games Lichess creates at once between pairs of players (`/api/bulk-pairing`), scheduled by
+/// the account that made them. Times are milliseconds since the Unix epoch.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BulkPairing {
+    pub id: String,
+    pub games: Vec<BulkGame>,
+    /// Lichess's variant key.
+    pub variant: String,
+    /// Seconds on each clock and added each move; none for correspondence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clock: Option<BulkClock>,
+    pub rated: bool,
+    /// When the games are created.
+    pub pair_at: i64,
+    /// When they were, once they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paired_at: Option<i64>,
+    /// When their clocks start on their own; never when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_clocks_at: Option<i64>,
+    pub scheduled_at: i64,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BulkClock {
+    pub limit: u32,
+    pub increment: u32,
+}
+
+/// Two players to pair: the first takes White.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct BulkPair {
+    pub white: String,
+    pub black: String,
+}
+
+/// An extra rule of a bulk pairing's games, as Lichess names it.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BulkRule {
+    #[serde(rename = "noAbort")]
+    NoAbort,
+    #[serde(rename = "noRematch")]
+    NoRematch,
+    #[serde(rename = "noGiveTime")]
+    NoGiveTime,
+    #[serde(rename = "noClaimWin")]
+    NoClaimWin,
+    #[serde(rename = "noEarlyDraw")]
+    NoEarlyDraw,
+}
+
+impl BulkRule {
+    pub const ALL: [BulkRule; 5] = [
+        BulkRule::NoAbort,
+        BulkRule::NoRematch,
+        BulkRule::NoGiveTime,
+        BulkRule::NoClaimWin,
+        BulkRule::NoEarlyDraw,
+    ];
+
+    /// Lichess's name for it.
+    pub fn key(self) -> &'static str {
+        match self {
+            BulkRule::NoAbort => "noAbort",
+            BulkRule::NoRematch => "noRematch",
+            BulkRule::NoGiveTime => "noGiveTime",
+            BulkRule::NoClaimWin => "noClaimWin",
+            BulkRule::NoEarlyDraw => "noEarlyDraw",
+        }
+    }
+}
+
+/// A bulk pairing to schedule. Every player is an account connected here: Lichess takes each
+/// player's own login, and KChess holds only those of its accounts.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NewBulkPairing {
+    pub pairs: Vec<BulkPair>,
+    /// A clock, or `days` a move for correspondence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clock: Option<BulkClock>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub days: Option<u32>,
+    pub rated: bool,
+    pub variant: Variant,
+    /// A position to start from (standard chess).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fen: Option<String>,
+    /// When the games are created; now when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pair_at: Option<i64>,
+    /// When their clocks start on their own; when the players move when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_clocks_at: Option<i64>,
+    /// The message each player gets, with `{game}` (and `{opponent}`); Lichess's own when unset,
+    /// none when `{noMessage}`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<BulkRule>,
+}
