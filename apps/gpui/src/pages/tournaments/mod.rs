@@ -1,6 +1,8 @@
 //! Tournaments: Lichess's arena schedule as a
-//! timeline, one tournament's details (join, standings, the top game, games in progress and
-//! totals), and creating an arena.
+//! timeline with the account's teams' Swiss events, one tournament's details (join, standings or
+//! a finished arena's results, a team battle's teams, the top game, games in progress and
+//! totals, its games into a database, a Swiss event's TRF), and organising: creating and editing
+//! arenas and Swiss events, a team battle's teams, a Swiss round's start, and ending an event.
 
 use crate::loading::Epoch;
 use crate::pages::PageView;
@@ -9,8 +11,8 @@ use kchess_contracts::check::{
     Bounded, OptionalAccount, TournamentId, TournamentPassword, Username,
 };
 use kchess_contracts::types::{
-    Reply, TournamentClock, TournamentDetail, TournamentList, TournamentStatus, TournamentSummary,
-    TournamentSystem,
+    Reply, TeamStanding, TournamentClock, TournamentDetail, TournamentList, TournamentStanding,
+    TournamentStatus, TournamentSummary, TournamentSystem,
 };
 use std::time::{Duration, Instant};
 
@@ -29,7 +31,16 @@ use crate::widgets::{self, Pill};
 
 mod create;
 mod event;
+mod organise;
+mod swiss;
 mod timeline;
+
+pub(crate) use timeline::event_row;
+
+/// A finished arena's results are shown this many players a page.
+const RESULTS_PAGE: usize = 25;
+/// Lichess sends at most this many results at once (`ResultCount`).
+const MAX_RESULTS: usize = 1000;
 
 /// Standings and games move quickly while a tournament runs.
 const REFRESH_EVERY: Duration = Duration::from_secs(15);
@@ -86,6 +97,41 @@ struct Open {
     error: Option<SharedString>,
     page: usize,
     epoch: Epoch,
+    /// A finished arena's results, from the best down to the page shown.
+    results: Option<Vec<TournamentStanding>>,
+    results_error: Option<SharedString>,
+    results_reads: Epoch,
+    /// A team battle's teams, best first.
+    teams: Option<Vec<TeamStanding>>,
+    teams_reads: Epoch,
+}
+
+impl Open {
+    fn new(system: &str, id: &str) -> Open {
+        Open {
+            system: system.to_string(),
+            id: id.to_string(),
+            detail: None,
+            received: Instant::now(),
+            error: None,
+            page: 1,
+            epoch: Epoch::default(),
+            results: None,
+            results_error: None,
+            results_reads: Epoch::default(),
+            teams: None,
+            teams_reads: Epoch::default(),
+        }
+    }
+
+    /// A finished arena: its results take the standings' place.
+    fn shows_results(&self) -> bool {
+        self.system == "arena"
+            && self
+                .detail
+                .as_ref()
+                .is_some_and(|detail| detail.summary.status == TournamentStatus::Finished)
+    }
 }
 
 /// The page's actions, as its buttons offer them.
@@ -98,6 +144,13 @@ pub enum Action {
     Game,
     Pause,
     Withdraw,
+    CreateSwiss,
+    Download,
+    SaveTrf,
+    Edit,
+    TeamBattle,
+    NextRound,
+    End,
 }
 
 pub struct TournamentsPage {
@@ -116,6 +169,8 @@ pub struct TournamentsPage {
     password: Entity<InputState>,
     busy: bool,
     needs_reconnect: bool,
+    /// The open Swiss event's TRF, while Lichess sends it.
+    saving_trf: bool,
     featured_board: Option<Entity<crate::board::ChessBoard>>,
     schedule: ScrollHandle,
     schedule_area: Measured,
@@ -142,6 +197,15 @@ impl TournamentsPage {
         Some(detail.summary.name.clone())
     }
 
+    /// Shows `list` as the timeline: the stand-in Lichess answers only signed-in requests, and
+    /// the public arena list is asked for without the login.
+    #[cfg(test)]
+    pub(crate) fn show_list(&mut self, list: TournamentList, cx: &mut Context<Self>) {
+        self.loading.stop();
+        self.list = Some(list);
+        cx.notify();
+    }
+
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> TournamentsPage {
         let password = cx.new(|cx| {
             InputState::new(window, cx)
@@ -150,7 +214,29 @@ impl TournamentsPage {
         });
         let accounts = crate::accounts::handle(cx);
         let page = cx.entity().downgrade();
+        let databases = cx.global::<crate::game_db::GameDbHandle>().0.clone();
         let subscriptions = vec![
+            // An event's games, downloaded into a database from here.
+            cx.subscribe_in(
+                &databases,
+                window,
+                |_, _, event: &crate::game_db::GameDbEvent, window, cx| {
+                    if let crate::game_db::GameDbEvent::TournamentDownloaded { database, added } =
+                        event
+                    {
+                        window.push_notification(
+                            gpui_kit::component::notification::Notification::success(format!(
+                                "{} saved to {}",
+                                widgets::format_counted(*added as f64, "game", "games"),
+                                database.name
+                            )),
+                            cx,
+                        );
+                    }
+                    cx.notify();
+                },
+            ),
+            cx.observe(&databases, |_, _, cx| cx.notify()),
             cx.observe(&accounts, |_, _, cx| cx.notify()),
             // Another window joined or left a tournament.
             crate::core::profile_changes(
@@ -216,6 +302,7 @@ impl TournamentsPage {
             password,
             busy: false,
             needs_reconnect: false,
+            saving_trf: false,
             featured_board: None,
             schedule: ScrollHandle::new(),
             schedule_area: Measured::default(),
@@ -295,15 +382,7 @@ impl TournamentsPage {
             .as_ref()
             .is_some_and(|open| open.system == system && open.id == id);
         if !same {
-            self.open = Some(Open {
-                system: system.to_string(),
-                id: id.to_string(),
-                detail: None,
-                received: Instant::now(),
-                error: None,
-                page: 1,
-                epoch: Epoch::default(),
-            });
+            self.open = Some(Open::new(system, id));
         }
         self.load_event(cx);
         cx.notify();
@@ -375,16 +454,27 @@ impl TournamentsPage {
                 }) else {
                     return;
                 };
+                let (mut results, mut teams) = (false, false);
                 match answer {
                     Ok(detail) => {
+                        let running = detail.summary.status != TournamentStatus::Finished;
+                        // A running battle's teams move with its standings.
+                        teams = detail.team_battle.is_some() && (running || open.teams.is_none());
                         open.detail = Some(detail);
                         open.received = Instant::now();
                         open.error = None;
+                        results = open.shows_results() && open.results.is_none();
                     }
                     Err(cause) => {
                         open.error =
                             Some(kchess_app::loading::failure("tournaments", &cause).into())
                     }
+                }
+                if results {
+                    this.load_results(cx);
+                }
+                if teams {
+                    this.load_teams(cx);
                 }
                 // The core forgets an arena that is over or that you left.
                 this.reload_joined(cx);
@@ -396,10 +486,93 @@ impl TournamentsPage {
     }
 
     fn go_to_page(&mut self, page: usize, cx: &mut Context<Self>) {
-        if let Some(open) = &mut self.open {
-            open.page = page.max(1);
+        let Some(open) = &mut self.open else {
+            return;
+        };
+        open.page = page.max(1);
+        if open.shows_results() {
+            // The rows read so far may hold the page already; otherwise it loads in their place.
+            let wanted = open.page * RESULTS_PAGE;
+            let covered = open
+                .results
+                .as_ref()
+                .is_some_and(|rows| rows.len() >= wanted);
+            if !covered {
+                open.results = None;
+                self.load_results(cx);
+            }
+            cx.notify();
+        } else {
+            self.load_event(cx);
         }
-        self.load_event(cx);
+    }
+
+    /// A finished arena's results down to the page shown: Lichess sends them best first, from the
+    /// top, so a later page asks for every place above it too.
+    fn load_results(&mut self, cx: &mut Context<Self>) {
+        let Some(open) = &mut self.open else {
+            return;
+        };
+        let turn = open.results_reads.start();
+        open.results_error = None;
+        let nb = (open.page * RESULTS_PAGE).min(MAX_RESULTS);
+        let (system, id) = (open.system.clone(), open.id.clone());
+        let call = cx.global::<AppCore>().request(calls::TournamentResults {
+            id: TournamentId(id.clone()),
+            nb: Some(Bounded(nb as u64)),
+        });
+        cx.spawn(async move |this, cx| {
+            let answer = call.await;
+            this.update(cx, |this, cx| {
+                let Some(open) = this.open.as_mut().filter(|open| {
+                    open.results_reads.is_current(turn) && open.system == system && open.id == id
+                }) else {
+                    return;
+                };
+                match answer {
+                    Ok(results) => open.results = Some(results),
+                    Err(cause) => {
+                        open.results_error =
+                            Some(kchess_app::loading::failure("tournaments", &cause).into())
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// A team battle's teams.
+    fn load_teams(&mut self, cx: &mut Context<Self>) {
+        let Some(open) = &mut self.open else {
+            return;
+        };
+        let turn = open.teams_reads.start();
+        let (system, id) = (open.system.clone(), open.id.clone());
+        let call = cx.global::<AppCore>().request(calls::TournamentTeams {
+            id: TournamentId(id.clone()),
+        });
+        cx.spawn(async move |this, cx| {
+            let answer = call.await;
+            this.update(cx, |this, cx| {
+                let Some(open) = this.open.as_mut().filter(|open| {
+                    open.teams_reads.is_current(turn) && open.system == system && open.id == id
+                }) else {
+                    return;
+                };
+                match answer {
+                    Ok(teams) => open.teams = Some(teams),
+                    // The teams card says nothing then; the standings still show.
+                    Err(cause) => {
+                        kchess_app::loading::failure("tournaments", &cause);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Whether the open event can be joined now: not over, not joined yet, playable here and open
@@ -576,6 +749,13 @@ impl TournamentsPage {
                 }
             }
             Action::Pause | Action::Withdraw => self.leave(window, cx),
+            Action::CreateSwiss => self.start_create_swiss(window, cx),
+            Action::Download => self.download_games(window, cx),
+            Action::SaveTrf => self.save_trf(window, cx),
+            Action::Edit => self.edit(window, cx),
+            Action::TeamBattle => self.edit_team_battle(window, cx),
+            Action::NextRound => self.schedule_round(window, cx),
+            Action::End => self.end(window, cx),
         }
     }
 
@@ -588,7 +768,7 @@ impl TournamentsPage {
         create::CreateArena::open(account, page, window, cx);
     }
 
-    /// An arena was made: show it.
+    /// An arena or Swiss event was made: show it.
     fn created(
         &mut self,
         created: &TournamentSummary,
@@ -597,7 +777,13 @@ impl TournamentsPage {
     ) {
         window.push_notification(format!("Created {}", created.name), cx);
         self.refresh(cx);
-        self.show_event("arena", &created.id, cx);
+        self.show_event(created.system.as_str(), &created.id, cx);
+    }
+
+    /// The open event's settings were saved: read it again.
+    fn edited(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        window.push_notification("Saved", cx);
+        self.load_event(cx);
     }
 
     fn reconnect_notice(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -703,6 +889,17 @@ impl Render for TournamentsPage {
                             &palette,
                         ))
                     })
+                    .when(self.leads_teams(), |row| {
+                        row.child(
+                            Button::new("tournaments-create-swiss")
+                                .outline()
+                                .icon(icon("plus"))
+                                .label("Create Swiss")
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.start_create_swiss(window, cx)
+                                })),
+                        )
+                    })
                     .child(
                         Button::new("tournaments-create")
                             .primary()
@@ -759,6 +956,28 @@ impl crate::pages::PageAction for Action {
             Action::Game => ("game", "Go to your game", "swords", "play pairing"),
             Action::Pause => ("pause", "Pause", "pause", "leave arena"),
             Action::Withdraw => ("withdraw", "Withdraw", "log-out", "leave tournament"),
+            Action::CreateSwiss => (
+                "create-swiss",
+                "Create Swiss",
+                "plus",
+                "new team tournament",
+            ),
+            Action::Download => (
+                "download",
+                "Download games",
+                "download",
+                "save games database",
+            ),
+            Action::SaveTrf => ("trf", "Save TRF", "file-text", "fide report export"),
+            Action::Edit => ("edit", "Edit", "pencil", "change settings organise"),
+            Action::TeamBattle => ("teams", "Teams", "users", "team battle organise"),
+            Action::NextRound => (
+                "next-round",
+                "Next round",
+                "skip-forward",
+                "schedule swiss round",
+            ),
+            Action::End => ("end", "Cancel event", "circle-x", "terminate end organise"),
         };
         ActionInfo::new(format!("tournaments:{id}"), label, glyph, keywords)
     }
@@ -797,12 +1016,19 @@ impl PageView for TournamentsPage {
             if !self.loading.busy() {
                 actions.push(Action::Refresh);
             }
+            if self.leads_teams() {
+                actions.push(Action::CreateSwiss);
+            }
             actions.push(Action::Create);
             return actions;
         };
         // Create arena stays in the header while an event is open.
         let mut actions = vec![Action::Back];
         actions.extend(self.event_actions(open.detail.as_ref(), cx));
+        actions.extend(self.tool_actions(open.detail.as_ref(), cx));
+        if self.leads_teams() {
+            actions.push(Action::CreateSwiss);
+        }
         actions.push(Action::Create);
         actions
     }

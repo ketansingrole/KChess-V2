@@ -133,7 +133,7 @@ pub struct Sink {
 const GAME_START: &[u8] = b"[Event ";
 
 impl Sink {
-    fn new(file: File, reporter: Reporter) -> Sink {
+    pub(super) fn new(file: File, reporter: Reporter) -> Sink {
         Sink {
             file: BufWriter::new(file),
             reporter,
@@ -143,7 +143,7 @@ impl Sink {
         }
     }
 
-    fn saved(cause: std::io::Error) -> CoreError {
+    pub(super) fn saved(cause: std::io::Error) -> CoreError {
         CoreError::wrap("Could not save the player's games", cause)
     }
 
@@ -189,7 +189,7 @@ impl Sink {
     }
 
     /// Every game written down, and the reporter back for the import.
-    fn finish(self) -> Result<(u64, Reporter)> {
+    pub(super) fn finish(self) -> Result<(u64, Reporter)> {
         let Sink {
             file,
             reporter,
@@ -203,7 +203,7 @@ impl Sink {
 }
 
 /// The download, removed however it ends.
-struct Partial(PathBuf);
+pub(super) struct Partial(pub(super) PathBuf);
 
 impl Drop for Partial {
     fn drop(&mut self) {

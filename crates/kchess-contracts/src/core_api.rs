@@ -487,6 +487,70 @@ core_api! {
             account: Username,
             arena: NewArena
         ) -> Reply<TournamentSummary>;
+        /// The account's new settings for an arena it made.
+        #[writes(Tournaments)]
+        UpdateTournament = "updateTournament" fn update_tournament(
+            account: Username,
+            id: TournamentId,
+            arena: NewArena
+        ) -> Reply<TournamentSummary>;
+        /// Ends an arena or Swiss event the account made. Answers `true` once ended.
+        #[writes(Tournaments)]
+        TerminateTournament = "terminateTournament" fn terminate_tournament(
+            system: TournamentSystem,
+            id: TournamentId,
+            account: Username
+        ) -> Reply<bool>;
+        /// The teams of a team battle the account made, and how many leaders of each score.
+        /// Answers `true` once set.
+        #[writes(Tournaments)]
+        UpdateTeamBattle = "updateTeamBattle" fn update_team_battle(
+            account: Username,
+            id: TournamentId,
+            teams: TeamIds,
+            leaders: LeaderCount
+        ) -> Reply<bool>;
+        /// A finished arena's results, best first: the first `nb` players (100 when absent).
+        TournamentResults = "tournamentResults" fn tournament_results(
+            id: TournamentId;
+            nb: Option<ResultCount>
+        ) -> Vec<TournamentStanding>;
+        /// A team battle's teams, best first, with their top players.
+        TournamentTeams = "tournamentTeams" fn tournament_teams(
+            id: TournamentId
+        ) -> Vec<TeamStanding>;
+        /// The arenas a player made, the last starting first (at most 30).
+        CreatedTournaments = "createdTournaments" fn created_tournaments(
+            username: Username
+        ) -> Vec<TournamentSummary>;
+        /// The arenas a player played, the last first, with their rank and score (at most 30).
+        PlayedTournaments = "playedTournaments" fn played_tournaments(
+            username: Username
+        ) -> Vec<PlayedTournament>;
+        /// Creates a Swiss event for a team the account leads.
+        #[writes(Tournaments)]
+        CreateSwiss = "createSwiss" fn create_swiss(
+            account: Username,
+            team: TeamId,
+            swiss: NewSwiss
+        ) -> Reply<TournamentSummary>;
+        /// The account's new settings for a Swiss event it made.
+        #[writes(Tournaments)]
+        UpdateSwiss = "updateSwiss" fn update_swiss(
+            account: Username,
+            id: TournamentId,
+            swiss: NewSwiss
+        ) -> Reply<TournamentSummary>;
+        /// Starts the next round of a Swiss event the account made at `date` (milliseconds);
+        /// later rounds then wait to be started too. Answers `true` once set.
+        #[writes(Tournaments)]
+        ScheduleSwissRound = "scheduleSwissRound" fn schedule_swiss_round(
+            account: Username,
+            id: TournamentId,
+            date: RoundDate
+        ) -> Reply<bool>;
+        /// A Swiss event in FIDE's Tournament Report File format.
+        SwissTrf = "swissTrf" fn swiss_trf(id: TournamentId) -> String;
     }
 
     /// Puzzles, the puzzle database, training runs and the voice input log.
@@ -925,6 +989,16 @@ core_api! {
         /// as it was.
         #[writes(GameDb)]
         GameDbTcecInstall = "gameDbTcecInstall" fn game_db_tcec_install() -> GameDbImported;
+        /// Downloads the games of a Lichess arena or Swiss event into the database `into`, or a
+        /// new one named `name`. Progress arrives as `gamedb:progress` (`downloading`, then the
+        /// import); `gameDbCancel` stops it and leaves the database as it was.
+        #[writes(GameDb)]
+        GameDbTournamentInstall = "gameDbTournamentInstall" fn game_db_tournament_install(
+            system: TournamentSystem,
+            id: TournamentId;
+            into: Option<DatabaseId>,
+            name: Option<DatabaseName>
+        ) -> GameDbImported;
         /// Downloads one player's games from Lichess or Chess.com into a database of their own,
         /// which the request names and keeps: a later call for the same player replaces its games
         /// with those the new request brings. Progress arrives as `gamedb:progress`

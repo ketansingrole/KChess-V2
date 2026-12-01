@@ -60,6 +60,7 @@ mod gamedb_report;
 mod gamedb_scale;
 mod gamedb_tcec;
 mod gamedb_tidy;
+mod gamedb_tournament;
 mod lichess_accounts;
 mod lichess_client;
 mod lichess_endpoints;

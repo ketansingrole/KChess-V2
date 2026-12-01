@@ -402,6 +402,8 @@ impl DatabasePage {
                     )),
                     cx,
                 ),
+                // The Tournaments page that asked says so.
+                GameDbEvent::TournamentDownloaded { .. } => {}
                 GameDbEvent::DuplicatesRemoved { removed } => window.push_notification(
                     Notification::success(format!(
                         "{} removed",
