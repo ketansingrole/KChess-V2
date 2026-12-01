@@ -18,6 +18,7 @@ use kchess_domain::{js, replay};
 
 mod accounts;
 mod ai;
+mod broadcasts;
 pub mod decoder;
 mod engine;
 mod gamedb;
@@ -29,9 +30,11 @@ mod puzzles;
 mod reviews;
 mod studies;
 mod themes;
+mod tournaments;
 
 pub use accounts::*;
 pub use ai::*;
+pub use broadcasts::*;
 pub use engine::{LichessEngineId, LichessEngineName};
 pub use gamedb::*;
 pub use library::*;
@@ -41,6 +44,7 @@ pub use online::*;
 pub use puzzles::*;
 pub use reviews::*;
 pub use studies::*;
+pub use tournaments::*;
 
 /// Why an argument was refused, as the caller is told.
 pub type Refusal = String;
