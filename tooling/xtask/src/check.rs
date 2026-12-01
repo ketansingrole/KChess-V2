@@ -830,6 +830,24 @@ fn packaging_modules(repo: &Path) -> Result<Vec<String>> {
 /// Whether a change to `file` may change what packaging makes, `modules` being xtask's
 /// packaging modules (`packaging_modules`).
 fn is_packaging(file: &str, modules: &[String]) -> bool {
+    // These actions run tests, report their status, or upload the finished App Store package.
+    // The installer jobs in CI call none of them, so rebuilding installers cannot check them.
+    if let Some((action, _)) = file
+        .strip_prefix(".github/actions/")
+        .and_then(|path| path.split_once('/'))
+        && matches!(
+            action,
+            "engines"
+                | "headless-tests"
+                | "install-asc"
+                | "install-tools"
+                | "scheduled-report"
+                | "vendor-gpui"
+                | "windows-linker"
+        )
+    {
+        return false;
+    }
     PACKAGING_FILES.contains(&file)
         || PACKAGING_DIRS.iter().any(|dir| file.starts_with(dir))
         || file
@@ -1059,7 +1077,10 @@ mod tests {
             "crates/kchess-voice/src/main.rs",
             "crates/kchess-core/src/engine/managed/shipped.rs",
             ".cargo/config.toml",
-            ".github/actions/engines/action.yml",
+            ".github/actions/install-nsis/action.yml",
+            ".github/actions/restore-release-binaries/action.yml",
+            ".github/actions/rust-cache/action.yml",
+            ".github/actions/snap/action.yml",
             ".github/workflows/release.yml",
         ] {
             assert!(is_packaging(file, &modules), "{file}");
@@ -1069,6 +1090,13 @@ mod tests {
             "tooling/xtask/src/bench.rs",
             "docs/releasing.md",
             ".github/workflows/fuzz.yml",
+            ".github/actions/engines/action.yml",
+            ".github/actions/headless-tests/action.yml",
+            ".github/actions/install-asc/action.yml",
+            ".github/actions/install-tools/action.yml",
+            ".github/actions/scheduled-report/action.yml",
+            ".github/actions/vendor-gpui/action.yml",
+            ".github/actions/windows-linker/action.yml",
         ] {
             assert!(!is_packaging(file, &modules), "{file}");
         }
