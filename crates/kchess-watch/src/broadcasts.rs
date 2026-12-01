@@ -4,8 +4,9 @@
 
 use crate::loading::Loading;
 use crate::prefs::ViewPreference;
+use futures::FutureExt as _;
 use kchess_contracts::calls;
-use kchess_contracts::check::{BroadcastQuery, LichessId};
+use kchess_contracts::check::{BroadcastQuery, LichessId, Username};
 use kchess_contracts::types::{
     BroadcastAlert, BroadcastGame, BroadcastSection, BroadcastSummary, BroadcastTourDetail,
     BroadcastUpdate,
@@ -37,6 +38,12 @@ use crate::widgets::{self, Choice, KeyboardFocus as _, Side, Tone};
 use kchess_board::analysis::Opening;
 use kchess_nav::play_layout::{LAYOUT_GAP, PANEL_MAX, PANEL_MIN, side_padding};
 use kchess_ui::icon;
+
+mod organise;
+mod tour;
+
+use organise::{ALL_ROUNDS, Directory, Filter};
+use tour::{TourTab, TourTabs};
 
 /// A broadcast card's narrowest: the cards of a row share the page's width.
 const CARD_MIN: Pixels = px(240.);
@@ -196,13 +203,19 @@ pub struct Broadcasts {
     /// Stockfish on the board followed and the grid's estimates.
     pub(super) engine: BroadcastEngine,
     previews: crate::board::Previews,
+    /// The open tournament's Players and Standings tabs.
+    tabs: TourTabs,
+    /// The lists beyond the featured one, and what the account runs.
+    directory: Directory,
     _search: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl Broadcasts {
     pub fn new(window: &mut Window, cx: &mut Context<WatchPage>) -> Broadcasts {
-        let query = cx.new(|cx| InputState::new(window, cx).placeholder("Search broadcasts"));
+        let query = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("Search broadcasts, or @name for a creator's")
+        });
         let round_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let subscriptions = vec![
             cx.subscribe(&query, |this, _, event: &InputEvent, cx| {
@@ -251,6 +264,8 @@ impl Broadcasts {
             }),
             previews: Default::default(),
             engine: BroadcastEngine::new(window, cx),
+            tabs: TourTabs::default(),
+            directory: Directory::default(),
             _search: None,
             _subscriptions: subscriptions,
         }
@@ -650,22 +665,47 @@ impl WatchPage {
             broadcasts._search = None;
             return;
         }
+        broadcasts.directory.creator = None;
+        self.find(query, 1, SEARCH_DELAY, cx);
+    }
+
+    /// Page `page` of a creator's broadcasts the search shows.
+    fn search_page(&mut self, page: u32, cx: &mut Context<Self>) {
+        let query = self.broadcasts.query.read(cx).value().trim().to_string();
+        self.find(query, page, Duration::ZERO, cx);
+    }
+
+    /// Broadcasts named by `query`, or made by "@name" (page `page` of theirs), after `delay`.
+    fn find(&mut self, query: String, page: u32, delay: Duration, cx: &mut Context<Self>) {
+        let broadcasts = &mut self.broadcasts;
         let turn = broadcasts.searching.start();
         let core = cx.global::<AppCore>().clone();
+        let creator = query.strip_prefix('@').map(|name| name.trim().to_string());
         broadcasts._search = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(SEARCH_DELAY).await;
-            let answer = core
-                .request(calls::Broadcasts {
-                    query: Some(BroadcastQuery(query)),
-                })
-                .await;
+            cx.background_executor().timer(delay).await;
+            let answer = match &creator {
+                Some(name) => core
+                    .request(calls::UserBroadcasts {
+                        username: Username(name.clone()),
+                        page: Some(kchess_contracts::check::Bounded(u64::from(page))),
+                    })
+                    .await
+                    .map(|page| (page.items.clone(), Some(page))),
+                None => core
+                    .request(calls::Broadcasts {
+                        query: Some(BroadcastQuery(query)),
+                    })
+                    .await
+                    .map(|found| (found, None)),
+            };
             this.update(cx, |this, cx| {
                 let broadcasts = &mut this.broadcasts;
                 if !broadcasts.searching.settle(turn, "watch", &answer) {
                     return;
                 }
-                if let Ok(found) = answer {
+                if let Ok((found, page)) = answer {
                     broadcasts.results = found;
+                    broadcasts.directory.creator = creator.zip(page);
                 }
                 cx.notify();
             })
@@ -677,6 +717,12 @@ impl WatchPage {
     #[cfg(any(test, feature = "test-support"))]
     pub fn broadcast_round(&self) -> String {
         self.broadcasts.round.clone()
+    }
+
+    /// The broadcast board open, for the tests.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn broadcast_board(&self) -> String {
+        self.broadcasts.selected.clone()
     }
 
     /// The tournament, at its default round (or the live one, or the last).
@@ -694,7 +740,9 @@ impl WatchPage {
         cx: &mut Context<Self>,
     ) {
         self.broadcasts.redo = None;
+        self.broadcasts.tabs.reset();
         self.stop(cx);
+        self.check_owner(cx);
         let epoch = self.epoch.current();
         let call = cx
             .global::<AppCore>()
@@ -714,10 +762,15 @@ impl WatchPage {
                             .or_else(|| kchess_games::broadcast::opening_round(&tour))
                             .map(|r| r.id.clone());
                         let linked = linked.is_some();
-                        let items: Vec<Choice> = tour
+                        // Every live round at once, while there is more than none.
+                        let all = tour
                             .rounds
                             .iter()
-                            .map(|r| {
+                            .any(|r| r.ongoing)
+                            .then(|| Choice::new(ALL_ROUNDS, "All live rounds"));
+                        let items: Vec<Choice> = all
+                            .into_iter()
+                            .chain(tour.rounds.iter().map(|r| {
                                 let state = if r.ongoing {
                                     " · live"
                                 } else if r.finished {
@@ -726,7 +779,7 @@ impl WatchPage {
                                     " · upcoming"
                                 };
                                 Choice::new(r.id.clone(), format!("{}{state}", r.name))
-                            })
+                            }))
                             .collect();
                         this.broadcasts
                             .round_select
@@ -769,12 +822,29 @@ impl WatchPage {
         broadcasts.round_select.update(cx, |select, cx| {
             select.set_selected_value(&shown, window, cx)
         });
+        // Every live round: the tournament's, or its group's, in one feed.
+        let whole = (round == ALL_ROUNDS).then(|| {
+            let tour = broadcasts.tour.as_ref();
+            (
+                tour.map(|tour| tour.id.clone()).unwrap_or_default(),
+                tour.and_then(|tour| tour.group.as_ref())
+                    .map(|group| LichessId(group.id.clone())),
+            )
+        });
         self.start_feed(
             Pending::Round,
-            move |core| {
-                core.request(calls::WatchBroadcast {
-                    round_id: LichessId(round),
-                })
+            move |core| match whole {
+                Some((tour, group)) => core
+                    .request(calls::WatchBroadcastTour {
+                        tour_id: LichessId(tour),
+                        group_id: group,
+                    })
+                    .boxed_local(),
+                None => core
+                    .request(calls::WatchBroadcast {
+                        round_id: LichessId(round),
+                    })
+                    .boxed_local(),
             },
             |this, session, cx| {
                 this.round_session = Some(session);
@@ -789,6 +859,7 @@ impl WatchPage {
     pub(super) fn leave_tour(&mut self, cx: &mut Context<Self>) {
         let broadcasts = &mut self.broadcasts;
         broadcasts.redo = None;
+        broadcasts.tabs.reset();
         broadcasts.tour = None;
         broadcasts.round.clear();
         // No board stays selected: its keys belong to the tour just left.
@@ -920,6 +991,7 @@ impl WatchPage {
                     ),
                 )
                 .child(self.round_alerts(tour, cx))
+                .children(self.tour_menu(cx))
                 .into_any_element(),
         )
     }
@@ -935,6 +1007,14 @@ impl WatchPage {
         }
         if self.broadcasts.current().is_some() {
             return self.broadcast_game(window, cx, palette);
+        }
+        let tab_bar = self.tour_tab_bar(cx, palette);
+        if self.broadcasts.tabs.tab != TourTab::Boards {
+            return v_flex()
+                .gap(px(12.))
+                .child(tab_bar)
+                .child(self.tour_tab_body(cx, palette))
+                .into_any_element();
         }
         let games = self.broadcasts.games.clone();
         let grid_evaluations = grid_evaluations(cx);
@@ -1045,6 +1125,7 @@ impl WatchPage {
             .collect();
         v_flex()
             .gap(px(12.))
+            .child(tab_bar)
             .when(self.broadcasts.ended && games.is_empty(), |body| {
                 body.child(widgets::hint("No games in this round yet", palette))
             })
@@ -1070,8 +1151,19 @@ impl WatchPage {
         let searching = !broadcasts.query.read(cx).value().trim().is_empty();
         let sections: Vec<(Option<BroadcastSection>, &str, Vec<BroadcastSummary>)> = if searching {
             vec![(None, "Search results", broadcasts.results.clone())]
+        } else if broadcasts.directory.filter == Filter::Mine {
+            let mine = broadcasts.directory.mine();
+            if mine.is_empty() {
+                Vec::new()
+            } else {
+                vec![(Some(BroadcastSection::Past), "Your broadcasts", mine)]
+            }
         } else {
-            let list = broadcasts.list.clone().unwrap_or_default();
+            let list = match broadcasts.directory.filter {
+                Filter::Official => broadcasts.directory.official().cloned(),
+                _ => broadcasts.list.clone(),
+            }
+            .unwrap_or_default();
             [
                 (BroadcastSection::Active, "Live now"),
                 (BroadcastSection::Upcoming, "Coming up"),
@@ -1117,12 +1209,48 @@ impl WatchPage {
                             .child("Tournament broadcasts"),
                     )
                     .child(
-                        div().w(px(300.)).child(
-                            Input::new(&broadcasts.query)
-                                .prefix(icon("search").size(px(14.)))
-                                .aria_label("Search broadcasts"),
-                        ),
+                        h_flex()
+                            .gap(px(8.))
+                            .when(organise::account(cx).is_some(), |row| {
+                                row.child(self.new_broadcast_button(cx))
+                            })
+                            .child(
+                                div().w(px(300.)).child(
+                                    Input::new(&broadcasts.query)
+                                        .prefix(icon("search").size(px(14.)))
+                                        .aria_label("Search broadcasts"),
+                                ),
+                            ),
                     ),
+            )
+            .when(!searching, |body| {
+                body.child(self.filter_pills(cx, palette))
+            })
+            .when(
+                !searching
+                    && broadcasts.directory.filter != Filter::Top
+                    && broadcasts.directory.busy(),
+                |body| body.child(widgets::loading("Reading the broadcasts…", palette)),
+            )
+            .when_some(
+                broadcasts
+                    .directory
+                    .error()
+                    .filter(|_| !searching && broadcasts.directory.filter != Filter::Top)
+                    .cloned(),
+                |body, error| {
+                    let filter = broadcasts.directory.filter;
+                    body.child(widgets::retry_line(
+                        "broadcasts-filter-retry",
+                        error,
+                        palette.error,
+                        cx.listener(move |this, _, _, cx| this.choose_filter(filter, cx)),
+                    ))
+                },
+            )
+            .when(
+                !searching && broadcasts.directory.filter == Filter::Mine,
+                |body| body.children(self.mine_notice(cx, palette)),
             )
             .children(broadcasts.searching.error().cloned().map(|error| {
                 div()
@@ -1138,7 +1266,8 @@ impl WatchPage {
                 }
             }))
             .when(
-                shows_load_error(searching, broadcasts.loading.error().is_some()),
+                broadcasts.directory.filter == Filter::Top
+                    && shows_load_error(searching, broadcasts.loading.error().is_some()),
                 |body| {
                     body.child(widgets::retry_line(
                         "broadcasts-retry",
@@ -1168,6 +1297,13 @@ impl WatchPage {
                     .child(widgets::heading(title, palette))
                     .child(list)
             }))
+            .children(if searching {
+                self.creator_pager(false, cx)
+            } else if self.broadcasts.directory.filter == Filter::Mine {
+                self.creator_pager(true, cx)
+            } else {
+                None
+            })
             .into_any_element()
     }
 

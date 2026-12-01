@@ -15,6 +15,7 @@ mod assistance;
 mod audit;
 mod background;
 mod books;
+mod broadcasts;
 mod chesscom;
 mod computer;
 mod database;
@@ -41,6 +42,7 @@ mod shell;
 mod stability;
 mod studies;
 mod tournaments;
+mod watch;
 mod watch_tv;
 mod whats_new;
 
