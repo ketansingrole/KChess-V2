@@ -62,13 +62,17 @@ pub fn standings_rows<'a>(
                     }))
                     .child(if row.team {
                         div()
+                            .id((id, index))
+                            .aria_label(row.name.clone())
                             .min_w_0()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
                             .child(row.name.clone())
+                            .test_support()
                             .into_any_element()
                     } else {
                         player_link((id, index), row.name.clone(), palette.primary)
+                            .test_support()
                             .into_any_element()
                     })
                     .children(row.rating.map(|rating| {

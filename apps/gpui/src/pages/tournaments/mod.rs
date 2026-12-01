@@ -197,6 +197,15 @@ impl TournamentsPage {
         Some(detail.summary.name.clone())
     }
 
+    /// Shows `list` as the timeline: the stand-in Lichess answers only signed-in requests, and
+    /// the public arena list is asked for without the login.
+    #[cfg(test)]
+    pub(crate) fn show_list(&mut self, list: TournamentList, cx: &mut Context<Self>) {
+        self.loading.stop();
+        self.list = Some(list);
+        cx.notify();
+    }
+
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> TournamentsPage {
         let password = cx.new(|cx| {
             InputState::new(window, cx)
@@ -482,7 +491,16 @@ impl TournamentsPage {
         };
         open.page = page.max(1);
         if open.shows_results() {
-            self.load_results(cx);
+            // The rows read so far may hold the page already; otherwise it loads in their place.
+            let wanted = open.page * RESULTS_PAGE;
+            let covered = open
+                .results
+                .as_ref()
+                .is_some_and(|rows| rows.len() >= wanted);
+            if !covered {
+                open.results = None;
+                self.load_results(cx);
+            }
             cx.notify();
         } else {
             self.load_event(cx);
@@ -953,7 +971,12 @@ impl crate::pages::PageAction for Action {
             Action::SaveTrf => ("trf", "Save TRF", "file-text", "fide report export"),
             Action::Edit => ("edit", "Edit", "pencil", "change settings organise"),
             Action::TeamBattle => ("teams", "Teams", "users", "team battle organise"),
-            Action::NextRound => ("next-round", "Next round", "clock", "schedule swiss round"),
+            Action::NextRound => (
+                "next-round",
+                "Next round",
+                "skip-forward",
+                "schedule swiss round",
+            ),
             Action::End => ("end", "Cancel event", "circle-x", "terminate end organise"),
         };
         ActionInfo::new(format!("tournaments:{id}"), label, glyph, keywords)

@@ -108,7 +108,7 @@ impl PlayersPage {
                 crate::pages::tournaments::open_event("arena", &id, window, cx)
             }
         };
-        let rows: Option<Result<Vec<Stateful<Div>>, ()>> = match tab {
+        let rows: Option<Result<Vec<AnyElement>, ()>> = match tab {
             EventsTab::Played => self.events.played.as_ref().map(|played| {
                 played.as_ref().map_err(|_| ()).map(|played| {
                     played

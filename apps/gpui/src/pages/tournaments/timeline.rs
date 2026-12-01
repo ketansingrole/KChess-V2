@@ -215,7 +215,7 @@ pub(crate) fn event_row(
     detail: Option<SharedString>,
     open: impl Fn(&mut Window, &mut App) + 'static,
     palette: &Palette,
-) -> Stateful<Div> {
+) -> AnyElement {
     let start = crate::dates::local_format(start_of(event), "%b %-d, %H:%M");
     let sub = format!(
         "{} {} · {start}",
@@ -261,6 +261,8 @@ pub(crate) fn event_row(
                 .text_color(palette.text_muted)
                 .child(detail)
         }))
+        .test_support()
+        .into_any_element()
 }
 
 /// "Hourly Blitz Arena, 3+0 rated, 120 players, running".

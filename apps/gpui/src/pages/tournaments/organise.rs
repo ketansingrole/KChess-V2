@@ -112,7 +112,9 @@ impl TournamentsPage {
                         Action::SaveTrf => ("tournament-trf", "Save TRF", "file-text"),
                         Action::Edit => ("tournament-edit", "Edit", "pencil"),
                         Action::TeamBattle => ("tournament-teams", "Teams", "users"),
-                        Action::NextRound => ("tournament-next-round", "Next round", "clock"),
+                        Action::NextRound => {
+                            ("tournament-next-round", "Next round", "skip-forward")
+                        }
                         _ => ("tournament-end", "Cancel event", "circle-x"),
                     };
                     let busy = match action {
@@ -158,8 +160,8 @@ impl TournamentsPage {
             confirm: "Download".to_string(),
             glyph: "download",
         };
-        database::target::open(ask, window, cx, move |into, name, window, cx| {
-            window.close_dialog(cx);
+        // The picker closes itself before handing over the choice.
+        database::target::open(ask, window, cx, move |into, name, _, cx| {
             let db = cx.global::<GameDbHandle>().0.clone();
             db.update(cx, |db, cx| {
                 db.install_tournament(system, id.clone(), into.clone(), name.clone(), cx)
