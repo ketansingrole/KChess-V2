@@ -3,6 +3,8 @@
 //! account downloaded and keeps; and the Chess.com players whose games are synced. Pages read it; the sidebar's account menu and Settings → My
 //! accounts act on it.
 
+use std::collections::HashMap;
+
 use crate::log::ResultExt as _;
 use crate::prefs::ViewPreference;
 use futures::FutureExt as _;
@@ -12,7 +14,8 @@ use kchess_contracts::Level;
 use kchess_contracts::calls;
 use kchess_contracts::check::{ChesscomUsername, FriendList, Username};
 use kchess_contracts::types::{
-    Account, AppData, ChesscomAccount, LoginCheck, ProfileArea, RelationAction, Reply, UsageReport,
+    Account, AppData, ChesscomAccount, LichessPreferences, LoginCheck, ProfileArea, RelationAction,
+    Reply, UsageReport,
 };
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
 
@@ -29,6 +32,9 @@ pub struct Accounts {
     /// `loginChecks`: the connected accounts whose login lacks a permission KChess asks for now.
     /// Read once at start and after each connect, since it asks Lichess.
     pub login_checks: Vec<LoginCheck>,
+    /// Each connected account's email address and kid mode, as Lichess last answered: read with
+    /// the login checks, so a login without the permission leaves them unknown.
+    details: HashMap<String, AccountDetails>,
     /// An account action runs: connecting, following, importing, signing out or removing.
     pub busy: bool,
     /// Game syncs running. They take minutes on a big account and run beside the actions: the
@@ -40,6 +46,21 @@ pub struct Accounts {
     /// read arriving after a later one (another window's sync, Sync all's Chess.com one) showed
     /// less downloaded than the account had.
     usage_reads: Epoch,
+}
+
+/// A read's answer when Lichess gave one; a failure is logged.
+fn done<T>(answer: Result<Reply<T>, kchess_contracts::CoreError>) -> Option<T> {
+    match answer.warn_on_err()? {
+        Reply::Done(value) => Some(value),
+        Reply::NeedsReconnect => None,
+    }
+}
+
+/// What Lichess says of a connected account itself.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AccountDetails {
+    pub email: Option<String>,
+    pub kid: Option<bool>,
 }
 
 /// How views reach the accounts: `cx.global::<AccountsHandle>().0`.
@@ -54,6 +75,7 @@ pub fn init(cx: &mut App) {
         usage: UsageReport::default(),
         chesscom: Vec::new(),
         login_checks: Vec::new(),
+        details: HashMap::new(),
         busy: false,
         syncs: 0,
         reads: Reads::default(),
@@ -219,6 +241,7 @@ impl Accounts {
     /// Asks Lichess which connected logins lack a permission (`loginChecks`). A failure keeps
     /// what was known and is logged: each feature still asks to reconnect when refused.
     pub fn check_logins(&mut self, cx: &mut Context<Self>) {
+        self.read_details(cx);
         let checks = cx.global::<AppCore>().request(calls::LoginChecks {});
         cx.spawn(async move |this, cx| {
             let Some(checks) = checks.await.warn_on_err() else {
@@ -226,6 +249,119 @@ impl Accounts {
             };
             this.update(cx, |this, cx| {
                 this.login_checks = checks;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// What Lichess last said of `username` itself.
+    pub fn details(&self, username: &str) -> AccountDetails {
+        self.details
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(username))
+            .map(|(_, details)| details.clone())
+            .unwrap_or_default()
+    }
+
+    /// Whether the account that plays online is in kid mode on Lichess: KChess then hides chat,
+    /// messages and notes, as Lichess does.
+    pub fn kid_mode(&self, cx: &App) -> bool {
+        self.active(cx)
+            .is_some_and(|account| self.details(&account).kid == Some(true))
+    }
+
+    /// Reads each connected account's email address and kid mode. A failure or a login without
+    /// the permission leaves it unknown and is logged.
+    fn read_details(&mut self, cx: &mut Context<Self>) {
+        for username in self.connected() {
+            let core = cx.global::<AppCore>();
+            let email = core.request(calls::AccountEmail {
+                account: Username(username.clone()),
+            });
+            let kid = core.request(calls::AccountKid {
+                account: Username(username.clone()),
+            });
+            cx.spawn(async move |this, cx| {
+                let (email, kid) = futures::join!(email, kid);
+                let details = AccountDetails {
+                    email: done(email).filter(|email: &String| !email.is_empty()),
+                    kid: done(kid),
+                };
+                this.update(cx, |this, cx| {
+                    this.details.insert(username, details);
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }
+    }
+
+    /// Reads `username`'s Lichess preferences and hands them to `read`; asks to reconnect when
+    /// the login lacks the permission.
+    pub fn read_lichess_settings(
+        &mut self,
+        username: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        read: impl FnOnce(LichessPreferences, &mut Window, &mut App) + 'static,
+    ) {
+        if self.busy {
+            return;
+        }
+        self.busy = true;
+        cx.notify();
+        let prefs = cx.global::<AppCore>().request(calls::AccountPreferences {
+            account: Username(username.clone()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = prefs.await;
+            this.update_in(cx, |this, window, cx| {
+                this.busy = false;
+                cx.notify();
+                match answer {
+                    Ok(Reply::Done(prefs)) => read(prefs, window, cx),
+                    Ok(Reply::NeedsReconnect) => say(
+                        window,
+                        cx,
+                        format!("Connect @{username} again to allow reading its settings"),
+                    ),
+                    Err(error) => say(window, cx, crate::loading::failure("accounts", &error)),
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Turns `username`'s kid mode on Lichess on or off.
+    pub fn set_kid(
+        &mut self,
+        username: String,
+        on: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let set = cx.global::<AppCore>().request(calls::SetAccountKid {
+            account: Username(username.clone()),
+            on,
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = set.await;
+            this.update_in(cx, |this, window, cx| {
+                match answer {
+                    Ok(Reply::Done(_)) => {
+                        this.details.entry(username).or_default().kid = Some(on);
+                    }
+                    Ok(Reply::NeedsReconnect) => say(
+                        window,
+                        cx,
+                        format!("Connect @{username} again to allow kid mode"),
+                    ),
+                    Err(error) => say(window, cx, crate::loading::failure("accounts", &error)),
+                }
                 cx.notify();
             })
             .ok();
@@ -1094,6 +1230,7 @@ mod tests {
             usage: Default::default(),
             chesscom: Vec::new(),
             login_checks: Vec::new(),
+            details: HashMap::new(),
             busy: false,
             syncs: 0,
             reads: Reads::default(),
