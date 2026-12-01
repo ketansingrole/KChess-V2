@@ -40,6 +40,7 @@ mod review;
 mod screens;
 mod settings;
 mod shell;
+mod social;
 mod stability;
 mod studies;
 mod tournaments;

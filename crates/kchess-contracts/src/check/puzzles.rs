@@ -61,6 +61,33 @@ impl Validate for PuzzleId {
     }
 }
 
+/// A puzzle theme's or opening's key, as Lichess names them (`fork`, `mix`).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[serde(transparent)]
+pub struct PuzzleAngle(pub String);
+
+impl Validate for PuzzleAngle {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        let text: String = decode(value, |_| Some(THEME))?;
+        angle(&text)?;
+        Ok(PuzzleAngle(text))
+    }
+}
+
+/// A Lichess puzzle race's id, as a lichess.org/racer link names it.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[serde(transparent)]
+pub struct RacerId(pub String);
+
+impl Validate for RacerId {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        const MSG: &str = "Invalid puzzle race.";
+        let text: String = decode(value, |_| Some(MSG))?;
+        matches(&text, patterns::racer_id, Some(MSG), "", "")?;
+        Ok(RacerId(text))
+    }
+}
+
 /// How many days of results to show: 1 to 365.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[serde(transparent)]
