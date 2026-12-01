@@ -1,6 +1,6 @@
 //! Over the board: two players at one board, and the chess clock.
 
-use super::Harness;
+use super::{Harness, game_sounds, hear_sounds};
 
 fn board(cx: &mut gpui_kit::TestAppContext) -> Harness {
     let mut app = Harness::start(cx);
@@ -168,8 +168,11 @@ fn copy_pgn_dates_the_game_today(cx: &mut gpui_kit::TestAppContext) {
 #[gpui_kit::test]
 fn typed_moves_play_a_game_to_checkmate(cx: &mut gpui_kit::TestAppContext) {
     let mut app = board(cx);
+    hear_sounds(&mut app);
     type_moves(&mut app, &SCHOLARS_MATE);
     assert_eq!(app.status(), "White wins");
+    // Both players are at this board: the mate sounds as a win, once.
+    assert_eq!(game_sounds(&mut app), [crate::sound::Sound::Victory]);
     assert!(
         !app.shows("local-resign") && !app.shows("local-draw"),
         "a finished game cannot be resigned or drawn"
@@ -258,8 +261,29 @@ fn resigning_asks_first_then_the_other_side_wins(cx: &mut gpui_kit::TestAppConte
 fn a_draw_by_agreement_ends_the_game(cx: &mut gpui_kit::TestAppContext) {
     let mut app = board(cx);
     type_moves(&mut app, &["d4", "d5"]);
+    hear_sounds(&mut app);
     app.click("local-draw");
     assert_eq!(app.status(), "Draw");
+    assert_eq!(game_sounds(&mut app), [crate::sound::Sound::Draw]);
+}
+
+/// A capture in Atomic explodes; a quiet move there sounds as usual.
+#[gpui_kit::test]
+fn an_atomic_capture_explodes(cx: &mut gpui_kit::TestAppContext) {
+    use crate::pages::local::LocalPage;
+    use crate::sound::Sound;
+    use kchess_domain::variant::{Setup, Variant};
+    let mut app = board(cx);
+    app.with_window(|window, cx| {
+        let local = crate::shell::view::<LocalPage>(cx).expect("the page");
+        local.update(cx, |local, cx| {
+            let setup = Setup::of(Variant::Atomic);
+            local.replace_game(setup, None, window, cx);
+        });
+    });
+    hear_sounds(&mut app);
+    type_moves(&mut app, &["e4", "d5", "exd5"]);
+    assert_eq!(game_sounds(&mut app), [Sound::Explosion]);
 }
 
 #[gpui_kit::test]
