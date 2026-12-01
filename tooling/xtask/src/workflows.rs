@@ -644,6 +644,32 @@ fn vendor_gpui_is_saved_with_its_rust_cache() {
     );
 }
 
+/// Nightly cache warming and the installer jobs must use the same vendor cache. Without it
+/// Cargo rebuilt GPUI and the registry crates that depend on it despite a warm Rust cache.
+#[test]
+fn fast_packaging_reuses_the_warmed_vendor_build() {
+    for (file, job) in [
+        ("ci.yml", "package"),
+        ("ci.yml", "package-cache"),
+        ("windows-upgrade.yml", "build"),
+    ] {
+        let path = crate::util::root().join(".github/workflows").join(file);
+        let text = std::fs::read_to_string(path).unwrap();
+        let yaml = yaml_rust2::YamlLoader::load_from_str(&text).unwrap();
+        let steps = yaml[0]["jobs"][job]["steps"].as_vec().unwrap();
+        let vendor_actions: Vec<_> = steps
+            .iter()
+            .filter(|step| step["uses"].as_str() == Some(VENDOR_GPUI_ACTION))
+            .map(|step| step["with"]["name"].as_str())
+            .collect();
+        assert_eq!(
+            vendor_actions,
+            [Some("vendor-package-fast"); 2],
+            "{file}: {job} must restore and save the shared vendor cache"
+        );
+    }
+}
+
 /// The folders of the repository's own packages that xtask's program is built from (its normal
 /// and build dependencies, on any platform), relative to the workspace root, from `cargo
 /// metadata`.

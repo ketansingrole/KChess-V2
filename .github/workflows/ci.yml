@@ -435,6 +435,11 @@ jobs:
           shared-key: package-fast
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-on-failure: true
+      - id: vendor
+        if: needs.changes.outputs.release-profile != 'true'
+        uses: ./.github/actions/vendor-gpui
+        with:
+          name: vendor-package-fast
       - run: cargo xtask package
         env:
           # Stockfish's release check; shared runners hit GitHub's anonymous rate limit.
@@ -453,6 +458,13 @@ jobs:
         uses: ./.github/actions/drop-caches
         with:
           rust-cache: package-fast
+      - if: needs.changes.outputs.release-profile != 'true'
+        uses: ./.github/actions/vendor-gpui
+        with:
+          name: vendor-package-fast
+          save: true
+          restored: ${{ steps.vendor.outputs.restored }}
+          rust-cache-hit: ${{ steps.cache.outputs.cache-hit }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: gpui-${{ matrix.os }}
@@ -500,12 +512,22 @@ jobs:
         with:
           shared-key: package-fast
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - if: steps.cache.outputs.cache-hit != 'true'
+      - id: vendor
+        uses: ./.github/actions/vendor-gpui
+        with:
+          name: vendor-package-fast
+      - if: steps.cache.outputs.cache-hit != 'true' || steps.vendor.outputs.restored != 'true'
         run: cargo xtask package --build-only
       - if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/drop-caches
         with:
           rust-cache: package-fast
+      - uses: ./.github/actions/vendor-gpui
+        with:
+          name: vendor-package-fast
+          save: true
+          restored: ${{ steps.vendor.outputs.restored }}
+          rust-cache-hit: ${{ steps.cache.outputs.cache-hit }}
 
   # Every way a Windows installation upgrades to this commit's installer.
   windows-upgrade:
