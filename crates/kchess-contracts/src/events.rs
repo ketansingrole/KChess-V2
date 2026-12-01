@@ -45,6 +45,7 @@ impl EventPayload for LobbyState {}
 impl EventPayload for WatchState {}
 impl EventPayload for Box<WatchFrame> {}
 impl EventPayload for BroadcastUpdate {}
+impl EventPayload for GamesUpdate {}
 impl EventPayload for BroadcastRoundStarted {}
 impl EventPayload for FollowedGameStarted {}
 impl EventPayload for Box<ChallengeInfo> {}
@@ -120,6 +121,8 @@ core_events! {
     WatchState = "watch:state" (WatchState),
     WatchFrame = "watch:frame" (Box<WatchFrame>),
     WatchBroadcast = "watch:broadcast" (BroadcastUpdate),
+    /// The games a games stream knows now (`watchPlayersGames`, `watchGames`).
+    WatchGames = "watch:games" (GamesUpdate),
     /// A broadcast round the player asked to be alerted to went live (`broadcastAlerts`), told
     /// once; frontends decide how to alert.
     BroadcastRoundStarted = "broadcast:round-started" (BroadcastRoundStarted),

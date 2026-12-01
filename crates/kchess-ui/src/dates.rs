@@ -59,9 +59,21 @@ pub fn local_millis(time: DateTime) -> Option<f64> {
         .map(|moment| moment.timestamp().as_millisecond() as f64)
 }
 
+/// A start typed as "2026-10-25 14:00", in local time, as milliseconds.
+pub fn parse_start(text: &str) -> Option<f64> {
+    let time = DateTime::strptime("%Y-%m-%d %H:%M", text.trim()).ok()?;
+    local_millis(time)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_set_start_reads_as_local_time() {
+        assert!(parse_start("2026-10-25 14:00").is_some());
+        assert!(parse_start("tomorrow").is_none());
+    }
 
     #[test]
     fn utc_formats_and_rejects_out_of_range() {

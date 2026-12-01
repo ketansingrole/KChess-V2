@@ -18,6 +18,7 @@ use kchess_domain::{js, replay};
 
 mod accounts;
 mod ai;
+mod broadcasts;
 pub mod decoder;
 mod engine;
 mod gamedb;
@@ -33,6 +34,7 @@ mod tournaments;
 
 pub use accounts::*;
 pub use ai::*;
+pub use broadcasts::*;
 pub use gamedb::*;
 pub use library::*;
 pub use lookups::*;
