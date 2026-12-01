@@ -8,6 +8,7 @@ mod data;
 pub(crate) mod defaults;
 mod engine;
 mod lichess_engines;
+mod lichess_prefs;
 mod rows;
 mod speech_model;
 mod storage;

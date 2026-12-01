@@ -38,7 +38,9 @@ impl OnlinePage {
             .read(cx)
             .settings
             .clone();
-        if !settings.core.online_chat || settings.frontend.zen_mode {
+        // Kid mode on Lichess allows no chat.
+        let kid = crate::accounts::handle(cx).read(cx).kid_mode(cx);
+        if !settings.core.online_chat || settings.frontend.zen_mode || kid {
             return None;
         }
         let online = cx.global::<OnlineHandle>().0.read(cx);

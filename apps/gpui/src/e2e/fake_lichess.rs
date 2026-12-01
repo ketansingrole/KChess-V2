@@ -145,6 +145,8 @@ pub struct Session {
     pub hold_solves: bool,
     /// The engines registered on the account (`/api/external-engine`), as Lichess lists them.
     pub engines: Vec<Value>,
+    /// The account is in kid mode.
+    pub kid: bool,
     /// The bulk pairings the account scheduled, as Lichess lists them.
     pub bulks: Vec<Value>,
     /// Counts changes: a game stream sends the state again whenever this moves on.
@@ -966,12 +968,37 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             ndjson_lines(out, &synced)
         }
         ("POST", "/api/games/export/_ids") => ndjson(out),
+        ("GET", "/api/account/email") => reply(out, &json!({ "email": ACCOUNT_EMAIL })),
+        ("GET", "/api/account/kid") => {
+            let kid = session.lock().kid;
+            reply(out, &json!({ "kid": kid }))
+        }
+        ("POST", "/api/account/kid") => {
+            let mut session = session.lock();
+            session.kid = request.query("v").as_deref() == Some("true");
+            session
+                .writes
+                .push(format!("POST /api/account/kid?{}", request.query_string()));
+            reply(out, &json!({ "ok": true }))
+        }
+        // Merida pieces on the blue board, always a queen, coordinates outside; the rest as a new
+        // KChess profile has it.
+        ("GET", "/api/account/preferences") => reply(
+            out,
+            &json!({ "prefs": {
+                "pieceSet": "merida", "theme": "blue", "autoQueen": 3, "coords": 2,
+                "premove": true, "destination": true, "highlight": true
+            }, "language": "en-GB" }),
+        ),
         // The organiser's writes, recorded with what they send.
         _ => organiser_write(&session, &request, out)
             .or_else(|| broadcast_write(&session, &request, out))
             .unwrap_or_else(|| not_found(out)),
     }
 }
+
+/// The connected account's email address.
+pub const ACCOUNT_EMAIL: &str = "tester@example.org";
 
 /// The account's game download waits while `hold_games` is set: a sync still running.
 fn hold_games(session: &Handle) {

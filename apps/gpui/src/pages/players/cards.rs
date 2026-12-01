@@ -182,6 +182,7 @@ impl PlayersPage {
             .iter()
             .any(|account| account.username.eq_ignore_ascii_case(&username));
         let busy = accounts.busy;
+        let kid = accounts.kid_mode(cx);
         let not_me = me
             .as_deref()
             .is_none_or(|me| !me.eq_ignore_ascii_case(&username));
@@ -278,16 +279,18 @@ impl PlayersPage {
                                             )
                                         }),
                                 )
-                                .child(
-                                    Button::new("players-message")
-                                        .small()
-                                        .outline()
-                                        .icon(icon("message-circle"))
-                                        .label("Message")
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.open_message(window, cx)
-                                        })),
-                                )
+                                .when(!kid, |row| {
+                                    row.child(
+                                        Button::new("players-message")
+                                            .small()
+                                            .outline()
+                                            .icon(icon("message-circle"))
+                                            .label("Message")
+                                            .on_click(cx.listener(|this, _, window, cx| {
+                                                this.open_message(window, cx)
+                                            })),
+                                    )
+                                })
                             })
                             // Lichess finds the game they are playing.
                             .when(playing, |row| {

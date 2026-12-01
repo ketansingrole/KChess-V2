@@ -1,13 +1,16 @@
 //! Settings → My accounts: the Lichess accounts on this
 //! computer, connecting another, which one plays online, syncing, and disconnecting.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
+use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::Account;
 
 use super::SettingsPage;
+use super::lichess_prefs::adopted;
 use crate::accounts::{Accounts, AccountsHandle};
 use crate::assets::icon;
 use crate::theme::Palette;
@@ -36,6 +39,47 @@ fn ask_remove(username: String, connected: bool, window: &mut Window, cx: &mut A
         handle
             .update(cx, |accounts, cx| accounts.remove(username, window, cx))
             .ok();
+    });
+}
+
+/// Reads `username`'s Lichess preferences, lists what they would change, and applies them on
+/// OK; the change's own notice offers Undo.
+fn use_lichess_settings(username: String, window: &mut Window, cx: &mut App) {
+    let handle = cx.global::<AccountsHandle>().0.clone();
+    handle.update(cx, |accounts, cx| {
+        accounts.read_lichess_settings(username.clone(), window, cx, move |prefs, window, cx| {
+            let (_, changes) = adopted(&prefs, crate::settings::frontend(cx));
+            if changes.is_empty() {
+                window.push_notification("Your settings already match Lichess", cx);
+                return;
+            }
+            let list: Vec<String> = changes
+                .iter()
+                .map(|change| format!("{}: {}", change.setting, change.value))
+                .collect();
+            let list = SharedString::from(list.join("\n"));
+            let title = SharedString::from(format!("Use @{username}'s Lichess settings?"));
+            let prefs = std::rc::Rc::new(prefs);
+            widgets::open_alert_dialog(window, cx, move |dialog, _, _| {
+                let prefs = prefs.clone();
+                dialog
+                    .title(title.clone())
+                    .description(list.clone())
+                    .ok_text("Apply")
+                    .ok_variant(ButtonVariant::Primary)
+                    .cancel_text("Cancel")
+                    .show_cancel(true)
+                    .on_ok(move |_, _, cx| {
+                        // Mapped again onto the settings as they are now: one changed while the dialog
+                        // was open stays changed unless Lichess's differs.
+                        let prefs = (*prefs).clone();
+                        crate::settings::change(cx, move |settings| {
+                            settings.frontend = adopted(&prefs, &settings.frontend).0;
+                        });
+                        true
+                    })
+            });
+        });
     });
 }
 
@@ -107,6 +151,7 @@ fn account_row(
     let plays = several && active == Some(username.as_str());
     let synced = synced_line(account.last_synced_at);
     let reconnect = connected && accounts.needs_reconnect(&username);
+    let details = accounts.details(&username);
     let (games, stored) = accounts.stored(&username);
     let usage = format!(
         "{} games · {} stored · {} downloaded",
@@ -147,8 +192,11 @@ fn account_row(
                 )),
                 plays.then(|| widgets::badge("Plays online", Look::Primary, palette)),
             ],
-            [synced, usage]
+            details
+                .email
+                .clone()
                 .into_iter()
+                .chain([synced, usage])
                 .chain(reconnect.then(|| "Reconnect to allow newer features".to_string())),
             palette,
         ))
@@ -175,6 +223,41 @@ fn account_row(
                             .label("Reconnect")
                             .disabled(busy)
                             .on_click(act(|accounts, _, window, cx| accounts.connect(window, cx))),
+                    )
+                })
+                .when(connected, |row| {
+                    let name = username.clone();
+                    row.child(
+                        Button::new(SharedString::from(format!("account-prefs-{username}")))
+                            .ghost()
+                            .small()
+                            .icon(icon("sliders-horizontal"))
+                            .label("Use Lichess settings")
+                            .disabled(busy)
+                            .on_click(move |_, window, cx| {
+                                use_lichess_settings(name.clone(), window, cx)
+                            }),
+                    )
+                })
+                .when_some(details.kid.filter(|_| connected), |row, kid| {
+                    let name = username.clone();
+                    row.child(
+                        h_flex()
+                            .gap(px(6.))
+                            .text_size(px(13.))
+                            .child(
+                                Switch::new(SharedString::from(format!("account-kid-{username}")))
+                                    .large()
+                                    .checked(kid)
+                                    .accessibility_label("Kid mode")
+                                    .on_click(move |on, window, cx| {
+                                        let (name, on) = (name.clone(), *on);
+                                        crate::accounts::handle(cx).update(cx, |accounts, cx| {
+                                            accounts.set_kid(name, on, window, cx)
+                                        });
+                                    }),
+                            )
+                            .child("Kid mode"),
                     )
                 })
                 .child(
