@@ -123,6 +123,10 @@ pub struct OnlineState {
     /// The reads of `challenges`: the core answers them in any order, and the list it pushes
     /// is newer than any read in flight. A read from before a challenge arrived hid it.
     challenge_reads: Epoch,
+    /// The calls to `stay_connected`: each waits for the joined tournaments before it names the
+    /// account, in any order, so only the latest names it. After two quick account switches the
+    /// first account's stream opened last.
+    stay_connected_turns: Epoch,
     pub lobby: Option<LobbyState>,
     pub ongoing: Vec<OngoingGame>,
     pub ongoing_loaded: bool,
@@ -912,6 +916,7 @@ pub fn init(cx: &mut App) {
             busy: false,
             challenges: Vec::new(),
             challenge_reads: Epoch::default(),
+            stay_connected_turns: Epoch::default(),
             lobby: None,
             ongoing: Vec::new(),
             ongoing_loaded: false,

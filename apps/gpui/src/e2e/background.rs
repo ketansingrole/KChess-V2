@@ -216,9 +216,8 @@ fn an_earlier_inbox_read_does_not_hide_a_new_challenge(cx: &mut gpui_kit::TestAp
             .any(|challenge| challenge.id == "Early001")
     };
     let early = app.hold_answers::<kchess_contracts::calls::Challenges>();
-    app.cx.update(|cx| {
-        crate::online::handle(cx).update(cx, |online, cx| online.load_challenges(cx))
-    });
+    app.cx
+        .update(|cx| crate::online::handle(cx).update(cx, |online, cx| online.load_challenges(cx)));
     early.stop_holding();
     lichess.lock().events.push(json!({
         "type": "challenge",

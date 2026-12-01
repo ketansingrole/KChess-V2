@@ -412,6 +412,33 @@ fn switching_accounts_moves_the_event_stream(cx: &mut gpui_kit::TestAppContext) 
     });
 }
 
+/// After two quick account switches, the first switch's call, answered last, opened its
+/// account's stream over the second's.
+#[gpui_kit::test]
+fn the_latest_account_switch_keeps_the_event_stream(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, first) = Harness::signed_in(cx, false);
+    app.wait_for("the first account's stream", |_, cx| listening(cx, &first));
+    let second = app.connect("Second", false);
+    app.wait_for("the second account's stream", |_, cx| {
+        listening(cx, &second)
+    });
+    let switch = |account: String, cx: &mut gpui_kit::App| {
+        crate::online::set_active_account(&account, cx);
+        crate::online::handle(cx).update(cx, |online, cx| online.stay_connected(cx));
+    };
+    let first_name = first.lock().username.clone();
+    let second_name = second.lock().username.clone();
+    let early = app.hold_answers::<kchess_contracts::calls::JoinedTournaments>();
+    app.cx.update(|cx| switch(first_name, cx));
+    early.stop_holding();
+    app.cx.update(|cx| switch(second_name, cx));
+    app.settle();
+    early.release();
+    app.holds_for_a_while("the second account's stream", |_, cx| {
+        listening(cx, &second)
+    });
+}
+
 #[gpui_kit::test]
 fn a_refreshed_login_brings_back_the_event_stream(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, expired) = Harness::signed_in(cx, false);
