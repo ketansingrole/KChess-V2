@@ -50,12 +50,6 @@ fn key(value: f64) -> String {
     value.to_string()
 }
 
-/// "2026-10-25 14:00" in local time, as milliseconds.
-pub(super) fn parse_start(text: &str) -> Option<f64> {
-    let time = jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M", text.trim()).ok()?;
-    crate::dates::local_millis(time)
-}
-
 /// The round hour an hour of real time after `now`, as a set start reads it: across a
 /// daylight-saving change it is a time the clock shows, never one it skips.
 pub(super) fn next_round_hour(now: &jiff::ZonedDateTime) -> String {
@@ -265,7 +259,7 @@ impl CreateArena {
             return None;
         }
         let soon = kchess_games::now_ms() + 60_000.;
-        match parse_start(&self.start_at.read(cx).value()) {
+        match crate::dates::parse_start(&self.start_at.read(cx).value()) {
             Some(at) if at >= soon => None,
             _ => Some("Pick a start time in the future"),
         }
@@ -300,7 +294,7 @@ impl CreateArena {
             wait_minutes: (!later && kept_start.is_none()).then(|| Self::number(&self.start, cx)),
             start_date: kept_start.or_else(|| {
                 later
-                    .then(|| parse_start(&self.start_at.read(cx).value()))
+                    .then(|| crate::dates::parse_start(&self.start_at.read(cx).value()))
                     .flatten()
                     .map(|at| at as i64)
             }),
@@ -445,10 +439,10 @@ impl Render for CreateArena {
                 )
             })
             .when(self.reconnect, |form| {
-                form.child(super::organise::reconnect_banner(
+                form.child(widgets::reconnect_banner(
                     "arena-reconnect",
-                    &self.account,
-                    "creating tournaments",
+                    format!("Connect @{} again to allow creating tournaments", self.account),
+                    true,
                 ))
             })
             .child(crate::widgets::dialog_footer(
@@ -479,7 +473,7 @@ impl Render for CreateArena {
 
 #[cfg(test)]
 mod tests {
-    use super::{duration_label, given_name, minutes_label, next_round_hour, parse_start};
+    use super::{duration_label, given_name, minutes_label, next_round_hour};
 
     #[test]
     fn an_edited_arenas_name_is_the_one_it_was_given() {
@@ -493,12 +487,6 @@ mod tests {
         assert_eq!(minutes_label(3.), "3 min");
         assert_eq!(duration_label(90.), "90 min");
         assert_eq!(duration_label(120.), "2 h");
-    }
-
-    #[test]
-    fn a_set_start_reads_as_local_time() {
-        assert!(parse_start("2026-10-25 14:00").is_some());
-        assert!(parse_start("tomorrow").is_none());
     }
 
     #[test]
