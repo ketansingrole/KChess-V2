@@ -199,6 +199,192 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             vec!["POST /api/import"],
             true,
         ),
+        (
+            "tournamentResults",
+            vec![json!("Done1234"), json!(25)],
+            vec!["GET /api/tournament/Done1234/results?nb=25"],
+            false,
+        ),
+        (
+            "tournamentTeams",
+            vec![json!("Done1234")],
+            vec!["GET /api/tournament/Done1234/teams"],
+            false,
+        ),
+        (
+            "createdTournaments",
+            vec![json!("Bob")],
+            vec!["GET /api/user/Bob/tournament/created?nb=30"],
+            false,
+        ),
+        (
+            "playedTournaments",
+            vec![json!("Bob")],
+            vec!["GET /api/user/Bob/tournament/played?nb=30&performance=true"],
+            false,
+        ),
+        (
+            "updateTournament",
+            vec![
+                json!("Alice"),
+                json!("Mine1234"),
+                json!({ "clockTime": 3, "clockIncrement": 2, "minutes": 60, "variant": "standard", "rated": true }),
+            ],
+            vec!["POST /api/tournament/Mine1234"],
+            true,
+        ),
+        (
+            "updateTeamBattle",
+            vec![
+                json!("Alice"),
+                json!("Mine1234"),
+                json!(["club", "rivals"]),
+                json!(3),
+            ],
+            vec!["POST /api/tournament/team-battle/Mine1234"],
+            true,
+        ),
+        (
+            "terminateTournament",
+            vec![json!("arena"), json!("Mine1234"), json!("Alice")],
+            vec!["POST /api/tournament/Mine1234/terminate"],
+            true,
+        ),
+        (
+            "createSwiss",
+            vec![
+                json!("Alice"),
+                json!("club"),
+                json!({ "clockLimit": 300, "clockIncrement": 2, "nbRounds": 7, "variant": "standard", "rated": true }),
+            ],
+            vec!["POST /api/swiss/new/club"],
+            true,
+        ),
+        (
+            "updateSwiss",
+            vec![
+                json!("Alice"),
+                json!("Swiss123"),
+                json!({ "clockLimit": 300, "clockIncrement": 2, "nbRounds": 7, "variant": "standard", "rated": true }),
+            ],
+            vec!["POST /api/swiss/Swiss123/edit"],
+            true,
+        ),
+        (
+            "scheduleSwissRound",
+            vec![
+                json!("Alice"),
+                json!("Swiss123"),
+                json!(1_793_559_600_000i64),
+            ],
+            vec!["POST /api/swiss/Swiss123/schedule-next-round"],
+            true,
+        ),
+        (
+            "terminateTournament",
+            vec![json!("swiss"), json!("Swiss123"), json!("Alice")],
+            vec!["POST /api/swiss/Swiss123/terminate"],
+            true,
+        ),
+        (
+            "swissTrf",
+            vec![json!("Swiss123")],
+            vec!["GET /swiss/Swiss123.trf"],
+            false,
+        ),
+        (
+            "teamsOf",
+            vec![json!("Alice")],
+            vec!["GET /api/team/of/Alice"],
+            true,
+        ),
+        (
+            "searchTeams",
+            vec![],
+            vec!["GET /api/team/all?page=1"],
+            false,
+        ),
+        (
+            "searchTeams",
+            vec![json!("coders"), json!(2)],
+            vec!["GET /api/team/search?text=coders&page=2"],
+            false,
+        ),
+        (
+            "team",
+            vec![json!("club"), json!("Alice")],
+            vec!["GET /api/team/club"],
+            true,
+        ),
+        (
+            "teamTournaments",
+            vec![json!("club")],
+            vec![
+                "GET /api/team/club/arena?max=10",
+                "GET /api/team/club/swiss?max=10",
+            ],
+            false,
+        ),
+        (
+            "teamMembers",
+            vec![json!("club"), json!("Alice")],
+            vec!["GET /api/team/club/users"],
+            true,
+        ),
+        (
+            "joinTeam",
+            vec![json!("Alice"), json!("club")],
+            vec!["POST /team/club/join"],
+            true,
+        ),
+        (
+            "leaveTeam",
+            vec![json!("Alice"), json!("club")],
+            vec!["POST /team/club/quit"],
+            true,
+        ),
+        (
+            "teamUpdates",
+            vec![json!("Alice")],
+            vec!["GET /team/updates?page=1"],
+            true,
+        ),
+        (
+            "teamUpdates",
+            vec![json!("Alice"), json!("club"), json!(3)],
+            vec!["GET /team/updates/club?page=3"],
+            true,
+        ),
+        (
+            "teamRequests",
+            vec![json!("Alice"), json!("club")],
+            vec!["GET /api/team/club/requests"],
+            true,
+        ),
+        (
+            "answerTeamRequest",
+            vec![json!("Alice"), json!("club"), json!("Bob"), json!(true)],
+            vec!["POST /api/team/club/request/Bob/accept"],
+            true,
+        ),
+        (
+            "answerTeamRequest",
+            vec![json!("Alice"), json!("club"), json!("Bob"), json!(false)],
+            vec!["POST /api/team/club/request/Bob/decline"],
+            true,
+        ),
+        (
+            "kickTeamMember",
+            vec![json!("Alice"), json!("club"), json!("Bob")],
+            vec!["POST /api/team/club/kick/Bob"],
+            true,
+        ),
+        (
+            "messageTeam",
+            vec![json!("Alice"), json!("club"), json!("Swiss tonight")],
+            vec!["POST /team/club/pm-all"],
+            true,
+        ),
     ];
     let mut answers = std::collections::HashMap::new();
     for (method, args, expected, signed) in calls {
@@ -289,6 +475,12 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
     let before = fixture.requests().len();
     assert_eq!(
         core.call("bookmarkedGames", vec![json!("Alice")])
+            .await
+            .unwrap(),
+        json!({ "needsReconnect": true })
+    );
+    assert_eq!(
+        core.call("leaveTeam", vec![json!("Alice"), json!("club")])
             .await
             .unwrap(),
         json!({ "needsReconnect": true })

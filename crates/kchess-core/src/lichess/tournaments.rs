@@ -1,5 +1,8 @@
-//! Arena and Swiss tournaments: the list the timeline shows,
-//! one tournament with its leaderboard, joining and leaving, and creating an arena.
+//! Arena and Swiss tournaments: the list the timeline shows (with the account's teams' arenas and
+//! Swiss events), one tournament with its leaderboard, a finished arena's results and a team
+//! battle's teams, the arenas a player made or played, joining and leaving, and organising:
+//! creating, editing and ending arenas and Swiss events, a team battle's teams, a Swiss round's
+//! start, and an event's games and TRF.
 //!
 //! Lichess's answers are read into typed shapes (`decode`): a required key must be present and
 //! well typed, an optional key may be absent but not null (where null is allowed, it reads as
@@ -12,20 +15,21 @@ use serde::de::IgnoredAny;
 use serde_json::{Number, Value};
 
 use super::accounts::{Lichess, Reply, path_segment};
-use super::client::Auth;
-use super::decode::{List, Loose, Millis, Text, each, present, read};
+use super::client::{Auth, Lane, TextLimit};
+use super::decode::{Entries, List, Loose, Millis, Text, each, present, read};
 use super::online::js_number;
 use crate::host::Level;
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 pub use kchess_contracts::types::{
-    NewArena, TournamentClock, TournamentClocks, TournamentCondition, TournamentDetail,
-    TournamentExtras, TournamentFeatured, TournamentGame, TournamentList, TournamentMe,
-    TournamentPlayer, TournamentPodium, TournamentStanding, TournamentStats, TournamentSummary,
-    TournamentTeam, TournamentVerdicts,
+    NewArena, NewSwiss, PlayedTournament, TeamBattle, TeamPlayer, TeamStanding, TournamentClock,
+    TournamentClocks, TournamentCondition, TournamentDetail, TournamentExtras, TournamentFeatured,
+    TournamentGame, TournamentList, TournamentMe, TournamentPlayer, TournamentPodium,
+    TournamentStanding, TournamentStats, TournamentSummary, TournamentTeam, TournamentVerdicts,
 };
 use kchess_contracts::types::{TournamentStatus, TournamentSystem, UsageKind};
 use kchess_domain::color::Color;
 use kchess_domain::js;
+use tokio_util::sync::CancellationToken;
 
 /* ── Lichess's shapes (see `decode` for the key rules) ─────────────────── */
 
@@ -164,6 +168,8 @@ struct RawSwiss {
     next_round: Option<RawNextRound>,
     #[serde(default, deserialize_with = "present")]
     verdicts: Option<RawVerdicts>,
+    #[serde(default)]
+    created_by: Option<Text<40>>,
 }
 
 #[derive(Deserialize)]
@@ -192,6 +198,10 @@ struct RawStanding {
     points: Option<Number>,
     #[serde(default, deserialize_with = "present")]
     sheet: Option<RawSheet>,
+    #[serde(default)]
+    performance: Option<Number>,
+    #[serde(default)]
+    team: Option<Text<80>>,
 }
 
 /// `{ name, rating?, rank? }`.
@@ -298,13 +308,68 @@ struct RawArenaList {
     finished: List<RawArena>,
 }
 
-/// A team of the account; a key of another shape reads as empty.
-#[derive(Default, Deserialize)]
-struct RawTeam {
+/// `{ id?, name }`: a player as a team battle names them.
+#[derive(Deserialize)]
+struct RawLightUser {
+    name: Text<40>,
     #[serde(default)]
-    id: Loose<String>,
+    title: Option<Text<8>>,
+}
+
+/// A team battle's teams: `{ id: name }` as an arena's detail sends them, or the ids alone (a
+/// listing's `ArenaTournament`).
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RawBattleTeams {
+    Named(Entries<String>),
+    Ids(Vec<String>),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawTeamBattle {
+    teams: RawBattleTeams,
     #[serde(default)]
-    name: Loose<String>,
+    nb_leaders: Loose<Number>,
+}
+
+/// A team of a team battle's standings.
+#[derive(Deserialize)]
+struct RawTeamStanding {
+    rank: Number,
+    id: Text<80>,
+    score: Number,
+    #[serde(default)]
+    players: List<RawTeamPlayer>,
+}
+
+#[derive(Deserialize)]
+struct RawTeamPlayer {
+    user: RawLightUser,
+    #[serde(default)]
+    score: Option<Number>,
+}
+
+#[derive(Deserialize)]
+struct RawTeamStandings {
+    teams: Vec<RawTeamStanding>,
+}
+
+/// A player's place in an arena they played.
+#[derive(Deserialize)]
+struct RawPlace {
+    rank: Number,
+    score: Number,
+    games: Number,
+    #[serde(default)]
+    performance: Option<Number>,
+}
+
+/// An arena a player played (`ArenaTournamentPlayed`).
+#[derive(Deserialize)]
+struct RawPlayed {
+    tournament: RawArena,
+    player: RawPlace,
 }
 
 /// An arena on its own (`GET` or `POST /api/tournament`): a string variant, an ISO start date and
@@ -345,6 +410,10 @@ struct RawArenaDetail {
     me: Loose<RawMe>,
     #[serde(default)]
     verdicts: Loose<RawArenaVerdicts>,
+    #[serde(default)]
+    created_by: Loose<Text<40>>,
+    #[serde(default)]
+    team_battle: Loose<RawTeamBattle>,
 }
 
 #[derive(Deserialize)]
@@ -458,6 +527,7 @@ fn arena_status(status: &Number) -> TournamentStatus {
 struct SwissExtras {
     verdicts: Option<RawVerdicts>,
     next_round: Option<RawNextRound>,
+    created_by: Option<String>,
 }
 
 /// The summary and the Swiss extras of an entry.
@@ -475,6 +545,7 @@ fn swiss_read(raw: RawSwiss, team: Option<TournamentTeam>) -> (TournamentSummary
         starts_at,
         next_round,
         verdicts,
+        created_by,
     } = raw;
     let (variant_key, variant_name) = variant.into_parts();
     let (playable, problem) = compatibility(&clock, &variant_key);
@@ -512,6 +583,7 @@ fn swiss_read(raw: RawSwiss, team: Option<TournamentTeam>) -> (TournamentSummary
         SwissExtras {
             verdicts,
             next_round,
+            created_by: created_by.map(String::from),
         },
     )
 }
@@ -536,6 +608,8 @@ fn standing_of(row: &RawStanding) -> TournamentStanding {
         score: row.score.clone().or_else(|| row.points.clone()),
         sheet: scores,
         fire,
+        performance: row.performance.clone(),
+        team: row.team.as_ref().map(|team| team.0.clone()),
     }
 }
 
@@ -609,7 +683,8 @@ fn first_units(text: &str, max: usize) -> String {
 /* ── The calls ─────────────────────────────────────────────────────────── */
 
 /// The tournaments of the timeline (`tournaments`). Arenas are listed for everyone; with an
-/// account, its teams' upcoming Swiss events are listed too (signed in).
+/// account, its teams' upcoming arenas and Swiss events are listed too (signed in), and the teams
+/// it leads.
 pub async fn tournaments(lichess: &Lichess, account: &str) -> CoreResult<TournamentList> {
     let raw: Loose<RawArenaList> = lichess
         .client()
@@ -630,13 +705,21 @@ pub async fn tournaments(lichess: &Lichess, account: &str) -> CoreResult<Tournam
         .flat_map(|list| list.0.into_iter().flatten())
         .filter_map(|entry| entry.0.map(arena_summary))
         .collect();
-    let mut swiss: Vec<TournamentSummary> = Vec::new();
-    let mut problems: Vec<String> = Vec::new();
+    let mut events = TeamEvents::default();
     let teams = if account.is_empty() {
         Ok(())
     } else {
-        swiss_of_teams(lichess, account, &mut swiss, &mut problems).await
+        team_events(lichess, account, &mut events).await
     };
+    let TeamEvents {
+        arenas: team_arenas,
+        mut swiss,
+        led_teams,
+        mut problems,
+    } = events;
+    // A team's arena the public list also has is listed once, as the team's.
+    arenas.retain(|arena| !team_arenas.iter().any(|team| team.id == arena.id));
+    arenas.extend(team_arenas);
     if let Err(cause) = teams {
         lichess.host().log(
             Level::Warn,
@@ -654,59 +737,70 @@ pub async fn tournaments(lichess: &Lichess, account: &str) -> CoreResult<Tournam
         arenas,
         swiss,
         problems,
+        led_teams,
     })
 }
 
-/// The upcoming Swiss events of the account's teams (the first eight teams). A team whose events
-/// cannot be read adds a problem and the others still load.
-async fn swiss_of_teams(
-    lichess: &Lichess,
-    account: &str,
-    swiss: &mut Vec<TournamentSummary>,
-    problems: &mut Vec<String>,
-) -> CoreResult<()> {
-    // Lichess lists a player's teams only to signed-in apps; a rejected login falls back.
-    let path = format!("/api/team/of/{}", path_segment(account));
-    let teams: Loose<Vec<Loose<RawTeam>>> = lichess
-        .as_owner(account, UsageKind::Tournament, |auth| {
-            let path = &path;
-            async move { lichess.client().get(path, &auth).read_json().await }
-        })
-        .await?;
-    let teams = teams
-        .0
-        .ok_or_else(|| CoreError::new("Lichess sent an unreadable team list."))?;
+/// What the account's teams add to the timeline.
+#[derive(Default)]
+struct TeamEvents {
+    arenas: Vec<TournamentSummary>,
+    swiss: Vec<TournamentSummary>,
+    led_teams: Vec<TournamentTeam>,
+    problems: Vec<String>,
+}
+
+/// The upcoming arenas and Swiss events of the account's teams (the first eight teams), and the
+/// teams it leads. A team whose events cannot be read adds a problem and the others still load.
+async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) -> CoreResult<()> {
+    let teams = super::teams::teams_of(lichess, account, UsageKind::Tournament).await?;
     // Lichess asks for one request at a time; a few teams are plenty.
     for raw_team in teams.into_iter().take(8) {
-        let raw_team = raw_team.0.unwrap_or_default();
+        let leads = raw_team
+            .leaders
+            .iter()
+            .any(|leader| leader.eq_ignore_ascii_case(account));
         let team = TournamentTeam {
-            id: raw_team.id.0.unwrap_or_default(),
-            name: raw_team.name.0.unwrap_or_default(),
+            id: raw_team.id,
+            name: raw_team.name,
         };
-        let path = format!("/api/team/{}/swiss", path_segment(&team.id));
+        if leads {
+            events.led_teams.push(team.clone());
+        }
+        let upcoming = |summary: &TournamentSummary| summary.status != TournamentStatus::Finished;
         // A malformed line fails the team's read as it arrives.
-        let outcome = lichess
-            .client()
-            .get(
-                &path,
-                &lichess.client().counted(account, UsageKind::Tournament),
-            )
-            .query(&[("max", "10")])
-            .records("tournament", usize::MAX, |raw: Loose<RawSwiss>| {
-                let (summary, _) = swiss_read(raw.0?, Some(team.clone()));
-                (summary.status != TournamentStatus::Finished).then_some(summary)
-            })
-            .await;
+        let outcome = team_swiss(lichess, account, &team.id, Some(&team)).await;
+        let swiss_failed = outcome.is_err();
         match outcome {
-            Ok(summaries) => swiss.extend(summaries),
+            Ok(summaries) => events.swiss.extend(summaries.into_iter().filter(upcoming)),
             Err(cause) => {
                 lichess.host().log(
                     Level::Warn,
                     "tournaments",
                     &format!("Could not load Swiss events: {} {}", team.id, cause.message),
                 );
-                problems.push(format!(
+                events.problems.push(format!(
                     "Couldn’t load Swiss events of {}{}",
+                    team.name,
+                    team_problem(&cause)
+                ));
+            }
+        }
+        let outcome = team_arenas(lichess, account, &team.id, Some(&team)).await;
+        match outcome {
+            Ok(summaries) => events.arenas.extend(summaries.into_iter().filter(upcoming)),
+            Err(cause) => {
+                lichess.host().log(
+                    Level::Warn,
+                    "tournaments",
+                    &format!("Could not load team arenas: {} {}", team.id, cause.message),
+                );
+                // One line a team: a failed Swiss list already named it.
+                if swiss_failed {
+                    continue;
+                }
+                events.problems.push(format!(
+                    "Couldn’t load arenas of {}{}",
                     team.name,
                     team_problem(&cause)
                 ));
@@ -714,6 +808,55 @@ async fn swiss_of_teams(
         }
     }
     Ok(())
+}
+
+/// How many of a team's latest arenas and Swiss events are read.
+const TEAM_EVENTS: &str = "10";
+
+/// The latest Swiss events of the team `id` (ten at most), finished ones too, counted against
+/// `account`; each names `team` when given. An unreadable event is left out.
+pub(crate) async fn team_swiss(
+    lichess: &Lichess,
+    account: &str,
+    id: &str,
+    team: Option<&TournamentTeam>,
+) -> CoreResult<Vec<TournamentSummary>> {
+    let path = format!("/api/team/{}/swiss", path_segment(id));
+    lichess
+        .client()
+        .get(
+            &path,
+            &lichess.client().counted(account, UsageKind::Tournament),
+        )
+        .query(&[("max", TEAM_EVENTS)])
+        .records("tournament", usize::MAX, |raw: Loose<RawSwiss>| {
+            Some(swiss_read(raw.0?, team.cloned()).0)
+        })
+        .await
+}
+
+/// The latest arenas of the team `id` (ten at most), finished ones too, as `team_swiss` reads
+/// its Swiss events.
+pub(crate) async fn team_arenas(
+    lichess: &Lichess,
+    account: &str,
+    id: &str,
+    team: Option<&TournamentTeam>,
+) -> CoreResult<Vec<TournamentSummary>> {
+    let path = format!("/api/team/{}/arena", path_segment(id));
+    lichess
+        .client()
+        .get(
+            &path,
+            &lichess.client().counted(account, UsageKind::Tournament),
+        )
+        .query(&[("max", TEAM_EVENTS)])
+        .records("tournament", usize::MAX, |raw: Loose<RawArena>| {
+            let mut summary = arena_summary(raw.0?);
+            summary.team = team.cloned();
+            Some(summary)
+        })
+        .await
 }
 
 /// One tournament with its leaderboard (`tournament`). As `account` it also says whether you are
@@ -806,6 +949,8 @@ async fn arena_detail(
         me,
         verdicts,
         next_round_in: None,
+        created_by: detail.created_by.0.map(String::from),
+        team_battle: detail.team_battle.0.map(team_battle),
         extras: arena_extras(&raw),
     })
 }
@@ -888,6 +1033,8 @@ async fn swiss_detail(lichess: &Lichess, id: &str, auth: &Auth) -> CoreResult<To
         me: None,
         verdicts: swiss.verdicts.map(TournamentVerdicts::from),
         next_round_in: swiss.next_round.and_then(|next| next.in_seconds),
+        created_by: swiss.created_by,
+        team_battle: None,
         extras: TournamentExtras::default(),
     })
 }
@@ -902,15 +1049,7 @@ pub async fn join_tournament(
     account: &str,
     password: Option<&str>,
 ) -> CoreResult<Reply<()>> {
-    let path = format!(
-        "/api/{}/{}/join",
-        if system == TournamentSystem::Arena {
-            "tournament"
-        } else {
-            "swiss"
-        },
-        path_segment(id)
-    );
+    let path = format!("/api/{}/{}/join", system_path(system), path_segment(id));
     let password = password
         .filter(|value| !value.is_empty())
         .map(str::to_string);
@@ -942,15 +1081,7 @@ pub async fn leave_tournament(
     id: &str,
     account: &str,
 ) -> CoreResult<Reply<()>> {
-    let path = format!(
-        "/api/{}/{}/withdraw",
-        if system == TournamentSystem::Arena {
-            "tournament"
-        } else {
-            "swiss"
-        },
-        path_segment(id)
-    );
+    let path = format!("/api/{}/{}/withdraw", system_path(system), path_segment(id));
     lichess
         .as_account(account, UsageKind::Tournament, |auth| async move {
             lichess
@@ -1013,22 +1144,357 @@ pub async fn create_tournament(
                 .form(&form)
                 .read_json()
                 .await?;
-            // Lichess answers with the arena on its own (as `GET /api/tournament/{id}` does), not
-            // with an entry of the arena list.
-            read::<RawArena>(&raw)
-                .map(arena_summary)
-                .or_else(|| {
-                    let detail: RawArenaDetail = raw.is_object().then(|| read(&raw))??;
-                    let id = String::from(detail.id.0.clone()?);
-                    (!id.is_empty())
-                        .then(|| arena_detail_summary(&id, &detail))
-                        .flatten()
-                })
-                .ok_or_else(|| {
-                    CoreError::new(
-                        "Lichess created the arena but sent details KChess could not read.",
-                    )
-                })
+            arena_answer(&raw).ok_or_else(|| {
+                CoreError::new("Lichess created the arena but sent details KChess could not read.")
+            })
         })
+        .await
+}
+
+/// The arena Lichess answers a creation or an update with: on its own (as
+/// `GET /api/tournament/{id}` sends it), or as an entry of the arena list.
+fn arena_answer(raw: &Value) -> Option<TournamentSummary> {
+    read::<RawArena>(raw).map(arena_summary).or_else(|| {
+        let detail: RawArenaDetail = raw.is_object().then(|| read(raw))??;
+        let id = String::from(detail.id.0.clone()?);
+        (!id.is_empty())
+            .then(|| arena_detail_summary(&id, &detail))
+            .flatten()
+    })
+}
+
+/// The path piece of a system's endpoints: `tournament` (arenas) or `swiss`.
+fn system_path(system: TournamentSystem) -> &'static str {
+    if system == TournamentSystem::Arena {
+        "tournament"
+    } else {
+        "swiss"
+    }
+}
+
+/// A team battle's teams as the contract names them: a team's name, or its id without one.
+fn team_battle(raw: RawTeamBattle) -> TeamBattle {
+    let teams = match raw.teams {
+        RawBattleTeams::Named(Entries(teams)) => teams
+            .into_iter()
+            .map(|(id, name)| TournamentTeam { id, name })
+            .collect(),
+        RawBattleTeams::Ids(ids) => ids
+            .into_iter()
+            .map(|id| TournamentTeam {
+                name: id.clone(),
+                id,
+            })
+            .collect(),
+    };
+    TeamBattle {
+        teams,
+        nb_leaders: raw.nb_leaders.0,
+    }
+}
+
+/// Edits an arena `account` made: the same fields as its creation. `NeedsReconnect` when the login
+/// is missing or lacks the tournament permission.
+pub async fn update_tournament(
+    lichess: &Lichess,
+    account: &str,
+    id: &str,
+    arena: &NewArena,
+) -> CoreResult<Reply<TournamentSummary>> {
+    let form = arena_form(arena);
+    let path = format!("/api/tournament/{}", path_segment(id));
+    lichess
+        .as_account(account, UsageKind::Tournament, |auth| async move {
+            let raw: Value = lichess
+                .client()
+                .post(&path, &auth)
+                .form(&form)
+                .read_json()
+                .await?;
+            arena_answer(&raw).ok_or_else(|| {
+                CoreError::new("Lichess changed the arena but sent details KChess could not read.")
+            })
+        })
+        .await
+}
+
+/// Ends an arena or a Swiss event `account` made.
+pub async fn terminate_tournament(
+    lichess: &Lichess,
+    system: TournamentSystem,
+    id: &str,
+    account: &str,
+) -> CoreResult<Reply<()>> {
+    let path = format!(
+        "/api/{}/{}/terminate",
+        system_path(system),
+        path_segment(id)
+    );
+    lichess
+        .as_account(account, UsageKind::Tournament, |auth| async move {
+            lichess
+                .client()
+                .post(&path, &auth)
+                .form::<&str, &str>(&[])
+                .read_json::<IgnoredAny>()
+                .await
+                .map(|_| ())
+        })
+        .await
+}
+
+/// Sets the teams of a team battle `account` made (every team: one left out leaves the battle),
+/// and how many leaders of each team score.
+pub async fn update_team_battle(
+    lichess: &Lichess,
+    account: &str,
+    id: &str,
+    teams: &[String],
+    leaders: u64,
+) -> CoreResult<Reply<()>> {
+    let path = format!("/api/tournament/team-battle/{}", path_segment(id));
+    let form = [
+        ("teams", teams.join(",")),
+        ("nbLeaders", leaders.to_string()),
+    ];
+    lichess
+        .as_account(account, UsageKind::Tournament, |auth| async move {
+            lichess
+                .client()
+                .post(&path, &auth)
+                .form(&form)
+                .read_json::<IgnoredAny>()
+                .await
+                .map(|_| ())
+        })
+        .await
+}
+
+/// A finished arena's results, best first: the first `nb` players, with each one's performance.
+pub async fn tournament_results(
+    lichess: &Lichess,
+    id: &str,
+    nb: u64,
+) -> CoreResult<Vec<TournamentStanding>> {
+    let path = format!("/api/tournament/{}/results", path_segment(id));
+    lichess
+        .client()
+        .get(&path, &lichess.anonymous(UsageKind::Tournament))
+        .query(&[("nb", nb.to_string())])
+        .lane(Lane::Export)
+        .records("result", usize::MAX, |raw: Loose<RawStanding>| {
+            raw.0.as_ref().map(standing_of)
+        })
+        .await
+}
+
+/// A team battle's teams, best first, with their top players.
+pub async fn tournament_teams(lichess: &Lichess, id: &str) -> CoreResult<Vec<TeamStanding>> {
+    let path = format!("/api/tournament/{}/teams", path_segment(id));
+    let raw: RawTeamStandings = lichess
+        .client()
+        .get(&path, &lichess.anonymous(UsageKind::Tournament))
+        .read_json()
+        .await?;
+    Ok(raw
+        .teams
+        .into_iter()
+        .map(|team| TeamStanding {
+            rank: team.rank,
+            id: team.id.into(),
+            score: team.score,
+            players: each(&team.players)
+                .map(|player| TeamPlayer {
+                    name: player.user.name.0.clone(),
+                    title: player.user.title.as_ref().map(|title| title.0.clone()),
+                    score: player.score.clone(),
+                })
+                .collect(),
+        })
+        .collect())
+}
+
+/// How many of a player's arenas are listed.
+const PLAYER_ARENAS: usize = 30;
+
+/// The arenas `username` made, the last starting first.
+pub async fn created_tournaments(
+    lichess: &Lichess,
+    username: &str,
+) -> CoreResult<Vec<TournamentSummary>> {
+    let path = format!("/api/user/{}/tournament/created", path_segment(username));
+    lichess
+        .client()
+        .get(&path, &lichess.anonymous(UsageKind::Tournament))
+        .query(&[("nb", PLAYER_ARENAS.to_string())])
+        .lane(Lane::Export)
+        .records("tournament", PLAYER_ARENAS, |raw: Loose<RawArena>| {
+            raw.0.map(arena_summary)
+        })
+        .await
+}
+
+/// The arenas `username` played, the last first, with their rank, score and performance.
+pub async fn played_tournaments(
+    lichess: &Lichess,
+    username: &str,
+) -> CoreResult<Vec<PlayedTournament>> {
+    let path = format!("/api/user/{}/tournament/played", path_segment(username));
+    lichess
+        .client()
+        .get(&path, &lichess.anonymous(UsageKind::Tournament))
+        .query(&[
+            ("nb", PLAYER_ARENAS.to_string()),
+            ("performance", "true".to_string()),
+        ])
+        .lane(Lane::Export)
+        .records("tournament", PLAYER_ARENAS, |raw: Loose<RawPlayed>| {
+            let raw = raw.0?;
+            Some(PlayedTournament {
+                tournament: arena_summary(raw.tournament),
+                rank: raw.player.rank,
+                score: raw.player.score,
+                games: raw.player.games,
+                performance: raw.player.performance,
+            })
+        })
+        .await
+}
+
+/// The form fields of a Swiss event to create or edit. An unset field is left out.
+pub fn swiss_form(swiss: &NewSwiss) -> Vec<(&'static str, String)> {
+    let mut form: Vec<(&'static str, String)> = Vec::new();
+    if let Some(name) = swiss.name.as_deref().filter(|name| !name.is_empty()) {
+        form.push(("name", name.to_string()));
+    }
+    form.push(("clock.limit", swiss.clock_limit.to_string()));
+    form.push(("clock.increment", swiss.clock_increment.to_string()));
+    form.push(("nbRounds", swiss.nb_rounds.to_string()));
+    if let Some(at) = swiss.starts_at {
+        form.push(("startsAt", at.to_string()));
+    }
+    if let Some(interval) = swiss.round_interval {
+        form.push(("roundInterval", interval.to_string()));
+    }
+    form.push(("variant", swiss.variant.as_str().to_string()));
+    form.push(("rated", swiss.rated.to_string()));
+    if let Some(password) = swiss.password.as_deref().filter(|value| !value.is_empty()) {
+        form.push(("password", password.to_string()));
+    }
+    if let Some(description) = swiss
+        .description
+        .as_deref()
+        .filter(|value| !value.is_empty())
+    {
+        form.push(("description", description.to_string()));
+    }
+    form
+}
+
+/// Posts a Swiss event's form to `path` as `account`, read back as a summary.
+async fn post_swiss(
+    lichess: &Lichess,
+    account: &str,
+    path: String,
+    swiss: &NewSwiss,
+    team: Option<TournamentTeam>,
+) -> CoreResult<Reply<TournamentSummary>> {
+    let form = swiss_form(swiss);
+    lichess
+        .as_account(account, UsageKind::Tournament, |auth| async move {
+            let raw: Loose<RawSwiss> = lichess
+                .client()
+                .post(&path, &auth)
+                .form(&form)
+                .read_json()
+                .await?;
+            let raw = raw.0.ok_or_else(|| {
+                CoreError::new(
+                    "Lichess saved the Swiss event but sent details KChess could not read.",
+                )
+            })?;
+            Ok(swiss_read(raw, team).0)
+        })
+        .await
+}
+
+/// Creates a Swiss event for `team`, a team `account` leads.
+pub async fn create_swiss(
+    lichess: &Lichess,
+    account: &str,
+    team: &str,
+    swiss: &NewSwiss,
+) -> CoreResult<Reply<TournamentSummary>> {
+    let path = format!("/api/swiss/new/{}", path_segment(team));
+    let team = TournamentTeam {
+        id: team.to_string(),
+        name: team.to_string(),
+    };
+    post_swiss(lichess, account, path, swiss, Some(team)).await
+}
+
+/// Edits a Swiss event `account` made.
+pub async fn update_swiss(
+    lichess: &Lichess,
+    account: &str,
+    id: &str,
+    swiss: &NewSwiss,
+) -> CoreResult<Reply<TournamentSummary>> {
+    let path = format!("/api/swiss/{}/edit", path_segment(id));
+    post_swiss(lichess, account, path, swiss, None).await
+}
+
+/// Starts the next round of a Swiss event `account` made at `date` (milliseconds since the
+/// epoch). Lichess answers 204.
+pub async fn schedule_swiss_round(
+    lichess: &Lichess,
+    account: &str,
+    id: &str,
+    date: u64,
+) -> CoreResult<Reply<()>> {
+    let path = format!("/api/swiss/{}/schedule-next-round", path_segment(id));
+    let form = [("date", date.to_string())];
+    lichess
+        .as_account(account, UsageKind::Tournament, |auth| async move {
+            lichess.client().post(&path, &auth).form(&form).send().await
+        })
+        .await
+}
+
+/// A Swiss event's Tournament Report File (FIDE's format) is a few lines a player and round.
+const TRF_LIMIT: TextLimit<'static> = TextLimit {
+    utf16_units: 4 * 1024 * 1024,
+    message: "The tournament report is too large.",
+};
+
+/// A Swiss event in FIDE's Tournament Report File format.
+pub async fn swiss_trf(lichess: &Lichess, id: &str) -> CoreResult<String> {
+    let path = format!("/swiss/{}.trf", path_segment(id));
+    lichess
+        .client()
+        .get(&path, &lichess.anonymous(UsageKind::Tournament))
+        .accept("text/plain")
+        .read_text(Some(TRF_LIMIT))
+        .await
+}
+
+/// The games of an arena or Swiss event as PGN, handed to `on_text` as they arrive, with each
+/// move's clock, the evals of the games Lichess analysed and the openings named.
+pub async fn tournament_games(
+    lichess: &Lichess,
+    system: TournamentSystem,
+    id: &str,
+    cancel: &CancellationToken,
+    on_text: &mut (dyn FnMut(&str) -> CoreResult<()> + Send),
+) -> CoreResult<()> {
+    let path = format!("/api/{}/{}/games", system_path(system), path_segment(id));
+    lichess
+        .client()
+        .get(&path, &lichess.anonymous(UsageKind::Games))
+        .query(&[("clocks", "true"), ("evals", "true"), ("opening", "true")])
+        .accept("application/x-chess-pgn")
+        .lane(Lane::Export)
+        .cancel(cancel)
+        .chunks(on_text)
         .await
 }
