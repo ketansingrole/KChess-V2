@@ -1012,7 +1012,9 @@ impl Lichess {
             }
         };
         if pgn.trim().is_empty() {
-            return Err(CoreError::new("That game is not on Lichess."));
+            return Err(
+                CoreError::new("That game is not on Lichess.").with_kind(ErrorKind::NotFound)
+            );
         }
         if pgn.encode_utf16().count() > MAX_PGN_UNITS {
             return Err(CoreError::new("That game is too long to open."));

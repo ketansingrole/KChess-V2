@@ -65,6 +65,9 @@ pub struct Form {
     pub variant: Variant,
     pub correspondence: bool,
     pub days: f64,
+    /// Play Lichess's computer instead of a person, at `level` (1 to 8).
+    pub computer: bool,
+    pub level: u8,
 }
 
 impl Default for Form {
@@ -78,6 +81,8 @@ impl Default for Form {
             variant: Variant::Standard,
             correspondence: false,
             days: 3.,
+            computer: false,
+            level: 3,
         }
     }
 }
@@ -538,6 +543,7 @@ impl OnlineState {
         form.rated = rated;
         form.color = ChallengeColor::Random;
         form.target.clear();
+        form.computer = false;
         form.correspondence = false;
         self.start(None, cx);
     }
@@ -562,8 +568,12 @@ impl OnlineState {
             "color": form.color,
             "rated": form.rated,
         });
-        // Unset options are left out: the validators reject null.
-        if !form.target.trim().is_empty() {
+        // Unset options are left out: the validators reject null. Lichess's computer is the
+        // opponent in place of a player, and its games are never rated.
+        if form.computer && rematch.is_none() {
+            wanted["aiLevel"] = json!(form.level);
+            wanted["rated"] = json!(false);
+        } else if !form.target.trim().is_empty() {
             wanted["target"] = json!(form.target.trim());
         }
         if !account.is_empty() {
@@ -588,21 +598,12 @@ impl OnlineState {
             }
         };
         let target = options.target.clone();
+        let computer = options.ai_level.is_some();
         let started = self.run_busy(Op::Start(options), cx);
         cx.spawn(async move |_, cx| {
             let started = started.await;
             if started == Some(true) && correspondence {
-                cx.update(|cx| {
-                    notice(
-                        cx,
-                        match target {
-                            Some(target) => format!(
-                                "Correspondence challenge sent to @{target}. It appears under your games once accepted."
-                            ),
-                            None => "Correspondence seek created on Lichess. It stays open there until someone joins.".into(),
-                        },
-                    )
-                });
+                cx.update(|cx| notice(cx, correspondence_started(target, computer)));
             }
         })
         .detach();
@@ -637,6 +638,8 @@ impl OnlineState {
             variant: options.variant.unwrap_or_default(),
             correspondence: false,
             days: self.form.days,
+            computer: false,
+            level: self.form.level,
         })
     }
 
@@ -1114,6 +1117,21 @@ fn reply<T: 'static>(
     read: impl FnOnce(T) -> Reply + 'static,
 ) -> futures::future::LocalBoxFuture<'static, Result<Reply, CoreError>> {
     call.map(|answer| answer.map(read)).boxed_local()
+}
+
+/// What a correspondence game asked for became: a challenge sent to `target`, a game against
+/// Lichess's computer (which starts at once), or a seek left open on Lichess.
+fn correspondence_started(target: Option<String>, computer: bool) -> String {
+    match target {
+        _ if computer => {
+            "Correspondence game against Lichess AI started. It appears under your games.".into()
+        }
+        Some(target) => format!(
+            "Correspondence challenge sent to @{target}. It appears under your games once accepted."
+        ),
+        None => "Correspondence seek created on Lichess. It stays open there until someone joins."
+            .into(),
+    }
 }
 
 #[cfg(test)]

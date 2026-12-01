@@ -84,31 +84,11 @@ impl Render for MessageDialog {
                 &palette,
             ))
             .when(self.reconnect, |dialog| {
-                dialog.child(
-                    h_flex()
-                        .gap(px(8.))
-                        .p(px(12.))
-                        .rounded(radii::BOX)
-                        .bg(crate::theme::tint(palette.warning, 10.))
-                        .text_size(px(13.))
-                        .child(icon("key-round").size(px(16.)).text_color(palette.warning))
-                        .child(div().flex_1().child(format!(
-                            "Lichess needs a new permission. Connect @{} again to allow sending messages.",
-                            self.account
-                        )))
-                        .child(
-                            Button::new("message-reconnect")
-                                .small()
-                                .outline()
-                                .icon(icon("log-in"))
-                                .label("Reconnect")
-                                .on_click(|_, window, cx| {
-                                    window.close_dialog(cx);
-                                    crate::accounts::handle(cx)
-                                        .update(cx, |accounts, cx| accounts.connect(window, cx));
-                                }),
-                        ),
-                )
+                dialog.child(widgets::reconnect_banner(
+                    "message-reconnect",
+                    format!("Connect @{} again to allow sending messages", self.account),
+                    true,
+                ))
             })
             .child(Textarea::new(&self.text).aria_label("Message"))
             .children(self.sending.error().cloned().map(|error| {

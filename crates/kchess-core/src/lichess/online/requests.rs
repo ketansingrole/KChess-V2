@@ -103,6 +103,7 @@ mod tests {
                 rated: false,
                 target: None,
                 account: None,
+                ai_level: None,
             };
             let body = game_body(&options);
             let found = body

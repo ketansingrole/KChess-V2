@@ -40,6 +40,9 @@ pub struct OnlineOptions {
     /// Which connected account plays; the first connected one without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account: Option<String>,
+    /// Play Lichess's computer at this level (1 to 8) instead of a person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai_level: Option<u8>,
 }
 
 /// A Lichess game id: `^[a-zA-Z0-9]{8,12}$`.

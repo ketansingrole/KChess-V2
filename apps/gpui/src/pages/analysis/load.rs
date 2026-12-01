@@ -9,7 +9,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, LichessId, StudyId};
 
 use kchess_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
-use kchess_contracts::Level;
+use kchess_contracts::{ErrorKind, Level};
 
 use super::{AnalysisPage, Opening};
 use crate::core::AppCore;
@@ -179,26 +179,38 @@ pub fn open_exported(
         black: Some(black),
         ..GameOrigin::lichess(id)
     };
-    open_exported_at(id, origin, orientation, 0, window, cx);
+    open_exported_at(id, origin, orientation, 0, None, window, cx);
 }
 
 /// A Lichess game by its link (`crate::game::game_link`), from the side and at the move it names.
+/// A plain link names a challenge as it does a game: one Lichess has no game for is shown as the
+/// challenge it may be, to answer, once an account is connected.
 pub fn open_linked(link: &crate::game::GameLink, window: &mut Window, cx: &mut App) {
+    let connected = crate::accounts::handle(cx)
+        .read(cx)
+        .active(cx)
+        .is_some_and(|account| !account.is_empty());
+    let challenge =
+        (connected && link.ply.is_none() && link.id.len() == 8).then(|| link.id.clone());
     open_exported_at(
         &link.id,
         GameOrigin::lichess(&link.id),
         link.orientation,
         link.ply.unwrap_or(0),
+        challenge,
         window,
         cx,
     );
 }
 
+/// A Lichess game by its id, from `orientation` at `ply`; a `challenge` id is shown as a challenge
+/// when Lichess has no game for it.
 fn open_exported_at(
     id: &str,
     origin: GameOrigin,
     orientation: shakmaty::Color,
     ply: usize,
+    challenge: Option<String>,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -213,12 +225,15 @@ fn open_exported_at(
         review: false,
     };
     let pgn = async move {
-        match export.await {
-            Ok(pgn) => Ok(pgn),
-            Err(cause) => Err(format!(
+        match (export.await, challenge) {
+            (Ok(pgn), _) => Ok(pgn),
+            (Err(cause), Some(id)) if cause.kind == Some(ErrorKind::NotFound) => {
+                Err(Unfetched::Challenge(id))
+            }
+            (Err(cause), _) => Err(Unfetched::Message(format!(
                 "Could not open the game: {}",
                 kchess_app::loading::failure("analysis", &cause)
-            )),
+            ))),
         }
     };
     open_fetched(turn, pgn, opening, window, cx);
@@ -249,8 +264,9 @@ pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App)
             };
             cx.update(|window, cx| {
                 let orientation = pgn.as_deref().and_then(crate::game::pgn_orientation);
-                let pgn =
-                    async move { pgn.ok_or_else(|| "That study could not be read".to_string()) };
+                let pgn = async move {
+                    pgn.ok_or_else(|| Unfetched::Message("That study could not be read".into()))
+                };
                 let opening = Opening {
                     orientation,
                     ..Opening::default()
@@ -262,11 +278,19 @@ pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App)
         .detach();
 }
 
+/// Why a game fetched for the analysis board did not come.
+enum Unfetched {
+    /// Said in a notification.
+    Message(String),
+    /// Lichess has no game by this id: it is shown as the challenge it names.
+    Challenge(String),
+}
+
 /// Open a game fetched from Lichess on the analysis board (asking first when the board holds
 /// unsaved work), or say why it cannot be opened.
 fn open_fetched(
     turn: crate::loading::Turn,
-    pgn: impl std::future::Future<Output = Result<String, String>> + 'static,
+    pgn: impl std::future::Future<Output = Result<String, Unfetched>> + 'static,
     opening: Opening,
     window: &mut Window,
     cx: &mut App,
@@ -277,7 +301,10 @@ fn open_fetched(
             cx.update(|window, cx| match pgn {
                 _ if !is_latest_open(turn, cx) => {}
                 Ok(pgn) => show_fetched(pgn, opening, window, cx),
-                Err(message) => window.push_notification(message, cx),
+                Err(Unfetched::Message(message)) => window.push_notification(message, cx),
+                Err(Unfetched::Challenge(id)) => {
+                    crate::pages::online::show_challenge(&id, window, cx)
+                }
             })
             .ok();
         })
