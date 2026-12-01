@@ -6,6 +6,40 @@ use kchess_domain::variant::{VARIANTS, Variant};
 use super::*;
 use crate::types::{AnalysisRequest, BestMoveOptions, ENGINE_LEVELS, EngineLevel};
 
+/// The id of an engine registered on Lichess: `eei_` and up to 32 letters and digits.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[serde(transparent)]
+pub struct LichessEngineId(pub String);
+
+/// An engine's name on Lichess, trimmed: 3 to 200 characters.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[serde(transparent)]
+pub struct LichessEngineName(pub String);
+
+impl Validate for LichessEngineId {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        const INVALID: &str = "Invalid engine.";
+        let text: String = decode(value, |_| Some(INVALID))?;
+        let valid = text.strip_prefix("eei_").is_some_and(|rest| {
+            (1..=32).contains(&rest.len()) && rest.bytes().all(|b| b.is_ascii_alphanumeric())
+        });
+        if !valid {
+            return Err(INVALID.into());
+        }
+        Ok(LichessEngineId(text))
+    }
+}
+
+impl Validate for LichessEngineName {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        let text: String = decode(value, |_| Some("Invalid name."))?;
+        let text = js::trim(&text);
+        min_chars(text, 3, Some("Names are 3 characters or more."), "")?;
+        max_chars(text, 200, Some("Names are 200 characters at most."), "")?;
+        Ok(LichessEngineName(text.to_owned()))
+    }
+}
+
 /// The largest integer a JSON number holds exactly.
 const MAX_SAFE: u64 = 9_007_199_254_740_991;
 const LINES: Msg = Some("Invalid number of engine lines.");
@@ -88,8 +122,13 @@ impl Validate for AnalysisRequest {
             ["moves", rest @ ..] => move_list_messages(rest),
             ["clientId"] => Some("Invalid analysis request."),
             ["variant"] => Some("Invalid variant."),
+            ["lichessEngine", ..] => Some("Invalid engine."),
             _ => None,
         })?;
+        if let Some(choice) = &request.lichess_engine {
+            Username::validate(Value::String(choice.account.clone()))?;
+            LichessEngineId::validate(Value::String(choice.id.clone()))?;
+        }
         let client = |request: &AnalysisRequest| match request.client_id {
             Some(client) => within(client, 1, MAX_SAFE, Some("Invalid analysis request."), ""),
             None => Ok(()),

@@ -91,7 +91,8 @@ fn a_game_link_is_made_copied_and_cancelled(cx: &mut gpui_kit::TestAppContext) {
 }
 
 /// A challenge's link pasted in KChess shows the challenge on Play on Lichess, where Accept
-/// answers it.
+/// answers it. The account's own challenges, which Lichess lists without it, keep it: under
+/// load the list read at start came back after it and hid it before Accept could be pressed.
 #[gpui_kit::test]
 fn a_pasted_challenge_link_shows_the_challenge_to_accept(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, lichess) = Harness::signed_in(cx, false);
@@ -102,6 +103,16 @@ fn a_pasted_challenge_link_shows_the_challenge_to_accept(cx: &mut gpui_kit::Test
         ));
     app.press("secondary-v");
     app.wait_for_page(crate::pages::Page::Online);
+    app.find(("challenge-accept", 0usize));
+    app.with_window(|_, cx| {
+        crate::online::handle(cx).update(cx, |online, cx| {
+            online.receive(
+                &kchess_contracts::events::CoreEvent::ChallengesUpdate(Vec::new()),
+                cx,
+            )
+        })
+    });
+    app.settle();
     app.click(("challenge-accept", 0usize));
     wait_for_write(&mut app, &lichess, "POST /api/challenge/Chal1234/accept");
 }

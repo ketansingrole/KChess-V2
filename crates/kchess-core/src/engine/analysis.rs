@@ -24,6 +24,7 @@ use super::scheduler::Priority;
 use super::slot::EngineSlot;
 use super::status::fairy_variant;
 use super::uci::truncate_for_log;
+use crate::lichess::external_engine::{Analysed, AnalysedPv, EngineHost, Work};
 use crate::tasks::{aborted as signal_aborted, lock};
 use kchess_contracts::check::check;
 use kchess_contracts::error::{CoreError, Result};
@@ -39,6 +40,22 @@ pub const TIME_LIMIT_MS: u64 = 60_000;
 const IDLE: Duration = Duration::from_secs(120);
 /// Updates are sent at most this often while lines change.
 const EMIT_EVERY: Duration = Duration::from_millis(120);
+
+/// An engine registered on Lichess that analyses in place of this computer's: its host, id,
+/// the secret that asks it, and how much it takes.
+#[derive(Clone)]
+pub struct Remote {
+    pub host: EngineHost,
+    pub id: String,
+    pub client_secret: String,
+    pub max_threads: u32,
+    pub max_hash: u32,
+}
+
+/// The depth an infinite analysis asks a registered engine for: Lichess's requests need a limit.
+const REMOTE_INFINITE_DEPTH: u32 = 99;
+/// The most hash a registered engine is asked for, in MiB.
+const REMOTE_HASH: u32 = 256;
 
 /// Where updates go: the host's `engine:analysis` event, or a test's recorder.
 pub type AnalysisSink = Arc<dyn Fn(AnalysisUpdate) + Send + Sync>;
@@ -129,7 +146,7 @@ impl Analysis {
     pub fn start_analysis(&self, raw: Value, configured: &str, send: AnalysisSink) -> Result<u64> {
         let request = check::<AnalysisRequest>(raw).map_err(CoreError::new)?;
         let (engine, pending) = self.admit(request)?;
-        Ok(engine.start_pending(pending, configured.to_string(), send))
+        Ok(engine.start_pending(pending, configured.to_string(), send, None))
     }
 
     /// Reserves `request` for the calling connection and interrupts every other connection's
@@ -143,14 +160,19 @@ impl Analysis {
         Ok((engine, pending))
     }
 
+    /// `startAnalysis`, run by this computer's engine or, with `remote`, by an engine
+    /// registered on Lichess.
     pub(crate) async fn start_analysis_with_settings(
         &self,
         request: AnalysisRequest,
         configured: impl Future<Output = Result<String>>,
         send: AnalysisSink,
+        remote: Option<Remote>,
     ) -> Result<u64> {
         let (engine, pending) = self.admit(request)?;
-        engine.start_reserved(pending, configured, send).await
+        engine
+            .start_reserved(pending, configured, send, remote)
+            .await
     }
 
     /// Any connection's analysis is in progress (the review queue waits for them).
@@ -324,10 +346,11 @@ impl AnalysisEngine {
         mut pending: PendingAnalysis,
         configured: impl Future<Output = Result<String>>,
         send: AnalysisSink,
+        remote: Option<Remote>,
     ) -> Result<u64> {
         pending.place.turn().await;
         let configured = job::configured(&pending.token, configured).await?;
-        Ok(self.start_pending(pending, configured, send))
+        Ok(self.start_pending(pending, configured, send, remote))
     }
 
     /// Supersedes the request running with `request`, unless `request` comes too late: the core
@@ -373,6 +396,7 @@ impl AnalysisEngine {
         pending: PendingAnalysis,
         configured: String,
         send: AnalysisSink,
+        remote: Option<Remote>,
     ) -> u64 {
         let PendingAnalysis {
             request,
@@ -402,16 +426,23 @@ impl AnalysisEngine {
                 sink: send,
                 progress: Mutex::new(Progress::default()),
             });
-            let outcome = analyse(
-                &shared,
-                &session,
-                &request,
-                &root,
-                &moves,
-                &configured,
-                &token,
-            )
-            .await;
+            let outcome = match &remote {
+                Some(remote) => {
+                    analyse_remote(&session, &request, &root, &moves, remote, &token).await
+                }
+                None => {
+                    analyse(
+                        &shared,
+                        &session,
+                        &request,
+                        &root,
+                        &moves,
+                        &configured,
+                        &token,
+                    )
+                    .await
+                }
+            };
             if let Err(cause) = outcome {
                 let context = format!(
                     "fen={} client={}",
@@ -556,9 +587,123 @@ async fn analyse(
         .await
 }
 
+/// The analysis by an engine registered on Lichess: its reports become the lines of this
+/// computer's engine would, and the request's limit is a depth (Lichess asks for one).
+async fn analyse_remote(
+    session: &Arc<Session>,
+    request: &AnalysisRequest,
+    root: &str,
+    moves: &[String],
+    remote: &Remote,
+    token: &CancellationToken,
+) -> Result<()> {
+    if token.is_cancelled() {
+        return Err(signal_aborted());
+    }
+    lock(&session.progress).engine = format!("lichess:{}", remote.id);
+    let white_to_move = kchess_domain::rules::fen_turn(&request.fen).is_white();
+    let depth = if request.infinite == Some(true) {
+        REMOTE_INFINITE_DEPTH
+    } else {
+        DEPTH_LIMIT
+    };
+    let work = Work {
+        session_id: format!("kchess-{}", session.id),
+        threads: remote.max_threads.max(1),
+        hash: remote.max_hash.clamp(1, REMOTE_HASH),
+        multi_pv: request.lines.clamp(1, 5),
+        variant: request
+            .variant
+            .as_deref()
+            .and_then(fairy_variant)
+            .unwrap_or("chess")
+            .to_string(),
+        initial_fen: root.to_string(),
+        moves: moves.to_vec(),
+        depth: Some(depth),
+        ..Work::default()
+    };
+    let wanted = request.lines;
+    remote
+        .host
+        .analyse(
+            &remote.id,
+            &remote.client_secret,
+            &work,
+            token,
+            |report: Analysed| {
+                for (index, pv) in report.pvs.iter().enumerate() {
+                    let line = info_line(&report, index, pv, white_to_move);
+                    session.on_info(&line, white_to_move, wanted, token);
+                }
+            },
+        )
+        .await?;
+    if token.is_cancelled() {
+        return Err(signal_aborted());
+    }
+    session.emit(Some(Reason::Completed), None);
+    Ok(())
+}
+
+/// A report's line as the UCI `info` line an engine here writes: its score back from the side
+/// to move, as `parse_info` reads it.
+fn info_line(report: &Analysed, index: usize, pv: &AnalysedPv, white_to_move: bool) -> String {
+    let mover = |value: i64| if white_to_move { value } else { -value };
+    let score = match (pv.mate, pv.cp) {
+        (Some(mate), _) => format!("mate {}", mover(mate)),
+        (None, Some(cp)) => format!("cp {}", mover(cp)),
+        (None, None) => "cp 0".to_string(),
+    };
+    let nps = (report.nodes * 1000).checked_div(report.time).unwrap_or(0);
+    format!(
+        "info depth {} multipv {} score {score} nodes {} nps {nps} time {} pv {}",
+        if pv.depth > 0 { pv.depth } else { report.depth },
+        index + 1,
+        report.nodes,
+        report.time,
+        pv.moves.join(" ")
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A registered engine's report reads as this computer's engine's lines: scores from White's
+    /// side stay so whoever is to move.
+    #[test]
+    fn a_registered_engines_report_reads_as_lines() {
+        let report = Analysed {
+            time: 1000,
+            depth: 20,
+            nodes: 2_000_000,
+            pvs: vec![
+                AnalysedPv {
+                    depth: 20,
+                    cp: Some(35),
+                    mate: None,
+                    moves: vec!["e7e5".into(), "g1f3".into()],
+                },
+                AnalysedPv {
+                    depth: 20,
+                    cp: None,
+                    mate: Some(-3),
+                    moves: vec!["f7f6".into()],
+                },
+            ],
+        };
+        let black = |index: usize| {
+            parse_info(&info_line(&report, index, &report.pvs[index], false), false)
+                .expect("a line")
+                .line
+        };
+        let first = black(0);
+        assert_eq!((first.rank, first.depth, first.cp), (1.0, 20.0, Some(35.0)));
+        assert_eq!(first.pv, vec!["e7e5", "g1f3"]);
+        let second = black(1);
+        assert_eq!((second.rank, second.mate), (2.0, Some(-3.0)));
+    }
 
     /// Only the ranks asked for become lines.
     #[test]

@@ -1050,8 +1050,7 @@ pub fn show_challenge(id: &str, window: &mut Window, cx: &mut App) {
             let answer = call.await;
             cx.update(|window, cx| match answer {
                 Ok(Reply::Done(challenge)) => crate::online::handle(cx).update(cx, |online, cx| {
-                    online.challenges.retain(|known| known.id != challenge.id);
-                    online.challenges.insert(0, challenge);
+                    online.open_challenge(challenge);
                     cx.notify();
                 }),
                 Ok(Reply::NeedsReconnect) => ask_reconnect(account, window, cx),

@@ -42,7 +42,9 @@ impl Host for SignedIn {
             return;
         };
         let answer = match ask.request {
+            // Sealing is the identity here, both ways.
             HostRequest::SecretsDecrypt(sealed) => HostReply::Value(json!(sealed)),
+            HostRequest::SecretsEncrypt(plain) => HostReply::Value(json!(plain)),
             _ => HostReply::Error("Not in this test.".into()),
         };
         tokio::spawn(async move {

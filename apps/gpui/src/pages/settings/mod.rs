@@ -7,6 +7,7 @@ mod appearance;
 mod data;
 pub(crate) mod defaults;
 mod engine;
+mod lichess_engines;
 mod lichess_prefs;
 mod rows;
 mod speech_model;
@@ -179,7 +180,10 @@ fn other_words(section: Section) -> &'static str {
         Section::Gameplay => "legal dots auto-queen auto next",
         Section::Gestures => "trackpad back forward",
         Section::Voice => "speech",
-        Section::Engine => "Stockfish executable download update",
+        Section::Engine => {
+            "Stockfish executable download update Lichess engines register this computer \
+             Answer analysis requests"
+        }
         Section::Analysis => "analysis",
         Section::Ai => "model effort usage coach explain",
         Section::Accounts => {
@@ -507,6 +511,7 @@ impl SettingsPage {
                 |_, _, cx| cx.notify(),
             ),
             cx.observe(&crate::accounts::handle(cx), |_, _, cx| cx.notify()),
+            cx.observe(&crate::lichess_engines::handle(cx), |_, _, cx| cx.notify()),
             // Settings changed elsewhere (the other app, a reload) show in the controls too.
             cx.subscribe_in(
                 &handle,
@@ -619,6 +624,9 @@ impl SettingsPage {
         }
         if matches!(section, Section::Engine | Section::Storage) {
             self.refresh_engine(cx);
+        }
+        if section == Section::Engine {
+            crate::lichess_engines::handle(cx).update(cx, |engines, cx| engines.refresh(cx));
         }
         if matches!(section, Section::Accounts | Section::Storage) {
             crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));

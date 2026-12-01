@@ -124,6 +124,14 @@ pub const LICHESS_TABLEBASE: Source = Source {
     url: "https://tablebase.lichess.org",
 };
 
+/// The external engine host: an engine provider's requests and its streamed analysis, and
+/// analysis asked of an engine registered on Lichess.
+pub const LICHESS_ENGINE: Source = Source {
+    name: "Lichess external engine host",
+    owner: "Lichess (engine.lichess.ovh; GitHub lichess-org/lila-engine)",
+    url: "https://engine.lichess.ovh",
+};
+
 /// Wikibooks' API, for an opening's description.
 pub const WIKIBOOKS: Source = Source {
     name: "Wikibooks opening descriptions",
@@ -154,6 +162,7 @@ pub const OPENAI_RESOURCE: &str = "https://api.openai.com/v1";
 pub const SERVICES: &[Source] = &[
     LICHESS_EXPLORER,
     LICHESS_TABLEBASE,
+    LICHESS_ENGINE,
     WIKIBOOKS,
     OPENAI_AUTH,
     OPENAI_API,
