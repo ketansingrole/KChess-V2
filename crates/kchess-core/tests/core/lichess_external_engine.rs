@@ -407,7 +407,13 @@ async fn a_live_game_or_a_new_engine_ends_the_search_and_serving_goes_on() {
         "{:?}",
         answered[0].body
     );
-    assert!(support::received(&log).contains(&"stop".to_string()));
+    // The upload ends at the cancel; the engine is told to stop as the search winds down.
+    support::wait_until(Duration::from_secs(20), "the search stopped", || {
+        support::received(&log)
+            .contains(&"stop".to_string())
+            .then_some(())
+    })
+    .await;
 
     // Serving went on; the engine changed in Settings: the search ends and the engine closes.
     support::wait_until(Duration::from_secs(20), "the second search", searching(2)).await;
