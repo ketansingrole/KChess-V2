@@ -42,6 +42,25 @@ fn is_alerted(on: &bool) -> bool {
     *on
 }
 
+/// A connected account whose Lichess login lacks permissions KChess asks for now.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LoginCheck {
+    pub username: String,
+    /// The missing permissions (Lichess's scope names); every one when the login no longer
+    /// works.
+    pub missing: Vec<String>,
+}
+
+/// The Lichess server code running now: when it was built and its commit.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct LichessServer {
+    /// When it was built (ISO 8601).
+    pub date: String,
+    pub commit: String,
+}
+
 /// The core's settings, the accounts and how many games are synced.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
