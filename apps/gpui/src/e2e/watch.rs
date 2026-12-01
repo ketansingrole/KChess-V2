@@ -142,7 +142,7 @@ fn following_lists_the_followed_players_games_and_adds_one_to_the_boards(
 
     reveal(&mut app, ("watch-following-board", 0usize));
     app.click(("watch-following-board", 0usize));
-    let opened = wait_for_sent(&mut app, &format!("POST /api/stream/games/kchess-"));
+    let opened = wait_for_sent(&mut app, "POST /api/stream/games/kchess-");
     assert!(
         opened
             .iter()
