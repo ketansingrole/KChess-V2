@@ -25,7 +25,7 @@ use crate::store::chesscom as store;
 use crate::store::games::MAX_GAMES;
 use crate::tasks::lock;
 use kchess_contracts::error::{CoreError, Result};
-use kchess_contracts::types::ChesscomAccount;
+use kchess_contracts::types::{ChesscomAccount, ChesscomPlayer, ChesscomRating, ChesscomSpeed};
 use kchess_domain::chesscom::{archive_month, game_row};
 
 /// Chess.com's public API.
@@ -89,6 +89,73 @@ fn unreachable() -> CoreError {
 
 fn no_such_player(name: &str) -> CoreError {
     CoreError::new(format!("No Chess.com player is called {name}."))
+}
+
+/// `name` as Chess.com spells it: the profile's `url` ends with the name in its own case, while
+/// its `username` is lowercase.
+fn spelled(profile: &Value, name: &str) -> String {
+    profile
+        .get("url")
+        .and_then(Value::as_str)
+        .and_then(|url| url.trim_end_matches('/').rsplit('/').next())
+        .filter(|spelled| spelled.eq_ignore_ascii_case(name))
+        .map_or_else(|| name.to_string(), str::to_string)
+}
+
+/// The player a profile and its stats describe; a speed without a current rating is left out.
+/// Chess.com's times are in seconds.
+pub fn player_of(name: &str, profile: &Value, stats: &Value) -> ChesscomPlayer {
+    let text = |key: &str| {
+        profile
+            .get(key)
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map(str::to_string)
+    };
+    let millis = |value: Option<&Value>| value.and_then(Value::as_i64).map(|at| at * 1000);
+    let ratings = [
+        (ChesscomSpeed::Bullet, "chess_bullet"),
+        (ChesscomSpeed::Blitz, "chess_blitz"),
+        (ChesscomSpeed::Rapid, "chess_rapid"),
+        (ChesscomSpeed::Daily, "chess_daily"),
+        (ChesscomSpeed::Daily960, "chess960_daily"),
+    ]
+    .into_iter()
+    .filter_map(|(speed, key)| {
+        let stat = stats.get(key)?;
+        let last = stat.get("last")?;
+        let best = stat.get("best");
+        let record = stat.get("record");
+        let count = |key: &str| {
+            record
+                .and_then(|record| record.get(key))
+                .and_then(Value::as_i64)
+                .unwrap_or_default()
+        };
+        Some(ChesscomRating {
+            speed,
+            rating: last.get("rating")?.as_i64()?,
+            deviation: last.get("rd").and_then(Value::as_i64),
+            rated_at: millis(last.get("date")),
+            best: best
+                .and_then(|best| best.get("rating"))
+                .and_then(Value::as_i64),
+            best_at: millis(best.and_then(|best| best.get("date"))),
+            win: count("win"),
+            draw: count("draw"),
+            loss: count("loss"),
+        })
+    })
+    .collect();
+    ChesscomPlayer {
+        username: spelled(profile, name),
+        title: text("title"),
+        name: text("name"),
+        joined_at: millis(profile.get("joined")),
+        seen_at: millis(profile.get("last_online")),
+        ratings,
+    }
 }
 
 /// The current month (UTC) as an archive names it, `2024/03`.
@@ -252,20 +319,29 @@ impl Chesscom {
             )
             .await?;
         match answer.status {
-            StatusCode::OK => {
-                let profile = Self::json(&answer)?;
-                // The profile's `url` ends with the name in its own case; `username` is lowercase.
-                let spelled = profile
-                    .get("url")
-                    .and_then(Value::as_str)
-                    .and_then(|url| url.trim_end_matches('/').rsplit('/').next())
-                    .filter(|spelled| spelled.eq_ignore_ascii_case(name))
-                    .map_or_else(|| name.to_string(), str::to_string);
-                Ok(spelled)
-            }
+            StatusCode::OK => Ok(spelled(&Self::json(&answer)?, name)),
             StatusCode::NOT_FOUND | StatusCode::GONE => Err(no_such_player(name)),
             _ => Err(unreachable()),
         }
+    }
+
+    /// A player's public profile and their stats, read in turn with the sync's requests. Nothing
+    /// is stored.
+    pub async fn profile(&self, name: &str) -> Result<ChesscomPlayer> {
+        let current = || !self.lifetime.is_cancelled();
+        let player = name.to_lowercase();
+        let read = |answer: Answer| match answer.status {
+            StatusCode::OK => Self::json(&answer),
+            StatusCode::NOT_FOUND | StatusCode::GONE => Err(no_such_player(name)),
+            _ => Err(unreachable()),
+        };
+        let path = format!("/pub/player/{player}");
+        let profile = read(self.get(&path, (None, None), &current).await?)?;
+        let stats = read(
+            self.get(&format!("{path}/stats"), (None, None), &current)
+                .await?,
+        )?;
+        Ok(player_of(name, &profile, &stats))
     }
 
     /// Adds a player Chess.com knows, then syncs their games. A removal
