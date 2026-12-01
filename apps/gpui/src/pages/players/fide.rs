@@ -6,8 +6,6 @@ use super::*;
 use kchess_contracts::check::FideId;
 use kchess_contracts::types::{FidePlayer, FideRatingHistory, FideRatingPoint, RatingSeries};
 
-/// The search's sites, in the pills' order.
-
 /// FIDE's ratings as the chart draws a rating history: a line per time control, each rating from
 /// the first of its month.
 pub(super) fn fide_series(history: &FideRatingHistory) -> Vec<RatingSeries> {
