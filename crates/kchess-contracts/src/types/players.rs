@@ -359,6 +359,23 @@ pub struct LeaderboardEntry {
     pub online: Option<bool>,
 }
 
+/// One rating category's top ten, from Lichess's overview of every leaderboard (`GET /api/player`).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TopList {
+    pub perf: PerfType,
+    pub players: Vec<LeaderboardEntry>,
+}
+
+/// A private note the account wrote about a player, seen by the account alone.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerNote {
+    pub text: String,
+    /// When it was written, in milliseconds since 1970.
+    pub date: i64,
+}
+
 /// A player whose name starts with what was typed.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]

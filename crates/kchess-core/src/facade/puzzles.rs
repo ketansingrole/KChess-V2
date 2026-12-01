@@ -1,12 +1,15 @@
 //! Puzzles, the puzzle database, training runs and the voice input log.
 
-use kchess_contracts::check::{ActivityMax, Days, PuzzleId, Username, VoiceId, VoiceLimit};
+use kchess_contracts::check::{
+    ActivityMax, Days, PuzzleAngle, PuzzleId, RacerId, Username, VoiceId, VoiceLimit,
+};
 use kchess_contracts::core_api::PuzzlesApi;
 use kchess_contracts::types::{
     LocalLadderQuery, LocalPuzzleQuery, Puzzle, PuzzleActivityEntry, PuzzleAttemptInput,
     PuzzleCard, PuzzleDashboard, PuzzleDbStatus, PuzzleDraw, PuzzleProgress, PuzzleProgressQuery,
-    PuzzleRequest, PuzzleSolveRequest, PuzzleSolveResult, Reply, RunCard, RunInput, RunKind,
-    RunSaved, RunSummary, StormDashboard, VoiceAttempt, VoiceAttemptInput, VoiceUpdate,
+    PuzzleRace, PuzzleReplay, PuzzleRequest, PuzzleSolveRequest, PuzzleSolveResult, Reply, RunCard,
+    RunInput, RunKind, RunSaved, RunSummary, StormDashboard, VoiceAttempt, VoiceAttemptInput,
+    VoiceUpdate,
 };
 
 use crate::core::Core;
@@ -45,6 +48,19 @@ impl PuzzlesApi for Core {
         max: ActivityMax,
     ) -> Result<Reply<Vec<PuzzleActivityEntry>>> {
         lichess::puzzle_activity(self.services.lichess(), &account.0, max.0).await
+    }
+
+    async fn puzzle_replay(
+        &self,
+        account: Username,
+        days: Days,
+        theme: PuzzleAngle,
+    ) -> Result<Reply<PuzzleReplay>> {
+        lichess::puzzle_replay(self.services.lichess(), &account.0, days.0, &theme.0).await
+    }
+
+    async fn puzzle_race(&self, id: RacerId) -> Result<PuzzleRace> {
+        lichess::puzzle_race(self.services.lichess(), &id.0).await
     }
 
     async fn storm_dashboard(&self, username: Username, days: Days) -> Result<StormDashboard> {

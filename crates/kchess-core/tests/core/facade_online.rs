@@ -97,6 +97,22 @@ async fn online_methods_check_their_arguments_and_reach_lichess() {
             "Invalid action.",
         ),
         ("profiles", vec![json!("Alice")], "Invalid users."),
+        (
+            "setBookmark",
+            vec![json!("Alice"), json!("cc-l123"), json!(true)],
+            "Invalid id.",
+        ),
+        (
+            "addPlayerNote",
+            vec![json!("Alice"), json!("Bob"), json!("   ")],
+            "Type a note first.",
+        ),
+        (
+            "puzzleReplay",
+            vec![json!("Alice"), json!(30), json!("../fork")],
+            "Invalid puzzle theme.",
+        ),
+        ("puzzleRace", vec![json!("nk/w7")], "Invalid puzzle race."),
     ] {
         let error = core.call(method, args).await.unwrap_err();
         assert_eq!(error.message, message, "{method}");
@@ -110,6 +126,20 @@ async fn online_methods_check_their_arguments_and_reach_lichess() {
         (
             "sendMessage",
             vec![json!("Alice"), json!("Bob"), json!("hi")],
+        ),
+        (
+            "setBookmark",
+            vec![json!("Alice"), json!("abcdEFGH"), json!(false)],
+        ),
+        ("importedGames", vec![json!("Alice")]),
+        ("playerNotes", vec![json!("Alice"), json!("Bob")]),
+        (
+            "addPlayerNote",
+            vec![json!("Alice"), json!("Bob"), json!("hi")],
+        ),
+        (
+            "puzzleReplay",
+            vec![json!("Alice"), json!(30), json!("mix")],
         ),
     ] {
         assert_eq!(

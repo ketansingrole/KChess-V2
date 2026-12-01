@@ -269,3 +269,43 @@ pub struct LocalLadderQuery {
     pub to: u32,
     pub count: u32,
 }
+
+/// The puzzles of a theme the account failed on Lichess in the last days and has not solved
+/// since, to play again.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PuzzleReplay {
+    pub days: u32,
+    /// The theme's or opening's key (`mix` for every theme).
+    pub theme: String,
+    /// Its name, as Lichess gives it.
+    pub name: String,
+    /// The puzzles' ids, the next to play first.
+    pub remaining: Vec<String>,
+}
+
+/// A Lichess puzzle race's results.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PuzzleRace {
+    pub id: String,
+    /// Who started it.
+    pub owner: String,
+    /// Best score first.
+    pub players: Vec<RacePlayer>,
+    /// How many puzzles the race had.
+    pub puzzles: u32,
+    /// When it started and finishes, in milliseconds since 1970.
+    pub starts_at: i64,
+    pub finishes_at: i64,
+}
+
+/// One racer and their score.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RacePlayer {
+    pub name: String,
+    pub score: i64,
+    /// Signed in on Lichess: their profile can be opened. Anonymous racers have a made-up name.
+    pub user: bool,
+}

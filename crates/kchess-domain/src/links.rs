@@ -107,6 +107,14 @@ pub fn training_link(text: &str) -> Option<String> {
     .then(|| id.to_string())
 }
 
+/// The puzzle race a lichess.org/racer link names; `racer` alone, Lichess's lobby, names none.
+pub fn racer_link(text: &str) -> Option<String> {
+    let path = lichess_path(text)?.strip_prefix("racer/")?;
+    let id = path.split(['?', '#']).next().unwrap_or_default();
+    let id = id.strip_suffix('/').unwrap_or(id);
+    crate::misc::patterns::racer_id(id).then(|| id.to_string())
+}
+
 /// A Lichess tournament link: an arena's (`tournament/ID`) or a Swiss event's (`swiss/ID`), as
 /// the system (`arena` or `swiss`) and the id.
 pub fn tournament_link(text: &str) -> Option<(&'static str, String)> {
@@ -253,6 +261,24 @@ mod link_tests {
         );
         assert_eq!(training_link("https://lichess.org/abcdefgh"), None);
         assert_eq!(training_link("FPFg0"), None);
+    }
+
+    #[test]
+    fn a_racer_link_names_its_race() {
+        use super::racer_link;
+        assert_eq!(
+            racer_link("https://lichess.org/racer/nkEw7").as_deref(),
+            Some("nkEw7")
+        );
+        assert_eq!(
+            racer_link("lichess.org/racer/nkEw7/?a#b").as_deref(),
+            Some("nkEw7")
+        );
+        // The lobby, and anything that is not a race's id.
+        assert_eq!(racer_link("https://lichess.org/racer"), None);
+        assert_eq!(racer_link("https://lichess.org/racer/"), None);
+        assert_eq!(racer_link("https://lichess.org/racer/a/b"), None);
+        assert_eq!(racer_link("https://lichess.org/training/FPFg0"), None);
     }
 
     #[test]
