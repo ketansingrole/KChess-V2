@@ -1,11 +1,13 @@
 //! Lichess players: profiles, ratings, messages and relations.
 
-use kchess_contracts::check::{FriendList, MessageText, OptionalAccount, PgnText, Username};
+use kchess_contracts::check::{
+    FideId, FideQuery, FriendList, MessageText, OptionalAccount, PgnText, Username,
+};
 use kchess_contracts::core_api::SocialApi;
 use kchess_contracts::types::{
-    ActivityDay, Crosstable, ImportedGame, LeaderboardEntry, LichessGame, LichessRelation,
-    LichessUser, MessageSent, PerfStats, PerfType, PlayerSuggestion, RelationAction, Reply,
-    TimelineEntry,
+    ActivityDay, Crosstable, FidePlayer, FideRatingHistory, ImportedGame, LeaderboardEntry,
+    LichessGame, LichessRelation, LichessUser, MessageSent, PerfStats, PerfType, PlayerSuggestion,
+    RelationAction, Reply, TimelineEntry,
 };
 
 use crate::core::Core;
@@ -84,6 +86,18 @@ impl SocialApi for Core {
 
     async fn search_players(&self, term: Username) -> Result<Vec<PlayerSuggestion>> {
         self.services.lichess().search_players(&term.0).await
+    }
+
+    async fn search_fide_players(&self, query: FideQuery) -> Result<Vec<FidePlayer>> {
+        self.services.lichess().search_fide_players(&query.0).await
+    }
+
+    async fn fide_player(&self, id: FideId) -> Result<FidePlayer> {
+        self.services.lichess().fide_player(id.0).await
+    }
+
+    async fn fide_ratings(&self, id: FideId) -> Result<FideRatingHistory> {
+        self.services.lichess().fide_ratings(id.0).await
     }
 
     async fn activity(&self, username: Username) -> Result<Vec<ActivityDay>> {

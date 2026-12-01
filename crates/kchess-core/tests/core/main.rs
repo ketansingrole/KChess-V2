@@ -64,6 +64,7 @@ mod gamedb_tournament;
 mod lichess_accounts;
 mod lichess_client;
 mod lichess_endpoints;
+mod lichess_fide;
 mod lichess_lookups;
 mod lichess_oauth;
 mod lichess_online;
