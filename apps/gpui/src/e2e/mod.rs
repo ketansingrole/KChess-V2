@@ -43,6 +43,7 @@ mod settings;
 mod shell;
 mod stability;
 mod studies;
+mod teams;
 mod tournaments;
 mod watch;
 mod watch_tv;

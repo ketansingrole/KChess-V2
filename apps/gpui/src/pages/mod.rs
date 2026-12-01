@@ -19,14 +19,15 @@ pub use kchess_puzzles as puzzles;
 pub mod settings;
 pub use kchess_studies as studies;
 pub mod study_bar;
+pub mod teams;
 pub mod tournaments;
 pub use kchess_watch as watch;
 
 pub use kchess_nav::page::*;
 
-static REGISTRY: [Registered; 19] = PAGES;
+static REGISTRY: [Registered; 20] = PAGES;
 
-const PAGES: [Registered; 19] = [
+const PAGES: [Registered; 20] = [
     register::<home::HomePage>(),
     register::<computer::ComputerPage>(),
     register::<local::LocalPage>(),
@@ -45,6 +46,7 @@ const PAGES: [Registered; 19] = [
     register::<insights::InsightsPage>(),
     register::<friends::FriendsPage>(),
     register::<players::PlayersPage>(),
+    register::<teams::TeamsPage>(),
     register::<settings::SettingsPage>(),
 ];
 

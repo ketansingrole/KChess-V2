@@ -697,6 +697,72 @@ core_api! {
         ) -> Reply<bool>;
     }
 
+    /// Lichess teams.
+    trait TeamsApi {
+        /// The teams a player is in.
+        TeamsOf = "teamsOf" fn teams_of(username: Username) -> Vec<LichessTeam>;
+        /// Teams whose name matches `text`, or the most popular ones when it is empty or
+        /// absent; `page` from 1 (the first when absent).
+        SearchTeams = "searchTeams" fn search_teams(
+            ; text: Option<TeamQuery>,
+            page: Option<TeamListPage>
+        ) -> TeamList;
+        /// One team; as `account`, whether it is a member or asked to join, when it has a login.
+        Team = "team" fn team(id: TeamId, account: OptionalAccount) -> LichessTeam;
+        /// A team's arenas and Swiss events, the latest ten of each.
+        TeamTournaments = "teamTournaments" fn team_tournaments(
+            id: TeamId
+        ) -> Vec<TournamentSummary>;
+        /// A team's members, the latest to join first (at most 5,000); as `account` when the list
+        /// is private to its members.
+        TeamMembers = "teamMembers" fn team_members(
+            id: TeamId,
+            account: OptionalAccount
+        ) -> Vec<TeamMember>;
+        /// Joins a team as the account; a team that reviews who joins needs `message`, and one
+        /// with a password its `password`. Answers `true` once joined or asked.
+        JoinTeam = "joinTeam" fn join_team(
+            account: Username,
+            id: TeamId;
+            message: Option<TeamJoinMessage>,
+            password: Option<TeamPassword>
+        ) -> Reply<bool>;
+        /// Answers `true` once left.
+        LeaveTeam = "leaveTeam" fn leave_team(account: Username, id: TeamId) -> Reply<bool>;
+        /// The messages leaders sent the account's teams, or one team's when `team` is given,
+        /// the newest first; `page` from 1.
+        TeamUpdates = "teamUpdates" fn team_updates(
+            account: Username;
+            team: Option<TeamId>,
+            page: Option<TeamListPage>
+        ) -> Reply<TeamUpdatePage>;
+        /// The requests to join a team the account leads, waiting for an answer.
+        TeamRequests = "teamRequests" fn team_requests(
+            account: Username,
+            id: TeamId
+        ) -> Reply<Vec<TeamJoinRequest>>;
+        /// Lets `username` into a team the account leads (`accept`), or turns them down.
+        /// Answers `true` once done.
+        AnswerTeamRequest = "answerTeamRequest" fn answer_team_request(
+            account: Username,
+            id: TeamId,
+            username: Username,
+            accept: bool
+        ) -> Reply<bool>;
+        /// Removes a member from a team the account leads. Answers `true` once done.
+        KickTeamMember = "kickTeamMember" fn kick_team_member(
+            account: Username,
+            id: TeamId,
+            username: Username
+        ) -> Reply<bool>;
+        /// Sends every member of a team the account leads a message. Answers `true` once sent.
+        MessageTeam = "messageTeam" fn message_team(
+            account: Username,
+            id: TeamId,
+            text: MessageText
+        ) -> Reply<bool>;
+    }
+
     /// Puzzles, the puzzle database, training runs and the voice input log.
     trait PuzzlesApi {
         /// Lichess puzzle training. Rated results change the account's Lichess puzzle rating.
