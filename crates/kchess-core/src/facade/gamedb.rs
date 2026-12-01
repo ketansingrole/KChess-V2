@@ -3,6 +3,7 @@
 use kchess_contracts::check::{
     DatabaseId, DatabaseName, Fen, GameDbGameId, GameDbGameIds, LibraryId, LichessMonth,
     MasterMonths, Moves, PgnFilePath, PgnSavePath, PgnText, PlayerName, PlayerNames, StudyName,
+    TournamentId,
 };
 use kchess_contracts::core_api::GameDbApi;
 use kchess_contracts::error::{CoreError, Result};
@@ -10,6 +11,7 @@ use kchess_contracts::types::{
     DatabaseSource, GameDbImported, GameDbMerged, GameDbNameGroup, GameDbNovelty,
     GameDbOpeningReport, GameDbPage, GameDbPlayerReport, GameDbQuery, GameDbSaved, GameDbStatus,
     GameSite, InsightsFilters, InsightsReport, LichessArchive, LichessGames, PlayerGames,
+    TournamentSystem,
 };
 
 use crate::core::Core;
@@ -334,6 +336,36 @@ impl GameDbApi for Core {
     async fn game_db_lichess_install(&self, request: LichessGames) -> Result<GameDbImported> {
         self.gamedb
             .lichess_install(&self.lichess_games_url, request, &*self.usage)
+            .await
+    }
+
+    async fn game_db_tournament_install(
+        &self,
+        system: TournamentSystem,
+        id: TournamentId,
+        into: Option<DatabaseId>,
+        name: Option<DatabaseName>,
+    ) -> Result<GameDbImported> {
+        let lichess = self.services.lichess();
+        let label = format!("lichess:{}:{}", system.as_str(), id.0);
+        self.gamedb
+            .tournament_install(
+                &label,
+                into.map(|id| id.0),
+                name.map(|name| name.0),
+                |mut sink| async move {
+                    let cancel = sink.cancel();
+                    crate::lichess::tournaments::tournament_games(
+                        lichess,
+                        system,
+                        &id.0,
+                        &cancel,
+                        &mut |text| sink.pgn(text),
+                    )
+                    .await?;
+                    Ok(sink)
+                },
+            )
             .await
     }
 

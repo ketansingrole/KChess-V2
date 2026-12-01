@@ -66,6 +66,9 @@ pub struct TournamentList {
     pub swiss: Vec<TournamentSummary>,
     /// Teams of the account whose Swiss events could not be read, and other notes.
     pub problems: Vec<String>,
+    /// The account's teams it leads, for which it may create Swiss events.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub led_teams: Vec<TournamentTeam>,
 }
 
 /// One row of a leaderboard.
@@ -85,6 +88,52 @@ pub struct TournamentStanding {
     pub sheet: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fire: Option<bool>,
+    /// A finished arena's result: the rating the player performed at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub performance: Option<Number>,
+    /// A team battle: the player's team.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<String>,
+}
+
+/// One player of a team battle's team, with what they scored for it.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TeamPlayer {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score: Option<Number>,
+}
+
+/// One team of a team battle's standings, with its top players.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TeamStanding {
+    pub rank: Number,
+    pub id: String,
+    pub score: Number,
+    pub players: Vec<TeamPlayer>,
+}
+
+/// A team battle's teams and how many of each team's leaders score.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamBattle {
+    pub teams: Vec<TournamentTeam>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nb_leaders: Option<Number>,
+}
+
+/// An arena a player played, with their place in it.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayedTournament {
+    pub tournament: TournamentSummary,
+    pub rank: Number,
+    pub score: Number,
+    pub games: Number,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub performance: Option<Number>,
 }
 
 /// A player of an arena's featured game or of a game in progress.
@@ -222,6 +271,12 @@ pub struct TournamentDetail {
     /// Swiss: when the next round starts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_round_in: Option<Number>,
+    /// Who made it, as Lichess names them (lower case).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_by: Option<String>,
+    /// An arena played as a team battle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team_battle: Option<TeamBattle>,
     #[serde(flatten)]
     pub extras: TournamentExtras,
 }
@@ -252,6 +307,34 @@ pub struct NewArena {
     pub description: Option<String>,
 }
 
+/// A Swiss event to create on Lichess for a team, or the new settings of one.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NewSwiss {
+    /// Empty for a random Grandmaster name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Seconds on each clock.
+    pub clock_limit: u32,
+    /// Seconds added each move.
+    pub clock_increment: u32,
+    pub nb_rounds: u32,
+    /// Milliseconds since the Unix epoch; ten minutes from now when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starts_at: Option<i64>,
+    /// Seconds between rounds: absent (or -1) for Lichess's choice, 99999999 for rounds started
+    /// by hand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round_interval: Option<i64>,
+    pub variant: Variant,
+    pub rated: bool,
+    /// An entry code players must type to join.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
 /// A tournament joined from KChess, kept until it ends so its account's event stream stays open.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct JoinedTournament {
@@ -270,4 +353,115 @@ impl JoinedTournament {
     pub fn joined_by(&self, account: &str) -> bool {
         self.account.eq_ignore_ascii_case(account)
     }
+}
+
+/// A game of a bulk pairing: its id and its players' names.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct BulkGame {
+    pub id: String,
+    pub white: String,
+    pub black: String,
+}
+
+/// Games Lichess creates at once between pairs of players (`/api/bulk-pairing`), scheduled by
+/// the account that made them. Times are milliseconds since the Unix epoch.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BulkPairing {
+    pub id: String,
+    pub games: Vec<BulkGame>,
+    /// Lichess's variant key.
+    pub variant: String,
+    /// Seconds on each clock and added each move; none for correspondence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clock: Option<BulkClock>,
+    pub rated: bool,
+    /// When the games are created.
+    pub pair_at: i64,
+    /// When they were, once they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paired_at: Option<i64>,
+    /// When their clocks start on their own; never when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_clocks_at: Option<i64>,
+    pub scheduled_at: i64,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BulkClock {
+    pub limit: u32,
+    pub increment: u32,
+}
+
+/// Two players to pair: the first takes White.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct BulkPair {
+    pub white: String,
+    pub black: String,
+}
+
+/// An extra rule of a bulk pairing's games, as Lichess names it.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BulkRule {
+    #[serde(rename = "noAbort")]
+    NoAbort,
+    #[serde(rename = "noRematch")]
+    NoRematch,
+    #[serde(rename = "noGiveTime")]
+    NoGiveTime,
+    #[serde(rename = "noClaimWin")]
+    NoClaimWin,
+    #[serde(rename = "noEarlyDraw")]
+    NoEarlyDraw,
+}
+
+impl BulkRule {
+    pub const ALL: [BulkRule; 5] = [
+        BulkRule::NoAbort,
+        BulkRule::NoRematch,
+        BulkRule::NoGiveTime,
+        BulkRule::NoClaimWin,
+        BulkRule::NoEarlyDraw,
+    ];
+
+    /// Lichess's name for it.
+    pub fn key(self) -> &'static str {
+        match self {
+            BulkRule::NoAbort => "noAbort",
+            BulkRule::NoRematch => "noRematch",
+            BulkRule::NoGiveTime => "noGiveTime",
+            BulkRule::NoClaimWin => "noClaimWin",
+            BulkRule::NoEarlyDraw => "noEarlyDraw",
+        }
+    }
+}
+
+/// A bulk pairing to schedule. Every player is an account connected here: Lichess takes each
+/// player's own login, and KChess holds only those of its accounts.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct NewBulkPairing {
+    pub pairs: Vec<BulkPair>,
+    /// A clock, or `days` a move for correspondence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clock: Option<BulkClock>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub days: Option<u32>,
+    pub rated: bool,
+    pub variant: Variant,
+    /// A position to start from (standard chess).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fen: Option<String>,
+    /// When the games are created; now when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pair_at: Option<i64>,
+    /// When their clocks start on their own; when the players move when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_clocks_at: Option<i64>,
+    /// The message each player gets, with `{game}` (and `{opponent}`); Lichess's own when unset,
+    /// none when `{noMessage}`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<BulkRule>,
 }

@@ -473,8 +473,10 @@ impl Policy {
             _ = cancel.cancelled() => return Err(aborted()),
             answer = tokio::time::timeout(self.timeout, fut) => match answer {
                 Ok(Ok(response)) => response,
-                Ok(Err(cause)) => {
+                Ok(Err(mut cause)) => {
                     // The cause is for the log: it names the address, which says nothing to a player.
+                    // Never its query, which can hold a player's login (`start-clocks`).
+                    without_query(&mut cause);
                     // Its sources too: reqwest's own text is the same for a refused, reset or
                     // timed-out connection, and only the OS error beneath says which it was.
                     self.host.log(Level::Warn, "request-policy", &format!("Lichess request failed: {}", with_sources(&cause)));
@@ -660,6 +662,13 @@ fn rate_limited(left: Duration) -> CoreError {
 }
 
 /// `cause` followed by each error beneath it, as `a: b: c`.
+/// Takes the query off the address a failed request names.
+fn without_query(cause: &mut reqwest::Error) {
+    if let Some(url) = cause.url_mut() {
+        url.set_query(None);
+    }
+}
+
 fn with_sources(cause: &dyn std::error::Error) -> String {
     let mut text = cause.to_string();
     let mut source = cause.source();
@@ -703,6 +712,29 @@ mod tests {
         let text = with_sources(&cause);
         assert!(text.starts_with(&cause.to_string()), "{text}");
         assert!(text.len() > cause.to_string().len(), "{text}");
+    }
+
+    /// Lichess takes players' logins in the query of `start-clocks`: a failed request is
+    /// logged without it.
+    #[tokio::test]
+    async fn a_failed_request_is_logged_without_its_query() {
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|listener| listener.local_addr())
+            .map(|address| address.port())
+            .expect("a free port");
+        let mut cause = kchess_host::http::client()
+            .build()
+            .unwrap()
+            .post(format!(
+                "http://127.0.0.1:{port}/api/challenge/g/start-clocks?token1=lip_secret"
+            ))
+            .send()
+            .await
+            .expect_err("nothing listens there");
+        without_query(&mut cause);
+        let text = with_sources(&cause);
+        assert!(!text.contains("lip_secret"), "{text}");
+        assert!(text.contains("/start-clocks"), "{text}");
     }
 
     #[test]
