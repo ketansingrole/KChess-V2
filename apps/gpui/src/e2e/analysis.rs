@@ -2298,3 +2298,83 @@ fn the_game_asked_for_last_stays_open(cx: &mut gpui_kit::TestAppContext) {
         shown(cx) == second && !window.has_active_dialog(cx)
     });
 }
+
+/// The analysis board's page, read.
+fn analysis_page<R>(
+    app: &mut Harness,
+    read: impl FnOnce(&crate::pages::analysis::AnalysisPage, &gpui_kit::App) -> R,
+) -> R {
+    app.with_window(|_, cx| {
+        let page = crate::shell::view::<crate::pages::analysis::AnalysisPage>(cx)
+            .expect("the analysis board");
+        read(page.read(cx), cx)
+    })
+}
+
+/// Practice with the computer from a position on the board: you play the side to move, each move
+/// is rated once the engine replies, the hint waits for the engine's look, and a takeback goes
+/// back to your move. The scripted engine always plays e2e4 with a score of +31, so from after
+/// 1.d4 Black's 1…d5 gives White +31: an inaccuracy against the +31 Black was told it had.
+#[gpui_kit::test]
+fn practice_with_the_computer_rates_moves_and_takes_them_back(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_domain::games::practice::Rating;
+    let mut app = analysis(cx);
+    import(
+        &mut app,
+        "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+    );
+    app.wait_for("the engine to be ready to practise", |_, cx| {
+        crate::shell::view::<crate::pages::analysis::AnalysisPage>(cx)
+            .is_some_and(|page| page.read(cx).can_practise_computer(cx))
+    });
+    app.click("analysis-more");
+    app.click_label("Practice with the computer");
+    app.find("stop-computer-practice");
+    // You play Black, so the board turns to you.
+    assert!(!app.white_at_bottom());
+    app.wait_for("the hint", |window, _| {
+        window
+            .try_find("computer-practice-hint")
+            .is_some_and(|hint| hint.disabled() != Some(true))
+    });
+    assert!(!app.enabled("computer-practice-takeback"));
+    app.click_square("d7", false);
+    app.click_square("d5", false);
+    // The FEN imported is the game's start: practice's moves are those played since.
+    let start: Vec<String> = Vec::new();
+    let replied = vec!["d7d5".to_string(), "e2e4".into()];
+    app.wait_for("the reply and the rating", |_, cx| {
+        crate::shell::view::<crate::pages::analysis::AnalysisPage>(cx).is_some_and(|page| {
+            page.read(cx).computer_practice_for_test()
+                == Some((replied.clone(), Some(Rating::Inaccuracy)))
+        })
+    });
+    assert_eq!(app.find("practice-rating").label(), Some("d5?! Inaccuracy"));
+    // Back to your move: the engine's look at it is kept, so nothing is searched.
+    app.click("computer-practice-takeback");
+    let (practice, busy) = analysis_page(&mut app, |page, _| {
+        (
+            page.computer_practice_for_test(),
+            page.computer_busy_for_test(),
+        )
+    });
+    assert_eq!(practice, Some((start.clone(), None)));
+    assert!(!busy);
+    // A takeback while the engine thinks: its answer, arriving later, is not played.
+    let held = app.hold_answers::<kchess_contracts::calls::BestLine>();
+    app.click_square("d7", false);
+    app.click_square("d5", false);
+    app.wait_for("the reply's search", |_, _| held.held() == 1);
+    app.click("computer-practice-takeback");
+    held.release();
+    app.holds_for_a_while("the move taken back", |_, cx| {
+        crate::shell::view::<crate::pages::analysis::AnalysisPage>(cx).is_some_and(|page| {
+            let page = page.read(cx);
+            page.computer_practice_for_test() == Some((start.clone(), None))
+                && page.shown_fen() == "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1"
+        })
+    });
+    app.click("stop-computer-practice");
+    app.wait_gone("stop-computer-practice");
+    assert!(app.white_at_bottom());
+}

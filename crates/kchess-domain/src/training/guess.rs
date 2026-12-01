@@ -174,7 +174,7 @@ pub fn same_move(a: &str, b: &str) -> bool {
 
 /// Centipawns lost by a move leaving `after` against the best move's `best`. A move the engine
 /// finds better than its own best (a shallower search) lost nothing.
-fn loss(best: Eval, after: Eval) -> u32 {
+pub fn loss(best: Eval, after: Eval) -> u32 {
     (best.centipawns() - after.centipawns())
         .max(0)
         .unsigned_abs()
