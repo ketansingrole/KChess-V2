@@ -353,7 +353,10 @@ impl PositionExplorer {
 
     /// Whether a database can answer for this position.
     fn answers(&self, kind: PositionLookupKind) -> bool {
-        !self.variants_only() || self.variant.is_some_and(|variant| holds_variant(kind, variant))
+        !self.variants_only()
+            || self
+                .variant
+                .is_some_and(|variant| holds_variant(kind, variant))
     }
 
     /// The settings as this position uses them: a variant is looked up in Lichess's database
