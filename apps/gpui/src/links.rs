@@ -26,6 +26,8 @@ pub enum Link {
     Profile(String),
     Puzzle(String),
     Game(GameLink),
+    /// A Chess.com game, by the id its synced game is kept under (`cc-l123`).
+    ChesscomGame(String),
     /// Numbered moves, with or without PGN headers, the analysis board can play.
     Moves(String),
     /// A legal position's FEN.
@@ -33,7 +35,8 @@ pub enum Link {
 }
 
 /// What `text` is, tried in this order: a Lichess link (a study chapter, a broadcast, a TV
-/// channel, a tournament, a profile, a puzzle, a game), numbered moves, then a FEN.
+/// channel, a tournament, a profile, a puzzle, a game), a Chess.com game link, numbered moves,
+/// then a FEN.
 pub fn classify(text: &str) -> Option<Link> {
     if let Some((study, chapter)) = crate::game::study_link(text) {
         return Some(Link::StudyChapter { study, chapter });
@@ -55,6 +58,9 @@ pub fn classify(text: &str) -> Option<Link> {
     }
     if let Some(link) = crate::game::game_link(text) {
         return Some(Link::Game(link));
+    }
+    if let Some(id) = kchess_domain::chesscom::pasted_game_link(text) {
+        return Some(Link::ChesscomGame(id));
     }
     if let Some(pgn) = movetext(text) {
         return Some(Link::Moves(pgn));
@@ -170,6 +176,16 @@ impl Link {
                     move |window, cx| crate::pages::analysis::open_linked(&link, window, cx),
                 )]
             }
+            Link::ChesscomGame(id) => vec![command(
+                ActionInfo::new(
+                    format!("pasted:chesscom:{id}"),
+                    "Open this game on the analysis board",
+                    "microscope",
+                    "",
+                ),
+                None,
+                move |window, cx| crate::pages::analysis::open_synced(&id, window, cx),
+            )],
             Link::Moves(pgn) => vec![command(
                 ActionInfo::new("pasted:moves", "Analyse these moves", "microscope", ""),
                 None,
@@ -218,7 +234,7 @@ impl Link {
     }
 }
 
-/// What a pasted FEN, moves or Lichess link can open, for Quick Pick.
+/// What a pasted FEN, moves, Lichess or Chess.com link can open, for Quick Pick.
 pub fn pasted(text: &str) -> Vec<PageCommand> {
     classify(text).map(Link::commands).unwrap_or_default()
 }
@@ -243,7 +259,7 @@ pub fn open_pasted(window: &mut Window, cx: &mut App) {
         open_picture(bytes, window, cx);
     } else {
         window.push_notification(
-            "Copy a PGN, a FEN, a Lichess link or a picture of a board to open it",
+            "Copy a PGN, a FEN, a Lichess or Chess.com link or a picture of a board to open it",
             cx,
         );
     }
@@ -392,6 +408,7 @@ mod tests {
             Some(Link::Profile(_)) => "profile",
             Some(Link::Puzzle(_)) => "puzzle",
             Some(Link::Game(_)) => "game",
+            Some(Link::ChesscomGame(_)) => "chesscom game",
             Some(Link::Moves(_)) => "moves",
             Some(Link::Position(_)) => "position",
             None => "nothing",
@@ -400,6 +417,10 @@ mod tests {
         assert_eq!(kind("https://lichess.org/@/someone"), "profile");
         assert_eq!(kind("https://lichess.org/tv/blitz"), "tv");
         assert_eq!(kind("https://lichess.org/abcdEFGH"), "game");
+        assert_eq!(
+            kind("https://www.chess.com/game/live/104785391234"),
+            "chesscom game"
+        );
         assert_eq!(kind("1. e4 e5 2. Nf3"), "moves");
         assert_eq!(
             kind("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"),
