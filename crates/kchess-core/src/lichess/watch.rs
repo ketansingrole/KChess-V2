@@ -35,8 +35,8 @@ pub use feed::{
 pub use games::GameStreams;
 pub use listings::{
     broadcast_player_games, broadcast_players, broadcast_round, broadcast_summaries,
-    broadcast_teams, broadcast_tour, broadcasts, current_game, game_chat, live_streamers,
-    official_broadcasts, tv_channel_games, tv_channels, user_broadcasts,
+    broadcast_teams, broadcast_tour, broadcasts, current_game, current_simuls, game_chat,
+    live_streamers, official_broadcasts, tv_channel_games, tv_channels, user_broadcasts,
 };
 pub use organise::{
     broadcast_games, create as create_broadcast, create_round as create_broadcast_round,
