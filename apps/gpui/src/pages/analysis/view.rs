@@ -150,6 +150,8 @@ impl AnalysisPage {
                 .is_empty();
         // Withheld during a live game, as the explorer is.
         let assisted = Self::assistance_allowed(cx);
+        let standard = self.standard_rules();
+        let practisable = self.can_practise_computer(cx);
         let page = cx.entity().downgrade();
         let step = |id: &'static str, glyph: &'static str, label: &'static str, disabled: bool| {
             Button::new(id)
@@ -334,6 +336,16 @@ impl AnalysisPage {
                                     })),
                             )
                         })
+                        .when(standard, |menu| {
+                            menu.item(
+                                PopupMenuItem::new("Practice with the computer")
+                                    .icon(icon("bot"))
+                                    .disabled(!practisable)
+                                    .on_click(action(|page, _, cx| {
+                                        page.start_computer_practice(cx)
+                                    })),
+                            )
+                        })
                         .item(
                             PopupMenuItem::new("Play Stockfish from here")
                                 .icon(icon("cpu"))
@@ -454,7 +466,11 @@ impl AnalysisPage {
                             .text_size(px(13.))
                             .text_center()
                             .text_color(palette.text_muted)
-                            .child("Shown once you find the move")
+                            .child(if self.computer.is_some() {
+                                "Hidden while you practise"
+                            } else {
+                                "Shown once you find the move"
+                            })
                             .into_any_element(),
                     )
                 } else {
@@ -494,12 +510,16 @@ impl AnalysisPage {
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
             .gap(px(12.))
+            .when(self.computer.is_some(), |panel| {
+                panel.child(self.render_computer_practice(cx, &palette))
+            })
             .when(self.practice.is_some(), |panel| {
                 panel.child(self.render_practice(cx, &palette))
             })
-            .when(self.practice.is_none(), |panel| {
-                panel.child(self.render_engine(cx, &palette))
-            })
+            .when(
+                self.practice.is_none() && self.computer.is_none(),
+                |panel| panel.child(self.render_engine(cx, &palette)),
+            )
             .child(self.render_tabs(tool, &palette))
             .child(tool_body)
             .child(self.render_controls(cx))

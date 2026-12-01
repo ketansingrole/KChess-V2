@@ -8,7 +8,7 @@ use kchess_contracts::Variant;
 use kchess_contracts::check::{AnalysisClient, Fen, GameIds, Moves, Rating, ReviewKey};
 use kchess_contracts::core_api::{Assist, EngineApi};
 use kchess_contracts::types::{
-    AnalysisRequest, BestMoveOptions, EngineInstalled, EngineLevel, EngineStatus, Keyed,
+    AnalysisRequest, BestLine, BestMoveOptions, EngineInstalled, EngineLevel, EngineStatus, Keyed,
     ReviewRequest, ReviewStatus, ReviewSummary, StoredReview,
 };
 
@@ -79,6 +79,22 @@ impl EngineApi for Core {
                 configured,
             )
             .await
+    }
+
+    async fn best_line(
+        &self,
+        Moves(moves): Moves,
+        options: Option<BestMoveOptions>,
+    ) -> Result<BestLine> {
+        let configured = self.configured_engine(Assist::Engine);
+        let found = self
+            .search
+            .best_line_with_settings(moves, options.unwrap_or_default(), configured)
+            .await?;
+        Ok(BestLine {
+            uci: found.uci,
+            score: found.score,
+        })
     }
 
     async fn human_move(

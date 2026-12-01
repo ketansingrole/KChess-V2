@@ -79,6 +79,7 @@ impl Practice {
 
 impl AnalysisPage {
     pub fn start_practice(&mut self, key: &str, cx: &mut Context<Self>) {
+        self.stop_computer_practice(cx);
         let prefix = format!("{key}:");
         let mut positions: Vec<(usize, Drill)> = self
             .review
