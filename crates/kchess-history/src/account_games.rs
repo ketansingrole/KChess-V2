@@ -203,7 +203,7 @@ impl HistoryPage {
                             Button::new(("history-unbookmark", index))
                                 .ghost()
                                 .small()
-                                .icon(icon("bookmark-x"))
+                                .icon(icon("x"))
                                 .accessibility_label(format!(
                                     "Remove the bookmark of the game against {}",
                                     game.opponent
