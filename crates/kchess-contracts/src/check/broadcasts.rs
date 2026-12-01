@@ -297,5 +297,42 @@ mod tests {
             checked::<BroadcastPlayerId>(json!(" 1503014 ")),
             Ok(json!("1503014"))
         );
+        assert_eq!(
+            checked::<BroadcastPlayerId>(json!(1503014)),
+            Err("Invalid player.".into())
+        );
+        // Addresses one per line, blank lines skipped; every one is a web address.
+        assert!(
+            checked::<BroadcastRoundForm>(round(
+                "urls",
+                "https://example.org/a.pgn\n\n http://example.org/b.pgn "
+            ))
+            .is_ok()
+        );
+        assert_eq!(
+            checked::<BroadcastRoundForm>(round("urls", "https://example.org/a.pgn\nftp://x")),
+            Err("Enter a web address.".into())
+        );
+        assert_eq!(
+            checked::<BroadcastRoundForm>(round("urls", " \n ")),
+            Err("Enter the PGNs' addresses.".into())
+        );
+        assert!(checked::<BroadcastRoundForm>(round("users", "alice bob")).is_ok());
+        assert_eq!(
+            checked::<BroadcastRoundForm>(round("tv", "alice")),
+            Err("Invalid source.".into())
+        );
+        assert_eq!(
+            checked::<BroadcastRoundForm>(json!({ "name": "Round 1", "startsAt": 0 })),
+            Err("Invalid start.".into())
+        );
+        assert_eq!(
+            checked::<BroadcastVisibility>(json!("unlisted")),
+            Ok(json!("unlisted"))
+        );
+        assert_eq!(
+            checked::<BroadcastVisibility>(json!("secret")),
+            Err("Invalid visibility.".into())
+        );
     }
 }
