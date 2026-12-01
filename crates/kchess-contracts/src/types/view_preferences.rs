@@ -137,6 +137,8 @@ view_preferences! {
     leaderboard_perf LeaderboardPerf: String = "kchess:leaderboard-perf";
     leaderboard_title LeaderboardTitle: String = "kchess:leaderboard-title";
     players_recent PlayersRecent: Vec<String> = "kchess:players-recent";
+    /// Players searches FIDE's rating lists rather than Lichess's players.
+    players_fide PlayersFide: bool = "kchess:players-fide";
     chesscom_players_recent ChesscomPlayersRecent: Vec<String> = "kchess:chesscom-players-recent";
     chat_open ChatOpen: bool = "kchess:chat-open";
     chat_spectators ChatSpectators: bool = "kchess:chat-spectators";

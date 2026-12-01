@@ -6,6 +6,7 @@ pub mod challenges;
 pub mod client;
 pub mod decode;
 pub mod external_engine;
+pub mod fide;
 pub mod lookups;
 pub mod oauth;
 pub mod online;

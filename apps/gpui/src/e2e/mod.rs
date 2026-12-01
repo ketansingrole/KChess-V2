@@ -20,6 +20,7 @@ mod computer;
 mod database;
 mod fake_chesscom;
 mod fake_lichess;
+mod fide;
 mod history;
 mod lichess_engines;
 mod live_game;
