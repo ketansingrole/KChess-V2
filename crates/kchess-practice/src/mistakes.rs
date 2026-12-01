@@ -13,7 +13,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::check::LibraryId;
-use kchess_contracts::types::{Drill, MistakeGame, ProfileArea, Puzzle, ReviewSide};
+use kchess_contracts::types::{
+    Drill, InsightsQuery, MissedTactic, MistakeGame, ProfileArea, Puzzle, ReviewSide,
+};
 
 use crate::core::AppCore;
 use crate::puzzle_board::{PuzzleBoard, PuzzleBoardEvent};
@@ -105,6 +107,12 @@ pub struct Mistakes {
     has_accounts: bool,
     /// The drill on the board, or none on the home view.
     current: Option<String>,
+    /// The kind of tactic practised, from Insights: the drills of that kind alone.
+    tactic: Option<MissedTactic>,
+    /// The first drill of `tactic` goes on the board once the drills with it have arrived.
+    start_tactic: bool,
+    /// The drills of `tactic` are being added: until they are, a read without them still waits.
+    tactic_asked: bool,
     done: bool,
     show_all: bool,
     now: f64,
@@ -156,6 +164,9 @@ impl Mistakes {
             games: Vec::new(),
             has_accounts: false,
             current: None,
+            tactic: None,
+            start_tactic: false,
+            tactic_asked: false,
             done: false,
             show_all: false,
             now: kchess_games::now_ms(),
@@ -171,6 +182,8 @@ impl Mistakes {
     /// The tab was opened: the overview, with the drills and games as they are now.
     pub fn shown(&mut self, cx: &mut Context<Self>) {
         self.current = None;
+        self.tactic = None;
+        self.start_tactic = false;
         self.done = false;
         self.show_all = false;
         self.reload(cx);
@@ -203,6 +216,11 @@ impl Mistakes {
                     && this.items_reads.is_current(read)
                 {
                     this.items = mistakes;
+                    this.start_pending(cx);
+                    // Read after the tactic's drills were added: none of the kind can be practised.
+                    if !this.tactic_asked {
+                        this.start_tactic = false;
+                    }
                 }
                 match games {
                     Ok(games) => this.games = games,
@@ -223,9 +241,89 @@ impl Mistakes {
         cx.notify();
     }
 
-    fn due(&self) -> Vec<&Drill> {
+    /// Practise the drills of `tactic` alone: those of `query`'s reviewed games are added first,
+    /// then the first goes on the board.
+    pub fn practise_tactic(
+        &mut self,
+        query: InsightsQuery,
+        tactic: MissedTactic,
+        cx: &mut Context<Self>,
+    ) {
+        self.tactic = Some(tactic);
+        self.start_tactic = true;
+        self.tactic_asked = true;
+        self.current = None;
+        self.done = false;
+        let turn = self.loading.start();
+        let read = self.items_reads.start();
+        let added = cx
+            .global::<AppCore>()
+            .request(calls::PractiseTactic { query, tactic });
+        cx.spawn(async move |this, cx| {
+            let added = added.await;
+            this.update(cx, |this, cx| {
+                this.tactic_asked = false;
+                this.loading.answered(turn);
+                match added {
+                    Ok(added) if this.items_reads.is_current(read) => {
+                        this.items = added.items;
+                        this.start_pending(cx);
+                        // None of the kind can be practised: the overview says so.
+                        this.start_tactic = false;
+                        this.loading.clear_error();
+                    }
+                    // A read started since may have read before these drills were added: read
+                    // again, after them.
+                    Ok(_) => this.reload(cx),
+                    Err(cause) => {
+                        this.start_tactic = false;
+                        this.loading.failed("mistake-trainer", &cause);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// The first drill of the tactic practised, once its drills are in.
+    fn start_pending(&mut self, cx: &mut Context<Self>) {
+        if self.start_tactic && self.pool().next().is_some() {
+            self.start_tactic = false;
+            self.next(true, cx);
+        }
+    }
+
+    /// Every drill, back from practising one kind of tactic.
+    fn practise_all(&mut self, cx: &mut Context<Self>) {
+        self.tactic = None;
+        self.start_tactic = false;
+        cx.notify();
+    }
+
+    /// The drills practised: those of the tactic chosen, or all.
+    fn pool(&self) -> impl Iterator<Item = &Drill> {
         self.items
             .iter()
+            .filter(|item| self.tactic.is_none() || item.tactic == self.tactic)
+    }
+
+    /// The kind of tactic practised alone, if one is.
+    pub fn tactic(&self) -> Option<MissedTactic> {
+        self.tactic
+    }
+
+    /// The drill on the board.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn current(&self) -> Option<&Drill> {
+        let current = self.current.as_deref()?;
+        self.items.iter().find(|item| item.id == current)
+    }
+
+    fn due(&self) -> Vec<&Drill> {
+        self.pool()
             .filter(|item| item.due_at_ms() <= self.now)
             .collect()
     }
@@ -298,7 +396,7 @@ impl Mistakes {
     /// The next position: the one due longest, or with `all` the next one at all (Review early).
     fn next(&mut self, all: bool, cx: &mut Context<Self>) {
         let mut candidates: Vec<&Drill> = if all {
-            self.items.iter().collect()
+            self.pool().collect()
         } else {
             self.due()
         };
@@ -388,9 +486,9 @@ impl Mistakes {
             .max_w(PANEL_MAX)
             .child(
                 v_flex()
-                    .child(widgets::heading("Practice your mistakes", palette))
+                    .child(widgets::heading(self.heading(), palette))
                     .child(widgets::hint(
-                        format!("{due} due · {} saved", self.items.len()),
+                        format!("{due} due · {} saved", self.pool().count()),
                         palette,
                     )),
             )
@@ -457,6 +555,12 @@ impl Mistakes {
                     .render("mistakes", board_column, panel, window, cx),
             )
             .into_any_element()
+    }
+
+    /// The trainer's heading: the tactic practised, or all your mistakes.
+    fn heading(&self) -> &'static str {
+        self.tactic
+            .map_or("Practice your mistakes", MissedTactic::label)
     }
 
     fn render_games(&self, cx: &mut Context<Self>, palette: &Palette) -> Option<impl IntoElement> {
@@ -613,9 +717,9 @@ impl Mistakes {
         palette: &Palette,
     ) -> AnyElement {
         let due = self.due().len();
+        let pool = self.pool().count();
         let learned = self
-            .items
-            .iter()
+            .pool()
             .filter(|item| item.streak() >= LEARNED_STREAK)
             .count();
         let stat = |label: &'static str, value: usize| {
@@ -637,7 +741,21 @@ impl Mistakes {
                 )
         };
         let overview = widgets::card(palette)
-            .child(widgets::heading("Practice your mistakes", palette))
+            .child(
+                h_flex()
+                    .justify_between()
+                    .gap(px(8.))
+                    .child(widgets::heading(self.heading(), palette))
+                    .when(self.tactic.is_some(), |head| {
+                        head.child(
+                            Button::new("mistakes-all")
+                                .link()
+                                .small()
+                                .label("All mistakes")
+                                .on_click(cx.listener(|this, _, _, cx| this.practise_all(cx))),
+                        )
+                    }),
+            )
             .children(self.loading.error().cloned().map(|error| {
                 div()
                     .text_size(px(14.))
@@ -673,15 +791,18 @@ impl Mistakes {
                         .max_w(px(420.))
                         .gap(px(12.))
                         .child(stat("Due now", due))
-                        .child(stat("Learning", self.items.len() - learned))
+                        .child(stat("Learning", pool - learned))
                         .child(stat("Learned", learned)),
                 )
                 .when(due == 0, |card| {
-                    card.child(
-                        div()
-                            .mt(px(12.))
-                            .child(widgets::hint("You're caught up", palette)),
-                    )
+                    card.child(div().mt(px(12.)).child(widgets::hint(
+                        if pool == 0 && !self.loading.busy() {
+                            "No positions of this kind to practise"
+                        } else {
+                            "You're caught up"
+                        },
+                        palette,
+                    )))
                 })
                 .child(
                     h_flex()
@@ -782,6 +903,82 @@ mod tests {
                 page.loading.stop();
                 assert!(!page.nothing_saved(), "idle with a drill");
             })
+        });
+    }
+
+    /// Practising one kind of tactic counts and plays its drills alone, and starts the first of
+    /// them only once drills of the kind have arrived.
+    #[gpui_kit::test]
+    fn one_kind_of_tactic_is_practised_alone_once_its_drills_arrive(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        use gpui_kit::AppContext as _;
+        use kchess_contracts::types::MissedTactic;
+        let mut app = kchess_board::testing::Started::new(cx);
+        let page = app.with_window(|window, cx| cx.new(|cx| super::Mistakes::new(window, cx)));
+        app.wait_for("the first load", |_, cx| !page.read(cx).loading.busy());
+        let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+        let drill = |id: &str, tactic: Option<&str>| serde_json::json!({ "id": id, "fen": start, "solution": ["e2e4"], "tactic": tactic });
+        app.with_window(|_, cx| {
+            page.update(cx, |page, cx| {
+                page.tactic = Some(MissedTactic::MissedFork);
+                page.start_tactic = true;
+                page.seed(vec![drill("hung:1", Some("hanging"))], cx);
+                page.start_pending(cx);
+                assert_eq!(page.current, None, "none of the kind yet: still waiting");
+                page.seed(
+                    vec![
+                        drill("hung:1", Some("hanging")),
+                        drill("fork:3", Some("missedFork")),
+                        drill("plain:5", None),
+                    ],
+                    cx,
+                );
+                page.start_pending(cx);
+                assert_eq!(page.current.as_deref(), Some("fork:3"));
+                assert_eq!((page.due_count(), page.heading()), (1, "Forks missed"));
+                // Back to every drill.
+                page.practise_all(cx);
+                assert_eq!(
+                    (page.due_count(), page.heading()),
+                    (3, "Practice your mistakes")
+                );
+            })
+        });
+    }
+
+    /// The answer that adds a tactic's drills, overtaken by a read started after it (another
+    /// window's change), reads them again, and that read ends the wait for the first drill of the
+    /// kind: one arriving later, from a review, does not jump onto the board.
+    #[gpui_kit::test]
+    fn an_overtaken_answer_reads_again_and_stops_waiting(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        use kchess_contracts::types::{InsightsQuery, MissedTactic};
+        let mut app = kchess_board::testing::Started::new(cx);
+        let page = app.with_window(|window, cx| cx.new(|cx| super::Mistakes::new(window, cx)));
+        app.wait_for("the first load", |_, cx| !page.read(cx).loading.busy());
+        let query = InsightsQuery {
+            account: "Nobody".into(),
+            speed: None,
+            rated: None,
+            days: None,
+            variant: None,
+        };
+        app.with_window(|_, cx| {
+            page.update(cx, |page, cx| {
+                page.practise_tactic(query, MissedTactic::MissedFork, cx);
+                assert!(page.loading.busy(), "adding them shows as loading");
+                page.items_reads.start();
+            })
+        });
+        app.wait_for("the answer and the read after it", |_, cx| {
+            let page = page.read(cx);
+            !page.tactic_asked && !page.loading.busy()
+        });
+        page.read_with(app.cx(), |page, _| {
+            assert!(!page.start_tactic, "no longer waiting for a drill");
+            assert_eq!(page.tactic, Some(MissedTactic::MissedFork));
+            assert_eq!(page.current, None);
         });
     }
 
