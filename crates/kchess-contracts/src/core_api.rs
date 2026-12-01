@@ -117,6 +117,11 @@ core_api! {
         LogoutAll = "logoutAll" fn logout_all() -> AppData;
         #[writes(Accounts)]
         RemoveAccount = "removeAccount" fn remove_account(username: Username) -> AppData;
+        /// The connected accounts whose login lacks a permission KChess asks for now, so they
+        /// can be connected again before a feature needs it; accounts with every one are left out.
+        LoginChecks = "loginChecks" fn login_checks() -> Vec<crate::types::LoginCheck>;
+        /// The Lichess server code running now (`GET /api/version`).
+        LichessServer = "lichessServer" fn lichess_server() -> crate::types::LichessServer;
     }
 
     /// Chess.com players, whose games sync like Lichess games.
@@ -379,6 +384,15 @@ core_api! {
         SearchPlayers = "searchPlayers" fn search_players(
             term: Username
         ) -> Vec<PlayerSuggestion>;
+        /// The players on FIDE's rating lists whose names match `query` (three characters or
+        /// more).
+        SearchFidePlayers = "searchFidePlayers" fn search_fide_players(
+            query: FideQuery
+        ) -> Vec<crate::types::FidePlayer>;
+        /// A player on FIDE's rating lists, by their FIDE id.
+        FidePlayer = "fidePlayer" fn fide_player(id: FideId) -> crate::types::FidePlayer;
+        /// A FIDE player's rating history in standard, rapid and blitz.
+        FideRatings = "fideRatings" fn fide_ratings(id: FideId) -> FideRatingHistory;
         /// A player's recent Lichess activity, by day.
         Activity = "activity" fn activity(username: Username) -> Vec<ActivityDay>;
         /// What the players on the Following list did lately, newest first.
@@ -457,6 +471,41 @@ core_api! {
             account: Username,
             arena: NewArena
         ) -> Reply<TournamentSummary>;
+        /// The bulk pairings the account scheduled.
+        BulkPairings = "bulkPairings" fn bulk_pairings(account: Username) -> Reply<Vec<BulkPairing>>;
+        BulkPairingShow = "bulkPairing" fn bulk_pairing(
+            account: Username,
+            id: LichessId
+        ) -> Reply<BulkPairing>;
+        /// Schedules games between connected accounts, run by `account`; every player's own
+        /// login goes with it. Lichess takes all of the games or none.
+        CreateBulkPairing = "createBulkPairing" fn create_bulk_pairing(
+            account: Username,
+            pairing: NewBulkPairing
+        ) -> Reply<BulkPairing>;
+        /// Cancels a bulk pairing whose games are not yet created; answers `true` once it is.
+        CancelBulkPairing = "cancelBulkPairing" fn cancel_bulk_pairing(
+            account: Username,
+            id: LichessId
+        ) -> Reply<bool>;
+        /// Starts every clock of a bulk pairing's games now.
+        StartBulkPairingClocks = "startBulkPairingClocks" fn start_bulk_pairing_clocks(
+            account: Username,
+            id: LichessId
+        ) -> Reply<bool>;
+        /// Adds a bulk pairing's games to a new database named `name`.
+        #[writes(GameDb)]
+        BulkPairingGames = "bulkPairingGames" fn bulk_pairing_games(
+            account: Username,
+            id: LichessId,
+            name: DatabaseName
+        ) -> Reply<GameDbSaved>;
+        /// Starts a game's clocks now, with both players' logins: both are connected accounts.
+        StartGameClocks = "startGameClocks" fn start_game_clocks(
+            game: GameId,
+            white: Username,
+            black: Username
+        ) -> Reply<bool>;
     }
 
     /// Puzzles, the puzzle database, training runs and the voice input log.

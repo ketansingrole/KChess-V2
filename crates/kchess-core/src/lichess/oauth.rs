@@ -3,6 +3,7 @@
 //! right `state` and only once, the page the browser lands on, the token exchange, the account
 //! check and the save of the login.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -16,26 +17,35 @@ use tokio_util::sync::CancellationToken;
 use super::accounts::Lichess;
 use crate::host::Level;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
-use kchess_contracts::types::UsageKind;
+use kchess_contracts::types::{LichessServer, LoginCheck, UsageKind};
 
 /// The OAuth client id KChess sends to Lichess.
 pub const OAUTH_CLIENT_ID: &str = "kchess-desktop";
 
-/// Permissions asked for at login. Studies, tournaments, team Swiss events and messages need
-/// their own; accounts connected earlier are asked to reconnect the first time one is used.
-pub const OAUTH_SCOPES: [&str; 12] = [
+/// Permissions asked for at login. Accounts connected before one was added are asked to
+/// reconnect: Settings lists them up front (`loginChecks`), and a feature that needs it asks the
+/// first time it is used.
+pub const OAUTH_SCOPES: [&str; 20] = [
     "board:play",
+    "challenge:bulk",
     "challenge:read",
     "challenge:write",
+    "email:read",
+    "engine:read",
+    "engine:write",
     "follow:read",
     "follow:write",
     "msg:write",
+    "preference:read",
+    "preference:write",
     "puzzle:read",
     "puzzle:write",
     "study:read",
     "study:write",
-    "tournament:write",
+    "team:lead",
     "team:read",
+    "team:write",
+    "tournament:write",
 ];
 
 /// How long the browser has to come back to the callback (`Lichess login timed out.`).
@@ -403,6 +413,74 @@ impl Lichess {
             .save_login(username, &ciphertext, &current)
             .await
     }
+
+    /// The Lichess server code running now: when it was built and its commit.
+    pub async fn server_version(&self) -> CoreResult<LichessServer> {
+        let answer: VersionAnswer = self
+            .client()
+            .get("/api/version", &self.anonymous(UsageKind::Other))
+            .read_json()
+            .await?;
+        Ok(answer.server)
+    }
+
+    /// The connected accounts whose stored login lacks one of [`OAUTH_SCOPES`], asked of
+    /// Lichess in one `POST /api/token/test`. A login Lichess no longer knows misses every one.
+    /// Accounts without a readable login are left out: their own requests already ask to
+    /// reconnect.
+    pub async fn login_checks(&self) -> CoreResult<Vec<LoginCheck>> {
+        let mut logins = Vec::new();
+        for account in self.connected_accounts().await? {
+            if let Ok(Some(token)) = self.stored_login(&account).await {
+                logins.push((account, token));
+            }
+        }
+        if logins.is_empty() {
+            return Ok(Vec::new());
+        }
+        let tokens: Vec<&str> = logins.iter().map(|(_, token)| token.as_str()).collect();
+        let answer: HashMap<String, Option<TokenInfo>> = self
+            .client()
+            .post("/api/token/test", &self.anonymous(UsageKind::Other))
+            .text(tokens.join(","))
+            .read_json()
+            .await?;
+        Ok(logins
+            .into_iter()
+            .filter_map(|(username, token)| {
+                let granted = answer.get(&token).cloned().flatten();
+                let missing = missing_scopes(granted.as_ref().map(|info| info.scopes.as_str()));
+                (!missing.is_empty()).then_some(LoginCheck { username, missing })
+            })
+            .collect())
+    }
+}
+
+/// `GET /api/version`'s answer.
+#[derive(Deserialize)]
+struct VersionAnswer {
+    server: LichessServer,
+}
+
+/// What `POST /api/token/test` says of a token Lichess knows.
+#[derive(Deserialize, Clone)]
+struct TokenInfo {
+    /// The granted scopes, separated by commas.
+    #[serde(default)]
+    scopes: String,
+}
+
+/// The scopes of [`OAUTH_SCOPES`] not in `granted` (comma-separated); all of them for a login
+/// Lichess does not know.
+fn missing_scopes(granted: Option<&str>) -> Vec<String> {
+    let granted: Vec<&str> = granted
+        .map(|scopes| scopes.split(',').map(str::trim).collect())
+        .unwrap_or_default();
+    OAUTH_SCOPES
+        .iter()
+        .filter(|scope| !granted.contains(scope))
+        .map(|scope| scope.to_string())
+        .collect()
 }
 
 #[cfg(test)]
@@ -439,6 +517,23 @@ mod tests {
                 || url.contains("follow:read")
                 || url.contains("follow%3aread")
         );
+    }
+
+    #[test]
+    fn missing_scopes_are_those_not_granted() {
+        let all: Vec<String> = OAUTH_SCOPES.iter().map(|s| s.to_string()).collect();
+        assert_eq!(missing_scopes(None), all);
+        assert_eq!(
+            missing_scopes(Some(&OAUTH_SCOPES.join(","))),
+            Vec::<String>::new()
+        );
+        let older = OAUTH_SCOPES
+            .iter()
+            .filter(|scope| **scope != "team:lead")
+            .copied()
+            .collect::<Vec<_>>()
+            .join(", ");
+        assert_eq!(missing_scopes(Some(&older)), vec!["team:lead".to_string()]);
     }
 
     #[test]

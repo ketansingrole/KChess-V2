@@ -2,9 +2,11 @@
 
 pub mod accounts;
 pub mod adapters;
+pub mod bulk_pairing;
 pub mod challenges;
 pub mod client;
 pub mod decode;
+pub mod fide;
 pub mod lookups;
 pub mod oauth;
 pub mod online;
