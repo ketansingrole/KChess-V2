@@ -97,6 +97,9 @@ async fn online_methods_check_their_arguments_and_reach_lichess() {
             "Invalid action.",
         ),
         ("profiles", vec![json!("Alice")], "Invalid users."),
+        ("fidePlayer", vec![json!(0)], "Invalid FIDE id."),
+        ("fideRatings", vec![json!("35009192")], "Invalid FIDE id."),
+        ("searchFidePlayers", vec![json!(3)], "Invalid search."),
     ] {
         let error = core.call(method, args).await.unwrap_err();
         assert_eq!(error.message, message, "{method}");
@@ -203,6 +206,21 @@ async fn online_methods_check_their_arguments_and_reach_lichess() {
             "playerPerf",
             vec![json!("Alice"), json!("blitz")],
             "GET /api/user/Alice/perf/blitz",
+        ),
+        (
+            "searchFidePlayers",
+            vec![json!(" Carlsen ")],
+            "GET /api/fide/player?q=Carlsen",
+        ),
+        (
+            "fidePlayer",
+            vec![json!(1503014)],
+            "GET /api/fide/player/1503014",
+        ),
+        (
+            "fideRatings",
+            vec![json!(1503014)],
+            "GET /api/fide/player/1503014/ratings",
         ),
     ] {
         // The fixture's empty answers are not every endpoint's shape; only the request matters.
