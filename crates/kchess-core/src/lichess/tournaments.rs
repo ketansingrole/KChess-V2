@@ -795,6 +795,36 @@ async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) 
         if leads {
             events.led_teams.push(team.clone());
         }
+        let path = format!("/api/team/{}/swiss", path_segment(&team.id));
+        // A malformed line fails the team's read as it arrives.
+        let outcome = lichess
+            .client()
+            .get(
+                &path,
+                &lichess.client().counted(account, UsageKind::Tournament),
+            )
+            .query(&[("max", "10")])
+            .records("tournament", usize::MAX, |raw: Loose<RawSwiss>| {
+                let (summary, _) = swiss_read(raw.0?, Some(team.clone()));
+                (summary.status != TournamentStatus::Finished).then_some(summary)
+            })
+            .await;
+        let swiss_failed = outcome.is_err();
+        match outcome {
+            Ok(summaries) => events.swiss.extend(summaries),
+            Err(cause) => {
+                lichess.host().log(
+                    Level::Warn,
+                    "tournaments",
+                    &format!("Could not load Swiss events: {} {}", team.id, cause.message),
+                );
+                events.problems.push(format!(
+                    "Couldn’t load Swiss events of {}{}",
+                    team.name,
+                    team_problem(&cause)
+                ));
+            }
+        }
         let path = format!("/api/team/{}/arena", path_segment(&team.id));
         let outcome = lichess
             .client()
@@ -817,37 +847,12 @@ async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) 
                     "tournaments",
                     &format!("Could not load team arenas: {} {}", team.id, cause.message),
                 );
+                // One line a team: a failed Swiss list already named it.
+                if swiss_failed {
+                    continue;
+                }
                 events.problems.push(format!(
                     "Couldn’t load arenas of {}{}",
-                    team.name,
-                    team_problem(&cause)
-                ));
-            }
-        }
-        let path = format!("/api/team/{}/swiss", path_segment(&team.id));
-        // A malformed line fails the team's read as it arrives.
-        let outcome = lichess
-            .client()
-            .get(
-                &path,
-                &lichess.client().counted(account, UsageKind::Tournament),
-            )
-            .query(&[("max", "10")])
-            .records("tournament", usize::MAX, |raw: Loose<RawSwiss>| {
-                let (summary, _) = swiss_read(raw.0?, Some(team.clone()));
-                (summary.status != TournamentStatus::Finished).then_some(summary)
-            })
-            .await;
-        match outcome {
-            Ok(summaries) => events.swiss.extend(summaries),
-            Err(cause) => {
-                lichess.host().log(
-                    Level::Warn,
-                    "tournaments",
-                    &format!("Could not load Swiss events: {} {}", team.id, cause.message),
-                );
-                events.problems.push(format!(
-                    "Couldn’t load Swiss events of {}{}",
                     team.name,
                     team_problem(&cause)
                 ));

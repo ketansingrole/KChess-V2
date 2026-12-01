@@ -199,6 +199,99 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             vec!["POST /api/import"],
             true,
         ),
+        (
+            "tournamentResults",
+            vec![json!("Done1234"), json!(25)],
+            vec!["GET /api/tournament/Done1234/results?nb=25"],
+            false,
+        ),
+        (
+            "tournamentTeams",
+            vec![json!("Done1234")],
+            vec!["GET /api/tournament/Done1234/teams"],
+            false,
+        ),
+        (
+            "createdTournaments",
+            vec![json!("Bob")],
+            vec!["GET /api/user/Bob/tournament/created?nb=30"],
+            false,
+        ),
+        (
+            "playedTournaments",
+            vec![json!("Bob")],
+            vec!["GET /api/user/Bob/tournament/played?nb=30&performance=true"],
+            false,
+        ),
+        (
+            "updateTournament",
+            vec![
+                json!("Alice"),
+                json!("Mine1234"),
+                json!({ "clockTime": 3, "clockIncrement": 2, "minutes": 60, "variant": "standard", "rated": true }),
+            ],
+            vec!["POST /api/tournament/Mine1234"],
+            true,
+        ),
+        (
+            "updateTeamBattle",
+            vec![
+                json!("Alice"),
+                json!("Mine1234"),
+                json!(["club", "rivals"]),
+                json!(3),
+            ],
+            vec!["POST /api/tournament/team-battle/Mine1234"],
+            true,
+        ),
+        (
+            "terminateTournament",
+            vec![json!("arena"), json!("Mine1234"), json!("Alice")],
+            vec!["POST /api/tournament/Mine1234/terminate"],
+            true,
+        ),
+        (
+            "createSwiss",
+            vec![
+                json!("Alice"),
+                json!("club"),
+                json!({ "clockLimit": 300, "clockIncrement": 2, "nbRounds": 7, "variant": "standard", "rated": true }),
+            ],
+            vec!["POST /api/swiss/new/club"],
+            true,
+        ),
+        (
+            "updateSwiss",
+            vec![
+                json!("Alice"),
+                json!("Swiss123"),
+                json!({ "clockLimit": 300, "clockIncrement": 2, "nbRounds": 7, "variant": "standard", "rated": true }),
+            ],
+            vec!["POST /api/swiss/Swiss123/edit"],
+            true,
+        ),
+        (
+            "scheduleSwissRound",
+            vec![
+                json!("Alice"),
+                json!("Swiss123"),
+                json!(1_793_559_600_000i64),
+            ],
+            vec!["POST /api/swiss/Swiss123/schedule-next-round"],
+            true,
+        ),
+        (
+            "terminateTournament",
+            vec![json!("swiss"), json!("Swiss123"), json!("Alice")],
+            vec!["POST /api/swiss/Swiss123/terminate"],
+            true,
+        ),
+        (
+            "swissTrf",
+            vec![json!("Swiss123")],
+            vec!["GET /swiss/Swiss123.trf"],
+            false,
+        ),
     ];
     let mut answers = std::collections::HashMap::new();
     for (method, args, expected, signed) in calls {
