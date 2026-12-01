@@ -8,14 +8,14 @@ use kchess_contracts::core_api::LibraryApi;
 use kchess_contracts::types::{
     ClearedMisses, Drill, InsightsQuery, JoinedTournament, Library, MissedTactic, MistakeGame,
     MistakesAdded, NotificationEntry, NotificationInput, PlayedGame, RepertoireMisses,
-    RepertoireSchedule, SessionDocument, SessionKind, Study, StudyCommand, StudyCommandResult,
-    ViewPreference, ViewPreferences,
+    RepertoireSchedule, Reply, SessionDocument, SessionKind, Study, StudyCommand,
+    StudyCommandResult, ViewPreference, ViewPreferences,
 };
 use kchess_domain::misc::documents;
 use kchess_domain::misc::value::J;
 
 use crate::core::Core;
-use crate::store::{library, library_import, notifications, view_preferences};
+use crate::store::{library, library_import, notifications, studies, view_preferences};
 use crate::time::now_ms;
 use kchess_contracts::error::{CoreError, Result};
 
@@ -40,6 +40,102 @@ impl LibraryApi for Core {
                 library::run_study_command(ctx.db, command, now, incremental, based_on)
             })
             .await
+    }
+
+    async fn delete_cloud_chapter(
+        &self,
+        id: LibraryId,
+        chapter: LibraryId,
+    ) -> Result<Reply<StudyCommandResult>> {
+        let wanted = id.0.clone();
+        let study = self
+            .database
+            .write_async(move |ctx| {
+                library_import::migrate_studies(ctx.db)?;
+                let rows = library_import::read_study_rows(
+                    ctx.db,
+                    library_import::StudyBodies::Only(Some(&wanted)),
+                )?;
+                Ok(rows
+                    .into_iter()
+                    .filter_map(studies::Stored::into_study)
+                    .find(|study| study.id == wanted))
+            })
+            .await?
+            .ok_or_else(|| CoreError::new("That study no longer exists."))?;
+        let index = study
+            .chapters
+            .iter()
+            .position(|entry| entry.id == chapter.0)
+            .ok_or_else(|| CoreError::new("That chapter no longer exists."))?;
+        if study.chapters.len() == 1 {
+            return Err(CoreError::new("A study must keep at least one chapter."));
+        }
+        // The chapter on Lichess is the one at its place in the study as downloaded: only while
+        // no chapter was moved, added or removed since.
+        let stale =
+            || CoreError::new("Download the study again before deleting its chapters on Lichess.");
+        let cloud = study
+            .cloud
+            .clone()
+            .filter(|cloud| !cloud.structure_changed)
+            .ok_or_else(stale)?;
+        let (remote_chapter, baseline) = crate::lichess::studies::baseline_chapter(
+            &cloud.downloaded_pgn,
+            &cloud.id,
+            index,
+            study.chapters.len(),
+        )
+        .ok_or_else(stale)?;
+        let deleted = crate::lichess::studies::delete_chapter(
+            self.services.lichess(),
+            &cloud.account,
+            &cloud.id,
+            &remote_chapter,
+        )
+        .await?;
+        if let Reply::NeedsReconnect = deleted {
+            return Ok(Reply::NeedsReconnect);
+        }
+        let remaining: Vec<String> = study
+            .chapters
+            .iter()
+            .filter(|entry| entry.id != chapter.0)
+            .map(|entry| entry.id.clone())
+            .collect();
+        let now = now_ms() as f64;
+        let result = self
+            .database
+            .write_async(move |ctx| {
+                let removed = library::run_study_command(
+                    ctx.db,
+                    StudyCommand::RemoveChapter {
+                        id: id.0.clone(),
+                        chapter_id: chapter.0,
+                    },
+                    now,
+                    false,
+                    None,
+                )?;
+                // Linked again to the study as Lichess now holds it, so it keeps uploading.
+                let mut linked = library::run_study_command(
+                    ctx.db,
+                    StudyCommand::MarkCloud {
+                        id: id.0,
+                        account: cloud.account,
+                        remote_id: cloud.id,
+                        baseline,
+                        chapters: remaining,
+                    },
+                    now,
+                    false,
+                    None,
+                )?;
+                linked.id = removed.id;
+                Ok(linked)
+            })
+            .await?;
+        Ok(Reply::Done(result))
     }
 
     async fn save_archived_game(&self, game: ArchivedGame) -> Result<()> {

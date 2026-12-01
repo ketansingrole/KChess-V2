@@ -53,6 +53,8 @@ pub(crate) enum StudyAction {
     MoveChapterUp,
     MoveChapterDown,
     RemoveChapter,
+    /// Delete a Lichess study's chapter there and here.
+    RemoveCloudChapter,
     PreviousChapter,
     NextChapter,
 }
@@ -106,6 +108,15 @@ impl StudyBar {
         }
         if count > 1 {
             actions.push(StudyAction::RemoveChapter);
+            // Only while its chapters stand as downloaded: a chapter's place says which it is on
+            // Lichess.
+            if study
+                .cloud
+                .as_ref()
+                .is_some_and(|cloud| !cloud.structure_changed)
+            {
+                actions.push(StudyAction::RemoveCloudChapter);
+            }
         }
         if before.is_some() {
             actions.push(StudyAction::PreviousChapter);
@@ -161,6 +172,7 @@ impl StudyBar {
             StudyAction::MoveChapterUp => self.move_chapter(-1, window, cx),
             StudyAction::MoveChapterDown => self.move_chapter(1, window, cx),
             StudyAction::RemoveChapter => self.remove_chapter(window, cx),
+            StudyAction::RemoveCloudChapter => self.ask_remove_cloud_chapter(window, cx),
             StudyAction::PreviousChapter | StudyAction::NextChapter => {
                 let (before, after) = self.neighbours(cx);
                 let next = if action == StudyAction::NextChapter {
@@ -466,6 +478,97 @@ impl StudyBar {
     /// Delete the chapter shown: the board lets go of it first, so a pending save cannot bring it
     /// back; the next chapter opens, or this one again when it could not be deleted. The notice's
     /// Undo puts the chapter back where it was and opens it.
+    /// Asks before deleting the chapter shown on Lichess and here: there is no Undo.
+    fn ask_remove_cloud_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((study, chapter)) = self.open(cx) else {
+            return;
+        };
+        let name = study
+            .chapter(&chapter)
+            .map(|chapter| chapter.name.clone())
+            .unwrap_or_default();
+        let bar = cx.entity().downgrade();
+        crate::widgets::confirm_danger(
+            window,
+            cx,
+            "Delete this chapter on Lichess?",
+            format!("“{name}” will be deleted from the study on Lichess and on this computer."),
+            "Delete",
+            move |window, cx| {
+                bar.update(cx, |bar, cx| bar.remove_cloud_chapter(window, cx))
+                    .ok();
+            },
+        );
+    }
+
+    /// Deletes the chapter shown on Lichess, then here; the study stays linked.
+    fn remove_cloud_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(analysis) = self.analysis.upgrade() else {
+            return;
+        };
+        let Some((study, chapter)) = self.open(cx) else {
+            return;
+        };
+        let (id, account) = (
+            study.id.clone(),
+            study.cloud.map(|cloud| cloud.account).unwrap_or_default(),
+        );
+        // The board's edits are saved first: the chapter's are the person's to lose, not the
+        // others'.
+        let closed = analysis.update(cx, |analysis, cx| analysis.close_study(cx));
+        let library = Self::library(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            if !closed.await {
+                this.update(cx, |this, cx| {
+                    this.chapter_error = analysis.read(cx).study_error().map(str::to_string);
+                    cx.notify();
+                })
+                .ok();
+                return;
+            }
+            let Ok(deleted) = this.update(cx, |_, cx| {
+                cx.global::<crate::core::AppCore>().request(
+                    kchess_contracts::calls::DeleteCloudChapter {
+                        id: kchess_contracts::check::LibraryId(id.clone()),
+                        chapter: kchess_contracts::check::LibraryId(chapter.clone()),
+                    },
+                )
+            }) else {
+                return;
+            };
+            let deleted = deleted.await;
+            this.update_in(cx, |this, _, cx| {
+                let next = match deleted {
+                    Ok(kchess_contracts::types::Reply::Done(result)) => {
+                        library.update(cx, |library, cx| {
+                            library.apply(&result);
+                            cx.notify();
+                        });
+                        result.id
+                    }
+                    Ok(kchess_contracts::types::Reply::NeedsReconnect) => {
+                        this.chapter_error =
+                            Some(format!("Connect @{account} again to allow study access"));
+                        Some(chapter.clone())
+                    }
+                    Err(cause) => {
+                        this.chapter_error = Some(kchess_app::loading::failure("studies", &cause));
+                        Some(chapter.clone())
+                    }
+                };
+                let opened = analysis.update(cx, |analysis, cx| {
+                    analysis.open_study(&id, next.as_deref(), cx)
+                });
+                if let Err(cause) = opened {
+                    this.chapter_error = Some(cause);
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     fn remove_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(analysis) = self.analysis.upgrade() else {
             return;
