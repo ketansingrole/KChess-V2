@@ -755,7 +755,10 @@ impl OnlinePage {
                 .border_t_1()
                 .border_color(palette.border)
                 .child(
+                    // The summary wraps before Start is pushed out of the card.
                     v_flex()
+                        .flex_1()
+                        .min_w_0()
                         .text_size(px(13.))
                         .child(div().font_weight(FontWeight::MEDIUM).child(summary_line))
                         .when(!form.correspondence, |column| {
@@ -780,6 +783,7 @@ impl OnlinePage {
                     Button::new("online-start")
                         .primary()
                         .large()
+                        .flex_none()
                         .icon(if form.computer {
                             icon("cpu")
                         } else if targeted {
