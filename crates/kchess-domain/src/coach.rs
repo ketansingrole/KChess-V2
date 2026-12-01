@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Position, Role};
 
-use crate::records::review::{ReviewEval, StoredReview};
+use crate::records::review::StoredReview;
 use crate::rules;
 use crate::tactics::{self, LineFacts, MoveFacts, Tactic};
 
@@ -368,25 +368,13 @@ pub fn review_moment(review: &StoredReview, index: usize) -> Option<Value> {
         let chosen = rules::parse_uci(played).and_then(|uci| rules::legal_move(&start, uci))?;
         start.play_unchecked(chosen);
     }
-    let played = review.moves.get(index)?;
-    let fen = rules::make_fen(&start);
-    let eval = |i: usize| review.evals.get(i).and_then(Option::as_ref);
-    let (before, after) = (eval(index), eval(index + 1));
-    let line = |eval: Option<&ReviewEval>| -> Vec<String> {
-        let Some(eval) = eval else {
-            return Vec::new();
-        };
-        eval.pv
-            .clone()
-            .filter(|pv| !pv.is_empty())
-            .or_else(|| eval.best.clone().map(|best| vec![best]))
-            .unwrap_or_default()
-    };
-    let (best, refutation) = (line(before), line(after));
-    let mates = tactics::Mates {
-        before: before.and_then(|eval| eval.mate).map(|mate| mate as i32),
-        after: after.and_then(|eval| eval.mate).map(|mate| mate as i32),
-    };
+    let tactics::Moment {
+        fen,
+        played,
+        best,
+        refutation,
+        mates,
+    } = tactics::moment(review, index, rules::make_fen(&start))?;
     let facts = tactics::move_facts(&fen, played, &best, &refutation, mates)?;
     let mut request = json!({
         "kind": "move",

@@ -687,6 +687,63 @@ fn an_insights_endgame_opens_the_positions_it_let_go(cx: &mut gpui_kit::TestAppC
     );
 }
 
+/// Insights → Tactics you miss: a synced game Lichess analysed, where your 1. a3 was a blunder
+/// that let Nc7+ go, counts one missed fork; its line opens Your mistakes on that position alone,
+/// with the fork to find.
+#[gpui_kit::test]
+fn an_insights_tactic_opens_its_positions_in_your_mistakes(cx: &mut gpui_kit::TestAppContext) {
+    use super::fake_lichess::set_up;
+    use crate::pages::insights::InsightsPage;
+    use kchess_contracts::types::MissedTactic;
+    let fen = "r3k3/pp3ppp/8/1N6/8/8/PPP2PPP/4K3 w - - 0 1";
+    let mut app = Harness::start(cx);
+    let _lichess = app.connect_with("Tactician", false, |session| {
+        let mut game = set_up("Fork0001", "Tactician", true, fen, "a3 h6", Some("black"));
+        game["analysis"] = serde_json::json!([
+            { "eval": 0, "best": "b5c7", "variation": "Nc7+ Kd7 Nxa8",
+              "judgment": { "name": "Blunder", "comment": "Nc7+ was best." } },
+            { "eval": 0 },
+        ]);
+        session.synced = vec![game];
+    });
+    app.open("Insights");
+    app.wait_for("the reviewed game's tactics", |_, cx| {
+        crate::shell::view::<InsightsPage>(cx).is_some_and(|page| {
+            let page = page.read(cx);
+            page.settled() && page.report().is_some_and(|report| report.tactics.is_some())
+        })
+    });
+    let line = app.find(("insights-tactic", 0usize));
+    assert_eq!(line.label(), Some("Forks missed: once"));
+    let middle = app.with_window(|window, _| {
+        let size = window.viewport_size();
+        gpui_kit::point(size.width * 0.6, size.height / 2.)
+    });
+    app.scroll_point(middle, gpui_kit::px(-400.));
+    app.click(("insights-tactic", 0usize));
+    app.wait_for("the missed fork on the board", |_, cx| {
+        crate::shell::view::<crate::pages::practice::PracticePage>(cx)
+            .and_then(|page| page.read(cx).mistakes())
+            .is_some_and(|mistakes| mistakes.read(cx).current().is_some())
+    });
+    let (tactic, drill) = app.with_window(|_, cx| {
+        let mistakes = crate::shell::view::<crate::pages::practice::PracticePage>(cx)
+            .and_then(|page| page.read(cx).mistakes())
+            .expect("Your mistakes");
+        let mistakes = mistakes.read(cx);
+        (
+            mistakes.tactic(),
+            mistakes.current().cloned().expect("a drill"),
+        )
+    });
+    assert_eq!(tactic, Some(MissedTactic::MissedFork));
+    assert_eq!(drill.tactic, Some(MissedTactic::MissedFork));
+    assert_eq!(
+        (drill.fen.as_str(), drill.solution[0].as_str()),
+        (fen, "b5c7")
+    );
+}
+
 /// Practice → Endgames → Your endgames: with the tablebases on disk, the KR vs K your game drew
 /// by leaving the rook to be taken is a drill from the position before that move, with White,
 /// to win; the game that kept the rook safe is not one.

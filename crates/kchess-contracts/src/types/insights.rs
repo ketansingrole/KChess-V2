@@ -87,6 +87,10 @@ pub struct InsightsReport {
     pub accuracy: Option<AccuracyReport>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_use: Option<TimeUseReport>,
+    /// The tactics behind the player's mistakes and blunders in the reviewed games; none without
+    /// a reviewed game.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tactics: Option<TacticsReport>,
     /// How the endgames the tablebases decide went; none for a variant.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endgames: Option<EndgameReport>,
@@ -194,6 +198,23 @@ pub struct AccuracyReport {
     )]
     pub acpl: Option<f64>,
     pub per_game: MistakeRates,
+}
+
+/// The tactics behind the player's mistakes and blunders, from the reviewed games.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct TacticsReport {
+    /// The reviewed games read, the newest first.
+    pub games: i64,
+    /// Each kind found, most often first.
+    pub kinds: Vec<TacticRecord>,
+}
+
+/// One kind of tactic: how often it was behind a mistake, and how its games ended.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct TacticRecord {
+    pub tactic: MissedTactic,
+    pub moves: i64,
+    pub record: GameRecord,
 }
 
 /// Inaccuracies, mistakes and blunders per reviewed game.
