@@ -564,6 +564,22 @@ pub fn game_pgn(db: &Connection, account: &str, id: &str) -> Result<Option<Strin
     Ok(pgn.flatten())
 }
 
+/// A synced game by its id alone, with its PGN: a pasted link names a game but not the account
+/// that synced it. When several accounts played it, the first by name.
+pub fn synced_game(db: &Connection, id: &str) -> Result<Option<LichessGame>> {
+    db.query_row(
+        "SELECT * FROM games WHERE id = ? ORDER BY account COLLATE NOCASE LIMIT 1",
+        [id],
+        |row| {
+            let mut game = game_from_row(row)?;
+            game.pgn = row.get("pgn")?;
+            Ok(game)
+        },
+    )
+    .optional()
+    .sql()
+}
+
 /// A cached document as `{ value, fetchedAt }`, or null when absent or unreadable.
 pub fn read_api_cache(host: &dyn Host, db: &Connection, key: &str) -> Result<Value> {
     let row = db

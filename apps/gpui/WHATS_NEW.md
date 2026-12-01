@@ -9,11 +9,12 @@ with nothing there.
 
 ## Unreleased
 
-Players looks up Chess.com players too.
+Players looks up Chess.com players too, and a Chess.com game link opens your game on the analysis board.
 
 ### Added
 
 - Players looks up Chess.com players too: choose Chess.com above the search to see a player's rating in each speed, their best rating and their wins, draws and losses.
+- Paste a Chess.com game link into Quick Pick or the analysis board's Import to open that game, from your side, once your Chess.com games are synced.
 
 ## 2026.11.11 (2026-11-30)
 
