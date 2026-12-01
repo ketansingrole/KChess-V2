@@ -163,7 +163,9 @@ impl GameDb {
     /// Read the list again; `clear`: a read that works clears the failure shown.
     fn read_status(&mut self, clear: bool, cx: &mut Context<Self>) {
         let status = cx.global::<AppCore>().request(calls::GameDbStatus {});
-        let asked = self.reads.current();
+        // Each read is a turn of its own: the core answers them in any order, and one asked
+        // before another window's change could come after the read the change started.
+        let asked = self.reads.start();
         cx.spawn(async move |this, cx| {
             let status = status.await;
             this.update(cx, |this, cx| {

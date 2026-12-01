@@ -197,6 +197,48 @@ fn an_imports_progress_follows_the_core_with_a_database_shown(cx: &mut gpui_kit:
     });
 }
 
+/// A status read asked before another window renamed a database, answered after the read the
+/// rename started, no longer shows the old name: every read shared one turn, and the last to
+/// arrive was shown.
+#[gpui_kit::test]
+fn an_earlier_status_read_does_not_undo_a_rename_elsewhere(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_board::game_db::GameDbHandle;
+    use kchess_contracts::calls::{GameDbRename, GameDbStatus};
+    use kchess_contracts::check::{DatabaseId, DatabaseName};
+    let mut app = Harness::start(cx);
+    app.open("Game database");
+    import_games(&mut app);
+    let names = |cx: &gpui_kit::App| -> Vec<String> {
+        cx.global::<GameDbHandle>()
+            .0
+            .read(cx)
+            .databases()
+            .iter()
+            .map(|database| database.name.clone())
+            .collect()
+    };
+    let id = app.cx.update(|cx| {
+        cx.global::<GameDbHandle>().0.read(cx).databases()[0]
+            .id
+            .clone()
+    });
+    let early = app.hold_answers::<GameDbStatus>();
+    app.cx.update(|cx| {
+        let db = cx.global::<GameDbHandle>().0.clone();
+        db.update(cx, |db, cx| db.refresh(cx));
+    });
+    early.stop_holding();
+    app.request(GameDbRename {
+        database: DatabaseId(id),
+        name: DatabaseName("Renamed elsewhere".into()),
+    });
+    app.changed_elsewhere(&[kchess_contracts::types::ProfileArea::GameDb]);
+    let renamed = |cx: &gpui_kit::App| names(cx) == ["Renamed elsewhere"];
+    app.wait_for("the database renamed elsewhere", |_, cx| renamed(cx));
+    early.release();
+    app.holds_for_a_while("the new name", |_, cx| renamed(cx));
+}
+
 /// Every game database is listed to manage, with where it came from, its games and size, and
 /// their total: from the Database page and from Settings → Data, which shows the total too.
 /// Deleting one there asks first, then leaves the list and the page without it.
