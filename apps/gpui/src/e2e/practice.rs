@@ -1748,6 +1748,48 @@ fn only_the_latest_read_of_the_repertoire_misses_counts(cx: &mut gpui_kit::TestA
     assert_eq!(count(&mut app), 1, "a read from before the miss");
 }
 
+/// Each write of the repertoire misses answers with them all, in any order: a miss's answer from
+/// before Forget mistakes, arriving after it, put the forgotten misses back.
+#[gpui_kit::test]
+fn an_earlier_miss_answer_does_not_undo_forget_mistakes(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = practice(cx);
+    tab(&mut app, crate::pages::practice::Tab::Openings);
+    let trainer = app.cx.update(|cx| {
+        crate::shell::view::<crate::pages::practice::PracticePage>(cx)
+            .and_then(|page| page.read(cx).repertoire())
+            .expect("the repertoire trainer")
+    });
+    app.cx.update(|cx| {
+        let choice = crate::game::OpeningChoice {
+            name: "Italian Game".into(),
+            moves: vec!["e2e4".into(), "e7e5".into(), "g1f3".into()],
+        };
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::RepertoireOpening(Some(choice)),
+        );
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::RepertoireStudy(Some("opening".into())),
+        );
+    });
+    app.cx.run_until_parked();
+    let fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+    let early = app.hold_answers::<kchess_contracts::calls::RecordRepertoireMiss>();
+    app.cx
+        .update(|cx| trainer.update(cx, |t, cx| t.miss_at(fen.to_string(), cx)));
+    early.stop_holding();
+    assert!(app.enabled("forget-mistakes"));
+    app.click("forget-mistakes");
+    app.wait_for("the misses forgotten", |_, cx| {
+        trainer.read(cx).missed_repertoires() == 0
+    });
+    early.release();
+    app.holds_for_a_while("no misses", |_, cx| {
+        trainer.read(cx).missed_repertoires() == 0
+    });
+}
+
 /// Another window added or answered drills: the open Mistakes tab lists the profile's. It kept
 /// the drills it had until the tab was opened again.
 #[gpui_kit::test]
