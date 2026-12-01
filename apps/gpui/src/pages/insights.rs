@@ -17,7 +17,7 @@ use kchess_contracts::check::DatabaseId;
 use kchess_contracts::types::{
     Blunders, DatabaseSource, EndgameRecord, EndgameReport, GameRecord, InsightsFilters,
     InsightsQuery, InsightsReport, OpeningRecord, Speed, StructureRecord, StructureReport,
-    TimeUseReport,
+    TacticsReport, TimeUseReport,
 };
 use kchess_domain::variant::Variant;
 
@@ -810,6 +810,51 @@ fn structure_parts(
     .collect()
 }
 
+/// The tactics behind the player's mistakes and blunders, each kind a result row of the games
+/// it was in, which opens that kind's positions in Your mistakes (from `query`'s games; a
+/// downloaded player's, with none, are no positions of yours to practise).
+fn tactic_parts(
+    tactics: Option<&TacticsReport>,
+    query: Option<&InsightsQuery>,
+    palette: &Palette,
+) -> Vec<(&'static str, Vec<AnyElement>)> {
+    let Some(tactics) = tactics.filter(|tactics| !tactics.kinds.is_empty()) else {
+        return Vec::new();
+    };
+    let rows = tactics
+        .kinds
+        .iter()
+        .enumerate()
+        .map(|(index, kind)| {
+            let label = kind.tactic.label();
+            let times = match kind.moves {
+                1 => "once".to_string(),
+                moves => format!("{moves} times"),
+            };
+            let row = widgets::result_row(
+                label.to_string(),
+                Some(times.clone()),
+                record(&kind.record),
+                palette,
+            );
+            let Some(query) = query else {
+                return div().child(row).into_any_element();
+            };
+            let (query, tactic) = (query.clone(), kind.tactic);
+            opening_row(
+                ("insights-tactic", index),
+                format!("{label}: {times}"),
+                row,
+                palette,
+                move |window, cx| {
+                    kchess_practice::practise_tactic(query.clone(), tactic, window, cx)
+                },
+            )
+        })
+        .collect();
+    vec![("Tactics you miss", rows)]
+}
+
 /// The endgames the tablebases decide, won ones and drawn ones, each kind of endgame a result
 /// row; one whose win or draw a move of yours let go opens those positions in Your endgames
 /// (a downloaded player's, `theirs`, are no positions of yours to practise). Without the
@@ -1024,8 +1069,10 @@ impl Render for InsightsPage {
                     .find(|database| database.source == DatabaseSource::Own)
                     .map(|database| database.id.clone()),
             };
+            let query = self.query(cx);
             self.breakdowns(
                 &report,
+                &query,
                 own.as_deref(),
                 self.area.size_in(window).width,
                 &palette,
@@ -1057,6 +1104,7 @@ impl InsightsPage {
     fn breakdowns(
         &self,
         report: &InsightsReport,
+        query: &InsightsQuery,
         own: Option<&str>,
         width: Pixels,
         palette: &Palette,
@@ -1120,6 +1168,11 @@ impl InsightsPage {
             .into_iter()
             .filter(|(title, rows)| *title != "By clock" || !rows.is_empty())
             .map(|(title, rows)| (title, result_rows(rows, palette)))
+            .chain(tactic_parts(
+                report.tactics.as_ref(),
+                (!theirs).then_some(query),
+                palette,
+            ))
             .chain(endgame_parts(report.endgames.as_ref(), theirs, palette))
             .chain(structure_parts(
                 report.structures.as_ref(),

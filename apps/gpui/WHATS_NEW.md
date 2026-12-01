@@ -9,11 +9,12 @@ with nothing there.
 
 ## Unreleased
 
-A Chess.com game link opens your game on the analysis board, and you can rename your game databases.
+A Chess.com game link opens your game on the analysis board, Insights shows which tactics your mistakes come from and Practice drills that kind, and you can rename your game databases.
 
 ### Added
 
 - Paste a Chess.com game link into Quick Pick or the analysis board's Import to open that game, from your side, once your Chess.com games are synced.
+- Insights counts the tactics behind your mistakes and blunders in your reviewed games, such as pieces left hanging or forks missed. Click one to practise only those positions in Your mistakes.
 - Rename on the Database page, and in Manage, gives a game database a new name.
 
 ## 2026.11.11 (2026-11-30)
