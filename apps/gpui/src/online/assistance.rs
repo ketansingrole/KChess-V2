@@ -98,6 +98,25 @@ impl OnlineState {
         }));
     }
 
+    /// Where the retry of a failed check stands, for a test that waits on it to say.
+    #[cfg(test)]
+    pub fn retry_state(&self) -> String {
+        format!(
+            "timer set: {}, next wait: {:?}, retry waiting on a check: {}, pause: {:?}, phase: {:?}, help: {:?}, checks started: {}, connection: {:?}",
+            self._recheck.is_some(),
+            self.recheck_after,
+            self.recheck_due,
+            self.pause(),
+            self.phase,
+            self.assistance,
+            self.resumes,
+            self.model
+                .online_connection
+                .as_ref()
+                .map(|connection| (connection.lane, connection.phase)),
+        )
+    }
+
     /// A retry that came due during a check is made once that check has failed too.
     pub(super) fn retry_if_due(&mut self, cx: &mut Context<Self>) {
         if !self.recheck_due {
