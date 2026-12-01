@@ -9,7 +9,7 @@ use kchess_contracts::types::{
     BroadcastAlert, BroadcastForm, BroadcastPage, BroadcastPlayer, BroadcastPlayerDetail,
     BroadcastPushed, BroadcastRoundForm, BroadcastRoundPlace, BroadcastRoundRef, BroadcastSummary,
     BroadcastTeam, BroadcastTourDetail, ChatLine, LiveGame, LiveStreamer, MyBroadcastRound,
-    PlayerGame, Reply, TvChannel, WatchTarget,
+    PlayerGame, Reply, Simul, TvChannel, WatchTarget,
 };
 
 use crate::core::Core;
@@ -61,6 +61,10 @@ impl SpectateApi for Core {
 
     async fn live_streamers(&self) -> Result<Vec<LiveStreamer>> {
         watch::live_streamers(self.services.lichess()).await
+    }
+
+    async fn current_simuls(&self) -> Result<Vec<Simul>> {
+        watch::current_simuls(self.services.lichess()).await
     }
 
     async fn watch_players_games(&self, usernames: StreamUsers) -> Result<u64> {

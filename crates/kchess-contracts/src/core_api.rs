@@ -467,6 +467,8 @@ core_api! {
         ) -> Vec<LiveGame>;
         /// Who is streaming chess now.
         LiveStreamers = "liveStreamers" fn live_streamers() -> Vec<LiveStreamer>;
+        /// The simuls running now, then those still taking players, as Lichess lists them.
+        CurrentSimuls = "currentSimuls" fn current_simuls() -> Vec<Simul>;
         /// Follow the games the players play against each other, as they start and end; the
         /// games in progress on `watch:games`. Answers the stream's session.
         WatchPlayersGames = "watchPlayersGames" fn watch_players_games(
