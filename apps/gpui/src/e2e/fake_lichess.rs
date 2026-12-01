@@ -551,6 +551,10 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             None => not_found(out),
         };
     }
+    // The tournaments' public pages: results, teams, games, a Swiss event and a player's arenas.
+    if let Some(answer) = tournament_public(&request, out) {
+        return answer;
+    }
     match (request.method.as_str(), request.path()) {
         ("GET", "/api/broadcast/top") => return reply(out, &broadcast_listing()),
         ("GET", "/display") => {
@@ -636,75 +640,6 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
                     "standing": { "page": 1, "players": [] },
                 }),
             );
-        }
-        // A finished arena of 30 players: its results, a page of 25 at a time, and its games.
-        ("GET", path) if path == format!("/api/tournament/{DONE_ARENA}") => {
-            return reply(out, &done_arena());
-        }
-        ("GET", path) if path == format!("/api/tournament/{DONE_ARENA}/results") => {
-            let asked: usize = request
-                .query("nb")
-                .and_then(|nb| nb.parse().ok())
-                .unwrap_or(10);
-            let rows: Vec<Value> = (1..=30usize.min(asked))
-                .map(|rank| {
-                    json!({ "rank": rank, "score": 40 - rank, "rating": 2000 - rank,
-                            "username": format!("Finisher{rank}"), "performance": 2100 - rank })
-                })
-                .collect();
-            return ndjson_lines(out, &rows);
-        }
-        ("GET", path)
-            if path == format!("/api/tournament/{DONE_ARENA}/games")
-                || path == format!("/api/swiss/{SWISS}/games") =>
-        {
-            return pgn(out, EVENT_GAMES);
-        }
-        // A team battle the test account made, before it starts, and its teams.
-        ("GET", path) if path == format!("/api/tournament/{BATTLE}") => {
-            return reply(out, &battle());
-        }
-        ("GET", path) if path == format!("/api/tournament/{BATTLE}/teams") => {
-            return reply(
-                out,
-                &json!({ "id": BATTLE, "teams": [
-                    { "rank": 1, "id": "kc-club", "score": 12, "players": [
-                        { "user": { "name": "Clubber", "id": "clubber" }, "score": 7 },
-                    ] },
-                    { "rank": 2, "id": "kc-rivals", "score": 5, "players": [] },
-                ] }),
-            );
-        }
-        // A running Swiss event the test account made, its results and its report file.
-        ("GET", path) if path == format!("/api/swiss/{SWISS}") => {
-            return reply(out, &swiss_event());
-        }
-        ("GET", path) if path == format!("/api/swiss/{SWISS}/results") => {
-            return ndjson_lines(
-                out,
-                &[json!({ "rank": 1, "username": "Tester", "rating": 1800, "points": 1 })],
-            );
-        }
-        ("GET", path) if path == format!("/swiss/{SWISS}.trf") => {
-            return kchess_testkit::respond(out, 200, "text/plain", SWISS_TRF.as_bytes());
-        }
-        ("GET", path) if path == format!("/api/user/{ORGANISER}") => {
-            return reply(out, &account(ORGANISER));
-        }
-        // The arenas `ORGANISER` played and made.
-        ("GET", path) if path == format!("/api/user/{ORGANISER}/tournament/played") => {
-            let mut played = done_arena_listed();
-            played["fullName"] = json!("Played Arena");
-            return ndjson_lines(
-                out,
-                &[json!({ "tournament": played,
-                          "player": { "rank": 4, "score": 21, "games": 9, "performance": 1990 } })],
-            );
-        }
-        ("GET", path) if path == format!("/api/user/{ORGANISER}/tournament/created") => {
-            let mut made = done_arena_listed();
-            made["fullName"] = json!("Organised Arena");
-            return ndjson_lines(out, &[made]);
         }
         // A public study's chapter, and the whole study (two chapters, the first answering).
         ("GET", path)
@@ -1288,6 +1223,74 @@ pub static HELD_GAME_ASKED: AtomicBool = AtomicBool::new(false);
 pub static HELD_GAME_RELEASED: AtomicBool = AtomicBool::new(false);
 /// A public study, the chapter its link names, and one in a variant the board cannot play.
 pub const ARENA: &str = "kcArena1";
+/// The public tournament routes `serve` answers, or None for another path.
+fn tournament_public(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> {
+    Some(match (request.method.as_str(), request.path()) {
+        // A finished arena of 30 players: its results, a page of 25 at a time, and its games.
+        ("GET", path) if path == format!("/api/tournament/{DONE_ARENA}") => {
+            reply(out, &done_arena())
+        }
+        ("GET", path) if path == format!("/api/tournament/{DONE_ARENA}/results") => {
+            let asked: usize = request
+                .query("nb")
+                .and_then(|nb| nb.parse().ok())
+                .unwrap_or(10);
+            let rows: Vec<Value> = (1..=30usize.min(asked))
+                .map(|rank| {
+                    json!({ "rank": rank, "score": 40 - rank, "rating": 2000 - rank,
+                            "username": format!("Finisher{rank}"), "performance": 2100 - rank })
+                })
+                .collect();
+            ndjson_lines(out, &rows)
+        }
+        ("GET", path)
+            if path == format!("/api/tournament/{DONE_ARENA}/games")
+                || path == format!("/api/swiss/{SWISS}/games") =>
+        {
+            pgn(out, EVENT_GAMES)
+        }
+        // A team battle the test account made, before it starts, and its teams.
+        ("GET", path) if path == format!("/api/tournament/{BATTLE}") => reply(out, &battle()),
+        ("GET", path) if path == format!("/api/tournament/{BATTLE}/teams") => reply(
+            out,
+            &json!({ "id": BATTLE, "teams": [
+                    { "rank": 1, "id": "kc-club", "score": 12, "players": [
+                        { "user": { "name": "Clubber", "id": "clubber" }, "score": 7 },
+                    ] },
+                    { "rank": 2, "id": "kc-rivals", "score": 5, "players": [] },
+                ] }),
+        ),
+        // A running Swiss event the test account made, its results and its report file.
+        ("GET", path) if path == format!("/api/swiss/{SWISS}") => reply(out, &swiss_event()),
+        ("GET", path) if path == format!("/api/swiss/{SWISS}/results") => ndjson_lines(
+            out,
+            &[json!({ "rank": 1, "username": "Tester", "rating": 1800, "points": 1 })],
+        ),
+        ("GET", path) if path == format!("/swiss/{SWISS}.trf") => {
+            kchess_testkit::respond(out, 200, "text/plain", SWISS_TRF.as_bytes())
+        }
+        ("GET", path) if path == format!("/api/user/{ORGANISER}") => {
+            reply(out, &account(ORGANISER))
+        }
+        // The arenas `ORGANISER` played and made.
+        ("GET", path) if path == format!("/api/user/{ORGANISER}/tournament/played") => {
+            let mut played = done_arena_listed();
+            played["fullName"] = json!("Played Arena");
+            ndjson_lines(
+                out,
+                &[json!({ "tournament": played,
+                          "player": { "rank": 4, "score": 21, "games": 9, "performance": 1990 } })],
+            )
+        }
+        ("GET", path) if path == format!("/api/user/{ORGANISER}/tournament/created") => {
+            let mut made = done_arena_listed();
+            made["fullName"] = json!("Organised Arena");
+            ndjson_lines(out, &[made])
+        }
+        _ => return None,
+    })
+}
+
 /// A finished arena of 30 players, with results and games.
 pub const DONE_ARENA: &str = "kcDoneA1";
 /// A team battle the test account (`Tester`) made, not yet started.
