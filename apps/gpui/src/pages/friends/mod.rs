@@ -3,7 +3,7 @@
 //! connected accounts have fared against them, and their synced games — with follow, import
 //! from Lichess, sync, clear and remove.
 
-use crate::loading::Loading;
+use crate::loading::{Epoch, Loading};
 use crate::pages::PageView;
 use kchess_app::log::ResultExt as _;
 use kchess_contracts::calls;
@@ -71,6 +71,10 @@ pub struct FriendsPage {
     /// When every profile was last asked for.
     profiles_asked: Option<std::time::Instant>,
     status: HashMap<String, UserPresence>,
+    /// The presence polls: the core answers them on its own threads, in any order, so only the
+    /// latest poll's answers are shown. An earlier one's could come after it, and a player who
+    /// had come online showed offline again.
+    presence_polls: Epoch,
     /// The list's order, by presence as it was when the page opened (or when presence first
     /// came): later presence shows in place. Resorted on every poll, a friend starting a game
     /// swapped rows with the one under the pointer, Challenge and all. None until presence is
@@ -79,6 +83,8 @@ pub struct FriendsPage {
     loading: bool,
     /// `gameLibraryOverview().versus`: the connected accounts' record against each player.
     versus: BTreeMap<String, GameRecord>,
+    /// The reads of `versus`, in any order as `presence_polls`: only the latest one's is shown.
+    versus_reads: Epoch,
     /// How many players were followed at the last look.
     followed: usize,
     importer: Option<Entity<ImportDialog>>,
@@ -166,9 +172,11 @@ impl FriendsPage {
             profiles: HashMap::new(),
             profiles_asked: None,
             status: HashMap::new(),
+            presence_polls: Epoch::default(),
             order: None,
             loading: false,
             versus: BTreeMap::new(),
+            versus_reads: Epoch::default(),
             followed: 0,
             importer: None,
             timeline: None,
@@ -178,6 +186,21 @@ impl FriendsPage {
             _poll: poll,
             _subscriptions: subscriptions,
         }
+    }
+
+    /// Whether the list shows `name` online.
+    #[cfg(test)]
+    pub(crate) fn online(&self, name: &str) -> bool {
+        self.status
+            .get(&key(name))
+            .is_some_and(|presence| presence.online)
+    }
+
+    /// The record against `name` the list shows ("1W 0L 0D").
+    #[cfg(test)]
+    pub(crate) fn record(&self, name: &str) -> Option<String> {
+        let versus = self.versus.get(&key(name))?;
+        Some(format!("{}W {}L {}D", versus.win, versus.loss, versus.draw))
     }
 
     fn friends(cx: &App) -> Vec<Account> {
@@ -220,11 +243,14 @@ impl FriendsPage {
     }
 
     fn load_versus(&mut self, cx: &mut Context<Self>) {
+        let turn = self.versus_reads.start();
         let overview = cx
             .global::<AppCore>()
             .request(calls::GameLibraryOverview {});
-        crate::loading::fetch(cx, "friends", overview, |this, overview, _| {
-            this.versus = overview.versus;
+        crate::loading::fetch(cx, "friends", overview, move |this, overview, _| {
+            if this.versus_reads.is_current(turn) {
+                this.versus = overview.versus;
+            }
         });
     }
 
@@ -310,12 +336,16 @@ impl FriendsPage {
             .map(|friend| friend.username)
             .collect();
         let core = cx.global::<AppCore>().clone();
+        // Every chunk of one poll is the same turn.
+        let turn = self.presence_polls.start();
         for chunk in names.chunks(PRESENCE_CHUNK) {
             let presence = core.request(calls::Presence {
                 usernames: PresenceUsers(chunk.to_vec()),
             });
-            crate::loading::fetch(cx, "friends", presence, |this, report, cx| {
-                this.presence_arrived(report.users, cx);
+            crate::loading::fetch(cx, "friends", presence, move |this, report, cx| {
+                if this.presence_polls.is_current(turn) {
+                    this.presence_arrived(report.users, cx);
+                }
             });
         }
     }
