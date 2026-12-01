@@ -7,6 +7,7 @@ pub mod client;
 pub mod decode;
 pub mod lookups;
 pub mod oauth;
+pub mod play;
 pub mod online;
 pub mod policy;
 pub mod puzzles;

@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 
 use crate::host::Host;
+use kchess_contracts::error::{CoreError, Result as CoreResult};
 pub use kchess_domain::records::challenge::{
     ChallengeEvent, ChallengeInfo, PlayerRef, TimeControl, read_challenge_event,
 };
@@ -145,6 +146,45 @@ impl ChallengeInbox {
         Some(fresh)
     }
 
+    /// A challenge `account` read by its link (`GET /api/challenge/{id}/show`). One still open
+    /// joins the inbox, where it is accepted, declined or withdrawn as any other; one already
+    /// answered, or sent to another player, is refused with what happened to it.
+    pub fn shown(&self, account: &str, raw: &Value) -> CoreResult<ChallengeInfo> {
+        let status = raw.get("status").and_then(Value::as_str).unwrap_or("");
+        let gone = match status {
+            "created" | "offline" => None,
+            "accepted" => Some("That challenge was already accepted."),
+            "declined" => Some("That challenge was declined."),
+            "canceled" => Some("That challenge was withdrawn."),
+            _ => Some("That challenge is no longer open."),
+        };
+        if let Some(message) = gone {
+            return Err(CoreError::new(message));
+        }
+        let ours = |key: &str| {
+            raw.get(key)
+                .and_then(|user| user.get("id"))
+                .and_then(Value::as_str)
+                .is_some_and(|id| id.eq_ignore_ascii_case(account))
+        };
+        // Sent to someone else: only they can answer it. An open one (no one named) is anyone's.
+        let named = raw.get("destUser").is_some_and(|user| !user.is_null());
+        if named && !ours("destUser") && !ours("challenger") {
+            return Err(CoreError::new(format!(
+                "That challenge is for another player, not @{account}."
+            )));
+        }
+        // A show has no `compat`; Lichess keeps bullet off the Board API.
+        let speed = raw.get("speed").and_then(Value::as_str).unwrap_or("");
+        let board = !matches!(speed, "bullet" | "ultraBullet");
+        let event = json!({ "type": "challenge", "challenge": raw, "compat": { "board": board } });
+        let Some(read) = read_challenge_event(account, &event, (self.now)()) else {
+            return Err(CoreError::new("Lichess sent a challenge KChess cannot read."));
+        };
+        self.ingest(account, &event);
+        Ok(self.get(&read.info.id).unwrap_or(read.info))
+    }
+
     /// Remove one challenge that was answered here (accepted, declined or withdrawn).
     pub fn remove(&self, id: &str) {
         let mut entries = lock(&self.entries);
@@ -256,6 +296,35 @@ mod tests {
         inbox.forget("alice");
         assert!(inbox.list().is_empty());
         assert!(!host.named("challenges:update").is_empty());
+    }
+
+    /// A challenge opened by its link joins the inbox while it is open to the account; one
+    /// answered already, or sent to someone else, is refused and left out.
+    #[test]
+    fn a_shown_challenge_joins_the_inbox_only_while_it_is_open_to_the_account() {
+        let host = TestHost::new();
+        let inbox = ChallengeInbox::new(Arc::clone(&host) as Arc<dyn Host>, Arc::new(|| 1_000));
+        let shown = |overrides: Value| challenge(overrides)["challenge"].clone();
+        let info = inbox.shown("Alice", &shown(json!({}))).unwrap();
+        assert_eq!(info.direction, kchess_contracts::types::ChallengeDirection::In);
+        assert_eq!(inbox.list().len(), 1);
+        // An open challenge names nobody: anyone may take it.
+        let open = shown(json!({ "id": "Open1234", "challenger": null, "destUser": null }));
+        assert_eq!(inbox.shown("Carol", &open).unwrap().opponent.name, "Anyone");
+        assert_eq!(inbox.list().len(), 2);
+        let refused = [
+            (json!({ "id": "Took1234", "status": "accepted" }), "That challenge was already accepted."),
+            (json!({ "id": "Gone1234", "status": "canceled" }), "That challenge was withdrawn."),
+            (json!({ "id": "NoNo1234", "status": "declined" }), "That challenge was declined."),
+        ];
+        for (overrides, message) in refused {
+            assert_eq!(inbox.shown("Alice", &shown(overrides)).unwrap_err().message, message);
+        }
+        assert_eq!(
+            inbox.shown("Carol", &shown(json!({ "id": "Else1234" }))).unwrap_err().message,
+            "That challenge is for another player, not @Carol."
+        );
+        assert_eq!(inbox.list().len(), 2);
     }
 
     #[test]

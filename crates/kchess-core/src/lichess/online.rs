@@ -44,6 +44,7 @@ mod tests {
             rated: false,
             target: None,
             account: None,
+            ai_level: None,
         };
         assert_eq!(
             game_body(&options),

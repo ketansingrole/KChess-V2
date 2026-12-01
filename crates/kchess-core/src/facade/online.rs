@@ -3,8 +3,8 @@
 use kchess_contracts::check::{ChatText, FullFen, GameId, PresenceUsers, Uci, Username};
 use kchess_contracts::core_api::OnlineApi;
 use kchess_contracts::types::{
-    Assistance, ChallengeInfo, ChatLine, ChatRoom, DeclineReason, OngoingGame, OnlineAction,
-    OnlineOptions, PresenceReport, Resumed, StartResult,
+    Assistance, ChallengeInfo, ChatLine, ChatRoom, DeclineReason, GameLinks, OngoingGame,
+    OnlineAction, OnlineBot, OnlineOptions, PresenceReport, Reply, Resumed, StartResult,
 };
 
 use crate::core::Core;
@@ -125,6 +125,47 @@ impl OnlineApi for Core {
             .await?;
         self.services.online().challenges().remove(&id.0);
         Ok(())
+    }
+
+    async fn create_game_link(&self, options: OnlineOptions) -> Result<Reply<GameLinks>> {
+        let account = match options.account.clone() {
+            Some(account) => account,
+            None => self
+                .services
+                .lichess()
+                .connected_accounts()
+                .await?
+                .into_iter()
+                .next()
+                .ok_or_else(|| CoreError::new("Connect your Lichess account in Settings first."))?,
+        };
+        let lichess = self.services.lichess();
+        lichess.create_game_link(&account, &options).await
+    }
+
+    async fn cancel_game_link(&self, account: Username, id: GameId) -> Result<Reply<bool>> {
+        self.services
+            .lichess()
+            .cancel_game_link(&account.0, &id.0)
+            .await
+    }
+
+    async fn show_challenge(&self, account: Username, id: GameId) -> Result<Reply<ChallengeInfo>> {
+        let shown = self
+            .services
+            .lichess()
+            .show_challenge(&account.0, &id.0)
+            .await?;
+        Ok(match shown {
+            Reply::Done(raw) => {
+                Reply::Done(self.services.online().challenges().shown(&account.0, &raw)?)
+            }
+            Reply::NeedsReconnect => Reply::NeedsReconnect,
+        })
+    }
+
+    async fn online_bots(&self) -> Result<Vec<OnlineBot>> {
+        self.services.lichess().online_bots().await
     }
 
     async fn ongoing_games(&self) -> Result<Vec<OngoingGame>> {

@@ -25,6 +25,9 @@ use crate::lichess::online::state::{
     PresenceReport, UserPresence,
 };
 
+/// The seconds "+15 seconds" gives the opponent (`/api/round/{id}/add-time/{seconds}`).
+const ADDED_SECONDS: u32 = 15;
+
 /* ── What Lichess sends (a key of another shape reads as absent) ── */
 
 /// `/api/account/playing`: the account's games in progress.
@@ -534,8 +537,8 @@ impl OnlineSession {
         Ok(PresenceReport { users, latency_ms })
     }
 
-    /// An action on the live game: resign, abort, draw, takeback, claim, berserk. Each is sent
-    /// once.
+    /// An action on the live game: resign, abort, draw, takeback, claim, berserk, time for the
+    /// opponent. Each is sent once.
     pub async fn action(&self, id: &str, action: OnlineAction) -> CoreResult<()> {
         let auth = self.live_login(id, "sending an action").await?;
         let game = path_segment(id);
@@ -556,6 +559,10 @@ impl OnlineSession {
             OnlineAction::ClaimVictory => (format!("/api/board/game/{game}/claim-victory"), vec![]),
             OnlineAction::ClaimDraw => (format!("/api/board/game/{game}/claim-draw"), vec![]),
             OnlineAction::Berserk => (format!("/api/board/game/{game}/berserk"), vec![]),
+            OnlineAction::AddTime => (
+                format!("/api/round/{game}/add-time/{ADDED_SECONDS}"),
+                vec![],
+            ),
             OnlineAction::Takeback | OnlineAction::DeclineTakeback => (
                 format!(
                     "/api/board/game/{game}/takeback/{}",
