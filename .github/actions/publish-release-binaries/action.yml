@@ -1,5 +1,5 @@
 name: Save release executables
-description: Save the already linked executables for packaging the same commit after tagging.
+description: Save the already linked executables and pinned Stockfish for packaging after tagging.
 runs:
   using: composite
   steps:

@@ -229,6 +229,8 @@ fn compile(os: &str) -> Command {
 /// Linux packages' strip setting (`compile`): the debug info, not the symbols.
 const LINUX_STRIP: &str = "profile.release.strip=\"debuginfo\"";
 
+const STOCKFISH_DIR: &str = "package/stockfish";
+
 fn build(skip: bool) -> Result<Built> {
     let target = root().join("target/release");
     if !skip {
@@ -237,7 +239,7 @@ fn build(skip: bool) -> Result<Built> {
     }
     let voice = crate::voice::stage("release")?;
     let fairy = crate::fairy::build()?;
-    let stockfish = crate::engines::stockfish(&root().join("target/package/stockfish"), true)?;
+    let stockfish = crate::engines::stockfish(&root().join("target").join(STOCKFISH_DIR), true)?;
     let licenses = root().join("target/package").join(LICENSES);
     std::fs::create_dir_all(root().join("target/package")).map_err(|cause| cause.to_string())?;
     crate::licenses::write(&licenses)?;

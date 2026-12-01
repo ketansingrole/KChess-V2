@@ -1,7 +1,7 @@
 name: Restore release executables
 description: >-
-  Restore the platform's executables from the verified main-push CI run, with xtask's program
-  already in place (`.github/actions/xtask`).
+  Restore the platform's executables and pinned Stockfish from the verified main-push CI run,
+  with xtask's program already in place (`.github/actions/xtask`).
 inputs:
   ci-run:
     description: The successful CI run ID verified for the exact release commit.

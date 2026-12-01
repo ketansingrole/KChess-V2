@@ -25,9 +25,9 @@ the metadata and that its CI ran and passed every job. Then create an annotated 
 its version and push only that tag, as the [release checklist](#release-checklist) shows. Never reuse or move a release tag. The version helper stops if it cannot refresh remote
 tags; it does not guess using a stale local list.
 
-The tag workflow takes the linked executables from the successful `main` CI run for the exact
-tagged commit, then packages them on macOS, Windows and Linux. The Mac App Store build uses the
-same macOS executables and signs them for the store. If the CI artifacts are missing or expired,
+The tag workflow takes the linked executables and pinned Stockfish from the successful `main` CI
+run for the exact tagged commit, then packages them on macOS, Windows and Linux. The Mac App Store
+build uses the same macOS executables and signs them for the store. If CI artifacts are missing or expired,
 the verified commit is built from source. Every release job runs xtask's program as `main`'s CI
 built it from the same sources, for the same runner image (`.github/actions/xtask`), and builds
 it only when that cache is missing. Release CI tests Windows upgrades to the actual release
