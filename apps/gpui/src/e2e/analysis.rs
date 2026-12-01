@@ -2274,3 +2274,27 @@ fn the_board_is_as_large_as_its_handle_leaves_it(cx: &mut gpui_kit::TestAppConte
     app.find("chess-board");
     assert_eq!(board_side(&mut app), fit, "as large as fits again");
 }
+
+/// Two games asked for in turn: the first, fetched last, asked to replace the second.
+#[gpui_kit::test]
+fn the_game_asked_for_last_stays_open(cx: &mut gpui_kit::TestAppContext) {
+    use super::fake_lichess::{STUDY, VARIANT_STUDY};
+    use crate::pages::analysis::AnalysisPage;
+    use gpui_kit::component::WindowExt as _;
+    let mut app = Harness::start(cx);
+    app.open("Analysis board");
+    let shown = |cx: &gpui_kit::App| {
+        crate::shell::view::<AnalysisPage>(cx).map(|page| page.read(cx).mainline_key())
+    };
+    let empty = app.with_window(|_, cx| shown(cx));
+    let first = app.hold_answers::<kchess_contracts::calls::LichessStudyChapter>();
+    app.with_window(|window, cx| crate::pages::analysis::open_study(STUDY, "", window, cx));
+    first.stop_holding();
+    app.with_window(|window, cx| crate::pages::analysis::open_study(VARIANT_STUDY, "", window, cx));
+    app.wait_for("the second game", |_, cx| shown(cx) != empty);
+    let second = app.with_window(|_, cx| shown(cx));
+    first.release();
+    app.holds_for_a_while("the second game", |window, cx| {
+        shown(cx) == second && !window.has_active_dialog(cx)
+    });
+}

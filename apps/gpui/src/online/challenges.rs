@@ -47,6 +47,7 @@ impl OnlineState {
         let wanted = cx
             .try_global::<crate::settings::SettingsHandle>()
             .is_none_or(|settings| settings.0.read(cx).settings.core.receive_challenges);
+        let turn = self.stay_connected_turns.start();
         let joined = cx.global::<AppCore>().request(calls::JoinedTournaments {});
         let active = crate::accounts::handle(cx)
             .read(cx)
@@ -59,6 +60,13 @@ impl OnlineState {
             let Some(joined) = joined.await.warn_on_err() else {
                 return;
             };
+            // A later call names the account now: this one's would replace it.
+            let current = this
+                .update(cx, |this, _| this.stay_connected_turns.is_current(turn))
+                .unwrap_or(false);
+            if !current {
+                return;
+            }
             let now = kchess_games::now_ms();
             let current: Vec<_> = joined.iter().filter(|entry| entry.until > now).collect();
             let participant = current
@@ -86,11 +94,15 @@ impl OnlineState {
         .detach();
     }
 
-    pub(super) fn load_challenges(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn load_challenges(&mut self, cx: &mut Context<Self>) {
+        let read = self.challenge_reads.start();
         let call = cx.global::<AppCore>().request(calls::Challenges {});
         cx.spawn(async move |this, cx| {
             if let Some(list) = call.await.warn_on_err() {
                 this.update(cx, |this, cx| {
+                    if !this.challenge_reads.is_current(read) {
+                        return;
+                    }
                     this.challenges = list;
                     cx.notify();
                 })

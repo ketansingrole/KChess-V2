@@ -78,7 +78,7 @@ pub(crate) const KEYS: &[PageKey<AnalysisKey>] = &[
 
 #[cfg(test)]
 pub use load::board;
-pub use load::{init, new_board, open_linked, open_study, replace};
+pub use load::{init, is_latest_open, new_board, open_linked, open_study, replace, start_open};
 pub use review::Opening;
 
 use crate::voice::moves::{Access, Action, BoardBar, Reply, Turn, VoiceMoves, board_bar};
@@ -640,6 +640,23 @@ impl AnalysisPage {
         self.board.read(cx).state().badge.clone()
     }
 
+    /// Answer a drill in practice, as solving or missing it on the board does.
+    #[cfg(test)]
+    pub(crate) fn answer_drill(
+        &mut self,
+        item: &kchess_contracts::types::Drill,
+        clean: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.answer_mistake(item, clean, cx);
+    }
+
+    /// The positions in practice, as this page last read them.
+    #[cfg(test)]
+    pub(crate) fn drills(&self) -> &[kchess_contracts::types::Drill] {
+        &self.review.mistakes
+    }
+
     #[cfg(test)]
     pub(crate) fn shown_fen(&self) -> String {
         self.node().fen.clone()
@@ -1145,12 +1162,13 @@ impl AnalysisPage {
 
     /// The positions kept for practice, which the review counts its own among.
     fn read_mistakes(&mut self, cx: &mut Context<Self>) {
+        let turn = self.review.mistake_answers.start();
         let read = cx.global::<AppCore>().request(calls::Mistakes {});
         cx.spawn(async move |this, cx| {
             let read = read.await;
             this.update(cx, |this, cx| match read {
                 // A review that saved mistakes meanwhile holds the newer list.
-                Ok(mistakes) if this.review.mistakes.is_empty() => {
+                Ok(mistakes) if this.review.mistake_answers.is_current(turn) => {
                     this.review.mistakes = mistakes;
                     cx.notify();
                 }

@@ -296,6 +296,9 @@ pub struct SettingsPage {
     /// The reads of `tablebases`, in any order as `size_reads`; an install or a delete makes
     /// every earlier one out of date. A read from before a delete showed them installed again.
     tablebase_reads: crate::loading::Epoch,
+    /// The reads of `engine`, in any order as `size_reads`. A read from before a new engine
+    /// path was chosen showed the engine it replaced.
+    engine_reads: crate::loading::Epoch,
     /// My accounts: the Chess.com username to add.
     chesscom_input: Entity<gpui_kit::component::input::InputState>,
     focus: FocusHandle,
@@ -582,6 +585,7 @@ impl SettingsPage {
             tablebase_progress: None,
             tablebase_error: None,
             tablebase_reads: crate::loading::Epoch::default(),
+            engine_reads: crate::loading::Epoch::default(),
             chesscom_input,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,

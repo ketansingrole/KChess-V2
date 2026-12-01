@@ -114,6 +114,10 @@ pub struct ReviewState {
     pub practice_feedback: Option<String>,
     /// The positions in practice (`MistakeExercise`), as the core keeps them.
     pub mistakes: Vec<Drill>,
+    /// The reads of `mistakes` and the writes whose answers carry the whole list: the core
+    /// answers them in any order, so only the latest counts. Two drills answered in quick
+    /// succession left the first one's list, without the second answer.
+    pub mistake_answers: crate::loading::Epoch,
     /// The last review analysed, with what it was worked out from: two updates can share a
     /// millisecond, so its time alone does not tell them apart.
     analysed: RefCell<Option<(StoredReview, Analysed)>>,
@@ -414,6 +418,7 @@ impl AnalysisPage {
             return;
         }
         self.review.saved_mistakes = key.clone();
+        let turn = self.review.mistake_answers.start();
         let added = cx.global::<AppCore>().request(calls::AddMistakes {
             review_key: ReviewKey(key),
             color: kchess_domain::color::from_name(&player).map(Side),
@@ -422,6 +427,9 @@ impl AnalysisPage {
             let added = added.await;
             this.update(cx, |this, cx| match added {
                 Ok(result) => {
+                    if !this.review.mistake_answers.is_current(turn) {
+                        return;
+                    }
                     this.review.mistakes = result.items;
                     cx.notify();
                 }
@@ -492,6 +500,10 @@ impl AnalysisPage {
         cx.spawn(async move |this, cx| {
             let mut failure = None;
             for color in sides {
+                let Ok(turn) = this.update(cx, |this, _| this.review.mistake_answers.start())
+                else {
+                    return;
+                };
                 match core
                     .request(calls::AddMistakes {
                         review_key: ReviewKey(key.clone()),
@@ -501,7 +513,9 @@ impl AnalysisPage {
                 {
                     Ok(result) => {
                         this.update(cx, |this, _| {
-                            this.review.mistakes = result.items;
+                            if this.review.mistake_answers.is_current(turn) {
+                                this.review.mistakes = result.items;
+                            }
                             if result.added == 0 {
                                 this.review.tried.insert(format!("{key}:{color}"));
                             }
@@ -743,6 +757,7 @@ impl AnalysisPage {
                 database: None,
             });
         }
+        self.review.mistake_answers.invalidate();
         self.review.mistakes = items;
         self.start_practice(&key, cx);
         crate::prefs::set(cx, ViewPreference::AnalysisTool(Some("moves".into())));

@@ -17,6 +17,7 @@ use kchess_contracts::types::{
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
 
 use crate::core::{Answer, AppCore, Edits, Reads};
+use crate::loading::{Epoch, Turn};
 
 pub struct Accounts {
     /// `loadData`'s answer: the accounts and their sync state; `None` until it is read.
@@ -31,6 +32,11 @@ pub struct Accounts {
     /// core joins a second sync of the same account to the running one.
     syncs: usize,
     reads: Reads,
+    /// The `usage` reads, a sync's among them, which reads it as it ends outside `reads`: the
+    /// core answers each on its own threads, so only the latest one's answer is shown. A sync's
+    /// read arriving after a later one (another window's sync, Sync all's Chess.com one) showed
+    /// less downloaded than the account had.
+    usage_reads: Epoch,
 }
 
 /// How views reach the accounts: `cx.global::<AccountsHandle>().0`.
@@ -47,6 +53,7 @@ pub fn init(cx: &mut App) {
         busy: false,
         syncs: 0,
         reads: Reads::default(),
+        usage_reads: Epoch::default(),
     });
     cx.set_global(AccountsHandle(accounts.clone()));
     accounts.update(cx, |accounts, cx| accounts.refresh(cx));
@@ -164,6 +171,7 @@ impl Accounts {
     /// Read the accounts and their usage again.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         let read = self.reads.start();
+        let usage_read = self.usage_reads.start();
         let core = cx.global::<AppCore>().clone();
         let (data, usage, chesscom) = (
             core.request(calls::LoadData {}),
@@ -183,9 +191,7 @@ impl Accounts {
                 if let Some(data) = data.warn_on_err() {
                     this.data = Some(data);
                 }
-                if let Some(usage) = usage.warn_on_err() {
-                    this.usage = usage;
-                }
+                this.adopt_usage(usage_read, usage);
                 if let Some(chesscom) = chesscom.warn_on_err() {
                     this.chesscom = chesscom;
                 }
@@ -277,12 +283,13 @@ impl Accounts {
         });
         cx.spawn_in(window, async move |this, cx| {
             let result = synced.await;
+            let Ok(usage_read) = this.update(cx, |this, _| this.usage_reads.start()) else {
+                return;
+            };
             let usage = core.request(calls::Usage {}).await;
             this.update_in(cx, |this, window, cx| {
                 this.syncs -= 1;
-                if let Some(usage) = usage.warn_on_err() {
-                    this.usage = usage;
-                }
+                this.adopt_usage(usage_read, usage);
                 match result {
                     Ok(data) => {
                         this.synced(sent, data, cx);
@@ -324,12 +331,13 @@ impl Accounts {
         cx.spawn_in(window, async move |this, cx| {
             let result = added.await;
             let players = core.request(calls::ChesscomAccounts {}).await;
+            let Ok(usage_read) = this.update(cx, |this, _| this.usage_reads.start()) else {
+                return;
+            };
             let usage = core.request(calls::Usage {}).await;
             this.update_in(cx, |this, window, cx| {
                 this.syncs -= 1;
-                if let Some(usage) = usage.warn_on_err() {
-                    this.usage = usage;
-                }
+                this.adopt_usage(usage_read, usage);
                 let before = this.chesscom().len();
                 if let Some(players) = players.warn_on_err() {
                     this.chesscom = players;
@@ -363,12 +371,13 @@ impl Accounts {
         });
         cx.spawn_in(window, async move |this, cx| {
             let result = synced.await;
+            let Ok(usage_read) = this.update(cx, |this, _| this.usage_reads.start()) else {
+                return;
+            };
             let usage = core.request(calls::Usage {}).await;
             this.update_in(cx, |this, window, cx| {
                 this.syncs -= 1;
-                if let Some(usage) = usage.warn_on_err() {
-                    this.usage = usage;
-                }
+                this.adopt_usage(usage_read, usage);
                 match result {
                     Ok(players) => {
                         this.chesscom = players;
@@ -591,6 +600,15 @@ impl Accounts {
 .ok();
         })
         .detach();
+    }
+
+    /// Show the usage the read `turn` answered with, unless a later read started.
+    fn adopt_usage(&mut self, turn: Turn, usage: Result<UsageReport, kchess_contracts::CoreError>) {
+        if self.usage_reads.is_current(turn)
+            && let Some(usage) = usage.warn_on_err()
+        {
+            self.usage = usage;
+        }
     }
 
     fn total_downloaded(&self) -> f64 {
@@ -1002,6 +1020,7 @@ mod tests {
         assert_eq!(LEFT.load(Ordering::SeqCst), 10);
     }
     use crate::core::{Answer, Reads};
+    use crate::loading::Epoch;
     use kchess_contracts::types::{Account, AppData};
 
     /// A refresh started before a sign-in (or sync, or removal) here answers with the accounts
@@ -1018,6 +1037,7 @@ mod tests {
             busy: false,
             syncs: 0,
             reads: Reads::default(),
+            usage_reads: Epoch::default(),
         };
         let read = accounts.reads.start();
         accounts.adopt(AppData {

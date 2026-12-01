@@ -196,6 +196,10 @@ pub struct WatchPage {
     error: Option<SharedString>,
     /// Why TV's channel list did not load, shown on the TV tab only.
     channels_error: Option<SharedString>,
+    /// The channel list's reads, one each time the page shows: the core answers them on its own
+    /// threads, so only the latest read's answer is shown. An earlier one's could come after it
+    /// and list who was on each channel before.
+    channel_reads: Epoch,
     session: Option<u64>,
     round_session: Option<u64>,
     pending: Option<Pending>,
@@ -209,6 +213,10 @@ pub struct WatchPage {
     /// Followed players' presence by lowercase name.
     presence: std::collections::HashMap<String, UserPresence>,
     presence_error: Option<SharedString>,
+    /// The presence reads: the core answers them on its own threads, in any order, so only the
+    /// latest read's answers are shown. An earlier one's could come after it, and a player who
+    /// had come online counted offline again.
+    presence_polls: Epoch,
     /// The live game's panel beside the board, drawn as a cached view of its own
     /// (`render_live_panel`), so a sliding move redraws the page around the board alone.
     live_panel: Entity<kchess_nav::part::Part<WatchPage>>,
@@ -292,6 +300,7 @@ impl WatchPage {
             failure: None,
             error: None,
             channels_error: None,
+            channel_reads: Epoch::default(),
             session: None,
             round_session: None,
             pending: None,
@@ -302,6 +311,7 @@ impl WatchPage {
             broadcasts: Broadcasts::new(window, cx),
             presence: std::collections::HashMap::new(),
             presence_error: None,
+            presence_polls: Epoch::default(),
             live_panel: kchess_nav::part::Part::panel(
                 |this, window, cx| this.render_live_panel(window, cx),
                 cx,
@@ -512,10 +522,14 @@ impl WatchPage {
     }
 
     fn load_channels(&mut self, cx: &mut Context<Self>) {
+        let read = self.channel_reads.start();
         let channels = cx.global::<AppCore>().request(calls::TvChannels {});
         cx.spawn(async move |this, cx| {
             let answer = channels.await;
             this.update(cx, |this, cx| {
+                if !this.channel_reads.is_current(read) {
+                    return;
+                }
                 match answer {
                     Ok(channels) => {
                         this.channels_error = None;
@@ -704,6 +718,8 @@ impl WatchPage {
             .collect();
         let core = cx.global::<AppCore>().clone();
         self.presence_error = None;
+        // Every chunk of one read is the same turn.
+        let turn = self.presence_polls.start();
         for chunk in names.chunks(50) {
             let presence = core.request(calls::Presence {
                 usernames: PresenceUsers(chunk.to_vec()),
@@ -711,6 +727,9 @@ impl WatchPage {
             cx.spawn(async move |this, cx| {
                 let answer = presence.await;
                 this.update(cx, |this, cx| {
+                    if !this.presence_polls.is_current(turn) {
+                        return;
+                    }
                     match answer {
                         Ok(report) => {
                             for (name, entry) in report.users {
@@ -728,6 +747,14 @@ impl WatchPage {
             })
             .detach();
         }
+    }
+
+    /// Whether the friends tab counts `name` online, for the end-to-end tests.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn online(&self, name: &str) -> bool {
+        self.presence
+            .get(&name.to_lowercase())
+            .is_some_and(|presence| presence.online)
     }
 
     /// The channel list as Lichess would answer it, for the end-to-end tests: the fake Lichess
@@ -1242,6 +1269,77 @@ mod tests {
         app.wait_for("the failure shown", |_, cx| {
             page.read(cx).channels_error.is_some()
         });
+    }
+
+    /// TV's channels, read each time the page shows, list who is on each one. The core answers
+    /// each read on its own threads: an earlier read's answer, arriving last, listed the players
+    /// from before. (In this crate, not the app's end-to-end tests: their stand-in Lichess, which
+    /// every test shares, never lists the channels, as TV out of reach needs.)
+    #[gpui_kit::test]
+    fn an_earlier_channel_list_does_not_replace_a_later_one(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let asked = Arc::new(AtomicUsize::new(0));
+        let server = {
+            let asked = Arc::clone(&asked);
+            kchess_testkit::Server::start(move |request, out| match request.path() {
+                // The first list has Old on Blitz; every later one, New.
+                "/api/tv/channels" => {
+                    let name = if asked.fetch_add(1, Ordering::SeqCst) == 0 {
+                        "Old"
+                    } else {
+                        "New"
+                    };
+                    kchess_testkit::json(
+                        out,
+                        200,
+                        &serde_json::json!({ "blitz": { "user": { "name": name } } }),
+                    )
+                }
+                _ => kchess_testkit::respond(out, 500, "text/plain", b""),
+            })
+            .expect("a stand-in Lichess")
+        };
+        let mut app =
+            kchess_board::testing::Started::with_lichess(cx, Some(server.base().to_string()));
+        let page = app.with_window(|window, cx| cx.new(|cx| WatchPage::new(window, cx)));
+        let early = app.with_window(|_, cx| {
+            cx.global::<super::AppCore>()
+                .bridge
+                .hold(<super::calls::TvChannels as kchess_contracts::calls::CoreCall>::METHOD)
+        });
+        app.with_window(|_, cx| page.update(cx, |page, cx| page.load_channels(cx)));
+        app.wait_for("the first list asked for", |_, _| {
+            early.held() == 1 && asked.load(Ordering::SeqCst) == 1
+        });
+        early.stop_holding();
+        app.with_window(|_, cx| page.update(cx, |page, cx| page.load_channels(cx)));
+        let blitz = |cx: &gpui_kit::App| {
+            page.read(cx)
+                .channels
+                .iter()
+                .find(|channel| channel.key == "blitz")
+                .and_then(|channel| channel.player.as_ref())
+                .map(|player| player.name.clone())
+        };
+        app.wait_for("the later list", |_, cx| {
+            blitz(cx).as_deref() == Some("New")
+        });
+        let waiting = |cx: &gpui_kit::App| cx.global::<super::AppCore>().bridge.waiting();
+        let before = app.with_window(|_, cx| waiting(cx));
+        early.release();
+        // Every frame until the earlier answer is taken, and once after.
+        let mut broke = false;
+        app.wait_for("the earlier list's answer", |_, cx| {
+            broke |= blitz(cx).as_deref() != Some("New");
+            broke || waiting(cx) < before
+        });
+        let shown = app.with_window(|_, cx| blitz(cx));
+        assert!(
+            !broke && shown.as_deref() == Some("New"),
+            "the earlier list was shown"
+        );
     }
 
     /// Watching a game or channel points the page at it and waits for the feed.

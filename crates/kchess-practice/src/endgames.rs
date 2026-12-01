@@ -124,6 +124,10 @@ pub struct Endgames {
     only: Vec<String>,
     /// Whether there is Your games, which the card waits for.
     own: bool,
+    /// The latest `load`: the core answers its reads in any order, and each way back to the
+    /// courses loads again. A read from before a drill was solved again, answered last, brought
+    /// back the Missed endgames card.
+    reads: crate::loading::Epoch,
     _subscriptions: Vec<Subscription>,
     lesson: Option<Entity<EndgameLesson>>,
     area: Measured,
@@ -152,6 +156,7 @@ impl Endgames {
             due_drills: None,
             only: Vec::new(),
             own: Self::has_own(cx),
+            reads: crate::loading::Epoch::default(),
             _subscriptions: subscriptions,
             lesson: None,
             area: Measured::default(),
@@ -174,11 +179,15 @@ impl Endgames {
     /// The finished chapters and drills, and the endgames of your games.
     fn load(&mut self, cx: &mut Context<Self>) {
         let core = cx.global::<AppCore>().clone();
+        let read = self.reads.start();
         if self.own {
             let yours = core.request(calls::GameDbYourEndgames {});
             cx.spawn(async move |this, cx| match yours.await {
                 Ok(yours) => {
                     this.update(cx, |this, cx| {
+                        if !this.reads.is_current(read) {
+                            return;
+                        }
                         this.yours = Some(yours);
                         cx.notify();
                     })
@@ -199,6 +208,9 @@ impl Endgames {
             Ok(cards) => {
                 let now = kchess_games::now_ms();
                 this.update(cx, |this, cx| {
+                    if !this.reads.is_current(read) {
+                        return;
+                    }
                     this.due = cards
                         .into_iter()
                         .filter(|card| card.card.is_due(now))
@@ -226,6 +238,9 @@ impl Endgames {
         cx.spawn(async move |this, cx| match (lessons.await, drills.await) {
             (Ok(lessons), Ok(drills)) => {
                 this.update(cx, |this, cx| {
+                    if !this.reads.is_current(read) {
+                        return;
+                    }
                     this.lessons = Some(lessons);
                     this.drill_summary = Some(drills);
                     cx.notify();

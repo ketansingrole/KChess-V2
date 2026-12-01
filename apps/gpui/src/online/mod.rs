@@ -120,6 +120,13 @@ pub struct OnlineState {
     /// Something the rules started is waiting for Lichess (`busy`).
     pub busy: bool,
     pub challenges: Vec<ChallengeInfo>,
+    /// The reads of `challenges`: the core answers them in any order, and the list it pushes
+    /// is newer than any read in flight. A read from before a challenge arrived hid it.
+    challenge_reads: Epoch,
+    /// The calls to `stay_connected`: each waits for the joined tournaments before it names the
+    /// account, in any order, so only the latest names it. After two quick account switches the
+    /// first account's stream opened last.
+    stay_connected_turns: Epoch,
     pub lobby: Option<LobbyState>,
     pub ongoing: Vec<OngoingGame>,
     pub ongoing_loaded: bool,
@@ -848,6 +855,7 @@ impl OnlineState {
             }
             CoreEvent::OngoingChanged(()) => self.refresh_ongoing(cx),
             CoreEvent::ChallengesUpdate(challenges) => {
+                self.challenge_reads.invalidate();
                 self.challenges = challenges.clone();
                 cx.notify();
             }
@@ -861,6 +869,7 @@ impl OnlineState {
                 // The notification's buttons find it here, before the inbox's next update.
                 let id = challenge.id.clone();
                 if !self.challenges.iter().any(|known| known.id == challenge.id) {
+                    self.challenge_reads.invalidate();
                     self.challenges.push(challenge);
                     cx.notify();
                 }
@@ -906,6 +915,8 @@ pub fn init(cx: &mut App) {
             presence_pending: false,
             busy: false,
             challenges: Vec::new(),
+            challenge_reads: Epoch::default(),
+            stay_connected_turns: Epoch::default(),
             lobby: None,
             ongoing: Vec::new(),
             ongoing_loaded: false,

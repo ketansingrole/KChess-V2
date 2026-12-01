@@ -413,6 +413,44 @@ fn return_goes_on_to_the_next_puzzle(cx: &mut gpui_kit::TestAppContext) {
     assert_ne!(key(&mut app), second);
 }
 
+/// The page reads your puzzle log each time it is shown, and a solve answers with it too: a read
+/// from before the solve, arriving after it, took the solve out of the latest attempts.
+#[gpui_kit::test]
+fn an_earlier_progress_read_does_not_hide_a_new_attempt(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    let mut app = Harness::start(cx);
+    app.cx.update(|cx| {
+        crate::prefs::set(
+            cx,
+            crate::prefs::ViewPreference::PuzzleAngle(Some(
+                super::fake_lichess::TRAINED_THEME.into(),
+            )),
+        );
+        crate::settings::change(cx, |settings| settings.frontend.puzzle_auto_next = false);
+    });
+    app.open("Puzzles");
+    app.wait_for("the puzzle to be playable", |window, _| {
+        window
+            .try_find("puzzle-hint")
+            .is_some_and(|hint| hint.disabled() != Some(true))
+    });
+    assert!(!app.shows(("attempt", 0usize)));
+    let early = app.hold_answers::<kchess_contracts::calls::PuzzleProgress>();
+    app.open("Analysis board");
+    app.open("Puzzles");
+    early.stop_holding();
+    app.click_label("Enter a chess move in SAN or UCI");
+    app.type_text("Qxf7#");
+    app.press("enter");
+    app.wait_for("the solve in the latest attempts", |window, _| {
+        window.try_find(("attempt", 0usize)).is_some()
+    });
+    early.release();
+    app.holds_for_a_while("the solve in the latest attempts", |window, _| {
+        window.try_find(("attempt", 0usize)).is_some()
+    });
+}
+
 /// Voice went quiet once a training puzzle was solved, and “next” was no command: going on
 /// took a click. Now voice keeps listening on the finished puzzle and “next” goes on to the next
 /// one; said mid-puzzle it does not throw the puzzle away.

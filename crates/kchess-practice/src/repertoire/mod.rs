@@ -113,8 +113,9 @@ pub struct Repertoire {
     misses: RepertoireMisses,
     /// Every repertoire's spaced-repetition schedule: key → line → card.
     schedule: RepertoireSchedule,
-    /// The latest read of the misses and schedule: an earlier one answering after it, or after a
-    /// change of this window's own, would put back what they replaced.
+    /// The latest read or write of the misses and schedule, each answered with them whole: an
+    /// earlier one answering after it would put back what it replaced (a miss's answer arriving
+    /// after Forget mistakes, the misses forgotten).
     misses_read: crate::loading::Epoch,
     /// The line being drilled, when one was chosen (a due line): the opponent's moves follow it.
     target: Option<String>,
@@ -1027,7 +1028,7 @@ impl Repertoire {
             return;
         }
         self.schedule = schedule;
-        self.misses_read.invalidate();
+        let turn = self.misses_read.start();
         let saved = cx.global::<AppCore>().request(calls::ReviewRepertoireLine {
             key: RepertoireKey(key),
             line: RepertoireLine(line),
@@ -1036,6 +1037,9 @@ impl Repertoire {
         cx.spawn(async move |this, cx| match saved.await {
             Ok(schedule) => {
                 this.update(cx, |this, cx| {
+                    if !this.misses_read.is_current(turn) {
+                        return;
+                    }
                     this.schedule = schedule;
                     cx.notify();
                 })
@@ -1078,7 +1082,7 @@ impl Repertoire {
     fn clear_misses(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let key = self.miss_key(cx);
         self.misses.0.retain(|(table, _)| *table != key);
-        self.misses_read.invalidate();
+        let turn = self.misses_read.start();
         cx.notify();
         let cleared = cx
             .global::<AppCore>()
@@ -1109,7 +1113,9 @@ impl Repertoire {
             window_handle
                 .update(cx, |_, window, cx| {
                     this.update(cx, |this, cx| {
-                        this.misses = cleared.misses;
+                        if this.misses_read.is_current(turn) {
+                            this.misses = cleared.misses;
+                        }
                         if !forgotten.is_empty() {
                             this.offer_undo(key, forgotten, window, cx);
                         }
@@ -1161,11 +1167,14 @@ impl Repertoire {
         what: &'static str,
         cx: &mut Context<Self>,
     ) {
-        // A read sent before this write answers with the misses from before it.
-        self.misses_read.invalidate();
+        // A read or write sent before this one answers with the misses from before it.
+        let turn = self.misses_read.start();
         cx.spawn(async move |this, cx| match saved.await {
             Ok(misses) => {
                 this.update(cx, |this, cx| {
+                    if !this.misses_read.is_current(turn) {
+                        return;
+                    }
                     this.misses = misses;
                     cx.notify();
                 })

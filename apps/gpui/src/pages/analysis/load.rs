@@ -52,6 +52,25 @@ pub fn when_read(
     });
 }
 
+/// The games fetched to open on the analysis board (from Lichess or the explorer): they arrive
+/// in any order, so only the latest asked for opens, and anything put on the board since
+/// supersedes them all. Game A asked for, then game B, opened B and then A over it.
+#[derive(Default)]
+struct Opens(crate::loading::Epoch);
+
+impl Global for Opens {}
+
+/// A game to open is being fetched: one fetched before it no longer opens.
+pub fn start_open(cx: &mut App) -> crate::loading::Turn {
+    cx.default_global::<Opens>().0.start()
+}
+
+/// Nothing was asked to open or put on the board since `turn` was.
+pub fn is_latest_open(turn: crate::loading::Turn, cx: &App) -> bool {
+    cx.try_global::<Opens>()
+        .is_some_and(|opens| opens.0.is_current(turn))
+}
+
 /// Put something else on the analysis board and show it, asking first while the board holds
 /// moves no study keeps. `load` says whether the board took it.
 pub fn replace(
@@ -59,6 +78,7 @@ pub fn replace(
     cx: &mut App,
     load: impl Fn(&mut AnalysisPage, &mut Window, &mut Context<AnalysisPage>) -> bool + 'static,
 ) {
+    cx.default_global::<Opens>().0.invalidate();
     when_read(window, cx, move |analysis, window, cx| {
         replace_read(analysis, window, cx, load)
     });
@@ -182,6 +202,7 @@ fn open_exported_at(
     window: &mut Window,
     cx: &mut App,
 ) {
+    let turn = start_open(cx);
     let export = cx.global::<AppCore>().request(calls::ExportGame {
         id: GameId(id.to_string()),
     });
@@ -200,12 +221,13 @@ fn open_exported_at(
             )),
         }
     };
-    open_fetched(pgn, opening, window, cx);
+    open_fetched(turn, pgn, opening, window, cx);
 }
 
 /// A public Lichess study's chapter (its first when `chapter` is empty), from the side the study
 /// shows it.
 pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App) {
+    let turn = start_open(cx);
     let fetch = cx.global::<AppCore>().request(calls::LichessStudyChapter {
         id: LichessId(study.to_string()),
         chapter: StudyId(chapter.to_string()),
@@ -214,6 +236,7 @@ pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App)
         .spawn(cx, async move |cx| {
             let pgn = match fetch.await {
                 Ok(found) => Some(found.pgn),
+                Err(_) if !cx.update(|_, cx| is_latest_open(turn, cx)).unwrap_or(false) => return,
                 Err(cause) => {
                     let message = format!(
                         "Could not open the study: {}",
@@ -232,7 +255,7 @@ pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App)
                     orientation,
                     ..Opening::default()
                 };
-                open_fetched(pgn, opening, window, cx);
+                open_fetched(turn, pgn, opening, window, cx);
             })
             .ok();
         })
@@ -242,6 +265,7 @@ pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App)
 /// Open a game fetched from Lichess on the analysis board (asking first when the board holds
 /// unsaved work), or say why it cannot be opened.
 fn open_fetched(
+    turn: crate::loading::Turn,
     pgn: impl std::future::Future<Output = Result<String, String>> + 'static,
     opening: Opening,
     window: &mut Window,
@@ -251,6 +275,7 @@ fn open_fetched(
         .spawn(cx, async move |cx| {
             let pgn = pgn.await;
             cx.update(|window, cx| match pgn {
+                _ if !is_latest_open(turn, cx) => {}
                 // A variant the analysis board cannot play (Crazyhouse, Atomic…): say so before
                 // asking to replace anything.
                 Ok(pgn)

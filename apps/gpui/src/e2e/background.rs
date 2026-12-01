@@ -203,3 +203,38 @@ fn a_challenge_is_answered_from_the_menu(cx: &mut gpui_kit::TestAppContext) {
     app.cx.update(|cx| pick("Notifications (1)", None, cx));
     app.find("notifications-panel");
 }
+
+/// The inbox read when the account connected, answered after a challenge arrived, hid it.
+#[gpui_kit::test]
+fn an_earlier_inbox_read_does_not_hide_a_new_challenge(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, lichess) = Harness::signed_in(cx, false);
+    let shown = |cx: &gpui_kit::App| {
+        crate::online::handle(cx)
+            .read(cx)
+            .challenges
+            .iter()
+            .any(|challenge| challenge.id == "Early001")
+    };
+    let early = app.hold_answers::<kchess_contracts::calls::Challenges>();
+    app.cx
+        .update(|cx| crate::online::handle(cx).update(cx, |online, cx| online.load_challenges(cx)));
+    early.stop_holding();
+    lichess.lock().events.push(json!({
+        "type": "challenge",
+        "challenge": {
+            "id": "Early001",
+            "status": "created",
+            "challenger": { "id": "bob", "name": "Bob", "rating": 1700 },
+            "destUser": { "id": "tester", "name": "Tester", "rating": 1500 },
+            "variant": { "key": "standard", "name": "Standard" },
+            "rated": true,
+            "speed": "rapid",
+            "timeControl": { "type": "clock", "limit": 600, "increment": 5 },
+            "color": "white",
+        },
+        "compat": { "board": true },
+    }));
+    app.wait_for_app("the challenge", |cx| shown(cx));
+    early.release();
+    app.holds_for_a_while("the challenge", |_, cx| shown(cx));
+}

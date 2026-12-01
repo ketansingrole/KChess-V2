@@ -356,15 +356,17 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
         );
     }
     // Presence is public: a row for each player asked about, as Lichess answers, none online but
-    // `COMES_ONLINE` once it has come.
+    // `COMES_ONLINE` and `COMES_ONLINE_ON_WATCH` once each has come.
     if request.path() == "/api/users/status" {
         let asked = request.query("ids").unwrap_or_default().replace("%2C", ",");
         let rows: Vec<Value> = asked
             .split(',')
             .filter(|name| !name.is_empty())
             .map(|name| {
-                let online = name.eq_ignore_ascii_case(COMES_ONLINE)
-                    && COMES_ONLINE_NOW.load(Ordering::SeqCst);
+                let online = (name.eq_ignore_ascii_case(COMES_ONLINE)
+                    && COMES_ONLINE_NOW.load(Ordering::SeqCst))
+                    || (name.eq_ignore_ascii_case(COMES_ONLINE_ON_WATCH)
+                        && COMES_ONLINE_ON_WATCH_NOW.load(Ordering::SeqCst));
                 json!({ "id": name.to_lowercase(), "name": name, "online": online })
             })
             .collect();
@@ -1165,6 +1167,9 @@ pub static HELD_ARENA_B_RELEASED: AtomicBool = AtomicBool::new(false);
 /// A player only one test follows, online once `COMES_ONLINE_NOW` is set.
 pub const COMES_ONLINE: &str = "Ollie";
 pub static COMES_ONLINE_NOW: AtomicBool = AtomicBool::new(false);
+/// `COMES_ONLINE` for the one test of Watch's followed players, online once its switch is set.
+pub const COMES_ONLINE_ON_WATCH: &str = "Wanda";
+pub static COMES_ONLINE_ON_WATCH_NOW: AtomicBool = AtomicBool::new(false);
 pub const STUDY: &str = "kcStudy1";
 pub const STUDY_CHAPTER: &str = "kcChap01";
 pub const VARIANT_STUDY: &str = "kcStudy2";
