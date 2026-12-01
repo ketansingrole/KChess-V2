@@ -128,6 +128,27 @@ fn ai_settings_offer_a_chatgpt_plan(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
+/// A ChatGPT status read asked before an effort was chosen, answered after it, no longer undoes
+/// the choice.
+#[gpui_kit::test]
+fn an_earlier_chatgpt_read_does_not_undo_a_choice(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_contracts::calls::AiStatus;
+    use kchess_contracts::types::AiEffort;
+    let mut app = Harness::start(cx);
+    app.open_settings("AI");
+    let effort = |cx: &gpui_kit::App| crate::ai::handle(cx).read(cx).status.effort;
+    let early = app.hold_answers::<AiStatus>();
+    app.cx
+        .update(|cx| crate::ai::handle(cx).update(cx, |ai, cx| ai.refresh(cx)));
+    early.stop_holding();
+    app.cx.update(|cx| {
+        crate::ai::handle(cx).update(cx, |ai, cx| ai.choose(None, AiEffort::High, cx))
+    });
+    app.wait_for("the effort chosen", |_, cx| effort(cx) == AiEffort::High);
+    early.release();
+    app.holds_for_a_while("the effort chosen", |_, cx| effort(cx) == AiEffort::High);
+}
+
 #[gpui_kit::test]
 fn a_category_opened_in_a_short_window_scrolls_into_its_list(cx: &mut gpui_kit::TestAppContext) {
     let mut app = Harness::start_with(cx, |profile| {
