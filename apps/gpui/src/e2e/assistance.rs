@@ -60,10 +60,24 @@ fn a_failed_check_is_explained_and_checked_again(cx: &mut gpui_kit::TestAppConte
 #[gpui_kit::test]
 fn a_failed_check_is_retried_on_its_own(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, lichess) = check_failed(cx);
+    // 2026-12-01, macOS CI: the retry never unlocked engine help, and this test could not say
+    // why (it passed every run here, under load too). A slow wait says where the retry stood.
+    let before = app.with_window(|_, cx| crate::online::handle(cx).read(cx).retry_state());
     lichess.lock().fail_check = false;
     app.cx.executor().advance_clock(Duration::from_secs(16));
+    let started = std::time::Instant::now();
+    let mut said = 0;
     app.wait_for("the retry to unlock engine help", |_, cx| {
-        crate::online::handle(cx).read(cx).assistance_allowed()
+        let state = crate::online::handle(cx).read(cx);
+        let seconds = started.elapsed().as_secs();
+        if seconds >= 5 && seconds / 5 > said {
+            said = seconds / 5;
+            eprintln!(
+                "after {seconds} s: {}; before the clock moved: {before}",
+                state.retry_state()
+            );
+        }
+        state.assistance_allowed()
     });
 }
 
