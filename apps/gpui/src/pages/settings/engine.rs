@@ -96,12 +96,16 @@ fn review_text(status: &ReviewStatus, auto: ReviewAuto) -> String {
 impl SettingsPage {
     /// Ask the core which engine it finds.
     pub(super) fn refresh_engine(&mut self, cx: &mut Context<Self>) {
+        let read = self.engine_reads.start();
         let status = cx
             .global::<AppCore>()
             .request(calls::EngineStatus { variant: None });
         cx.spawn(async move |this, cx| {
             let status = status.await;
             this.update(cx, |this, cx| {
+                if !this.engine_reads.is_current(read) {
+                    return;
+                }
                 this.engine = status.warn_on_err();
                 cx.notify();
             })
@@ -124,14 +128,20 @@ impl SettingsPage {
         cx.spawn_in(window, async move |this, cx| {
             let _ = saved.await;
             let status = this
-                .update(cx, |_, cx| {
-                    cx.global::<AppCore>()
-                        .request(calls::EngineStatus { variant: None })
+                .update(cx, |this, cx| {
+                    let read = this.engine_reads.start();
+                    let status = cx
+                        .global::<AppCore>()
+                        .request(calls::EngineStatus { variant: None });
+                    (read, status)
                 })
                 .ok();
-            let Some(status) = status else { return };
+            let Some((read, status)) = status else { return };
             let status: Option<EngineStatus> = status.await.warn_on_err();
             this.update_in(cx, |this, window, cx| {
+                if !this.engine_reads.is_current(read) {
+                    return;
+                }
                 let ready = status.as_ref().is_some_and(|status| status.ready);
                 this.engine = status;
                 if chosen && !ready {
@@ -146,6 +156,12 @@ impl SettingsPage {
             .ok();
         })
         .detach();
+    }
+
+    /// Use the engine at `path`, as a Use button does.
+    #[cfg(test)]
+    pub(crate) fn use_engine(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_engine_path(path, false, window, cx);
     }
 
     /// Any file may be picked; the core trusts it as an engine path.

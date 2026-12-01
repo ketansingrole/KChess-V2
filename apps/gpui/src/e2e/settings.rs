@@ -809,6 +809,36 @@ fn an_engine_changed_in_another_window_is_read_again(cx: &mut gpui_kit::TestAppC
     });
 }
 
+/// The engine read when the section opened, answered after the read a new engine path started,
+/// showed the engine it replaced.
+#[gpui_kit::test]
+fn an_earlier_engine_read_does_not_undo_a_new_engine(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_contracts::calls::EngineStatus;
+    let settings = || crate::shell::view::<crate::pages::settings::SettingsPage>;
+    let chosen = |cx: &gpui_kit::App| {
+        settings()(cx).is_some_and(|page| {
+            page.read(cx)
+                .engine_status()
+                .is_some_and(|status| !status.bundled)
+        })
+    };
+    let mut app = Harness::start(cx);
+    // The scripted engine stands in for the bundled one; chosen as a file, it is not bundled.
+    let path = kchess_host::env::var("KCHESS_ENGINE_PATH").expect("the scripted engine");
+    let early = app.hold_answers::<EngineStatus>();
+    app.open_settings("Chess engine");
+    early.stop_holding();
+    app.request(kchess_contracts::calls::TrustEnginePath { path: path.clone() });
+    app.with_window(|window, cx| {
+        settings()(cx)
+            .expect("the Settings page")
+            .update(cx, |page, cx| page.use_engine(path, window, cx))
+    });
+    app.wait_for("the new engine's status", |_, cx| chosen(cx));
+    early.release();
+    app.holds_for_a_while("the new engine", |_, cx| chosen(cx));
+}
+
 /// A change brings up a notice whose Undo puts the setting back as it was, saved.
 #[gpui_kit::test]
 fn undo_takes_back_a_settings_change(cx: &mut gpui_kit::TestAppContext) {
