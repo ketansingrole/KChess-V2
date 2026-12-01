@@ -1,6 +1,6 @@
-# gpui-pre-macos 0.3.14, patched for KChess
+# gpui-pre-macos 0.3.15, patched for KChess
 
-This is the published `gpui-pre-macos` 0.3.14 crate (Zed's `gpui_macos`, Apache-2.0, see `LICENSE-APACHE`), used
+This is the published `gpui-pre-macos` 0.3.15 crate (Zed's `gpui_macos`, Apache-2.0, see `LICENSE-APACHE`), used
 through `[patch.crates-io]` in the workspace `Cargo.toml`. Everything is unchanged except for the
 lines marked `KChess patch`.
 
@@ -32,3 +32,5 @@ layout pass, so it holds on any macOS and at any interface size. The app calls i
 
 `rg "KChess patch" vendor/gpui-pre-macos` lists the changed lines. When GPUI is updated, take the new
 release's crate and apply them again, unless it has learned typed replies of its own.
+0.3.14 → 0.3.15 conflicted only where the window state is built (now inside the display link's
+closure), which takes the `traffic_light_centred` field again.

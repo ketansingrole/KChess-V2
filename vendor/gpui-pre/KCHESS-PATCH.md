@@ -1,6 +1,6 @@
-# gpui-pre 0.3.14, patched for KChess
+# gpui-pre 0.3.15, patched for KChess
 
-This is the published `gpui-pre` 0.3.14 crate (Zed's GPUI, Apache-2.0, see `LICENSE-APACHE`),
+This is the published `gpui-pre` 0.3.15 crate (Zed's GPUI, Apache-2.0, see `LICENSE-APACHE`),
 used through `[patch.crates-io]` in the workspace `Cargo.toml`. Its `examples/` and `tests/`
 are left out, and so are their targets in `Cargo.toml`. Everything else is unchanged except for
 the lines marked `KChess patch`, which add a **window zoom** for the GPUI app's Settings →
@@ -21,6 +21,8 @@ draw **icons with the drawing made for their size** (see below).
   bounds (`PlatformInputHandler::bounds_for_range`, `invalidate_character_coordinates`) and the
   point lookups (`character_index_for_point`) in `src/platform.rs`.
 - `bounds_changed` keeps the zoom when the window is resized or moves to another display.
+  Like upstream's change of display scale (0.3.15), a change of zoom clears the layout cache,
+  whose layouts are in device pixels.
 
 A second, test-only patch makes the test platform's `show_window_menu` and `start_window_move`
 (`src/platform/test/window.rs`) do nothing instead of panicking, so the app's end-to-end tests
@@ -86,6 +88,9 @@ patches make that replay cheaper, and one keeps shaped text; none changes what i
   `src/text_system/line_layout.rs`). Upstream kept a line's shaping for one frame after its
   last use, so a page opened again shaped all its text with CoreText again. Lines no frame has
   used for two frames are kept, up to 16,384 of them, and dropped when new fonts are added.
+  Since 0.3.15 upstream keeps the unused lines that text still holds (its measurement was
+  reused, so it is not shaped again) in the last frame's cache; only the lines nothing holds
+  go to `retained`.
   `apps/gpui/src/gpui_patches.rs` checks it.
 
 ## Icons drawn for their size
@@ -128,5 +133,9 @@ the new release as the other (0.3.9 → 0.3.11 conflicted only in `src/window.rs
 `src/text_system/line_layout.rs`; 0.3.11 → 0.3.12 merged cleanly). 0.3.12 → 0.3.14 reworked the
 drawing order (primitives of different kinds share an order, layers are inserted when they end),
 so the replay patch was rewritten for it; upstream had meanwhile taken the lazy tab order and the
-atomics' `try_update`, which left the patch. Keep the gpui-kit pin in `apps/gpui/Cargo.toml` on the
+atomics' `try_update`, which left the patch. 0.3.14 → 0.3.15 conflicted in `src/window.rs`
+(`bounds_changed` now clears the layout cache on a new scale factor), in
+`src/text_system/line_layout.rs` (upstream keeps held lines, see above) and in the dropped
+example and test targets of `Cargo.toml`; the bounds tree now stores corners (`NodeBounds`), so
+`insert_span` converts its bounds as `insert` does. Keep the gpui-kit pin in `apps/gpui/Cargo.toml` on the
 release whose `gpui-pre` this folder holds.
