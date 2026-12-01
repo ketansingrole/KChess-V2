@@ -56,11 +56,17 @@ pub(super) fn parse_start(text: &str) -> Option<f64> {
     crate::dates::local_millis(time)
 }
 
-/// The round hour an hour of real time after `now`, as a set start reads it: across a
-/// daylight-saving change it is a time the clock shows, never one it skips.
+/// The first round hour at least an hour of real time after `now`, as a set start reads it:
+/// across a daylight-saving change it is a time the clock shows, never one it skips. Rounding
+/// down instead offered 15:00 at 14:59:50, which passed while the form was being filled in and
+/// left its button refusing the start (Linux CI, 2026-12-01).
 pub(super) fn next_round_hour(now: &jiff::ZonedDateTime) -> String {
+    let up = jiff::ZonedDateTimeRound::new()
+        .smallest(jiff::Unit::Hour)
+        .mode(jiff::RoundMode::Ceil);
     now.checked_add(jiff::Span::new().hours(1))
-        .map(|next| next.strftime("%Y-%m-%d %H:00").to_string())
+        .and_then(|next| next.round(up))
+        .map(|next| next.strftime("%Y-%m-%d %H:%M").to_string())
         .unwrap_or_default()
 }
 
@@ -502,16 +508,20 @@ mod tests {
     }
 
     #[test]
-    fn the_next_round_hour_skips_the_spring_forward_gap() {
+    fn the_next_round_hour_is_an_hour_away_and_skips_the_spring_forward_gap() {
         let zone = jiff::tz::TimeZone::get("America/New_York").unwrap();
-        let at = |hour, minute| {
-            jiff::civil::date(2026, 3, 8)
-                .at(hour, minute, 0, 0)
+        let at = |day, hour, minute, second| {
+            jiff::civil::date(2026, 3, day)
+                .at(hour, minute, second, 0)
                 .to_zoned_datetime(zone.clone())
                 .unwrap()
         };
-        assert_eq!(next_round_hour(&at(0, 30)), "2026-03-08 01:00");
-        // 01:30 EST plus an hour is 03:30 EDT: 02:00 never happens that night.
-        assert_eq!(next_round_hour(&at(1, 30)), "2026-03-08 03:00");
+        // Seconds before an hour, the start is still an hour away, not seconds.
+        assert_eq!(next_round_hour(&at(9, 14, 59, 50)), "2026-03-09 16:00");
+        assert_eq!(next_round_hour(&at(9, 14, 0, 0)), "2026-03-09 15:00");
+        // 00:30 plus an hour is 01:30; the next round hour, 02:00, never happens that night.
+        assert_eq!(next_round_hour(&at(8, 0, 30, 0)), "2026-03-08 03:00");
+        // 01:30 EST plus an hour is 03:30 EDT.
+        assert_eq!(next_round_hour(&at(8, 1, 30, 0)), "2026-03-08 04:00");
     }
 }
