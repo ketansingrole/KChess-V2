@@ -1,8 +1,10 @@
 //! Players: look up any Lichess player — their profile, whether they are
 //! online, your record against them, their rating history, their record in a speed, and their
-//! recent games — and follow, challenge, message or watch them.
+//! recent games — and follow, challenge, message or watch them. A Chess.com player is looked up
+//! too, with their rating, best rating and record in each speed (`chesscom`).
 
 mod cards;
+mod chesscom;
 mod message;
 mod rating_speeds;
 
@@ -107,6 +109,12 @@ fn follow(name: String, window: &mut Window, cx: &mut App) {
 }
 
 pub struct PlayersPage {
+    /// Where players are looked up.
+    site: GameSite,
+    /// The Chess.com player open, when `site` is Chess.com.
+    chesscom: Option<kchess_contracts::types::ChesscomPlayer>,
+    /// The speed of the Chess.com player's record.
+    chesscom_speed: kchess_contracts::types::ChesscomSpeed,
     /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     input: Entity<InputState>,
@@ -196,7 +204,7 @@ impl PlayersPage {
                         InputEvent::PressEnter { .. } => {
                             let typed = this.input.read(cx).value().to_string();
                             match this.names.entered(&typed) {
-                                Some(name) => this.show_player(&name, window, cx),
+                                Some(name) => this.pick(name, window, cx),
                                 None => this.lookup(None, window, cx),
                             }
                         }
@@ -214,6 +222,10 @@ impl PlayersPage {
                 &perf_select,
                 |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
                     if let SelectEvent::Confirm(Some(value)) = event
+                        && this.site == GameSite::Chesscom
+                    {
+                        this.choose_chesscom_speed(value, cx);
+                    } else if let SelectEvent::Confirm(Some(value)) = event
                         && *value != this.perf.as_str()
                     {
                         this.perf = value.to_string();
@@ -250,6 +262,9 @@ impl PlayersPage {
             }),
         ];
         PlayersPage {
+            site: GameSite::Lichess,
+            chesscom: None,
+            chesscom_speed: kchess_contracts::types::ChesscomSpeed::Blitz,
             list_scroll: widgets::NestedScroll::new(),
             input,
             profile: None,
@@ -337,8 +352,13 @@ impl PlayersPage {
 
     /// Players whose names start with what is typed, once typing settles.
     fn search_names(&mut self, cx: &mut Context<Self>) {
+        // Chess.com has no search to ask: only the names known here are offered.
+        if self.site != GameSite::Lichess {
+            self.names.forget();
+            return;
+        }
         let typed = self.input.read(cx).value().to_string();
-        let shown = self.username();
+        let shown = self.shown_name();
         self.names.search(
             &typed,
             shown.as_deref(),
@@ -347,8 +367,10 @@ impl PlayersPage {
         );
     }
 
-    /// A profile link opened elsewhere (`/players?name=`): look the player up, unless shown.
+    /// A profile link opened elsewhere (`/players?name=`): look the Lichess player up, unless
+    /// shown.
     pub fn show_player(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.choose_site(GameSite::Lichess, window, cx);
         let shown = self.profile.as_ref().map(|p| p.username.as_str());
         if shown.is_some_and(|shown| shown.eq_ignore_ascii_case(name)) {
             return;
@@ -357,6 +379,16 @@ impl PlayersPage {
         self.input
             .update(cx, |input, cx| input.set_value(name.clone(), window, cx));
         self.lookup(Some(name), window, cx);
+    }
+
+    /// A name offered under the field: looked up on the site chosen.
+    fn pick(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.site == GameSite::Lichess {
+            return self.show_player(&name, window, cx);
+        }
+        self.input
+            .update(cx, |input, cx| input.set_value(name.clone(), window, cx));
+        self.lookup_chesscom(name, window, cx);
     }
 
     /// Back from a player to the leaderboard: the profile, and any look-up still on its way, go,
@@ -380,6 +412,9 @@ impl PlayersPage {
     /// `lookup`: the profile first, then everything else about the player at once.
     fn lookup(&mut self, name: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         let name = name.unwrap_or_else(|| self.input.read(cx).value().trim().to_string());
+        if self.site == GameSite::Chesscom {
+            return self.lookup_chesscom(name, window, cx);
+        }
         if !crate::game::is_username(&name) {
             // This search replaces one still on its way: its answer would show that profile
             // under this error and put its name back in the box over what was typed.
@@ -753,6 +788,12 @@ impl PlayersPage {
         })
     }
 
+    /// The player open on either site, as spelled there.
+    fn shown_name(&self) -> Option<String> {
+        self.username()
+            .or_else(|| self.chesscom.as_ref().map(|player| player.username.clone()))
+    }
+
     pub(crate) fn username(&self) -> Option<String> {
         self.profile
             .as_ref()
@@ -884,7 +925,24 @@ impl Render for PlayersPage {
                     .child(days)
             }
         });
-        let board = (self.profile.is_none() && crate::network::online(cx)).then(|| {
+        let body = body.or_else(|| {
+            let player = self.chesscom.as_ref()?;
+            let profile_card = self.chesscom_profile_card(player, &palette);
+            let record = self.chesscom_record_card(player, &palette);
+            Some(if narrow {
+                v_flex().gap(px(16.)).child(profile_card).child(record)
+            } else {
+                h_flex()
+                    .items_start()
+                    .gap(px(16.))
+                    .child(div().flex_1().min_w_0().child(profile_card))
+                    .child(div().w(px(380.)).flex_none().child(record))
+            })
+        });
+        let board = (self.site == GameSite::Lichess
+            && self.profile.is_none()
+            && crate::network::online(cx))
+        .then(|| {
             self.sync_title_choices(window, cx);
             self.board_card(&palette, cx)
         });

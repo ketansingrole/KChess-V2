@@ -568,6 +568,10 @@ fn following_keeps_its_order_as_players_come_online(cx: &mut gpui_kit::TestAppCo
     use crate::pages::friends::FriendsPage;
     use kchess_contracts::types::UserPresence;
     let (mut app, _lichess) = Harness::signed_in(cx, false);
+    // The test says who is online: the page's own polls (everyone offline) are held, as one that
+    // answered after the report below put the player offline again and the list reopened
+    // unsorted (Linux CI, 2026-12-01).
+    let polls = app.hold_answers::<kchess_contracts::calls::Presence>();
     app.open("Following");
     follow(&mut app, "dana");
     app.find(("friend-name", 0usize));
@@ -601,8 +605,7 @@ fn following_keeps_its_order_as_players_come_online(cx: &mut gpui_kit::TestAppCo
                 })
         })
     };
-    // Presence as the page opened: the list is sorted by the first report, so the page's own,
-    // late on a slow runner, could not be the one that comes online (Windows Stress, 2026-11-27).
+    // Presence as the page opened: the list is sorted by the first report.
     let offline = before
         .iter()
         .map(|name| (name.trim_start_matches('@').to_string(), presence(false)))
@@ -613,6 +616,7 @@ fn following_keeps_its_order_as_players_come_online(cx: &mut gpui_kit::TestAppCo
     app.open("Home");
     app.open("Following");
     assert_eq!(names(&mut app)[0], before[1], "sorted when it opens again");
+    polls.release();
 }
 
 /// Your record against a player shows once you follow them. The page reads the records as it
