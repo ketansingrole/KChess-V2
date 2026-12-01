@@ -127,6 +127,24 @@ core_api! {
         LogoutAll = "logoutAll" fn logout_all() -> AppData;
         #[writes(Accounts)]
         RemoveAccount = "removeAccount" fn remove_account(username: Username) -> AppData;
+        /// The connected accounts whose login lacks a permission KChess asks for now, so they
+        /// can be connected again before a feature needs it; accounts with every one are left out.
+        LoginChecks = "loginChecks" fn login_checks() -> Vec<crate::types::LoginCheck>;
+        /// The Lichess server code running now (`GET /api/version`).
+        LichessServer = "lichessServer" fn lichess_server() -> crate::types::LichessServer;
+        /// A connected account's Lichess preferences that KChess has settings for.
+        AccountPreferences = "accountPreferences" fn account_preferences(
+            account: Username
+        ) -> Reply<crate::types::LichessPreferences>;
+        /// A connected account's email address on Lichess.
+        AccountEmail = "accountEmail" fn account_email(account: Username) -> Reply<String>;
+        /// Whether a connected account is in Lichess's kid mode.
+        AccountKid = "accountKid" fn account_kid(account: Username) -> Reply<bool>;
+        /// Turn a connected account's kid mode on or off on Lichess. Answers `true` once done.
+        SetAccountKid = "setAccountKid" fn set_account_kid(
+            account: Username,
+            on: bool
+        ) -> Reply<bool>;
     }
 
     /// Chess.com players, whose games sync like Lichess games.
@@ -389,6 +407,15 @@ core_api! {
         SearchPlayers = "searchPlayers" fn search_players(
             term: Username
         ) -> Vec<PlayerSuggestion>;
+        /// The players on FIDE's rating lists whose names match `query` (three characters or
+        /// more).
+        SearchFidePlayers = "searchFidePlayers" fn search_fide_players(
+            query: FideQuery
+        ) -> Vec<crate::types::FidePlayer>;
+        /// A player on FIDE's rating lists, by their FIDE id.
+        FidePlayer = "fidePlayer" fn fide_player(id: FideId) -> crate::types::FidePlayer;
+        /// A FIDE player's rating history in standard, rapid and blitz.
+        FideRatings = "fideRatings" fn fide_ratings(id: FideId) -> FideRatingHistory;
         /// A player's recent Lichess activity, by day.
         Activity = "activity" fn activity(username: Username) -> Vec<ActivityDay>;
         /// What the players on the Following list did lately, newest first.
@@ -416,6 +443,31 @@ core_api! {
         WatchBroadcast = "watchBroadcast" fn watch_broadcast(round_id: LichessId) -> u64;
         /// Stop watching; with `session`, only that watch, never one begun after it.
         StopWatching = "stopWatching" fn stop_watching(; session: Option<WatchSession>) -> ();
+        /// A player's game in progress, or else the last one they played.
+        CurrentGame = "currentGame" fn current_game(username: Username) -> PlayerGame;
+        /// The spectators' chat of a game.
+        GameChat = "gameChat" fn game_chat(id: GameId) -> Vec<ChatLine>;
+        /// A TV channel's best games in progress.
+        TvChannelGames = "tvChannelGames" fn tv_channel_games(
+            channel: TvChannelKey
+        ) -> Vec<LiveGame>;
+        /// Who is streaming chess now.
+        LiveStreamers = "liveStreamers" fn live_streamers() -> Vec<LiveStreamer>;
+        /// Follow the games the players play against each other, as they start and end; the
+        /// games in progress on `watch:games`. Answers the stream's session.
+        WatchPlayersGames = "watchPlayersGames" fn watch_players_games(
+            usernames: StreamUsers
+        ) -> u64;
+        /// Follow games side by side: each one's position, and its result once it ends, on
+        /// `watch:games`. Answers the stream's session.
+        WatchGames = "watchGames" fn watch_games(ids: GameIds) -> u64;
+        /// Add games to the games `session` follows.
+        AddWatchedGames = "addWatchedGames" fn add_watched_games(
+            session: WatchSession,
+            ids: GameIds
+        ) -> ();
+        /// Stop the games stream `session`.
+        StopGames = "stopGames" fn stop_games(session: WatchSession) -> ();
         Broadcasts = "broadcasts" fn broadcasts(
             ; query: Option<BroadcastQuery>
         ) -> Vec<BroadcastSummary>;
@@ -433,6 +485,73 @@ core_api! {
             on: bool;
             round_id: Option<LichessId>
         ) -> Vec<BroadcastAlert>;
+        /// Lichess's official broadcasts: those with a round on or to come, best first, then the
+        /// last finished.
+        OfficialBroadcasts = "officialBroadcasts" fn official_broadcasts() -> Vec<BroadcastSummary>;
+        /// The broadcasts a player made, newest first, a page at a time (a connected account sees
+        /// its own private ones too).
+        UserBroadcasts = "userBroadcasts" fn user_broadcasts(
+            username: Username;
+            page: Option<BroadcastPageNumber>
+        ) -> BroadcastPage;
+        /// The broadcast rounds the account is a member of, most recent first.
+        MyBroadcastRounds = "myBroadcastRounds" fn my_broadcast_rounds(
+            account: Username
+        ) -> Reply<Vec<MyBroadcastRound>>;
+        /// A broadcast tournament's players, best first.
+        BroadcastPlayers = "broadcastPlayers" fn broadcast_players(
+            tour_id: LichessId
+        ) -> Vec<BroadcastPlayer>;
+        /// One player of a broadcast tournament, with their games in it.
+        BroadcastPlayerGames = "broadcastPlayerGames" fn broadcast_player_games(
+            tour_id: LichessId,
+            player: BroadcastPlayerId
+        ) -> BroadcastPlayerDetail;
+        /// A broadcast tournament's team standings, best first.
+        BroadcastTeams = "broadcastTeams" fn broadcast_teams(
+            tour_id: LichessId
+        ) -> Vec<BroadcastTeam>;
+        /// Follow every live round of a broadcast tournament, or of the group `group_id` it is in,
+        /// in one stream; each round's updates on `watch:broadcast` under its own round. Answers
+        /// the watch's session.
+        WatchBroadcastTour = "watchBroadcastTour" fn watch_broadcast_tour(
+            tour_id: LichessId;
+            group_id: Option<LichessId>
+        ) -> u64;
+        /// Creates a broadcast tournament run by the account.
+        CreateBroadcast = "createBroadcast" fn create_broadcast(
+            account: Username,
+            form: BroadcastForm
+        ) -> Reply<BroadcastTourDetail>;
+        /// Replaces the whole of a broadcast tournament the account runs. Answers `true` once set.
+        UpdateBroadcast = "updateBroadcast" fn update_broadcast(
+            account: Username,
+            tour_id: LichessId,
+            form: BroadcastForm
+        ) -> Reply<bool>;
+        /// Adds a round to a broadcast tournament the account runs.
+        CreateBroadcastRound = "createBroadcastRound" fn create_broadcast_round(
+            account: Username,
+            tour_id: LichessId,
+            round: BroadcastRoundForm
+        ) -> Reply<BroadcastRoundRef>;
+        /// Changes what the form names of a round the account runs.
+        UpdateBroadcastRound = "updateBroadcastRound" fn update_broadcast_round(
+            account: Username,
+            round_id: LichessId,
+            round: BroadcastRoundForm
+        ) -> Reply<BroadcastRoundRef>;
+        /// Removes every game of a round the account runs. Answers `true` once done.
+        ResetBroadcastRound = "resetBroadcastRound" fn reset_broadcast_round(
+            account: Username,
+            round_id: LichessId
+        ) -> Reply<bool>;
+        /// Sends games as PGN to a round the account runs that has no source of its own.
+        PushBroadcastRound = "pushBroadcastRound" fn push_broadcast_round(
+            account: Username,
+            round_id: LichessId,
+            pgn: PgnText
+        ) -> Reply<BroadcastPushed>;
     }
 
     /// Lichess tournaments.
@@ -467,6 +586,105 @@ core_api! {
             account: Username,
             arena: NewArena
         ) -> Reply<TournamentSummary>;
+        /// The account's new settings for an arena it made.
+        #[writes(Tournaments)]
+        UpdateTournament = "updateTournament" fn update_tournament(
+            account: Username,
+            id: TournamentId,
+            arena: NewArena
+        ) -> Reply<TournamentSummary>;
+        /// Ends an arena or Swiss event the account made. Answers `true` once ended.
+        #[writes(Tournaments)]
+        TerminateTournament = "terminateTournament" fn terminate_tournament(
+            system: TournamentSystem,
+            id: TournamentId,
+            account: Username
+        ) -> Reply<bool>;
+        /// The teams of a team battle the account made, and how many leaders of each score.
+        /// Answers `true` once set.
+        #[writes(Tournaments)]
+        UpdateTeamBattle = "updateTeamBattle" fn update_team_battle(
+            account: Username,
+            id: TournamentId,
+            teams: TeamIds,
+            leaders: LeaderCount
+        ) -> Reply<bool>;
+        /// A finished arena's results, best first: the first `nb` players (100 when absent).
+        TournamentResults = "tournamentResults" fn tournament_results(
+            id: TournamentId;
+            nb: Option<ResultCount>
+        ) -> Vec<TournamentStanding>;
+        /// A team battle's teams, best first, with their top players.
+        TournamentTeams = "tournamentTeams" fn tournament_teams(
+            id: TournamentId
+        ) -> Vec<TeamStanding>;
+        /// The arenas a player made, the last starting first (at most 30).
+        CreatedTournaments = "createdTournaments" fn created_tournaments(
+            username: Username
+        ) -> Vec<TournamentSummary>;
+        /// The arenas a player played, the last first, with their rank and score (at most 30).
+        PlayedTournaments = "playedTournaments" fn played_tournaments(
+            username: Username
+        ) -> Vec<PlayedTournament>;
+        /// Creates a Swiss event for a team the account leads.
+        #[writes(Tournaments)]
+        CreateSwiss = "createSwiss" fn create_swiss(
+            account: Username,
+            team: TeamId,
+            swiss: NewSwiss
+        ) -> Reply<TournamentSummary>;
+        /// The account's new settings for a Swiss event it made.
+        #[writes(Tournaments)]
+        UpdateSwiss = "updateSwiss" fn update_swiss(
+            account: Username,
+            id: TournamentId,
+            swiss: NewSwiss
+        ) -> Reply<TournamentSummary>;
+        /// Starts the next round of a Swiss event the account made at `date` (milliseconds);
+        /// later rounds then wait to be started too. Answers `true` once set.
+        #[writes(Tournaments)]
+        ScheduleSwissRound = "scheduleSwissRound" fn schedule_swiss_round(
+            account: Username,
+            id: TournamentId,
+            date: RoundDate
+        ) -> Reply<bool>;
+        /// A Swiss event in FIDE's Tournament Report File format.
+        SwissTrf = "swissTrf" fn swiss_trf(id: TournamentId) -> String;
+        /// The bulk pairings the account scheduled.
+        BulkPairings = "bulkPairings" fn bulk_pairings(account: Username) -> Reply<Vec<BulkPairing>>;
+        BulkPairingShow = "bulkPairing" fn bulk_pairing(
+            account: Username,
+            id: LichessId
+        ) -> Reply<BulkPairing>;
+        /// Schedules games between connected accounts, run by `account`; every player's own
+        /// login goes with it. Lichess takes all of the games or none.
+        CreateBulkPairing = "createBulkPairing" fn create_bulk_pairing(
+            account: Username,
+            pairing: NewBulkPairing
+        ) -> Reply<BulkPairing>;
+        /// Cancels a bulk pairing whose games are not yet created; answers `true` once it is.
+        CancelBulkPairing = "cancelBulkPairing" fn cancel_bulk_pairing(
+            account: Username,
+            id: LichessId
+        ) -> Reply<bool>;
+        /// Starts every clock of a bulk pairing's games now.
+        StartBulkPairingClocks = "startBulkPairingClocks" fn start_bulk_pairing_clocks(
+            account: Username,
+            id: LichessId
+        ) -> Reply<bool>;
+        /// Adds a bulk pairing's games to a new database named `name`.
+        #[writes(GameDb)]
+        BulkPairingGames = "bulkPairingGames" fn bulk_pairing_games(
+            account: Username,
+            id: LichessId,
+            name: DatabaseName
+        ) -> Reply<GameDbSaved>;
+        /// Starts a game's clocks now, with both players' logins: both are connected accounts.
+        StartGameClocks = "startGameClocks" fn start_game_clocks(
+            game: GameId,
+            white: Username,
+            black: Username
+        ) -> Reply<bool>;
     }
 
     /// Puzzles, the puzzle database, training runs and the voice input log.
@@ -913,6 +1131,27 @@ core_api! {
         /// as it was.
         #[writes(GameDb)]
         GameDbTcecInstall = "gameDbTcecInstall" fn game_db_tcec_install() -> GameDbImported;
+        /// Downloads a Lichess broadcast's games, one round's or every round's, into the database
+        /// `into`, or a new one named `name`. Progress arrives as `gamedb:progress`
+        /// (`downloading`, then the import); `gameDbCancel` stops it and leaves the database as it
+        /// was.
+        #[writes(GameDb)]
+        GameDbBroadcastInstall = "gameDbBroadcastInstall" fn game_db_broadcast_install(
+            scope: BroadcastScope,
+            id: LichessId;
+            into: Option<DatabaseId>,
+            name: Option<DatabaseName>
+        ) -> GameDbImported;
+        /// Downloads the games of a Lichess arena or Swiss event into the database `into`, or a
+        /// new one named `name`. Progress arrives as `gamedb:progress` (`downloading`, then the
+        /// import); `gameDbCancel` stops it and leaves the database as it was.
+        #[writes(GameDb)]
+        GameDbTournamentInstall = "gameDbTournamentInstall" fn game_db_tournament_install(
+            system: TournamentSystem,
+            id: TournamentId;
+            into: Option<DatabaseId>,
+            name: Option<DatabaseName>
+        ) -> GameDbImported;
         /// Downloads one player's games from Lichess or Chess.com into a database of their own,
         /// which the request names and keeps: a later call for the same player replaces its games
         /// with those the new request brings. Progress arrives as `gamedb:progress`

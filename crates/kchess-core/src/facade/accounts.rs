@@ -2,7 +2,7 @@
 
 use kchess_contracts::check::Username;
 use kchess_contracts::core_api::AccountsApi;
-use kchess_contracts::types::AppData;
+use kchess_contracts::types::{AppData, LichessPreferences, LichessServer, LoginCheck, Reply};
 
 use crate::core::Core;
 use crate::store::games;
@@ -34,6 +34,36 @@ impl AccountsApi for Core {
         self.services.lichess().revoke_logins(Some(one)).await;
         self.database
             .write_async(move |ctx| games::remove_account(ctx.db, &name))
+            .await
+    }
+
+    async fn login_checks(&self) -> Result<Vec<LoginCheck>> {
+        self.services.lichess().login_checks().await
+    }
+
+    async fn lichess_server(&self) -> Result<LichessServer> {
+        self.services.lichess().server_version().await
+    }
+
+    async fn account_preferences(&self, account: Username) -> Result<Reply<LichessPreferences>> {
+        self.services
+            .lichess()
+            .account_preferences(&account.0)
+            .await
+    }
+
+    async fn account_email(&self, account: Username) -> Result<Reply<String>> {
+        self.services.lichess().account_email(&account.0).await
+    }
+
+    async fn account_kid(&self, account: Username) -> Result<Reply<bool>> {
+        self.services.lichess().account_kid(&account.0).await
+    }
+
+    async fn set_account_kid(&self, account: Username, on: bool) -> Result<Reply<bool>> {
+        self.services
+            .lichess()
+            .set_account_kid(&account.0, on)
             .await
     }
 }

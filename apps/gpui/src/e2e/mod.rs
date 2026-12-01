@@ -10,16 +10,19 @@
 //! Elements are found by their GPUI `ElementId` among those registered with `.test_support()`
 //! (`gpui_kit::test`); `Harness::paths` lists them when a lookup fails.
 
+mod account;
 mod analysis;
 mod assistance;
 mod audit;
 mod background;
 mod books;
+mod broadcasts;
 mod chesscom;
 mod computer;
 mod database;
 mod fake_chesscom;
 mod fake_lichess;
+mod fide;
 mod history;
 mod live_game;
 mod local;
@@ -40,6 +43,7 @@ mod shell;
 mod stability;
 mod studies;
 mod tournaments;
+mod watch;
 mod watch_tv;
 mod whats_new;
 

@@ -11,8 +11,9 @@ use kchess_domain::variant::{VARIANTS, Variant};
 
 use super::*;
 use crate::types::{
-    CHALLENGE_COLORS, CHAT_ROOMS, ChallengeColor, ChatRoom, DECLINE_REASONS, DeclineReason,
-    NewArena, ONLINE_ACTIONS, OnlineAction, OnlineOptions, TournamentSystem, WatchTarget,
+    BulkClock, BulkPair, BulkRule, CHALLENGE_COLORS, CHAT_ROOMS, ChallengeColor, ChatRoom,
+    DECLINE_REASONS, DeclineReason, NewArena, NewBulkPairing, ONLINE_ACTIONS, OnlineAction,
+    OnlineOptions, TournamentSystem, WatchTarget,
 };
 
 /// Some text, every rejection of it `msg`.
@@ -147,6 +148,43 @@ impl Validate for PresenceUsers {
     }
 }
 
+/// Players whose games against each other are streamed: 1 to 300 trimmed Lichess usernames, as
+/// Lichess's stream of users' games takes.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[serde(transparent)]
+pub struct StreamUsers(pub Vec<String>);
+
+impl Validate for StreamUsers {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        const INVALID: &str = "Invalid users.";
+        let names: Vec<String> = decode(value, |keys| match keys {
+            [] => Some(INVALID),
+            _ => Some(USERNAME),
+        })?;
+        let names = names
+            .iter()
+            .map(|name| username(name))
+            .collect::<Result<Vec<_>, _>>()?;
+        within(names.len(), 1, 300, Some(INVALID), "")?;
+        Ok(StreamUsers(names))
+    }
+}
+
+/// One of the TV channels KChess lists, by its key.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(transparent)]
+pub struct TvChannelKey(pub String);
+
+impl Validate for TvChannelKey {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        const INVALID: &str = "Invalid TV channel.";
+        let key = text_or(value, INVALID)?;
+        let channels: Vec<&str> = TV_CHANNELS.iter().map(|(key, _)| *key).collect();
+        one_of(&key, &channels, Some(INVALID), "")?;
+        Ok(TvChannelKey(key))
+    }
+}
+
 /// The phrases speech recognition listens for: 1 to 4,096 of at most 200 characters, as the
 /// `kchess-voice` helper accepts.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
@@ -214,9 +252,11 @@ impl Validate for TournamentSystem {
 }
 
 impl Validate for WatchTarget {
-    /// A TV channel KChess lists, or else a game id; anything else is no game to watch.
+    /// A TV channel KChess lists, Lichess's featured one, or else a game id; anything else is no
+    /// game to watch.
     fn validate(value: Value) -> Result<Self, Refusal> {
-        let channels: Vec<&str> = TV_CHANNELS.iter().map(|(key, _)| *key).collect();
+        let mut channels: Vec<&str> = TV_CHANNELS.iter().map(|(key, _)| *key).collect();
+        channels.push(crate::types::FEATURED_CHANNEL);
         watch_target(value, &channels)
     }
 }
@@ -398,6 +438,117 @@ impl Validate for NewArena {
     }
 }
 
+/// A bulk pairing as sent.
+#[derive(Deserialize)]
+#[serde(expecting = "an object")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SentBulkPairing {
+    pairs: Vec<BulkPair>,
+    clock: Option<BulkClock>,
+    days: Option<u32>,
+    rated: bool,
+    variant: String,
+    fen: Option<String>,
+    pair_at: Option<i64>,
+    start_clocks_at: Option<i64>,
+    message: Option<String>,
+    #[serde(default)]
+    rules: Vec<BulkRule>,
+}
+
+impl Validate for NewBulkPairing {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        let sent: SentBulkPairing = decode(value, |keys| match keys {
+            ["pairs", ..] => Some("Invalid pairings."),
+            ["clock", ..] => Some("Invalid clock."),
+            ["days"] => Some("Invalid days."),
+            ["variant"] => Some("Invalid variant."),
+            ["rules", ..] => Some("Invalid rule."),
+            _ => None,
+        })?;
+        ensure(
+            (1..=500).contains(&sent.pairs.len()),
+            Some("Pair 1 to 500 games."),
+            "pairs",
+            || "1 to 500 pairs".into(),
+        )?;
+        let mut players = Vec::new();
+        let mut pairs = Vec::new();
+        for pair in &sent.pairs {
+            let white = username(&pair.white)?;
+            let black = username(&pair.black)?;
+            ensure(
+                !white.eq_ignore_ascii_case(&black),
+                Some("A player can't play themselves."),
+                "pairs",
+                || "two players".into(),
+            )?;
+            for name in [&white, &black] {
+                let twice = players
+                    .iter()
+                    .any(|known: &String| known.eq_ignore_ascii_case(name));
+                // Correspondence games may pair a player more than once.
+                ensure(
+                    !twice || sent.days.is_some(),
+                    Some("Each player plays one game."),
+                    "pairs",
+                    || "each player once".into(),
+                )?;
+                players.push(name.clone());
+            }
+            pairs.push(BulkPair { white, black });
+        }
+        match (sent.clock, sent.days) {
+            (Some(clock), None) => ensure(
+                clock.limit <= 10_800 && clock.increment <= 60 && clock.limit + clock.increment > 0,
+                Some("Invalid clock."),
+                "clock",
+                || "a clock".into(),
+            )?,
+            (None, Some(days)) => one_of_numbers(
+                f64::from(days),
+                &CORRESPONDENCE_DAYS,
+                Some("Invalid days."),
+                "days",
+            )?,
+            _ => return Err("Choose a clock or days per move.".into()),
+        }
+        one_of(&sent.variant, VARIANTS, Some("Invalid variant."), "variant")?;
+        let variant = Variant::from_key(&sent.variant).ok_or("Invalid variant.")?;
+        if let Some(fen) = &sent.fen {
+            Fen::validate(Value::String(fen.clone()))?;
+        }
+        for time in [sent.pair_at, sent.start_clocks_at].into_iter().flatten() {
+            ensure(time >= 0, None, "pairAt", || {
+                "a time in milliseconds".into()
+            })?;
+        }
+        if let Some(message) = &sent.message {
+            max_chars(message, 400, None, "message")?;
+            ensure(
+                message.contains("{game}") || message == "{noMessage}",
+                Some("The message needs {game}, where the game's link goes."),
+                "message",
+                || "{game}".into(),
+            )?;
+        }
+        let mut rules = sent.rules;
+        rules.dedup();
+        Ok(NewBulkPairing {
+            pairs,
+            clock: sent.clock,
+            days: sent.days,
+            rated: sent.rated,
+            variant,
+            fen: sent.fen,
+            pair_at: sent.pair_at,
+            start_clocks_at: sent.start_clocks_at,
+            message: sent.message,
+            rules,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -441,6 +592,23 @@ mod tests {
             Err("Invalid users.".into())
         );
         assert_eq!(checked::<PresenceUsers>(json!([1])), Err(USERNAME.into()));
+        // A games stream takes up to 300 players, as Lichess does, and at least one.
+        let many: Vec<String> = (0..300).map(|n| format!("player{n}")).collect();
+        assert_eq!(checked::<StreamUsers>(json!(many)), Ok(json!(many)));
+        let more: Vec<String> = (0..301).map(|n| format!("player{n}")).collect();
+        assert_eq!(
+            checked::<StreamUsers>(json!(more)),
+            Err("Invalid users.".into())
+        );
+        assert_eq!(
+            checked::<StreamUsers>(json!([])),
+            Err("Invalid users.".into())
+        );
+        assert_eq!(checked::<TvChannelKey>(json!("rapid")), Ok(json!("rapid")));
+        assert_eq!(
+            checked::<TvChannelKey>(json!("featured")),
+            Err("Invalid TV channel.".into())
+        );
     }
 
     fn obj(fields: Vec<(&str, Value)>) -> Value {
@@ -461,6 +629,12 @@ mod tests {
         assert_eq!(
             check::<WatchTarget>(both),
             Ok(WatchTarget::Game("abcdefgh".into()))
+        );
+        // Lichess's featured game is watched as a channel of its own.
+        let featured = obj(vec![("channel", Value::String("featured".into()))]);
+        assert_eq!(
+            check::<WatchTarget>(featured),
+            Ok(WatchTarget::Channel("featured".into()))
         );
         let neither = obj(vec![("channel", Value::String("nowhere".into()))]);
         assert_eq!(

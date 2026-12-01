@@ -28,6 +28,7 @@ pub mod scan;
 pub mod schema;
 pub mod search;
 pub mod tcec;
+pub mod tournament;
 pub mod tree;
 
 use std::collections::HashMap;

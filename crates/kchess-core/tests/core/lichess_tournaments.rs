@@ -1,7 +1,9 @@
 //! Tournaments over local fixtures: the timeline's listing and its order, arena
 //! creation as the chosen account, the reconnect answer for a login without the permission, the
 //! signed-in team lookup with its short explanation, and an arena's featured game, duels, podium
-//! and totals.
+//! and totals; a finished arena's results, a team battle's teams, a player's arenas, the
+//! organiser's writes (edit, end, team battle, Swiss events), a Swiss report file, an event's
+//! games, and the arenas of the account's teams.
 
 use crate::fixtures;
 
@@ -12,13 +14,17 @@ use fixtures::{
     MemoryStore, MemoryTokens, Recording, Reply, capabilities_for, http_client, ndjson, serve,
 };
 use kchess_contracts::Variant;
+use kchess_contracts::types::NewSwiss;
 use kchess_contracts::types::{TournamentStatus, TournamentSystem};
 use kchess_core::host::Host;
 use kchess_core::lichess::accounts::{Lichess, LichessStore, Reply as Outcome};
 use kchess_core::lichess::client::{LichessClient, TokenSource};
 use kchess_core::lichess::policy::Policy;
 use kchess_core::lichess::tournaments::{
-    NewArena, arena_extras, arena_form, create_tournament, tournament, tournaments,
+    NewArena, arena_extras, arena_form, create_swiss, create_tournament, created_tournaments,
+    played_tournaments, schedule_swiss_round, swiss_trf, terminate_tournament, tournament,
+    tournament_games, tournament_results, tournament_teams, tournaments, update_swiss,
+    update_team_battle, update_tournament,
 };
 use kchess_domain::color::Color;
 use serde_json::{Value, json};
@@ -490,6 +496,7 @@ async fn lists_the_upcoming_swiss_events_of_each_team_and_names_a_team_that_fail
             json!([{ "id": "club", "name": "The Club" }, { "id": "broken", "name": "Broken" }])
                 .to_string(),
         ),
+        "/api/team/club/arena" => Reply::Text(200, "application/x-ndjson", String::new()),
         "/api/team/club/swiss" => Reply::Text(
             200,
             "application/x-ndjson",
@@ -674,4 +681,460 @@ async fn reads_a_swiss_event_with_its_results_and_next_round() {
         .await
         .unwrap_err();
     assert_eq!(error.message, "Lichess sent details KChess could not read.");
+}
+
+/// The fields of a form a request posted.
+fn form_of(seen: &fixtures::Request) -> Vec<(String, String)> {
+    reqwest::Url::parse(&format!("http://x/?{}", seen.body))
+        .unwrap()
+        .query_pairs()
+        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+        .collect()
+}
+
+fn pairs(fields: &[(&str, &str)]) -> Vec<(String, String)> {
+    fields
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+}
+
+fn club_swiss() -> NewSwiss {
+    NewSwiss {
+        name: Some("Club Swiss".into()),
+        clock_limit: 600,
+        clock_increment: 5,
+        nb_rounds: 7,
+        starts_at: Some(1_793_556_000_000),
+        round_interval: Some(99_999_999),
+        variant: Variant::Standard,
+        rated: true,
+        password: None,
+        description: Some("Thursdays".into()),
+    }
+}
+
+#[tokio::test]
+async fn reads_a_finished_arenas_results_with_each_players_performance() {
+    let fixture = serve(|seen| match seen.path() {
+        "/api/tournament/Done1234/results" => Reply::Text(
+            200,
+            "application/x-ndjson",
+            ndjson(&[
+                json!({ "rank": 1, "score": 12, "rating": 2010, "username": "Bob", "title": "FM", "performance": 2150, "team": "club" }),
+                json!({ "rank": 2, "score": 9, "rating": 1890, "username": "Alice", "performance": 1960 }),
+            ]),
+        ),
+        _ => Reply::Json(404, "{}".into()),
+    })
+    .await;
+    let host = Arc::new(Recording::default());
+    let lichess = lichess(&fixture.base, &host, MemoryTokens::with(&[]));
+    let results = tournament_results(&lichess, "Done1234", 50).await.unwrap();
+    crate::support::wire::assert_wire("tournamentResults", &results);
+    let value = serde_json::to_value(&results).unwrap();
+    assert_eq!(value[0]["name"], "Bob");
+    assert_eq!(value[0]["performance"], 2150);
+    assert_eq!(value[0]["team"], "club");
+    assert_eq!(value[1]["score"], 9);
+    let asked = fixture.to("/api/tournament/Done1234/results");
+    assert_eq!(asked[0].method, "GET");
+    assert_eq!(asked[0].query("nb").as_deref(), Some("50"));
+    assert_eq!(asked[0].header("Authorization"), None);
+}
+
+#[tokio::test]
+async fn reads_a_team_battles_teams_with_their_top_players() {
+    let fixture = serve(|seen| match seen.path() {
+        "/api/tournament/Battle12/teams" => Reply::Json(
+            200,
+            json!({
+                "id": "Battle12",
+                "teams": [
+                    { "rank": 1, "id": "club", "score": 40, "players": [
+                        { "user": { "name": "Bob", "title": "FM", "id": "bob" }, "score": 22 },
+                        { "user": { "name": "Carol", "id": "carol" }, "score": 18 },
+                    ] },
+                    { "rank": 2, "id": "rivals", "score": 31, "players": [] },
+                ]
+            })
+            .to_string(),
+        ),
+        _ => Reply::Json(404, "{}".into()),
+    })
+    .await;
+    let host = Arc::new(Recording::default());
+    let lichess = lichess(&fixture.base, &host, MemoryTokens::with(&[]));
+    let teams = tournament_teams(&lichess, "Battle12").await.unwrap();
+    crate::support::wire::assert_wire("tournamentTeams", &teams);
+    let value = serde_json::to_value(&teams).unwrap();
+    assert_eq!(value[0]["id"], "club");
+    assert_eq!(value[0]["players"][0]["name"], "Bob");
+    assert_eq!(value[0]["players"][0]["title"], "FM");
+    assert_eq!(value[1]["score"], 31);
+    assert_eq!(fixture.to("/api/tournament/Battle12/teams").len(), 1);
+}
+
+#[tokio::test]
+async fn reads_the_arenas_a_player_made_and_played_with_their_rank_and_score() {
+    let fixture = serve(|seen| match seen.path() {
+        "/api/user/Bob/tournament/created" => Reply::Text(
+            200,
+            "application/x-ndjson",
+            ndjson(&[arena(
+                json!({ "id": "Made1234", "fullName": "Bob's Arena" }),
+            )]),
+        ),
+        "/api/user/Bob/tournament/played" => Reply::Text(
+            200,
+            "application/x-ndjson",
+            ndjson(&[json!({
+                "tournament": arena(json!({ "id": "Play1234", "status": 30 })),
+                "player": { "rank": 3, "score": 14, "games": 9, "performance": 1880 }
+            })]),
+        ),
+        _ => Reply::Json(404, "{}".into()),
+    })
+    .await;
+    let host = Arc::new(Recording::default());
+    let lichess = lichess(&fixture.base, &host, MemoryTokens::with(&[]));
+    let made = created_tournaments(&lichess, "Bob").await.unwrap();
+    assert_eq!(made[0].id, "Made1234");
+    assert_eq!(made[0].name, "Bob's Arena");
+    let played = played_tournaments(&lichess, "Bob").await.unwrap();
+    crate::support::wire::assert_wire("playedTournaments", &played);
+    let value = serde_json::to_value(&played).unwrap();
+    assert_eq!(value[0]["tournament"]["id"], "Play1234");
+    assert_eq!(value[0]["tournament"]["status"], "finished");
+    assert_eq!(value[0]["rank"], 3);
+    assert_eq!(value[0]["score"], 14);
+    assert_eq!(value[0]["performance"], 1880);
+    let made_asked = fixture.to("/api/user/Bob/tournament/created");
+    assert_eq!(made_asked[0].query("nb").as_deref(), Some("30"));
+    let played_asked = fixture.to("/api/user/Bob/tournament/played");
+    assert_eq!(played_asked[0].query("nb").as_deref(), Some("30"));
+    assert_eq!(
+        played_asked[0].query("performance").as_deref(),
+        Some("true")
+    );
+}
+
+#[tokio::test]
+async fn edits_ends_and_sets_the_teams_of_an_arena_the_account_made() {
+    let fixture = serve(|seen| match (seen.method.as_str(), seen.path()) {
+        ("POST", "/api/tournament/Mine1234") => Reply::Json(
+            200,
+            arena(json!({ "id": "Mine1234", "fullName": "Club Night Arena" })).to_string(),
+        ),
+        ("POST", "/api/tournament/Mine1234/terminate") => {
+            Reply::Json(200, json!({ "ok": true }).to_string())
+        }
+        ("POST", "/api/tournament/team-battle/Mine1234") => {
+            Reply::Json(200, arena(json!({ "id": "Mine1234" })).to_string())
+        }
+        _ => Reply::Json(404, "{}".into()),
+    })
+    .await;
+    let host = Arc::new(Recording::default());
+    let lichess = lichess(
+        &fixture.base,
+        &host,
+        MemoryTokens::with(&[("Alice", "Alice-token")]),
+    );
+    let edited = update_tournament(
+        &lichess,
+        "Alice",
+        "Mine1234",
+        &NewArena {
+            name: Some("Club Night".into()),
+            clock_time: 5.0,
+            clock_increment: 3.0,
+            minutes: 90.0,
+            wait_minutes: None,
+            start_date: Some(1_793_556_000_000),
+            variant: Variant::Standard,
+            rated: false,
+            password: None,
+            description: None,
+        },
+    )
+    .await
+    .unwrap();
+    let Outcome::Done(summary) = edited else {
+        panic!("the arena was edited");
+    };
+    assert_eq!(summary.name, "Club Night Arena");
+    let posted = &fixture.to("/api/tournament/Mine1234")[0];
+    assert_eq!(posted.header("Authorization"), Some("Bearer Alice-token"));
+    let form = form_of(posted);
+    let get = |key: &str| form.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str());
+    assert_eq!(get("name"), Some("Club Night"));
+    assert_eq!(get("clockTime"), Some("5"));
+    assert_eq!(get("clockIncrement"), Some("3"));
+    assert_eq!(get("minutes"), Some("90"));
+    assert_eq!(get("startDate"), Some("1793556000000"));
+    assert_eq!(get("rated"), Some("false"));
+
+    let teams = update_team_battle(
+        &lichess,
+        "Alice",
+        "Mine1234",
+        &["club".to_string(), "rivals".to_string()],
+        5,
+    )
+    .await
+    .unwrap();
+    assert!(matches!(teams, Outcome::Done(())));
+    let posted = &fixture.to("/api/tournament/team-battle/Mine1234")[0];
+    assert_eq!(posted.method, "POST");
+    assert_eq!(posted.header("Authorization"), Some("Bearer Alice-token"));
+    assert_eq!(
+        form_of(posted),
+        pairs(&[("teams", "club,rivals"), ("nbLeaders", "5")])
+    );
+
+    let ended = terminate_tournament(&lichess, TournamentSystem::Arena, "Mine1234", "Alice")
+        .await
+        .unwrap();
+    assert!(matches!(ended, Outcome::Done(())));
+    let posted = &fixture.to("/api/tournament/Mine1234/terminate")[0];
+    assert_eq!(posted.method, "POST");
+    assert_eq!(posted.header("Authorization"), Some("Bearer Alice-token"));
+}
+
+#[tokio::test]
+async fn creates_edits_schedules_and_ends_a_swiss_event_as_the_account() {
+    let fixture = serve(|seen| match (seen.method.as_str(), seen.path()) {
+        ("POST", "/api/swiss/new/club") => {
+            Reply::Json(200, swiss("Swiss123", "created").to_string())
+        }
+        ("POST", "/api/swiss/Swiss123/edit") => {
+            Reply::Json(200, json!(swiss("Swiss123", "created")).to_string())
+        }
+        ("POST", "/api/swiss/Swiss123/schedule-next-round") => {
+            Reply::Text(204, "text/plain", String::new())
+        }
+        ("POST", "/api/swiss/Swiss123/terminate") => {
+            Reply::Json(200, json!({ "ok": true }).to_string())
+        }
+        _ => Reply::Json(404, "{}".into()),
+    })
+    .await;
+    let host = Arc::new(Recording::default());
+    let lichess = lichess(
+        &fixture.base,
+        &host,
+        MemoryTokens::with(&[("Alice", "Alice-token")]),
+    );
+    let created = create_swiss(&lichess, "Alice", "club", &club_swiss())
+        .await
+        .unwrap();
+    crate::support::wire::assert_wire("createSwiss.done", &created);
+    let Outcome::Done(summary) = created else {
+        panic!("the Swiss event was created");
+    };
+    assert_eq!(summary.id, "Swiss123");
+    assert_eq!(summary.system, TournamentSystem::Swiss);
+    let posted = &fixture.to("/api/swiss/new/club")[0];
+    assert_eq!(posted.header("Authorization"), Some("Bearer Alice-token"));
+    let expected = pairs(&[
+        ("name", "Club Swiss"),
+        ("clock.limit", "600"),
+        ("clock.increment", "5"),
+        ("nbRounds", "7"),
+        ("startsAt", "1793556000000"),
+        ("roundInterval", "99999999"),
+        ("variant", "standard"),
+        ("rated", "true"),
+        ("description", "Thursdays"),
+    ]);
+    assert_eq!(form_of(posted), expected);
+
+    let edited = update_swiss(&lichess, "Alice", "Swiss123", &club_swiss())
+        .await
+        .unwrap();
+    assert!(matches!(edited, Outcome::Done(_)));
+    let posted = &fixture.to("/api/swiss/Swiss123/edit")[0];
+    assert_eq!(posted.header("Authorization"), Some("Bearer Alice-token"));
+    assert_eq!(form_of(posted), expected);
+
+    let scheduled = schedule_swiss_round(&lichess, "Alice", "Swiss123", 1_793_559_600_000)
+        .await
+        .unwrap();
+    assert!(matches!(scheduled, Outcome::Done(())));
+    let posted = &fixture.to("/api/swiss/Swiss123/schedule-next-round")[0];
+    assert_eq!(posted.header("Authorization"), Some("Bearer Alice-token"));
+    assert_eq!(form_of(posted), pairs(&[("date", "1793559600000")]));
+
+    let ended = terminate_tournament(&lichess, TournamentSystem::Swiss, "Swiss123", "Alice")
+        .await
+        .unwrap();
+    assert!(matches!(ended, Outcome::Done(())));
+    assert_eq!(fixture.to("/api/swiss/Swiss123/terminate").len(), 1);
+}
+
+/// Every write to an event asks to reconnect when the login lacks the tournament permission,
+/// and when Lichess no longer accepts it.
+#[tokio::test]
+async fn every_organiser_write_asks_to_reconnect_without_the_permission() {
+    for status in [401, 403] {
+        let fixture =
+            serve(move |_| Reply::Json(status, json!({ "error": "Missing scope" }).to_string()))
+                .await;
+        let host = Arc::new(Recording::default());
+        let lichess = lichess(
+            &fixture.base,
+            &host,
+            MemoryTokens::with(&[("Alice", "Alice-token")]),
+        );
+        let arena = NewArena {
+            name: None,
+            clock_time: 3.0,
+            clock_increment: 2.0,
+            minutes: 60.0,
+            wait_minutes: None,
+            start_date: None,
+            variant: Variant::Standard,
+            rated: true,
+            password: None,
+            description: None,
+        };
+        let teams = ["a".to_string(), "b".to_string()];
+        let outcomes = [
+            matches!(
+                update_tournament(&lichess, "Alice", "Mine1234", &arena).await,
+                Ok(Outcome::NeedsReconnect)
+            ),
+            matches!(
+                terminate_tournament(&lichess, TournamentSystem::Arena, "Mine1234", "Alice").await,
+                Ok(Outcome::NeedsReconnect)
+            ),
+            matches!(
+                update_team_battle(&lichess, "Alice", "Mine1234", &teams, 3).await,
+                Ok(Outcome::NeedsReconnect)
+            ),
+            matches!(
+                create_swiss(&lichess, "Alice", "club", &club_swiss()).await,
+                Ok(Outcome::NeedsReconnect)
+            ),
+            matches!(
+                update_swiss(&lichess, "Alice", "Swiss123", &club_swiss()).await,
+                Ok(Outcome::NeedsReconnect)
+            ),
+            matches!(
+                schedule_swiss_round(&lichess, "Alice", "Swiss123", 1).await,
+                Ok(Outcome::NeedsReconnect)
+            ),
+        ];
+        assert_eq!(outcomes, [true; 6], "status {status}");
+    }
+}
+
+#[tokio::test]
+async fn reads_a_swiss_events_report_file_as_text() {
+    let trf = "012 Club Swiss\n001    1 m    Bob                               1900\n";
+    let fixture = serve(move |seen| match seen.path() {
+        "/swiss/Swiss123.trf" => Reply::Text(200, "text/plain", trf.to_string()),
+        _ => Reply::Json(404, "{}".into()),
+    })
+    .await;
+    let host = Arc::new(Recording::default());
+    let lichess = lichess(&fixture.base, &host, MemoryTokens::with(&[]));
+    assert_eq!(swiss_trf(&lichess, "Swiss123").await.unwrap(), trf);
+    let asked = &fixture.to("/swiss/Swiss123.trf")[0];
+    assert_eq!(asked.method, "GET");
+    assert_eq!(asked.header("Accept"), Some("text/plain"));
+}
+
+#[tokio::test]
+async fn streams_an_events_games_as_pgn_with_clocks_evals_and_openings() {
+    let fixture = serve(|seen| match seen.path() {
+        "/api/tournament/Done1234/games" | "/api/swiss/Swiss123/games" => Reply::Text(
+            200,
+            "application/x-chess-pgn",
+            "[Event \"Club\"]\n\n1. e4 e5 *\n\n".into(),
+        ),
+        _ => Reply::Json(404, "{}".into()),
+    })
+    .await;
+    let host = Arc::new(Recording::default());
+    let lichess = lichess(&fixture.base, &host, MemoryTokens::with(&[]));
+    for (system, path) in [
+        (TournamentSystem::Arena, "/api/tournament/Done1234/games"),
+        (TournamentSystem::Swiss, "/api/swiss/Swiss123/games"),
+    ] {
+        let id = path.split('/').nth(3).unwrap();
+        let mut text = String::new();
+        tournament_games(
+            &lichess,
+            system,
+            id,
+            &CancellationToken::new(),
+            &mut |chunk| {
+                text.push_str(chunk);
+                Ok(())
+            },
+        )
+        .await
+        .unwrap();
+        assert!(text.contains("1. e4 e5"));
+        let asked = &fixture.to(path)[0];
+        assert_eq!(asked.header("Accept"), Some("application/x-chess-pgn"));
+        for key in ["clocks", "evals", "opening"] {
+            assert_eq!(asked.query(key).as_deref(), Some("true"), "{key}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn lists_the_teams_upcoming_arenas_and_the_teams_the_account_leads() {
+    let fixture = serve(|seen| match seen.path() {
+        "/api/tournament" => Reply::Json(
+            200,
+            json!({ "started": [], "created": [arena(json!({ "id": "Team1234", "fullName": "Public copy" }))], "finished": [] })
+                .to_string(),
+        ),
+        "/api/team/of/Alice" => Reply::Json(
+            200,
+            json!([
+                { "id": "club", "name": "The Club", "leaders": [{ "name": "alice", "id": "alice" }] },
+                { "id": "other", "name": "Other", "leaders": [{ "name": "Bob", "id": "bob" }] },
+            ])
+            .to_string(),
+        ),
+        "/api/team/club/arena" => Reply::Text(
+            200,
+            "application/x-ndjson",
+            ndjson(&[
+                arena(json!({ "id": "Team1234", "fullName": "Club Arena" })),
+                arena(json!({ "id": "Old12345", "status": 30 })),
+            ]),
+        ),
+        "/api/team/other/arena" | "/api/team/club/swiss" | "/api/team/other/swiss" => {
+            Reply::Text(200, "application/x-ndjson", String::new())
+        }
+        _ => Reply::Json(500, "{}".into()),
+    })
+    .await;
+    let host = Arc::new(Recording::default());
+    let lichess = lichess(
+        &fixture.base,
+        &host,
+        MemoryTokens::with(&[("Alice", "Alice-token")]),
+    );
+    let list = tournaments(&lichess, "Alice").await.unwrap();
+    crate::support::wire::assert_wire("tournaments.team-arenas", &list);
+    // The team's copy replaces the public one, and a finished arena is left out.
+    let ids: Vec<&str> = list.arenas.iter().map(|arena| arena.id.as_str()).collect();
+    assert_eq!(ids, ["Team1234"]);
+    assert_eq!(list.arenas[0].name, "Club Arena");
+    assert_eq!(
+        list.arenas[0].team.as_ref().map(|team| team.id.as_str()),
+        Some("club")
+    );
+    let led: Vec<&str> = list.led_teams.iter().map(|team| team.id.as_str()).collect();
+    assert_eq!(led, ["club"]);
+    let asked = &fixture.to("/api/team/club/arena")[0];
+    assert_eq!(asked.query("max").as_deref(), Some("10"));
+    assert!(list.problems.is_empty(), "{:?}", list.problems);
 }
