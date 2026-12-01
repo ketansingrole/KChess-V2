@@ -192,11 +192,14 @@ impl PuzzlesPage {
             cx.global::<AppCore>()
                 .request(calls::RecordPuzzleAttempt { attempt })
         });
+        let turn = self.progress_reads.start();
         cx.spawn(async move |this, cx| match async { save?.await }.await {
             Ok(progress) => {
                 this.update(cx, |this, cx| {
-                    this.progress = progress;
-                    cx.notify();
+                    if this.progress_reads.is_current(turn) {
+                        this.progress = progress;
+                        cx.notify();
+                    }
                 })
                 .ok();
             }

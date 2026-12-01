@@ -179,6 +179,10 @@ pub struct PuzzlesPage {
     rush: Option<Entity<rush::PuzzleRush>>,
     shown_tab: String,
     progress: PuzzleProgress,
+    /// The latest read of `progress` or attempt recorded, each answered with it whole, in any
+    /// order: a read from before a solve, arriving after it, took the solve out of the latest
+    /// attempts.
+    progress_reads: crate::loading::Epoch,
     started: bool,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -379,6 +383,7 @@ impl PuzzlesPage {
             rush: None,
             shown_tab: String::new(),
             progress: PuzzleProgress::default(),
+            progress_reads: crate::loading::Epoch::default(),
             started: false,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
@@ -405,10 +410,13 @@ impl PuzzlesPage {
         });
         let first = !self.started;
         self.started = true;
+        let read = self.progress_reads.start();
         cx.spawn(async move |this, cx| {
             let progress = progress.await;
             this.update(cx, |this, cx| {
-                if let Some(progress) = progress.warn_on_err() {
+                if let Some(progress) = progress.warn_on_err()
+                    && this.progress_reads.is_current(read)
+                {
                     this.progress = progress;
                 }
                 if first || this.session.phase() == Phase::Idle {
