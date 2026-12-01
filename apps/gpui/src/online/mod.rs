@@ -313,15 +313,15 @@ impl OnlineState {
     }
 
     fn context(cx: &App) -> Ctx {
-        let chat = cx
-            .try_global::<crate::settings::SettingsHandle>()
-            .is_none_or(|settings| settings.0.read(cx).settings.core.online_chat);
+        let accounts = crate::accounts::handle(cx).read(cx);
+        // Kid mode on Lichess allows no chat.
+        let chat = !accounts.kid_mode(cx)
+            && cx
+                .try_global::<crate::settings::SettingsHandle>()
+                .is_none_or(|settings| settings.0.read(cx).settings.core.online_chat);
         Ctx {
             now: now(),
-            active_account: crate::accounts::handle(cx)
-                .read(cx)
-                .active(cx)
-                .unwrap_or_default(),
+            active_account: accounts.active(cx).unwrap_or_default(),
             chat_enabled: chat,
         }
     }

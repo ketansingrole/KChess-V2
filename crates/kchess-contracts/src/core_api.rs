@@ -122,6 +122,19 @@ core_api! {
         LoginChecks = "loginChecks" fn login_checks() -> Vec<crate::types::LoginCheck>;
         /// The Lichess server code running now (`GET /api/version`).
         LichessServer = "lichessServer" fn lichess_server() -> crate::types::LichessServer;
+        /// A connected account's Lichess preferences that KChess has settings for.
+        AccountPreferences = "accountPreferences" fn account_preferences(
+            account: Username
+        ) -> Reply<crate::types::LichessPreferences>;
+        /// A connected account's email address on Lichess.
+        AccountEmail = "accountEmail" fn account_email(account: Username) -> Reply<String>;
+        /// Whether a connected account is in Lichess's kid mode.
+        AccountKid = "accountKid" fn account_kid(account: Username) -> Reply<bool>;
+        /// Turn a connected account's kid mode on or off on Lichess. Answers `true` once done.
+        SetAccountKid = "setAccountKid" fn set_account_kid(
+            account: Username,
+            on: bool
+        ) -> Reply<bool>;
     }
 
     /// Chess.com players, whose games sync like Lichess games.
