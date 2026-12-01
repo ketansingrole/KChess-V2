@@ -492,6 +492,8 @@ core_api! {
         PuzzleProgress = "puzzleProgress" fn puzzle_progress(
             query: PuzzleProgressQuery
         ) -> crate::types::PuzzleProgress;
+        /// The puzzles missed at least once in the training log, the one due soonest first.
+        PuzzleSchedule = "puzzleSchedule" fn puzzle_schedule() -> Vec<crate::types::PuzzleCard>;
         /// Local scores (Storm, Streak, Rush and the practice drills). They never leave this
         /// computer.
         #[writes(Puzzles)]
@@ -679,6 +681,8 @@ core_api! {
         GameDbDelete = "gameDbDelete" fn game_db_delete(
             database: DatabaseId
         ) -> crate::types::GameDbStatus;
+        /// Renames `database`. Refused for "Your games", while an import into it runs, and when
+        /// another database has that name, whatever its case.
         #[writes(GameDb)]
         GameDbRename = "gameDbRename" fn game_db_rename(
             database: DatabaseId,

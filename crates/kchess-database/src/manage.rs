@@ -1,5 +1,5 @@
 //! The game databases on this computer at a glance: each one's source, games, size on disk and
-//! last update, with its Update and Delete, and their total, so what the downloads take is never
+//! last update, with its Update, Rename and Delete, and their total, so what the downloads take is never
 //! a surprise.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -9,6 +9,7 @@ use kchess_board::game_db::GameDbHandle;
 use kchess_board::widgets;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource};
 use kchess_ui::icon;
+use kchess_ui::name_dialog::NameDialog;
 
 use crate::theme::Palette;
 
@@ -61,6 +62,39 @@ pub fn ask_delete(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
             db.update(cx, |db, cx| db.delete(info.id.clone(), cx));
         },
     );
+}
+
+/// Asks for a new name for `info`'s database, then renames it; a refused name keeps the dialog
+/// open with the reason.
+pub fn ask_rename(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
+    NameDialog::open(
+        "Rename database",
+        &info.name,
+        "Rename",
+        window,
+        cx,
+        move |name, dialog, window, cx| {
+            let db = cx.global::<GameDbHandle>().0.clone();
+            let rename = db.update(cx, |db, cx| db.rename(info.id.clone(), name, cx));
+            window
+                .spawn(cx, async move |cx| {
+                    let result = rename.await;
+                    cx.update(|window, cx| match result {
+                        Ok(()) => window.close_dialog(cx),
+                        Err(cause) => dialog.update(cx, |dialog, cx| {
+                            dialog.fail(kchess_app::loading::failure("game-db", &cause), cx)
+                        }),
+                    })
+                    .ok();
+                })
+                .detach();
+        },
+    );
+}
+
+/// Whether `info`'s database may be renamed: "Your games" keeps its name.
+pub fn renamable(info: &DatabaseInfo) -> bool {
+    info.source != DatabaseSource::Own
 }
 
 /// What a database's Update button runs.
@@ -153,7 +187,7 @@ impl Render for ManageDatabases {
     }
 }
 
-/// One database: its name and what it holds, then its Update and Delete (not while a download
+/// One database: its name and what it holds, then its Update, Rename and Delete (not while a download
 /// or import runs, as on the page).
 fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl IntoElement {
     let update = update(&info).filter(|_| !busy).map(|(label, run)| {
@@ -166,6 +200,15 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
                 window.close_dialog(cx);
                 run(window, cx);
             })
+    });
+    let rename = (!busy && renamable(&info)).then(|| {
+        let info = info.clone();
+        Button::new(("manage-rename", index))
+            .ghost()
+            .small()
+            .icon(icon("pencil"))
+            .accessibility_label(format!("Rename {}", info.name))
+            .on_click(move |_, window, cx| ask_rename(info.clone(), window, cx))
     });
     let delete = (!busy).then(|| {
         let info = info.clone();
@@ -204,6 +247,7 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
                 ),
         )
         .children(update)
+        .children(rename)
         .children(delete)
 }
 

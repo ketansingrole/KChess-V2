@@ -89,6 +89,8 @@ enum Question {
 
 pub struct ComputerPage {
     game: ComputerGame,
+    /// The game's end, sounded as it happens.
+    end_sound: crate::sound::EndSound,
     board: Entity<ChessBoard>,
     exporter: Entity<Exporter>,
     level: Entity<SelectState<Vec<SharedString>>>,
@@ -163,7 +165,10 @@ impl Resumes for ComputerPage {
         if let Some(mut saved) = saved {
             if let Some(game) = saved.computer.take() {
                 match ComputerGame::resume(Some(game.into()), &self.host()) {
-                    Ok(game) => self.game = game,
+                    Ok(game) => {
+                        self.end_sound = crate::sound::EndSound::opened(game.over());
+                        self.game = game;
+                    }
                     Err(cause) => {
                         self.log_warn(&format!("The saved game could not be read: {cause}"))
                     }
@@ -250,6 +255,7 @@ impl ComputerPage {
         ];
         let mut page = ComputerPage {
             game,
+            end_sound: crate::sound::EndSound::default(),
             board,
             level,
             levels,
@@ -420,7 +426,7 @@ impl ComputerPage {
                 }
                 Effect::ComputerTurn => self.computer_turn(cx),
                 Effect::Moved { san, computer } => {
-                    crate::sound::move_sound(&san, cx);
+                    crate::sound::move_sound_in(&san, self.game.setup().variant, cx);
                     // Settings decide whether this reaches the player, and how.
                     if computer {
                         crate::notifications::desktop(
@@ -780,6 +786,9 @@ impl ComputerPage {
     /// The game changed: show it, keep the clocks running, save it shortly and keep its place in
     /// Game history up to date.
     fn changed(&mut self, cx: &mut Context<Self>) {
+        let player = self.user_color();
+        self.end_sound
+            .changed(self.game.outcome(), Some(player), cx);
         self.after_change(cx);
         SessionSaver::changed(self, cx);
         let has_play = !self.moves().is_empty();
