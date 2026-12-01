@@ -24,6 +24,9 @@ use kchess_core::lichess::teams::{
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
+/// A write as Lichess saw it: method, path and form fields.
+type Sent = (String, String, Vec<(String, String)>);
+
 fn lichess(base: &str, host: &Arc<Recording>, tokens: Arc<MemoryTokens>) -> Lichess {
     let policy = Policy::with_timeout(
         Arc::clone(host) as Arc<dyn Host>,
@@ -181,12 +184,16 @@ async fn lists_a_teams_arenas_and_swiss_events_latest_first() {
         "nbPlayers": 3, "nbRounds": 7, "round": 0, "startsAt": "2026-10-31T18:00:00Z",
     });
     let fixture = serve(move |seen| match seen.path() {
-        "/api/team/club/arena" => {
-            Reply::Text(200, "application/x-ndjson", ndjson(&[arena.clone()]))
-        }
-        "/api/team/club/swiss" => {
-            Reply::Text(200, "application/x-ndjson", ndjson(&[swiss.clone()]))
-        }
+        "/api/team/club/arena" => Reply::Text(
+            200,
+            "application/x-ndjson",
+            ndjson(std::slice::from_ref(&arena)),
+        ),
+        "/api/team/club/swiss" => Reply::Text(
+            200,
+            "application/x-ndjson",
+            ndjson(std::slice::from_ref(&swiss)),
+        ),
         _ => Reply::Json(404, "{}".into()),
     })
     .await;
@@ -255,7 +262,7 @@ async fn joins_with_a_message_and_password_and_leaves_as_the_account() {
     assert_eq!(joined, Outcome::Done(true));
     let left = leave_team(&lichess, "Alice", "club").await.unwrap();
     assert_eq!(left, Outcome::Done(true));
-    let sent: Vec<(String, String, Vec<(String, String)>)> = fixture
+    let sent: Vec<Sent> = fixture
         .requests()
         .iter()
         .map(|seen| {
