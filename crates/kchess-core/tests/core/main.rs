@@ -72,6 +72,7 @@ mod lichess_puzzles;
 mod lichess_reviews;
 mod lichess_store_fake;
 mod lichess_studies;
+mod lichess_teams;
 mod lichess_tournaments;
 mod lichess_watch;
 mod lichess_watch_tv;

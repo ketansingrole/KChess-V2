@@ -31,6 +31,7 @@ mod social;
 mod spectate;
 mod studies;
 mod system;
+mod teams;
 pub(crate) mod tournaments;
 mod voice;
 

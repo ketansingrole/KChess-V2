@@ -28,6 +28,7 @@ mod online;
 mod puzzles;
 mod reviews;
 mod studies;
+mod teams;
 mod themes;
 mod tournaments;
 
@@ -41,6 +42,7 @@ pub use online::*;
 pub use puzzles::*;
 pub use reviews::*;
 pub use studies::*;
+pub use teams::*;
 pub use tournaments::*;
 
 /// Why an argument was refused, as the caller is told.
