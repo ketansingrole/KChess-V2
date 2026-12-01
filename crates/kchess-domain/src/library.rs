@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use crate::js::{self, finite, integer, string, text};
 use crate::misc::constants::HistoryKind;
 use crate::replay;
+use crate::tactics::MissedTactic;
 use crate::tree;
 
 pub const MAX_STUDIES: usize = 50;
@@ -321,6 +322,9 @@ pub struct Drill {
     /// Played by this variant's rules; standard chess when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variant: Option<Variant>,
+    /// The tactic behind the mistake, when one is named.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tactic: Option<MissedTactic>,
 }
 
 impl Drill {
@@ -384,6 +388,8 @@ pub fn decode_mistakes(raw: &Value) -> Option<Vec<Drill>> {
                 let due_at = finite(item.get("dueAt"))?;
                 let streak = integer(item.get("streak"))?;
                 let attempts = integer(item.get("attempts"))?;
+                // A kind this release does not know is no kind, not a broken drill.
+                let tactic = string(item.get("tactic")).and_then(MissedTactic::from_key);
                 Some(Drill {
                     id: id.into(),
                     fen: fen.into(),
@@ -393,6 +399,7 @@ pub fn decode_mistakes(raw: &Value) -> Option<Vec<Drill>> {
                     streak: float(streak),
                     attempts: float(attempts),
                     variant,
+                    tactic,
                 })
             })
             .collect(),
@@ -488,6 +495,22 @@ mod tests {
             (drill.due_at_ms(), drill.streak(), drill.attempts()),
             (1234.5, 2.0, 3.0)
         );
+    }
+
+    /// A drill keeps the tactic behind it; one this release does not know leaves the drill
+    /// without one rather than dropping it.
+    #[test]
+    fn a_drill_keeps_its_tactic_and_survives_an_unknown_one() {
+        let tactic = |tactic: Value| {
+            let doc = json!({ "version": 1, "items": [
+                { "id": "m", "fen": START, "solution": ["e2e4"], "dueAt": 1, "streak": 0,
+                  "attempts": 0, "tactic": tactic },
+            ]});
+            decode_mistakes(&doc).unwrap()[0].tactic
+        };
+        assert_eq!(tactic(json!("missedFork")), Some(MissedTactic::MissedFork));
+        assert_eq!(tactic(json!("skewer")), None);
+        assert_eq!(tactic(Value::Null), None);
     }
 
     /// A study finds a chapter by its id and keeps when it was last changed.

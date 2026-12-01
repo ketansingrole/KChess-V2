@@ -12,8 +12,10 @@ use kchess_domain::training::repetition;
 
 use super::*;
 use crate::types::{
-    ChapterInput, Keyed, RemoteStudy, SESSION_KINDS, SessionKind, StudyChapter, StudyCommand,
+    ChapterInput, Keyed, MissedTactic, RemoteStudy, SESSION_KINDS, SessionKind, StudyChapter,
+    StudyCommand,
 };
+use kchess_domain::tactics::MISSED_TACTICS;
 
 /* ── Single values ── */
 
@@ -28,6 +30,12 @@ impl Validate for Side {
         color::from_name(&name)
             .map(Side)
             .ok_or_else(|| "invalid value, expected one of white, black".into())
+    }
+}
+
+impl Validate for MissedTactic {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        picked(value, MISSED_TACTICS, None)
     }
 }
 

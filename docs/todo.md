@@ -17,7 +17,7 @@ Features worth building next, roughly in order.
   clock against the opponent's, blunders short of time and time per move by phase.
 - [x] **Missed puzzles come back**: a puzzle you fail returns on a schedule (the next day, then
   further apart), and Home's Today's practice lists the ones due, as missed endgames do.
-- [ ] **Tactics you miss**: Insights counts the tactics behind your mistakes and blunders (a piece
+- [x] **Tactics you miss**: Insights counts the tactics behind your mistakes and blunders (a piece
   left hanging, a missed fork, …) from your reviewed games, and Practise drills only that kind.
 - [ ] **Practice with the computer**: from any position on the analysis board, play the engine
   with each of your moves rated as you go, a hint, and a takeback after a mistake.
