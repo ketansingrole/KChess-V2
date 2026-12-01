@@ -532,9 +532,8 @@ impl FriendsPage {
             .versus
             .get(&key(&name))
             .map(|versus| format!("{}W {}L {}D", versus.win, versus.loss, versus.draw));
-        let playing_id = presence
-            .as_ref()
-            .and_then(|presence| presence.playing_id.clone());
+        let playing = presence.as_ref().is_some_and(|presence| presence.playing);
+        let watched = name.clone();
         let synced = friend.last_synced_at.map(|at| at as f64);
         // Lichess has games the last sync did not download.
         let mut new_badge = profile.has_games_since(friend.synced_play_time).then(|| {
@@ -679,16 +678,19 @@ impl FriendsPage {
                     .w(px(218.))
                     .justify_end()
                     .gap(px(4.))
-                    .children(playing_id.map(|id| {
-                        Button::new(("friend-watch", index))
-                            .small()
-                            .outline()
-                            .icon(icon("tv"))
-                            .label("Watch")
-                            .on_click(move |_, window, cx| {
-                                crate::pages::watch::watch_game(&id, window, cx)
-                            })
-                    }))
+                    // Lichess finds the game they are playing.
+                    .when(playing, |row| {
+                        row.child(
+                            Button::new(("friend-watch", index))
+                                .small()
+                                .outline()
+                                .icon(icon("tv"))
+                                .label("Watch")
+                                .on_click(move |_, window, cx| {
+                                    crate::pages::watch::watch_player(&watched, window, cx)
+                                }),
+                        )
+                    })
                     .child({
                         let (name, on) = (name.clone(), friend.game_alerts);
                         Button::new(("friend-alerts", index))

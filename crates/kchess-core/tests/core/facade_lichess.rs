@@ -154,6 +154,33 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
         ),
         ("tvChannels", vec![], vec!["GET /api/tv/channels"], false),
         (
+            "tvChannelGames",
+            vec![json!("rapid")],
+            vec!["GET /api/tv/rapid?nb=10&moves=true&tags=false&clocks=false&opening=false"],
+            false,
+        ),
+        (
+            "currentGame",
+            vec![json!("Bob")],
+            vec![
+                "GET /api/user/Bob/current-game?moves=false&tags=false&clocks=false&evals=false&opening=false",
+            ],
+            false,
+        ),
+        (
+            "gameChat",
+            vec![json!("abcdefgh")],
+            vec!["GET /api/game/abcdefgh/chat"],
+            false,
+        ),
+        (
+            "liveStreamers",
+            vec![],
+            vec!["GET /api/streamer/live"],
+            false,
+        ),
+        ("currentSimuls", vec![], vec!["GET /api/simul"], false),
+        (
             "broadcasts",
             vec![Value::Null],
             vec!["GET /api/broadcast/top?page=1"],
