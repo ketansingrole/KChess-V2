@@ -22,6 +22,7 @@ use crate::host::Host;
 
 pub mod alerts;
 mod feed;
+pub mod following;
 mod listings;
 mod spectator;
 

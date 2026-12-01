@@ -186,6 +186,9 @@ core_api! {
         /// Add players as friends without downloading their games.
         #[writes(Accounts)]
         AddFriends = "addFriends" fn add_friends(usernames: FriendList) -> AppData;
+        /// Announce (`on`) or not the games an added player starts.
+        #[writes(Accounts)]
+        SetGameAlerts = "setGameAlerts" fn set_game_alerts(username: Username, on: bool) -> AppData;
     }
 
     /// ChatGPT explanations.

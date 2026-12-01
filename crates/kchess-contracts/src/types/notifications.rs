@@ -25,6 +25,8 @@ pub enum NotificationLink {
         #[serde(default)]
         game: String,
     },
+    /// A game being played on Lichess, on Watch.
+    Watch { game: String },
     /// A new version of KChess, in Settings › Updates.
     Update { version: String },
 }

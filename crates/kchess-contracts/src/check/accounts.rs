@@ -288,6 +288,8 @@ struct SentSettings {
     highlight_moves: bool,
     #[serde(default)]
     premove_queue: bool,
+    #[serde(default = "on")]
+    notify_following: bool,
 }
 
 fn on() -> bool {
@@ -379,6 +381,7 @@ impl Validate for Settings {
                 update_show_notes: s.update_show_notes,
                 highlight_moves: s.highlight_moves,
                 premove_queue: s.premove_queue,
+                notify_following: s.notify_following,
             },
         })
     }
@@ -635,6 +638,7 @@ mod tests {
             "updateShowNotes",
             "highlightMoves",
             "premoveQueue",
+            "notifyFollowing",
         ] {
             fields.push((flag, Value::Bool(true)));
         }
@@ -690,6 +694,7 @@ mod tests {
             "updateShowNotes",
             "highlightMoves",
             "premoveQueue",
+            "notifyFollowing",
         ];
         let older: Vec<_> = settings()
             .into_iter()
@@ -705,6 +710,7 @@ mod tests {
         assert!(normalized.frontend.update_show_notes);
         assert!(normalized.frontend.highlight_moves);
         assert!(!normalized.frontend.premove_queue, "off unless chosen");
+        assert!(normalized.frontend.notify_following, "on unless turned off");
         let sent = check::<Settings>(obj(settings())).unwrap();
         assert_eq!(sent.frontend.close_action, crate::types::CloseAction::Quit);
         assert!(sent.frontend.open_at_login);

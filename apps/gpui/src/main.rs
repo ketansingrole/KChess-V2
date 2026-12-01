@@ -158,6 +158,7 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
     network::init(cx);
     online::init(cx);
     notifications::alert_on_broadcasts(cx);
+    notifications::alert_on_following(cx);
     voice::init(cx);
     cx.set_global(startup::Started);
     // After the online state and settings, whose state its menu shows.

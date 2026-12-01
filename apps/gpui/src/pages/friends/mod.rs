@@ -676,7 +676,7 @@ impl FriendsPage {
             )
             .child(
                 h_flex()
-                    .w(px(190.))
+                    .w(px(218.))
                     .justify_end()
                     .gap(px(4.))
                     .children(playing_id.map(|id| {
@@ -689,6 +689,24 @@ impl FriendsPage {
                                 crate::pages::watch::watch_game(&id, window, cx)
                             })
                     }))
+                    .child({
+                        let (name, on) = (name.clone(), friend.game_alerts);
+                        Button::new(("friend-alerts", index))
+                            .small()
+                            .ghost()
+                            .icon(icon(if on { "bell-ring" } else { "bell" }))
+                            .accessibility_label(if on {
+                                "Stop alerts when they play"
+                            } else {
+                                "Alert me when they play"
+                            })
+                            .on_click(move |_, window, cx| {
+                                let name = name.clone();
+                                crate::accounts::handle(cx).update(cx, |accounts, cx| {
+                                    accounts.set_game_alerts(name, !on, window, cx)
+                                })
+                            })
+                    })
                     .child(
                         Button::new(("friend-challenge", index))
                             .small()
@@ -927,7 +945,7 @@ impl Render for FriendsPage {
                                 .child(head_cell("Classical", 70.))
                                 .child(head_cell("You vs them", 100.))
                                 .child(div().w(px(130.)).child("Synced"))
-                                .child(div().w(px(190.))),
+                                .child(div().w(px(218.))),
                         )
                         .children(
                             friends

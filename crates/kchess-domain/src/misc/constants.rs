@@ -69,6 +69,8 @@ crate::union!(
         Challenge = "challenge",
         /// A broadcast round the player asked to be alerted to started.
         Broadcast = "broadcast",
+        /// A player on the Following list started a game.
+        Following = "following",
         Test = "test",
     }
 );

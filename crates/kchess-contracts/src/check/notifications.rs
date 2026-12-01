@@ -61,6 +61,7 @@ impl Validate for NotificationInput {
                 link_id(game, true)?;
             }
             NotificationLink::Update { version } => link_id(version, false)?,
+            NotificationLink::Watch { game } => link_id(game, false)?,
         }
         Ok(input)
     }

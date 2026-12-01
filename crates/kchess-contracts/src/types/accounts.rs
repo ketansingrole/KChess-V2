@@ -28,6 +28,18 @@ pub struct Account {
     /// The player's Lichess play time when their games were last synced, in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub synced_play_time: Option<i64>,
+    /// An added player's games are announced as they start (`notifyFollowing`); off for one
+    /// the player chose not to hear about.
+    #[serde(default = "alerted", skip_serializing_if = "is_alerted")]
+    pub game_alerts: bool,
+}
+
+fn alerted() -> bool {
+    true
+}
+
+fn is_alerted(on: &bool) -> bool {
+    *on
 }
 
 /// The core's settings, the accounts and how many games are synced.
