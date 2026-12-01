@@ -19,7 +19,7 @@ Features worth building next, roughly in order.
   further apart), and Home's Today's practice lists the ones due, as missed endgames do.
 - [ ] **Tactics you miss**: Insights counts the tactics behind your mistakes and blunders (a piece
   left hanging, a missed fork, …) from your reviewed games, and Practise drills only that kind.
-- [ ] **Practice with the computer**: from any position on the analysis board, play the engine
+- [x] **Practice with the computer**: from any position on the analysis board, play the engine
   with each of your moves rated as you go, a hint, and a takeback after a mistake.
 - [ ] **Chess.com players**: Players looks up a Chess.com username too, with its ratings per
   speed, best ratings and record, from Chess.com's public profile and stats.

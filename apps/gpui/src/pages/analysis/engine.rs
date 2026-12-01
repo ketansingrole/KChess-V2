@@ -15,9 +15,11 @@ impl AnalysisPage {
 
     /// Practising a position: the engine (and anything else that knows) would tell.
     pub(super) fn hides_engine(&self) -> bool {
-        self.practice
-            .as_ref()
-            .is_some_and(practice::Practice::hides_engine)
+        self.computer.is_some()
+            || self
+                .practice
+                .as_ref()
+                .is_some_and(practice::Practice::hides_engine)
     }
 
     pub(super) fn assistance_allowed(cx: &App) -> bool {
@@ -69,6 +71,7 @@ impl AnalysisPage {
         }
         self.attached = false;
         self.cloud_task = None;
+        self.stop_computer_practice(cx);
         self.search.stop(true, cx);
     }
 
@@ -96,6 +99,7 @@ impl AnalysisPage {
             || game_over(position.as_ref()).is_some()
             || !Self::assistance_allowed(cx)
             || self.reviewing(cx).is_some()
+            || self.computer.is_some()
         {
             // Turning analysis off releases the engine; other pauses keep it warm.
             self.search.stop(!engine_on, cx);

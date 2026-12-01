@@ -112,6 +112,8 @@ pub struct Line {
 #[derive(Clone, Debug)]
 pub struct Practice {
     game: ComputerGame,
+    /// The moves before practice started: they are the position's history, never taken back.
+    start: usize,
     /// The engine's line from each position the player was to move in, by the moves before it.
     looked: BTreeMap<usize, Line>,
     /// The player's moves rated, by their index in the moves.
@@ -154,6 +156,7 @@ impl Practice {
         let turn = game.board().turn();
         game.set_color(turn);
         Ok(Practice {
+            start: game.moves().len(),
             game,
             looked: BTreeMap::new(),
             ratings: BTreeMap::new(),
@@ -203,7 +206,7 @@ impl Practice {
     /// The player's latest move: its index, and its rating once known.
     pub fn last_move(&self) -> Option<(usize, Option<Rating>)> {
         let board = self.game.board();
-        let index = (0..self.moves().len())
+        let index = (self.start..self.moves().len())
             .rev()
             .find(|&index| board.turn_after(index) == self.color())?;
         Some((index, self.rating(index)))
@@ -363,6 +366,9 @@ impl Practice {
 
     /// Back to the player's last turn, the move that went wrong undone; any search stops.
     pub fn takeback(&mut self, host: &Host) -> Vec<Effect> {
+        if self.last_move().is_none() {
+            return Vec::new();
+        }
         let mut effects = self.game.takeback(host);
         if effects.is_empty() {
             return effects;
@@ -557,6 +563,21 @@ mod tests {
         let again = practice.next(&host()).unwrap();
         assert_eq!(again, None, "the start was looked at already");
         assert_eq!(practice.hint(), Some("e2e4"));
+    }
+
+    /// Before your first move there is nothing to take back: the moves that reached the position
+    /// stay.
+    #[test]
+    fn the_moves_before_practice_are_never_taken_back() {
+        let mut practice = practice(&["e2e4", "e7e5"]);
+        assert_eq!(practice.last_move(), None);
+        assert!(practice.takeback(&host()).is_empty());
+        assert_eq!(practice.moves(), ["e2e4", "e7e5"]);
+        cycle(&mut practice, "g1f3", line("g1f3", 30), line("b8c6", -30));
+        assert_eq!(practice.last_move(), Some((2, Some(Rating::Best))));
+        practice.takeback(&host());
+        assert_eq!(practice.moves(), ["e2e4", "e7e5"]);
+        assert!(practice.takeback(&host()).is_empty());
     }
 
     #[test]

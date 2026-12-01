@@ -9,6 +9,12 @@ with nothing there.
 
 ## Unreleased
 
+You can practise any position on the analysis board against the computer, with each of your moves rated as you play.
+
+### Added
+
+- Practice with the computer, in the analysis board's menu, plays Stockfish from the position shown and rates each of your moves as you go. Hint shows the piece to move, and Take back undoes a mistake.
+
 ## 2026.11.11 (2026-11-30)
 
 The board editor sets up well-known openings and endgames in one click, and Guess the move has 22 famous games and takes games from your databases. Settings → Storage shows what KChess keeps and helps you free up space, KChess stays connected to Lichess when left open, the board plays as Lichess's does, and many pages are cleaner.

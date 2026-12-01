@@ -2,6 +2,7 @@
 //! board, Stockfish's lines and arrows for the position shown, Lichess's cloud evaluation, and the
 //! session the profile keeps (`sessions.analysis`), so it opens as it was left.
 
+mod computer_practice;
 mod edits;
 mod engine;
 mod import;
@@ -292,6 +293,8 @@ pub struct AnalysisPage {
     /// The explanation of the review's move on the board.
     explainer: Entity<crate::ai::Explainer>,
     practice: Option<practice::Practice>,
+    /// Practising with the computer from a position on the board.
+    computer: Option<computer_practice::ComputerPractice>,
     /// The engine made way for a review of this game.
     paused_for_review: bool,
     /// Engine help was lent when the online state last changed: its review is asked for when
@@ -573,6 +576,7 @@ impl AnalysisPage {
             review: review::ReviewState::new(Vec::new()),
             explainer: cx.new(|_| crate::ai::Explainer::default()),
             practice: None,
+            computer: None,
             paused_for_review: false,
             assisted: Self::assistance_allowed(cx),
             notes: notes::Notes {
@@ -775,6 +779,9 @@ impl AnalysisPage {
     /// Play a move from the position shown; false when it is not kept (not legal there, or a
     /// wrong answer while practising).
     fn play(&mut self, uci: &str, cx: &mut Context<Self>) -> bool {
+        if let Some(kept) = self.computer_attempt(uci, cx) {
+            return kept;
+        }
         if let Some(kept) = self.practice_attempt(uci, cx) {
             return kept;
         }
@@ -1097,6 +1104,7 @@ impl AnalysisPage {
     fn follow_game(&mut self, cx: &mut Context<Self>) {
         self.follow_review(cx);
         self.check_practice(cx);
+        self.check_computer_practice(cx);
         self.redraw(cx);
         self.analyse(cx);
         self.ask_cloud(cx);
@@ -1228,6 +1236,17 @@ impl AnalysisPage {
             })
             .or(mate)
             .or(novelty);
+        // Practising with the computer: the rating of your move, the piece to move once hinted,
+        // and none of the engine's arrows.
+        if let Some((badge, hint)) = self.computer_shapes(dark) {
+            state.badge = badge.or(state.badge);
+            state.arrows = Vec::new();
+            state.hint = hint;
+            self.board
+                .update(cx, |board, cx| board.set_state(state, cx));
+            cx.notify();
+            return;
+        }
         // Practising: the game's move in red, to find a better one, and the piece to move once
         // hinted.
         if let Some(practice::PracticeShapes { played, hint }) = self.practice_shapes() {
