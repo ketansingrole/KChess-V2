@@ -79,7 +79,9 @@ pub(crate) const KEYS: &[PageKey<AnalysisKey>] = &[
 
 #[cfg(test)]
 pub use load::board;
-pub use load::{init, is_latest_open, new_board, open_linked, open_study, replace, start_open};
+pub use load::{
+    init, is_latest_open, new_board, open_linked, open_study, open_synced, replace, start_open,
+};
 pub use review::Opening;
 
 use crate::voice::moves::{Access, Action, BoardBar, Reply, Turn, VoiceMoves, board_bar};

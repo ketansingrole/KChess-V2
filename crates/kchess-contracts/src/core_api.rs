@@ -157,6 +157,8 @@ core_api! {
         ) -> Vec<RatingSeries>;
         /// Full PGN of one game; list rows omit it to keep the payload small.
         GamePgn = "gamePgn" fn game_pgn(account: GameAccount, id: GameId) -> Option<String>;
+        /// A synced game by its id, from any account, with its PGN; for a pasted link.
+        SyncedGame = "syncedGame" fn synced_game(id: GameId) -> Option<LichessGame>;
         /// Last profile data saved locally (no network); null fields when never fetched.
         CachedProfile = "cachedProfile" fn cached_profile(
             username: Username

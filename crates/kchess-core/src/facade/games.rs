@@ -6,7 +6,7 @@ use kchess_contracts::check::{FriendList, GameAccount, GameId, OptionalAccount, 
 use kchess_contracts::core_api::GamesApi;
 use kchess_contracts::types::{
     AppData, CachedProfile, ConnectedLichess, FollowingReport, GameLibraryOverview, GamePage,
-    GamePageQuery, InsightsQuery, InsightsReport, LichessUser, RatingSeries,
+    GamePageQuery, InsightsQuery, InsightsReport, LichessGame, LichessUser, RatingSeries,
 };
 
 use crate::core::Core;
@@ -91,6 +91,12 @@ impl GamesApi for Core {
     async fn game_pgn(&self, account: GameAccount, id: GameId) -> Result<Option<String>> {
         self.database
             .read_async(move |ctx| games::game_pgn(ctx.db, &account.0, &id.0))
+            .await
+    }
+
+    async fn synced_game(&self, id: GameId) -> Result<Option<LichessGame>> {
+        self.database
+            .read_async(move |ctx| games::synced_game(ctx.db, &id.0))
             .await
     }
 

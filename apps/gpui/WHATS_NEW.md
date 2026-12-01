@@ -9,10 +9,11 @@ with nothing there.
 
 ## Unreleased
 
-You can practise any position on the analysis board against the computer, with each of your moves rated as you play.
+A Chess.com game link opens your game on the analysis board, and you can practise any position there against the computer, with each of your moves rated as you play.
 
 ### Added
 
+- Paste a Chess.com game link into Quick Pick or the analysis board's Import to open that game, from your side, once your Chess.com games are synced.
 - Practice with the computer, in the analysis board's menu, plays Stockfish from the position shown and rates each of your moves as you go. Hint shows the piece to move, and Take back undoes a mistake.
 
 ## 2026.11.11 (2026-11-30)

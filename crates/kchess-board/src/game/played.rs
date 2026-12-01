@@ -37,6 +37,22 @@ impl GameOrigin {
         }
     }
 
+    /// A game synced from one of your accounts, played from `game.color`.
+    pub fn synced(game: &kchess_contracts::types::LichessGame) -> GameOrigin {
+        let (white, black) = match game.color {
+            Color::White => (game.account.clone(), game.opponent.clone()),
+            Color::Black => (game.opponent.clone(), game.account.clone()),
+        };
+        GameOrigin {
+            player: Some(game.color),
+            game_id: Some(game.id.clone()),
+            account: Some(game.account.clone()),
+            white: Some(white),
+            black: Some(black),
+            database: None,
+        }
+    }
+
     /// A side's name, if known.
     pub fn name(&self, color: Color) -> Option<&str> {
         match color {
