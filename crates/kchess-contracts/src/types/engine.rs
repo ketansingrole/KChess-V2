@@ -77,6 +77,16 @@ impl From<&kchess_domain::games::computer::SearchOptions> for BestMoveOptions {
     }
 }
 
+/// The engine's best move from a position, at full strength, and its score for the side to move
+/// when the engine told one.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BestLine {
+    pub uci: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score: Option<kchess_domain::training::guess::Eval>,
+}
+
 /// Ask the analysis engine to study one position until stopped or a limit is reached.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", expecting = "an object")]

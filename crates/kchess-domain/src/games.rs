@@ -8,6 +8,7 @@ pub mod computer;
 pub mod human;
 pub mod local;
 pub mod otb_clock;
+pub mod practice;
 pub mod session;
 
 use serde::{Deserialize, Serialize};

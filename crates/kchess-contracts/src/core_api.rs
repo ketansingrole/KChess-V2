@@ -230,6 +230,14 @@ core_api! {
             level: EngineLevel;
             options: Option<BestMoveOptions>
         ) -> String;
+        /// The engine's best move at full strength from the position the moves reach, with its
+        /// score for the side to move: practising with the computer rates each move by it. In
+        /// line, superseded and stopped (`stopEngine`) as `bestMove` is.
+        #[assist(Engine)]
+        BestLine = "bestLine" fn best_line(
+            moves: Moves;
+            options: Option<BestMoveOptions>
+        ) -> crate::types::BestLine;
         /// The move people rated `rating` would play: one search of a few lines, one of which is
         /// played as often as they would choose it (`kchess_domain::games::human`). `options` as
         /// `bestMove`'s, its `movetime` in place of the rating's.
