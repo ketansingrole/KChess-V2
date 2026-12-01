@@ -10,6 +10,7 @@
 //! Elements are found by their GPUI `ElementId` among those registered with `.test_support()`
 //! (`gpui_kit::test`); `Harness::paths` lists them when a lookup fails.
 
+mod account;
 mod analysis;
 mod assistance;
 mod audit;
