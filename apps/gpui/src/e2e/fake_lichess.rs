@@ -525,7 +525,8 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     // Lichess TV is public: a Rapid game two moves in and an Atomic one at its start, each
     // channel's feed open until the app hangs up. Other channels and the channel list send
     // nothing, as a test of TV out of reach needs.
-    if let Some(answer) = tv(out, &request) {
+    // So are the tournaments' pages: results, teams, games, a Swiss event and a player's arenas.
+    if let Some(answer) = tv(out, &request).or_else(|| tournament_public(&request, out)) {
         return answer;
     }
     // Broadcasts are public: a listing whose covers are KChess's icons, as Lichess names its
@@ -550,10 +551,6 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             Some(body) => kchess_testkit::respond(out, 200, "application/octet-stream", &body),
             None => not_found(out),
         };
-    }
-    // The tournaments' public pages: results, teams, games, a Swiss event and a player's arenas.
-    if let Some(answer) = tournament_public(&request, out) {
-        return answer;
     }
     match (request.method.as_str(), request.path()) {
         ("GET", "/api/broadcast/top") => return reply(out, &broadcast_listing()),
@@ -892,25 +889,6 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
         ("GET", p) if p.ends_with("/chat") || p.starts_with("/api/team/of/") => {
             reply(out, &json!([]))
         }
-        // The organiser's writes, recorded with what they send.
-        ("POST", p)
-            if p.starts_with(&format!("/api/tournament/{BATTLE}"))
-                || p.starts_with(&format!("/api/tournament/team-battle/{BATTLE}"))
-                || p.starts_with(&format!("/api/swiss/{SWISS}/"))
-                || p == "/api/swiss/new/kc-club" =>
-        {
-            session
-                .lock()
-                .writes
-                .push(format!("POST {p} {}", request.body));
-            if p.ends_with("/terminate") || p.ends_with("/schedule-next-round") {
-                reply(out, &json!({ "ok": true }))
-            } else if p.starts_with("/api/swiss/") {
-                reply(out, &swiss_event())
-            } else {
-                reply(out, &battle())
-            }
-        }
         ("GET", p) if p.starts_with("/api/crosstable/") => {
             reply(out, &json!({ "users": {}, "nbGames": 0 }))
         }
@@ -920,7 +898,8 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             ndjson_lines(out, &synced)
         }
         ("POST", "/api/games/export/_ids") => ndjson(out),
-        _ => not_found(out),
+        // The organiser's writes, recorded with what they send.
+        _ => organiser_write(&session, &request, out).unwrap_or_else(|| not_found(out)),
     }
 }
 
@@ -1223,6 +1202,37 @@ pub static HELD_GAME_ASKED: AtomicBool = AtomicBool::new(false);
 pub static HELD_GAME_RELEASED: AtomicBool = AtomicBool::new(false);
 /// A public study, the chapter its link names, and one in a variant the board cannot play.
 pub const ARENA: &str = "kcArena1";
+/// The writes of the events the test account organises (`BATTLE`'s, `SWISS`'s and a new Swiss
+/// event of its team), recorded with their bodies and answered as Lichess does; None for another
+/// request.
+fn organiser_write(
+    session: &Handle,
+    request: &Request,
+    out: &mut TcpStream,
+) -> Option<std::io::Result<()>> {
+    let path = request.path();
+    let organised = path.starts_with(&format!("/api/tournament/{BATTLE}"))
+        || path.starts_with(&format!("/api/tournament/team-battle/{BATTLE}"))
+        || path.starts_with(&format!("/api/swiss/{SWISS}/"))
+        || path == "/api/swiss/new/kc-club";
+    if request.method != "POST" || !organised {
+        return None;
+    }
+    session
+        .lock()
+        .writes
+        .push(format!("POST {path} {}", request.body));
+    Some(
+        if path.ends_with("/terminate") || path.ends_with("/schedule-next-round") {
+            reply(out, &json!({ "ok": true }))
+        } else if path.starts_with("/api/swiss/") {
+            reply(out, &swiss_event())
+        } else {
+            reply(out, &battle())
+        },
+    )
+}
+
 /// The public tournament routes `serve` answers, or None for another path.
 fn tournament_public(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> {
     Some(match (request.method.as_str(), request.path()) {
