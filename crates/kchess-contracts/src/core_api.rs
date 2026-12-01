@@ -684,6 +684,8 @@ core_api! {
         GameDbDelete = "gameDbDelete" fn game_db_delete(
             database: DatabaseId
         ) -> crate::types::GameDbStatus;
+        /// Renames `database`. Refused for "Your games", while an import into it runs, and when
+        /// another database has that name, whatever its case.
         #[writes(GameDb)]
         GameDbRename = "gameDbRename" fn game_db_rename(
             database: DatabaseId,
