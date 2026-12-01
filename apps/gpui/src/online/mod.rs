@@ -329,7 +329,12 @@ impl OnlineState {
         cx: &mut Context<Self>,
     ) -> Outcome {
         let ctx = Self::context(cx);
+        let berserked = self.model.berserked;
         let outcome = step(&mut self.model, &ctx);
+        // The halved clock that shows the berserk landed, as on Lichess.
+        if !berserked && self.model.berserked {
+            crate::sound::play(crate::sound::Sound::Berserk, cx);
+        }
         self.sync_phase(cx);
         for effect in &outcome.effects {
             self.run(effect, cause, cx);
@@ -372,9 +377,14 @@ impl OnlineState {
             self.latency.clear();
             self.move_ack = None;
         }
-        // A game that ends while it is played sounds, as on Lichess.
+        // A game that ends while it is played sounds as it ended for the player, as on Lichess;
+        // an aborted one, with no result, only notifies.
         if before == Phase::Playing && self.phase == Phase::Finished {
-            crate::sound::play(crate::sound::Sound::GenericNotify, cx);
+            let sound = kchess_domain::games::Outcome::from_tag(&self.model.online_result)
+                .map_or(crate::sound::Sound::GenericNotify, |outcome| {
+                    crate::sound::Sound::ending(outcome, Some(self.model.online_color))
+                });
+            crate::sound::play(sound, cx);
         }
     }
 
@@ -384,9 +394,11 @@ impl OnlineState {
             Effect::Notify { kind, title, body } => {
                 crate::notifications::desktop(*kind, title, body, cx);
             }
-            Effect::Moved { san } => {
-                crate::sound::move_sound(san.as_deref().unwrap_or_default(), cx)
-            }
+            Effect::Moved { san } => crate::sound::move_sound_in(
+                san.as_deref().unwrap_or_default(),
+                self.model.online_setup.variant,
+                cx,
+            ),
             Effect::ResetView => {
                 self.view_ply = None;
                 self.flipped = false;

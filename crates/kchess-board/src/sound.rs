@@ -1,14 +1,17 @@
-//! Move and game sounds: the move, capture,
-//! low-time and notification clips. A sound thread owns the
-//! output device, opened at the first sound and again after its stream ends, and decodes each
-//! clip once. On Windows it also tells a Bluetooth speaker that KChess is playing (`playing`).
+//! Move and game sounds: the move, capture, low-time and notification clips, and the ones KChess
+//! makes itself (`synth`) for a game's end, a berserk and an Atomic explosion. A sound thread
+//! owns the output device, opened at the first sound and again after its stream ends, and
+//! decodes each clip once. On Windows it also tells a Bluetooth speaker that KChess is playing
+//! (`playing`).
 
 #[cfg(windows)]
 mod playing;
+mod synth;
 
 use std::collections::HashMap;
 use std::fmt::Display;
 use std::io::Cursor;
+use std::num::NonZero;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
@@ -16,6 +19,9 @@ use std::sync::mpsc;
 use cpal::traits::{DeviceTrait as _, HostTrait as _};
 use gpui_kit::{App, Global};
 use kchess_contracts::Level;
+use kchess_domain::color::Color;
+use kchess_domain::games::Outcome;
+use kchess_domain::variant::Variant;
 use rodio::buffer::SamplesBuffer;
 use rodio::{Decoder, DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, Source as _};
 
@@ -25,15 +31,57 @@ pub enum Sound {
     Capture,
     LowTime,
     GenericNotify,
+    /// A game won.
+    Victory,
+    /// A game lost.
+    Defeat,
+    /// A game drawn.
+    Draw,
+    Berserk,
+    /// A capture in Atomic, where the pieces around it blow up too.
+    Explosion,
+}
+
+/// Where a clip comes from: a recording in the app's assets, or drawn in code.
+enum Clip {
+    File(&'static str),
+    Made(fn() -> Vec<f32>),
 }
 
 impl Sound {
-    fn file(self) -> &'static str {
+    pub const ALL: [Sound; 9] = [
+        Sound::Move,
+        Sound::Capture,
+        Sound::LowTime,
+        Sound::GenericNotify,
+        Sound::Victory,
+        Sound::Defeat,
+        Sound::Draw,
+        Sound::Berserk,
+        Sound::Explosion,
+    ];
+
+    fn clip(self) -> Clip {
         match self {
-            Sound::Move => "Move.mp3",
-            Sound::Capture => "Capture.mp3",
-            Sound::LowTime => "LowTime.mp3",
-            Sound::GenericNotify => "GenericNotify.mp3",
+            Sound::Move => Clip::File("Move.mp3"),
+            Sound::Capture => Clip::File("Capture.mp3"),
+            Sound::LowTime => Clip::File("LowTime.mp3"),
+            Sound::GenericNotify => Clip::File("GenericNotify.mp3"),
+            Sound::Victory => Clip::Made(synth::victory),
+            Sound::Defeat => Clip::Made(synth::defeat),
+            Sound::Draw => Clip::Made(synth::draw),
+            Sound::Berserk => Clip::Made(synth::berserk),
+            Sound::Explosion => Clip::Made(synth::explosion),
+        }
+    }
+
+    /// The clip for a game's end as `player` saw it; with no player (both sides played at this
+    /// board), a decisive end sounds as a win.
+    pub fn ending(outcome: Outcome, player: Option<Color>) -> Sound {
+        match outcome {
+            Outcome::Draw => Sound::Draw,
+            Outcome::Wins(winner) if player.is_none_or(|player| player == winner) => Sound::Victory,
+            Outcome::Wins(_) => Sound::Defeat,
         }
     }
 }
@@ -199,14 +247,24 @@ fn open_default(ended: Arc<AtomicBool>) -> Result<MixerDeviceSink, DeviceSinkErr
 }
 
 fn decode(sound: Sound) -> Option<SamplesBuffer> {
-    let bytes = crate::assets::sound(sound.file())?;
+    let file = match sound.clip() {
+        Clip::File(file) => file,
+        Clip::Made(make) => {
+            return Some(SamplesBuffer::new(
+                NonZero::<u16>::MIN,
+                NonZero::new(synth::RATE)?,
+                make(),
+            ));
+        }
+    };
+    let bytes = crate::assets::sound(file)?;
     let decoder = match Decoder::new(Cursor::new(bytes)) {
         Ok(decoder) => decoder,
         Err(cause) => {
             crate::log::write(
                 Level::Warn,
                 "sound",
-                &format!("{} could not be decoded: {cause}", sound.file()),
+                &format!("{file} could not be decoded: {cause}"),
             );
             return None;
         }
@@ -221,14 +279,44 @@ fn decode(sound: Sound) -> Option<SamplesBuffer> {
 
 /// The clip for a move: a capture sounds different from a quiet move.
 pub fn move_sound(san: &str, cx: &mut App) {
-    play(
-        if san.contains('x') {
-            Sound::Capture
-        } else {
-            Sound::Move
-        },
-        cx,
-    );
+    move_sound_in(san, Variant::Standard, cx);
+}
+
+/// The clip for a move in a game of `variant`: a capture in Atomic explodes.
+pub fn move_sound_in(san: &str, variant: Variant, cx: &mut App) {
+    play(move_clip(san, variant), cx);
+}
+
+fn move_clip(san: &str, variant: Variant) -> Sound {
+    match (san.contains('x'), variant) {
+        (true, Variant::Atomic) => Sound::Explosion,
+        (true, _) => Sound::Capture,
+        (false, _) => Sound::Move,
+    }
+}
+
+/// A game's end, sounded once as it happens: a page keeps one and tells it the game after each
+/// change. A game opened already over (`opened`) stays quiet.
+#[derive(Debug, Default)]
+pub struct EndSound {
+    over: bool,
+}
+
+impl EndSound {
+    /// For a game opened as it is: an end it already had is not sounded.
+    pub fn opened(over: bool) -> Self {
+        Self { over }
+    }
+
+    /// The game changed: its result now (none while it goes on), as `player` sees it (none when
+    /// both sides play at this board). Sounds when the game has just ended.
+    pub fn changed(&mut self, outcome: Option<Outcome>, player: Option<Color>, cx: &mut App) {
+        let ended = outcome.is_some() && !self.over;
+        self.over = outcome.is_some();
+        if ended && let Some(outcome) = outcome {
+            play(Sound::ending(outcome, player), cx);
+        }
+    }
 }
 
 /// Play a clip at the volume Settings chose, unless sound is off.
@@ -276,6 +364,53 @@ mod tests {
                 cx.global::<Played>().0.as_slice(),
                 [Sound::Capture, Sound::LowTime]
             ));
+        });
+    }
+
+    /// A capture in Atomic blows up; a capture elsewhere, or a quiet Atomic move, does not.
+    #[test]
+    fn an_atomic_capture_explodes() {
+        assert_eq!(move_clip("exd5", Variant::Atomic), Sound::Explosion);
+        assert_eq!(move_clip("Nxf7+", Variant::Atomic), Sound::Explosion);
+        assert_eq!(move_clip("e4", Variant::Atomic), Sound::Move);
+        assert_eq!(move_clip("exd5", Variant::Standard), Sound::Capture);
+        assert_eq!(move_clip("N@f3", Variant::Crazyhouse), Sound::Move);
+    }
+
+    /// The end sounds as the player saw it; at a shared board a decisive end is a win.
+    #[test]
+    fn an_ending_sounds_as_the_player_saw_it() {
+        let white = Outcome::Wins(Color::White);
+        assert_eq!(Sound::ending(white, Some(Color::White)), Sound::Victory);
+        assert_eq!(Sound::ending(white, Some(Color::Black)), Sound::Defeat);
+        assert_eq!(Sound::ending(white, None), Sound::Victory);
+        assert_eq!(
+            Sound::ending(Outcome::Draw, Some(Color::Black)),
+            Sound::Draw
+        );
+        assert_eq!(Sound::ending(Outcome::Draw, None), Sound::Draw);
+    }
+
+    /// An end sounds once, as it happens: not again on the next change, not for a game opened
+    /// already over, and again for the next game's end.
+    #[gpui_kit::test]
+    fn an_end_sounds_once_as_it_happens(cx: &mut gpui_kit::TestAppContext) {
+        cx.update(|cx| {
+            kchess_app::settings::init_for_tests(cx);
+            cx.set_global(Played::default());
+            let won = Some(Outcome::Wins(Color::White));
+            let mut end = EndSound::opened(true);
+            end.changed(won, Some(Color::White), cx);
+            assert!(cx.global::<Played>().0.is_empty());
+
+            let mut end = EndSound::default();
+            end.changed(None, Some(Color::White), cx);
+            end.changed(won, Some(Color::White), cx);
+            end.changed(won, Some(Color::White), cx);
+            // A new game starts and is drawn.
+            end.changed(None, Some(Color::White), cx);
+            end.changed(Some(Outcome::Draw), Some(Color::White), cx);
+            assert_eq!(cx.global::<Played>().0, [Sound::Victory, Sound::Draw]);
         });
     }
 
@@ -348,13 +483,8 @@ mod tests {
 
     #[test]
     fn every_clip_decodes() {
-        for sound in [
-            Sound::Move,
-            Sound::Capture,
-            Sound::LowTime,
-            Sound::GenericNotify,
-        ] {
-            let clip = decode(sound).unwrap_or_else(|| panic!("{} did not decode", sound.file()));
+        for sound in Sound::ALL {
+            let clip = decode(sound).unwrap_or_else(|| panic!("{sound:?} did not decode"));
             assert!(
                 clip.total_duration()
                     .is_some_and(|length| !length.is_zero())
