@@ -19,10 +19,10 @@ use crate::theme::{Palette, radii};
 use crate::widgets::{self, Choice};
 
 /// `ARENA_CLOCK_MINUTES` (without 0), `ARENA_INCREMENTS`, `ARENA_DURATIONS`, `ARENA_WAIT_MINUTES`.
-const CLOCKS: [f64; 20] = [
+pub(super) const CLOCKS: [f64; 20] = [
     0.25, 0.5, 0.75, 1., 1.5, 2., 3., 4., 5., 6., 7., 8., 10., 15., 20., 25., 30., 40., 50., 60.,
 ];
-const INCREMENTS: [f64; 16] = [
+pub(super) const INCREMENTS: [f64; 16] = [
     0., 1., 2., 3., 4., 5., 6., 7., 10., 15., 20., 25., 30., 40., 50., 60.,
 ];
 const DURATIONS: [f64; 28] = [
