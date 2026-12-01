@@ -107,6 +107,30 @@ pub fn tab<T: crate::pages::PageTab>(tabs: &'static str, tab: T) -> (&'static st
     (tabs, tab.index())
 }
 
+/// Start keeping the clips played, for [`game_sounds`].
+pub fn hear_sounds(app: &mut Harness) {
+    app.cx
+        .update(|cx| cx.set_global(crate::sound::Played::default()));
+}
+
+/// The game-event clips (a game's end, a berserk, an explosion) played since the last call; the
+/// move clips and notifications around them are left out.
+pub fn game_sounds(app: &mut Harness) -> Vec<crate::sound::Sound> {
+    use crate::sound::Sound;
+    let played = app
+        .cx
+        .update(|cx| std::mem::take(&mut cx.global_mut::<crate::sound::Played>().0));
+    played
+        .into_iter()
+        .filter(|sound| {
+            !matches!(
+                sound,
+                Sound::Move | Sound::Capture | Sound::LowTime | Sound::GenericNotify
+            )
+        })
+        .collect()
+}
+
 impl Harness {
     /// Start the app as `main` does, over a fresh profile.
     pub fn start(cx: &mut TestAppContext) -> Harness {

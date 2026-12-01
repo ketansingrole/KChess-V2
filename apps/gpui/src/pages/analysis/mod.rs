@@ -835,7 +835,7 @@ impl AnalysisPage {
     fn move_sound(&self, cx: &mut Context<Self>) {
         let san = &self.node().san;
         if !san.is_empty() {
-            crate::sound::move_sound(san, cx);
+            crate::sound::move_sound_in(san, self.root.variant(), cx);
         }
     }
 

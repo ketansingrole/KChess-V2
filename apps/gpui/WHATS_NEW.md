@@ -9,6 +9,12 @@ with nothing there.
 
 ## Unreleased
 
+KChess has sounds for the end of a game, a berserk and Atomic's explosions.
+
+### Added
+
+- A game you win, lose or draw ends with a sound of its own, and so does going berserk in an arena and a capture in Atomic, which explodes. Settings → Game sounds turns them off with the move sounds.
+
 ## 2026.11.11 (2026-11-30)
 
 The board editor sets up well-known openings and endgames in one click, and Guess the move has 22 famous games and takes games from your databases. Settings → Storage shows what KChess keeps and helps you free up space, KChess stays connected to Lichess when left open, the board plays as Lichess's does, and many pages are cleaner.

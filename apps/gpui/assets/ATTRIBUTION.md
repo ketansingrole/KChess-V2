@@ -18,6 +18,10 @@ Lichess's standard `Check`/`Checkmate` clips are silence (they are symlinks to
 `Silence.mp3` in lila), so this app ships the move, capture, low-time and
 generic notification clips only.
 
+The sounds for a game won, lost or drawn, a berserk and an Atomic explosion are not files: KChess
+makes them from tones and noise in code ([`crates/kchess-board/src/sound/synth.rs`](../../../crates/kchess-board/src/sound/synth.rs)).
+They are original and covered by the project's GPL-3.0-or-later license.
+
 ## App color themes — `crates/kchess-domain/data/themes.json`
 
 Source: the built-in themes of [OpenChamber](https://github.com/openchamber/openchamber)
