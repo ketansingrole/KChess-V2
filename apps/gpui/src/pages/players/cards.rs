@@ -11,6 +11,7 @@ impl PlayersPage {
         palette: &Palette,
     ) -> Div {
         let online = crate::network::online(cx);
+        let site = self.site;
         let clear = Button::new("players-recent-clear")
             .ghost()
             .small()
@@ -18,24 +19,46 @@ impl PlayersPage {
             // gpui-lints: allow(icon_per_label) empties the recent names; Clear elsewhere deletes
             .label("Clear")
             .accessibility_label("Clear recent players")
-            .on_click(cx.listener(|_, _, _, cx| {
-                player_search::clear_recent(GameSite::Lichess, cx);
+            .on_click(cx.listener(move |_, _, _, cx| {
+                player_search::clear_recent(site, cx);
                 cx.notify();
             }));
-        // Before a name is typed, the players looked up lately and the ones followed, the player
-        // open (already in the field) left out; then the players the name starts.
-        let known = vec![
-            NameGroup {
-                action: Some(clear.into_any_element()),
-                ..NameGroup::new(
-                    "Recent",
-                    "players-suggestion",
-                    player_search::recent(GameSite::Lichess, cx),
-                )
-            },
-            NameGroup::new("Following", "players-followed", followed.to_vec()),
-        ];
+        // Before a name is typed, the players looked up lately and the ones followed (on
+        // Chess.com, the ones synced), the player open (already in the field) left out; then the
+        // players the name starts.
+        let recent = NameGroup {
+            action: Some(clear.into_any_element()),
+            ..NameGroup::new(
+                "Recent",
+                "players-suggestion",
+                player_search::recent(site, cx),
+            )
+        };
         let typed = self.input.read(cx).value().to_string();
+        let known = match site {
+            GameSite::Lichess => vec![
+                recent,
+                NameGroup::new("Following", "players-followed", followed.to_vec()),
+            ],
+            GameSite::Chesscom => {
+                let starts = typed.trim().to_lowercase();
+                let synced = crate::accounts::handle(cx)
+                    .read(cx)
+                    .chesscom()
+                    .iter()
+                    .map(|account| account.username.clone())
+                    .collect();
+                [recent, NameGroup::new("Synced", "players-synced", synced)]
+                    .into_iter()
+                    .map(|mut group| {
+                        group
+                            .names
+                            .retain(|name| name.to_lowercase().starts_with(&starts));
+                        group
+                    })
+                    .collect()
+            }
+        };
         // Lichess answers the search: offline there is none. A name on its way spins at the end.
         let field = Input::new(&self.input)
             .prefix(icon("search").size(px(16.)))
@@ -44,7 +67,7 @@ impl PlayersPage {
             .when(self.profile_loading.busy(), |field| {
                 field.suffix(widgets::spinner(px(14.)))
             })
-            .aria_label("Lichess username")
+            .aria_label(super::chesscom::field_label(site))
             .into_any_element();
         let search = player_search::name_search(
             player_search::NameSearch {
@@ -53,11 +76,11 @@ impl PlayersPage {
                 typed: &typed,
                 typed_hint: Some("Look up"),
                 known,
-                shown: self.username().as_deref(),
+                shown: self.shown_name().as_deref(),
             },
             &self.names,
             |page: &mut Self| &mut page.names,
-            |page, name, window, cx| page.show_player(&name, window, cx),
+            |page, name, window, cx| page.pick(name, window, cx),
             palette,
             cx,
         );
@@ -70,9 +93,36 @@ impl PlayersPage {
                 .label("Leaderboard")
                 .on_click(cx.listener(|this, _, window, cx| this.show_leaderboard(window, cx)))
         });
+        let page = cx.entity().downgrade();
+        let sites = super::chesscom::SITES;
+        let site_pills = widgets::pills(
+            "players-site",
+            sites
+                .iter()
+                .map(|site| widgets::Pill {
+                    icon: None,
+                    label: SharedString::new_static(super::chesscom::site_label(*site)),
+                    badge: None,
+                    disabled: false,
+                })
+                .collect(),
+            sites
+                .iter()
+                .position(|chosen| *chosen == site)
+                .unwrap_or_default(),
+            move |index, window, cx| {
+                if let Some(&site) = sites.get(index) {
+                    page.update(cx, |page, cx| page.choose_site(site, window, cx))
+                        .ok();
+                }
+            },
+            true,
+            palette,
+        );
         v_flex()
             .w_full()
             .gap(px(8.))
+            .child(h_flex().justify_center().child(site_pills))
             .child(player_search::centred_search(
                 search,
                 back.map(IntoElement::into_any_element),
@@ -160,28 +210,15 @@ impl PlayersPage {
                     .items_start()
                     .flex_wrap()
                     .gap(px(8.))
-                    .child(
-                        v_flex()
-                            .gap(px(2.))
-                            .child(
-                                h_flex()
-                                    .gap(px(8.))
-                                    .text_size(px(16.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .children(title.map(|title| {
-                                        widgets::badge(title.to_string(), Look::Primary, palette)
-                                    }))
-                                    .child(username.clone())
-                                    .when(status.online, |row| {
-                                        row.child(widgets::badge(
-                                            if status.playing { "Playing" } else { "Online" },
-                                            Look::Success,
-                                            palette,
-                                        ))
-                                    }),
-                            )
-                            .child(widgets::hint(line, palette)),
-                    )
+                    .child(player_heading(
+                        title,
+                        username.clone(),
+                        status
+                            .online
+                            .then_some(if status.playing { "Playing" } else { "Online" }),
+                        line,
+                        palette,
+                    ))
                     .child(
                         h_flex()
                             .flex_wrap()
@@ -303,8 +340,14 @@ impl PlayersPage {
             .child(self.history.clone())
     }
 
-    pub(super) fn record_card(&self, palette: &Palette, cx: &mut Context<Self>) -> Div {
-        let mut card = widgets::card(palette).gap(px(8.)).child(
+    /// The Record card with its heading, the rating in the chosen speed (once known, with what
+    /// else is known of it) and the speed's choice.
+    pub(super) fn record_frame(
+        &self,
+        rating: Option<(String, Vec<String>)>,
+        palette: &Palette,
+    ) -> Div {
+        widgets::card(palette).gap(px(8.)).child(
             h_flex()
                 .justify_between()
                 .items_start()
@@ -314,17 +357,7 @@ impl PlayersPage {
                         .flex_1()
                         .min_w_0()
                         .child(widgets::heading("Record", palette))
-                        .children(self.stats.as_ref().map(|stats| {
-                            let mut parts = Vec::new();
-                            if let Some(deviation) = stats.deviation {
-                                parts.push(format!("± {}", deviation.round()));
-                            }
-                            if let Some(rank) = stats.rank {
-                                parts.push(format!("rank #{rank}"));
-                            }
-                            if let Some(percentile) = stats.percentile {
-                                parts.push(format!("better than {percentile}% of players"));
-                            }
+                        .children(rating.map(|(rating, parts)| {
                             h_flex()
                                 .flex_wrap()
                                 .gap(px(8.))
@@ -333,14 +366,13 @@ impl PlayersPage {
                                 .text_color(palette.text_muted)
                                 .child(
                                     div()
+                                        .id("players-rating")
+                                        .test_support()
+                                        .aria_label(rating.clone())
                                         .text_size(px(16.))
                                         .font_weight(FontWeight::MEDIUM)
                                         .text_color(palette.highlighted)
-                                        .child(
-                                            stats
-                                                .rating
-                                                .map_or("–".into(), |r| r.round().to_string()),
-                                        ),
+                                        .child(rating),
                                 )
                                 .child(parts.join(" · "))
                         })),
@@ -352,7 +384,27 @@ impl PlayersPage {
                             .accessibility_label("Rating speed"),
                     ),
                 ),
-        );
+        )
+    }
+
+    pub(super) fn record_card(&self, palette: &Palette, cx: &mut Context<Self>) -> Div {
+        let rating = self.stats.as_ref().map(|stats| {
+            let mut parts = Vec::new();
+            if let Some(deviation) = stats.deviation {
+                parts.push(format!("± {}", deviation.round()));
+            }
+            if let Some(rank) = stats.rank {
+                parts.push(format!("rank #{rank}"));
+            }
+            if let Some(percentile) = stats.percentile {
+                parts.push(format!("better than {percentile}% of players"));
+            }
+            (
+                stats.rating.map_or("–".into(), |r| r.round().to_string()),
+                parts,
+            )
+        });
+        let mut card = self.record_frame(rating, palette);
         if let Some(error) = self.stats_loading.error() {
             return card.child(widgets::retry_line(
                 "players-stats-retry",
@@ -414,17 +466,7 @@ impl PlayersPage {
                 (count(counts.win), count(counts.draw), count(counts.loss)),
                 palette,
             ))
-            .child(v_flex().children(rows.into_iter().map(|(label, value)| {
-                h_flex()
-                    .justify_between()
-                    .gap(px(16.))
-                    .py(px(8.))
-                    .border_t_1()
-                    .border_color(palette.border)
-                    .text_size(px(13.))
-                    .child(div().text_color(palette.text_muted).child(label))
-                    .child(value)
-            })));
+            .child(detail_rows(rows, palette));
         let opponents =
             |title: &'static str, list: &[PerfResult], none: &'static str, id: &'static str| {
                 let entries = list.to_vec();
@@ -686,4 +728,46 @@ impl PlayersPage {
             })),
         }
     }
+}
+
+/// A player's title, name and any status beside it, over a line about them.
+pub(super) fn player_heading(
+    title: Option<&str>,
+    username: String,
+    status: Option<&'static str>,
+    line: String,
+    palette: &Palette,
+) -> Div {
+    v_flex()
+        .gap(px(2.))
+        .child(
+            h_flex()
+                .gap(px(8.))
+                .text_size(px(16.))
+                .font_weight(FontWeight::MEDIUM)
+                .children(
+                    title.map(|title| widgets::badge(title.to_string(), Look::Primary, palette)),
+                )
+                .child(username)
+                .children(status.map(|status| widgets::badge(status, Look::Success, palette))),
+        )
+        .child(widgets::hint(line, palette))
+}
+
+/// Labelled values, one a row, each label at the left and its value at the right.
+pub(super) fn detail_rows(
+    rows: impl IntoIterator<Item = (&'static str, String)>,
+    palette: &Palette,
+) -> Div {
+    v_flex().children(rows.into_iter().map(|(label, value)| {
+        h_flex()
+            .justify_between()
+            .gap(px(16.))
+            .py(px(8.))
+            .border_t_1()
+            .border_color(palette.border)
+            .text_size(px(13.))
+            .child(div().text_color(palette.text_muted).child(label))
+            .child(value)
+    }))
 }

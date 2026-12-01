@@ -70,6 +70,77 @@ pub struct ChesscomAccount {
     pub last_synced_at: Option<i64>,
 }
 
+union!(#[doc = "A Chess.com rating category: its three live speeds, daily, and daily Chess960."] ChesscomSpeed {
+    Bullet = "bullet",
+    Blitz = "blitz",
+    Rapid = "rapid",
+    Daily = "daily",
+    Daily960 = "daily960",
+});
+
+impl ChesscomSpeed {
+    /// The name Chess.com gives it.
+    pub fn label(self) -> &'static str {
+        match self {
+            ChesscomSpeed::Bullet => "Bullet",
+            ChesscomSpeed::Blitz => "Blitz",
+            ChesscomSpeed::Rapid => "Rapid",
+            ChesscomSpeed::Daily => "Daily",
+            ChesscomSpeed::Daily960 => "Daily 960",
+        }
+    }
+}
+
+/// A Chess.com player as their public profile and stats show them.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChesscomPlayer {
+    /// As Chess.com spells it.
+    pub username: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Their own name, when they give it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// When they joined, in milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joined_at: Option<i64>,
+    /// When they were last online, in milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen_at: Option<i64>,
+    /// The speeds they have a rating in, in `ChesscomSpeed` order.
+    pub ratings: Vec<ChesscomRating>,
+}
+
+/// A Chess.com player's rating and record in one speed.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChesscomRating {
+    pub speed: ChesscomSpeed,
+    /// Their rating now, after their last rated game in it.
+    pub rating: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deviation: Option<i64>,
+    /// When that game ended, in milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rated_at: Option<i64>,
+    /// Their highest rating in it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub best_at: Option<i64>,
+    pub win: i64,
+    pub draw: i64,
+    pub loss: i64,
+}
+
+impl ChesscomRating {
+    /// The games counted in its record.
+    pub fn games(&self) -> i64 {
+        self.win + self.draw + self.loss
+    }
+}
+
 /// A player's profile and rating history as last saved, with no network.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]

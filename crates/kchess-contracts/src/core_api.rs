@@ -138,6 +138,11 @@ core_api! {
         SyncChesscomGames = "syncChesscomGames" fn sync_chesscom_games(;
             username: Option<ChesscomUsername>
         ) -> Vec<ChesscomAccount>;
+        /// A Chess.com player's public profile, with their rating, best rating and record in
+        /// each speed.
+        ChesscomPlayer = "chesscomPlayer" fn chesscom_player(
+            username: ChesscomUsername
+        ) -> crate::types::ChesscomPlayer;
     }
 
     /// Synced games, profiles and friends.

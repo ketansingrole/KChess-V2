@@ -2,7 +2,7 @@
 
 use kchess_contracts::check::ChesscomUsername;
 use kchess_contracts::core_api::ChesscomApi;
-use kchess_contracts::types::ChesscomAccount;
+use kchess_contracts::types::{ChesscomAccount, ChesscomPlayer};
 
 use crate::core::Core;
 use crate::store::chesscom;
@@ -40,5 +40,9 @@ impl ChesscomApi for Core {
         self.chesscom
             .sync(username.as_ref().map(|name| name.0.as_str()))
             .await
+    }
+
+    async fn chesscom_player(&self, username: ChesscomUsername) -> Result<ChesscomPlayer> {
+        self.chesscom.profile(&username.0).await
     }
 }
