@@ -2,7 +2,7 @@
 //! event, years, rating, result and position, a page at a time, newest, oldest or best rated
 //! first; each opened on the analysis board. PGN files, or zip and 7z archives of them, are imported here
 //! (picked or dropped), a player's games downloaded from Lichess or Chess.com to prepare against
-//! them (`player`), and a database deleted.
+//! them (`player`), and a database renamed or deleted.
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
@@ -898,6 +898,13 @@ impl DatabasePage {
         }
     }
 
+    /// Asks for a new name for the database shown.
+    fn rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(info) = self.shown_database(cx).cloned() {
+            manage::ask_rename(info, window, cx);
+        }
+    }
+
     /// Asks, then deletes the database shown.
     fn delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(info) = self.shown_database(cx).cloned() {
@@ -1288,6 +1295,21 @@ impl Render for DatabasePage {
                                     )
                                 })
                         }),
+                )
+                .when(
+                    !busy && self.shown_database(cx).is_some_and(manage::renamable),
+                    |row| {
+                        row.child(
+                            Button::new("database-rename")
+                                .ghost()
+                                .small()
+                                .icon(icon("pencil"))
+                                .label("Rename")
+                                .on_click(
+                                    cx.listener(|this, _, window, cx| this.rename(window, cx)),
+                                ),
+                        )
+                    },
                 )
                 .when(!busy, |row| {
                     row.child(
