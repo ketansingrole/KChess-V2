@@ -108,6 +108,10 @@ pub struct TournamentsPage {
     loading: crate::loading::Loading,
     /// `JoinedTournament`s the core keeps.
     joined: Vec<kchess_contracts::types::JoinedTournament>,
+    /// The reads of `joined`: the core answers them on its own threads, in any order, so only the
+    /// latest one's answer is shown. One asked before a join could come after the read the join
+    /// started, and Join stayed.
+    joined_reads: Epoch,
     open: Option<Open>,
     password: Entity<InputState>,
     busy: bool,
@@ -207,6 +211,7 @@ impl TournamentsPage {
             list: None,
             loading: Default::default(),
             joined: Vec::new(),
+            joined_reads: Epoch::default(),
             open: None,
             password,
             busy: false,
@@ -260,9 +265,12 @@ impl TournamentsPage {
     }
 
     fn reload_joined(&mut self, cx: &mut Context<Self>) {
+        let turn = self.joined_reads.start();
         let call = cx.global::<AppCore>().request(calls::JoinedTournaments {});
-        crate::loading::fetch(cx, "tournaments", call, |this, joined, _| {
-            this.joined = joined;
+        crate::loading::fetch(cx, "tournaments", call, move |this, joined, _| {
+            if this.joined_reads.is_current(turn) {
+                this.joined = joined;
+            }
         });
     }
 

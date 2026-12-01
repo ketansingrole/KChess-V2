@@ -840,6 +840,15 @@ impl Harness {
             .unwrap_or_else(|cause| panic!("{}: {}", C::METHOD, cause.message))
     }
 
+    /// Hold back the answers to the calls of `C` the app sends until `stop_holding`: they reach
+    /// it once released, after the answers to later calls, as a loaded machine can deliver them.
+    pub fn hold_answers<C: kchess_contracts::calls::CoreCall>(
+        &mut self,
+    ) -> kchess_app::core::HeldAnswers {
+        self.cx
+            .update(|cx| cx.global::<crate::core::AppCore>().bridge.hold(C::METHOD))
+    }
+
     /// What the core reports when another window wrote `areas` of the profile (that window's
     /// write itself is the test's to make, with `request`).
     pub fn changed_elsewhere(&mut self, areas: &[kchess_contracts::types::ProfileArea]) {

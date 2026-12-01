@@ -114,23 +114,37 @@ fn a_late_reply_for_another_tournament_is_not_shown(cx: &mut gpui_kit::TestAppCo
 
 /// Another window joined the open tournament: this one shows it joined too. It kept offering
 /// Join until the page was opened again.
+///
+/// The page reads the joined tournaments as it opens and again as the arena's details come, before
+/// the join; on a loaded machine those answers came after the read the join's change started, the
+/// page showed them over it, and Join stayed (macOS CI, 2026-11-30).
 #[gpui_kit::test]
 fn a_tournament_joined_in_another_window_shows_joined_here(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_contracts::calls::{JoinTournament, JoinedTournaments};
     use kchess_contracts::check::{TournamentId, Username};
-    use kchess_contracts::types::{ProfileArea, TournamentSystem};
+    use kchess_contracts::types::{ProfileArea, Reply, TournamentSystem};
     let (mut app, _lichess) = Harness::signed_in(cx, false);
+    let early = app.hold_answers::<JoinedTournaments>();
     app.with_window(|window, cx| crate::pages::tournaments::open_tournament(ARENA, window, cx));
     app.wait_for("the arena's Join button", |window, _| {
         window
             .try_find("tournament-join")
             .is_some_and(|join| join.disabled() != Some(true))
     });
-    app.request(kchess_contracts::calls::JoinTournament {
+    let joined = app.request(JoinTournament {
         system: TournamentSystem::Arena,
         id: TournamentId(ARENA.into()),
         account: Username("Tester".into()),
         password: None,
     });
+    assert_eq!(joined, Reply::Done(true));
+    early.stop_holding();
     app.changed_elsewhere(&[ProfileArea::Tournaments]);
     app.find("tournament-leave");
+    early.release();
+    app.settle();
+    assert!(
+        app.shows("tournament-leave"),
+        "a read from before the join was shown over the one after it"
+    );
 }
