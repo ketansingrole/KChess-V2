@@ -312,7 +312,7 @@ fn apply(delta: &Path, installed: &Path, out: &Path) -> Result {
 }
 
 /// Fetches release `from`'s asset `name` into `folder` (`gh release download`).
-type Download<'a> = &'a dyn Fn(&str, &str, &Path) -> Result;
+type Download<'a> = &'a (dyn Fn(&str, &str, &Path) -> Result + Sync);
 
 /// Write the patches to release `current`'s packages in `dir` from the newest of `releases`
 /// (GitHub's release list) that shipped each, fetching their packages into `work` with
@@ -337,8 +337,8 @@ fn patches(
         return Err(format!("{} has no {current} packages.", dir.display()));
     }
     let earlier = previous(current, releases, PREVIOUS);
-    let mut written = 0;
-    for (kind, arch, path) in &packages {
+    let patch_package = |(kind, arch, path): &(Asset, Arch, PathBuf)| -> Result<usize> {
+        let mut written = 0;
         let package_size = std::fs::metadata(path)
             .map_err(|cause| cause.to_string())?
             .len();
@@ -374,8 +374,25 @@ fn patches(
                 written += 1;
             }
         }
+        Ok(written)
+    };
+    // The Linux release makes both formats. Their package names, downloaded files and
+    // patches are distinct, and neither unpacks to disk or touches the Windows registry.
+    // Keeping the bases serial within each format bounds memory use to two active patches.
+    if let [first, second] = packages.as_slice()
+        && matches!(
+            (first.0, second.0),
+            (Asset::AppImage, Asset::Deb) | (Asset::Deb, Asset::AppImage)
+        )
+    {
+        return std::thread::scope(|scope| {
+            let first = scope.spawn(|| patch_package(first));
+            let second = patch_package(second);
+            let first = first.join().map_err(|_| "Linux patch worker panicked.")?;
+            Ok(first? + second?)
+        });
     }
-    Ok(written)
+    packages.iter().map(patch_package).sum()
 }
 
 fn release_list() -> Result<serde_json::Value> {
@@ -936,40 +953,73 @@ mod tests {
         let program: Vec<u8> = (0..100_000u32).map(|n| (n * 7 % 251) as u8).collect();
         let mut next = program.clone();
         next[500] ^= 1;
+        let deb = |bytes: &[u8]| {
+            let tar =
+                crate::deb::tarball(&[("opt/KChess/kchess".into(), bytes.to_vec(), 0o755)], &[])
+                    .unwrap();
+            crate::deb::ar(&[
+                ("debian-binary", b"2.0\n"),
+                ("control.tar.gz", b"ctl"),
+                ("data.tar", &tar),
+            ])
+        };
+        let old_deb = deb(&program);
         std::fs::write(dist.join("KChess-2026.11.2-linux-x86_64.AppImage"), &next).unwrap();
+        std::fs::write(dist.join("KChess-2026.11.2-linux-amd64.deb"), deb(&next)).unwrap();
         std::fs::write(dist.join("SHA256SUMS.txt"), b"").unwrap();
         let releases = serde_json::json!([
-            { "tag_name": "v2026.11.1", "assets": [{ "name": "KChess-2026.11.1-linux-x86_64.AppImage" }] },
+            { "tag_name": "v2026.11.1", "assets": [
+                { "name": "KChess-2026.11.1-linux-x86_64.AppImage" },
+                { "name": "KChess-2026.11.1-linux-amd64.deb" },
+            ] },
             { "tag_name": "v2026.11.0", "assets": [{ "name": "KChess-2026.11.0-mac-arm64.zip" }] },
         ]);
-        let fetched = std::cell::RefCell::new(Vec::new());
+        let fetched = std::sync::Mutex::new(Vec::new());
         let download = |from: &str, name: &str, folder: &Path| -> Result {
-            fetched.borrow_mut().push(format!("{from} {name}"));
-            std::fs::write(folder.join(name), &program).map_err(|cause| cause.to_string())
+            fetched.lock().unwrap().push(format!("{from} {name}"));
+            let bytes = if name.ends_with(".deb") {
+                &old_deb
+            } else {
+                &program
+            };
+            std::fs::write(folder.join(name), bytes).map_err(|cause| cause.to_string())
         };
         assert_eq!(
             patches(&dist, "2026.11.2", &releases, &work, &download).unwrap(),
-            1
+            2
         );
-        assert!(
-            dist.join("KChess-2026.11.2-linux-x86_64.from-2026.11.1.delta")
+        for arch in ["amd64", "x86_64"] {
+            assert!(
+                dist.join(format!(
+                    "KChess-2026.11.2-linux-{arch}.from-2026.11.1.delta"
+                ))
                 .exists()
-        );
-        assert!(
-            !dist
-                .join("KChess-2026.11.2-linux-x86_64.from-2026.11.0.delta")
-                .exists()
-        );
-        assert_eq!(
-            *fetched.borrow(),
-            ["2026.11.1 KChess-2026.11.1-linux-x86_64.AppImage"]
-        );
+            );
+            assert!(
+                !dist
+                    .join(format!(
+                        "KChess-2026.11.2-linux-{arch}.from-2026.11.0.delta"
+                    ))
+                    .exists()
+            );
+        }
+        {
+            let mut fetched = fetched.lock().unwrap();
+            fetched.sort();
+            assert_eq!(
+                *fetched,
+                [
+                    "2026.11.1 KChess-2026.11.1-linux-amd64.deb",
+                    "2026.11.1 KChess-2026.11.1-linux-x86_64.AppImage",
+                ]
+            );
+        }
         // A package already fetched is not fetched again.
         assert_eq!(
             patches(&dist, "2026.11.2", &releases, &work, &download).unwrap(),
-            1
+            2
         );
-        assert_eq!(fetched.borrow().len(), 1);
+        assert_eq!(fetched.lock().unwrap().len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
