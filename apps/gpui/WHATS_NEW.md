@@ -9,6 +9,12 @@ with nothing there.
 
 ## Unreleased
 
+A Chess.com game link opens your game on the analysis board.
+
+### Added
+
+- Paste a Chess.com game link into Quick Pick or the analysis board's Import to open that game, from your side, once your Chess.com games are synced.
+
 ## 2026.11.11 (2026-11-30)
 
 The board editor sets up well-known openings and endgames in one click, and Guess the move has 22 famous games and takes games from your databases. Settings → Storage shows what KChess keeps and helps you free up space, KChess stays connected to Lichess when left open, the board plays as Lichess's does, and many pages are cleaner.

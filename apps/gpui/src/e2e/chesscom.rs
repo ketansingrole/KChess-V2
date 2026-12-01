@@ -108,3 +108,54 @@ fn an_unknown_chesscom_player_is_not_added(cx: &mut gpui_kit::TestAppContext) {
             .update(|cx| crate::accounts::handle(cx).read(cx).chesscom().is_empty())
     );
 }
+
+/// A Chess.com game link opens the synced game from Quick Pick or the import, from the side the
+/// player played; before the game is synced, a notice offers to add the player.
+#[gpui_kit::test]
+fn a_pasted_chesscom_link_opens_the_synced_game(cx: &mut gpui_kit::TestAppContext) {
+    use super::palette::{wait_for_first, wait_until_closed};
+    let mut app = Harness::start(cx);
+    let analysis_orientation = |app: &mut Harness| {
+        app.cx.update(|cx| {
+            crate::shell::view::<crate::pages::analysis::AnalysisPage>(cx)
+                .map(|page| page.read(cx).orientation_for_test())
+        })
+    };
+
+    // Not synced yet, with no Chess.com player: Add player opens where one is added.
+    app.press("secondary-k");
+    app.type_text("https://www.chess.com/game/live/1002");
+    wait_for_first(&mut app, "Open this game on the analysis board");
+    app.press("enter");
+    wait_until_closed(&mut app);
+    app.click("chesscom-link-add");
+    app.click_label("Chess.com username");
+    app.type_text("e2e_erin");
+    app.click("chesscom-add");
+    app.find("chesscom-sync-e2e_erin");
+
+    // Synced, it opens from the player's side: Black won this one.
+    app.press("secondary-k");
+    app.type_text("chess.com/live/game/1002?username=e2e_erin");
+    wait_for_first(&mut app, "Open this game on the analysis board");
+    app.press("enter");
+    wait_until_closed(&mut app);
+    app.wait_for_page(Page::Analysis);
+    app.find("tree-f2f3 e7e5 g2g4 d8h4");
+    assert_eq!(analysis_orientation(&mut app), Some(shakmaty::Color::Black));
+
+    // The import reads it too, and a game that is not synced offers Sync now.
+    super::analysis::import(
+        &mut app,
+        "https://www.chess.com/analysis/game/live/1001?tab=review",
+    );
+    // The board holds the other game, so it asks first.
+    app.click("ok");
+    app.find("tree-e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6");
+    assert_eq!(analysis_orientation(&mut app), Some(shakmaty::Color::White));
+    super::analysis::import(&mut app, "https://www.chess.com/game/daily/1001");
+    app.click("chesscom-link-sync");
+    app.wait_for("the sync to finish", |_, cx| {
+        !crate::accounts::handle(cx).read(cx).syncing()
+    });
+}
