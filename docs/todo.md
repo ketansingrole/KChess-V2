@@ -27,6 +27,6 @@ Features worth building next, roughly in order.
   starts a game.
 - [ ] **Game sounds**: a sound when a game is won, lost or drawn, and for berserk and Atomic's
   explosions.
-- [ ] **Rename a database** on the Database page.
+- [x] **Rename a database** on the Database page.
 - [ ] **Open a Chess.com game link** pasted into Quick Pick or Import, when the game is among your
   synced or downloaded games.

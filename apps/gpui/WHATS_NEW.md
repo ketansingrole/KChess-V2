@@ -9,6 +9,12 @@ with nothing there.
 
 ## Unreleased
 
+You can rename your game databases.
+
+### Added
+
+- Rename on the Database page, and in Manage, gives a game database a new name.
+
 ## 2026.11.11 (2026-11-30)
 
 The board editor sets up well-known openings and endgames in one click, and Guess the move has 22 famous games and takes games from your databases. Settings → Storage shows what KChess keeps and helps you free up space, KChess stays connected to Lichess when left open, the board plays as Lichess's does, and many pages are cleaner.
