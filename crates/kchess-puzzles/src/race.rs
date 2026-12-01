@@ -90,6 +90,7 @@ impl Render for RaceResults {
                 score: player.score.to_string().into(),
                 hot: false,
                 mine: player.user && player.name.to_lowercase() == me,
+                team: false,
             })
             .collect();
         let users: std::collections::HashSet<String> = race
