@@ -416,9 +416,19 @@ async fn a_live_game_or_a_new_engine_ends_the_search_and_serving_goes_on() {
 
     // The next request opens the engine again and is answered in full.
     let answered = fixture.requested("/api/external-engine/work/job3", 1).await;
-    assert!(answered[0].body.lines().last().unwrap().starts_with("bestmove "));
+    assert!(
+        answered[0]
+            .body
+            .lines()
+            .last()
+            .unwrap()
+            .starts_with("bestmove ")
+    );
     let received = support::received(&log);
-    assert!(received.contains(&"go depth 12".to_string()), "{received:?}");
+    assert!(
+        received.contains(&"go depth 12".to_string()),
+        "{received:?}"
+    );
     assert_eq!(
         received.iter().filter(|line| *line == "uci").count(),
         2,
