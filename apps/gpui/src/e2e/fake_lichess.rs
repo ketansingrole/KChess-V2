@@ -2147,7 +2147,7 @@ fn showcase_public(path: &str) -> Option<Showcase> {
 }
 
 /// The broadcast the official list names.
-pub const OFFICIAL_TOUR: &str = "kcOffic1";
+pub const OFFICIAL_TOUR: &str = "kcOfTour";
 /// The creator whose broadcasts a search ("@name") lists, a page at a time.
 pub const BROADCAST_CREATOR: &str = "kcCreator";
 /// The player of `BROADCAST_TOUR` found by their FIDE id.
