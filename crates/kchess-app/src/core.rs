@@ -61,6 +61,12 @@ impl HeldAnswers {
         held(&self.held).take();
     }
 
+    /// The calls held so far: a test waits for one the app sends only after another answer.
+    pub fn held(&self) -> usize {
+        let holding = usize::from(held(&self.held).is_some());
+        self.release.receiver_count() - holding
+    }
+
     /// The answers held reach the app.
     pub fn release(self) {}
 }

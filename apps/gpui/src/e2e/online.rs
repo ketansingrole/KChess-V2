@@ -483,6 +483,53 @@ fn following_works_while_games_sync(cx: &mut gpui_kit::TestAppContext) {
     });
 }
 
+/// A sync reads what each account downloaded as it ends. Another sync reported meanwhile (Sync
+/// all's Chess.com one, or one in another window) reads it too; the first sync's read could
+/// arrive last and show less downloaded than the account had, until the next read.
+#[gpui_kit::test]
+fn an_earlier_sync_does_not_undo_what_a_later_one_downloaded(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_contracts::calls::{SyncGames, Usage};
+    use kchess_contracts::check::Username;
+    let (mut app, lichess) = Harness::signed_in(cx, false);
+    app.wait_for("the sign-in's sync to end", |_, cx| {
+        !crate::accounts::handle(cx).read(cx).working()
+    });
+    let early = app.hold_answers::<Usage>();
+    app.with_window(|window, cx| {
+        crate::accounts::handle(cx).update(cx, |accounts, cx| {
+            accounts.sync(Some("Tester".into()), window, cx)
+        })
+    });
+    app.wait_for("the sync's usage read", |_, _| early.held() == 1);
+    early.stop_holding();
+    let downloaded = |usage: &kchess_contracts::types::UsageReport| {
+        usage
+            .accounts
+            .get("tester")
+            .map_or(0.0, |account| account.total.bytes_in as f64)
+    };
+    let first = downloaded(&app.request(Usage {}));
+    // A game played since, which another window's sync downloads.
+    lichess.lock().synced = vec![super::fake_lichess::set_up(
+        "Synced01",
+        "Tester",
+        true,
+        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "e4 e5",
+        Some("white"),
+    )];
+    app.request(SyncGames {
+        username: Some(Username("Tester".into())),
+    });
+    assert!(downloaded(&app.request(Usage {})) > first);
+    app.changed_elsewhere(&[kchess_contracts::types::ProfileArea::Usage]);
+    let later =
+        |cx: &mut gpui_kit::App| crate::accounts::handle(cx).read(cx).downloaded("Tester") > first;
+    app.wait_for_app("the other window's download", |cx| later(cx));
+    early.release();
+    app.holds_for_a_while("the other window's download", |_, cx| later(cx));
+}
+
 /// A player who finished a game since their sync is marked, and so is Sync all, from their profile
 /// alone; syncing takes the mark away.
 #[gpui_kit::test]
