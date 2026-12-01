@@ -117,6 +117,11 @@ core_api! {
         LogoutAll = "logoutAll" fn logout_all() -> AppData;
         #[writes(Accounts)]
         RemoveAccount = "removeAccount" fn remove_account(username: Username) -> AppData;
+        /// The connected accounts whose login lacks a permission KChess asks for now, so they
+        /// can be connected again before a feature needs it; accounts with every one are left out.
+        LoginChecks = "loginChecks" fn login_checks() -> Vec<crate::types::LoginCheck>;
+        /// The Lichess server code running now (`GET /api/version`).
+        LichessServer = "lichessServer" fn lichess_server() -> crate::types::LichessServer;
     }
 
     /// Chess.com players, whose games sync like Lichess games.

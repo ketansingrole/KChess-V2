@@ -12,7 +12,7 @@ use kchess_contracts::Level;
 use kchess_contracts::calls;
 use kchess_contracts::check::{ChesscomUsername, FriendList, Username};
 use kchess_contracts::types::{
-    Account, AppData, ChesscomAccount, ProfileArea, RelationAction, Reply, UsageReport,
+    Account, AppData, ChesscomAccount, LoginCheck, ProfileArea, RelationAction, Reply, UsageReport,
 };
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
 
@@ -26,6 +26,9 @@ pub struct Accounts {
     pub usage: UsageReport,
     /// `chesscomAccounts`: the Chess.com players synced, with when each last synced.
     pub chesscom: Vec<ChesscomAccount>,
+    /// `loginChecks`: the connected accounts whose login lacks a permission KChess asks for now.
+    /// Read once at start and after each connect, since it asks Lichess.
+    pub login_checks: Vec<LoginCheck>,
     /// An account action runs: connecting, following, importing, signing out or removing.
     pub busy: bool,
     /// Game syncs running. They take minutes on a big account and run beside the actions: the
@@ -50,13 +53,17 @@ pub fn init(cx: &mut App) {
         data: None,
         usage: UsageReport::default(),
         chesscom: Vec::new(),
+        login_checks: Vec::new(),
         busy: false,
         syncs: 0,
         reads: Reads::default(),
         usage_reads: Epoch::default(),
     });
     cx.set_global(AccountsHandle(accounts.clone()));
-    accounts.update(cx, |accounts, cx| accounts.refresh(cx));
+    accounts.update(cx, |accounts, cx| {
+        accounts.refresh(cx);
+        accounts.check_logins(cx);
+    });
     // Another window signed in, synced or removed an account.
     crate::core::on_profile_change(cx, &[ProfileArea::Accounts, ProfileArea::Usage], {
         let accounts = accounts.downgrade();
@@ -202,6 +209,30 @@ impl Accounts {
         .detach();
     }
 
+    /// Whether `username`'s login lacks a permission KChess asks for now.
+    pub fn needs_reconnect(&self, username: &str) -> bool {
+        self.login_checks
+            .iter()
+            .any(|check| check.username.eq_ignore_ascii_case(username))
+    }
+
+    /// Asks Lichess which connected logins lack a permission (`loginChecks`). A failure keeps
+    /// what was known and is logged: each feature still asks to reconnect when refused.
+    pub fn check_logins(&mut self, cx: &mut Context<Self>) {
+        let checks = cx.global::<AppCore>().request(calls::LoginChecks {});
+        cx.spawn(async move |this, cx| {
+            let Some(checks) = checks.await.warn_on_err() else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                this.login_checks = checks;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     pub fn set_active(&mut self, username: &str, cx: &mut Context<Self>) {
         crate::prefs::set(
             cx,
@@ -236,6 +267,7 @@ impl Accounts {
                     }
                 };
                 this.adopt(result.data);
+                this.check_logins(cx);
                 let username = result.username;
                 if known.contains(&username.to_lowercase()) {
                     // Lichess authorises whoever is signed in to the browser: the same account.

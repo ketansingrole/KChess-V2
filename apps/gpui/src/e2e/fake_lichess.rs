@@ -43,6 +43,9 @@ pub struct Session {
     pub listening: usize,
     /// The login no longer works: its streams close and Lichess answers 401.
     pub revoked: bool,
+    /// The login was granted before KChess asked for its newer permissions: `/api/token/test`
+    /// lists only the first few.
+    pub old_login: bool,
     /// A game is under way: reported on the event stream and in `account/playing`.
     pub game: bool,
     /// A correspondence game on the account's move is listed in `account/playing` too. The app
@@ -262,6 +265,41 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             .unwrap_or_else(PoisonError::into_inner);
         sessions.get(&login).cloned()
     });
+    // Lichess says which permissions each login has, by the logins in the body: every one KChess
+    // asks for, or the first few for a login granted before the rest were added.
+    if (request.method.as_str(), request.path()) == ("POST", "/api/token/test") {
+        let sessions = server()
+            .sessions
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let answer: serde_json::Map<String, Value> = request
+            .body
+            .split(',')
+            .map(|token| {
+                let known = token
+                    .strip_prefix("lip_e2e_")
+                    .and_then(|code| sessions.get(code))
+                    .map(|session| {
+                        let scopes = if session.lock().old_login {
+                            "board:play,challenge:read,challenge:write".to_string()
+                        } else {
+                            kchess_core::lichess::oauth::OAUTH_SCOPES.join(",")
+                        };
+                        json!({ "scopes": scopes, "expires": null })
+                    })
+                    .unwrap_or(Value::Null);
+                (token.to_string(), known)
+            })
+            .collect();
+        drop(sessions);
+        return reply(out, &Value::Object(answer));
+    }
+    if (request.method.as_str(), request.path()) == ("GET", "/api/version") {
+        return reply(
+            out,
+            &json!({ "server": { "date": "2026-11-30T16:36:04Z", "commit": "090c812efcf2" } }),
+        );
+    }
     // A player's activity is public too: a few weeks of it, which each name staggers. Frank's
     // fails while `FRANK_FAILS` is set (a failed timeline tried again).
     if let Some(name) = request
