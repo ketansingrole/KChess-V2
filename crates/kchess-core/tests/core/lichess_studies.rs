@@ -8,7 +8,8 @@ use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, form_field, lichess_
 use kchess_contracts::types::StudySyncRequest;
 use kchess_core::lichess::accounts::Reply as Outcome;
 use kchess_core::lichess::studies::{
-    export_to_lichess_study, lichess_studies, lichess_study_chapters, split_pgn, sync_lichess_study,
+    delete_chapter, export_all_studies, export_to_lichess_study, lichess_studies,
+    lichess_study_chapters, split_pgn, study_modified, sync_lichess_study,
 };
 
 const BASELINE: &str = "[Site \"https://lichess.org/study/Study001/Chapter1\"]\n[Event \"Example\"]\n[Result \"*\"]\n\n1. e4 {Keep} e5 (1... c5 $1) *";
@@ -562,4 +563,70 @@ async fn rejects_an_oversized_study_before_the_server_finishes_the_body() {
     .unwrap_err();
     assert_eq!(error.message, "That study is too large to import.");
     drop(send);
+}
+
+/// A chapter is deleted on Lichess as the account, by its study's and its own id.
+#[tokio::test]
+async fn a_chapter_is_deleted_by_its_ids() {
+    let fixture = serve(|_| Reply::Text(204, "text/plain", String::new())).await;
+    let deleted = delete_chapter(&service(&fixture.base), "Alice", "Study001", "Chapter2")
+        .await
+        .unwrap();
+    assert_eq!(deleted, Outcome::Done(()));
+    let sent = fixture.requests();
+    assert_eq!(sent[0].method, "DELETE");
+    assert_eq!(sent[0].path(), "/api/study/Study001/Chapter2");
+    assert_eq!(sent[0].header("authorization"), Some("Bearer lip_alice"));
+}
+
+/// When a study last changed is asked with HEAD, its PGN never downloaded; a date Lichess does
+/// not send leaves it unknown.
+#[tokio::test]
+async fn when_a_study_changed_is_read_from_its_headers() {
+    let fixture = serve(|seen| {
+        let headers = if seen.path() == "/api/study/Study001.pgn" {
+            vec![("Last-Modified", "Tue, 01 Dec 2026 19:58:03 GMT".to_string())]
+        } else {
+            Vec::new()
+        };
+        Reply::WithHeaders(200, headers, String::new())
+    })
+    .await;
+    let lichess = service(&fixture.base);
+    assert_eq!(
+        study_modified(&lichess, "Alice", "Study001").await.unwrap(),
+        Outcome::Done(Some(1_796_155_083_000.))
+    );
+    assert_eq!(
+        study_modified(&lichess, "Alice", "Study002").await.unwrap(),
+        Outcome::Done(None)
+    );
+    assert!(fixture.requests().iter().all(|seen| seen.method == "HEAD"));
+}
+
+/// Every study of the account comes in one request, with comments and variations, grouped by
+/// study.
+#[tokio::test]
+async fn every_study_downloads_at_once() {
+    let fixture = serve(|_| {
+        Reply::Text(
+            200,
+            "application/x-chess-pgn",
+            "[StudyName \"Openings\"]\n[ChapterName \"Italian\"]\n[Site \"https://lichess.org/study/Study001/Chapter1\"]\n\n1. e4 {Good} e5 (1... c5) *\n\n\n[StudyName \"Endgames\"]\n[ChapterName \"Lucena\"]\n[Site \"https://lichess.org/study/Study002/Chapter1\"]\n\n*".into(),
+        )
+    })
+    .await;
+    let Outcome::Done(studies) = export_all_studies(&service(&fixture.base), "Alice", "Alice")
+        .await
+        .unwrap()
+    else {
+        panic!("not read");
+    };
+    let names: Vec<&str> = studies.iter().map(|study| study.name.as_str()).collect();
+    assert_eq!(names, ["Openings", "Endgames"]);
+    assert!(studies[0].chapters[0].pgn.contains("{Good}"));
+    let sent = &fixture.requests()[0];
+    assert_eq!(sent.path(), "/api/study/by/Alice/export.pgn");
+    assert_eq!(sent.query("variations").as_deref(), Some("true"));
+    assert_eq!(sent.query("comments").as_deref(), Some("true"));
 }

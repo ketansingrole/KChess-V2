@@ -43,6 +43,7 @@ mod facade_lichess;
 mod facade_online;
 mod facade_online_play;
 mod facade_puzzles;
+mod facade_studies;
 mod facade_sync_play_time;
 mod facade_tournaments;
 mod following_alerts;
