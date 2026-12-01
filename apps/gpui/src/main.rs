@@ -146,8 +146,11 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
         signed_out: Some(pages::puzzles::signed_out),
         restart_pages: Some(shell::restart_pages),
     });
-    // A player's name opens their profile on the Players page.
+    // A player's name opens their profile on the Players page, a FIDE id their FIDE card.
     cx.set_global(player_search::OpenPlayer(pages::players::open_player));
+    cx.set_global(player_search::OpenFidePlayer(
+        pages::players::open_fide_player,
+    ));
     accounts::init(cx);
     ai::init(cx);
     puzzle_db::init(cx);
