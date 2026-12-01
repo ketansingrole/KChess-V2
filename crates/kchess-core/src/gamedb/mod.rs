@@ -88,6 +88,9 @@ struct Inner {
     listed: Arc<explore::Listed>,
     /// "Your games" and the keeper that rebuilds it.
     own: own::Own,
+    /// Tests: imports stay open until they are cancelled (`hold_imports`).
+    #[cfg(test)]
+    hold_imports: AtomicBool,
 }
 
 pub struct GameDbService {
@@ -139,6 +142,9 @@ struct Reporter {
     earlier: import::Count,
     /// The month of the broadcast games being brought in, as the progress names it.
     month: Option<String>,
+    /// Tests: the run stays at its first report of games read until it is cancelled.
+    #[cfg(test)]
+    hold: bool,
 }
 
 impl Reporter {
@@ -150,6 +156,8 @@ impl Reporter {
             last: None,
             earlier: import::Count::default(),
             month: None,
+            #[cfg(test)]
+            hold: false,
         }
     }
 
@@ -175,6 +183,11 @@ impl Reporter {
 impl import::Watch for Reporter {
     fn reading(&mut self, count: import::Count) {
         self.send(Phase::Reading, count, false);
+        // On the import's own blocking thread, so waiting holds only the import.
+        #[cfg(test)]
+        if self.hold {
+            tokio::runtime::Handle::current().block_on(self.cancel.cancelled());
+        }
     }
 
     fn indexing(&mut self, count: import::Count) {
@@ -443,6 +456,8 @@ impl GameDbService {
                 running: Mutex::new(None),
                 listed: Arc::default(),
                 own: own::Own::new(),
+                #[cfg(test)]
+                hold_imports: AtomicBool::new(false),
             }),
         }
     }
@@ -456,6 +471,13 @@ impl GameDbService {
     #[cfg(test)]
     fn keep_own_after(&self, database: Arc<Database>, quiet: Duration) {
         own::start(&self.inner, database, quiet);
+    }
+
+    /// Every import from now on stays open, at its first report of games read, until it is
+    /// cancelled: a test acts while one runs however fast the import would be.
+    #[cfg(test)]
+    fn hold_imports(&self) {
+        self.inner.hold_imports.store(true, Ordering::SeqCst);
     }
 
     /// What the keeper of "Your games" has done, as it does it.
@@ -609,6 +631,10 @@ impl GameDbService {
                 ),
             };
             let mut reporter = Reporter::new(&self.inner.host, &id, &running.cancel);
+            #[cfg(test)]
+            {
+                reporter.hold = self.inner.hold_imports.load(Ordering::SeqCst);
+            }
             reporter.send(Phase::Reading, import::Count::default(), true);
             let profile = self.inner.profile.clone();
             self.inner
