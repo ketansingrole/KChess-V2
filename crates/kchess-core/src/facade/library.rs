@@ -6,9 +6,10 @@ use kchess_contracts::check::{
 };
 use kchess_contracts::core_api::LibraryApi;
 use kchess_contracts::types::{
-    ClearedMisses, Drill, JoinedTournament, Library, MistakeGame, MistakesAdded, NotificationEntry,
-    NotificationInput, PlayedGame, RepertoireMisses, RepertoireSchedule, SessionDocument,
-    SessionKind, Study, StudyCommand, StudyCommandResult, ViewPreference, ViewPreferences,
+    ClearedMisses, Drill, InsightsQuery, JoinedTournament, Library, MissedTactic, MistakeGame,
+    MistakesAdded, NotificationEntry, NotificationInput, PlayedGame, RepertoireMisses,
+    RepertoireSchedule, SessionDocument, SessionKind, Study, StudyCommand, StudyCommandResult,
+    ViewPreference, ViewPreferences,
 };
 use kchess_domain::misc::documents;
 use kchess_domain::misc::value::J;
@@ -65,6 +66,17 @@ impl LibraryApi for Core {
             .write_async(move |ctx| {
                 library::add_mistakes(ctx.host, ctx.db, &review_key.0, color, now)
             })
+            .await
+    }
+
+    async fn practise_tactic(
+        &self,
+        query: InsightsQuery,
+        tactic: MissedTactic,
+    ) -> Result<MistakesAdded> {
+        let now = now_ms() as f64;
+        self.database
+            .write_async(move |ctx| library::practise_tactic(ctx.host, ctx.db, &query, tactic, now))
             .await
     }
 
