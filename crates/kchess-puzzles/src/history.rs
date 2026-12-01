@@ -192,6 +192,10 @@ pub struct PuzzleHistory {
     /// The core has answered for the progress once. Until then the page is its loading line:
     /// drawn before it, the list said "No puzzles yet" and the totals pushed it down on arrival.
     progress_known: bool,
+    /// The reads of `progress`, one each time the tab shows: the core answers them in any order,
+    /// so only the latest counts. A read from before a puzzle was played, arriving last, left it
+    /// out of the history.
+    progress_reads: crate::loading::Epoch,
     /// `puzzleActivity`: what Lichess recorded for the account.
     activity: Vec<PuzzleActivityEntry>,
     pub(crate) account: String,
@@ -241,6 +245,7 @@ impl PuzzleHistory {
         PuzzleHistory {
             progress: PuzzleProgress::default(),
             progress_known: false,
+            progress_reads: crate::loading::Epoch::default(),
             activity: Vec::new(),
             account: String::new(),
             loading: Loading::default(),
@@ -256,6 +261,7 @@ impl PuzzleHistory {
     /// The tab was shown for `account` (the rated account; empty without one).
     pub fn shown(&mut self, account: String, cx: &mut Context<Self>) {
         let today = crate::dates::today("%Y-%m-%d");
+        let read = self.progress_reads.start();
         let progress = cx.global::<AppCore>().request(calls::PuzzleProgress {
             query: PuzzleProgressQuery { today, limit: 200 },
         });
@@ -263,6 +269,9 @@ impl PuzzleHistory {
             // A failure leaves the totals as they were, logged, and the page shown.
             let progress = progress.await.warn_on_err();
             this.update(cx, |this, cx| {
+                if !this.progress_reads.is_current(read) {
+                    return;
+                }
                 if let Some(progress) = progress {
                     this.progress = progress;
                 }

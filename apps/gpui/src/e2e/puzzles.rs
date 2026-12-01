@@ -720,6 +720,47 @@ fn history_shows_the_puzzles_not_solved(cx: &mut gpui_kit::TestAppContext) {
     app.find(("puzzle-retry", 2usize));
 }
 
+/// History reads your puzzle log each time it shows: a read from before a puzzle was played,
+/// arriving after the one that has it, left the puzzle out.
+#[gpui_kit::test]
+fn an_earlier_history_read_does_not_hide_a_new_attempt(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    use kchess_contracts::calls::{PuzzleProgress, RecordPuzzleAttempt};
+    let mut app = Harness::start(cx);
+    app.open("Puzzles");
+    let early = app.hold_answers::<PuzzleProgress>();
+    tab(&mut app, crate::pages::puzzles::Tab::History);
+    early.stop_holding();
+    let attempt = serde_json::json!({
+        "puzzle": {
+            "id": "aaaaa",
+            "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 2 4",
+            "solution": ["f3f7", "e8f7"],
+            "rating": 1500,
+            "themes": ["mateIn1"],
+        },
+        "mode": "practice",
+        "retry": false,
+        "win": false,
+        "revealed": false,
+        "hinted": false,
+        "found": 1,
+        "wrong": 1,
+        "total": 2,
+        "day": crate::game::puzzle::local_day(),
+    });
+    app.request(RecordPuzzleAttempt {
+        attempt: serde_json::from_value(attempt).expect("an attempt"),
+    });
+    tab(&mut app, crate::pages::puzzles::Tab::Train);
+    tab(&mut app, crate::pages::puzzles::Tab::History);
+    app.find(("puzzle-retry", 0usize));
+    early.release();
+    app.holds_for_a_while("the attempt in the history", |window, _| {
+        window.try_find(("puzzle-retry", 0usize)).is_some()
+    });
+}
+
 /// Puzzle history's rows fit the page at every window size: their fixed columns once squeezed the
 /// themes to nothing in a 1024-wide window, and pushed each row's buttons past the list's edge in
 /// the smallest one.
