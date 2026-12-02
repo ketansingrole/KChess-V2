@@ -881,15 +881,17 @@ impl Accounts {
                     }
                 };
                 this.adopt(data);
-                let first = this.connected().into_iter().next().unwrap_or_default();
-                crate::prefs::set(cx, ViewPreference::OnlineAccount(Some(first.clone())));
+                // The account chosen for play while it is still connected, else the first one:
+                // removing a followed player once handed play to the first account.
+                let active = this.active(cx).unwrap_or_default();
+                crate::prefs::set(cx, ViewPreference::OnlineAccount(Some(active.clone())));
                 if let Some(note) = note {
                     say(window, cx, note);
                     this.refresh(cx);
                     return;
                 }
                 if let Some(signed_out) = hooks(cx).signed_out {
-                    signed_out(!first.is_empty(), cx);
+                    signed_out(!active.is_empty(), cx);
                 }
                 crate::log::write(
                     Level::Info,
@@ -1167,6 +1169,34 @@ mod tests {
         }
         assert_eq!(LEFT.load(Ordering::SeqCst), 2, "an account is left");
         assert_eq!(RESTARTED.load(Ordering::SeqCst), 1);
+    }
+
+    /// Removing a followed player, or signing out an account that does not play, keeps the
+    /// account chosen for online play: each one once handed play to the first account connected.
+    #[gpui_kit::test]
+    fn a_sign_out_that_leaves_the_chosen_account_keeps_it(cx: &mut gpui_kit::TestAppContext) {
+        let both = vec![account("first", true), account("second", true)];
+        let (_core, window) = accounts_holding(both.clone(), cx);
+        let data = cx.update(|cx| {
+            super::set_active_account("second", cx);
+            let mut data = super::handle(cx)
+                .read(cx)
+                .data
+                .clone()
+                .expect("the accounts");
+            data.accounts = both;
+            data
+        });
+        cx.update_window(window, |_, window, cx| {
+            super::handle(cx).update(cx, |this, cx| {
+                this.after_sign_out(async move { Ok(data) }, None, window, cx);
+            });
+        })
+        .unwrap();
+        cx.run_until_parked();
+        cx.update(|cx| {
+            assert_eq!(super::handle(cx).read(cx).active(cx), Some("second".into()));
+        });
     }
 
     /// A sync's answer, read as it ended, may come after a follow's and lack that player: the
