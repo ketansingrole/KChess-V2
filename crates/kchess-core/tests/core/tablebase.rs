@@ -321,6 +321,10 @@ async fn the_core_answers_a_covered_tablebase_lookup_from_the_tables_on_disk() {
     let deleted = core.call("tablebaseDelete", vec![]).await.expect("deletes");
     assert_eq!(deleted["files"], 0);
     assert!(!folder.exists());
+    // With no download running, cancelling one does nothing and is no failure.
+    core.call("tablebaseCancel", vec![])
+        .await
+        .expect("nothing to cancel");
     core.close().await;
 }
 

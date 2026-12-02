@@ -76,8 +76,8 @@
     "answer": [
       {
         "username": "Alice",
-        "addedAt": 1796220203070,
-        "lastSyncedAt": 1796220203071
+        "addedAt": 1796221285048,
+        "lastSyncedAt": 1796221285048
       }
     ]
   },
@@ -373,12 +373,12 @@
     ],
     "answer": {
       "database": {
-        "id": "club-night-789a56",
+        "id": "club-night-b016fe",
         "name": "Club night",
         "source": "imported",
         "games": 1,
         "bytes": 196608,
-        "updatedAt": 1796220203903,
+        "updatedAt": 1796221285794,
         "indexDepth": 40
       },
       "game": 1
@@ -684,9 +684,9 @@
         "increment": 0
       },
       "rated": false,
-      "pairAt": 1796220240477,
-      "pairedAt": 1796220240477,
-      "scheduledAt": 1796220240477
+      "pairAt": 1796221315839,
+      "pairedAt": 1796221315839,
+      "scheduledAt": 1796221315839
     }
   },
   {
@@ -829,29 +829,29 @@
   {
     "method": "deleteCloudChapter",
     "args": [
-      "6695086a-3252-408f-a8a9-d9eda548fe95",
-      "94e8f74f-2b27-46c1-b748-e087e71cb9ca"
+      "2dd2f288-78fd-40ea-9182-bfc24532c667",
+      "4c7845fc-4cda-403b-a56e-d26a20254c43"
     ],
     "answer": {
-      "id": "e883fb9d-caa9-41db-a133-a8081c57faac",
+      "id": "5a082020-5eec-4bda-b3cf-941c28088b82",
       "studies": [
         {
-          "id": "6695086a-3252-408f-a8a9-d9eda548fe95",
+          "id": "2dd2f288-78fd-40ea-9182-bfc24532c667",
           "name": "Tester's openings",
           "pgn": "[Event \"Tester's openings: Chapter 2\"]\n[StudyName \"Tester's openings\"]\n[ChapterName \"Chapter 2\"]\n[Site \"https://lichess.org/study/kcOwnSt1/kcChap02\"]\n\n1. e4 *",
           "chapters": [
             {
-              "id": "e883fb9d-caa9-41db-a133-a8081c57faac",
+              "id": "5a082020-5eec-4bda-b3cf-941c28088b82",
               "name": "Chapter 2",
               "pgn": "[Event \"Tester's openings: Chapter 2\"]\n[StudyName \"Tester's openings\"]\n[ChapterName \"Chapter 2\"]\n[Site \"https://lichess.org/study/kcOwnSt1/kcChap02\"]\n\n1. e4 *"
             }
           ],
-          "updatedAt": 1796220236853.0,
+          "updatedAt": 1796221314534.0,
           "cloud": {
             "account": "Tester",
             "id": "kcOwnSt1",
             "downloadedPgn": "[Event \"Tester's openings: Chapter 2\"]\n[StudyName \"Tester's openings\"]\n[ChapterName \"Chapter 2\"]\n[Site \"https://lichess.org/study/kcOwnSt1/kcChap02\"]\n\n1. e4 *",
-            "downloadedAt": 1796220236853.0
+            "downloadedAt": 1796221314534.0
           }
         }
       ]
@@ -1012,7 +1012,7 @@
   {
     "method": "freeSpace",
     "args": [],
-    "answer": 328734019584
+    "answer": 327519473664
   },
   {
     "method": "gameChat",
@@ -1025,16 +1025,16 @@
     "method": "gameDbAddGames",
     "args": [
       "[Event \"Board\"]\n[White \"Eve\"]\n[Black \"Ana\"]\n[Result \"1-0\"]\n[WhiteElo \"2400\"]\n[BlackElo \"2300\"]\n[Date \"2024.05.01\"]\n\n1. c4 e5 1-0\n\n",
-      "club-3f607c"
+      "club-b479fa"
     ],
     "answer": {
       "database": {
-        "id": "club-3f607c",
+        "id": "club-b479fa",
         "name": "Club",
         "source": "imported",
         "games": 5,
         "bytes": 360960,
-        "updatedAt": 1796220203392,
+        "updatedAt": 1796221285382,
         "indexDepth": 40
       },
       "game": 5
@@ -1050,12 +1050,12 @@
     ],
     "answer": {
       "database": {
-        "id": "final-round-707083",
+        "id": "final-round-45376f",
         "name": "Final round",
         "source": "imported",
         "games": 1,
         "bytes": 196608,
-        "updatedAt": 1796220203696,
+        "updatedAt": 1796221285628,
         "indexDepth": 40
       },
       "added": 1,
@@ -1070,7 +1070,7 @@
   {
     "method": "gameDbCopyGames",
     "args": [
-      "tata-4797f6",
+      "tata-2451e8",
       [
         3
       ],
@@ -1080,12 +1080,12 @@
     ],
     "answer": {
       "database": {
-        "id": "club-games-c36db6",
+        "id": "club-games-1cff11",
         "name": "Club games",
         "source": "imported",
         "games": 1,
         "bytes": 196608,
-        "updatedAt": 1796220281626,
+        "updatedAt": 1796221349653,
         "indexDepth": 40
       },
       "added": 1,
@@ -1095,7 +1095,7 @@
   {
     "method": "gameDbDelete",
     "args": [
-      "club-d0b21d"
+      "club-1085fb"
     ],
     "answer": {
       "databases": [],
@@ -1105,7 +1105,7 @@
   {
     "method": "gameDbDeleteGames",
     "args": [
-      "tata-4797f6",
+      "tata-2451e8",
       [
         3
       ]
@@ -1115,14 +1115,14 @@
   {
     "method": "gameDbDuplicates",
     "args": [
-      "tidy-5f1607"
+      "tidy-046aa6"
     ],
     "answer": 1
   },
   {
     "method": "gameDbEvent",
     "args": [
-      "hastings-15e7ec",
+      "hastings-5bf615",
       7
     ],
     "answer": {
@@ -1176,11 +1176,11 @@
   {
     "method": "gameDbExport",
     "args": [
-      "club-c477cb",
+      "club-1c41cb",
       "{profile}/ana.pgn",
       null,
       {
-        "database": "club-c477cb",
+        "database": "club-1c41cb",
         "player": "ana",
         "offset": 0,
         "limit": 20
@@ -1191,7 +1191,7 @@
   {
     "method": "gameDbGame",
     "args": [
-      "tata-19031c",
+      "tata-0b9a89",
       3
     ],
     "answer": "[Event \"Club\"]\n[Site \"?\"]\n[Date \"2023.05.02\"]\n[Round \"?\"]\n[White \"Smith\"]\n[Black \"Jones\"]\n[Result \"0-1\"]\n\n1. d4 d5 2. c4 0-1\n"
@@ -1200,7 +1200,7 @@
     "method": "gameDbGames",
     "args": [
       {
-        "database": "club-51c413",
+        "database": "club-0e53c7",
         "event": "open",
         "offset": 0,
         "limit": 20
@@ -1219,12 +1219,12 @@
     ],
     "answer": {
       "database": {
-        "id": "ruy-0b571a",
+        "id": "ruy-14dcfe",
         "name": "ruy",
         "source": "imported",
         "games": 3,
         "bytes": 196608,
-        "updatedAt": 1796220281840,
+        "updatedAt": 1796221297458,
         "indexDepth": 40
       },
       "added": 3,
@@ -1636,7 +1636,7 @@
         "source": "lichess",
         "games": 2,
         "bytes": 196608,
-        "updatedAt": 1796220203467,
+        "updatedAt": 1796221285472,
         "indexDepth": 40,
         "lichessRating": 2400
       },
@@ -1672,7 +1672,7 @@
         "source": "master",
         "games": 2,
         "bytes": 196608,
-        "updatedAt": 1796220219789,
+        "updatedAt": 1796221297598,
         "indexDepth": 40,
         "attribution": "Lichess broadcast games, database.lichess.org, CC BY-SA 4.0"
       },
@@ -1683,10 +1683,10 @@
   {
     "method": "gameDbMergeGames",
     "args": [
-      "ruy-b68508",
+      "ruy-a4e66f",
       null,
       {
-        "database": "ruy-b68508",
+        "database": "ruy-a4e66f",
         "sort": "newest",
         "offset": 0,
         "limit": 20
@@ -1695,30 +1695,30 @@
       "Ruy games"
     ],
     "answer": {
-      "study": "1b7c5efd-bcf0-40bf-b49e-db3a0704fbde",
-      "chapter": "d33187ab-1906-492d-bf8c-59e5dc481b74",
+      "study": "10e43840-3bc3-467c-9889-6aadaae1dafe",
+      "chapter": "2a359d44-1abb-4cf6-88ee-c05f721af99b",
       "merged": 3,
       "leftOut": 0,
       "noRoom": 0,
       "saved": {
-        "id": "1b7c5efd-bcf0-40bf-b49e-db3a0704fbde",
+        "id": "10e43840-3bc3-467c-9889-6aadaae1dafe",
         "studies": [
           {
-            "id": "1b7c5efd-bcf0-40bf-b49e-db3a0704fbde",
+            "id": "10e43840-3bc3-467c-9889-6aadaae1dafe",
             "name": "Ruy games",
             "pgn": "[Event \"?\"]\n[Site \"?\"]\n[Date \"????.??.??\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1. e4 e5 2. Nf3 Nc6 { The main line } { Ana – Ben, 1-0, 2024 } ( 2... Nf6 { Carl – Dora, 0-1, 2024 } ) 3. Bb5 { Eve – Ana, 1/2-1/2, 2024 } *\n",
             "chapters": [
               {
-                "id": "d33187ab-1906-492d-bf8c-59e5dc481b74",
+                "id": "2a359d44-1abb-4cf6-88ee-c05f721af99b",
                 "name": "Ruy games",
                 "pgn": "[Event \"?\"]\n[Site \"?\"]\n[Date \"????.??.??\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1. e4 e5 2. Nf3 Nc6 { The main line } { Ana – Ben, 1-0, 2024 } ( 2... Nf6 { Carl – Dora, 0-1, 2024 } ) 3. Bb5 { Eve – Ana, 1/2-1/2, 2024 } *\n"
               }
             ],
-            "updatedAt": 1796220281647
+            "updatedAt": 1796221297450
           }
         ],
         "order": [
-          "1b7c5efd-bcf0-40bf-b49e-db3a0704fbde"
+          "10e43840-3bc3-467c-9889-6aadaae1dafe"
         ]
       }
     }
@@ -1726,7 +1726,7 @@
   {
     "method": "gameDbMergeNames",
     "args": [
-      "tidy-5f1607",
+      "tidy-046aa6",
       "Carlsen, M",
       [
         "Carlsen, Magnus"
@@ -1737,7 +1737,7 @@
   {
     "method": "gameDbNameGroups",
     "args": [
-      "tidy-bec28a"
+      "tidy-68a433"
     ],
     "answer": []
   },
@@ -1774,7 +1774,7 @@
   {
     "method": "gameDbPlayer",
     "args": [
-      "tata-2c822a",
+      "tata-3d6750",
       "Gukesh D"
     ],
     "answer": {
@@ -1845,7 +1845,7 @@
         "source": "player",
         "games": 6,
         "bytes": 196608,
-        "updatedAt": 1796220203577,
+        "updatedAt": 1796221285575,
         "indexDepth": 40,
         "player": {
           "site": "lichess",
@@ -1860,25 +1860,25 @@
   {
     "method": "gameDbRemoveDuplicates",
     "args": [
-      "tidy-5f1607"
+      "tidy-046aa6"
     ],
     "answer": 1
   },
   {
     "method": "gameDbRename",
     "args": [
-      "club-d0b21d",
+      "club-1085fb",
       "Club games"
     ],
     "answer": {
       "databases": [
         {
-          "id": "club-d0b21d",
+          "id": "club-1085fb",
           "name": "Club games",
           "source": "imported",
           "games": 2,
           "bytes": 204856,
-          "updatedAt": 1796220196055,
+          "updatedAt": 1796221277263,
           "indexDepth": 40
         }
       ],
@@ -2031,18 +2031,18 @@
   {
     "method": "gameDbReplaceGame",
     "args": [
-      "tata-19031c",
+      "tata-2ffb07",
       3,
       "[Event \"Club\"]\n[Site \"?\"]\n[Date \"2023.05.02\"]\n[Round \"?\"]\n[White \"Smith\"]\n[Black \"Jones\"]\n[Result \"0-1\"]\n\n1. d4 d5 2. c4 0-1\n"
     ],
     "answer": {
       "database": {
-        "id": "tata-19031c",
+        "id": "tata-2ffb07",
         "name": "tata",
         "source": "imported",
         "games": 3,
         "bytes": 443120,
-        "updatedAt": 1796220219171,
+        "updatedAt": 1796221297061,
         "indexDepth": 40
       },
       "game": 4
@@ -2066,7 +2066,7 @@
         "source": "tcec",
         "games": 1,
         "bytes": 196608,
-        "updatedAt": 1796220218676,
+        "updatedAt": 1796221296685,
         "indexDepth": 40,
         "attribution": "TCEC games, tcec-chess.com, CC BY-SA 3.0"
       },
@@ -2084,12 +2084,12 @@
     ],
     "answer": {
       "database": {
-        "id": "club-arena-224475",
+        "id": "club-arena-69069c",
         "name": "Club Arena",
         "source": "imported",
         "games": 2,
         "bytes": 196608,
-        "updatedAt": 1796220203681,
+        "updatedAt": 1796221285650,
         "indexDepth": 40
       },
       "added": 2,
@@ -2843,8 +2843,8 @@
     "args": [],
     "answer": [
       {
-        "id": "5497d01c-e1dd-4227-82fc-cf1dc97b40c9",
-        "at": 1796220285868,
+        "id": "42881e04-479a-4722-9d95-2464a526b110",
+        "at": 1796221302443,
         "title": "Your move against Anna",
         "body": "",
         "link": {
@@ -2960,7 +2960,7 @@
           "text": "White takes the centre."
         }
       ],
-      "fetchedAt": 1796220203146
+      "fetchedAt": 1796221285137
     }
   },
   {
@@ -3039,7 +3039,7 @@
     "answer": {
       "kind": "tablebase",
       "fen": "8/8/8/8/8/8/8/R6k w - - 2 2",
-      "fetchedAt": 1796220214847,
+      "fetchedAt": 1796221293274,
       "category": "loss",
       "dtz": -1,
       "moves": [
@@ -3222,14 +3222,12 @@
     "method": "puzzleNext",
     "args": [
       {
-        "account": "Bob",
+        "account": "",
         "angle": "mix",
         "difficulty": "normal"
       }
     ],
-    "answer": {
-      "needsReconnect": true
-    }
+    "answer": {}
   },
   {
     "method": "puzzleProgress",
@@ -3356,8 +3354,8 @@
     ],
     "answer": [
       {
-        "id": "629f6a1e-2dbc-454e-9b2d-3941aaac9ed4",
-        "at": 1796220196355,
+        "id": "68b0c464-e19f-4565-8d9c-c6b6a9c18737",
+        "at": 1796221277556,
         "title": "Game over",
         "body": "",
         "link": {
@@ -3398,7 +3396,7 @@
       "recent": [
         {
           "id": 1,
-          "at": 1796220231708,
+          "at": 1796221307745,
           "day": "2026-12-02",
           "puzzle": {
             "id": "aaaaa",
@@ -3610,7 +3608,7 @@
         "e2e4 e7e5": {
           "interval": 1.0,
           "ease": 2.5,
-          "due": 1796306608930.0,
+          "due": 1796307688260.0,
           "reps": 1,
           "lapses": 0
         }
@@ -3832,7 +3830,7 @@
         "best": {
           "3min": {
             "score": 12,
-            "playedAt": 1796220203133
+            "playedAt": 1796221285115
           }
         },
         "recent": [
@@ -3842,7 +3840,7 @@
             "variant": "3min",
             "score": 12,
             "detail": {},
-            "playedAt": 1796220203133
+            "playedAt": 1796221285115
           }
         ],
         "total": 1
@@ -4205,10 +4203,10 @@
     "answer": {
       "studies": [],
       "order": [
-        "a5d4f9d6-370c-4d81-aaeb-ac331e1d66f7",
-        "1fdc7e19-23d5-413d-8bea-6066e1f49c3a",
-        "3f75456c-bf84-46df-bf1e-5319020f4c96",
-        "d85a4f1f-1a1d-4164-b79c-446b43549a3b"
+        "1e52b433-c78f-4243-9701-aed45985a90c",
+        "a76fe62b-ba29-4c3a-9c78-8b6777f84807",
+        "e6ca6a35-a243-48b8-a42f-f9643e6010a3",
+        "6a4a6934-861a-4981-a615-9d90c1d771e1"
       ]
     }
   },
@@ -4225,8 +4223,8 @@
     "answer": [
       {
         "username": "Alice",
-        "addedAt": 1796220208846,
-        "lastSyncedAt": 1796220208858
+        "addedAt": 1796221288207,
+        "lastSyncedAt": 1796221288216
       }
     ]
   },
@@ -4259,7 +4257,7 @@
         {
           "username": "Elder",
           "connected": true,
-          "lastSyncedAt": 1796220233356,
+          "lastSyncedAt": 1796221309122,
           "syncedPlayTime": 360000
         }
       ],
@@ -4271,6 +4269,11 @@
     "args": [
       "cc-d1001"
     ],
+    "answer": null
+  },
+  {
+    "method": "tablebaseCancel",
+    "args": [],
     "answer": null
   },
   {
@@ -4698,7 +4701,7 @@
   {
     "method": "voiceHistoryDocument",
     "args": [],
-    "answer": "{\n  \"exportedAt\": 1796220208992,\n  \"entries\": [\n    {\n      \"id\": 2,\n      \"at\": 1796220208991,\n      \"source\": \"puzzles\",\n      \"heard\": \"e four\",\n      \"confidence\": 1,\n      \"words\": [],\n      \"outcome\": \"invalid\",\n      \"retryOf\": 1,\n      \"time\": \"2026-12-02T14:03:28.991Z\"\n    },\n    {\n      \"id\": 1,\n      \"at\": 1796220208990,\n      \"source\": \"computer\",\n      \"heard\": \"knight f three\",\n      \"confidence\": 0.75,\n      \"words\": [\n        {\n          \"word\": \"knight\",\n          \"conf\": 1\n        },\n        {\n          \"word\": \"f\",\n          \"conf\": 0.5\n        }\n      ],\n      \"outcome\": \"confirmed\",\n      \"parsed\": \"Nf3\",\n      \"expected\": \"Nc3\",\n      \"fen\": \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\",\n      \"time\": \"2026-12-02T14:03:28.990Z\"\n    }\n  ]\n}\n"
+    "answer": "{\n  \"exportedAt\": 1796221288268,\n  \"entries\": [\n    {\n      \"id\": 2,\n      \"at\": 1796221288267,\n      \"source\": \"puzzles\",\n      \"heard\": \"e four\",\n      \"confidence\": 1,\n      \"words\": [],\n      \"outcome\": \"invalid\",\n      \"retryOf\": 1,\n      \"time\": \"2026-12-02T14:21:28.267Z\"\n    },\n    {\n      \"id\": 1,\n      \"at\": 1796221288266,\n      \"source\": \"computer\",\n      \"heard\": \"knight f three\",\n      \"confidence\": 0.75,\n      \"words\": [\n        {\n          \"word\": \"knight\",\n          \"conf\": 1\n        },\n        {\n          \"word\": \"f\",\n          \"conf\": 0.5\n        }\n      ],\n      \"outcome\": \"confirmed\",\n      \"parsed\": \"Nf3\",\n      \"expected\": \"Nc3\",\n      \"fen\": \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\",\n      \"time\": \"2026-12-02T14:21:28.266Z\"\n    }\n  ]\n}\n"
   },
   {
     "method": "voiceModelDelete",

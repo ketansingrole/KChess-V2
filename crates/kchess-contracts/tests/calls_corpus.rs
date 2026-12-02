@@ -32,7 +32,6 @@ const UNSAMPLED: &[&str] = &[
     "openGame",
     "playCorrespondence",
     "syncLichessStudy",
-    "tablebaseCancel",
     "tablebaseInstall",
     "updateBroadcastRound",
     "voiceFinish",
