@@ -11,7 +11,7 @@ use super::accounts::{Lichess, Reply, path_segment};
 use super::client::{Lane, TextLimit};
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{
-    ChapterInput, LichessStudy, LichessStudyCopy, StudySyncRequest, UsageKind,
+    ChapterInput, LichessStudy, LichessStudyCopy, LichessStudyDownload, StudySyncRequest, UsageKind,
 };
 use kchess_domain::{js, position};
 
@@ -177,12 +177,15 @@ fn tag_value(pgn: &str, name: &str) -> Option<String> {
 }
 
 /// Every chapter of a study, with variations, comments and
-/// NAGs, ready for the analysis board.
+/// NAGs, ready for the analysis board, and the download's `Last-Modified`: Lichess's own time for
+/// the study as sent, which a later check of the study (`study_modified`) is compared with. This
+/// computer's clock is not: it may run ahead of Lichess's, and an edit may land between Lichess
+/// writing the PGN and KChess keeping it.
 pub async fn lichess_study_chapters(
     lichess: &Lichess,
     account: &str,
     id: &str,
-) -> CoreResult<Reply<Vec<ChapterInput>>> {
+) -> CoreResult<Reply<LichessStudyDownload>> {
     lichess
         .as_account(account, UsageKind::Study, |auth| async move {
             let path = format!("/api/study/{}.pgn", path_segment(id));
@@ -192,14 +195,14 @@ pub async fn lichess_study_chapters(
                 ("clocks", "false".to_string()),
                 ("orientation", "true".to_string()),
             ];
-            let text = lichess
+            let (text, modified) = lichess
                 .client()
                 .get(&path, &auth)
                 .query(&query)
                 .accept("application/x-chess-pgn")
-                .read_text(Some(STUDY_PGN_LIMIT))
+                .read_text_and_header(Some(STUDY_PGN_LIMIT), "last-modified")
                 .await?;
-            Ok(split_pgn(&text)
+            let chapters = split_pgn(&text)
                 .into_iter()
                 .take(MAX_CHAPTERS)
                 .enumerate()
@@ -207,7 +210,11 @@ pub async fn lichess_study_chapters(
                     name: chapter_name(&pgn, index),
                     pgn,
                 })
-                .collect())
+                .collect();
+            Ok(LichessStudyDownload {
+                chapters,
+                modified: modified.as_deref().and_then(http_date_ms),
+            })
         })
         .await
 }
@@ -235,15 +242,20 @@ pub async fn export_all_studies(
                 ("clocks", "false"),
                 ("orientation", "true"),
             ];
-            let text = lichess
+            let (text, modified) = lichess
                 .client()
                 .get(&path, &auth)
                 .query(&query)
                 .accept("application/x-chess-pgn")
                 .lane(Lane::Export)
-                .read_text(Some(ALL_STUDIES_LIMIT))
+                .read_text_and_header(Some(ALL_STUDIES_LIMIT), "last-modified")
                 .await?;
-            Ok(group_studies(&text))
+            // The export's time stands for each study in it: none changed after it was written.
+            let modified = modified.as_deref().and_then(http_date_ms);
+            Ok(group_studies(&text)
+                .into_iter()
+                .map(|study| LichessStudyCopy { modified, ..study })
+                .collect())
         })
         .await
 }
@@ -265,6 +277,7 @@ fn group_studies(text: &str) -> Vec<LichessStudyCopy> {
                     id: study,
                     name: js::slice_utf16(&name, 100).to_string(),
                     chapters: Vec::new(),
+                    modified: None,
                 });
                 studies.len() - 1
             }
@@ -527,7 +540,7 @@ pub async fn sync_lichess_study(
     }
     let current = match lichess_study_chapters(lichess, &request.account, &request.study_id).await?
     {
-        Reply::Done(chapters) => chapters,
+        Reply::Done(download) => download.chapters,
         Reply::NeedsReconnect => return Ok(Reply::NeedsReconnect),
     };
     let joined: Vec<String> = current.iter().map(|chapter| chapter.pgn.clone()).collect();
@@ -637,7 +650,7 @@ pub async fn sync_lichess_study(
     }
     let chapters =
         match lichess_study_chapters(lichess, &request.account, &request.study_id).await? {
-            Reply::Done(chapters) => chapters,
+            Reply::Done(download) => download.chapters,
             Reply::NeedsReconnect => return Ok(Reply::NeedsReconnect),
         };
     if chapters.len() < wanted {

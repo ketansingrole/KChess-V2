@@ -466,6 +466,8 @@ pub(crate) fn study_command(
                 downloaded_pgn: baseline.clone(),
                 structure_changed,
                 downloaded_at: Some(now),
+                // The upload's own time on Lichess is not known: the next check downloads.
+                lichess_modified: None,
             };
             mark_cloud(&mut studies, id, cloud);
         }
@@ -473,7 +475,16 @@ pub(crate) fn study_command(
             account,
             remote,
             chapters,
-        } => offline(&mut studies, now, account, remote, chapters, &mut result)?,
+            modified,
+        } => offline(
+            &mut studies,
+            now,
+            account,
+            remote,
+            chapters,
+            *modified,
+            &mut result,
+        )?,
         StudyCommand::Remove { id } => {
             result.removed = studies.find(id).cloned();
             studies.items.retain(|item| item.id() != id);
@@ -523,13 +534,15 @@ fn cloud_copy_name(name: &str) -> String {
     format!("{name} (cloud copy)")
 }
 
-/// A cloud copy of a study, kept beside a changed local one.
+/// A cloud copy of a study, kept beside a changed local one. `modified` is when Lichess said the
+/// study as downloaded last changed.
 fn offline(
     studies: &mut Studies,
     now: f64,
     account: &str,
     remote: &RemoteStudy,
     chapters: &[ChapterInput],
+    modified: Option<f64>,
     result: &mut StudyCommandResult,
 ) -> Result<()> {
     let old = studies
@@ -571,6 +584,7 @@ fn offline(
         downloaded_pgn: downloaded,
         structure_changed: false,
         downloaded_at: Some(now),
+        lichess_modified: modified,
     };
     mark_cloud(studies, &id, cloud);
     result.id = Some(id);
@@ -1196,6 +1210,42 @@ mod tests {
         .expect("offline after the rename");
         assert_eq!(conflict["conflict"], json!(true));
         assert_eq!(study(&db, &id)["chapters"][0]["name"], json!("Mine"));
+    }
+
+    /// The offline copy keeps when Lichess said the study last changed, which Download latest
+    /// compares with; an upload, whose time on Lichess is not known, leaves none, so the next
+    /// check downloads. A copy kept before the time was kept reads as having none.
+    #[test]
+    fn an_offline_copy_keeps_when_lichess_said_it_changed() {
+        let db = database();
+        let pgn = "[Event \"Cloud: One\"]\n[ChapterName \"One\"]\n\n1. e4 *";
+        let chapters = json!([{ "name": "One", "pgn": pgn }]);
+        let remote = json!({ "id": "abcdEFGH", "name": "Cloud" });
+        let kept = run(
+            &db,
+            json!({ "op": "offline", "account": "Alice", "remote": remote, "chapters": chapters,
+                    "modified": 1_796_155_083_000_u64 }),
+        )
+        .expect("offline");
+        let id = kept["id"].as_str().expect("id").to_string();
+        assert_eq!(
+            study(&db, &id)["cloud"]["lichessModified"],
+            json!(1_796_155_083_000_f64)
+        );
+        run(
+            &db,
+            json!({ "op": "markCloud", "id": id, "account": "Alice", "remoteId": "abcdEFGH",
+                    "baseline": pgn }),
+        )
+        .expect("mark cloud");
+        assert_eq!(study(&db, &id)["cloud"].get("lichessModified"), None);
+        let older = run(
+            &db,
+            json!({ "op": "offline", "account": "Alice", "remote": remote, "chapters": chapters }),
+        )
+        .expect("offline without a time");
+        assert_eq!(older["id"].as_str(), Some(id.as_str()));
+        assert_eq!(study(&db, &id)["cloud"].get("lichessModified"), None);
     }
 
     /// A study renamed here since the download is a change of its own: Download latest
