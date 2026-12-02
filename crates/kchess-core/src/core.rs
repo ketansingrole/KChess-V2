@@ -587,6 +587,12 @@ impl Core {
         self.gamedb.settle_own().await
     }
 
+    /// Tests only: holds the "Your games" keeper's passes while they run (`own::Held`).
+    #[doc(hidden)]
+    pub fn own_hold_for_tests(&self) -> &tokio::sync::watch::Sender<crate::gamedb::own::Held> {
+        self.gamedb.own_hold()
+    }
+
     /// Tests only: the core's background work (`tasks::Scope`).
     #[doc(hidden)]
     pub fn scope_for_tests(&self) -> &crate::tasks::Scope {

@@ -339,12 +339,15 @@ impl Core {
         )
         .await;
         self.tracker.wait().await;
-        // What the calls left running in the background stops before what it writes to closes.
-        self.scope.close().await;
         self.services.reset();
-        self.usage.close();
         self.puzzles.close().await;
+        // Its keeper ends as it ends it: stopped by the scope first, a pass under way was cut
+        // off and its close logged the cancellation.
         self.gamedb.close().await;
+        // Then what the calls left running, which no service ends, stops before the usage and
+        // the database it writes to close.
+        self.scope.close().await;
+        self.usage.close();
         self.database.close_async().await;
         let before_release = std::mem::take(&mut *lock(&self.before_release));
         for cleanup in before_release {

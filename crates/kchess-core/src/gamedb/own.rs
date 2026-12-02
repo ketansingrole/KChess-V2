@@ -63,6 +63,18 @@ pub struct Report {
     pub building: bool,
 }
 
+/// Tests: a pass held while it runs, as a long rebuild is (`Core::own_hold_for_tests`).
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Held {
+    /// Passes wait, once they hold the import slot, until this is false again.
+    pub holding: bool,
+    /// A pass is waiting there.
+    pub pass_waits: bool,
+    /// Closing the service waits for the keeper to end.
+    pub close_waits: bool,
+}
+
 /// The keeper's state in the service.
 pub(super) struct Own {
     /// Ends the keeper: the service is closing.
@@ -76,6 +88,7 @@ pub(super) struct Own {
     asked: AtomicU64,
     wake: Notify,
     report: watch::Sender<Report>,
+    pub(super) held: watch::Sender<Held>,
 }
 
 impl Own {
@@ -88,6 +101,7 @@ impl Own {
             asked: AtomicU64::new(0),
             wake: Notify::new(),
             report: watch::channel(Report::default()).0,
+            held: watch::channel(Held::default()).0,
         }
     }
 
@@ -118,6 +132,7 @@ pub(super) fn stop(inner: &Inner) {
 /// Waits for the keeper to end, once `stop` has ended it.
 pub(super) async fn close(inner: &Inner) {
     let task = lock(&inner.own.task).take();
+    inner.own.held.send_modify(|held| held.close_waits = true);
     if let Some(task) = task
         && let Err(cause) = task.await
     {
@@ -159,6 +174,17 @@ pub(super) fn refuse(id: &str, refusal: &'static str) -> Result<()> {
         return Err(CoreError::new(refusal));
     }
     Ok(())
+}
+
+/// Tests: waits while passes are held (`Held`), as a rebuild busy writing does, heedless of
+/// the service closing. At once otherwise.
+async fn held_here(own: &Own) {
+    let mut held = own.held.subscribe();
+    if !held.borrow().holding {
+        return;
+    }
+    own.held.send_modify(|held| held.pass_waits = true);
+    held.wait_for(|held| !held.holding).await.ok();
 }
 
 /// How a pass ended.
@@ -264,6 +290,7 @@ async fn pass(inner: &Arc<Inner>, database: &Arc<Database>) -> Result<Pass> {
     let Some((token, _building)) = claim(inner).await else {
         return Ok(Pass::Closed);
     };
+    held_here(&inner.own).await;
     let stored = fingerprint(inner).await;
     let games = database
         .read_async(move |ctx| own_games::own_games(ctx.host, ctx.db, stored.as_deref()))
