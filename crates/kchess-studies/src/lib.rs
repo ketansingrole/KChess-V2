@@ -471,7 +471,7 @@ impl StudiesPage {
                         .await
                         .map_err(|cause| cause.message)?
                     {
-                        Reply::Done(chapters) => chapters,
+                        Reply::Done(download) => download.chapters,
                         Reply::NeedsReconnect => {
                             return Err("Uploaded, but study access needs reconnection".into());
                         }

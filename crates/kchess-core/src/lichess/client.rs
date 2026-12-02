@@ -388,7 +388,24 @@ impl<'c> Request<'c> {
 
     /// The answer as text. An empty body is a valid answer here. With a `limit`, the decoded size
     /// is bounded before the response finishes.
-    pub async fn read_text(mut self, limit: Option<TextLimit<'_>>) -> Result<String> {
+    pub async fn read_text(self, limit: Option<TextLimit<'_>>) -> Result<String> {
+        self.text_with(limit, None).await.map(|(text, _)| text)
+    }
+
+    /// The answer as text, as `read_text` reads it, with its header `name`.
+    pub async fn read_text_and_header(
+        self,
+        limit: Option<TextLimit<'_>>,
+        name: &str,
+    ) -> Result<(String, Option<String>)> {
+        self.text_with(limit, Some(name)).await
+    }
+
+    async fn text_with(
+        mut self,
+        limit: Option<TextLimit<'_>>,
+        header: Option<&str>,
+    ) -> Result<(String, Option<String>)> {
         let Admitted { response, hold } = self.admit().await?;
         let status = response.status().as_u16();
         if !(200..300).contains(&status) {
@@ -418,9 +435,16 @@ impl<'c> Request<'c> {
                 .get(reqwest::header::CONTENT_TYPE)
                 .and_then(|value| value.to_str().ok())
                 .is_some_and(|value| value.contains("ndjson"));
+        let header = header.and_then(|name| {
+            response
+                .headers()
+                .get(name)
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_string)
+        });
         let text = self.body_text(response, limit, streamed).await;
         drop(hold);
-        text
+        Ok((text?, header))
     }
 
     /// The answer as JSON: an empty body is an error that names the path.

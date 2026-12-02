@@ -48,10 +48,16 @@ pub struct StudyCloud {
     /// Chapters were added, removed or moved since the download.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub structure_changed: bool,
-    /// When the study was downloaded or last uploaded, in milliseconds: a study Lichess has not
-    /// changed since need not be downloaded again. Absent for a link made before it was kept.
+    /// When the study was downloaded or last uploaded, by this computer's clock, in milliseconds.
+    /// Absent for a link made before it was kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub downloaded_at: Option<f64>,
+    /// When Lichess said the study last changed, in milliseconds, as the download of
+    /// `downloaded_pgn` said (its `Last-Modified`): a study Lichess has not changed since need not
+    /// be downloaded again. Absent when Lichess did not say, after an upload, and for a link made
+    /// before it was kept: such a copy is downloaded again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lichess_modified: Option<f64>,
 }
 
 /// A study as the library keeps it. Its `pgn` is its first chapter's.
@@ -140,6 +146,7 @@ pub fn decode_study(raw: &Value) -> Option<Study> {
             downloaded_pgn: downloaded.into(),
             structure_changed: cloud.get("structureChanged") == Some(&Value::Bool(true)),
             downloaded_at: cloud.get("downloadedAt").and_then(Value::as_f64),
+            lichess_modified: cloud.get("lichessModified").and_then(Value::as_f64),
         })
     });
     Some(Study {

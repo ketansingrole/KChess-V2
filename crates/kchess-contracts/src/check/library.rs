@@ -342,6 +342,8 @@ struct SentOffline {
     account: String,
     remote: RemoteStudy,
     chapters: Vec<ChapterInput>,
+    #[serde(default)]
+    modified: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -467,10 +469,17 @@ impl Validate for StudyCommand {
                 study_lichess_id(&sent.remote.id, "remote.id")?;
                 study_name(&sent.remote.name, "remote.name")?;
                 chapters(&sent.chapters)?;
+                if sent
+                    .modified
+                    .is_some_and(|at| !(at.is_finite() && at >= 0.))
+                {
+                    return Err("modified must be a time in milliseconds".into());
+                }
                 StudyCommand::Offline {
                     account: sent.account,
                     remote: sent.remote,
                     chapters: sent.chapters,
+                    modified: sent.modified,
                 }
             }
             StudyOp::Remove | StudyOp::Duplicate => {

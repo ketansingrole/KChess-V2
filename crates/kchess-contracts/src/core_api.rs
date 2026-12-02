@@ -44,11 +44,11 @@ core_api! {
         LichessStudies = "lichessStudies" fn lichess_studies(
             account: Username
         ) -> Reply<Vec<LichessStudy>>;
-        /// Every chapter of a study the account can read.
+        /// Every chapter of a study the account can read, and when Lichess says it last changed.
         LichessStudyChapters = "lichessStudyChapters" fn lichess_study_chapters(
             account: Username,
             id: LichessId
-        ) -> Reply<Vec<crate::types::ChapterInput>>;
+        ) -> Reply<crate::types::LichessStudyDownload>;
         /// Every study of the account's with its chapters, in one download: at most 300.
         LichessStudiesExport = "lichessStudiesExport" fn lichess_studies_export(
             account: Username
