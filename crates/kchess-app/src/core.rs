@@ -28,6 +28,9 @@ pub struct CoreBridge {
     handle: CoreHandle,
     /// The calls sent and not yet answered to the app (`waiting`).
     waiting: Arc<AtomicUsize>,
+    /// The events the core sent and the app has not yet been given: only while tests delay them
+    /// (`deliver`).
+    delivering: Arc<AtomicUsize>,
     /// The method whose answers are held back, and when they go (`hold`).
     #[cfg(any(test, feature = "test-support"))]
     held: Held,
@@ -105,6 +108,7 @@ impl CoreBridge {
             runtime,
             handle,
             waiting: Arc::default(),
+            delivering: Arc::default(),
             #[cfg(any(test, feature = "test-support"))]
             held: Arc::default(),
             #[cfg(any(test, feature = "test-support"))]
@@ -114,14 +118,15 @@ impl CoreBridge {
 
     /// The core's events as the app receives them: as they come, or in tests each after the
     /// seeded delay `KCHESS_TEST_JITTER` asks for (`jitter.rs`), in their order, counted in
-    /// `waiting` until delivered.
+    /// `waiting` until delivered (apart from the calls, so a call's count is never one off for
+    /// an event the core sent meanwhile).
     pub fn deliver(
         &self,
         events: tokio::sync::mpsc::UnboundedReceiver<ClientEvent>,
     ) -> tokio::sync::mpsc::UnboundedReceiver<ClientEvent> {
         #[cfg(any(test, feature = "test-support"))]
         if let Some(jitter) = self.jitter.clone() {
-            return delayed(self.runtime.handle(), events, jitter, &self.waiting);
+            return delayed(self.runtime.handle(), events, jitter, &self.delivering);
         }
         events
     }
@@ -210,10 +215,16 @@ impl CoreBridge {
         }
     }
 
-    /// The calls this app has sent the core and not yet had answered: none while it waits on
-    /// nothing. The end-to-end tests let real time pass for the core's threads only while some
-    /// are (`Harness::settle`).
+    /// The calls this app has sent the core and not yet had answered, and the core's events it
+    /// has not yet been given (only while tests delay them): none while it waits on nothing. The
+    /// end-to-end tests let real time pass for the core's threads only while some are
+    /// (`Harness::settle`).
     pub fn waiting(&self) -> usize {
+        self.calls() + self.delivering.load(Ordering::SeqCst)
+    }
+
+    /// The calls alone of `waiting`.
+    fn calls(&self) -> usize {
         self.waiting.load(Ordering::SeqCst)
     }
 
@@ -549,14 +560,14 @@ mod tests {
         let _core = cx.update(crate::tests::start_core);
         let core = cx.read(|cx| cx.global::<super::AppCore>().clone());
         let bridge = &core.bridge;
-        assert_eq!(bridge.waiting(), 0);
+        assert_eq!(bridge.calls(), 0);
         let answer = bridge.request(kchess_contracts::calls::Usage {});
         let lookup = bridge.lookup(kchess_contracts::calls::Usage {});
-        assert_eq!(bridge.waiting(), 2);
+        assert_eq!(bridge.calls(), 2);
         drop(lookup);
-        assert_eq!(bridge.waiting(), 1);
+        assert_eq!(bridge.calls(), 1);
         assert!(futures::executor::block_on(answer).is_ok());
-        assert_eq!(bridge.waiting(), 0);
+        assert_eq!(bridge.calls(), 0);
     }
 
     /// A test core given a stand-in Lichess asks it, never lichess.org.
