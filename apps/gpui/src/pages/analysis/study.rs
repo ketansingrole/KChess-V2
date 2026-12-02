@@ -217,10 +217,12 @@ impl AnalysisPage {
         })
     }
 
-    /// The board is as `close_study` left it at `navigation`: empty, no other game opened and
-    /// no move entered since.
-    pub fn left_empty(&self, navigation: u64) -> bool {
-        self.navigation == navigation && self.study.is_empty() && self.root.children.is_empty()
+    /// The empty board `close_study` leaves, as it is now (its document and its text), to tell
+    /// later whether anything changed it: another game opened, a move entered, a detail typed
+    /// in. `None` while it is not empty.
+    pub fn empty_board(&self) -> Option<(u64, String)> {
+        (self.study.is_empty() && self.root.children.is_empty())
+            .then(|| (self.navigation, self.root.pgn_text()))
     }
 
     /// Link the board to a study again (a deleted one restored), while the board still holds it.

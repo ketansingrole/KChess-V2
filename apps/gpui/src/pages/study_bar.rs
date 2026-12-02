@@ -527,11 +527,7 @@ impl StudyBar {
                 return;
             }
             // The board the chapter left: reopened on the study only while it stays so.
-            let emptied = analysis.read_with(cx, |analysis, _| {
-                analysis
-                    .left_empty(analysis.navigation())
-                    .then(|| analysis.navigation())
-            });
+            let emptied = analysis.read_with(cx, |analysis, _| analysis.empty_board());
             let Ok(deleted) = this.update(cx, |_, cx| {
                 cx.global::<crate::core::AppCore>().request(
                     kchess_contracts::calls::DeleteCloudChapter {
@@ -562,10 +558,9 @@ impl StudyBar {
                         Some(chapter.clone())
                     }
                 };
-                // Another game opened, or moves entered, while Lichess answered: the board
-                // keeps them. The study once opened over them.
-                let untouched =
-                    emptied.is_some_and(|navigation| analysis.read(cx).left_empty(navigation));
+                // Another game opened, moves entered or details typed while Lichess answered:
+                // the board keeps them. The study once opened over them.
+                let untouched = emptied.is_some() && analysis.read(cx).empty_board() == emptied;
                 if untouched {
                     let opened = analysis.update(cx, |analysis, cx| {
                         analysis.open_study(&id, next.as_deref(), cx)

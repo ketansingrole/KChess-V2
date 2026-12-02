@@ -300,7 +300,11 @@ impl Core {
         self.services.spectator().stop();
         self.services.online().close();
         self.analysis.stop_analysis(true);
-        self.provider.stop();
+        // After serving resumed at startup, if it was resuming: it then sees the core closed.
+        {
+            let _editing = self.provider_edits.lock().await;
+            self.provider.stop();
+        }
         // Stops and closes the computer's engine too.
         self.search.reset_engine();
         self.reviews.stop_reviews().await;

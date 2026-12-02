@@ -252,6 +252,9 @@ async fn serve(
                     inner.log(level, &format!("Request {id} ended: {}", cause.message));
                 }
                 inner.end_job(generation);
+                // On every way out, a failed start included, the engine counts down to closing
+                // again: one that failed before its search stayed open for good.
+                inner.engine.release();
             }
             Err(cause) => {
                 if serving.is_cancelled() {

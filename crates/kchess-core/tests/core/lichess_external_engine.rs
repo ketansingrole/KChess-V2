@@ -302,6 +302,58 @@ async fn two_registrations_at_once_keep_both_engines_and_one_secret() {
     core.close().await;
 }
 
+/// A registration cancelled after Lichess received it (the window closed), its answer lost: the
+/// next one is made with the same secret, so the first engine is still this profile's to serve.
+/// A new secret was once made, and the first engine could not be served from here.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancelled_registration_keeps_its_secret() {
+    let mut registered = 0;
+    let fixture = serve(move |seen| match (seen.method.as_str(), seen.path()) {
+        (_, "/api/stream/event") => Reply::Hang,
+        (_, "/api/account/playing") => Reply::Json(200, json!({ "nowPlaying": [] }).to_string()),
+        ("POST", "/api/external-engine") => {
+            registered += 1;
+            if registered == 1 {
+                Reply::Hang
+            } else {
+                Reply::Json(200, engine("eei_kchess", "KChess").to_string())
+            }
+        }
+        (_, "/engine/api/external-engine/work") => Reply::Hang,
+        _ => Reply::Json(200, "{}".into()),
+    })
+    .await;
+    let profile = signed_in::open(&fixture.base).await;
+    let core = &profile.core;
+    core.call("resumeOnline", vec![]).await.unwrap();
+    let registrations = || {
+        fixture
+            .requests()
+            .into_iter()
+            .filter(|seen| seen.method == "POST" && seen.path() == "/api/external-engine")
+            .map(|seen| body(&seen)["providerSecret"].clone())
+            .collect::<Vec<Value>>()
+    };
+    {
+        let first = core.call("registerLichessEngine", vec![json!("Alice")]);
+        tokio::pin!(first);
+        tokio::select! {
+            biased;
+            _ = &mut first => panic!("Lichess never answers it"),
+            () = support::wait_until(Duration::from_secs(20), "the first registration", || {
+                (!registrations().is_empty()).then_some(())
+            }) => {}
+        }
+    }
+    core.call("registerLichessEngine", vec![json!("Alice")])
+        .await
+        .unwrap();
+    let secrets = registrations();
+    assert_eq!(secrets.len(), 2);
+    assert_eq!(secrets[0], secrets[1]);
+    core.close().await;
+}
+
 /// An id that is not Lichess's, or a name too short, is refused before anything is sent.
 #[tokio::test]
 async fn a_bad_engine_or_name_is_refused() {
