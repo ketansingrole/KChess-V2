@@ -252,7 +252,9 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
 
 - Read GUARDRAILS.md for the verification ladder.
 - Test in tiers. While editing, run `cargo xtask check-fast` (format, lints and the tests of the
-  packages changed since main and of every package depending on them). Run tests with `cargo nextest
+  packages changed since main and of every package depending on them); add `--slow` for a change
+  to timing, ordering or threads, or a test flaky on CI: it runs them as on a CI runner and the
+  changed tests 10 times over (GUARDRAILS.md). Run tests with `cargo nextest
   run` (`cargo install cargo-nextest`; `.config/nextest.toml`): it runs test binaries in parallel
   where `cargo test` runs them one at a time. The app's tests are the exception: one binary whose
   tests each start GPUI, faster under `cargo test -p kchess-gpui`. CI runs the full `cargo xtask check` on the pull
