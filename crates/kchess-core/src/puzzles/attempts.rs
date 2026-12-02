@@ -57,6 +57,17 @@ CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_day ON puzzle_attempts(day);",
         "CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_puzzle ON puzzle_attempts(puzzle_id);",
     )
     .sql()?;
+    // Appended migration: first attempts by day and outcome, holding the moves each counted, so
+    // progress reads its totals and day streak from this index alone, and a day's totals only
+    // that day's; and the attempts by outcome, so the review schedule finds the missed puzzles
+    // without reading the whole log.
+    db.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_first
+           ON puzzle_attempts(retry, day, outcome, found, tried);
+         CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_outcome
+           ON puzzle_attempts(outcome, puzzle_id);",
+    )
+    .sql()?;
     Ok(())
 }
 
@@ -165,16 +176,36 @@ fn logged<T: serde::de::DeserializeOwned>(row: &Row<'_>, column: &str) -> rusqli
     })
 }
 
+/// The totals of first attempts by outcome on one day. Kept apart from [`ALL_TOTALS`]: a
+/// `?1 IS NULL OR day = ?1` filter would let neither use an index.
+const DAY_TOTALS: &str = "SELECT outcome, COUNT(*), SUM(found), SUM(tried) FROM puzzle_attempts
+     WHERE retry = 0 AND day = ?1 GROUP BY outcome";
+
+/// The totals of first attempts by outcome, of every day.
+const ALL_TOTALS: &str = "SELECT outcome, COUNT(*), SUM(found), SUM(tried) FROM puzzle_attempts
+     WHERE retry = 0 GROUP BY outcome";
+
+/// The days with a first attempt solved: what the day streak counts.
+const SOLVED_DAYS: &str = "SELECT DISTINCT day FROM puzzle_attempts
+     WHERE retry = 0 AND outcome IN ('solved', 'hinted')";
+
+/// Every attempt at a puzzle missed at least once (not solved: partial, missed or revealed, the
+/// outcomes besides solved and hinted that a build writes), in the order they were played.
+const MISSED_PUZZLES: &str = "SELECT * FROM puzzle_attempts WHERE puzzle_id IN
+       (SELECT puzzle_id FROM puzzle_attempts WHERE outcome IN ('partial', 'missed', 'revealed'))
+     ORDER BY puzzle_id, at, id";
+
 /// The totals of first attempts, of one day or of all.
 fn totals(db: &Connection, day: Option<&str>) -> Result<PuzzleTotals> {
     let mut statement = db
-        .prepare(
-            "SELECT outcome, COUNT(*), SUM(found), SUM(tried) FROM puzzle_attempts
-             WHERE retry = 0 AND (?1 IS NULL OR day = ?1) GROUP BY outcome",
-        )
+        .prepare(if day.is_some() {
+            DAY_TOTALS
+        } else {
+            ALL_TOTALS
+        })
         .sql()?;
     let rows = statement
-        .query_map(params![day], |row| {
+        .query_map(rusqlite::params_from_iter(day), |row| {
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, i64>(1)?,
@@ -217,12 +248,7 @@ pub fn progress(db: &Connection, query: &PuzzleProgressQuery) -> Result<PuzzlePr
         .sql()?
         .collect::<rusqlite::Result<Vec<PuzzleAttempt>>>()
         .sql()?;
-    let mut statement = db
-        .prepare(
-            "SELECT DISTINCT day FROM puzzle_attempts
-             WHERE retry = 0 AND outcome IN ('solved', 'hinted')",
-        )
-        .sql()?;
+    let mut statement = db.prepare(SOLVED_DAYS).sql()?;
     let days = statement
         .query_map([], |row| row.get::<_, String>(0))
         .sql()?
@@ -242,13 +268,7 @@ pub fn progress(db: &Connection, query: &PuzzleProgressQuery) -> Result<PuzzlePr
 /// its attempts leave in order and the puzzle as its latest attempt kept it, the one due
 /// soonest first.
 pub fn schedule(db: &Connection) -> Result<Vec<PuzzleCard>> {
-    let mut statement = db
-        .prepare(
-            "SELECT * FROM puzzle_attempts WHERE puzzle_id IN
-               (SELECT puzzle_id FROM puzzle_attempts WHERE outcome NOT IN ('solved', 'hinted'))
-             ORDER BY puzzle_id, at, id",
-        )
-        .sql()?;
+    let mut statement = db.prepare(MISSED_PUZZLES).sql()?;
     let rows = statement
         .query_map([], |row| {
             let outcome: String = row.get("outcome")?;
@@ -417,6 +437,55 @@ mod tests {
                 ("later".into(), (t + 2 * DAY) as f64, 1510, 1),
             ]
         );
+    }
+
+    /// The plan SQLite makes for `sql`: one detail per step, reading "SEARCH <table> USING …
+    /// (<constraints>)", "SCAN <table> [USING …]" or a step of its own (a temporary b-tree).
+    fn plan(db: &Connection, sql: &str) -> Vec<String> {
+        let mut statement = db
+            .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
+            .expect("plan");
+        // A day stands in for each parameter.
+        let days = vec!["2026-10-19"; statement.parameter_count()];
+        // Each row is (id, parent, notused, detail).
+        statement
+            .query_map(rusqlite::params_from_iter(days), |row| {
+                row.get::<_, String>(3)
+            })
+            .expect("plan rows")
+            .collect::<rusqlite::Result<_>>()
+            .expect("plan rows")
+    }
+
+    /// What recording an attempt and reading progress or the review schedule asks of the log
+    /// finds its rows through an index: none reads every attempt ever played, and a day's totals
+    /// read only that day's.
+    #[test]
+    fn the_log_is_read_through_its_indexes() {
+        let db = setup();
+        let mut whole_log = Vec::new();
+        for sql in [DAY_TOTALS, ALL_TOTALS, SOLVED_DAYS, MISSED_PUZZLES] {
+            let details = plan(&db, sql);
+            let scans_the_log = details.iter().any(|detail| {
+                let words: Vec<&str> = detail.split_whitespace().collect();
+                words.get(1) == Some(&"puzzle_attempts") && words[0] != "SEARCH"
+            });
+            if scans_the_log {
+                whole_log.push((sql, details));
+            }
+        }
+        assert!(
+            whole_log.is_empty(),
+            "these read the whole log: {whole_log:#?}"
+        );
+        let day = plan(&db, DAY_TOTALS);
+        let constraints: Vec<&str> = day
+            .iter()
+            .filter_map(|detail| detail.strip_prefix("SEARCH puzzle_attempts "))
+            .filter_map(|search| search.rsplit_once('(')?.1.strip_suffix(')'))
+            .flat_map(|constraints| constraints.split(" AND "))
+            .collect();
+        assert!(constraints.contains(&"day=?"), "{day:#?}");
     }
 
     fn progress_at(db: &Connection, today: &str) -> Value {
