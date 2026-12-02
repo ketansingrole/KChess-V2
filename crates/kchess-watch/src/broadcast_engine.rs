@@ -262,6 +262,7 @@ impl WatchPage {
                 moves: Some(history),
                 client_id: None,
                 variant: None,
+                lichess_engine: None,
             };
             return (Some(request), None);
         }
@@ -291,6 +292,7 @@ impl WatchPage {
             moves: Some(game.moves.clone()),
             client_id: None,
             variant: None,
+            lichess_engine: None,
         };
         let previewing = (game.id.clone(), context_of(game));
         (Some(request), Some(previewing))

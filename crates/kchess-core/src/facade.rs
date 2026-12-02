@@ -24,6 +24,7 @@ mod engine;
 mod gamedb;
 mod games;
 mod library;
+mod lichess_engines;
 mod online;
 mod puzzles;
 mod settings;
@@ -243,6 +244,7 @@ impl Core {
             .await?;
         if previous.core.engine_path != saved.core.engine_path {
             crate::engine::stop_engines(&self.search, &self.analysis, &self.reviews, true);
+            self.provider.restart_engine();
         }
         self.host.emit(CoreEvent::SettingsSaved(saved.core.clone()));
         self.reviews.reviews_changed();
@@ -298,6 +300,7 @@ impl Core {
         self.services.spectator().stop();
         self.services.online().close();
         self.analysis.stop_analysis(true);
+        self.provider.stop();
         // Stops and closes the computer's engine too.
         self.search.reset_engine();
         self.reviews.stop_reviews().await;

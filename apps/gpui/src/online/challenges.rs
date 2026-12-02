@@ -103,7 +103,7 @@ impl OnlineState {
                     if !this.challenge_reads.is_current(read) {
                         return;
                     }
-                    this.challenges = list;
+                    this.set_challenges(list);
                     cx.notify();
                 })
                 .ok();
@@ -112,13 +112,40 @@ impl OnlineState {
         .detach();
     }
 
+    /// The account's challenges as Lichess lists them, after those opened by their link.
+    pub(crate) fn set_challenges(&mut self, mut list: Vec<ChallengeInfo>) {
+        for opened in self.opened_challenges.iter().rev() {
+            if !list.iter().any(|known| known.id == opened.id) {
+                list.insert(0, opened.clone());
+            }
+        }
+        self.challenges = list;
+    }
+
+    /// A challenge opened by its link: listed first until it is answered.
+    pub(crate) fn open_challenge(&mut self, challenge: ChallengeInfo) {
+        self.opened_challenges
+            .retain(|known| known.id != challenge.id);
+        self.opened_challenges.insert(0, challenge);
+        let list = std::mem::take(&mut self.challenges);
+        let list = list
+            .into_iter()
+            .filter(|known| {
+                self.opened_challenges
+                    .iter()
+                    .all(|opened| opened.id != known.id)
+            })
+            .collect();
+        self.set_challenges(list);
+    }
+
     fn challenge_act(
         &mut self,
         id: String,
         call: impl Future<Output = Result<(), CoreError>> + 'static,
         cx: &mut Context<Self>,
     ) -> Task<bool> {
-        self.busy_challenge = id;
+        self.busy_challenge = id.clone();
         cx.notify();
         cx.spawn(async move |this, cx| {
             let answer = call.await;
@@ -126,7 +153,10 @@ impl OnlineState {
                 this.busy_challenge.clear();
                 cx.notify();
                 match answer {
-                    Ok(_) => true,
+                    Ok(_) => {
+                        this.opened_challenges.retain(|opened| opened.id != id);
+                        true
+                    }
                     Err(cause) => {
                         notice(cx, kchess_app::loading::failure("online-game", &cause));
                         false

@@ -128,6 +128,9 @@ pub struct OnlineState {
     /// The reads of `challenges`: the core answers them in any order, and the list it pushes
     /// is newer than any read in flight. A read from before a challenge arrived hid it.
     challenge_reads: Epoch,
+    /// Challenges opened by their link, kept in `challenges` until answered: Lichess lists only
+    /// the account's own, so each list it sent after one opened hid it.
+    opened_challenges: Vec<ChallengeInfo>,
     /// The calls to `stay_connected`: each waits for the joined tournaments before it names the
     /// account, in any order, so only the latest names it. After two quick account switches the
     /// first account's stream opened last.
@@ -807,7 +810,7 @@ impl OnlineState {
         .detach();
     }
 
-    fn receive(&mut self, event: &CoreEvent, cx: &mut Context<Self>) {
+    pub(crate) fn receive(&mut self, event: &CoreEvent, cx: &mut Context<Self>) {
         match event {
             CoreEvent::OnlineEvent(payload) => {
                 let event = ServerEvent::read(payload);
@@ -871,7 +874,7 @@ impl OnlineState {
             CoreEvent::OngoingChanged(()) => self.refresh_ongoing(cx),
             CoreEvent::ChallengesUpdate(challenges) => {
                 self.challenge_reads.invalidate();
-                self.challenges = challenges.clone();
+                self.set_challenges(challenges.clone());
                 cx.notify();
             }
             // A new challenge for one of the accounts: Accept and Decline from its notification.
@@ -931,6 +934,7 @@ pub fn init(cx: &mut App) {
             busy: false,
             challenges: Vec::new(),
             challenge_reads: Epoch::default(),
+            opened_challenges: Vec::new(),
             stay_connected_turns: Epoch::default(),
             lobby: None,
             ongoing: Vec::new(),

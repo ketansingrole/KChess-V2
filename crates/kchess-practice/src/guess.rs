@@ -698,6 +698,7 @@ impl GuessMoves {
             moves: Some(history),
             client_id: None,
             variant: None,
+            lichess_engine: None,
         };
         self.probe = Some(probe);
         self.engine.search(Some(request), engine_of, cx);

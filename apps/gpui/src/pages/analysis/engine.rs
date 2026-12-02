@@ -6,7 +6,7 @@ use crate::prefs::ViewPreference;
 use kchess_app::log::ResultExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, Position};
-use kchess_contracts::types::{AnalysisReason, AnalysisRequest, EngineLine};
+use kchess_contracts::types::{AnalysisReason, AnalysisRequest, EngineLine, LichessEngineChoice};
 
 impl AnalysisPage {
     pub(crate) fn engine_on(cx: &App) -> bool {
@@ -36,6 +36,51 @@ impl AnalysisPage {
         self.engine_ready == Some(true)
     }
 
+    /// The engine can analyse: this computer's, or the one chosen on Lichess.
+    pub(super) fn analysis_ready(&self) -> bool {
+        self.engine_ready() || self.lichess_engine.is_some()
+    }
+
+    /// The engine whose evaluations the board shows now, as its updates name it.
+    fn current_engine(&self) -> Option<String> {
+        match &self.lichess_engine {
+            Some(choice) => Some(format!("lichess:{}", choice.id)),
+            None => self.engine_identity.clone(),
+        }
+    }
+
+    /// The Lichess engine chosen for the board, while it is registered and plays this variant.
+    fn chosen_lichess_engine(&self, cx: &App) -> Option<LichessEngineChoice> {
+        let choice = crate::prefs::get(cx).analysis_lichess_engine.clone()?;
+        let variant = self
+            .fairy_variant()
+            .map_or("chess", |variant| variant.as_str());
+        crate::lichess_engines::handle(cx)
+            .read(cx)
+            .find(&choice)
+            .filter(|registered| registered.engine.variants.iter().any(|v| v == variant))
+            .map(crate::lichess_engines::Registered::choice)
+    }
+
+    /// Follows the choice of engine, which also turns on the variant shown: another engine's
+    /// evaluations are no longer this one's. Whether it changed.
+    fn follow_lichess_engine(&mut self, cx: &App) -> bool {
+        let chosen = self.chosen_lichess_engine(cx);
+        if chosen == self.lichess_engine {
+            return false;
+        }
+        self.lichess_engine = chosen;
+        self.clear_evaluations();
+        true
+    }
+
+    /// The choice of engine or the engines registered changed.
+    pub(super) fn pick_lichess_engine(&mut self, cx: &mut Context<Self>) {
+        if self.follow_lichess_engine(cx) {
+            self.engine_changed(cx);
+        }
+    }
+
     /// Start following the board with the engine (the page is shown).
     pub fn attach(&mut self, cx: &mut Context<Self>) {
         if self.attached {
@@ -60,6 +105,12 @@ impl AnalysisPage {
             .ok();
         })
         .detach();
+        let engines = crate::lichess_engines::handle(cx);
+        if engines.read(cx).engines.is_none()
+            && crate::prefs::get(cx).analysis_lichess_engine.is_some()
+        {
+            engines.update(cx, |engines, cx| engines.refresh(cx));
+        }
         self.ask_cloud(cx);
         self.analyse(cx);
     }
@@ -87,6 +138,7 @@ impl AnalysisPage {
         if !self.attached {
             return;
         }
+        self.follow_lichess_engine(cx);
         let fen = self.engine_fen();
         let threat = self.threat_position().is_some();
         let engine_on = Self::engine_on(cx);
@@ -94,7 +146,7 @@ impl AnalysisPage {
         let infinite = crate::prefs::get(cx).analysis_infinite.unwrap_or(false);
         let position = self.position();
         if !engine_on
-            || !self.engine_ready()
+            || !self.analysis_ready()
             || position.is_none()
             || game_over(position.as_ref()).is_some()
             || !Self::assistance_allowed(cx)
@@ -111,7 +163,7 @@ impl AnalysisPage {
         if !infinite
             && known.is_some_and(|known| {
                 known.reason == Some(AnalysisReason::Completed)
-                    && Some(known.engine.as_str()) == self.engine_identity.as_deref()
+                    && Some(&known.engine) == self.current_engine().as_ref()
                     && known.lines.len() >= lines
             })
         {
@@ -138,6 +190,7 @@ impl AnalysisPage {
             variant: self
                 .fairy_variant()
                 .map(|variant| variant.as_str().to_string()),
+            lichess_engine: self.lichess_engine.clone(),
         };
         // Every look searches again: the board asks only when what it shows changed, or to retry.
         self.search
@@ -291,7 +344,7 @@ impl AnalysisPage {
 
     /// Without the local engine, the cloud's lines drive the bar, arrows and line list.
     pub(super) fn using_cloud(&self, cx: &App) -> bool {
-        (!Self::engine_on(cx) || !self.engine_ready())
+        (!Self::engine_on(cx) || !self.analysis_ready())
             && self.threat_position().is_none()
             && !self.cloud_lines(cx).is_empty()
     }
@@ -358,6 +411,7 @@ impl AnalysisPage {
             );
         }
         match self.engine_ready {
+            _ if self.lichess_engine.is_some() => {}
             None => return String::new(),
             Some(false) => return "Stockfish not found".into(),
             Some(true) => {}
@@ -471,6 +525,9 @@ impl AnalysisPage {
                     .w(px(260.))
                     .gap(px(12.))
                     .p(px(4.))
+                    .children(engine_choice(&page, cx).map(|choice| {
+                        crate::widgets::setting_row(described("Engine", None), choice)
+                    }))
                     .child(crate::widgets::setting_row(
                         described("Infinite analysis", Some("Keep searching past depth 26")),
                         Switch::new("infinite")
@@ -572,7 +629,7 @@ impl AnalysisPage {
                 switch: Switch::new("engine-on")
                     .large()
                     .checked(engine_on)
-                    .disabled(!self.engine_ready() || !allowed)
+                    .disabled(!self.analysis_ready() || !allowed)
                     .accessibility_label("Engine analysis")
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_engine(cx)))
                     .into_any_element(),
@@ -640,7 +697,10 @@ impl AnalysisPage {
                 .child(icon("cloud").size(px(12.)))
                 .child(text)
         });
-        let body: Option<AnyElement> = if self.engine_ready == Some(false) && !using_cloud {
+        let body: Option<AnyElement> = if self.engine_ready == Some(false)
+            && self.lichess_engine.is_none()
+            && !using_cloud
+        {
             Some(
                 h_flex()
                     .gap(px(4.))
@@ -719,4 +779,70 @@ pub(super) fn prefs_lines(cx: &App) -> usize {
         .analysis_lines
         .unwrap_or(3)
         .clamp(1, 5)
+}
+
+/// The popover's choice between this computer's engine and the engines registered on Lichess,
+/// once there are some.
+fn engine_choice(page: &WeakEntity<AnalysisPage>, cx: &App) -> Option<AnyElement> {
+    let engines = crate::lichess_engines::handle(cx)
+        .read(cx)
+        .engines
+        .clone()
+        .filter(|engines| !engines.is_empty())?;
+    let several = engines
+        .iter()
+        .any(|registered| registered.account != engines[0].account);
+    let chosen = crate::prefs::get(cx).analysis_lichess_engine.clone();
+    let current = chosen
+        .as_ref()
+        .and_then(|choice| {
+            engines
+                .iter()
+                .find(|registered| registered.choice() == *choice)
+        })
+        .cloned();
+    let label: SharedString = current
+        .as_ref()
+        .map_or(SharedString::new_static("This computer"), |registered| {
+            registered.engine.name.clone().into()
+        });
+    let page = page.clone();
+    Some(
+        Button::new("analysis-engine-choice")
+            .outline()
+            .small()
+            .label(label.clone())
+            .accessibility_label(SharedString::from(format!("Engine: {label}")))
+            .dropdown_menu(move |menu, _, _| {
+                let pick = |choice: Option<LichessEngineChoice>| {
+                    let page = page.clone();
+                    move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+                        crate::prefs::set(
+                            cx,
+                            ViewPreference::AnalysisLichessEngine(choice.clone()),
+                        );
+                        page.update(cx, |page, cx| page.pick_lichess_engine(cx))
+                            .ok();
+                    }
+                };
+                let menu = menu.item(
+                    PopupMenuItem::new("This computer")
+                        .checked(current.is_none())
+                        .on_click(pick(None)),
+                );
+                engines.iter().fold(menu, |menu, registered| {
+                    let name = if several {
+                        format!("{} · @{}", registered.engine.name, registered.account)
+                    } else {
+                        registered.engine.name.clone()
+                    };
+                    menu.item(
+                        PopupMenuItem::new(name)
+                            .checked(current.as_ref() == Some(registered))
+                            .on_click(pick(Some(registered.choice()))),
+                    )
+                })
+            })
+            .into_any_element(),
+    )
 }
