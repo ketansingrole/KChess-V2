@@ -8,6 +8,8 @@ use kchess_contracts::types::UploadedGame;
 /// A list read from Lichess as the active account: the games once read, or why they are not.
 pub(crate) struct AccountGames<T> {
     pub games: Option<Vec<T>>,
+    /// The account they were read as: another one made active reads them again.
+    pub account: Option<String>,
     pub loading: Loading,
     /// Lichess refused the account's login for want of a permission.
     pub reconnect: bool,
@@ -17,6 +19,7 @@ impl<T> Default for AccountGames<T> {
     fn default() -> Self {
         AccountGames {
             games: None,
+            account: None,
             loading: Loading::default(),
             reconnect: false,
         }
@@ -27,7 +30,13 @@ impl<T> AccountGames<T> {
     /// Forget what was read, before reading again.
     fn reset(&mut self) {
         self.games = None;
+        self.account = None;
         self.reconnect = false;
+    }
+
+    /// Read, or being read, as an account other than `active`.
+    fn read_as_another(&self, active: Option<&str>) -> bool {
+        (self.games.is_some() || self.loading.busy()) && self.account.as_deref() != active
     }
 
     fn adopt(&mut self, answer: Result<Reply<Vec<T>>, kchess_contracts::CoreError>) {
@@ -48,12 +57,25 @@ fn online_account(cx: &App) -> Option<String> {
 }
 
 impl HistoryPage {
+    /// The active account changed: the lists read as the one before are read again. They once
+    /// stayed, and removing a bookmark from them removed the new account's.
+    pub(super) fn account_changed(&mut self, cx: &mut Context<Self>) {
+        let active = online_account(cx);
+        if self.bookmarks.read_as_another(active.as_deref()) {
+            self.load_bookmarks(cx);
+        }
+        if self.imported.read_as_another(active.as_deref()) {
+            self.load_imported(cx);
+        }
+    }
+
     pub(super) fn load_bookmarks(&mut self, cx: &mut Context<Self>) {
         self.bookmarks.reset();
         let Some(account) = online_account(cx) else {
             self.bookmarks.loading.stop();
             return;
         };
+        self.bookmarks.account = Some(account.clone());
         let games = cx
             .global::<crate::core::AppCore>()
             .request(calls::BookmarkedGames {
@@ -74,6 +96,7 @@ impl HistoryPage {
             self.imported.loading.stop();
             return;
         };
+        self.imported.account = Some(account.clone());
         let games = cx
             .global::<crate::core::AppCore>()
             .request(calls::ImportedGames {
@@ -119,7 +142,7 @@ impl HistoryPage {
         let set = cx
             .global::<crate::core::AppCore>()
             .request(calls::SetBookmark {
-                account: Username(account),
+                account: Username(account.clone()),
                 id: LichessId(game.id.clone()),
                 on,
             });
@@ -128,6 +151,8 @@ impl HistoryPage {
             this.update_in(cx, |this, window, cx| {
                 this.bookmarking.remove(&game.id);
                 match answer {
+                    // The list of the account it was asked as, not one read since as another.
+                    Ok(Reply::Done(_)) if this.bookmarks.account.as_deref() != Some(&account) => {}
                     Ok(Reply::Done(_)) => {
                         if let Some(games) = &mut this.bookmarks.games {
                             games.retain(|kept| kept.id != game.id);

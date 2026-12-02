@@ -33,6 +33,9 @@ pub fn is_game_id(text: &str) -> bool {
 /// change is reported as `challenges:update` with the whole list, newest first.
 pub struct ChallengeInbox {
     entries: Mutex<Vec<ChallengeInfo>>,
+    /// Challenges opened by their link. Lichess's listing leaves them out, so a listing keeps
+    /// them until they are answered, withdrawn or expire. Locked after `entries`, never before.
+    shown: Mutex<Vec<String>>,
     host: Arc<dyn Host>,
     now: Arc<dyn Fn() -> i64 + Send + Sync>,
 }
@@ -44,6 +47,7 @@ impl ChallengeInbox {
     pub fn new(host: Arc<dyn Host>, now: Arc<dyn Fn() -> i64 + Send + Sync>) -> ChallengeInbox {
         ChallengeInbox {
             entries: Mutex::new(Vec::new()),
+            shown: Mutex::new(Vec::new()),
             host,
             now,
         }
@@ -89,6 +93,7 @@ impl ChallengeInbox {
                 && event.info.direction == kchess_contracts::types::ChallengeDirection::In
         } else {
             entries.retain(|info| info.id != event.info.id);
+            lock(&self.shown).retain(|id| *id != event.info.id);
             false
         };
         self.emit(&entries);
@@ -134,9 +139,14 @@ impl ChallengeInbox {
                 }
             }
         }
+        let mut shown = lock(&self.shown);
         entries.retain(|info| {
-            !info.account.eq_ignore_ascii_case(account) || listed_ids.contains(&info.id)
+            !info.account.eq_ignore_ascii_case(account)
+                || listed_ids.contains(&info.id)
+                || shown.contains(&info.id)
         });
+        shown.retain(|id| entries.iter().any(|info| info.id == *id));
+        drop(shown);
         while entries.len() > MAX_CHALLENGES {
             entries.remove(0);
         }
@@ -183,6 +193,14 @@ impl ChallengeInbox {
                 "Lichess sent a challenge KChess cannot read.",
             ));
         };
+        // Marked before it joins: a listing read before the show and applied after it would
+        // otherwise drop it, and Accept found it no longer open.
+        {
+            let mut shown = lock(&self.shown);
+            if !shown.contains(&read.info.id) {
+                shown.push(read.info.id.clone());
+            }
+        }
         self.ingest(account, &event);
         Ok(self.get(&read.info.id).unwrap_or(read.info))
     }
@@ -192,6 +210,7 @@ impl ChallengeInbox {
         let mut entries = lock(&self.entries);
         let before = entries.len();
         entries.retain(|info| info.id != id);
+        lock(&self.shown).retain(|shown| shown != id);
         if entries.len() != before {
             self.emit(&entries);
         }
@@ -202,6 +221,7 @@ impl ChallengeInbox {
         let mut entries = lock(&self.entries);
         let before = entries.len();
         entries.retain(|info| !info.account.eq_ignore_ascii_case(account));
+        lock(&self.shown).retain(|id| entries.iter().any(|info| info.id == *id));
         if entries.len() != before {
             self.emit(&entries);
         }
@@ -374,5 +394,28 @@ mod tests {
         let left = inbox.list();
         assert_eq!(left.len(), 1);
         assert_eq!(left[0].account, "Alice");
+    }
+
+    /// Lichess's listing leaves out a challenge opened by its link: one read before the link was
+    /// shown and applied after it dropped the challenge, and Accept answered "That challenge is no
+    /// longer open" without asking Lichess (Windows CI, 2026-12-02). It stays until it is answered.
+    #[test]
+    fn a_challenge_opened_by_its_link_outlives_a_listing_without_it() {
+        let host = TestHost::new();
+        let inbox = ChallengeInbox::new(Arc::clone(&host) as Arc<dyn Host>, Arc::new(|| 1_000));
+        let raw = challenge(json!({ "id": "Link1234" }))["challenge"].clone();
+        inbox.shown("Alice", &raw).unwrap();
+        inbox
+            .sync("Alice", &json!({ "in": [], "out": [] }))
+            .unwrap();
+        assert!(inbox.get("Link1234").is_some(), "the listing dropped it");
+        inbox.remove("Link1234");
+        // Answered, it is an ordinary challenge again: shown and listed elsewhere later, a
+        // listing without it removes it.
+        inbox.ingest("Alice", &challenge(json!({ "id": "Link1234" })));
+        inbox
+            .sync("Alice", &json!({ "in": [], "out": [] }))
+            .unwrap();
+        assert!(inbox.get("Link1234").is_none());
     }
 }

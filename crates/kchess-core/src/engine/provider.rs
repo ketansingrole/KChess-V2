@@ -229,6 +229,19 @@ async fn serve(
                 let Some(job) = inner.begin_job(generation) else {
                     return;
                 };
+                // A live game that began during the poll found no search to interrupt: asked
+                // again now that the job can be interrupted, it refuses the request.
+                if (parts.blocked)() {
+                    inner.log(
+                        Level::Debug,
+                        &format!("Request {} left during a live game", acquired.id),
+                    );
+                    inner.end_job(generation);
+                    // `begin_job` stopped the engine's idle countdown: it starts again, or a
+                    // warm engine stayed open for good.
+                    inner.engine.release();
+                    continue;
+                }
                 let id = acquired.id.clone();
                 if let Err(cause) = answer(inner, parts, acquired, &job).await {
                     let level = if job.is_cancelled() {
@@ -239,6 +252,9 @@ async fn serve(
                     inner.log(level, &format!("Request {id} ended: {}", cause.message));
                 }
                 inner.end_job(generation);
+                // On every way out, a failed start included, the engine counts down to closing
+                // again: one that failed before its search stayed open for good.
+                inner.engine.release();
             }
             Err(cause) => {
                 if serving.is_cancelled() {

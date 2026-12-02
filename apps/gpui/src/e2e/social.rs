@@ -82,6 +82,21 @@ fn a_puzzle_races_results_list_its_racers(cx: &mut gpui_kit::TestAppContext) {
     wait_for_label(&mut app, ("puzzle-race-row", 2usize), "3. Racer1, 12");
 }
 
+/// A race read while running is read again as it finishes, for its final scores: the scores of
+/// the moment once stayed as its result.
+#[gpui_kit::test]
+fn a_running_races_results_are_read_again_at_its_finish(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.with_window(|window, cx| {
+        crate::pages::puzzles::open_race(super::fake_lichess::RUNNING_RACE.into(), window, cx)
+    });
+    wait_for_label(&mut app, ("puzzle-race-row", 0usize), "1. Racer1, 1");
+    app.cx
+        .executor()
+        .advance_clock(std::time::Duration::from_secs(40));
+    wait_for_label(&mut app, ("puzzle-race-row", 0usize), "1. Racer1, 2");
+}
+
 /// All categories shows every leaderboard's top ten; a category's name opens its whole
 /// leaderboard.
 #[gpui_kit::test]
@@ -176,6 +191,23 @@ fn a_bookmark_is_removed_from_the_list(cx: &mut gpui_kit::TestAppContext) {
     wait_for_write(&mut app, &lichess, "POST /bookmark/", &["v=false"]);
     app.wait_gone(("history-bookmark", 1usize));
     app.find(("history-bookmark", 0usize));
+}
+
+/// Another account made active reads its own bookmarks: the first account's stayed listed,
+/// and removing one there removed the new account's.
+#[gpui_kit::test]
+fn bookmarks_follow_the_active_account(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, _lichess) = Harness::signed_in_showcase(cx);
+    app.with_window(|window, cx| crate::shell::open(Page::History, window, cx));
+    app.click(("history-source", 3usize));
+    app.find(("history-bookmark", 1usize));
+    let second = app.connect_with("Second", false, |session| {
+        session.bookmarks = Some(Vec::new())
+    });
+    let name = second.lock().username.clone();
+    app.cx
+        .update(|cx| crate::online::set_active_account(&name, cx));
+    app.wait_gone(("history-bookmark", 0usize));
 }
 
 /// An open Lichess game says whether it is bookmarked, and Bookmark turns it on and off.

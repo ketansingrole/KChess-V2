@@ -155,7 +155,10 @@ fn parse(porcelain: &str) -> Vec<Worktree> {
 /// `worktree`'s build folder, when it has one.
 fn folder(root: &Path, worktree: &Worktree) -> Option<Folder> {
     let target = worktree.path.join("target");
-    if !target.is_dir() {
+    // A link to a build folder elsewhere is not this worktree's to empty: deleting through it
+    // emptied the folder it named, which other checkouts may build in.
+    let is_folder = std::fs::symlink_metadata(&target).is_ok_and(|meta| meta.is_dir());
+    if !is_folder {
         return None;
     }
     Some(Folder {
@@ -268,6 +271,11 @@ fn remove_all_but(folder: &Path, kept: &[PathBuf]) {
     };
     for path in entries.flatten().map(|entry| entry.path()) {
         if kept.contains(&path) {
+            continue;
+        }
+        // A link goes, never what it names: a linked profile folder was once emptied through it.
+        if std::fs::symlink_metadata(&path).is_ok_and(|meta| meta.file_type().is_symlink()) {
+            let _ = std::fs::remove_file(&path);
             continue;
         }
         if kept.iter().any(|file| file.starts_with(&path)) {
@@ -583,6 +591,35 @@ mod tests {
         assert!(other.join(".git").exists(), "only the build folder goes");
         assert_eq!(said.len(), 1);
         assert!(said[0].ends_with("its work is on main, not built for 3 h."));
+    }
+
+    /// A worktree whose `target` links to a build folder elsewhere keeps it, whatever its age:
+    /// the sweep once followed the link and emptied the folder it named.
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_build_folder_is_never_followed() {
+        let (dir, root, other) = repo();
+        let shared = built(&dir.path().join("shared"));
+        std::os::unix::fs::symlink(&shared, other.join("target")).unwrap();
+        let said = sweep_after(&root, 30 * 24 * HOUR, 0);
+        assert!(said.is_empty(), "{said:?}");
+        assert!(shared.join("debug/deps/kchess-0123").is_file());
+    }
+
+    /// A build folder whose profile links to one elsewhere goes, the link with it, but what the
+    /// link names stays: the sweep once emptied it through the link.
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_profile_folder_is_never_followed() {
+        let (dir, root, other) = repo();
+        let shared = built(&dir.path().join("shared"));
+        let target = other.join("target");
+        std::fs::create_dir(&target).unwrap();
+        std::os::unix::fs::symlink(shared.join("debug"), target.join("debug")).unwrap();
+        let said = sweep_after(&root, 30 * 24 * HOUR, 0);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(!target.exists());
+        assert!(shared.join("debug/deps/kchess-0123").is_file());
     }
 
     #[test]

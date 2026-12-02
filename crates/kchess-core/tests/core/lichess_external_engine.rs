@@ -244,6 +244,116 @@ async fn registered_engines_are_listed_registered_renamed_used_and_deleted() {
     core.close().await;
 }
 
+/// Two registrations at once, from two windows: both engines are served from here with the one
+/// secret they were registered with. Each once read the saved registration before the other
+/// saved it, so the last save dropped the other's engine and the secret it was registered with.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_registrations_at_once_keep_both_engines_and_one_secret() {
+    let registered = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let fixture = serve(move |seen| match (seen.method.as_str(), seen.path()) {
+        (_, "/api/stream/event") => Reply::Hang,
+        (_, "/api/account/playing") => Reply::Json(200, json!({ "nowPlaying": [] }).to_string()),
+        ("POST", "/api/external-engine") => {
+            let count = registered.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Reply::Json(
+                200,
+                engine(&format!("eei_kchess{count}"), "KChess").to_string(),
+            )
+        }
+        ("GET", "/api/external-engine") => Reply::Json(
+            200,
+            json!([
+                engine("eei_kchess0", "KChess"),
+                engine("eei_kchess1", "KChess")
+            ])
+            .to_string(),
+        ),
+        (_, "/engine/api/external-engine/work") => Reply::Hang,
+        _ => Reply::Json(200, "{}".into()),
+    })
+    .await;
+    let profile = signed_in::open(&fixture.base).await;
+    let core = &profile.core;
+    core.call("resumeOnline", vec![]).await.unwrap();
+
+    let (first, second) = tokio::join!(
+        core.call("registerLichessEngine", vec![json!("Alice")]),
+        core.call("registerLichessEngine", vec![json!("Alice")]),
+    );
+    first.unwrap();
+    second.unwrap();
+    let secrets: Vec<Value> = fixture
+        .requests()
+        .iter()
+        .filter(|seen| seen.method == "POST" && seen.path() == "/api/external-engine")
+        .map(|seen| body(seen)["providerSecret"].clone())
+        .collect();
+    assert_eq!(secrets.len(), 2);
+    assert_eq!(secrets[0], secrets[1], "registered with different secrets");
+    let listed = core
+        .call("lichessEngines", vec![json!("Alice")])
+        .await
+        .unwrap();
+    assert_eq!(
+        (listed[0]["here"].clone(), listed[1]["here"].clone()),
+        (json!(true), json!(true)),
+        "{listed}"
+    );
+    core.close().await;
+}
+
+/// A registration cancelled after Lichess received it (the window closed), its answer lost: the
+/// next one is made with the same secret, so the first engine is still this profile's to serve.
+/// A new secret was once made, and the first engine could not be served from here.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancelled_registration_keeps_its_secret() {
+    let mut registered = 0;
+    let fixture = serve(move |seen| match (seen.method.as_str(), seen.path()) {
+        (_, "/api/stream/event") => Reply::Hang,
+        (_, "/api/account/playing") => Reply::Json(200, json!({ "nowPlaying": [] }).to_string()),
+        ("POST", "/api/external-engine") => {
+            registered += 1;
+            if registered == 1 {
+                Reply::Hang
+            } else {
+                Reply::Json(200, engine("eei_kchess", "KChess").to_string())
+            }
+        }
+        (_, "/engine/api/external-engine/work") => Reply::Hang,
+        _ => Reply::Json(200, "{}".into()),
+    })
+    .await;
+    let profile = signed_in::open(&fixture.base).await;
+    let core = &profile.core;
+    core.call("resumeOnline", vec![]).await.unwrap();
+    let registrations = || {
+        fixture
+            .requests()
+            .into_iter()
+            .filter(|seen| seen.method == "POST" && seen.path() == "/api/external-engine")
+            .map(|seen| body(&seen)["providerSecret"].clone())
+            .collect::<Vec<Value>>()
+    };
+    {
+        let first = core.call("registerLichessEngine", vec![json!("Alice")]);
+        tokio::pin!(first);
+        tokio::select! {
+            biased;
+            _ = &mut first => panic!("Lichess never answers it"),
+            () = support::wait_until(Duration::from_secs(20), "the first registration", || {
+                (!registrations().is_empty()).then_some(())
+            }) => {}
+        }
+    }
+    core.call("registerLichessEngine", vec![json!("Alice")])
+        .await
+        .unwrap();
+    let secrets = registrations();
+    assert_eq!(secrets.len(), 2);
+    assert_eq!(secrets[0], secrets[1]);
+    core.close().await;
+}
+
 /// An id that is not Lichess's, or a name too short, is refused before anything is sent.
 #[tokio::test]
 async fn a_bad_engine_or_name_is_refused() {
@@ -281,6 +391,15 @@ async fn a_bad_engine_or_name_is_refused() {
 
 /// A provider serving the fake engine, logging to `log`, from the engine host at `base`.
 fn serving(base: &str, log: &std::path::Path) -> Provider {
+    serving_unless(base, log, Arc::new(|| false))
+}
+
+/// `serving`, with `blocked` saying whether the person plays a live game.
+fn serving_unless(
+    base: &str,
+    log: &std::path::Path,
+    blocked: Arc<dyn Fn() -> bool + Send + Sync>,
+) -> Provider {
     let host = support::host();
     let ctx = support::context(&host, support::scheduler(2, false), "search", log);
     let provider = Provider::new(ctx);
@@ -295,7 +414,7 @@ fn serving(base: &str, log: &std::path::Path) -> Provider {
         ProviderParts {
             host: EngineHost::new(LichessClient::with_base(base, policy)),
             configured: Arc::new(|| Box::pin(async { Ok(support::fake_path()) })),
-            blocked: Arc::new(|| false),
+            blocked,
         },
     );
     assert!(provider.serving());
@@ -441,5 +560,55 @@ async fn a_live_game_or_a_new_engine_ends_the_search_and_serving_goes_on() {
         "{received:?}"
     );
     assert!(provider.serving());
+    provider.stop();
+}
+
+/// A live game that begins while the provider waits for a request finds no search to stop; the
+/// request that then arrives is not searched. Once, it was, and the engine helped during the game.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_request_that_arrives_during_a_live_game_is_not_searched() {
+    let game = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let mut handed = 0;
+    let started = Arc::clone(&game);
+    let fixture = serve(move |seen| match seen.path() {
+        "/api/external-engine/work" if handed < 2 => {
+            handed += 1;
+            // The first request comes as a live game begins; the second after it ended.
+            let moves = if handed == 1 {
+                started.store(true, std::sync::atomic::Ordering::SeqCst);
+                json!(["e2e4"])
+            } else {
+                json!([])
+            };
+            Reply::Json(
+                200,
+                json!({ "id": format!("job{handed}"),
+                        "work": { "sessionId": "s", "variant": "chess", "initialFen": START,
+                                  "moves": moves, "depth": 12 },
+                        "engine": engine("eei_kchess", "KChess") })
+                .to_string(),
+            )
+        }
+        "/api/external-engine/work" => Reply::Hang,
+        _ => Reply::Json(200, "{}".into()),
+    })
+    .await;
+    let log = support::log_path("provider-blocked");
+    // The game is reported once, then it ends.
+    let provider = serving_unless(
+        &fixture.base,
+        &log,
+        Arc::new(move || game.swap(false, std::sync::atomic::Ordering::SeqCst)),
+    );
+    fixture.requested("/api/external-engine/work/job2", 1).await;
+    assert!(
+        fixture.to("/api/external-engine/work/job1").is_empty(),
+        "the request of the game's time was answered"
+    );
+    let received = support::received(&log);
+    assert!(
+        !received.iter().any(|line| line.ends_with("moves e2e4")),
+        "{received:?}"
+    );
     provider.stop();
 }
