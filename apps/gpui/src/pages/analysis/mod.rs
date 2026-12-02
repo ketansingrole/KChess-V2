@@ -1056,7 +1056,18 @@ impl AnalysisPage {
     }
 
     /// The board's game is now `game` of a game database: Save changes replaces that one.
-    pub fn saved_to_database(&mut self, game: DatabaseGame, cx: &mut Context<Self>) {
+    /// The game saved from the board at `navigation` is `game` of a database, unless another
+    /// document took the board meanwhile: it once became that game, and its Save changes then
+    /// wrote over it.
+    pub fn saved_to_database(
+        &mut self,
+        game: DatabaseGame,
+        navigation: u64,
+        cx: &mut Context<Self>,
+    ) {
+        if self.navigation != navigation {
+            return;
+        }
         self.review
             .origin
             .get_or_insert_with(Default::default)

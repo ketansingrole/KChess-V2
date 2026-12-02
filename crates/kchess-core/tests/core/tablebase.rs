@@ -299,6 +299,24 @@ async fn the_core_answers_a_covered_tablebase_lookup_from_the_tables_on_disk() {
         "asked Lichess: {:?}",
         lichess.requests()
     );
+    // The same position in Antichess is not the standard tables' to answer: Lichess's
+    // Antichess tablebase is asked. They once answered it as standard chess.
+    core.call(
+        "positionLookup",
+        vec![
+            json!("tablebase"),
+            json!(KQVK_WIN),
+            json!({ "variant": "antichess" }),
+        ],
+    )
+    .await
+    .expect_err("this Lichess has no tablebase");
+    let asked: Vec<String> = lichess
+        .requests()
+        .iter()
+        .map(|request| request.path().to_string())
+        .collect();
+    assert_eq!(asked, ["/tablebase/antichess"]);
 
     let deleted = core.call("tablebaseDelete", vec![]).await.expect("deletes");
     assert_eq!(deleted["files"], 0);

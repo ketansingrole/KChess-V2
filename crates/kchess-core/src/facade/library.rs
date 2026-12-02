@@ -103,10 +103,41 @@ impl LibraryApi for Core {
             .filter(|entry| entry.id != chapter.0)
             .map(|entry| entry.id.clone())
             .collect();
+        // The study as it was asked of Lichess: changed since (another window downloaded it
+        // again, whose chapters took their ids by place), the chapter's id may name another.
+        let asked: Vec<String> = study
+            .chapters
+            .iter()
+            .map(|entry| entry.id.clone())
+            .collect();
+        let asked_baseline = cloud.downloaded_pgn.clone();
         let now = now_ms() as f64;
         let result = self
             .database
             .write_async(move |ctx| {
+                let now_held = library_import::read_study_rows(
+                    ctx.db,
+                    library_import::StudyBodies::Only(Some(&id.0)),
+                )?
+                .into_iter()
+                .filter_map(studies::Stored::into_study)
+                .find(|study| study.id == id.0);
+                let unchanged = now_held.is_some_and(|study| {
+                    study
+                        .chapters
+                        .iter()
+                        .map(|entry| &entry.id)
+                        .eq(asked.iter())
+                        && study
+                            .cloud
+                            .is_some_and(|cloud| cloud.downloaded_pgn == asked_baseline)
+                });
+                if !unchanged {
+                    return Err(CoreError::new(
+                        "The chapter was deleted on Lichess, but the study changed here \
+                         meanwhile. Download it again.",
+                    ));
+                }
                 let removed = library::run_study_command(
                     ctx.db,
                     StudyCommand::RemoveChapter {

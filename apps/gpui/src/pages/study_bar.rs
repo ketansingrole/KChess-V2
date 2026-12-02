@@ -526,6 +526,8 @@ impl StudyBar {
                 .ok();
                 return;
             }
+            // The board the chapter left: reopened on the study only while it stays so.
+            let emptied = analysis.read_with(cx, |analysis, _| analysis.empty_board());
             let Ok(deleted) = this.update(cx, |_, cx| {
                 cx.global::<crate::core::AppCore>().request(
                     kchess_contracts::calls::DeleteCloudChapter {
@@ -556,11 +558,16 @@ impl StudyBar {
                         Some(chapter.clone())
                     }
                 };
-                let opened = analysis.update(cx, |analysis, cx| {
-                    analysis.open_study(&id, next.as_deref(), cx)
-                });
-                if let Err(cause) = opened {
-                    this.chapter_error = Some(cause);
+                // Another game opened, moves entered or details typed while Lichess answered:
+                // the board keeps them. The study once opened over them.
+                let untouched = emptied.is_some() && analysis.read(cx).empty_board() == emptied;
+                if untouched {
+                    let opened = analysis.update(cx, |analysis, cx| {
+                        analysis.open_study(&id, next.as_deref(), cx)
+                    });
+                    if let Err(cause) = opened {
+                        this.chapter_error = Some(cause);
+                    }
                 }
                 cx.notify();
             })
@@ -942,8 +949,9 @@ fn restore(
 }
 
 /// Saves the board's game in the database `into`, or a new one named `name`, in the place of
-/// game `replacing` when given; the board's game is then that database's game.
-fn save_game(
+/// game `replacing` when given; the board's game is then that database's game, while the board
+/// still holds it.
+pub(crate) fn save_game(
     analysis: &Entity<AnalysisPage>,
     into: Option<String>,
     name: Option<String>,
@@ -951,7 +959,10 @@ fn save_game(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let pgn = analysis.read(cx).pgn();
+    let (pgn, navigation) = {
+        let analysis = analysis.read(cx);
+        (analysis.pgn(), analysis.navigation())
+    };
     let save = crate::game_db::save_game(into, name, replacing, pgn, cx);
     let analysis = analysis.downgrade();
     window
@@ -965,7 +976,9 @@ fn save_game(
                             game: saved.game,
                         };
                         analysis
-                            .update(cx, |analysis, cx| analysis.saved_to_database(game, cx))
+                            .update(cx, |analysis, cx| {
+                                analysis.saved_to_database(game, navigation, cx)
+                            })
                             .ok();
                         Notification::success(format!("Saved to {}", saved.database.name))
                     }

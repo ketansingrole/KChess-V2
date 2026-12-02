@@ -168,6 +168,35 @@ async fn dropping_the_producer_releases_its_pending_key_for_retry() {
     assert_eq!(fixture.requests().len(), 2);
 }
 
+/// Two windows look up one position; the first moves on, cancelling its lookup. The second,
+/// still waiting for that position, asks again and gets its answer, where it once failed as
+/// cancelled.
+#[tokio::test]
+async fn a_lookup_joined_by_another_outlives_its_first_caller() {
+    let mut calls = 0;
+    let fixture = serve(move |_| {
+        calls += 1;
+        if calls == 1 {
+            Reply::Hang
+        } else {
+            Reply::Json(200, opening_body().to_string())
+        }
+    })
+    .await;
+    let service = lookups(&fixture.base, 1_000).service;
+    let first = service.lookup(Kind::Opening, INITIAL, None);
+    let second = service.lookup(Kind::Opening, INITIAL, None);
+    tokio::pin!(second);
+    {
+        tokio::pin!(first);
+        tokio::select! { biased; _ = &mut first => panic!("fixture hangs"), _ = wait_for_requests(&fixture, 1) => {} }
+        assert!(futures_util::poll!(&mut second).is_pending());
+    }
+    let found = second.await.expect("the second caller's answer");
+    assert_eq!(found.saved.moves[0].san, "e4");
+    assert_eq!(fixture.requests().len(), 2);
+}
+
 #[tokio::test]
 async fn lifetime_cancellation_also_stops_master_game_downloads() {
     let fixture = serve(|_| Reply::Hang).await;

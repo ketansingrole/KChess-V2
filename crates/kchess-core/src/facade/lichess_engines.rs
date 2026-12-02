@@ -43,6 +43,9 @@ impl Core {
             .map_err(|_| CoreError::new("The engine could not be registered."))?;
         let secret = kchess_delta::hex(&bytes);
         state.sealed = Some(self.capabilities.encrypt(&secret).await?);
+        // Kept before Lichess hears of it: a registration cancelled after Lichess made it, its
+        // answer lost, is still this profile's to serve. A new secret was once made next time.
+        self.save_provider_state(state.clone()).await?;
         Ok(secret)
     }
 
@@ -75,13 +78,23 @@ impl Core {
             Arc::clone(&self.host),
         );
         let (provider, parts) = (self.provider.clone(), self.provider_parts());
+        let edits = Arc::clone(&self.provider_edits);
+        let closed = Arc::clone(&self.closed);
         runtime.spawn(async move {
             let resumed = async {
+                // One change at a time with the person's: serving turned off while this read
+                // the saved state was once turned on again from what it had read.
+                let _editing = edits.lock().await;
                 let state = database.read_async(stored::provider).await?;
                 let (true, Some(sealed)) = (state.serving, state.sealed) else {
                     return Ok(());
                 };
                 let secret = capabilities.decrypt(&sealed).await?;
+                // The core closing meanwhile stopped a provider that was not yet serving: it
+                // stays stopped (closing takes the same lock to stop it).
+                if closed.load(std::sync::atomic::Ordering::SeqCst) {
+                    return Ok(());
+                }
                 provider.start(secret, parts);
                 Ok::<(), CoreError>(())
             };
@@ -142,6 +155,7 @@ impl Core {
 
     /// Registers this computer's engine and serves it from here.
     pub(crate) async fn register_this_engine(&self, account: &str) -> Result<Reply<LichessEngine>> {
+        let _editing = self.provider_edits.lock().await;
         let mut state = self.provider_state().await?;
         let secret = self.provider_secret(&mut state).await?;
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
@@ -174,6 +188,7 @@ impl Core {
         id: &str,
         name: &str,
     ) -> Result<Reply<LichessEngine>> {
+        let _editing = self.provider_edits.lock().await;
         let lichess = self.services.lichess();
         let Reply::Done(current) = lichess.external_engine(account, id).await? else {
             return Ok(Reply::NeedsReconnect);
@@ -207,6 +222,7 @@ impl Core {
 
     /// Unregisters an engine; with none left to serve, serving stops.
     pub(crate) async fn unregister_engine(&self, account: &str, id: &str) -> Result<Reply<bool>> {
+        let _editing = self.provider_edits.lock().await;
         let reply = self
             .services
             .lichess()
@@ -225,6 +241,7 @@ impl Core {
     }
 
     pub(crate) async fn set_serving(&self, on: bool) -> Result<bool> {
+        let _editing = self.provider_edits.lock().await;
         let mut state = self.provider_state().await?;
         if on {
             self.serve(&mut state).await?;

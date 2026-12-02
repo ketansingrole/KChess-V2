@@ -185,7 +185,8 @@ pub fn new_tab(
         ),
         // A sync or sign-out changes the games.
         cx.observe(&crate::accounts::handle(cx), |this, _, cx| {
-            this.load_lichess(cx)
+            this.load_lichess(cx);
+            this.account_changed(cx);
         }),
     ];
     (
