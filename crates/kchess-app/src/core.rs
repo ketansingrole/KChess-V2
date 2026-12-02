@@ -161,7 +161,8 @@ impl CoreBridge {
         C::Answer: Send,
     {
         let waiting = Waiting::start(&self.waiting);
-        let answer = abortable(self.runtime.handle(), self.handle.request(call));
+        let answer = self.held_back::<C, _>(self.handle.request(call));
+        let answer = abortable(self.runtime.handle(), answer);
         async move {
             let _waiting = waiting;
             answer.await
@@ -183,23 +184,36 @@ impl CoreBridge {
     where
         C::Answer: Send,
     {
-        let answer = self.handle.request(call);
-        #[cfg(any(test, feature = "test-support"))]
-        let answer = {
-            let release = held(&self.held)
-                .as_ref()
-                .filter(|(method, _)| *method == C::METHOD)
-                .map(|(_, released)| released.clone());
-            async move {
-                let answer = answer.await;
-                if let Some(mut release) = release {
-                    // The sender is dropped only after it released them.
-                    release.wait_for(|released| *released).await.ok();
-                }
-                answer
-            }
-        };
+        let answer = self.held_back::<C, _>(self.handle.request(call));
         self.spawn(answer)
+    }
+
+    /// `answer`, held back while a test holds the answers to `C` (`CoreBridge::hold`).
+    #[cfg(any(test, feature = "test-support"))]
+    fn held_back<C: CoreCall, F: Future<Output: Send> + Send + 'static>(
+        &self,
+        answer: F,
+    ) -> impl Future<Output = F::Output> + Send + 'static + use<C, F> {
+        let release = held(&self.held)
+            .as_ref()
+            .filter(|(method, _)| *method == C::METHOD)
+            .map(|(_, released)| released.clone());
+        async move {
+            let answer = answer.await;
+            if let Some(mut release) = release {
+                // The sender is dropped only after it released them.
+                release.wait_for(|released| *released).await.ok();
+            }
+            answer
+        }
+    }
+
+    #[cfg(not(any(test, feature = "test-support")))]
+    fn held_back<C: CoreCall, F: Future<Output: Send> + Send + 'static>(
+        &self,
+        answer: F,
+    ) -> impl Future<Output = F::Output> + Send + 'static + use<C, F> {
+        answer
     }
 
     /// A typed core call waited for: only before the window opens, as the app needs its library
