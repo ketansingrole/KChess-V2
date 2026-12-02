@@ -44,11 +44,24 @@ impl std::fmt::Display for Turn {
 }
 
 /// Where a page's loading of something is: whether it waits for an answer, and what failed.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct Loading {
     epoch: Epoch,
     busy: bool,
     error: Option<SharedString>,
+    /// The latest `load`'s wait for its answer. Replaced, the earlier request's future is
+    /// dropped: one made with `AppCore::lookup` is then cancelled in the core, not left to run.
+    work: Option<Task<()>>,
+}
+
+impl std::fmt::Debug for Loading {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Loading")
+            .field("epoch", &self.epoch)
+            .field("busy", &self.busy)
+            .field("error", &self.error)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Loading {
@@ -60,9 +73,10 @@ impl Loading {
     }
 
     /// Ask the core for what the page shows, the way every page loads: answers to earlier loads no
-    /// longer count, the page is busy until this one's answer, and a failure is logged under
-    /// `area` and shown (`error`). `done` receives the latest answer, a failure included, to keep
-    /// or clear what the page showed; `slot` finds this `Loading` in the view again.
+    /// longer count, and their requests are dropped (`work`), the page is busy until this one's
+    /// answer, and a failure is logged under `area` and shown (`error`). `done` receives the
+    /// latest answer, a failure included, to keep or clear what the page showed; `slot` finds
+    /// this `Loading` in the view again.
     pub fn load<V: 'static, T: 'static>(
         &mut self,
         cx: &mut Context<V>,
@@ -72,7 +86,7 @@ impl Loading {
         done: impl FnOnce(&mut V, Result<T, CoreError>, &mut Context<V>) + 'static,
     ) {
         let turn = self.start();
-        cx.spawn(async move |this, cx| {
+        self.work = Some(cx.spawn(async move |this, cx| {
             let answer = request.await;
             this.update(cx, |view, cx| {
                 if slot(view).settle(turn, area, &answer) {
@@ -81,8 +95,7 @@ impl Loading {
                 }
             })
             .ok();
-        })
-        .detach();
+        }));
     }
 
     /// The answer to `turn` arrived: whether it is the latest request's, which ends the loading,
@@ -101,6 +114,7 @@ impl Loading {
     /// no failure is shown.
     pub fn stop(&mut self) {
         self.epoch.invalidate();
+        self.work = None;
         self.busy = false;
         self.error = None;
     }

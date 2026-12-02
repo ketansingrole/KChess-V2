@@ -419,11 +419,22 @@ impl Inner {
 
 /// The databases `files` names, open to read; one being written for the first time is left out,
 /// having nothing to read yet.
-fn open_references(files: Vec<(String, PathBuf)>) -> Vec<(String, rusqlite::Connection)> {
+fn open_references(
+    files: Vec<(String, PathBuf)>,
+    stopped: &Arc<AtomicBool>,
+) -> Vec<(String, rusqlite::Connection)> {
     files
         .into_iter()
-        .filter_map(|(id, file)| Some((id, schema::open_read(&file).ok()?)))
+        .filter_map(|(id, file)| Some((id, open_stoppable(&file, stopped).ok()?)))
         .collect()
+}
+
+/// `file` opened for one read its caller may give up on: once `stopped` is raised, the
+/// statement running is interrupted, not only the loop between them.
+fn open_stoppable(file: &Path, stopped: &Arc<AtomicBool>) -> Result<rusqlite::Connection> {
+    let mut db = schema::open_read(file)?;
+    crate::store::sql::stop_when(&mut db, Arc::clone(stopped))?;
+    Ok(db)
 }
 
 /// What a download asked to stop answers, whatever stopped it.
@@ -718,7 +729,8 @@ impl GameDbService {
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let lane = self.inner.reader(id)?;
-        lane.run(move |db| edit::selected(db, &selection, &stopped))
+        let flag = Arc::clone(&stopped);
+        lane.run_stoppable(stopped, move |db| edit::selected(db, &selection, &flag))
             .await
     }
 
@@ -1122,16 +1134,23 @@ impl GameDbService {
     }
 
     pub async fn games(&self, query: GameDbQuery) -> Result<GameDbPage> {
-        // A search the caller dropped (a newer one replaced it) stops replaying games for nobody.
+        // A search the caller dropped (a newer one replaced it, typed a letter later) stops
+        // replaying games and counting matches for nobody, and frees the file's lane.
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let listed = Arc::clone(&self.inner.listed);
         let result = match self.inner.reader(&query.database) {
             Ok(lane) if query.position.is_some() || scan::deep(&query) => {
-                lane.run(move |db| explore::games_at(db, &query, &listed, &stopped))
+                let flag = Arc::clone(&stopped);
+                lane.run_stoppable(stopped, move |db| {
+                    explore::games_at(db, &query, &listed, &flag)
+                })
+                .await
+            }
+            Ok(lane) => {
+                lane.run_stoppable(stopped, move |db| search::games(db, &query))
                     .await
             }
-            Ok(lane) => lane.run(move |db| search::games(db, &query)).await,
             Err(error) => Err(error),
         };
         drop(stop);
@@ -1166,8 +1185,9 @@ impl GameDbService {
         let stopped = Arc::clone(&stop.0);
         let result = match self.inner.reader(&id) {
             Ok(lane) => {
-                lane.run(move |db| {
-                    explore::lookup(db, &id, &fen, &options, crate::time::now_ms(), &stopped)
+                let flag = Arc::clone(&stopped);
+                lane.run_stoppable(stopped, move |db| {
+                    explore::lookup(db, &id, &fen, &options, crate::time::now_ms(), &flag)
                 })
                 .await
             }
@@ -1204,7 +1224,7 @@ impl GameDbService {
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
-            opening::report(&open_references(files), &fen, &stopped)
+            opening::report(&open_references(files, &stopped), &fen, &stopped)
         })
         .await
         .map_err(|_| CoreError::new("Game database stopped. Retry the operation."))
@@ -1221,7 +1241,7 @@ impl GameDbService {
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
-            novelty::find(&open_references(files), &line, &stopped)
+            novelty::find(&open_references(files, &stopped), &line, &stopped)
         })
         .await
         .map_err(|_| CoreError::new("The databases could not be read. Try again."))
@@ -1241,7 +1261,7 @@ impl GameDbService {
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
-            repertoire::check(&open_references(files), &steps, &stopped)
+            repertoire::check(&open_references(files, &stopped), &steps, &stopped)
         })
         .await
         .map_err(|_| CoreError::new("The databases could not be read. Try again."))
@@ -1266,7 +1286,7 @@ impl GameDbService {
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
-            let db = schema::open_read(&file)?;
+            let db = open_stoppable(&file, &stopped)?;
             repertoire::your_games(&db, &steps, color, &names, &stopped)
         })
         .await
@@ -1295,7 +1315,7 @@ impl GameDbService {
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
-            let db = schema::open_read(&file)?;
+            let db = open_stoppable(&file, &stopped)?;
             repertoire::player_games(&db, &steps, color, &player.username, &stopped)
         })
         .await
@@ -1329,7 +1349,7 @@ impl GameDbService {
         let result = tokio::task::spawn_blocking(move || {
             // Opening the tables reads their folder: off the async threads.
             let tables = tablebases.tables();
-            let db = schema::open_read(&file)?;
+            let db = open_stoppable(&file, &stopped)?;
             insights::insights(
                 &*host,
                 &db,
@@ -1371,7 +1391,7 @@ impl GameDbService {
                     ..YourEndgames::default()
                 });
             }
-            let db = schema::open_read(&file)?;
+            let db = open_stoppable(&file, &stopped)?;
             let (games, endgames) = endgames::your_endgames(&db, &names, &tables, &stopped)?;
             Ok(YourEndgames {
                 tables: true,
@@ -1407,7 +1427,7 @@ impl GameDbService {
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
-            let db = schema::open_read(&file)?;
+            let db = open_stoppable(&file, &stopped)?;
             let (games, tree) = repertoire::build(&db, color, &names, &stopped)?;
             let moves = tree_moves(&tree);
             let pgn = tree.to_pgn().map_err(CoreError::new)?;

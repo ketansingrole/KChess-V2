@@ -152,6 +152,11 @@ pub struct DatabasePage {
     total: usize,
     /// `gameDbGames`'s load: answers to an earlier page or filter are dropped.
     loading: Loading,
+    /// The search last sent, until it failed: typing that leaves it as it was (a year half
+    /// typed) does not send it again.
+    asked: Option<GameDbQuery>,
+    /// Typing's wait for it to settle (`player_search::SEARCH_WAIT`), replaced at each key.
+    typing: Option<Task<()>>,
     /// Its games were refused while help was held back: listed once it is lent.
     refused: Refused,
     _subscriptions: Vec<Subscription>,
@@ -369,8 +374,7 @@ impl DatabasePage {
                 // Typing keeps the last answer's games until the next one comes, where a choice
                 // clears them (`reload`): cleared, they flashed the loading line at each key.
                 if let InputEvent::Change = event {
-                    this.page = 0;
-                    this.load(cx);
+                    this.typed(cx);
                 }
             }));
         }
@@ -419,6 +423,8 @@ impl DatabasePage {
             database: kept.database,
             listed: Vec::new(),
             read_from: None,
+            asked: None,
+            typing: None,
             database_select,
             player_input,
             side_select,
@@ -584,10 +590,36 @@ impl DatabasePage {
             .map(|info| (info.games, info.updated_at))
     }
 
+    /// A filter was typed in: once typing settles, the first page of what the filters match, if
+    /// that is not the search already sent.
+    fn typed(&mut self, cx: &mut Context<Self>) {
+        self.typing = Some(cx.spawn(async move |this, cx| {
+            // As names are searched: in a database of millions of games, a letter's search may
+            // take seconds.
+            cx.background_executor()
+                .timer(kchess_board::player_search::SEARCH_WAIT)
+                .await;
+            this.update(cx, |this, cx| {
+                let asked = this
+                    .database
+                    .clone()
+                    .map(|database| this.query(database, cx));
+                if asked.is_none() || asked != this.asked {
+                    this.page = 0;
+                    this.load(cx);
+                }
+            })
+            .ok();
+        }));
+    }
+
     fn load(&mut self, cx: &mut Context<Self>) {
+        // A search sent now replaces the one typing waited to send.
+        self.typing = None;
         self.read_from = self.edited(cx);
         self.refused.asking();
         let Some(database) = self.database.clone() else {
+            self.asked = None;
             self.loading.stop();
             self.games.clear();
             self.total = 0;
@@ -595,7 +627,10 @@ impl DatabasePage {
             return;
         };
         let query = self.query(database, cx);
-        let request = cx.global::<AppCore>().request(calls::GameDbGames { query });
+        self.asked = Some(query.clone());
+        // Replaced by a newer search before its answer, it is dropped (`Loading::load`), which
+        // stops it in the core rather than counting a million games for nobody.
+        let request = cx.global::<AppCore>().lookup(calls::GameDbGames { query });
         self.loading.load(
             cx,
             "database",
@@ -615,6 +650,7 @@ impl DatabasePage {
                         }
                     }
                     Err(_) => {
+                        this.asked = None;
                         this.games.clear();
                         this.total = 0;
                     }
