@@ -657,11 +657,14 @@ fn read_leaderboard(body: &LeaderboardRaw, perf: &str) -> Vec<LeaderboardEntry> 
         .collect()
 }
 
-/// The imported games in a PGN download, at most `IMPORTS_MAX`.
+/// The imported games in a PGN download, at most `IMPORTS_MAX`: each with moves or a position
+/// set up (an empty FEN tag sets none up).
 fn read_imports(text: &str) -> Vec<UploadedGame> {
     kchess_domain::pgn::parse_pgn(text)
         .iter()
-        .filter(|game| game.main_line().next().is_some() || game.header("FEN").is_some())
+        .filter(|game| {
+            game.main_line().next().is_some() || kchess_domain::position::setup_fen(game).is_some()
+        })
         .take(IMPORTS_MAX)
         .map(|game| {
             let tag = |name: &str| {

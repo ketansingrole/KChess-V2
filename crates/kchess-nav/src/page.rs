@@ -365,6 +365,7 @@ trait AnyPage {
     fn run_role(&self, role: ActionRole, window: &mut Window, cx: &mut App);
     fn has_role(&self, role: ActionRole, cx: &App) -> bool;
     fn new_here(&self, window: &mut Window, cx: &mut App);
+    fn observe(&self, on_notify: Box<dyn FnMut(&mut App)>, cx: &mut App) -> Subscription;
 }
 
 impl<V: PageView> AnyPage for Entity<V> {
@@ -437,6 +438,10 @@ impl<V: PageView> AnyPage for Entity<V> {
 
     fn new_here(&self, window: &mut Window, cx: &mut App) {
         V::new_here(self, window, cx);
+    }
+
+    fn observe(&self, mut on_notify: Box<dyn FnMut(&mut App)>, cx: &mut App) -> Subscription {
+        cx.observe(self, move |_, cx| on_notify(cx))
     }
 }
 
@@ -641,6 +646,12 @@ impl PageHandle {
 
     pub fn new_here(&self, window: &mut Window, cx: &mut App) {
         self.0.new_here(window, cx);
+    }
+
+    /// Call `on_notify` whenever the page changes, as its actions may, until the subscription
+    /// is dropped.
+    pub fn observe(&self, on_notify: impl FnMut(&mut App) + 'static, cx: &mut App) -> Subscription {
+        self.0.observe(Box::new(on_notify), cx)
     }
 }
 

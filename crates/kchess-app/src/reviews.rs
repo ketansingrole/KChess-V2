@@ -4,6 +4,7 @@
 
 use kchess_contracts::calls;
 use std::collections::VecDeque;
+use std::rc::Rc;
 
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Subscription};
 use kchess_contracts::Level;
@@ -16,21 +17,28 @@ use crate::core::{AppCore, ClientEvent, CoreEvent};
 const CACHE_SIZE: usize = 24;
 
 /// The reviews seen lately, least recently seen first; the pinned one stays however many others
-/// come in.
+/// come in. Each is shared ([`ReviewCache::shared`]), and a review that changes is a new one: a
+/// view that worked something out from a review tells whether it still holds by its identity
+/// (`Rc::ptr_eq`), without copying or comparing every move's evaluation.
 #[derive(Default)]
 pub struct ReviewCache {
-    reviews: VecDeque<StoredReview>,
+    reviews: VecDeque<Rc<StoredReview>>,
     pinned: String,
 }
 
 impl ReviewCache {
     pub fn get(&self, key: &str) -> Option<&StoredReview> {
+        self.shared(key).map(|review| &**review)
+    }
+
+    /// The review of `key`, shared: the same `Rc` until the review changes.
+    pub fn shared(&self, key: &str) -> Option<&Rc<StoredReview>> {
         self.reviews.iter().find(|review| review.key == key)
     }
 
     pub fn remember(&mut self, review: StoredReview) {
         self.reviews.retain(|known| known.key != review.key);
-        self.reviews.push_back(review);
+        self.reviews.push_back(Rc::new(review));
         while self.reviews.len() > CACHE_SIZE {
             let Some(index) = self
                 .reviews
@@ -155,6 +163,11 @@ impl ReviewStore {
 
     pub fn get(&self, key: &str) -> Option<&StoredReview> {
         self.cache.get(key)
+    }
+
+    /// The review of `key`, shared (`ReviewCache::shared`).
+    pub fn shared(&self, key: &str) -> Option<Rc<StoredReview>> {
+        self.cache.shared(key).cloned()
     }
 
     /// Keep the review on the board whatever else streams in.
