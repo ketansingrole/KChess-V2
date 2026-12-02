@@ -1,12 +1,12 @@
 //! Watch: a player's game found from their name, its spectators' chat, the followed players'
 //! games, boards side by side, a channel's other games, Lichess's featured game and the
-//! streamers. Each test reads what the app asked `fake_lichess` (`watch_sent`), by ids no other
+//! streamers and simuls. Each test reads what the app asked `fake_lichess` (`watch_sent`), by ids no other
 //! test uses.
 
 use super::Harness;
 use super::fake_lichess::{
-    FOLLOWED_GAME, FOLLOWED_PAIR, IDLE_PLAYER, MORE_GAMES, STREAMED_GAME, STREAMER, TV_FEATURED,
-    WATCHED_GAME, WATCHED_PLAYER, watch_sent,
+    FOLLOWED_GAME, FOLLOWED_PAIR, IDLE_PLAYER, MORE_GAMES, SIMUL_GAME, STREAMED_GAME, STREAMER,
+    TV_FEATURED, WATCHED_GAME, WATCHED_PLAYER, watch_sent,
 };
 use crate::pages::watch::Tab;
 
@@ -261,4 +261,27 @@ fn a_streamer_opens_their_lichess_game(cx: &mut gpui_kit::TestAppContext) {
     app.click(("watch-streamer", 0usize));
     wait_for_sent(&mut app, &format!("/api/user/{STREAMER}/current-game"));
     watching(&mut app, STREAMED_GAME);
+}
+
+/// Simuls lists the simul running before the one still taking players; the running one opens
+/// its host's game, and the other only says who waits.
+#[gpui_kit::test]
+fn a_running_simul_opens_its_hosts_game(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.open("Watch");
+    choose_tab(&mut app, Tab::Simuls);
+    wait_for_sent(&mut app, "GET /api/simul");
+    reveal(&mut app, ("watch-simul", 1usize));
+    let waiting = app.find(("watch-simul", 1usize));
+    assert_eq!(
+        waiting.label(),
+        Some("Walter simul, 2210 · Standard · 4 waiting")
+    );
+    reveal(&mut app, ("watch-simul", 0usize));
+    assert_eq!(
+        app.find(("watch-simul", 0usize)).label(),
+        Some("Watch Simone simul")
+    );
+    app.click(("watch-simul", 0usize));
+    watching(&mut app, SIMUL_GAME);
 }
