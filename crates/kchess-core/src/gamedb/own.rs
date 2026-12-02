@@ -103,7 +103,11 @@ pub(super) fn start(inner: &Arc<Inner>, database: Arc<Database>, quiet: Duration
     if task.is_some() || inner.own.lifetime.is_cancelled() {
         return;
     }
-    *task = Some(tokio::spawn(keep(Arc::clone(inner), database, quiet)));
+    *task = Some(crate::tasks::spawn(keep(
+        Arc::clone(inner),
+        database,
+        quiet,
+    )));
 }
 
 /// Ends the keeper; `close` waits for it.

@@ -23,6 +23,42 @@ fn open(dir: &Path, host: &Arc<TestHost>) -> Arc<Core> {
     Arc::new(Core::open(Config::new(dir.to_path_buf()), host.clone()).expect("the profile opens"))
 }
 
+/// Work a call left running in the background (a watch of the accounts, a download's progress,
+/// a sync) is the core's: closing stops it and waits for it to end before the database and the
+/// profile are let go. Before, it was spawned detached and could write to a closed core.
+#[tokio::test]
+async fn closing_stops_the_work_a_call_left_running() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    struct Dropped(Arc<AtomicBool>);
+    impl Drop for Dropped {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+    let dir = tempfile::tempdir().expect("profile");
+    let host = TestHost::new();
+    let core = open(dir.path(), &host);
+    let stopped = Arc::new(AtomicBool::new(false));
+    // As a call spawns it: in the core's scope, through the core's one way to spawn.
+    let guard = Dropped(Arc::clone(&stopped));
+    let left = core
+        .scope_for_tests()
+        .run(async move {
+            kchess_core::tasks::spawn(async move {
+                let _guard = guard;
+                std::future::pending::<()>().await;
+            })
+        })
+        .await;
+    assert_eq!(core.scope_for_tests().running(), 1);
+    tokio::time::timeout(LIMIT, core.close())
+        .await
+        .expect("close returns");
+    assert!(stopped.load(Ordering::SeqCst), "the work stopped");
+    assert!(left.await.is_err_and(|ended| ended.is_cancelled()));
+    assert_eq!(core.scope_for_tests().running(), 0);
+}
+
 #[tokio::test]
 async fn closing_ends_an_engine_search_in_flight() {
     let dir = tempfile::tempdir().expect("profile");

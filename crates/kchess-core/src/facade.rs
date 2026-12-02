@@ -101,7 +101,7 @@ impl CoreApi for Core {
             let Ok(runtime) = tokio::runtime::Handle::try_current() else {
                 return;
             };
-            runtime.spawn(async move {
+            crate::tasks::spawn_on(&runtime, async move {
                 if let Err(cause) = online.watch_accounts().await {
                     host.log(
                         Level::Warn,
@@ -339,6 +339,8 @@ impl Core {
         )
         .await;
         self.tracker.wait().await;
+        // What the calls left running in the background stops before what it writes to closes.
+        self.scope.close().await;
         self.services.reset();
         self.usage.close();
         self.puzzles.close().await;

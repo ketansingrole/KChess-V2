@@ -85,12 +85,109 @@ pub(crate) fn on_drop<F: FnOnce()>(undo: F) -> OnDrop<F> {
     OnDrop(Some(undo))
 }
 
-/// `tokio::spawn` for detached work: `on_panic` runs if `work` panics.
+/// What a core's background work belongs to: every task spawned while one of its calls runs, or
+/// from such a task, is the core's, and closing the core stops it and waits for it to end
+/// (`Scope::close`). Before, background work (a watch of the accounts, a download's progress, a
+/// sync a call left running) was spawned detached and could outlive the core it wrote to.
+#[derive(Clone, Default)]
+pub struct Scope {
+    inner: std::sync::Arc<ScopeInner>,
+}
+
+#[derive(Default)]
+struct ScopeInner {
+    tracker: tokio_util::task::TaskTracker,
+    /// The tasks still running, to stop on close; finished ones are let go as new ones come.
+    running: std::sync::Mutex<Vec<tokio::task::AbortHandle>>,
+    closed: std::sync::atomic::AtomicBool,
+}
+
+tokio::task_local! {
+    static SCOPE: Scope;
+}
+
+impl Scope {
+    /// Runs `work` in this scope: what it spawns (`spawn`) is this scope's.
+    pub async fn run<F: Future>(&self, work: F) -> F::Output {
+        SCOPE.scope(self.clone(), work).await
+    }
+
+    /// Spawns `work` as this scope's: it runs in this scope (what it spawns is the scope's too),
+    /// and closing the scope stops it. Spawned after the close, it is stopped at once.
+    pub fn spawn<F>(&self, work: F) -> tokio::task::JoinHandle<F::Output>
+    where
+        F: Future + Send + 'static,
+        F::Output: Send + 'static,
+    {
+        let scope = self.clone();
+        let task = self
+            .inner
+            .tracker
+            .spawn(async move { SCOPE.scope(scope, work).await });
+        let mut running = lock(&self.inner.running);
+        running.retain(|task| !task.is_finished());
+        if self.inner.closed.load(std::sync::atomic::Ordering::SeqCst) {
+            task.abort();
+        } else {
+            running.push(task.abort_handle());
+        }
+        task
+    }
+
+    /// Stops every task of this scope and waits for each to end; later ones stop at once.
+    pub async fn close(&self) {
+        self.inner
+            .closed
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        for task in lock(&self.inner.running).drain(..) {
+            task.abort();
+        }
+        self.inner.tracker.close();
+        self.inner.tracker.wait().await;
+    }
+
+    /// Runs `work`, which does not wait, in this scope: what it spawns is this scope's.
+    pub fn enter<T>(&self, work: impl FnOnce() -> T) -> T {
+        SCOPE.sync_scope(self.clone(), work)
+    }
+
+    /// How many of its tasks have not ended.
+    pub fn running(&self) -> usize {
+        self.inner.tracker.len()
+    }
+}
+
+/// Spawns `work` in the scope of the code spawning it (`Scope`): a core's call or one of its
+/// tasks, which the core's close stops and waits for. Outside any (a test of one service, the
+/// core still opening) it is spawned on its own, as `tokio::spawn` does.
+pub fn spawn<F>(work: F) -> tokio::task::JoinHandle<F::Output>
+where
+    F: Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    match SCOPE.try_with(Scope::clone) {
+        Ok(scope) => scope.spawn(work),
+        // The one spawn that belongs to no scope: there is none to belong to.
+        Err(_) => tokio::spawn(work),
+    }
+}
+
+/// `spawn` on `runtime`, for code that holds a runtime's handle rather than running on it.
+pub fn spawn_on<F>(runtime: &tokio::runtime::Handle, work: F) -> tokio::task::JoinHandle<F::Output>
+where
+    F: Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    let _entered = runtime.enter();
+    spawn(work)
+}
+
+/// Detached work in its scope (`spawn`): `on_panic` runs if `work` panics.
 pub(crate) fn spawn_guarded(
     work: impl Future<Output = ()> + Send + 'static,
     on_panic: impl FnOnce() + Send + 'static,
 ) -> tokio::task::JoinHandle<()> {
-    tokio::spawn(async move {
+    spawn(async move {
         if caught(work).await.is_err() {
             on_panic();
         }
@@ -183,6 +280,82 @@ mod tests {
     use super::*;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
+
+    /// What a scope's task spawns is the scope's too, however deep; closing stops all of it and
+    /// waits, and work spawned after the close is stopped at once.
+    #[tokio::test]
+    async fn a_scope_stops_its_tasks_and_theirs() {
+        let scope = Scope::default();
+        let (inner, spawned) = tokio::sync::oneshot::channel();
+        let outer = scope.spawn(async move {
+            let nested = spawn(std::future::pending::<()>());
+            let _ = inner.send(nested);
+            std::future::pending::<()>().await;
+        });
+        let nested = spawned.await.expect("the nested task");
+        assert_eq!(scope.running(), 2);
+        scope.close().await;
+        assert!(outer.await.is_err_and(|ended| ended.is_cancelled()));
+        assert!(nested.await.is_err_and(|ended| ended.is_cancelled()));
+        assert_eq!(scope.running(), 0);
+        let late = scope.run(async { spawn(async { 7 }) }).await;
+        assert!(late.await.is_err_and(|ended| ended.is_cancelled()));
+    }
+
+    /// Outside any scope, work is spawned on its own, as `tokio::spawn` does.
+    #[tokio::test]
+    async fn outside_a_scope_work_runs_on_its_own() {
+        assert_eq!(spawn(async { 7 }).await.expect("ran"), 7);
+    }
+
+    /// Every task the core spawns belongs to its scope: no source of the core spawns with
+    /// `tokio::spawn` or a runtime's `spawn` outside its tests, so closing the core stops all
+    /// of its work. Use `tasks::spawn` (or `spawn_on`).
+    #[test]
+    fn the_core_spawns_only_in_its_scope() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut found = Vec::new();
+        let mut folders = vec![root];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(&folder).expect("the sources") {
+                let path = entry.expect("an entry").path();
+                if path.is_dir() {
+                    folders.push(path);
+                    continue;
+                }
+                let name = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("");
+                if !name.ends_with(".rs")
+                    || matches!(name, "tasks.rs" | "tests.rs" | "test_host.rs")
+                {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).expect("a source");
+                let code = match text.find("\n#[cfg(test)]\nmod tests") {
+                    Some(tests) => &text[..tests],
+                    None => &text[..],
+                };
+                for (number, line) in code.lines().enumerate() {
+                    let line = line.trim_start();
+                    if line.starts_with("//") {
+                        continue;
+                    }
+                    if line.contains("tokio::spawn(")
+                        || line.contains("tokio::task::spawn(")
+                        || line.contains("runtime.spawn(")
+                    {
+                        found.push(format!("{}:{}", path.display(), number + 1));
+                    }
+                }
+            }
+        }
+        assert!(
+            found.is_empty(),
+            "spawned outside the core's scope: {found:#?}"
+        );
+    }
 
     /// A run asked for while its key runs answers with that run; a cancelled run leaves nothing
     /// for the next to join.

@@ -130,7 +130,7 @@ impl OnlineSession {
         };
         for (account, token) in started {
             let this = self.clone();
-            tokio::spawn(async move {
+            crate::tasks::spawn(async move {
                 this.watch_task(&account, &token).await;
                 // Ended on its own (gave up, refused): `watch` tries it again.
                 token.cancel();

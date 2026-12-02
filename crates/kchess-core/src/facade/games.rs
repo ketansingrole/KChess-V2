@@ -117,7 +117,7 @@ impl GamesApi for Core {
         let capabilities = Arc::clone(&self.capabilities);
         let focus = move || {
             let capabilities = Arc::clone(&capabilities);
-            tokio::spawn(async move {
+            crate::tasks::spawn(async move {
                 let _ = capabilities.focus().await;
             });
         };

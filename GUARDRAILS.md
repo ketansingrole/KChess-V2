@@ -114,6 +114,11 @@ whose CI did not run and pass every job, and every push to `main` runs CI to the
 
 ## Lifecycle ownership
 
+The core's background work belongs to its scope: spawn it with `kchess_core::tasks::spawn`,
+never `tokio::spawn` (`tasks::tests::the_core_spawns_only_in_its_scope` refuses one). A task
+spawned while a call runs, or from such a task, is the core's, and `Core::close` stops and waits
+for all of it before the database and the profile are let go.
+
 Replaceable work carries an epoch or generation, checked after every await before its answer is
 adopted (the app's pages do this for every lookup, read and search). What a page shows from the
 profile is a live read instead: the method names the areas it reads (`#[reads(..)]` in

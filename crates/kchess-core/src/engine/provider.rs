@@ -130,7 +130,7 @@ impl Provider {
             }
         }
         let inner = Arc::clone(&self.inner);
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             serve(&inner, &secret, &parts, &serving, generation).await;
             let mut running = lock(&inner.running);
             if running

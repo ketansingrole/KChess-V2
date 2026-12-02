@@ -117,6 +117,9 @@ pub struct Core {
     pub(crate) closed: Arc<AtomicBool>,
     /// The facade calls in flight; closing waits for them.
     pub(crate) tracker: TaskTracker,
+    /// The background work the core's calls and tasks spawned (`tasks::spawn`): closing stops it
+    /// and waits for it to end, before the database and the profile are let go.
+    pub(crate) scope: crate::tasks::Scope,
     /// The one-time import of an earlier release.
     pub(crate) migrated: OnceCell<()>,
     /// Held by the import as it runs on its own task: an import started again after its caller
@@ -179,6 +182,12 @@ fn engine_locations(config: &Config) -> EngineLocations {
 impl Core {
     /// Opens the core over `config`'s profile. Fails when a live core already owns that profile.
     pub fn open(config: Config, host: Arc<dyn Host>) -> Result<Core> {
+        let scope = crate::tasks::Scope::default();
+        scope.clone().enter(|| Core::opened(config, host, scope))
+    }
+
+    /// `open`, in the core's own scope: what its services spawn as they start is the core's.
+    fn opened(config: Config, host: Arc<dyn Host>, scope: crate::tasks::Scope) -> Result<Core> {
         let claim = ProfileClaim::claim(&config.data_dir)?;
         let test = config.test_switches().cloned().unwrap_or_default();
         let testing = config.test_switches().is_some();
@@ -328,6 +337,7 @@ impl Core {
             busy,
             closed,
             tracker: TaskTracker::new(),
+            scope,
             migrated: OnceCell::new(),
             migrating: Arc::new(tokio::sync::Mutex::new(())),
             turns: AsyncMutex::new(()),
@@ -355,7 +365,8 @@ impl Core {
     /// socket client whose call has no deadline) is answered rather than left waiting forever.
     /// The panic hook has logged where.
     pub async fn call_as(&self, connection: u64, method: &str, args: Vec<Value>) -> Result<Value> {
-        caught_as(connection, method, self.call_unscoped(method, args)).await
+        let call = caught_as(connection, method, self.call_unscoped(method, args));
+        self.scope.run(call).await
     }
 
     /// A new client of this core (the shared service's socket connections); its connection id.
@@ -569,6 +580,12 @@ impl Core {
     #[doc(hidden)]
     pub async fn own_games_settled_for_tests(&self) -> crate::gamedb::own::Report {
         self.gamedb.settle_own().await
+    }
+
+    /// Tests only: the core's background work (`tasks::Scope`).
+    #[doc(hidden)]
+    pub fn scope_for_tests(&self) -> &crate::tasks::Scope {
+        &self.scope
     }
 
     /// Tests only: the profile's database, to seed and read it with the store's typed calls.
