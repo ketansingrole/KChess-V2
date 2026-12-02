@@ -126,9 +126,20 @@ impl<T: Clone> SingleFlight<T> {
         run: impl Future<Output = T>,
         cancelled: impl Fn() -> T,
     ) -> T {
-        let joined = lock(&self.runs)
-            .get(key)
-            .map(|(_, outcome)| outcome.clone());
+        let generation = self.next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let (send, receive) = tokio::sync::watch::channel(None);
+        // Looked up and added under one lock: two callers that each found no run going both
+        // started one.
+        let joined = {
+            let mut runs = lock(&self.runs);
+            match runs.get(key) {
+                Some((_, outcome)) => Some(outcome.clone()),
+                None => {
+                    runs.insert(key.to_string(), (generation, receive));
+                    None
+                }
+            }
+        };
         if let Some(mut outcome) = joined {
             loop {
                 if let Some(result) = outcome.borrow().clone() {
@@ -139,9 +150,6 @@ impl<T: Clone> SingleFlight<T> {
                 }
             }
         }
-        let generation = self.next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let (send, receive) = tokio::sync::watch::channel(None);
-        lock(&self.runs).insert(key.to_string(), (generation, receive));
         // Forgotten however the run ends: a cancelled call once left its entry behind, and every
         // later run of its key joined it and failed at once.
         let forget = on_drop(|| {
@@ -238,6 +246,57 @@ mod tests {
         tokio::task::yield_now().await;
         let _ = release_second.send(());
         assert_eq!((second.await.unwrap(), third.await.unwrap()), (2, 2));
+    }
+
+    /// Runs of one key asked for at the same moment on different threads start it once: the
+    /// key was looked up under one lock and added under another, so two callers could both find
+    /// none and both run (two syncs of one account downloading its games twice).
+    #[test]
+    fn runs_asked_for_at_once_start_once() {
+        const CALLERS: usize = 8;
+        for _ in 0..200 {
+            let flight = Arc::new(SingleFlight::<u32>::default());
+            let started = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let (release, released) = tokio::sync::watch::channel(false);
+            // The callers start together; then, once each has been polled (joined or started),
+            // the run is released.
+            let (together, polled) = (
+                Arc::new(std::sync::Barrier::new(CALLERS)),
+                Arc::new(std::sync::Barrier::new(CALLERS + 1)),
+            );
+            let callers: Vec<_> = (0..CALLERS)
+                .map(|_| {
+                    let (flight, started) = (Arc::clone(&flight), Arc::clone(&started));
+                    let (together, polled) = (Arc::clone(&together), Arc::clone(&polled));
+                    let mut released = released.clone();
+                    std::thread::spawn(move || {
+                        let work = async move {
+                            started.fetch_add(1, Ordering::SeqCst);
+                            let _ = released.wait_for(|go| *go).await;
+                            1
+                        };
+                        together.wait();
+                        let mut call = std::pin::pin!(flight.run("a", work, || 0));
+                        let mut context = Context::from_waker(Waker::noop());
+                        let first = call.as_mut().poll(&mut context);
+                        polled.wait();
+                        match first {
+                            Poll::Ready(value) => value,
+                            Poll::Pending => tokio::runtime::Builder::new_current_thread()
+                                .build()
+                                .expect("runtime")
+                                .block_on(call),
+                        }
+                    })
+                })
+                .collect();
+            polled.wait();
+            let _ = release.send(true);
+            for caller in callers {
+                assert_eq!(caller.join().expect("caller"), 1);
+            }
+            assert_eq!(started.load(Ordering::SeqCst), 1, "the run started twice");
+        }
     }
 
     #[tokio::test]
