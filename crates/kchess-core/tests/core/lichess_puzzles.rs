@@ -1,6 +1,6 @@
 //! Lichess puzzle endpoints over local
-//! fixtures: reporting a solved puzzle, the next puzzle, and the reconnect and unreadable-answer
-//! rules. These cover the endpoint contract.
+//! fixtures: reporting a solved puzzle, the next puzzle, the failed puzzles to replay, a puzzle
+//! race's results, and the reconnect and unreadable-answer rules. These cover the endpoint contract.
 
 use crate::fixtures;
 
@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, lichess_service, serve};
 use kchess_contracts::types::{PuzzleDifficulty, PuzzleGlicko, PuzzleRequest, PuzzleSolveRequest};
 use kchess_core::lichess::accounts::Reply as Outcome;
-use kchess_core::lichess::puzzles::{puzzle_next, puzzle_solve};
+use kchess_core::lichess::puzzles::{puzzle_next, puzzle_race, puzzle_replay, puzzle_solve};
 use kchess_domain::color::Color;
 
 fn service(base: &str) -> Arc<kchess_core::lichess::accounts::Lichess> {
@@ -291,4 +291,124 @@ async fn next_moves_on_while_lichess_still_serves_the_puzzle_just_shown() {
     }
     // Each Next shows another puzzle; once all were shown, the one shown longest ago returns.
     assert_eq!(drawn, ["AAAAA", "BBBBB", "CCCCC", "AAAAA"]);
+}
+
+/// The failed puzzles of a theme, as Lichess's example answers them: asked as the account, for
+/// the period and theme chosen, in Lichess's order.
+#[tokio::test]
+async fn replay_reads_the_failed_puzzles_of_a_theme_as_the_account() {
+    let fixture = serve(|_| {
+        Reply::Json(
+            200,
+            json!({
+                "replay": { "days": 90, "theme": "fork", "nb": 3, "remaining": ["8cQU4", "DqEoW", "7Ex6n"] },
+                "angle": { "key": "fork", "name": "Fork", "desc": "A move that attacks two pieces." },
+            })
+            .to_string(),
+        )
+    })
+    .await;
+    let lichess = service(&fixture.base);
+    let Outcome::Done(replay) = puzzle_replay(&lichess, "Alice", 90, "fork").await.unwrap() else {
+        panic!("the login is connected");
+    };
+    assert_eq!(replay.remaining, ["8cQU4", "DqEoW", "7Ex6n"]);
+    assert_eq!(replay.name, "Fork");
+    assert_eq!((replay.days, replay.theme.as_str()), (90, "fork"));
+    let sent = &fixture.requests()[0];
+    assert_eq!(
+        (sent.method.as_str(), sent.target.as_str()),
+        ("GET", "/api/puzzle/replay/90/fork")
+    );
+    assert_eq!(sent.header("authorization"), Some("Bearer lip_alice"));
+}
+
+/// No puzzles left to replay: Lichess answers 404, which is an empty list, not a failure.
+#[tokio::test]
+async fn replay_with_nothing_left_is_an_empty_list() {
+    let fixture =
+        serve(|_| Reply::Json(404, json!({ "error": "No puzzles to replay" }).to_string())).await;
+    let lichess = service(&fixture.base);
+    let Outcome::Done(replay) = puzzle_replay(&lichess, "Alice", 30, "mix").await.unwrap() else {
+        panic!("the login is connected");
+    };
+    assert!(replay.remaining.is_empty());
+    // Another failure is one.
+    let fixture = serve(|_| Reply::Json(500, "{}".into())).await;
+    let lichess = service(&fixture.base);
+    assert!(puzzle_replay(&lichess, "Alice", 30, "mix").await.is_err());
+    // A login Lichess refuses asks to reconnect; an account without one sends nothing.
+    let fixture = serve(|_| Reply::Json(401, "{}".into())).await;
+    let lichess = service(&fixture.base);
+    assert_eq!(
+        puzzle_replay(&lichess, "Alice", 30, "mix").await.unwrap(),
+        Outcome::NeedsReconnect
+    );
+    assert_eq!(
+        puzzle_replay(&lichess, "Carol", 30, "mix").await.unwrap(),
+        Outcome::NeedsReconnect
+    );
+    assert_eq!(fixture.requests().len(), 1);
+}
+
+/// A race's results as Lichess's example answers them: best score first, an anonymous racer
+/// told from a signed-in one, and the race's puzzles counted.
+#[tokio::test]
+async fn a_race_reads_its_players_best_first() {
+    let fixture = serve(|_| {
+        Reply::Json(
+            200,
+            json!({
+                "id": "nkEw7",
+                "owner": "lichess",
+                "players": [
+                    { "name": "Dswift1_Makar-1", "id": "dswift1_makar-1", "score": 41 },
+                    { "name": "Hossienshirmohamady", "id": "hossienshirmohamady", "score": 62 },
+                    { "name": "BubblyBakerHound", "score": 6 },
+                ],
+                "puzzles": [
+                    { "id": "oiHY2", "fen": "8/8/8/8/8/8/8/8 b - - 1 38", "line": "d5d4", "rating": 1016 },
+                    { "id": "3EzyJ", "fen": "8/8/8/8/8/8/8/8 b - - 5 38", "line": "e7e3", "rating": 1031 },
+                ],
+                "startsAt": 1758635599928_i64,
+                "finishesAt": 1758635689928_i64,
+            })
+            .to_string(),
+        )
+    })
+    .await;
+    let lichess = service(&fixture.base);
+    let race = puzzle_race(&lichess, "nkEw7").await.unwrap();
+    let players: Vec<(&str, i64, bool)> = race
+        .players
+        .iter()
+        .map(|player| (player.name.as_str(), player.score, player.user))
+        .collect();
+    assert_eq!(
+        players,
+        [
+            ("Hossienshirmohamady", 62, true),
+            ("Dswift1_Makar-1", 41, true),
+            ("BubblyBakerHound", 6, false),
+        ]
+    );
+    assert_eq!((race.owner.as_str(), race.puzzles), ("lichess", 2));
+    assert_eq!(race.finishes_at - race.starts_at, 90_000);
+    let sent = &fixture.requests()[0];
+    assert_eq!(
+        (sent.method.as_str(), sent.path()),
+        ("GET", "/api/racer/nkEw7")
+    );
+}
+
+/// Lichess forgets a race after half an hour: its 404 says so, not "not found".
+#[tokio::test]
+async fn a_race_lichess_no_longer_keeps_says_so() {
+    let fixture = serve(|_| Reply::Json(404, json!({ "error": "Not found" }).to_string())).await;
+    let lichess = service(&fixture.base);
+    let error = puzzle_race(&lichess, "nkEw7").await.unwrap_err();
+    assert_eq!(
+        error.message,
+        "Lichess no longer has this puzzle race: it keeps them for 30 minutes."
+    );
 }
