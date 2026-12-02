@@ -96,6 +96,12 @@ fn study_info(action: StudyAction, cloud: bool) -> ActionInfo {
             "reorder",
         ),
         StudyAction::RemoveChapter => ("delete-chapter", "Delete chapter", "trash-2", "remove"),
+        StudyAction::RemoveCloudChapter => (
+            "delete-cloud-chapter",
+            "Delete chapter on Lichess",
+            "trash-2",
+            "remove cloud study",
+        ),
         StudyAction::PreviousChapter => (
             "previous-chapter",
             "Previous chapter",

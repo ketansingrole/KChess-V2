@@ -14,7 +14,7 @@ use kchess_contracts::check::{SWISS_CLOCK_SECONDS, TeamId, TournamentId, Usernam
 use kchess_contracts::types::{NewSwiss, Reply, TournamentDetail, TournamentTeam};
 
 use super::TournamentsPage;
-use super::create::{next_round_hour, parse_start};
+use super::create::next_round_hour;
 use crate::core::AppCore;
 use crate::theme::Palette;
 use crate::widgets::{self, Choice};
@@ -249,7 +249,7 @@ impl SwissForm {
             return None;
         }
         let soon = kchess_games::now_ms() + 60_000.;
-        parse_start(&self.start_at.read(cx).value()).filter(|at| *at >= soon)
+        crate::dates::parse_start(&self.start_at.read(cx).value()).filter(|at| *at >= soon)
     }
 
     fn start_problem(&self, cx: &App) -> Option<SharedString> {
@@ -438,10 +438,13 @@ impl Render for SwissForm {
                     ),
             )
             .when(self.reconnect, |form| {
-                form.child(super::organise::reconnect_banner(
+                form.child(widgets::reconnect_banner(
                     "swiss-reconnect",
-                    &self.account,
-                    "creating tournaments",
+                    format!(
+                        "Connect @{} again to allow creating tournaments",
+                        self.account
+                    ),
+                    true,
                 ))
             })
             .child(super::organise::dialog_buttons(

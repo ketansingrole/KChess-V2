@@ -227,6 +227,15 @@ pub struct BroadcastTourDetail {
     pub rounds: Vec<BroadcastRoundRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_round_id: Option<String>,
+    /// What it says of itself beside its name.
+    #[serde(default, skip_serializing_if = "BroadcastInfo::is_empty")]
+    pub info: BroadcastInfo,
+    /// It shows team standings.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub team_table: bool,
+    /// The broadcasts it is grouped with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<BroadcastGroup>,
 }
 
 /// The tournament a broadcast round is in, as a round's link names only the round.
@@ -290,4 +299,103 @@ pub struct BroadcastRoundStarted {
     pub tour_name: String,
     pub round_id: String,
     pub round_name: String,
+}
+
+/// The TV channel Lichess features on its own TV page (`/api/tv/feed`), watched as a channel
+/// of this key.
+pub const FEATURED_CHANNEL: &str = "featured";
+
+/// A player's game in progress, or else the last one they played (`currentGame`).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerGame {
+    pub game_id: String,
+    /// Still being played; false for the last game they finished.
+    pub ongoing: bool,
+}
+
+/// A game in a list of live games: a TV channel's best, the followed players' or a board of the
+/// boards being watched together.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveGame {
+    pub id: String,
+    pub white: WatchPlayer,
+    pub black: WatchPlayer,
+    /// Lichess's variant key (`standard`, `chess960`, …).
+    pub variant: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<String>,
+    pub finished: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "kchess_domain::color::option_by_name"
+    )]
+    pub winner: Option<Color>,
+    /// The position as far as Lichess has told, once known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fen: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_move: Option<String>,
+}
+
+/// `watch:games`: the games a games stream (`watchPlayersGames`, `watchGames`) knows now, all of
+/// them each time.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GamesUpdate {
+    pub session: u64,
+    pub games: Vec<LiveGame>,
+    /// The stream ended: Lichess closed it or it failed (`error`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// Someone streaming chess now (`liveStreamers`).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveStreamer {
+    /// Their Lichess username.
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The stream's title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub headline: Option<String>,
+}
+
+/// A simultaneous exhibition on Lichess (`currentSimuls`): one host playing many at once.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Simul {
+    pub id: String,
+    /// Its name as Lichess shows it ("FM daddystrength simul").
+    pub name: String,
+    /// The host's Lichess username.
+    pub host: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_rating: Option<i64>,
+    /// The host's game in progress, while the simul runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_game: Option<String>,
+    /// Its variants' names.
+    pub variants: Vec<String>,
+    /// Started; otherwise still taking players.
+    pub running: bool,
+    /// Players waiting to be accepted, before it starts.
+    pub applicants: i64,
+    /// Games, once it has started.
+    pub pairings: i64,
+    /// When the host means to start it, in milliseconds since 1970.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starts_at: Option<i64>,
 }

@@ -50,6 +50,7 @@ pub use kchess_domain::training::repetition::{RepertoireMisses, RepertoireSchedu
 
 mod accounts;
 mod ai;
+mod broadcasts;
 mod engine;
 mod gamedb;
 mod games;
@@ -65,6 +66,7 @@ mod runs;
 mod settings;
 mod studies;
 mod tablebase;
+mod teams;
 mod tournaments;
 mod view_preferences;
 mod voice;
@@ -72,6 +74,7 @@ mod watch;
 
 pub use accounts::*;
 pub use ai::*;
+pub use broadcasts::*;
 pub use engine::*;
 pub use gamedb::*;
 pub use games::*;
@@ -87,6 +90,7 @@ pub use runs::*;
 pub use settings::*;
 pub use studies::*;
 pub use tablebase::*;
+pub use teams::*;
 pub use tournaments::*;
 pub use view_preferences::*;
 pub use voice::*;

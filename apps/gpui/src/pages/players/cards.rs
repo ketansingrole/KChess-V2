@@ -182,11 +182,13 @@ impl PlayersPage {
             .iter()
             .any(|account| account.username.eq_ignore_ascii_case(&username));
         let busy = accounts.busy;
+        let kid = accounts.kid_mode(cx);
         let not_me = me
             .as_deref()
             .is_none_or(|me| !me.eq_ignore_ascii_case(&username));
         let status = self.status.clone().unwrap_or_default();
-        let playing_id = status.playing_id.clone();
+        let playing = status.playing;
+        let watched = username.clone();
         let title = profile.title.as_deref();
         let mut line = format!(
             "{} games · joined {}",
@@ -277,27 +279,32 @@ impl PlayersPage {
                                             )
                                         }),
                                 )
-                                .child(
-                                    Button::new("players-message")
+                                .when(!kid, |row| {
+                                    row.child(
+                                        Button::new("players-message")
+                                            .small()
+                                            .outline()
+                                            .icon(icon("message-circle"))
+                                            .label("Message")
+                                            .on_click(cx.listener(|this, _, window, cx| {
+                                                this.open_message(window, cx)
+                                            })),
+                                    )
+                                })
+                            })
+                            // Lichess finds the game they are playing.
+                            .when(playing, |row| {
+                                row.child(
+                                    Button::new("players-watch")
                                         .small()
                                         .outline()
-                                        .icon(icon("message-circle"))
-                                        .label("Message")
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.open_message(window, cx)
-                                        })),
+                                        .icon(icon("tv"))
+                                        .label("Watch")
+                                        .on_click(move |_, window, cx| {
+                                            crate::pages::watch::watch_player(&watched, window, cx)
+                                        }),
                                 )
                             })
-                            .children(playing_id.map(|id| {
-                                Button::new("players-watch")
-                                    .small()
-                                    .outline()
-                                    .icon(icon("tv"))
-                                    .label("Watch")
-                                    .on_click(move |_, window, cx| {
-                                        crate::pages::watch::watch_game(&id, window, cx)
-                                    })
-                            }))
                             .children(self.relation.as_ref().map(|relation| {
                                 let label = if relation.blocking {
                                     "Unblock"

@@ -1,5 +1,5 @@
-//! Watching Lichess games: TV channels and the games they show,
-//! a game by id, broadcast rounds and the broadcast listings.
+//! Watching Lichess games: TV channels and the games they show, a game by id, broadcast rounds
+//! and the broadcast listings; players' games and boards side by side (`games`).
 //!
 //! One watch runs at a time. Starting another stops the last, and frames or states of a stopped
 //! session are never reported. Frames go to a `WatchSink` (`HostSink` emits `watch:state`,
@@ -23,14 +23,27 @@ use crate::host::Host;
 pub mod alerts;
 mod feed;
 pub mod following;
+mod games;
 mod listings;
+mod organise;
 mod spectator;
 
 pub use feed::{
-    GameDetails, TvGame, TvMoves, align_tv_moves, broadcast_game, display_fen, parse_game_details,
-    parse_tv_game, tv_moves, tv_moves_since,
+    GameDetails, TvGame, TvMoves, align_tv_moves, broadcast_game, display_fen, live_game,
+    parse_game_details, parse_tv_game, streamed_game, tv_moves, tv_moves_since,
 };
-pub use listings::{broadcast_round, broadcast_summaries, broadcast_tour, broadcasts, tv_channels};
+pub use games::GameStreams;
+pub use listings::{
+    broadcast_player_games, broadcast_players, broadcast_round, broadcast_summaries,
+    broadcast_teams, broadcast_tour, broadcasts, current_game, current_simuls, game_chat,
+    live_streamers, official_broadcasts, tv_channel_games, tv_channels, user_broadcasts,
+};
+pub use organise::{
+    broadcast_games, create as create_broadcast, create_round as create_broadcast_round,
+    my_rounds as my_broadcast_rounds, push as push_broadcast_round,
+    reset_round as reset_broadcast_round, update as update_broadcast,
+    update_round as update_broadcast_round,
+};
 pub use spectator::Spectator;
 
 pub use kchess_domain::misc::constants::TV_CHANNELS;
@@ -101,11 +114,14 @@ pub struct Spectators {
     lichess: Arc<crate::lichess::accounts::Lichess>,
     host: Arc<dyn Host>,
     watches: Arc<std::sync::Mutex<std::collections::BTreeMap<u64, Spectator>>>,
+    /// The games streams beside the watches, which stop with them.
+    games: GameStreams,
 }
 
 impl Spectators {
     pub fn new(lichess: Arc<crate::lichess::accounts::Lichess>, host: Arc<dyn Host>) -> Spectators {
         Spectators {
+            games: GameStreams::new(Arc::clone(&lichess), Arc::clone(&host)),
             lichess,
             host,
             watches: Arc::default(),
@@ -134,11 +150,17 @@ impl Spectators {
             .unwrap_or_default()
     }
 
-    /// Stops every client's watch: a live game, closing.
+    /// The games streams: players' games and boards watched side by side.
+    pub fn games(&self) -> &GameStreams {
+        &self.games
+    }
+
+    /// Stops every client's watch and games streams: a live game, closing.
     pub fn stop(&self) {
         for spectator in self.all() {
             spectator.stop();
         }
+        self.games.stop_all();
     }
 
     /// The calling connection's watch only.
@@ -159,8 +181,9 @@ impl Spectators {
         }
     }
 
-    /// A client went away: its watch stops.
+    /// A client went away: its watch and games streams stop.
     pub fn forget(&self, connection: u64) {
+        self.games.forget(connection);
         let spectator = self
             .watches
             .lock()

@@ -293,3 +293,36 @@ pub fn empty_state(
                 .child(description)
         }))
 }
+
+/// A line of a game's chat: who wrote it and what, muted for a spectator in the players' room.
+pub struct ChatRow {
+    pub user: SharedString,
+    pub text: SharedString,
+    pub muted: bool,
+}
+
+/// A game's chat as it reads, oldest first, scrolling within `height`: "No messages" when it
+/// is empty. The live game's chat and a watched game's spectators draw it alike.
+pub fn chat_log(
+    id: impl Into<ElementId>,
+    rows: Vec<ChatRow>,
+    height: Pixels,
+    palette: &Palette,
+) -> Stateful<Div> {
+    v_flex()
+        .id(id)
+        .h(height)
+        .overflow_y_scroll()
+        .gap(px(4.))
+        .text_size(px(13.))
+        .when(rows.is_empty(), |log| {
+            log.child(hint("No messages", palette))
+        })
+        .children(rows.into_iter().map(|row| {
+            h_flex()
+                .gap(px(8.))
+                .when(row.muted, |line| line.text_color(palette.text_muted))
+                .child(div().font_weight(FontWeight::MEDIUM).child(row.user))
+                .child(row.text)
+        }))
+}

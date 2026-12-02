@@ -148,6 +148,43 @@ impl Validate for PresenceUsers {
     }
 }
 
+/// Players whose games against each other are streamed: 1 to 300 trimmed Lichess usernames, as
+/// Lichess's stream of users' games takes.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[serde(transparent)]
+pub struct StreamUsers(pub Vec<String>);
+
+impl Validate for StreamUsers {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        const INVALID: &str = "Invalid users.";
+        let names: Vec<String> = decode(value, |keys| match keys {
+            [] => Some(INVALID),
+            _ => Some(USERNAME),
+        })?;
+        let names = names
+            .iter()
+            .map(|name| username(name))
+            .collect::<Result<Vec<_>, _>>()?;
+        within(names.len(), 1, 300, Some(INVALID), "")?;
+        Ok(StreamUsers(names))
+    }
+}
+
+/// One of the TV channels KChess lists, by its key.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(transparent)]
+pub struct TvChannelKey(pub String);
+
+impl Validate for TvChannelKey {
+    fn validate(value: Value) -> Result<Self, Refusal> {
+        const INVALID: &str = "Invalid TV channel.";
+        let key = text_or(value, INVALID)?;
+        let channels: Vec<&str> = TV_CHANNELS.iter().map(|(key, _)| *key).collect();
+        one_of(&key, &channels, Some(INVALID), "")?;
+        Ok(TvChannelKey(key))
+    }
+}
+
 /// The phrases speech recognition listens for: 1 to 4,096 of at most 200 characters, as the
 /// `kchess-voice` helper accepts.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
@@ -215,9 +252,11 @@ impl Validate for TournamentSystem {
 }
 
 impl Validate for WatchTarget {
-    /// A TV channel KChess lists, or else a game id; anything else is no game to watch.
+    /// A TV channel KChess lists, Lichess's featured one, or else a game id; anything else is no
+    /// game to watch.
     fn validate(value: Value) -> Result<Self, Refusal> {
-        let channels: Vec<&str> = TV_CHANNELS.iter().map(|(key, _)| *key).collect();
+        let mut channels: Vec<&str> = TV_CHANNELS.iter().map(|(key, _)| *key).collect();
+        channels.push(crate::types::FEATURED_CHANNEL);
         watch_target(value, &channels)
     }
 }
@@ -256,6 +295,7 @@ struct SentOnlineOptions {
     fen: Option<String>,
     account: Option<String>,
     target: Option<String>,
+    ai_level: Option<u64>,
 }
 
 impl Validate for OnlineOptions {
@@ -271,6 +311,7 @@ impl Validate for OnlineOptions {
             ["fen"] => Some("Invalid position."),
             ["account"] => Some(USERNAME),
             ["target"] => Some("Invalid opponent."),
+            ["aiLevel"] => Some("Invalid computer level."),
             _ => None,
         })?;
         within(sent.minutes, 1, 180, Some("Invalid time control."), "")?;
@@ -302,6 +343,11 @@ impl Validate for OnlineOptions {
             }
             None => None,
         };
+        if let Some(level) = sent.ai_level {
+            within(level, 1, 8, Some("Invalid computer level."), "")?;
+            // The computer is the opponent: no player is challenged as well.
+            ensure(target.is_none(), Some("Invalid opponent."), "", String::new)?;
+        }
         // Both within 180: whole minutes and seconds.
         let small = |n: u64| u32::try_from(n).map_err(|error| error.to_string());
         Ok(OnlineOptions {
@@ -314,6 +360,7 @@ impl Validate for OnlineOptions {
             rated: sent.rated,
             target,
             account,
+            ai_level: sent.ai_level.map(|level| level as u8),
         })
     }
 }
@@ -553,6 +600,23 @@ mod tests {
             Err("Invalid users.".into())
         );
         assert_eq!(checked::<PresenceUsers>(json!([1])), Err(USERNAME.into()));
+        // A games stream takes up to 300 players, as Lichess does, and at least one.
+        let many: Vec<String> = (0..300).map(|n| format!("player{n}")).collect();
+        assert_eq!(checked::<StreamUsers>(json!(many)), Ok(json!(many)));
+        let more: Vec<String> = (0..301).map(|n| format!("player{n}")).collect();
+        assert_eq!(
+            checked::<StreamUsers>(json!(more)),
+            Err("Invalid users.".into())
+        );
+        assert_eq!(
+            checked::<StreamUsers>(json!([])),
+            Err("Invalid users.".into())
+        );
+        assert_eq!(checked::<TvChannelKey>(json!("rapid")), Ok(json!("rapid")));
+        assert_eq!(
+            checked::<TvChannelKey>(json!("featured")),
+            Err("Invalid TV channel.".into())
+        );
     }
 
     fn obj(fields: Vec<(&str, Value)>) -> Value {
@@ -573,6 +637,12 @@ mod tests {
         assert_eq!(
             check::<WatchTarget>(both),
             Ok(WatchTarget::Game("abcdefgh".into()))
+        );
+        // Lichess's featured game is watched as a channel of its own.
+        let featured = obj(vec![("channel", Value::String("featured".into()))]);
+        assert_eq!(
+            check::<WatchTarget>(featured),
+            Ok(WatchTarget::Channel("featured".into()))
         );
         let neither = obj(vec![("channel", Value::String("nowhere".into()))]);
         assert_eq!(
@@ -612,6 +682,28 @@ mod tests {
             check::<OnlineOptions>(long),
             Err("Invalid time control.".into())
         );
+        // Lichess's computer plays at levels 1 to 8, and never beside a challenged player.
+        let computer = |level: Value, target: &str| {
+            check::<OnlineOptions>(obj(vec![
+                ("minutes", json!(10.0)),
+                ("increment", json!(0.0)),
+                ("color", Value::String("white".into())),
+                ("rated", Value::Bool(false)),
+                ("aiLevel", level),
+                ("target", Value::String(target.into())),
+            ]))
+            .map(|options| options.ai_level)
+        };
+        assert_eq!(computer(json!(8), ""), Ok(Some(8)));
+        assert_eq!(
+            computer(json!(9), ""),
+            Err("Invalid computer level.".into())
+        );
+        assert_eq!(
+            computer(json!(0), ""),
+            Err("Invalid computer level.".into())
+        );
+        assert_eq!(computer(json!(3), "Bob"), Err("Invalid opponent.".into()));
     }
 
     #[test]

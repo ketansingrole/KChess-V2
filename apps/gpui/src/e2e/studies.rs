@@ -958,3 +958,134 @@ fn a_study_is_saved_as_a_pgn_file(cx: &mut gpui_kit::TestAppContext) {
     assert!(saved.contains("Offline notes"), "{saved}");
     assert_eq!(saved.matches("[Event ").count(), 2, "{saved}");
 }
+
+/// Waits until a request starting with `start` reached the stand-in Lichess.
+fn wait_for_sent(app: &mut Harness, lichess: &super::fake_lichess::Handle, start: &str) {
+    app.wait_for(&format!("{start} to reach Lichess"), |_, _| {
+        lichess
+            .lock()
+            .writes
+            .iter()
+            .any(|write| write.starts_with(start))
+    });
+}
+
+/// The offline copy of the account's Lichess study `remote`, once kept.
+fn offline_copy(app: &mut Harness, remote: &str) -> kchess_contracts::types::Study {
+    let remote = remote.to_string();
+    app.wait_for(&format!("{remote} kept offline"), |_, cx| {
+        cx.global::<crate::studies::StudyHandle>()
+            .0
+            .read(cx)
+            .items()
+            .iter()
+            .any(|study| study.cloud.as_ref().is_some_and(|cloud| cloud.id == remote))
+    });
+    app.with_window(|_, cx| {
+        cx.global::<crate::studies::StudyHandle>()
+            .0
+            .read(cx)
+            .items()
+            .iter()
+            .find(|study| study.cloud.as_ref().is_some_and(|cloud| cloud.id == remote))
+            .cloned()
+            .expect("kept")
+    })
+}
+
+/// Studies → Lichess, the account's studies listed.
+fn open_lichess_studies(app: &mut Harness) {
+    use gpui_kit::component::WindowExt as _;
+    app.open("Studies");
+    app.click(("studies-tabs", 1usize));
+    app.find(format!("keep-{}", super::fake_lichess::OWN_STUDIES[0]));
+    app.with_window(|window, cx| window.clear_notifications(cx));
+}
+
+/// Make all available offline keeps every study of the account's, downloaded in one request.
+#[gpui_kit::test]
+fn every_lichess_study_is_made_available_offline_at_once(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, lichess) = Harness::signed_in(cx, false);
+    open_lichess_studies(&mut app);
+    app.click("lichess-studies-download-all");
+    wait_for_sent(&mut app, &lichess, "GET /api/study/by/Tester/export.pgn");
+    for remote in super::fake_lichess::OWN_STUDIES {
+        assert_eq!(offline_copy(&mut app, remote).chapters.len(), 2);
+    }
+    // One request for all: no study was downloaded on its own.
+    assert!(
+        lichess
+            .lock()
+            .writes
+            .iter()
+            .all(|write| !write.starts_with("GET /api/study/kcOwn"))
+    );
+}
+
+/// Download latest asks Lichess when the study last changed and, as it has not since the copy
+/// was kept, downloads nothing.
+#[gpui_kit::test]
+fn an_unchanged_study_is_not_downloaded_again(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, lichess) = Harness::signed_in(cx, false);
+    open_lichess_studies(&mut app);
+    let remote = super::fake_lichess::OWN_STUDIES[0];
+    app.click(format!("keep-{remote}"));
+    offline_copy(&mut app, remote);
+    app.click(format!("keep-{remote}"));
+    wait_for_sent(&mut app, &lichess, &format!("HEAD /api/study/{remote}.pgn"));
+    app.settle();
+    let downloads = lichess
+        .lock()
+        .writes
+        .iter()
+        .filter(|write| **write == format!("GET /api/study/{remote}.pgn"))
+        .count();
+    assert_eq!(downloads, 1);
+}
+
+/// Delete chapter on Lichess asks first, deletes the chapter there by its id, and here.
+#[gpui_kit::test]
+fn a_chapter_is_deleted_on_lichess_and_here(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, lichess) = Harness::signed_in(cx, false);
+    open_lichess_studies(&mut app);
+    let remote = super::fake_lichess::OWN_STUDIES[0];
+    app.click(format!("keep-{remote}"));
+    let id = offline_copy(&mut app, remote).id;
+    let open = id.clone();
+    app.with_window(move |window, cx| {
+        kchess_board::analysis::open(kchess_board::analysis::Open::Study(open), window, cx)
+    });
+    wait_for_value(&mut app, "Study name", "Tester's openings");
+    app.press("secondary-k");
+    app.type_text(">Delete chapter on Lichess");
+    super::palette::wait_for_first(&mut app, "Delete chapter on Lichess");
+    app.press("enter");
+    super::palette::wait_until_closed(&mut app);
+    app.find("ok");
+    assert!(
+        lichess
+            .lock()
+            .writes
+            .iter()
+            .all(|w| !w.starts_with("DELETE"))
+    );
+    app.click("ok");
+    wait_for_sent(
+        &mut app,
+        &lichess,
+        &format!("DELETE /api/study/{remote}/kcChap01"),
+    );
+    app.wait_for("one chapter left", |_, cx| {
+        cx.global::<crate::studies::StudyHandle>()
+            .0
+            .read(cx)
+            .study(&id)
+            .is_some_and(|study| {
+                study.chapters.len() == 1
+                    && study
+                        .cloud
+                        .as_ref()
+                        .is_some_and(|cloud| !cloud.structure_changed)
+            })
+    });
+}

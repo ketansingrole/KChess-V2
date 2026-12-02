@@ -154,6 +154,33 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
         ),
         ("tvChannels", vec![], vec!["GET /api/tv/channels"], false),
         (
+            "tvChannelGames",
+            vec![json!("rapid")],
+            vec!["GET /api/tv/rapid?nb=10&moves=true&tags=false&clocks=false&opening=false"],
+            false,
+        ),
+        (
+            "currentGame",
+            vec![json!("Bob")],
+            vec![
+                "GET /api/user/Bob/current-game?moves=false&tags=false&clocks=false&evals=false&opening=false",
+            ],
+            false,
+        ),
+        (
+            "gameChat",
+            vec![json!("abcdefgh")],
+            vec!["GET /api/game/abcdefgh/chat"],
+            false,
+        ),
+        (
+            "liveStreamers",
+            vec![],
+            vec!["GET /api/streamer/live"],
+            false,
+        ),
+        ("currentSimuls", vec![], vec!["GET /api/simul"], false),
+        (
             "broadcasts",
             vec![Value::Null],
             vec!["GET /api/broadcast/top?page=1"],
@@ -170,6 +197,93 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             vec![json!("abcdEFGH")],
             vec!["GET /api/broadcast/-/-/abcdEFGH"],
             false,
+        ),
+        (
+            "officialBroadcasts",
+            vec![],
+            vec!["GET /api/broadcast?nb=30"],
+            false,
+        ),
+        (
+            "userBroadcasts",
+            vec![json!("Bob"), json!(2)],
+            vec!["GET /api/broadcast/by/Bob?page=2"],
+            false,
+        ),
+        (
+            "myBroadcastRounds",
+            vec![json!("Alice")],
+            vec!["GET /api/broadcast/my-rounds?nb=100"],
+            true,
+        ),
+        (
+            "broadcastPlayers",
+            vec![json!("abcdEFGH")],
+            vec!["GET /broadcast/abcdEFGH/players"],
+            false,
+        ),
+        (
+            "broadcastPlayerGames",
+            vec![json!("abcdEFGH"), json!("1503014")],
+            vec!["GET /broadcast/abcdEFGH/players/1503014"],
+            false,
+        ),
+        (
+            "broadcastTeams",
+            vec![json!("abcdEFGH")],
+            vec!["GET /broadcast/abcdEFGH/teams/standings"],
+            false,
+        ),
+        (
+            "createBroadcast",
+            vec![
+                json!("Alice"),
+                json!({ "name": "Club Open", "visibility": "public" }),
+            ],
+            vec!["POST /broadcast/new"],
+            true,
+        ),
+        (
+            "updateBroadcast",
+            vec![
+                json!("Alice"),
+                json!("abcdEFGH"),
+                json!({ "name": "Club Open", "visibility": "public" }),
+            ],
+            vec!["POST /broadcast/abcdEFGH/edit"],
+            true,
+        ),
+        (
+            "createBroadcastRound",
+            vec![
+                json!("Alice"),
+                json!("abcdEFGH"),
+                json!({ "name": "Round 1" }),
+            ],
+            vec!["POST /broadcast/abcdEFGH/new"],
+            true,
+        ),
+        (
+            "updateBroadcastRound",
+            vec![
+                json!("Alice"),
+                json!("ijklMNOP"),
+                json!({ "name": "Round 1" }),
+            ],
+            vec!["POST /broadcast/round/ijklMNOP/edit?patch=true"],
+            true,
+        ),
+        (
+            "resetBroadcastRound",
+            vec![json!("Alice"), json!("ijklMNOP")],
+            vec!["POST /api/broadcast/round/ijklMNOP/reset"],
+            true,
+        ),
+        (
+            "pushBroadcastRound",
+            vec![json!("Alice"), json!("ijklMNOP"), json!("1. e4 *")],
+            vec!["POST /api/broadcast/round/ijklMNOP/push"],
+            true,
         ),
         (
             "cloudEval",
@@ -215,6 +329,57 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             "importGame",
             vec![json!("Alice"), json!("1. e4 *")],
             vec!["POST /api/import"],
+            true,
+        ),
+        (
+            "createGameLink",
+            vec![
+                json!({ "minutes": 10, "increment": 0, "color": "random", "rated": false,
+                         "account": "Alice" }),
+            ],
+            vec!["POST /api/challenge/open"],
+            true,
+        ),
+        (
+            "cancelGameLink",
+            vec![json!("Alice"), json!("Bm9vM8bj")],
+            vec!["POST /api/challenge/Bm9vM8bj/cancel"],
+            true,
+        ),
+        (
+            "showChallenge",
+            vec![json!("Alice"), json!("Chal1234")],
+            vec!["GET /api/challenge/Chal1234/show"],
+            true,
+        ),
+        (
+            "onlineBots",
+            vec![],
+            vec!["GET /api/bot/online?nb=50"],
+            false,
+        ),
+        (
+            "accountPreferences",
+            vec![json!("Alice")],
+            vec!["GET /api/account/preferences"],
+            true,
+        ),
+        (
+            "accountEmail",
+            vec![json!("Alice")],
+            vec!["GET /api/account/email"],
+            true,
+        ),
+        (
+            "accountKid",
+            vec![json!("Alice")],
+            vec!["GET /api/account/kid"],
+            true,
+        ),
+        (
+            "setAccountKid",
+            vec![json!("Alice"), json!(true)],
+            vec!["POST /api/account/kid?v=true"],
             true,
         ),
         (
@@ -310,6 +475,99 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             vec!["GET /swiss/Swiss123.trf"],
             false,
         ),
+        (
+            "teamsOf",
+            vec![json!("Alice")],
+            vec!["GET /api/team/of/Alice"],
+            true,
+        ),
+        (
+            "searchTeams",
+            vec![],
+            vec!["GET /api/team/all?page=1"],
+            false,
+        ),
+        (
+            "searchTeams",
+            vec![json!("coders"), json!(2)],
+            vec!["GET /api/team/search?text=coders&page=2"],
+            false,
+        ),
+        (
+            "team",
+            vec![json!("club"), json!("Alice")],
+            vec!["GET /api/team/club"],
+            true,
+        ),
+        (
+            "teamTournaments",
+            vec![json!("club")],
+            vec![
+                "GET /api/team/club/arena?max=10",
+                "GET /api/team/club/swiss?max=10",
+            ],
+            false,
+        ),
+        (
+            "teamMembers",
+            vec![json!("club"), json!("Alice")],
+            vec!["GET /api/team/club/users"],
+            true,
+        ),
+        (
+            "joinTeam",
+            vec![json!("Alice"), json!("club")],
+            vec!["POST /team/club/join"],
+            true,
+        ),
+        (
+            "leaveTeam",
+            vec![json!("Alice"), json!("club")],
+            vec!["POST /team/club/quit"],
+            true,
+        ),
+        (
+            "teamUpdates",
+            vec![json!("Alice")],
+            vec!["GET /team/updates?page=1"],
+            true,
+        ),
+        (
+            "teamUpdates",
+            vec![json!("Alice"), json!("club"), json!(3)],
+            vec!["GET /team/updates/club?page=3"],
+            true,
+        ),
+        (
+            "teamRequests",
+            vec![json!("Alice"), json!("club")],
+            vec!["GET /api/team/club/requests"],
+            true,
+        ),
+        (
+            "answerTeamRequest",
+            vec![json!("Alice"), json!("club"), json!("Bob"), json!(true)],
+            vec!["POST /api/team/club/request/Bob/accept"],
+            true,
+        ),
+        (
+            "answerTeamRequest",
+            vec![json!("Alice"), json!("club"), json!("Bob"), json!(false)],
+            vec!["POST /api/team/club/request/Bob/decline"],
+            true,
+        ),
+        (
+            "kickTeamMember",
+            vec![json!("Alice"), json!("club"), json!("Bob")],
+            vec!["POST /api/team/club/kick/Bob"],
+            true,
+        ),
+        (
+            "messageTeam",
+            vec![json!("Alice"), json!("club"), json!("Swiss tonight")],
+            vec!["POST /team/club/pm-all"],
+            true,
+        ),
     ];
     let mut answers = std::collections::HashMap::new();
     for (method, args, expected, signed) in calls {
@@ -400,6 +658,18 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
     let before = fixture.requests().len();
     assert_eq!(
         core.call("bookmarkedGames", vec![json!("Alice")])
+            .await
+            .unwrap(),
+        json!({ "needsReconnect": true })
+    );
+    assert_eq!(
+        core.call("leaveTeam", vec![json!("Alice"), json!("club")])
+            .await
+            .unwrap(),
+        json!({ "needsReconnect": true })
+    );
+    assert_eq!(
+        core.call("showChallenge", vec![json!("Alice"), json!("Chal1234")])
             .await
             .unwrap(),
         json!({ "needsReconnect": true })

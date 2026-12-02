@@ -17,6 +17,8 @@ use serde_json::{Value, json};
 
 const OPPONENT: &str = "Opponent";
 const GAME: &str = "E2eGame1";
+/// The game link the account makes.
+pub const GAME_LINK: &str = "E2eLink1";
 /// The correspondence game `Session::correspondence_turn` lists.
 const CORRESPONDENCE_GAME: &str = "E2eCorr1";
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -108,6 +110,8 @@ pub struct Session {
     pub tournament: Option<&'static str>,
     /// The player went berserk: their clock is halved.
     pub berserked: bool,
+    /// The game is against Lichess's computer at this level, which has no account.
+    pub ai: Option<u8>,
     /// The game's board stream says it is correspondence: three days a move, no clock. (Its
     /// listing stays rapid, so it still comes to the board on its own.)
     pub correspondence: bool,
@@ -141,6 +145,13 @@ pub struct Session {
     pub checked: bool,
     /// A solved puzzle's result waits while this is set: Lichess still answering.
     pub hold_solves: bool,
+    /// The account is a member of `TEAM` and leads it.
+    pub teams: bool,
+    /// The other stand-in teams the account joined, and those it asked to join.
+    pub joined_teams: Vec<String>,
+    pub requested_teams: Vec<String>,
+    /// The account is in kid mode.
+    pub kid: bool,
     /// The bulk pairings the account scheduled, as Lichess lists them.
     pub bulks: Vec<Value>,
     /// Counts changes: a game stream sends the state again whenever this moves on.
@@ -449,7 +460,12 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
                     && COMES_ONLINE_NOW.load(Ordering::SeqCst))
                     || (name.eq_ignore_ascii_case(COMES_ONLINE_ON_WATCH)
                         && COMES_ONLINE_ON_WATCH_NOW.load(Ordering::SeqCst));
-                json!({ "id": name.to_lowercase(), "name": name, "online": online })
+                // The watched player is playing, which is all Watch needs to find their game.
+                let playing = name.eq_ignore_ascii_case(WATCHED_PLAYER);
+                json!({
+                    "id": name.to_lowercase(), "name": name,
+                    "online": online || playing, "playing": playing,
+                })
             })
             .collect();
         return reply(out, &json!(rows));
@@ -566,10 +582,23 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     // channel's feed open until the app hangs up. Other channels and the channel list send
     // nothing, as a test of TV out of reach needs.
     // So are the tournaments' pages: results, teams, games, a Swiss event and a player's arenas.
+    // So are teams: finding them, and each one with its members and events, which say whether
+    // the account asking is in it.
     if let Some(answer) = tv(out, &request)
         .or_else(|| variant_tablebase(out, &request))
         .or_else(|| tournament_public(&request, out))
+        .or_else(|| team_public(&request, session.as_ref(), out))
     {
+        return answer;
+    }
+    // Watch's other public reads: a player's game and its chat, streamers, simuls, a channel's other
+    // games, the followed players' games and boards side by side.
+    if let Some(answer) = watching(out, &request) {
+        return answer;
+    }
+    // A broadcast's other public reads: the official list, a creator's, its players and team
+    // standings, its games, and every live round at once.
+    if let Some(answer) = broadcast_public(&request, out) {
         return answer;
     }
     // Broadcasts are public: a listing whose covers are KChess's icons, as Lichess names its
@@ -597,6 +626,19 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     }
     match (request.method.as_str(), request.path()) {
         ("GET", "/api/broadcast/top") => return reply(out, &broadcast_listing()),
+        // The bots online are public: two, one with a rating in each speed KChess plays.
+        ("GET", "/api/bot/online") => {
+            return ndjson_lines(
+                out,
+                &[
+                    json!({ "id": "maia1", "username": "maia1", "title": "BOT",
+                            "perfs": { "blitz": { "rating": 1342 }, "rapid": { "rating": 1560 },
+                                       "classical": { "rating": 1693 } } }),
+                    json!({ "id": "e2ebot", "username": "E2eBot", "title": "BOT",
+                            "perfs": { "rapid": { "rating": 2100 } } }),
+                ],
+            );
+        }
         ("GET", "/display") => {
             let cover: &[u8] = match request.query("path").as_deref() {
                 Some("light.png") => include_bytes!("../../build/icon-light.png"),
@@ -609,7 +651,7 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             return reply(
                 out,
                 &json!({
-                    "tour": { "id": BROADCAST_TOUR, "name": "KChess Open" },
+                    "tour": { "id": BROADCAST_TOUR, "name": "KChess Open", "teamTable": true },
                     "rounds": [
                         { "id": BROADCAST_ROUNDS[0], "name": "Round 1", "finished": true },
                         { "id": BROADCAST_ROUNDS[1], "name": "Round 2", "ongoing": true },
@@ -701,6 +743,8 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             }
             return pgn(out, "");
         }
+        // Any other game is one Lichess has not got (a challenge's id, say): it exports nothing.
+        ("POST", "/api/games/export/_ids") => return pgn(out, ""),
         _ => {}
     }
     // Nobody signed in: no answer at all.
@@ -764,6 +808,9 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
                 "glicko": { "rating": 1500.0, "deviation": 60.0 },
             }),
         );
+    }
+    if let Some(answered) = own_studies(&session, request.method.as_str(), path, out) {
+        return answered;
     }
     match (request.method.as_str(), path) {
         ("GET", "/api/account") => {
@@ -918,6 +965,82 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
                 .collect();
             reply(out, &json!({ "in": inbox, "out": [] }))
         }
+        // A game against the computer starts at once, as the event stream then says.
+        ("POST", "/api/challenge/ai") => {
+            let mut session = session.lock();
+            session
+                .writes
+                .push(format!("POST /api/challenge/ai {}", request.body));
+            session.game = true;
+            let level = request
+                .body
+                .split('&')
+                .find_map(|pair| pair.strip_prefix("level="))
+                .and_then(|level| level.parse().ok());
+            session.ai = level;
+            let mut game = summary(false, None);
+            game["opponent"] = json!({
+                "id": null,
+                "username": format!("A.I. level {}", level.unwrap_or(1)),
+                "ai": level,
+            });
+            session
+                .events
+                .push(json!({ "type": "gameStart", "game": game }));
+            session.changed();
+            kchess_testkit::json(
+                out,
+                201,
+                &json!({ "id": GAME, "speed": "rapid", "rated": false, "player": "white",
+                         "fullId": format!("{GAME}abcd") }),
+            )
+        }
+        // A game link, which nobody opens.
+        ("POST", "/api/challenge/open") => {
+            session
+                .lock()
+                .writes
+                .push(format!("POST /api/challenge/open {}", request.body));
+            let url = format!("https://lichess.org/{GAME_LINK}");
+            reply(
+                out,
+                &json!({
+                    "id": GAME_LINK, "url": url, "status": "created",
+                    "challenger": null, "destUser": null,
+                    "urlWhite": format!("{url}?color=white"), "urlBlack": format!("{url}?color=black"),
+                }),
+            )
+        }
+        // A challenge by its link: Bob's to the account, still open.
+        ("GET", p) if p.starts_with("/api/challenge/") && p.ends_with("/show") => {
+            let id = p
+                .trim_start_matches("/api/challenge/")
+                .trim_end_matches("/show")
+                .to_string();
+            let username = session.lock().username.clone();
+            reply(
+                out,
+                &json!({
+                    "id": id,
+                    "url": format!("https://lichess.org/{id}"),
+                    "status": "created",
+                    "challenger": { "id": "bob", "name": "Bob", "rating": 1700 },
+                    "destUser": { "id": username.to_lowercase(), "name": username, "rating": 1500 },
+                    "variant": { "key": "standard", "name": "Standard" },
+                    "rated": false,
+                    "speed": "rapid",
+                    "timeControl": { "type": "clock", "limit": 600, "increment": 5 },
+                    "color": "white",
+                    "perf": { "icon": "", "name": "Rapid" },
+                    "direction": "in",
+                }),
+            )
+        }
+        // Time given to the opponent of the game under way.
+        ("POST", p) if p.starts_with("/api/round/") => {
+            session.lock().writes.push(format!("POST {p}"));
+            reply(out, &json!({ "ok": true }))
+        }
         ("POST", p) if p.starts_with("/api/challenge/") => {
             let mut answered = session.lock();
             answered.writes.push(format!("POST {p}"));
@@ -932,9 +1055,7 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             drop(answered);
             reply(out, &json!({ "ok": true }))
         }
-        ("GET", p) if p.ends_with("/chat") || p.starts_with("/api/team/of/") => {
-            reply(out, &json!([]))
-        }
+        ("GET", p) if p.ends_with("/chat") => reply(out, &json!([])),
         ("GET", p) if p.starts_with("/api/crosstable/") => {
             reply(out, &json!({ "users": {}, "nbGames": 0 }))
         }
@@ -943,11 +1064,91 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             let synced = session.lock().synced.clone();
             ndjson_lines(out, &synced)
         }
-        ("POST", "/api/games/export/_ids") => ndjson(out),
+        ("GET", "/api/account/email") => reply(out, &json!({ "email": ACCOUNT_EMAIL })),
+        ("GET", "/api/account/kid") => {
+            let kid = session.lock().kid;
+            reply(out, &json!({ "kid": kid }))
+        }
+        ("POST", "/api/account/kid") => {
+            let mut session = session.lock();
+            session.kid = request.query("v").as_deref() == Some("true");
+            session
+                .writes
+                .push(format!("POST /api/account/kid?{}", request.query_string()));
+            reply(out, &json!({ "ok": true }))
+        }
+        // Merida pieces on the blue board, always a queen, coordinates outside; the rest as a new
+        // KChess profile has it.
+        ("GET", "/api/account/preferences") => reply(
+            out,
+            &json!({ "prefs": {
+                "pieceSet": "merida", "theme": "blue", "autoQueen": 3, "coords": 2,
+                "premove": true, "destination": true, "highlight": true
+            }, "language": "en-GB" }),
+        ),
         // The organiser's writes, recorded with what they send.
-        _ => organiser_write(&session, &request, out).unwrap_or_else(|| not_found(out)),
+        _ => organiser_write(&session, &request, out)
+            .or_else(|| team_signed(&session, &request, out))
+            .or_else(|| broadcast_write(&session, &request, out))
+            .unwrap_or_else(|| not_found(out)),
     }
 }
+
+/// The signed-in account's own studies: listed, exported whole or one at a time, asked when
+/// each last changed (`HEAD`), and a chapter deleted. `None` for any other request.
+fn own_studies(
+    session: &Handle,
+    method: &str,
+    path: &str,
+    out: &mut TcpStream,
+) -> Option<std::io::Result<()>> {
+    Some(match (method, path) {
+        ("GET", "/api/study/by/Tester") => ndjson_lines(
+            out,
+            &[
+                json!({ "id": OWN_STUDIES[0], "name": "Tester's openings", "updatedAt": 1_700_000_000_000_i64 }),
+                json!({ "id": OWN_STUDIES[1], "name": "Tester's endgames", "updatedAt": 1_700_000_000_000_i64 }),
+            ],
+        ),
+        ("GET", "/api/study/by/Tester/export.pgn") => {
+            session.lock().writes.push(format!("GET {path}"));
+            let both = format!("{}\n\n\n{}", own_study(0), own_study(1));
+            pgn(out, &both)
+        }
+        ("GET", p)
+            if OWN_STUDIES
+                .iter()
+                .any(|id| p == format!("/api/study/{id}.pgn")) =>
+        {
+            session.lock().writes.push(format!("GET {p}"));
+            let index = usize::from(p.contains(OWN_STUDIES[1]));
+            pgn(out, &own_study(index))
+        }
+        // The study has not changed since 2020: a copy kept since needs no download.
+        ("HEAD", p)
+            if OWN_STUDIES
+                .iter()
+                .any(|id| p == format!("/api/study/{id}.pgn")) =>
+        {
+            session.lock().writes.push(format!("HEAD {p}"));
+            let head = kchess_testkit::sized_head(
+                200,
+                &[("Last-Modified", "Wed, 01 Jan 2020 00:00:00 GMT")],
+                0,
+            );
+            out.write_all(head.as_bytes())
+                .and_then(|()| kchess_testkit::answered(out))
+        }
+        ("DELETE", p) if p.starts_with("/api/study/") => {
+            session.lock().writes.push(format!("DELETE {p}"));
+            kchess_testkit::respond(out, 204, "text/plain", b"")
+        }
+        _ => return None,
+    })
+}
+
+/// The connected account's email address.
+pub const ACCOUNT_EMAIL: &str = "tester@example.org";
 
 /// The account's game download waits while `hold_games` is set: a sync still running.
 fn hold_games(session: &Handle) {
@@ -1163,6 +1364,217 @@ pub const TV_BLITZ: &str = "kcTvBlz1";
 pub const TV_BULLET: &str = "kcTvBul1";
 pub const TV_CLASSICAL: &str = "kcTvCls1";
 pub static TV_CLASSICAL_EXPORTED: AtomicBool = AtomicBool::new(false);
+/// The game Lichess TV features above its channels.
+pub const TV_FEATURED: &str = "kcTvFea1";
+
+/// A player who is playing `WATCHED_GAME`, whose spectators chat in it; one who played and is
+/// not playing now; and a streamer, playing `STREAMED_GAME`.
+pub const WATCHED_PLAYER: &str = "Petra";
+pub const WATCHED_GAME: &str = "kcPetra1";
+pub const IDLE_PLAYER: &str = "Ivo";
+pub const STREAMER: &str = "Stella";
+pub const STREAMED_GAME: &str = "kcStell1";
+/// The host of the simul running now, playing `SIMUL_GAME` in it; another simul still takes
+/// players.
+pub const SIMUL_HOST: &str = "Simone";
+pub const SIMUL_GAME: &str = "kcSimul1";
+/// Two followed players playing each other: the only pair the followed players' games stream
+/// lists a game for.
+pub const FOLLOWED_PAIR: [&str; 2] = ["Fern", "Gus"];
+pub const FOLLOWED_GAME: &str = "kcFollo1";
+/// Rapid's other games in progress, beside its featured one.
+pub const MORE_GAMES: [&str; 2] = ["kcMore01", "kcMore02"];
+
+/// Watch's public requests, as "POST /api/stream/games/kchess-…/add kcMore02" (method, path,
+/// then the body if any): tests run side by side, so each reads the lines naming its own ids.
+static WATCH_SENT: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn sent(request: &Request) {
+    let line = format!(
+        "{} {} {}",
+        request.method,
+        request.path(),
+        request.body.trim()
+    );
+    WATCH_SENT
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(line.trim_end().to_string());
+}
+
+/// The lines of `WATCH_SENT` that contain `text`.
+pub fn watch_sent(text: &str) -> Vec<String> {
+    WATCH_SENT
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .filter(|line| line.contains(text))
+        .cloned()
+        .collect()
+}
+
+/// A game of Watch's fixtures as Lichess's export writes it, two moves in.
+fn watched_game(id: &str, white: &str, black: &str) -> Value {
+    json!({
+        "id": id, "variant": "standard", "speed": "rapid", "rated": true,
+        "status": "started", "moves": "e4 c5",
+        "players": {
+            "white": { "user": { "name": white }, "rating": 1900 },
+            "black": { "user": { "name": black }, "rating": 1850 },
+        },
+    })
+}
+
+/// The players of each of Watch's games.
+fn watched_players(id: &str) -> Option<(&'static str, &'static str)> {
+    match id {
+        WATCHED_GAME => Some((WATCHED_PLAYER, "Rook")),
+        STREAMED_GAME => Some((STREAMER, "Bishop")),
+        SIMUL_GAME => Some((SIMUL_HOST, "Knight")),
+        FOLLOWED_GAME => Some((FOLLOWED_PAIR[0], FOLLOWED_PAIR[1])),
+        id if id == MORE_GAMES[0] => Some(("Ada", "Bo")),
+        id if id == MORE_GAMES[1] => Some(("Cy", "Di")),
+        _ => None,
+    }
+}
+
+/// Watch's public reads; `None` for any other request.
+fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
+    let path = request.path();
+    let method = request.method.as_str();
+    // A player's game: the one they are playing, or the last they played.
+    if let Some(name) = path
+        .strip_prefix("/api/user/")
+        .and_then(|rest| rest.strip_suffix("/current-game"))
+    {
+        let (id, status) = if name.eq_ignore_ascii_case(WATCHED_PLAYER) {
+            (WATCHED_GAME, "started")
+        } else if name.eq_ignore_ascii_case(STREAMER) {
+            (STREAMED_GAME, "started")
+        } else if name.eq_ignore_ascii_case(IDLE_PLAYER) {
+            ("kcIvoOld", "mate")
+        } else {
+            return None;
+        };
+        sent(request);
+        return Some(reply(out, &json!({ "id": id, "status": status })));
+    }
+    // The watched player's profile, which Players opens.
+    if method == "GET" && path.eq_ignore_ascii_case(&format!("/api/user/{WATCHED_PLAYER}")) {
+        return Some(reply(out, &account(WATCHED_PLAYER)));
+    }
+    // A game's spectator stream: its description, then nothing until the app hangs up. Every
+    // one is noted, so a test sees a game opened that should not have been.
+    if let Some(id) = path.strip_prefix("/api/stream/game/") {
+        sent(request);
+        let (white, black) = watched_players(id)?;
+        let description = json!({
+            "id": id, "variant": { "key": "standard" }, "speed": "rapid",
+            "status": { "name": "started" },
+            "fen": "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "lastMove": "c7c5",
+            "players": {
+                "white": { "user": { "name": white }, "rating": 1900 },
+                "black": { "user": { "name": black }, "rating": 1850 },
+            },
+        });
+        return Some(stream(out, vec![description], || true, |_| None));
+    }
+    // The watched player's game has a spectator chat.
+    if path == format!("/api/game/{WATCHED_GAME}/chat") {
+        sent(request);
+        return Some(reply(
+            out,
+            &json!({ "lines": [
+                { "user": "kibitzer", "text": "Nice opening" },
+                { "user": "lichess", "text": "Good luck" },
+            ] }),
+        ));
+    }
+    if (method, path) == ("GET", "/api/streamer/live") {
+        sent(request);
+        return Some(reply(
+            out,
+            &json!([{
+                "name": STREAMER, "id": STREAMER.to_lowercase(), "title": "IM",
+                "stream": { "service": "twitch", "status": "Blitz with viewers", "lang": "en" },
+                "streamer": { "name": STREAMER, "headline": "Daily blitz" },
+            }]),
+        ));
+    }
+    if (method, path) == ("GET", "/api/simul") {
+        sent(request);
+        let simul = |id: &str, host: &str, running: bool| {
+            json!({
+                "id": id, "name": host, "fullName": format!("{host} simul"),
+                "host": { "name": host, "id": host.to_lowercase(), "rating": 2210,
+                          "gameId": running.then_some(SIMUL_GAME) },
+                "variants": [{ "key": "standard", "name": "Standard" }],
+                "isCreated": !running, "isRunning": running, "isFinished": false,
+                "nbApplicants": if running { 0 } else { 4 },
+                "nbPairings": if running { 12 } else { 0 },
+            })
+        };
+        return Some(reply(
+            out,
+            &json!({
+                "pending": [],
+                "created": [simul("kcSimWt1", "Walter", false)],
+                "started": [simul("kcSimRn1", SIMUL_HOST, true)],
+                "finished": [],
+            }),
+        ));
+    }
+    // Rapid's best games in progress.
+    if (method, path) == ("GET", "/api/tv/rapid") {
+        sent(request);
+        let games: Vec<Value> = MORE_GAMES
+            .iter()
+            .filter_map(|id| watched_players(id).map(|(w, b)| watched_game(id, w, b)))
+            .collect();
+        return Some(ndjson_lines(out, &games));
+    }
+    // The followed players' games: a game only between two of the players named, as Lichess.
+    if (method, path) == ("POST", "/api/stream/games-by-users") {
+        sent(request);
+        let names: Vec<String> = request
+            .body
+            .split(',')
+            .map(|name| name.trim().to_lowercase())
+            .collect();
+        let both = FOLLOWED_PAIR
+            .iter()
+            .all(|player| names.contains(&player.to_lowercase()));
+        let game = json!({
+            "id": FOLLOWED_GAME, "rated": true, "variant": "standard", "speed": "rapid",
+            "status": 20, "statusName": "started",
+            "players": {
+                "white": { "userId": FOLLOWED_PAIR[0].to_lowercase(), "rating": 1900 },
+                "black": { "userId": FOLLOWED_PAIR[1].to_lowercase(), "rating": 1850 },
+            },
+        });
+        let first = if both { vec![game] } else { Vec::new() };
+        return Some(stream(out, first, || true, |_| None));
+    }
+    // Boards side by side: games added to an open stream, and the stream itself.
+    if method == "POST" && path.starts_with("/api/stream/games/") {
+        sent(request);
+        if path.ends_with("/add") {
+            return Some(reply(out, &json!({ "ok": true })));
+        }
+        return Some(stream(out, Vec::new(), || true, |_| None));
+    }
+    // The boards' positions, read from the export.
+    if (method, path) == ("POST", "/api/games/export/_ids") {
+        let games: Option<Vec<Value>> = request
+            .body
+            .split(',')
+            .map(|id| watched_players(id.trim()).map(|(w, b)| watched_game(id.trim(), w, b)))
+            .collect();
+        return games.map(|games| ndjson_lines(out, &games));
+    }
+    None
+}
 
 /// TV's feeds and the featured games' exports.
 /// Lichess's Antichess tablebase: taking the last piece wins for the side left with none.
@@ -1303,6 +1715,13 @@ fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
         ),
         ("atomic", TV_ATOMIC, "atomic", start, ""),
         (
+            "featured",
+            TV_FEATURED,
+            "standard",
+            "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            "e4 c5",
+        ),
+        (
             "blitz",
             TV_BLITZ,
             "standard",
@@ -1331,11 +1750,20 @@ fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
         { "color": "black", "user": { "name": "B" }, "rating": 2000, "seconds": 600 },
     ]);
     let path = request.path();
-    if request.method == "GET"
-        && let Some(channel) = path
-            .strip_prefix("/api/tv/")
+    // Lichess's featured game has a feed of its own, with no channel in its path.
+    let channel = if path == "/api/tv/feed" {
+        Some("featured")
+    } else {
+        path.strip_prefix("/api/tv/")
             .and_then(|rest| rest.strip_suffix("/feed"))
+            .filter(|channel| *channel != "featured")
+    };
+    if request.method == "GET"
+        && let Some(channel) = channel
     {
+        if channel == "featured" {
+            sent(request);
+        }
         let (_, id, _, fen, _) = games.iter().find(|game| game.0 == channel)?;
         let featured = json!({
             "t": "featured",
@@ -1473,6 +1901,182 @@ fn tournament_public(request: &Request, out: &mut TcpStream) -> Option<std::io::
     })
 }
 
+/// The stand-in teams: `TEAM`, which reviews who joins and which the account leads when
+/// `Session::teams` is set; `OPEN_TEAM`, which anyone may join; and `QUIET_TEAM`, which reviews
+/// who joins.
+pub const TEAM: &str = "kc-club";
+pub const OPEN_TEAM: &str = "kc-open";
+pub const QUIET_TEAM: &str = "kc-quiet";
+/// Who asks to join `TEAM`, and the member the account removes.
+pub const HOPEFUL: &str = "Hopeful";
+pub const MEMBERS: usize = 25;
+
+/// A stand-in team as Lichess sends it, as `session`'s account sees it.
+fn team(id: &str, session: Option<&Handle>) -> Value {
+    let (name, open, leader, members) = match id {
+        TEAM => ("KChess Club", false, "Tester", MEMBERS),
+        OPEN_TEAM => ("Open Knights", true, "Knight", 2),
+        _ => ("Quiet Bishops", false, "Bishop", 2),
+    };
+    let mut team = json!({
+        "id": id,
+        "name": name,
+        "description": format!("{name} plays every Thursday."),
+        "open": open,
+        "leader": { "id": leader.to_lowercase(), "name": leader },
+        "leaders": [{ "id": leader.to_lowercase(), "name": leader }],
+        "nbMembers": members,
+    });
+    if let Some(session) = session {
+        let session = session.lock();
+        let joined = if id == TEAM {
+            session.teams
+        } else {
+            session.joined_teams.iter().any(|joined| joined == id)
+        };
+        team["joined"] = json!(joined);
+        team["requested"] = json!(session.requested_teams.iter().any(|asked| asked == id));
+    }
+    team
+}
+
+/// The public team routes `serve` answers, or None for another path.
+fn team_public(
+    request: &Request,
+    session: Option<&Handle>,
+    out: &mut TcpStream,
+) -> Option<std::io::Result<()>> {
+    let path = request.path();
+    let known = |id: &str| [TEAM, OPEN_TEAM, QUIET_TEAM].contains(&id);
+    let paged = |teams: Vec<Value>, page: u32, pages: u32, total: u32| {
+        json!({ "currentPage": page, "maxPerPage": 15, "currentPageResults": teams,
+                "previousPage": null, "nextPage": null, "nbResults": total, "nbPages": pages })
+    };
+    if request.method != "GET" {
+        return None;
+    }
+    // The most popular teams, two pages; a search finds `QUIET_TEAM` by "quiet" and nothing else.
+    if path == "/api/team/all" {
+        let answer = if request.query("page").as_deref() == Some("2") {
+            paged(vec![team(QUIET_TEAM, None)], 2, 2, 3)
+        } else {
+            paged(vec![team(TEAM, None), team(OPEN_TEAM, None)], 1, 2, 3)
+        };
+        return Some(reply(out, &answer));
+    }
+    if path == "/api/team/search" {
+        let text = request.query("text").unwrap_or_default().to_lowercase();
+        let found = if text.contains("quiet") {
+            vec![team(QUIET_TEAM, None)]
+        } else {
+            Vec::new()
+        };
+        let count = found.len() as u32;
+        return Some(reply(out, &paged(found, 1, 1, count)));
+    }
+    let rest = path.strip_prefix("/api/team/")?;
+    let (id, part) = rest.split_once('/').unwrap_or((rest, ""));
+    if !known(id) {
+        return None;
+    }
+    Some(match part {
+        "" => reply(out, &team(id, session)),
+        // `TEAM`'s members, the latest first: `MEMBERS - 1` of them, then the account.
+        "users" => {
+            let mut members: Vec<Value> = (1..MEMBERS)
+                .map(|n| {
+                    json!({ "id": format!("member{n:02}"), "name": format!("Member{n:02}"),
+                                 "joinedTeamAt": 1_793_000_000_000i64 - n as i64 * 60_000 })
+                })
+                .collect();
+            members.push(json!({ "id": "tester", "name": "Tester", "title": "NM" }));
+            if id != TEAM {
+                members.truncate(2);
+            }
+            ndjson_lines(out, &members)
+        }
+        "arena" if id == TEAM => ndjson_lines(out, &[done_arena_listed()]),
+        "arena" | "swiss" => ndjson(out),
+        _ => return None,
+    })
+}
+
+/// The signed-in team routes: the messages of the account's teams, `TEAM`'s join requests, and
+/// the writes, recorded with what they send and answered as Lichess does; None for another
+/// request.
+fn team_signed(
+    session: &Handle,
+    request: &Request,
+    out: &mut TcpStream,
+) -> Option<std::io::Result<()>> {
+    let path = request.path();
+    let message = json!({ "msg": { "id": "TeamMsg1", "team": { "id": TEAM, "name": "KChess Club" },
+        "text": "Club Swiss on Thursday at 8.", "sender": { "id": "tester", "name": "Tester" },
+        "date": 1_793_000_000_000i64 }, "seen": false });
+    let updates = |results: Vec<Value>| {
+        json!({ "updates": { "currentPage": 1, "maxPerPage": 6, "currentPageResults": results,
+                "previousPage": null, "nextPage": null, "nbResults": results.len(),
+                "nbPages": 1 }, "byTeam": [] })
+    };
+    if request.method == "GET" {
+        return Some(match path {
+            // The account's teams: `TEAM` when it is in the stand-in teams.
+            p if p.starts_with("/api/team/of/") => {
+                let teams = if session.lock().teams {
+                    vec![team(TEAM, Some(session))]
+                } else {
+                    Vec::new()
+                };
+                reply(out, &json!(teams))
+            }
+            "/team/updates" => {
+                let mine = if session.lock().teams {
+                    vec![message]
+                } else {
+                    Vec::new()
+                };
+                reply(out, &updates(mine))
+            }
+            p if p == format!("/team/updates/{TEAM}") => reply(out, &updates(vec![message])),
+            p if p == format!("/api/team/{TEAM}/requests") => reply(
+                out,
+                &json!([{
+                    "request": { "userId": HOPEFUL.to_lowercase(), "teamId": TEAM,
+                                 "date": 1_793_000_000_000i64,
+                                 "message": "I play every Thursday and would love to join." },
+                    "user": { "id": HOPEFUL.to_lowercase(), "username": HOPEFUL },
+                }]),
+            ),
+            _ => return None,
+        });
+    }
+    let team_write = path.starts_with("/team/") || path.starts_with(&format!("/api/team/{TEAM}/"));
+    if request.method != "POST" || !team_write {
+        return None;
+    }
+    let mut session = session.lock();
+    session.writes.push(format!("POST {path} {}", request.body));
+    let id = path
+        .trim_start_matches("/team/")
+        .split('/')
+        .next()
+        .unwrap_or_default()
+        .to_string();
+    if path.ends_with("/join") {
+        if id == OPEN_TEAM {
+            session.joined_teams.push(id);
+        } else {
+            session.requested_teams.push(id);
+        }
+    } else if path.ends_with("/quit") {
+        session.joined_teams.retain(|joined| *joined != id);
+        if id == TEAM {
+            session.teams = false;
+        }
+    }
+    Some(reply(out, &json!({ "ok": true })))
+}
+
 /// A finished arena of 30 players, with results and games.
 pub const DONE_ARENA: &str = "kcDoneA1";
 /// A team battle the test account (`Tester`) made, not yet started.
@@ -1568,6 +2172,26 @@ pub static COMES_ONLINE_ON_WATCH_NOW: AtomicBool = AtomicBool::new(false);
 pub const STUDY: &str = "kcStudy1";
 pub const STUDY_CHAPTER: &str = "kcChap01";
 pub const VARIANT_STUDY: &str = "kcStudy2";
+/// The signed-in account's own studies, two chapters each.
+pub const OWN_STUDIES: [&str; 2] = ["kcOwnSt1", "kcOwnSt2"];
+
+/// The account's own study `index`, as Lichess exports it: each chapter names its study.
+fn own_study(index: usize) -> String {
+    let (id, name) = [
+        (OWN_STUDIES[0], "Tester's openings"),
+        (OWN_STUDIES[1], "Tester's endgames"),
+    ][index];
+    (1..=2)
+        .map(|chapter| {
+            format!(
+                "[Event \"{name}: Chapter {chapter}\"]\n[StudyName \"{name}\"]\n\
+                 [ChapterName \"Chapter {chapter}\"]\n\
+                 [Site \"https://lichess.org/study/{id}/kcChap0{chapter}\"]\n\n1. e4 *"
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n\n")
+}
 const STUDY_PGN: &str = "[Event \"KChess study: Queen's Gambit\"]\n[ChapterName \"Queen's Gambit\"]\n\
 [Orientation \"black\"]\n\n1. d4 d5 2. c4 e6 { Declined } *\n\n\n\
 [Event \"KChess study: Second\"]\n\n1. e4 *\n\n\n";
@@ -1726,6 +2350,9 @@ fn full(session: &Session) -> Value {
     });
     if let Some(tournament) = session.tournament {
         full["tournamentId"] = json!(tournament);
+    }
+    if let Some(level) = session.ai {
+        full["black"] = json!({ "aiLevel": level });
     }
     if session.correspondence {
         full["clock"] = Value::Null;
@@ -2099,5 +2726,142 @@ fn showcase_public(path: &str) -> Option<Showcase> {
         0 => Showcase::Profile(username),
         1 => Showcase::History,
         _ => Showcase::Games(username),
+    })
+}
+
+/// The broadcast the official list names.
+pub const OFFICIAL_TOUR: &str = "kcOfTour";
+/// The creator whose broadcasts a search ("@name") lists, a page at a time.
+pub const BROADCAST_CREATOR: &str = "kcCreator";
+/// The player of `BROADCAST_TOUR` found by their FIDE id.
+pub const BROADCAST_PLAYER: &str = "1503014";
+
+/// The public broadcast routes `serve` answers, each recorded (`watch_sent`), or None for
+/// another path.
+fn broadcast_public(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> {
+    let path = request.path();
+    let tour = format!("/broadcast/{BROADCAST_TOUR}");
+    let answer = match (request.method.as_str(), path) {
+        ("GET", "/api/broadcast") => ndjson_lines(
+            out,
+            &[json!({
+                "tour": { "id": OFFICIAL_TOUR, "name": "KChess Official" },
+                "rounds": [{ "id": "kcOffR01", "name": "Round 1", "ongoing": true }],
+            })],
+        ),
+        ("GET", p) if p.starts_with("/api/broadcast/by/") => {
+            let page: u32 = request
+                .query("page")
+                .and_then(|page| page.parse().ok())
+                .unwrap_or(1);
+            let name = p.trim_start_matches("/api/broadcast/by/");
+            reply(
+                out,
+                &json!({
+                    "currentPage": page,
+                    "nbPages": 2,
+                    "currentPageResults": [
+                        { "tour": { "id": format!("kcByPg0{page}"), "name": format!("{name}'s Open {page}") } },
+                    ],
+                }),
+            )
+        }
+        ("GET", p) if p == format!("{tour}/players") => reply(
+            out,
+            &json!([
+                { "name": "Ada", "fideId": 1503014, "fed": "NOR", "rating": 2800, "title": "GM",
+                  "score": 1.5, "played": 2, "rank": 1 },
+                { "name": "Bo", "fed": "SWE", "rating": 2650, "score": 0.5, "played": 2, "rank": 2 },
+            ]),
+        ),
+        ("GET", p) if p == format!("{tour}/players/{BROADCAST_PLAYER}") => reply(
+            out,
+            &json!({
+                "name": "Ada", "fideId": 1503014, "title": "GM", "rating": 2800, "score": 1.5,
+                "played": 2,
+                "games": [
+                    { "round": BROADCAST_ROUNDS[0], "id": "kcBoard1",
+                      "opponent": { "name": "Bo", "rating": 2650 }, "color": "white",
+                      "points": "1" },
+                ],
+            }),
+        ),
+        ("GET", p) if p == format!("{tour}/teams/standings") => reply(
+            out,
+            &json!([
+                { "name": "KChess Club", "mp": 4, "gp": 6.5, "averageRating": 2400,
+                  "matches": [{}, {}] },
+            ]),
+        ),
+        ("GET", p)
+            if p == format!("/api/broadcast/{BROADCAST_TOUR}.pgn")
+                || BROADCAST_ROUNDS
+                    .iter()
+                    .any(|round| p == format!("/api/broadcast/round/{round}.pgn")) =>
+        {
+            pgn(out, BROADCAST_BOARD)
+        }
+        // Every live round at once: each game names its round, as Lichess's feed does.
+        ("GET", p) if p.starts_with("/api/stream/broadcast/tour/") => pgn(
+            out,
+            &BROADCAST_BOARD.replacen(
+                "[Result",
+                &format!(
+                    "[BroadcastURL \"https://lichess.org/broadcast/kchess-open/round-2/{}\"]\n[Result",
+                    BROADCAST_ROUNDS[1]
+                ),
+                1,
+            ),
+        ),
+        _ => return None,
+    };
+    sent(request);
+    Some(answer)
+}
+
+/// The organiser's broadcast routes, as the signed-in account: its rounds (`BROADCAST_TOUR`'s
+/// live one), and its writes, recorded with what they send.
+fn broadcast_write(
+    session: &Handle,
+    request: &Request,
+    out: &mut TcpStream,
+) -> Option<std::io::Result<()>> {
+    let path = request.path();
+    let round = |id: &str| {
+        json!({
+            "round": { "id": id, "name": "Round 2", "ongoing": true },
+            "tour": { "id": BROADCAST_TOUR, "name": "KChess Open" },
+            "study": { "writeable": true },
+        })
+    };
+    if request.method == "GET" && path == "/api/broadcast/my-rounds" {
+        session.lock().writes.push(format!("GET {path}"));
+        return Some(ndjson_lines(out, &[round(BROADCAST_ROUNDS[1])]));
+    }
+    let organised = path == "/broadcast/new"
+        || path.starts_with(&format!("/broadcast/{BROADCAST_TOUR}/"))
+        || path.starts_with("/broadcast/round/")
+        || path.starts_with("/api/broadcast/round/");
+    if request.method != "POST" || !organised {
+        return None;
+    }
+    session
+        .lock()
+        .writes
+        .push(format!("POST {path} {}", request.body.trim()));
+    Some(if path == "/broadcast/new" {
+        reply(
+            out,
+            &json!({ "tour": { "id": BROADCAST_TOUR, "name": "KChess Open" }, "rounds": [] }),
+        )
+    } else if path.ends_with("/edit") && !path.contains("/round/") || path.ends_with("/reset") {
+        reply(out, &json!({ "ok": true }))
+    } else if path.ends_with("/push") {
+        reply(
+            out,
+            &json!({ "games": [{ "tags": { "White": "White" }, "moves": 3 }] }),
+        )
+    } else {
+        reply(out, &round(BROADCAST_ROUNDS[1]))
     })
 }

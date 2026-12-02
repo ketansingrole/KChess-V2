@@ -1,5 +1,6 @@
 //! Lichess: accounts, online play, challenges, tournaments, studies, spectating and lookups.
 
+pub mod account;
 pub mod accounts;
 pub mod adapters;
 pub mod bulk_pairing;
@@ -10,6 +11,7 @@ pub mod fide;
 pub mod lookups;
 pub mod oauth;
 pub mod online;
+pub mod play;
 pub mod policy;
 pub mod puzzles;
 pub mod reviews;
@@ -17,6 +19,7 @@ pub mod services;
 pub mod social;
 pub mod stream;
 pub mod studies;
+pub mod teams;
 pub mod tournaments;
 pub mod watch;
 

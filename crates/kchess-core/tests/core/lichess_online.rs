@@ -235,6 +235,7 @@ fn seek_options(target: Option<&str>) -> OnlineOptions {
         rated: false,
         target: target.map(str::to_string),
         account: None,
+        ai_level: None,
     }
 }
 
@@ -1787,7 +1788,7 @@ async fn reattaches_to_the_live_game_not_a_correspondence_one() {
 
 #[tokio::test]
 async fn game_actions_call_their_lichess_endpoints() {
-    let cases: [(OnlineAction, &str, Option<&str>); 6] = [
+    let cases: [(OnlineAction, &str, Option<&str>); 7] = [
         (
             OnlineAction::OfferDraw,
             "/api/board/game/AbCd1234/draw/yes",
@@ -1816,6 +1817,12 @@ async fn game_actions_call_their_lichess_endpoints() {
         (
             OnlineAction::Berserk,
             "/api/board/game/AbCd1234/berserk",
+            None,
+        ),
+        // Time for the opponent is a round's, not the Board API's.
+        (
+            OnlineAction::AddTime,
+            "/api/round/AbCd1234/add-time/15",
             None,
         ),
     ];
@@ -2689,6 +2696,143 @@ async fn an_accepted_challenge_is_announced_once() {
     .await;
     assert_eq!(starts(&host), 1);
     online.cancel();
+    online.close();
+}
+
+/// A game against Lichess's computer is asked for as its own challenge, with its level and
+/// never rated, and comes to the board when the event stream starts it. A correspondence one
+/// asks for days a move instead of a clock.
+#[tokio::test]
+async fn a_game_against_the_computer_starts_from_the_event_stream() {
+    let streams: Arc<Mutex<Option<tokio::sync::mpsc::UnboundedSender<String>>>> =
+        Arc::new(Mutex::new(None));
+    let slot = Arc::clone(&streams);
+    let fixture = serve(move |seen| match (seen.method.as_str(), seen.path()) {
+        ("GET", "/api/stream/event") => {
+            let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+            *slot.lock().unwrap() = Some(tx);
+            Reply::Stream(rx)
+        }
+        ("POST", "/api/challenge/ai") => Reply::Json(
+            201,
+            json!({ "id": "AiGame12", "speed": "rapid", "rated": false, "player": "white",
+                    "fullId": "AiGame12abcd" })
+            .to_string(),
+        ),
+        _ => Reply::Hang,
+    })
+    .await;
+    let (host, store, tokens) = rig(&[("Alice", true)]);
+    let online = session(&fixture.base, &host, &store, &tokens);
+    let options = OnlineOptions {
+        rated: true,
+        color: ChallengeColor::White,
+        variant: Some(Variant::Atomic),
+        ai_level: Some(5),
+        ..seek_options(None)
+    };
+    let started = online.start(&options).await.unwrap();
+    assert_eq!(started.id.as_deref(), Some("AiGame12"));
+    let asked = fixture.to("/api/challenge/ai");
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].header("Authorization"), Some("Bearer Alice-token"));
+    assert_eq!(
+        form(&asked[0]),
+        [
+            ("level", "5"),
+            ("clock.limit", "600"),
+            ("clock.increment", "0"),
+            ("color", "white"),
+            ("variant", "atomic"),
+        ]
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+    );
+    assert!(fixture.to("/api/board/seek").is_empty());
+    fixture.requested("/api/stream/event", 1).await;
+    let sender = streams.lock().unwrap().clone().unwrap();
+    let start = json!({ "type": "gameStart", "game": { "gameId": "AiGame12", "speed": "rapid" } });
+    sender.send(format!("{start}\n")).unwrap();
+    fixture
+        .requested("/api/board/game/stream/AiGame12", 1)
+        .await;
+    assert!(online.playing());
+    online.cancel();
+    online.close();
+
+    // A fresh session: the game just started stays this one's to reconnect to.
+    let (host, store, tokens) = rig(&[("Alice", true)]);
+    let online = session(&fixture.base, &host, &store, &tokens);
+    let by_post = OnlineOptions {
+        days: Some(3),
+        ..options
+    };
+    online.start(&by_post).await.unwrap();
+    let asked = fixture.to("/api/challenge/ai");
+    assert_eq!(field(&asked[1], "days").as_deref(), Some("3"));
+    assert_eq!(field(&asked[1], "clock.limit"), None);
+    online.close();
+}
+
+/// A game against the computer from a set-up position starts even when asked rated: it is never
+/// rated, and the position was once refused as a rated game's.
+#[tokio::test]
+async fn a_game_against_the_computer_from_a_position_is_not_refused_as_rated() {
+    let fixture = serve(|seen| match (seen.method.as_str(), seen.path()) {
+        ("POST", "/api/challenge/ai") => {
+            Reply::Json(201, json!({ "id": "AiGame12", "rated": false }).to_string())
+        }
+        _ => Reply::Hang,
+    })
+    .await;
+    let (host, store, tokens) = rig(&[("Alice", true)]);
+    let online = session(&fixture.base, &host, &store, &tokens);
+    let fen = "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1";
+    let options = OnlineOptions {
+        rated: true,
+        fen: Some(fen.into()),
+        ai_level: Some(1),
+        ..seek_options(None)
+    };
+    online.start(&options).await.unwrap();
+    let asked = fixture.to("/api/challenge/ai");
+    assert_eq!(field(&asked[0], "fen").as_deref(), Some(fen));
+    assert_eq!(field(&asked[0], "rated"), None);
+    online.cancel();
+    online.close();
+}
+
+/// A game against the computer that Lichess creates after its start was cancelled is aborted:
+/// it once came back with nobody to play it, its clock running on Lichess.
+#[tokio::test]
+async fn a_game_against_the_computer_created_after_the_cancel_is_aborted() {
+    let (gate_tx, gate) = watch::channel(false);
+    let fixture = serve(move |seen| match (seen.method.as_str(), seen.path()) {
+        ("POST", "/api/challenge/ai") => Reply::Gated(
+            gate.clone(),
+            Box::new(Reply::Json(
+                201,
+                json!({ "id": "AiGame12", "speed": "rapid", "rated": false }).to_string(),
+            )),
+        ),
+        ("POST", _) => Reply::Json(200, json!({ "ok": true }).to_string()),
+        _ => Reply::Hang,
+    })
+    .await;
+    let (host, store, tokens) = rig(&[("Alice", true)]);
+    let online = session(&fixture.base, &host, &store, &tokens);
+    let starting = online.clone();
+    let options = OnlineOptions {
+        ai_level: Some(2),
+        ..seek_options(None)
+    };
+    let result = tokio::spawn(async move { starting.start(&options).await });
+    fixture.requested("/api/challenge/ai", 1).await;
+    online.cancel();
+    let _ = gate_tx.send(true);
+    let outcome = result.await.unwrap();
+    assert!(outcome.as_ref().is_err_and(|cause| cause.aborted));
+    fixture.requested("/api/challenge/AiGame12/cancel", 1).await;
+    assert_eq!(fixture.to("/api/challenge/ai").len(), 1);
     online.close();
 }
 

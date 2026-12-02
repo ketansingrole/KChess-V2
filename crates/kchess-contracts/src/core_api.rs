@@ -49,6 +49,16 @@ core_api! {
             account: Username,
             id: LichessId
         ) -> Reply<Vec<crate::types::ChapterInput>>;
+        /// Every study of the account's with its chapters, in one download: at most 300.
+        LichessStudiesExport = "lichessStudiesExport" fn lichess_studies_export(
+            account: Username
+        ) -> Reply<Vec<crate::types::LichessStudyCopy>>;
+        /// When a study last changed on Lichess, in milliseconds, asked without downloading it;
+        /// none when Lichess does not say.
+        LichessStudyModified = "lichessStudyModified" fn lichess_study_modified(
+            account: Username,
+            id: LichessId
+        ) -> Reply<Option<f64>>;
         /// One chapter of a public study, its first when chapter is empty.
         LichessStudyChapter = "lichessStudyChapter" fn lichess_study_chapter(
             id: LichessId,
@@ -122,6 +132,19 @@ core_api! {
         LoginChecks = "loginChecks" fn login_checks() -> Vec<crate::types::LoginCheck>;
         /// The Lichess server code running now (`GET /api/version`).
         LichessServer = "lichessServer" fn lichess_server() -> crate::types::LichessServer;
+        /// A connected account's Lichess preferences that KChess has settings for.
+        AccountPreferences = "accountPreferences" fn account_preferences(
+            account: Username
+        ) -> Reply<crate::types::LichessPreferences>;
+        /// A connected account's email address on Lichess.
+        AccountEmail = "accountEmail" fn account_email(account: Username) -> Reply<String>;
+        /// Whether a connected account is in Lichess's kid mode.
+        AccountKid = "accountKid" fn account_kid(account: Username) -> Reply<bool>;
+        /// Turn a connected account's kid mode on or off on Lichess. Answers `true` once done.
+        SetAccountKid = "setAccountKid" fn set_account_kid(
+            account: Username,
+            on: bool
+        ) -> Reply<bool>;
     }
 
     /// Chess.com players, whose games sync like Lichess games.
@@ -338,6 +361,26 @@ core_api! {
         ) -> ();
         /// Withdraw a challenge you sent.
         CancelChallenge = "cancelChallenge" fn cancel_challenge(id: GameId) -> ();
+        /// A game link any two players can open to play each other, made by `options.account`
+        /// so it can withdraw it. The clock, variant and rating come from `options`; it has no
+        /// opponent and no colour.
+        CreateGameLink = "createGameLink" fn create_game_link(
+            options: crate::types::OnlineOptions
+        ) -> Reply<GameLinks>;
+        /// Withdraw a game link `account` made. Answers `true` once done, `false` when Lichess no
+        /// longer has it (someone joined, or it expired).
+        CancelGameLink = "cancelGameLink" fn cancel_game_link(
+            account: Username,
+            id: GameId
+        ) -> Reply<bool>;
+        /// A challenge by its link, as `account` sees it. One still open to the account joins
+        /// the pending challenges, where it is accepted or declined.
+        ShowChallenge = "showChallenge" fn show_challenge(
+            account: Username,
+            id: GameId
+        ) -> Reply<ChallengeInfo>;
+        /// The bots online on Lichess, to challenge.
+        OnlineBots = "onlineBots" fn online_bots() -> Vec<OnlineBot>;
         /// Games the connected accounts are playing, most urgent first.
         OngoingGames = "ongoingGames" fn ongoing_games() -> Vec<OngoingGame>;
         /// Open one of those games on the online board (a correspondence game, or a live one).
@@ -420,6 +463,33 @@ core_api! {
         WatchBroadcast = "watchBroadcast" fn watch_broadcast(round_id: LichessId) -> u64;
         /// Stop watching; with `session`, only that watch, never one begun after it.
         StopWatching = "stopWatching" fn stop_watching(; session: Option<WatchSession>) -> ();
+        /// A player's game in progress, or else the last one they played.
+        CurrentGame = "currentGame" fn current_game(username: Username) -> PlayerGame;
+        /// The spectators' chat of a game.
+        GameChat = "gameChat" fn game_chat(id: GameId) -> Vec<ChatLine>;
+        /// A TV channel's best games in progress.
+        TvChannelGames = "tvChannelGames" fn tv_channel_games(
+            channel: TvChannelKey
+        ) -> Vec<LiveGame>;
+        /// Who is streaming chess now.
+        LiveStreamers = "liveStreamers" fn live_streamers() -> Vec<LiveStreamer>;
+        /// The simuls running now, then those still taking players, as Lichess lists them.
+        CurrentSimuls = "currentSimuls" fn current_simuls() -> Vec<Simul>;
+        /// Follow the games the players play against each other, as they start and end; the
+        /// games in progress on `watch:games`. Answers the stream's session.
+        WatchPlayersGames = "watchPlayersGames" fn watch_players_games(
+            usernames: StreamUsers
+        ) -> u64;
+        /// Follow games side by side: each one's position, and its result once it ends, on
+        /// `watch:games`. Answers the stream's session.
+        WatchGames = "watchGames" fn watch_games(ids: GameIds) -> u64;
+        /// Add games to the games `session` follows.
+        AddWatchedGames = "addWatchedGames" fn add_watched_games(
+            session: WatchSession,
+            ids: GameIds
+        ) -> ();
+        /// Stop the games stream `session`.
+        StopGames = "stopGames" fn stop_games(session: WatchSession) -> ();
         Broadcasts = "broadcasts" fn broadcasts(
             ; query: Option<BroadcastQuery>
         ) -> Vec<BroadcastSummary>;
@@ -437,6 +507,73 @@ core_api! {
             on: bool;
             round_id: Option<LichessId>
         ) -> Vec<BroadcastAlert>;
+        /// Lichess's official broadcasts: those with a round on or to come, best first, then the
+        /// last finished.
+        OfficialBroadcasts = "officialBroadcasts" fn official_broadcasts() -> Vec<BroadcastSummary>;
+        /// The broadcasts a player made, newest first, a page at a time (a connected account sees
+        /// its own private ones too).
+        UserBroadcasts = "userBroadcasts" fn user_broadcasts(
+            username: Username;
+            page: Option<BroadcastPageNumber>
+        ) -> BroadcastPage;
+        /// The broadcast rounds the account is a member of, most recent first.
+        MyBroadcastRounds = "myBroadcastRounds" fn my_broadcast_rounds(
+            account: Username
+        ) -> Reply<Vec<MyBroadcastRound>>;
+        /// A broadcast tournament's players, best first.
+        BroadcastPlayers = "broadcastPlayers" fn broadcast_players(
+            tour_id: LichessId
+        ) -> Vec<BroadcastPlayer>;
+        /// One player of a broadcast tournament, with their games in it.
+        BroadcastPlayerGames = "broadcastPlayerGames" fn broadcast_player_games(
+            tour_id: LichessId,
+            player: BroadcastPlayerId
+        ) -> BroadcastPlayerDetail;
+        /// A broadcast tournament's team standings, best first.
+        BroadcastTeams = "broadcastTeams" fn broadcast_teams(
+            tour_id: LichessId
+        ) -> Vec<BroadcastTeam>;
+        /// Follow every live round of a broadcast tournament, or of the group `group_id` it is in,
+        /// in one stream; each round's updates on `watch:broadcast` under its own round. Answers
+        /// the watch's session.
+        WatchBroadcastTour = "watchBroadcastTour" fn watch_broadcast_tour(
+            tour_id: LichessId;
+            group_id: Option<LichessId>
+        ) -> u64;
+        /// Creates a broadcast tournament run by the account.
+        CreateBroadcast = "createBroadcast" fn create_broadcast(
+            account: Username,
+            form: BroadcastForm
+        ) -> Reply<BroadcastTourDetail>;
+        /// Replaces the whole of a broadcast tournament the account runs. Answers `true` once set.
+        UpdateBroadcast = "updateBroadcast" fn update_broadcast(
+            account: Username,
+            tour_id: LichessId,
+            form: BroadcastForm
+        ) -> Reply<bool>;
+        /// Adds a round to a broadcast tournament the account runs.
+        CreateBroadcastRound = "createBroadcastRound" fn create_broadcast_round(
+            account: Username,
+            tour_id: LichessId,
+            round: BroadcastRoundForm
+        ) -> Reply<BroadcastRoundRef>;
+        /// Changes what the form names of a round the account runs.
+        UpdateBroadcastRound = "updateBroadcastRound" fn update_broadcast_round(
+            account: Username,
+            round_id: LichessId,
+            round: BroadcastRoundForm
+        ) -> Reply<BroadcastRoundRef>;
+        /// Removes every game of a round the account runs. Answers `true` once done.
+        ResetBroadcastRound = "resetBroadcastRound" fn reset_broadcast_round(
+            account: Username,
+            round_id: LichessId
+        ) -> Reply<bool>;
+        /// Sends games as PGN to a round the account runs that has no source of its own.
+        PushBroadcastRound = "pushBroadcastRound" fn push_broadcast_round(
+            account: Username,
+            round_id: LichessId,
+            pgn: PgnText
+        ) -> Reply<BroadcastPushed>;
     }
 
     /// Lichess tournaments.
@@ -572,6 +709,72 @@ core_api! {
         ) -> Reply<bool>;
     }
 
+    /// Lichess teams.
+    trait TeamsApi {
+        /// The teams a player is in.
+        TeamsOf = "teamsOf" fn teams_of(username: Username) -> Vec<LichessTeam>;
+        /// Teams whose name matches `text`, or the most popular ones when it is empty or
+        /// absent; `page` from 1 (the first when absent).
+        SearchTeams = "searchTeams" fn search_teams(
+            ; text: Option<TeamQuery>,
+            page: Option<TeamListPage>
+        ) -> TeamList;
+        /// One team; as `account`, whether it is a member or asked to join, when it has a login.
+        Team = "team" fn team(id: TeamId, account: OptionalAccount) -> LichessTeam;
+        /// A team's arenas and Swiss events, the latest ten of each.
+        TeamTournaments = "teamTournaments" fn team_tournaments(
+            id: TeamId
+        ) -> Vec<TournamentSummary>;
+        /// A team's members, the latest to join first (at most 5,000); as `account` when the list
+        /// is private to its members.
+        TeamMembers = "teamMembers" fn team_members(
+            id: TeamId,
+            account: OptionalAccount
+        ) -> Vec<TeamMember>;
+        /// Joins a team as the account; a team that reviews who joins needs `message`, and one
+        /// with a password its `password`. Answers `true` once joined or asked.
+        JoinTeam = "joinTeam" fn join_team(
+            account: Username,
+            id: TeamId;
+            message: Option<TeamJoinMessage>,
+            password: Option<TeamPassword>
+        ) -> Reply<bool>;
+        /// Answers `true` once left.
+        LeaveTeam = "leaveTeam" fn leave_team(account: Username, id: TeamId) -> Reply<bool>;
+        /// The messages leaders sent the account's teams, or one team's when `team` is given,
+        /// the newest first; `page` from 1.
+        TeamUpdates = "teamUpdates" fn team_updates(
+            account: Username;
+            team: Option<TeamId>,
+            page: Option<TeamListPage>
+        ) -> Reply<TeamUpdatePage>;
+        /// The requests to join a team the account leads, waiting for an answer.
+        TeamRequests = "teamRequests" fn team_requests(
+            account: Username,
+            id: TeamId
+        ) -> Reply<Vec<TeamJoinRequest>>;
+        /// Lets `username` into a team the account leads (`accept`), or turns them down.
+        /// Answers `true` once done.
+        AnswerTeamRequest = "answerTeamRequest" fn answer_team_request(
+            account: Username,
+            id: TeamId,
+            username: Username,
+            accept: bool
+        ) -> Reply<bool>;
+        /// Removes a member from a team the account leads. Answers `true` once done.
+        KickTeamMember = "kickTeamMember" fn kick_team_member(
+            account: Username,
+            id: TeamId,
+            username: Username
+        ) -> Reply<bool>;
+        /// Sends every member of a team the account leads a message. Answers `true` once sent.
+        MessageTeam = "messageTeam" fn message_team(
+            account: Username,
+            id: TeamId,
+            text: MessageText
+        ) -> Reply<bool>;
+    }
+
     /// Puzzles, the puzzle database, training runs and the voice input log.
     trait PuzzlesApi {
         /// Lichess puzzle training. Rated results change the account's Lichess puzzle rating.
@@ -688,6 +891,14 @@ core_api! {
             incremental: Option<bool>,
             based_on: Option<crate::check::ChapterPgn>
         ) -> StudyCommandResult;
+        /// Deletes chapter `chapter` of the linked study `id` on Lichess, then here: the study
+        /// stays linked, so its other edits still upload. Refused once the study's chapters were
+        /// moved, added or removed since the download, and for its only chapter.
+        #[writes(Studies)]
+        DeleteCloudChapter = "deleteCloudChapter" fn delete_cloud_chapter(
+            id: LibraryId,
+            chapter: LibraryId
+        ) -> Reply<StudyCommandResult>;
         /// Add or replace a played game; it becomes the most recent.
         #[writes(PlayedGames)]
         SaveArchivedGame = "saveArchivedGame" fn save_archived_game(game: ArchivedGame) -> ();
@@ -1008,6 +1219,17 @@ core_api! {
         /// as it was.
         #[writes(GameDb)]
         GameDbTcecInstall = "gameDbTcecInstall" fn game_db_tcec_install() -> GameDbImported;
+        /// Downloads a Lichess broadcast's games, one round's or every round's, into the database
+        /// `into`, or a new one named `name`. Progress arrives as `gamedb:progress`
+        /// (`downloading`, then the import); `gameDbCancel` stops it and leaves the database as it
+        /// was.
+        #[writes(GameDb)]
+        GameDbBroadcastInstall = "gameDbBroadcastInstall" fn game_db_broadcast_install(
+            scope: BroadcastScope,
+            id: LichessId;
+            into: Option<DatabaseId>,
+            name: Option<DatabaseName>
+        ) -> GameDbImported;
         /// Downloads the games of a Lichess arena or Swiss event into the database `into`, or a
         /// new one named `name`. Progress arrives as `gamedb:progress` (`downloading`, then the
         /// import); `gameDbCancel` stops it and leaves the database as it was.
