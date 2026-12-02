@@ -512,7 +512,7 @@ impl Render for PuzzleStats {
                     .py(px(30.))
                     .child(
                         widgets::empty_state(
-                            icon("user-round-plus"),
+                            icon("user-plus"),
                             "No Lichess account connected",
                             None,
                             &palette,
@@ -827,7 +827,7 @@ impl PuzzleStats {
                 .child(widgets::heading("Your results on Lichess", palette))
                 .child(
                     widgets::empty_state(
-                        icon("user-round-plus"),
+                        icon("user-plus"),
                         "No Lichess account connected",
                         None,
                         palette,

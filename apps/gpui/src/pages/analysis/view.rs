@@ -10,7 +10,7 @@ impl AnalysisPage {
         let tabs = [
             (Tool::Moves, "Moves", icon("list-tree")),
             (Tool::Review, "Review", icon("chart-line")),
-            (Tool::Explorer, "Explorer", icon("book-open-text")),
+            (Tool::Explorer, "Explorer", icon("book-open")),
         ];
         h_flex()
             .flex_none()
@@ -293,7 +293,7 @@ impl AnalysisPage {
                         .separator()
                         .item(
                             PopupMenuItem::new("Make main line")
-                                .icon(icon("arrow-up-to-line"))
+                                .icon(icon("upload"))
                                 .disabled(!on_variation)
                                 .on_click(action(|page, _, cx| page.promote(cx))),
                         )
@@ -354,7 +354,7 @@ impl AnalysisPage {
                         )
                         .item(
                             PopupMenuItem::new("Play a friend from here")
-                                .icon(icon("users-round"))
+                                .icon(icon("users"))
                                 .disabled(over)
                                 .on_click(play(crate::pages::local::play_from)),
                         )

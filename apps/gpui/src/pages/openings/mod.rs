@@ -554,7 +554,7 @@ impl PageView for OpeningsPage {
         page: Page::Openings,
         label: "Openings",
         short: "Openings",
-        icon: "book-open-text",
+        icon: "book-open",
         group: Some(crate::pages::NavGroup::Train),
         keywords: "eco gambit defense variation explorer repertoire",
     };

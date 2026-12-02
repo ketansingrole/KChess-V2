@@ -713,7 +713,7 @@ impl HistoryPage {
                 .into_any_element()
         } else if tab.games.is_empty() {
             widgets::empty_state(
-                icon("search-x"),
+                icon("search"),
                 "No games match these filters",
                 None,
                 palette,

@@ -15,7 +15,7 @@ pub(super) fn mode_tabs(mode: Mode, palette: &Palette, cx: &mut Context<LocalPag
     let page = cx.entity().downgrade();
     div().h(MODE_BAR).child(widgets::header_pills(
         "local-mode",
-        [("users-round", "Shared board"), ("timer", "Chess clock")]
+        [("users", "Shared board"), ("timer", "Chess clock")]
             .into_iter()
             .map(|(glyph, label)| widgets::Pill {
                 icon: Some(icon(glyph)),
