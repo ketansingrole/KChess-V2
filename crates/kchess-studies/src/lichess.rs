@@ -234,7 +234,7 @@ impl StudiesPage {
         let library = cx.global::<StudyHandle>().0.clone();
         window
             .spawn(cx, async move |cx| {
-                let chapters = match chapters.await {
+                let download = match chapters.await {
                     Ok(Reply::NeedsReconnect) => {
                         let note = format!(
                             "Lichess needs the study permission: connect @{account} again in Settings → My accounts."
@@ -243,7 +243,7 @@ impl StudiesPage {
 .ok();
                         return;
                     }
-                    Ok(Reply::Done(chapters)) => chapters,
+                    Ok(Reply::Done(download)) => download,
                     Err(cause) => {
                         let message = kchess_app::loading::failure("studies", &cause);
                         cx.update(|window, cx| fail(message, window, cx))
@@ -252,7 +252,8 @@ impl StudiesPage {
                     }
                 };
                 // A chapter in a variant KChess does not play cannot be replayed.
-                if chapters
+                if download
+                    .chapters
                     .iter()
                     .any(|chapter| !crate::game::pgn_analysable(&chapter.pgn))
                 {
@@ -267,7 +268,8 @@ impl StudiesPage {
                         id,
                         name: item.name,
                     },
-                    chapters,
+                    chapters: download.chapters,
+                    modified: download.modified,
                 };
                 let answer = cx.update(|_, cx| library.read(cx).command(command));
                 let Ok(answer) = answer else { return };
@@ -334,7 +336,9 @@ impl StudiesPage {
 
     /// `download`: keep (or refresh) the offline copy; the study on the board takes it in. An
     /// offline copy Lichess has not changed since is not downloaded again: Lichess is asked when
-    /// the study last changed, without sending it.
+    /// the study last changed, without sending it, and its answer is compared with the time
+    /// Lichess gave the copy when it was downloaded, never with this computer's clock. A copy
+    /// Lichess gave no time (an upload, an older copy) is downloaded.
     fn download(&mut self, item: LichessStudy, window: &mut Window, cx: &mut Context<Self>) {
         self.lichess.busy = true;
         self.lichess.message.clear();
@@ -342,11 +346,11 @@ impl StudiesPage {
         // The account asked for it is used throughout: switched meanwhile, the download once
         // went on with the other account's login.
         let account = self.lichess.account.clone();
-        let downloaded_at = self
+        let kept_modified = self
             .offline_copy(&item.id, cx)
             .and_then(|copy| copy.cloud)
-            .and_then(|cloud| cloud.downloaded_at);
-        let Some(downloaded_at) = downloaded_at else {
+            .and_then(|cloud| cloud.lichess_modified);
+        let Some(kept_modified) = kept_modified else {
             self.fetch(item, account, window, cx);
             return;
         };
@@ -357,7 +361,7 @@ impl StudiesPage {
         cx.spawn_in(window, async move |this, cx| {
             let modified = modified.await;
             this.update_in(cx, |this, window, cx| match modified {
-                Ok(Reply::Done(Some(modified))) if modified <= downloaded_at => {
+                Ok(Reply::Done(Some(modified))) if modified <= kept_modified => {
                     this.lichess.busy = false;
                     this.lichess.message = "Already up to date".into();
                     cx.notify();
@@ -475,6 +479,7 @@ impl StudiesPage {
                                 name: study.name,
                             },
                             chapters: study.chapters,
+                            modified: study.modified,
                         };
                         let Ok(answer) = cx.update(|_, cx| library.read(cx).command(command))
                         else {

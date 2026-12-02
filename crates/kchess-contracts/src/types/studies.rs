@@ -33,13 +33,26 @@ pub struct ChapterInput {
     pub pgn: String,
 }
 
-/// A Lichess study with its chapters, as an export of every study of an account has it.
+/// A Lichess study's chapters as downloaded, and when Lichess said the study last changed (the
+/// download's `Last-Modified`, in milliseconds): what a later check of the study compares with.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LichessStudyDownload {
+    pub chapters: Vec<ChapterInput>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified: Option<f64>,
+}
+
+/// A Lichess study with its chapters, as an export of every study of an account has it, and the
+/// export's `Last-Modified` in milliseconds, when Lichess sent one.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessStudyCopy {
     pub id: String,
     pub name: String,
     pub chapters: Vec<ChapterInput>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified: Option<f64>,
 }
 
 /// A Lichess study a local one is a copy of.
@@ -110,11 +123,14 @@ pub enum StudyCommand {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         chapters: Vec<String>,
     },
-    /// A Lichess study kept as a local one.
+    /// A Lichess study kept as a local one; `modified` is when Lichess said it last changed, as
+    /// the download that brought `chapters` said (`LichessStudyDownload`).
     Offline {
         account: String,
         remote: RemoteStudy,
         chapters: Vec<ChapterInput>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        modified: Option<f64>,
     },
     Remove {
         id: String,

@@ -165,6 +165,9 @@ pub struct Session {
     pub kid: bool,
     /// The bulk pairings the account scheduled, as Lichess lists them.
     pub bulks: Vec<Value>,
+    /// The seconds after 2020-01-01 00:00:00 UTC at which the account's own studies last
+    /// changed, as their `Last-Modified` says: long before this computer's clock.
+    pub studies_edited: u32,
     /// Counts changes: a game stream sends the state again whenever this moves on.
     version: usize,
 }
@@ -1114,6 +1117,17 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     }
 }
 
+/// When the account's own studies last changed, as Lichess's `Last-Modified` writes it.
+fn studies_modified(session: &Session) -> String {
+    let seconds = session.studies_edited;
+    format!(
+        "Wed, 01 Jan 2020 {:02}:{:02}:{:02} GMT",
+        seconds / 3600,
+        seconds / 60 % 60,
+        seconds % 60
+    )
+}
+
 /// The signed-in account's own studies: listed, exported whole or one at a time, asked when
 /// each last changed (`HEAD`), and a chapter deleted. `None` for any other request.
 fn own_studies(
@@ -1140,22 +1154,37 @@ fn own_studies(
                 .iter()
                 .any(|id| p == format!("/api/study/{id}.pgn")) =>
         {
-            session.lock().writes.push(format!("GET {p}"));
+            let modified = {
+                let mut session = session.lock();
+                session.writes.push(format!("GET {p}"));
+                studies_modified(&session)
+            };
             let index = usize::from(p.contains(OWN_STUDIES[1]));
-            pgn(out, &own_study(index))
+            let body = own_study(index);
+            let head = kchess_testkit::sized_head(
+                200,
+                &[
+                    ("Content-Type", "application/x-chess-pgn"),
+                    ("Last-Modified", &modified),
+                ],
+                body.len(),
+            );
+            out.write_all(head.as_bytes())
+                .and_then(|()| out.write_all(body.as_bytes()))
+                .and_then(|()| kchess_testkit::answered(out))
         }
-        // The study has not changed since 2020: a copy kept since needs no download.
+        // When the study last changed: 2020, unless a test moves it on.
         ("HEAD", p)
             if OWN_STUDIES
                 .iter()
                 .any(|id| p == format!("/api/study/{id}.pgn")) =>
         {
-            session.lock().writes.push(format!("HEAD {p}"));
-            let head = kchess_testkit::sized_head(
-                200,
-                &[("Last-Modified", "Wed, 01 Jan 2020 00:00:00 GMT")],
-                0,
-            );
+            let modified = {
+                let mut session = session.lock();
+                session.writes.push(format!("HEAD {p}"));
+                studies_modified(&session)
+            };
+            let head = kchess_testkit::sized_head(200, &[("Last-Modified", &modified)], 0);
             out.write_all(head.as_bytes())
                 .and_then(|()| kchess_testkit::answered(out))
         }

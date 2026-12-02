@@ -6,9 +6,9 @@ use kchess_contracts::check::{
 use kchess_contracts::core_api::{Assist, StudiesApi};
 use kchess_contracts::events::CoreEvent;
 use kchess_contracts::types::{
-    ChapterInput, CloudEval, LichessStudy, LichessStudyCopy, LookupOptions, OpeningDescription,
-    PopularityMonth, PositionLookup, PositionLookupKind, Reply, StudyExport, StudySyncRequest,
-    TablebaseStatus,
+    ChapterInput, CloudEval, LichessStudy, LichessStudyCopy, LichessStudyDownload, LookupOptions,
+    OpeningDescription, PopularityMonth, PositionLookup, PositionLookupKind, Reply, StudyExport,
+    StudySyncRequest, TablebaseStatus,
 };
 
 use crate::core::Core;
@@ -71,7 +71,7 @@ impl StudiesApi for Core {
         &self,
         account: Username,
         id: LichessId,
-    ) -> Result<Reply<Vec<ChapterInput>>> {
+    ) -> Result<Reply<LichessStudyDownload>> {
         studies::lichess_study_chapters(self.services.lichess(), &account.0, &id.0).await
     }
 
