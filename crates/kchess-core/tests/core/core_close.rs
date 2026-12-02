@@ -41,15 +41,12 @@ async fn closing_stops_the_work_a_call_left_running() {
     let stopped = Arc::new(AtomicBool::new(false));
     // As a call spawns it: in the core's scope, through the core's one way to spawn.
     let guard = Dropped(Arc::clone(&stopped));
-    let left = core
-        .scope_for_tests()
-        .run(async move {
-            kchess_core::tasks::spawn(async move {
-                let _guard = guard;
-                std::future::pending::<()>().await;
-            })
+    let left = core.scope_for_tests().enter(|| {
+        kchess_core::tasks::spawn(async move {
+            let _guard = guard;
+            std::future::pending::<()>().await;
         })
-        .await;
+    });
     assert_eq!(core.scope_for_tests().running(), 1);
     tokio::time::timeout(LIMIT, core.close())
         .await

@@ -298,7 +298,7 @@ mod tests {
         assert!(outer.await.is_err_and(|ended| ended.is_cancelled()));
         assert!(nested.await.is_err_and(|ended| ended.is_cancelled()));
         assert_eq!(scope.running(), 0);
-        let late = scope.run(async { spawn(async { 7 }) }).await;
+        let late = scope.enter(|| spawn(async { 7 }));
         assert!(late.await.is_err_and(|ended| ended.is_cancelled()));
     }
 
