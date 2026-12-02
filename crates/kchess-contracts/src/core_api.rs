@@ -449,6 +449,30 @@ core_api! {
         BookmarkedGames = "bookmarkedGames" fn bookmarked_games(
             account: Username
         ) -> Reply<Vec<LichessGame>>;
+        /// Bookmark a Lichess game as a connected account (`on`), or remove its bookmark.
+        /// Answers `true` once done.
+        SetBookmark = "setBookmark" fn set_bookmark(
+            account: Username,
+            id: LichessId,
+            on: bool
+        ) -> Reply<bool>;
+        /// The games a connected account imported to Lichess, newest first.
+        ImportedGames = "importedGames" fn imported_games(
+            account: Username
+        ) -> Reply<Vec<UploadedGame>>;
+        /// Every rating category's top ten at once.
+        TopPlayers = "topPlayers" fn top_players() -> Vec<TopList>;
+        /// The private notes a connected account wrote about a player, newest first.
+        PlayerNotes = "playerNotes" fn player_notes(
+            account: Username,
+            username: Username
+        ) -> Reply<Vec<PlayerNote>>;
+        /// Add a private note about a player as a connected account. Answers `true` once added.
+        AddPlayerNote = "addPlayerNote" fn add_player_note(
+            account: Username,
+            username: Username,
+            text: NoteText
+        ) -> Reply<bool>;
     }
 
     /// Lichess TV and broadcasts.
@@ -800,6 +824,15 @@ core_api! {
             account: Username,
             max: ActivityMax
         ) -> Reply<Vec<PuzzleActivityEntry>>;
+        /// Read-only: the puzzles of `theme` the account failed on Lichess in the last `days`
+        /// days, to play again.
+        PuzzleReplay = "puzzleReplay" fn puzzle_replay(
+            account: Username,
+            days: Days,
+            theme: PuzzleAngle
+        ) -> Reply<crate::types::PuzzleReplay>;
+        /// A Lichess puzzle race's results, while Lichess keeps them (half an hour).
+        PuzzleRace = "puzzleRace" fn puzzle_race(id: RacerId) -> crate::types::PuzzleRace;
         /// Read-only: anyone's public Storm dashboard.
         StormDashboard = "stormDashboard" fn storm_dashboard(
             username: Username,
