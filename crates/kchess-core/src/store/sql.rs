@@ -85,6 +85,16 @@ const SLOW_CALL: Duration = Duration::from_millis(500);
 /// (`Lane::run_stoppable`): a look is an atomic read, and a thousand steps take microseconds.
 const STEPS_BETWEEN_LOOKS: std::ffi::c_int = 1000;
 
+/// Interrupts the statements `db` runs once `stopped` is raised: for a connection opened for one
+/// read its caller may give up on. A lane's shared connection uses `Lane::run_stoppable`.
+pub fn stop_when(db: &mut Connection, stopped: Arc<AtomicBool>) -> Result<()> {
+    db.progress_handler(
+        STEPS_BETWEEN_LOOKS,
+        Some(move || stopped.load(Ordering::Relaxed)),
+    )
+    .sql()
+}
+
 /// What a call cancelled by its caller fails with (`Lane::run_stoppable`).
 const STOPPED: &str = "The read stopped.";
 
@@ -492,6 +502,20 @@ mod tests {
             .await
             .expect("a read nobody stopped");
         assert_eq!(counted, 100_000);
+    }
+
+    /// A read on a connection of its own (insights, a repertoire check) used to stop only between
+    /// the games it walked: a long statement ran to its end for nobody. Stopped while it runs,
+    /// it ends there; nothing stopped, the same statement runs whole.
+    #[test]
+    fn a_read_on_its_own_connection_stops_mid_statement() {
+        let stopped = Arc::new(AtomicBool::new(false));
+        let mut db = Connection::open_in_memory().expect("open");
+        stop_when(&mut db, Arc::clone(&stopped)).expect("watched");
+        assert_eq!(count_to(&db, 100_000).expect("not stopped"), 100_000);
+        stopped.store(true, Ordering::Relaxed);
+        // A billion: minutes of counting were the statement not stopped.
+        assert!(count_to(&db, 1_000_000_000).is_err());
     }
 
     /// A call that panicked holding the connection used to leave the lock poisoned, so every
