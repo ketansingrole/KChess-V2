@@ -252,8 +252,14 @@ pub(crate) fn study_command(
 ) -> Result<StudyCommandResult> {
     // A restored study is read as a stored one is.
     let restored = match command {
+        // Its chapters' ids must differ: a chapter is found, removed and opened by its id.
         StudyCommand::Restore { study } => Some(
-            decode_study(study).ok_or_else(|| CoreError::new("That study cannot be restored."))?,
+            decode_study(study)
+                .filter(|study| {
+                    let mut ids = HashSet::new();
+                    study.chapters.iter().all(|chapter| ids.insert(&chapter.id))
+                })
+                .ok_or_else(|| CoreError::new("That study cannot be restored."))?,
         ),
         _ => None,
     };
@@ -401,7 +407,8 @@ pub(crate) fn study_command(
                 return Err(CoreError::new("A study must keep at least one chapter."));
             }
             let mut chapters = study.chapters.clone();
-            chapters.retain(|c| c.id != *chapter_id);
+            // The chapter found alone: a stored study whose chapters share an id kept none.
+            chapters.remove(index);
             let pick = index.min(chapters.len() - 1);
             result.id = Some(chapters[pick].id.clone());
             studies.commit(restructured(study, chapters, now))?;
@@ -855,6 +862,36 @@ mod tests {
             .expect_err("refused");
             assert_eq!(error.message, DAMAGED_STUDIES, "{units}");
         }
+    }
+
+    /// A study whose chapters share an id: removing that chapter removed both, and picking the
+    /// next one from none left overflowed, a panic with the database held. A restore that would
+    /// store such a study is refused; one stored already loses only the chapter found.
+    #[test]
+    fn chapters_sharing_an_id_are_never_all_removed() {
+        let db = database();
+        let id = create(&db, "Openings", "1. e4 *");
+        let mut twice = study(&db, &id);
+        let chapter = twice["chapters"][0].clone();
+        twice["chapters"] = json!([chapter.clone(), chapter.clone()]);
+        twice["id"] = json!("restored");
+        let refused = run(&db, json!({ "op": "restore", "study": twice }))
+            .expect_err("a restore with one chapter id twice");
+        assert_eq!(refused.message, "That study cannot be restored.");
+
+        twice["id"] = json!(id);
+        db.execute(
+            "UPDATE studies SET body = ?1 WHERE id = ?2",
+            params![twice.to_string(), id],
+        )
+        .expect("damage");
+        let removed = run(
+            &db,
+            json!({ "op": "removeChapter", "id": id, "chapterId": chapter["id"] }),
+        )
+        .expect("remove");
+        assert_eq!(removed["id"], chapter["id"]);
+        assert_eq!(chapter_names(&study(&db, &id)).len(), 1);
     }
 
     #[test]
