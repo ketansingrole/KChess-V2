@@ -120,16 +120,15 @@ impl AnalysisPage {
         }
     }
 
-    /// Another game on the board, or a live game starting, ends practice. Moves added after the
-    /// end of the game keep its review, and so its practice.
+    /// Another game on the board ends practice. Moves added after the end of the game keep its
+    /// review, and so its practice. Help held back (a live game, or Lichess not yet asked for
+    /// one) only hides it: ended then, practice opened during the startup check was gone.
     pub(super) fn check_practice(&mut self, cx: &mut Context<Self>) {
         let Some(key) = self.practice.as_ref().map(|practice| practice.key.clone()) else {
             return;
         };
         let shown = self.review(cx).map(|review| review.key);
-        if (self.mainline_key() != key && shown.as_deref() != Some(key.as_str()))
-            || !Self::assistance_allowed(cx)
-        {
+        if self.mainline_key() != key && shown.as_deref() != Some(key.as_str()) {
             self.stop_practice(cx);
         }
     }
@@ -168,7 +167,7 @@ impl AnalysisPage {
         let practice = self
             .practice
             .as_ref()
-            .filter(|practice| practice.hides_engine())?;
+            .filter(|practice| self.assisted && practice.hides_engine())?;
         if !self.at_position() {
             return Some(PracticeShapes {
                 played: None,
@@ -215,7 +214,10 @@ impl AnalysisPage {
     /// A move made on the board at the position being solved: `Some(kept)` when practice took it
     /// (the answer is played as a variation; a wrong move is not kept), `None` to play it as usual.
     pub(super) fn practice_attempt(&mut self, uci: &str, cx: &mut Context<Self>) -> Option<bool> {
-        if !self.at_position() || !self.practice.as_ref().is_some_and(Practice::hides_engine) {
+        if !self.assisted
+            || !self.at_position()
+            || !self.practice.as_ref().is_some_and(Practice::hides_engine)
+        {
             return None;
         }
         let variant = self.root.variant();

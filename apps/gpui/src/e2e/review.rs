@@ -257,13 +257,9 @@ fn an_endgame_is_reviewed_by_the_tablebases(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// A wrong answer while practising a game's mistakes goes back off the board: the board plays a
-/// move the moment it is made, and the page, refusing it, showed the same position again, which
-/// left the piece where it was dropped.
-#[gpui_kit::test]
-fn a_wrong_answer_in_practice_goes_back_off_the_board(cx: &mut gpui_kit::TestAppContext) {
+/// A game's mistake opened to practise on the analysis board: 3...Nf6, where 3...g6 holds.
+fn open_practice(app: &mut Harness) {
     use kchess_board::analysis::{Open, open};
-    let mut app = Harness::start(cx);
     let moves = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"];
     let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     // The key a review of this game has, which practice keeps to while the game is on the board.
@@ -301,6 +297,47 @@ fn a_wrong_answer_in_practice_goes_back_off_the_board(cx: &mut gpui_kit::TestApp
             cx,
         )
     });
+}
+
+/// Engine help held back or allowed, as the check for a Lichess game in progress decides.
+fn set_assistance(app: &mut Harness, assistance: kchess_contracts::types::Assistance) {
+    app.with_window(|_, cx| {
+        crate::online::handle(cx).update(cx, |online, cx| {
+            online.assistance = assistance;
+            cx.notify();
+        })
+    });
+}
+
+/// Practice opened while engine help is held back (as at startup, while KChess still asks
+/// Lichess for a game in progress) waits, hidden, and starts once help is allowed. It started and
+/// ended in the same moment and never came back: on a loaded machine the Mistakes page's Practice
+/// did nothing (found with `KCHESS_TEST_JITTER`).
+#[gpui_kit::test]
+fn practice_opened_while_help_is_held_back_starts_once_allowed(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.settle();
+    set_assistance(&mut app, kchess_contracts::types::Assistance::Unverified);
+    open_practice(&mut app);
+    app.settle();
+    assert!(
+        !app.shows("practice-hint"),
+        "practice shown while help is held back"
+    );
+    set_assistance(&mut app, kchess_contracts::types::Assistance::Allowed);
+    app.wait_for("practice to start", |window, _| {
+        use gpui_kit::test::TestWindowExt as _;
+        window.try_find("practice-hint").is_some()
+    });
+}
+
+/// A wrong answer while practising a game's mistakes goes back off the board: the board plays a
+/// move the moment it is made, and the page, refusing it, showed the same position again, which
+/// left the piece where it was dropped.
+#[gpui_kit::test]
+fn a_wrong_answer_in_practice_goes_back_off_the_board(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    open_practice(&mut app);
     app.wait_for("practice to start", |window, _| {
         use gpui_kit::test::TestWindowExt as _;
         window.try_find("practice-hint").is_some()
