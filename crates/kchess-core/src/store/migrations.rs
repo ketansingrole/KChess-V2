@@ -295,6 +295,11 @@ pub const MIGRATIONS: &[&str] = &[
     r#"CREATE INDEX idx_archived_games_size ON archived_games(id, length(body));"#,
     // An added player's games announced as they start, unless the player turned that one off.
     r#"ALTER TABLE accounts ADD COLUMN gameAlerts INTEGER NOT NULL DEFAULT 1;"#,
+    // A synced game by its id alone: a review's game (`library::mistake_games`), a pasted link's
+    // (`games::synced_game`, first account by name) and whether another account still has it
+    // (`games::purge_account_data`). The primary key starts with the account, so each of them
+    // scanned every game.
+    r#"CREATE INDEX idx_games_id ON games (id, account);"#,
 ];
 
 /// Apply every migration newer than the database's `user_version`, each in its own transaction.

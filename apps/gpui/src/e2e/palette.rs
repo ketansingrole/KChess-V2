@@ -991,3 +991,58 @@ fn the_component_gallery_opens_in_a_window_of_its_own(cx: &mut gpui_kit::TestApp
     assert_eq!(app.cx.update(|cx| cx.windows().len()), before + 1);
     assert_eq!(galleries, 1, "the new window is the gallery");
 }
+
+/// Choosing among the results, with the arrow keys or the pointer, leaves them as they were:
+/// every press and hover made each list again and read the pasted text anew (a whole game's
+/// moves parsed each time). What they show
+/// still follows the app while Quick Pick is open, without parsing the pasted text again.
+#[gpui_kit::test]
+fn choosing_a_result_does_not_search_again(cx: &mut gpui_kit::TestAppContext) {
+    use crate::pages::settings::COORDINATES;
+    let mut app = Harness::start(cx);
+    app.press("secondary-k");
+    app.type_text("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1");
+    wait_for_first(&mut app, "Analyse this position");
+    let first = app.find(("palette-item", 0usize)).bounds();
+    let second = app.find(("palette-item", 1usize)).bounds();
+    // The app's start-up reads answered and adopted first: each one that changes what Quick Pick
+    // lists makes its lists again, rightly, and on a loaded machine they can still be arriving
+    // here (three during the choosing below on Linux CI, 2026-12-02).
+    app.wait_for("the start-up reads answered", |_, cx| {
+        cx.global::<crate::core::AppCore>().bridge.waiting() == 0
+    });
+    app.cx.run_until_parked();
+    let made = crate::palette::made();
+    for key in ["down", "down", "up", "down"] {
+        app.press(key);
+    }
+    app.move_mouse(second.center());
+    app.move_mouse(first.center());
+    assert_eq!(crate::palette::made(), made);
+    assert_eq!(app.find(("palette-item", 0usize)).selected(), Some(true));
+
+    // A setting changed while it is open makes the lists again, from the text already read.
+    app.cx.update(|cx| {
+        crate::settings::change(cx, |settings| {
+            let now = settings.frontend.coordinates;
+            settings.frontend.coordinates = COORDINATES
+                .into_iter()
+                .map(|(mode, _)| mode)
+                .find(|mode| *mode != now)
+                .unwrap_or(now);
+        })
+    });
+    app.cx.run_until_parked();
+    let (lists, read) = crate::palette::made();
+    assert!(lists > made.0, "the lists were not made again");
+    assert_eq!(read, made.1, "the pasted text was read again");
+
+    // The sidebar's command follows the sidebar.
+    app.press("escape");
+    wait_until_closed(&mut app);
+    app.press("secondary-k");
+    app.type_text(">sidebar");
+    wait_for_first(&mut app, "Hide sidebar");
+    app.with_window(crate::shell::toggle_sidebar);
+    wait_for_first(&mut app, "Show sidebar");
+}

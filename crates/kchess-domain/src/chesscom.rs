@@ -201,7 +201,7 @@ pub fn game_row(username: &str, game: &Value) -> Option<Value> {
         variant
     };
     let sans = parsed.main_line_sans();
-    let start = parsed.header("FEN").unwrap_or(crate::rules::INITIAL_FEN);
+    let start = crate::position::setup_fen(&parsed).unwrap_or(crate::rules::INITIAL_FEN);
     let opening = (variant == "standard")
         .then(|| opening(start, &sans))
         .flatten();
@@ -297,6 +297,16 @@ mod tests {
                 .as_str()
                 .unwrap()
                 .starts_with("Sicilian Defense"),
+            "{}",
+            row["opening"]
+        );
+        // An empty `[FEN ""]` is the usual start: the game keeps its opening.
+        let empty = PGN.replace("[TimeControl", "[FEN \"\"]\n[TimeControl");
+        let row = game_row("alice", &game("chess", "win", "resigned", &empty)).unwrap();
+        assert!(
+            row["opening"]
+                .as_str()
+                .is_some_and(|name| name.starts_with("Sicilian Defense")),
             "{}",
             row["opening"]
         );

@@ -228,7 +228,10 @@ async fn imported_games_read_from_their_pgn() {
     const IMPORTS: &str = "[Event \"Casual game\"]\n[Site \"https://lichess.org\"]\n\
         [Date \"1858.11.02\"]\n[White \"Paul Morphy\"]\n[Black \"Duke Karl / Count Isouard\"]\n\
         [Result \"1-0\"]\n\n1. e4 e5 2. Nf3 d6 3. d4 Bg4 1-0\n\n\n\
-        [Event \"?\"]\n[Date \"????.??.??\"]\n[White \"A\"]\n[Black \"B\"]\n[Result \"*\"]\n\n1. d4 *\n\n\n";
+        [Event \"?\"]\n[Date \"????.??.??\"]\n[White \"A\"]\n[Black \"B\"]\n[Result \"*\"]\n\n1. d4 *\n\n\n\
+        [White \"C\"]\n[Black \"D\"]\n[Result \"*\"]\n[FEN \"\"]\n\n*\n\n\n\
+        [White \"E\"]\n[Black \"F\"]\n[Result \"*\"]\n[SetUp \"1\"]\n\
+        [FEN \"8/8/8/8/8/8/1k6/R3K3 w - - 0 1\"]\n\n*\n\n\n";
     let fixture = serve(|_| Reply::Text(200, "application/x-chess-pgn", IMPORTS.into())).await;
     let lichess = service(&fixture.base);
     let Outcome::Done(games) = lichess.imported_games("Alice").await.unwrap() else {
@@ -259,6 +262,9 @@ async fn imported_games_read_from_their_pgn() {
                 Some("1858.11.02")
             ),
             ("A", "B", "*", None, None),
+            // A position set up with no moves is a game to open; an empty FEN tag with no moves
+            // is nothing (2026-12-02: it was kept as an empty game).
+            ("E", "F", "*", None, None),
         ]
     );
     assert!(games[0].pgn.contains("3. d4 Bg4"));
