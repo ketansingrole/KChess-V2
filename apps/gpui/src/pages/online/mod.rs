@@ -958,7 +958,7 @@ impl PageView for OnlinePage {
         page: Page::Online,
         label: "Play on Lichess",
         short: "Play",
-        icon: "globe-2",
+        icon: "globe",
         group: Some(crate::pages::NavGroup::Lichess),
         keywords: "lichess seek pairing",
     };

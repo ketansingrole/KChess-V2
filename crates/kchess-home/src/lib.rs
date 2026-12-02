@@ -795,7 +795,7 @@ fn tiles(per_row: usize, palette: &Palette) -> Div {
         .into_any_element(),
         tile(
             "home-online",
-            icon("globe-2"),
+            icon("globe"),
             "Play on Lichess",
             Page::Online,
             palette,

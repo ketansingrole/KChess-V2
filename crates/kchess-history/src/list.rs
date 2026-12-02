@@ -417,11 +417,7 @@ impl HistoryPage {
                         .items_center()
                         .gap(px(8.))
                         .py(px(20.))
-                        .child(
-                            icon("search-x")
-                                .size(px(20.))
-                                .text_color(palette.text_muted),
-                        )
+                        .child(icon("search").size(px(20.)).text_color(palette.text_muted))
                         .child(
                             div()
                                 .font_weight(FontWeight::MEDIUM)

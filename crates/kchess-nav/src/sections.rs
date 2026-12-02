@@ -105,8 +105,8 @@ impl Section {
             Section::Engine => ("Chess engine", "cpu", G::Analysis),
             Section::Analysis => ("Cloud evaluation", "cloud", G::Analysis),
             Section::Ai => ("AI", "lightbulb", G::Analysis),
-            Section::Accounts => ("Accounts", "user-round", G::Lichess),
-            Section::Online => ("Online play", "globe-2", G::Lichess),
+            Section::Accounts => ("Accounts", "user", G::Lichess),
+            Section::Online => ("Online play", "globe", G::Lichess),
             Section::Storage => ("Storage", "hard-drive", G::System),
             Section::Updates => ("Updates", "refresh-cw", G::System),
         }

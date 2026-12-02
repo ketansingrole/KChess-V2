@@ -172,7 +172,7 @@ pub fn channel_icon(key: &str) -> gpui_kit::component::Icon {
         "threeCheck" => icon("layers"),
         "antichess" => icon("shield-off"),
         "atomic" => icon("atom"),
-        "horde" => icon("grid-3x3"),
+        "horde" => icon("layout-grid"),
         "racingKings" => icon("flag"),
         "crazyhouse" => icon("house"),
         "bot" => icon("bot"),

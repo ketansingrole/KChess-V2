@@ -3,8 +3,6 @@
 extend-exclude = [
     # Vendored GPUI keeps upstream's spelling.
     "vendor/",
-    # Dated reviews are records; they are not corrected after the fact.
-    "docs/reviews/",
     # Data: opening names, Unicode tables.
     "crates/kchess-domain/data/",
     "crates/kchess-domain/src/misc/unicode_tables.rs",

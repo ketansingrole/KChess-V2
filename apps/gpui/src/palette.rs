@@ -299,7 +299,7 @@ fn settings_commands(cx: &App) -> Vec<Command> {
             Command::new(
                 format!("setting:coordinates:{mode:?}"),
                 format!("Coordinates: {label}"),
-                icon("grid-3x3"),
+                icon("layout-grid"),
                 move |_, cx| crate::settings::change(cx, move |s| s.frontend.coordinates = mode),
             )
             .keywords("board labels files ranks")
@@ -459,7 +459,7 @@ fn play_commands(cx: &App) -> Vec<Command> {
                             if rated { "rated" } else { "casual" }
                         ),
                         format!("Play online: {minutes}+{increment}"),
-                        icon("globe-2"),
+                        icon("globe"),
                         move |window, cx| {
                             crate::pages::online::play(minutes, increment, rated, window, cx)
                         },
@@ -580,7 +580,7 @@ fn player_commands(cx: &App) -> Vec<Command> {
             Command::new(
                 format!("player:{name}"),
                 format!("@{name}"),
-                icon("user-round"),
+                icon("user"),
                 move |window, cx| crate::pages::players::open_player(&profile, window, cx),
             )
             .detail("Profile")
@@ -619,7 +619,7 @@ fn resume(cx: &App) -> Vec<Command> {
             Command::new(
                 "resume:online",
                 "Return to your online game",
-                icon("globe-2"),
+                icon("globe"),
                 go(Page::Online),
             )
             .hint(Some("In progress")),

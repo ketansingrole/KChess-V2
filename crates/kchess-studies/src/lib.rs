@@ -575,7 +575,7 @@ impl StudiesPage {
                 let menu = menu
                     .item(
                         PopupMenuItem::new("Open")
-                            .icon(icon("square-arrow-out-up-right"))
+                            .icon(icon("external-link"))
                             .on_click(move |_, window, cx| Self::open(open.clone(), window, cx)),
                     )
                     .item(
