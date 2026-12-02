@@ -206,13 +206,15 @@ impl Auth {
 }
 
 /// A request's body.
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 enum Body {
     #[default]
     Empty,
     Form(String),
     Text(String),
     Json(Vec<u8>),
+    /// Plain text sent as it is made: an engine's output while it searches.
+    TextStream(reqwest::Body),
 }
 
 /// One request to Lichess, built by [`LichessClient::get`] and its siblings and sent by one of
@@ -254,6 +256,12 @@ impl<'c> Request<'c> {
     /// A plain-text body, such as a comma-separated list of names or ids.
     pub fn text(mut self, text: impl Into<String>) -> Self {
         self.body = Body::Text(text.into());
+        self
+    }
+
+    /// A plain-text body sent as `body` yields it.
+    pub fn text_stream(mut self, body: reqwest::Body) -> Self {
+        self.body = Body::TextStream(body);
         self
     }
 
@@ -332,6 +340,9 @@ impl<'c> Request<'c> {
             Body::Json(bytes) => builder
                 .header(reqwest::header::CONTENT_TYPE, "application/json")
                 .body(bytes),
+            Body::TextStream(body) => builder
+                .header(reqwest::header::CONTENT_TYPE, "text/plain")
+                .body(body),
         };
         let request = builder
             .build()

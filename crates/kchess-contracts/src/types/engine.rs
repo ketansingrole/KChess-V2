@@ -108,6 +108,33 @@ pub struct AnalysisRequest {
     /// those go to Fairy-Stockfish.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variant: Option<String>,
+    /// Analyse with an engine registered on Lichess instead of this computer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lichess_engine: Option<LichessEngineChoice>,
+}
+
+/// An engine registered on a connected account's Lichess, by its id.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LichessEngineChoice {
+    pub account: String,
+    pub id: String,
+}
+
+/// An engine registered on Lichess (`/api/external-engine`). Its secrets stay in the core.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LichessEngine {
+    pub id: String,
+    pub name: String,
+    pub max_threads: u32,
+    /// The largest hash table it takes, in MiB.
+    pub max_hash: u32,
+    /// The Lichess keys of the variants it plays (`chess` is standard chess and Chess960).
+    pub variants: Vec<String>,
+    /// This profile serves it: its analysis requests run on this computer's engine.
+    #[serde(default)]
+    pub here: bool,
 }
 
 /// One engine line. Scores are from White's point of view, like Lichess shows them.

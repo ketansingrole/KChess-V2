@@ -68,6 +68,7 @@ mod lichess_broadcasts;
 mod lichess_bulk_pairing;
 mod lichess_client;
 mod lichess_endpoints;
+mod lichess_external_engine;
 mod lichess_fide;
 mod lichess_lookups;
 mod lichess_oauth;

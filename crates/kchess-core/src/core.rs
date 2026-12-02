@@ -73,6 +73,8 @@ pub struct Core {
     pub(crate) search: Search,
     pub(crate) analysis: Analysis,
     pub(crate) reviews: Reviews,
+    /// Serves engines registered on Lichess from this computer.
+    pub(crate) provider: crate::engine::provider::Provider,
     /// ChatGPT plan usage.
     pub(crate) ai: Arc<crate::ai::Ai>,
     /// The Lichess services (client, online session, spectator, explorer, cloud evaluation).
@@ -197,11 +199,17 @@ impl Core {
         let search = Search::new(ctx.clone());
         let analysis = Analysis::new(ctx.clone());
         let reviews = Reviews::new(ctx.clone(), Arc::clone(&database));
+        let provider = crate::engine::provider::Provider::new(ctx.clone());
         let busy = Arc::new(AtomicBool::new(false));
-        // A live game stops the computer, the analysis and the review engine before it is reported.
+        // A live game stops the computer, the analysis, the review engine and a search served
+        // for Lichess before it is reported.
         let game_stops: Arc<dyn Fn() + Send + Sync> = {
             let (search, analysis, reviews) = (search.clone(), analysis.clone(), reviews.clone());
-            Arc::new(move || crate::engine::stop_engines(&search, &analysis, &reviews, false))
+            let provider = provider.clone();
+            Arc::new(move || {
+                crate::engine::stop_engines(&search, &analysis, &reviews, false);
+                provider.interrupt();
+            })
         };
         let usage = UsageBatch::new(
             Arc::clone(&database),
@@ -300,6 +308,7 @@ impl Core {
             search,
             analysis,
             reviews,
+            provider,
             ai: Arc::new(crate::ai::Ai::new(
                 test.openai_origin,
                 CancellationToken::new(),
@@ -588,6 +597,8 @@ impl Core {
             self.battery.refresh();
             self.battery.start_refreshing();
             self.reviews.setup_reviews(Arc::new(self.review_bridge()));
+            // Serving engines registered on Lichess carries on where it was left.
+            self.resume_serving();
             // The game database service owns it: closing the core stops it and waits for it.
             self.gamedb.keep_own(Arc::clone(&self.database));
             // On the tracker, so closing the core waits for it to stop.
@@ -623,12 +634,16 @@ impl Core {
             // Help blocked pauses the reviews too, until a check says no game is live: the flag the
             // state hook keeps starts clear, and a start that never checked (a command line's
             // first call) ran reviews while the account was playing on Lichess.
-            online: {
-                let busy = Arc::clone(&self.busy);
-                let session = self.services.online().clone();
-                Arc::new(move || busy.load(Ordering::SeqCst) || session.assistance_blocked())
-            },
+            online: self.engines_blocked(),
         }
+    }
+
+    /// Whether a live game keeps every engine from helping: the flag the state hook keeps, or the
+    /// session's own check.
+    pub(crate) fn engines_blocked(&self) -> Arc<dyn Fn() -> bool + Send + Sync> {
+        let busy = Arc::clone(&self.busy);
+        let session = self.services.online().clone();
+        Arc::new(move || busy.load(Ordering::SeqCst) || session.assistance_blocked())
     }
 
     fn managed_dir(&self, overridden: &LocationOverride) -> PathBuf {

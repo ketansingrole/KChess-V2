@@ -14,6 +14,7 @@ fn search(fen: &str) -> AnalysisRequest {
         moves: Some(Vec::new()),
         client_id: None,
         variant: None,
+        lichess_engine: None,
     }
 }
 

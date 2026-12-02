@@ -331,12 +331,12 @@ impl SettingsPage {
         .detach();
     }
 
-    /// One engine, whether it is in use, and its buttons.
-    fn engine_option(
+    /// One engine, its badge ("In use"), and its buttons.
+    pub(super) fn engine_option(
         &self,
-        title: &'static str,
+        title: impl Into<SharedString>,
         description: String,
-        active: bool,
+        badge: Option<&'static str>,
         buttons: Vec<AnyElement>,
         palette: &Palette,
     ) -> AnyElement {
@@ -352,10 +352,10 @@ impl SettingsPage {
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.highlighted)
                             .truncate()
-                            .child(title),
+                            .child(title.into()),
                     )
-                    .when(active, |head| {
-                        head.child(widgets::badge("In use", Look::Primary, palette))
+                    .when_some(badge, |head, badge| {
+                        head.child(widgets::badge(badge, Look::Primary, palette))
                     }),
             )
             .child(
@@ -494,7 +494,7 @@ impl SettingsPage {
         rows.rows.push(self.engine_option(
             "Bundled Stockfish 19 lite",
             "Included".into(),
-            source == Source::Bundled,
+            (source == Source::Bundled).then_some("In use"),
             bundled_buttons,
             palette,
         ));
@@ -504,14 +504,14 @@ impl SettingsPage {
             rows.rows.push(self.engine_option(
                 "Downloaded Stockfish",
                 downloaded,
-                source == Source::Downloaded,
+                (source == Source::Downloaded).then_some("In use"),
                 downloaded_buttons,
                 palette,
             ));
             rows.rows.push(self.engine_option(
                 "Your own executable",
                 custom,
-                source == Source::Custom,
+                (source == Source::Custom).then_some("In use"),
                 custom_buttons,
                 palette,
             ));
@@ -537,19 +537,23 @@ impl SettingsPage {
             )
             .switch("review-battery", settings, auto != ReviewAuto::Off, palette);
         // `#settings-review`: one card, its title and status above the rows.
-        v_flex().gap(px(16.)).child(rows.card(palette)).child(
-            review_rows.card_under(
-                Some(
-                    info(
-                        "Game review",
-                        Some(review_text(&review, auto).into()),
-                        palette,
-                    )
-                    .into_any_element(),
+        v_flex()
+            .gap(px(16.))
+            .child(rows.card(palette))
+            .children(self.lichess_engines(cx, palette))
+            .child(
+                review_rows.card_under(
+                    Some(
+                        info(
+                            "Game review",
+                            Some(review_text(&review, auto).into()),
+                            palette,
+                        )
+                        .into_any_element(),
+                    ),
+                    palette,
                 ),
-                palette,
-            ),
-        )
+            )
     }
 }
 

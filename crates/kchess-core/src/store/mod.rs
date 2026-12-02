@@ -5,6 +5,7 @@
 pub mod ai;
 pub mod chesscom;
 pub mod documents;
+pub mod engine_provider;
 pub mod games;
 pub mod import;
 pub mod insights;

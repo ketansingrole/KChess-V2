@@ -399,6 +399,7 @@ mod tests {
             moves: Some(Vec::new()),
             client_id: None,
             variant: None,
+            lichess_engine: None,
         };
         app.with_window(|_, cx| {
             owner.update(cx, |owner, cx| {
@@ -459,6 +460,7 @@ mod tests {
             moves: Some(Vec::new()),
             client_id: None,
             variant: None,
+            lichess_engine: None,
         };
         let mut engine = PositionEngine {
             context: super::context_of(&request),

@@ -20,6 +20,7 @@ pub mod analysis;
 pub mod bridge;
 pub(crate) mod job;
 pub mod managed;
+pub mod provider;
 pub mod review;
 pub mod scheduler;
 pub mod search;

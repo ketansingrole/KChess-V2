@@ -5,11 +5,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use kchess_contracts::Variant;
-use kchess_contracts::check::{AnalysisClient, Fen, GameIds, Moves, Rating, ReviewKey};
+use kchess_contracts::check::{
+    AnalysisClient, Fen, GameIds, LichessEngineId, LichessEngineName, Moves, Rating, ReviewKey,
+    Username,
+};
 use kchess_contracts::core_api::{Assist, EngineApi};
 use kchess_contracts::types::{
     AnalysisRequest, BestLine, BestMoveOptions, EngineInstalled, EngineLevel, EngineStatus, Keyed,
-    ReviewRequest, ReviewStatus, ReviewSummary, StoredReview,
+    LichessEngine, Reply, ReviewRequest, ReviewStatus, ReviewSummary, StoredReview,
 };
 
 use crate::core::{Core, LocationOverride, Mutation};
@@ -111,6 +114,14 @@ impl EngineApi for Core {
     }
 
     async fn start_analysis(&self, request: AnalysisRequest) -> Result<u64> {
+        let remote = match &request.lichess_engine {
+            // Refused during a live game before Lichess is asked anything.
+            Some(choice) => {
+                self.assistance_allowed(Assist::Analysis)?;
+                Some(self.remote_engine(&choice.account, &choice.id).await?)
+            }
+            None => None,
+        };
         let configured = self.configured_engine(Assist::Analysis);
         let host = Arc::clone(&self.host);
         // Its updates go to the window that asked, not to every window.
@@ -120,6 +131,7 @@ impl EngineApi for Core {
                 request,
                 configured,
                 Arc::new(move |update| host.emit_to(connection, CoreEvent::Analysis(update))),
+                remote,
             )
             .await
     }
@@ -170,5 +182,46 @@ impl EngineApi for Core {
     async fn trust_engine_path(&self, path: String) -> Result<()> {
         self.search.trust_engine_path(&PathBuf::from(path));
         Ok(())
+    }
+
+    async fn lichess_engines(&self, account: Username) -> Result<Reply<Vec<LichessEngine>>> {
+        self.list_lichess_engines(&account.0).await
+    }
+
+    async fn lichess_engine(
+        &self,
+        account: Username,
+        id: LichessEngineId,
+    ) -> Result<Reply<LichessEngine>> {
+        self.get_lichess_engine(&account.0, &id.0).await
+    }
+
+    async fn register_lichess_engine(&self, account: Username) -> Result<Reply<LichessEngine>> {
+        self.register_this_engine(&account.0).await
+    }
+
+    async fn rename_lichess_engine(
+        &self,
+        account: Username,
+        id: LichessEngineId,
+        name: LichessEngineName,
+    ) -> Result<Reply<LichessEngine>> {
+        self.rename_engine(&account.0, &id.0, &name.0).await
+    }
+
+    async fn delete_lichess_engine(
+        &self,
+        account: Username,
+        id: LichessEngineId,
+    ) -> Result<Reply<bool>> {
+        self.unregister_engine(&account.0, &id.0).await
+    }
+
+    async fn lichess_engine_serving(&self) -> Result<bool> {
+        Ok(self.provider.serving())
+    }
+
+    async fn serve_lichess_engines(&self, on: bool) -> Result<bool> {
+        self.set_serving(on).await
     }
 }

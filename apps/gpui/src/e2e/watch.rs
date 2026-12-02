@@ -38,8 +38,11 @@ fn reveal(app: &mut Harness, id: impl Into<gpui_kit::ElementId>) {
     use gpui_kit::test::TestWindowExt as _;
     let id = id.into();
     let over_page = over_page();
-    // An element below the window is not drawn: scroll until it is, then wait for it.
-    for _ in 0..20 {
+    // An element below the window is not drawn: scroll until it is, for as long as `find` waits.
+    // A count of scrolls ran out on a slow Windows runner before Rapid's other games loaded, so
+    // their buttons came below the window and stayed there (2026-12-02).
+    let started = std::time::Instant::now();
+    while started.elapsed() < super::TIMEOUT {
         let shown = app.with_window(|window, _| {
             window
                 .try_find(id.clone())
