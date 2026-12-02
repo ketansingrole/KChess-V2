@@ -158,7 +158,7 @@ impl Core {
         let _editing = self.provider_edits.lock().await;
         let mut state = self.provider_state().await?;
         let secret = self.provider_secret(&mut state).await?;
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let threads = kchess_host::env::cores();
         let registration = Registration {
             name: "KChess".to_string(),
             max_threads: u32::try_from(threads).unwrap_or(1),

@@ -54,7 +54,7 @@ async fn the_computers_power_reaches_the_thread_budget() {
     .expect("the search does not wait for the battery")
     .expect("a move");
     assert!(answer.is_string(), "{answer}");
-    let cpus = std::thread::available_parallelism().map_or(1, |count| count.get());
+    let cpus = kchess_host::env::cores();
     let expected = if kchess_core::power::on_battery() {
         default_budget(cpus).min(2)
     } else {

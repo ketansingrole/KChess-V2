@@ -134,7 +134,7 @@ pub fn kept(
     }
     let wanted = Wanted::of(query)?;
     let file = db.path().filter(|path| !path.is_empty()).map(Path::new);
-    let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let workers = kchess_host::env::cores();
     let chunk = games.len().div_ceil(workers).max(1);
     let parts: Vec<&[Reached]> = games.chunks(chunk).collect();
     let wanted = &wanted;
