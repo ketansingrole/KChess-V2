@@ -26,6 +26,12 @@ change that touches timing, ordering or threads, and on a test CI found flaky. A
 there prints its `SEED`; `SEED=<n> KCHESS_TEST_JITTER=20` gives it the same delays again. It
 cannot show what only Windows or Linux does.
 
+A store or other state that many commands change is tested against a model of it: random
+commands (`kchess_testkit::random`, whose failures name their `SEED`), each applied to the real
+thing and to a plain list that says what it should hold, and the two compared after every one,
+refused commands included. `store::studies`'s `random_commands_leave_the_library_its_model_expects`
+is the pattern.
+
 The app's end-to-end tests (`apps/gpui/src/e2e`) run the whole app headless over a fresh profile
 with the scripted engine: `cargo test -p kchess-gpui e2e::`, or one area with `e2e::computer`.
 They run with the app's unit tests in `cargo xtask check`, and in CI's `gpui` job on macOS,

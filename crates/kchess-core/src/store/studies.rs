@@ -1563,4 +1563,323 @@ mod tests {
             }
         }
     }
+
+    /// A study as the model holds it: `None` for an id the store makes up (read back after).
+    #[derive(Clone, Debug)]
+    struct Model {
+        id: Option<String>,
+        name: String,
+        chapters: Vec<ModelChapter>,
+    }
+
+    #[derive(Clone, Debug)]
+    struct ModelChapter {
+        id: Option<String>,
+        name: String,
+        pgn: String,
+    }
+
+    impl ModelChapter {
+        fn new(name: String, pgn: &str) -> ModelChapter {
+            ModelChapter {
+                id: None,
+                name,
+                pgn: pgn.to_string(),
+            }
+        }
+
+        fn id(&self) -> &str {
+            self.id.as_deref().expect("a chapter the store has saved")
+        }
+    }
+
+    impl Model {
+        fn id(&self) -> &str {
+            self.id.as_deref().expect("a study the store has saved")
+        }
+    }
+
+    /// What a command leaves: the library the model says, or refused (nothing changes).
+    enum Expected {
+        Library(Vec<Model>),
+        Refused,
+    }
+
+    /// A copy's name, as the store makes it.
+    fn copy_name(name: &str) -> String {
+        format!("{} (copy)", name.chars().take(113).collect::<String>())
+    }
+
+    /// The study at `index` changed: it goes first, where the store keeps the last changed.
+    fn changed(mut library: Vec<Model>, index: usize, study: Model) -> Expected {
+        library.remove(index);
+        library.insert(0, study);
+        Expected::Library(library)
+    }
+
+    /// A random command on `library` and what it should leave. `removed` holds chapters taken
+    /// out, which a later command may bring back (into any study).
+    fn next_command(
+        rng: &mut kchess_testkit::random::Rng,
+        step: usize,
+        library: &[Model],
+        removed: &[ModelChapter],
+    ) -> (Value, Expected) {
+        const PGNS: [&str; 4] = ["*", "1. e4 *", "1. d4 d5 *", "1. e4 e5 2. Nf3 *"];
+        let pgn = *rng.pick(&PGNS).expect("a game");
+        let kind = if library.is_empty() { 0 } else { rng.below(11) };
+        if kind == 0 || (kind == 9 && library.len() >= 6) {
+            let name = format!("Study {step}");
+            let mut next = library.to_vec();
+            next.insert(
+                0,
+                Model {
+                    id: None,
+                    name: name.clone(),
+                    chapters: vec![ModelChapter::new(name.clone(), pgn)],
+                },
+            );
+            let command = json!({ "op": "save", "name": name, "pgn": pgn });
+            return (command, Expected::Library(next));
+        }
+        let at = rng.below(library.len());
+        let mut study = library[at].clone();
+        let id = study.id().to_string();
+        let count = study.chapters.len();
+        let place = rng.below(count);
+        // A chapter id the study has, or now and then one it does not.
+        let missing = rng.chance(10);
+        let chapter_id = if missing {
+            "missing".to_string()
+        } else {
+            study.chapters[place].id().to_string()
+        };
+        let library = library.to_vec();
+        match kind {
+            1 => {
+                let target = if rng.chance(30) {
+                    None
+                } else {
+                    Some(chapter_id)
+                };
+                let command = json!({ "op": "save", "id": id, "name": study.name, "chapterId": target, "pgn": pgn });
+                if missing && target.is_some() {
+                    return (command, Expected::Refused);
+                }
+                study.chapters[if target.is_some() { place } else { 0 }].pgn = pgn.to_string();
+                (command, changed(library, at, study))
+            }
+            2 => {
+                let name = format!("Chapter {step}");
+                study.chapters.push(ModelChapter::new(name.clone(), "*"));
+                let command = json!({ "op": "addChapter", "id": id, "name": name });
+                (command, changed(library, at, study))
+            }
+            3 => {
+                let blank = rng.chance(15);
+                let name = if blank {
+                    "  ".to_string()
+                } else {
+                    format!("Renamed {step}")
+                };
+                let command = json!({ "op": "renameChapter", "id": id, "chapterId": chapter_id, "name": name });
+                if blank {
+                    return (command, Expected::Library(library));
+                }
+                if !missing {
+                    study.chapters[place].name = name;
+                }
+                // Renaming a chapter the study no longer has still saves the study.
+                (command, changed(library, at, study))
+            }
+            4 => {
+                let command =
+                    json!({ "op": "duplicateChapter", "id": id, "chapterId": chapter_id });
+                if missing || count >= MAX_CHAPTERS {
+                    return (command, Expected::Refused);
+                }
+                let original = study.chapters[place].clone();
+                study
+                    .chapters
+                    .push(ModelChapter::new(copy_name(&original.name), &original.pgn));
+                (command, changed(library, at, study))
+            }
+            5 => {
+                let command = json!({ "op": "removeChapter", "id": id, "chapterId": chapter_id });
+                if missing || count == 1 {
+                    return (command, Expected::Refused);
+                }
+                study.chapters.remove(place);
+                (command, changed(library, at, study))
+            }
+            6 => {
+                let index = rng.below(count + 2);
+                let command = json!({ "op": "moveChapter", "id": id, "chapterId": chapter_id, "index": index });
+                if missing {
+                    return (command, Expected::Refused);
+                }
+                let to = index.min(count - 1);
+                if to == place {
+                    return (command, Expected::Library(library));
+                }
+                let moved = study.chapters.remove(place);
+                study.chapters.insert(to, moved);
+                (command, changed(library, at, study))
+            }
+            7 if !removed.is_empty() => {
+                let chapter = rng.pick(removed).expect("a removed chapter").clone();
+                let index = rng.below(count + 2);
+                let command = json!({
+                    "op": "restoreChapter",
+                    "id": id,
+                    "chapter": { "id": chapter.id(), "name": chapter.name, "pgn": chapter.pgn },
+                    "index": index,
+                });
+                if study.chapters.iter().any(|c| c.id == chapter.id) {
+                    return (command, Expected::Library(library));
+                }
+                if count >= MAX_CHAPTERS {
+                    return (command, Expected::Refused);
+                }
+                study.chapters.insert(index.min(count), chapter);
+                (command, changed(library, at, study))
+            }
+            8 => {
+                let blank = rng.chance(15);
+                let name = if blank {
+                    "  ".to_string()
+                } else {
+                    format!("Named {step}")
+                };
+                let command = json!({ "op": "rename", "id": id, "name": name });
+                if blank {
+                    return (command, Expected::Library(library));
+                }
+                study.name = name;
+                (command, changed(library, at, study))
+            }
+            9 => {
+                let copy = Model {
+                    id: None,
+                    name: copy_name(&study.name),
+                    chapters: study
+                        .chapters
+                        .iter()
+                        .map(|c| ModelChapter::new(c.name.clone(), &c.pgn))
+                        .collect(),
+                };
+                let mut next = library;
+                next.insert(0, copy);
+                (
+                    json!({ "op": "duplicate", "id": id }),
+                    Expected::Library(next),
+                )
+            }
+            _ => {
+                let mut next = library;
+                next.remove(at);
+                (json!({ "op": "remove", "id": id }), Expected::Library(next))
+            }
+        }
+    }
+
+    /// The stored library is `expected`; the ids the store made up are taken into it.
+    fn compare(db: &Connection, context: &str, expected: &mut [Model]) {
+        let stored = all(db);
+        let names: Vec<&str> = stored.iter().filter_map(|s| s["name"].as_str()).collect();
+        let wanted: Vec<&str> = expected.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, wanted, "{context}: the studies in order");
+        for (study, model) in stored.iter().zip(expected.iter_mut()) {
+            let id = study["id"].as_str().expect("id").to_string();
+            assert_eq!(*model.id.get_or_insert(id.clone()), id, "{context}");
+            let chapters = study["chapters"].as_array().expect("chapters");
+            assert_eq!(
+                chapters.len(),
+                model.chapters.len(),
+                "{context}: {}",
+                model.name
+            );
+            for (chapter, model) in chapters.iter().zip(model.chapters.iter_mut()) {
+                let chapter_id = chapter["id"].as_str().expect("chapter id").to_string();
+                assert_eq!(
+                    *model.id.get_or_insert(chapter_id.clone()),
+                    chapter_id,
+                    "{context}"
+                );
+                assert_eq!(chapter["name"], model.name, "{context}");
+                assert_eq!(chapter["pgn"], model.pgn, "{context}");
+            }
+            assert_eq!(
+                study["pgn"], model.chapters[0].pgn,
+                "{context}: its first game"
+            );
+            // One row per chapter, in its place.
+            let rows: Vec<(String, i64)> = db
+                .prepare(
+                    "SELECT id, position FROM study_chapters WHERE study = ?1 ORDER BY position",
+                )
+                .expect("rows")
+                .query_map(params![id], |row| Ok((row.get(0)?, row.get(1)?)))
+                .expect("rows")
+                .collect::<std::result::Result<_, _>>()
+                .expect("rows");
+            let places: Vec<(String, i64)> = (0_i64..)
+                .zip(&model.chapters)
+                .map(|(place, chapter)| (chapter.id().to_string(), place))
+                .collect();
+            assert_eq!(rows, places, "{context}: the chapter rows");
+        }
+        let orphans: i64 = db
+            .query_row(
+                "SELECT count(*) FROM study_chapters WHERE study NOT IN (SELECT id FROM studies)",
+                [],
+                |row| row.get(0),
+            )
+            .expect("orphans");
+        assert_eq!(orphans, 0, "{context}: rows of a removed study's chapters");
+    }
+
+    /// The store against a model of it: random commands on a few studies (chapters added,
+    /// renamed, saved, copied, removed, moved and brought back; studies made, renamed, copied and
+    /// removed), and after each one the stored library is what a plain list says: its studies
+    /// with the last changed first, each with its chapters in order (ids, names and games), one
+    /// chapter row per chapter in its place, and nothing changed by a refused command.
+    /// `SEED=<n>` replays a failure alone.
+    #[test]
+    fn random_commands_leave_the_library_its_model_expects() {
+        kchess_testkit::random::check(64, |rng| {
+            let db = database();
+            let mut library: Vec<Model> = Vec::new();
+            let mut removed: Vec<ModelChapter> = Vec::new();
+            for step in 0..80 {
+                let (command, expected) = next_command(rng, step, &library, &removed);
+                let context = format!("step {step}, {command}");
+                let answer = run(&db, command.clone());
+                let mut next = match expected {
+                    Expected::Refused => {
+                        assert!(answer.is_err(), "{context}: refused");
+                        library.clone()
+                    }
+                    Expected::Library(next) => {
+                        if let Err(cause) = answer {
+                            panic!("{context}: {}", cause.message);
+                        }
+                        next
+                    }
+                };
+                compare(&db, &context, &mut next);
+                if command["op"] == "removeChapter" {
+                    let chapter = command["chapterId"].as_str();
+                    removed.extend(
+                        library
+                            .iter()
+                            .flat_map(|study| &study.chapters)
+                            .filter(|c| c.id.as_deref() == chapter)
+                            .cloned(),
+                    );
+                }
+                library = next;
+            }
+        });
+    }
 }
