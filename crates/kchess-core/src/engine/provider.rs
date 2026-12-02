@@ -322,7 +322,15 @@ async fn answer(
             uploaded
         }
         searched = &mut search => {
-            let uploaded = upload.await;
+            // An interrupted job's upload still waits for its turn and Lichess's answer, but not
+            // for ever: serving goes on without it once the request deadline passes.
+            let uploaded = if job.is_cancelled() {
+                tokio::time::timeout(crate::lichess::policy::REQUEST_TIMEOUT, upload)
+                    .await
+                    .unwrap_or_else(|_| Err(crate::lichess::policy::timed_out()))
+            } else {
+                upload.await
+            };
             inner.engine.release();
             searched.and(uploaded)
         }
