@@ -79,7 +79,7 @@ impl PageTab for Tab {
                 "coordinates",
                 "Coordinates",
                 "Board coordinates",
-                "layout-grid",
+                "table-cell-center",
                 "squares names",
             ),
             Tab::Colors => (
@@ -107,7 +107,7 @@ impl PageTab for Tab {
                 "endgames",
                 "Endgames",
                 "Endgame drills",
-                "swords",
+                "chess-king",
                 "mate technique",
             ),
             Tab::Openings => (
@@ -121,7 +121,7 @@ impl PageTab for Tab {
                 "mistakes",
                 "Your mistakes",
                 "Your mistakes",
-                "book-open",
+                "book-alert",
                 "blunders review",
             ),
             Tab::Guess => (

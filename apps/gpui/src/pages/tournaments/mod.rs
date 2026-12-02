@@ -979,7 +979,7 @@ impl crate::pages::PageAction for Action {
             ),
             Action::SaveTrf => ("trf", "Save TRF", "file-text", "fide report export"),
             Action::Edit => ("edit", "Edit", "pencil", "change settings organise"),
-            Action::TeamBattle => ("teams", "Teams", "users", "team battle organise"),
+            Action::TeamBattle => ("teams", "Teams", "people-team", "team battle organise"),
             Action::NextRound => (
                 "next-round",
                 "Next round",

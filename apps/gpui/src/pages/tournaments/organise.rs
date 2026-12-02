@@ -84,7 +84,7 @@ impl TournamentsPage {
                         Action::Download => ("tournament-download", "Download games", "download"),
                         Action::SaveTrf => ("tournament-trf", "Save TRF", "file-text"),
                         Action::Edit => ("tournament-edit", "Edit", "pencil"),
-                        Action::TeamBattle => ("tournament-teams", "Teams", "users"),
+                        Action::TeamBattle => ("tournament-teams", "Teams", "people-team"),
                         Action::NextRound => {
                             ("tournament-next-round", "Next round", "skip-forward")
                         }

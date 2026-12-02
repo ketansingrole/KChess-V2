@@ -10,7 +10,7 @@ impl AnalysisPage {
         let tabs = [
             (Tool::Moves, "Moves", icon("list-tree")),
             (Tool::Review, "Review", icon("chart-line")),
-            (Tool::Explorer, "Explorer", icon("book-open")),
+            (Tool::Explorer, "Explorer", icon("book-database")),
         ];
         h_flex()
             .flex_none()
