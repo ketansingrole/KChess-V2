@@ -2,8 +2,7 @@
 
 Status: built, 2026-10-26. Its clients are the app and the CLI (`kchess-cli`). Stages 1–6 have
 shipped, except that the app still accepts `KCHESS_CORE_MODE=embedded` (the end-to-end tests use
-it) and there is no MCP client. Open findings are in the
-[26 October review](reviews/2026-10-26-code-review.md).
+it) and there is no MCP client.
 
 ## Why
 

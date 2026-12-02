@@ -79,7 +79,7 @@ impl PageTab for Tab {
                 "coordinates",
                 "Coordinates",
                 "Board coordinates",
-                "grid-3x3",
+                "layout-grid",
                 "squares names",
             ),
             Tab::Colors => (

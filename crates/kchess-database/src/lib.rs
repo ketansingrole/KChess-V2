@@ -1422,7 +1422,7 @@ impl Render for DatabasePage {
                     .into_any_element()
             } else if self.games.is_empty() {
                 widgets::empty_state(
-                    icon("search-x"),
+                    icon("search"),
                     "No games match these filters",
                     None,
                     &palette,

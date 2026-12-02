@@ -69,6 +69,16 @@ whose CI did not run and pass every job, and every push to `main` runs CI to the
   compile; `tests/core/facade_dispatch.rs` checks it answers no other name.
 - The Rust puzzle service is the only owner of `puzzles.db`; the core's store
   (`crates/kchess-core/src/store`) is the only owner of `kchess.db`.
+- The facade (`crates/kchess-core/src/facade.rs` and `facade/`) answers every method once the
+  dispatch has checked its arguments and, for a method declared with `#[assist(..)]`, refused
+  engine help during a live game. Close aborts in-flight work (an engine search, a Lichess
+  request, a puzzle download) and waits for the facade calls it started; later calls fail with
+  `The KChess core is closed.`. One live core holds a profile, released on close
+  (`profile_lock.rs`).
+- The dispatch runs each method as a boxed future (`kchess-contracts/src/api.rs`): the method
+  table inlined as one future overflowed a worker stack.
+- Add a crate only with a reason in the commit message; its license must be GPL-compatible
+  (`deny.toml`).
 
 ## Logging: never swallow errors
 
@@ -83,6 +93,9 @@ whose CI did not run and pass every job, and every push to `main` runs CI to the
   has gone.
 - Never log tokens, passwords, request bodies or PGNs; the diagnostics export redacts Bearer
   tokens, `lip_`/`lio_` keys, OAuth codes and emails. Cancellations log at debug.
+- Expected cancellations stay distinguishable from failures (a cancelled search is an
+  `AbortError`). A panic in a core task is caught and logged (`kchess-core/src/panics.rs`,
+  `tasks.rs`).
 
 ## Lifecycle ownership
 

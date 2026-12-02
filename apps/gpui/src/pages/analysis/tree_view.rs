@@ -68,7 +68,7 @@ pub(super) fn move_menu(
     .separator()
     .item(
         PopupMenuItem::new("Make main line")
-            .icon(icon("arrow-up-to-line"))
+            .icon(icon("upload"))
             .disabled(state.mainline)
             .on_click(act(Box::new(move |page, _, cx| {
                 page.path = promote_at.clone();

@@ -1191,7 +1191,7 @@ impl Render for EditorPage {
                                 Button::new("play-friend")
                                     .outline()
                                     .flex_1()
-                                    .icon(icon("users-round"))
+                                    .icon(icon("users"))
                                     .label("Play a friend here")
                                     .disabled(problem.is_some())
                                     .on_click(cx.listener(|this, _, window, cx| {
@@ -1243,7 +1243,7 @@ impl crate::pages::PageAction for Action {
             Action::PlayFriend => ActionInfo::new(
                 "editor:friend",
                 "Play a friend here",
-                "users-round",
+                "users",
                 "over the board local",
             ),
         }

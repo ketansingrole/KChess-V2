@@ -35,7 +35,7 @@ impl PuzzlesPage {
         };
         let content: AnyElement = match self.session.phase() {
             Phase::NoAccount => empty(
-                icon("user-round-plus"),
+                icon("user-plus"),
                 "Rated puzzles need a Lichess account".into(),
                 None,
             )
