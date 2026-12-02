@@ -183,3 +183,56 @@ async fn a_study_downloaded_again_during_the_deletion_loses_nothing() {
     assert_eq!(names, ["Chapter1", "Chapter3"]);
     core.close().await;
 }
+
+/// A linked study's new chapter goes up through the core as the account, and the answer lists
+/// the chapters Lichess then holds.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_new_chapter_uploads_through_the_core_as_the_account() {
+    let baseline = "[Site \"https://lichess.org/study/Study001/Chapter1\"]\n[Event \"Club\"]\n[Result \"*\"]\n\n1. e4 *";
+    let cloud = std::sync::Arc::new(std::sync::Mutex::new(baseline.to_string()));
+    let fixture = serve({
+        let cloud = std::sync::Arc::clone(&cloud);
+        move |seen| match (seen.method.as_str(), seen.path()) {
+            ("GET", "/api/stream/event") => Reply::Hang,
+            ("GET", _) => Reply::Text(
+                200,
+                "application/x-chess-pgn",
+                cloud.lock().unwrap().clone(),
+            ),
+            ("POST", "/api/study/Study001/import-pgn") => {
+                let pgn = fixtures::form_field(&seen.body, "pgn").unwrap_or_default();
+                let mut cloud = cloud.lock().unwrap();
+                *cloud = format!(
+                    "{cloud}\n\n[Site \"https://lichess.org/study/Study001/Added\"]\n{pgn}"
+                );
+                Reply::Json(200, json!({ "chapters": [{ "id": "Added" }] }).to_string())
+            }
+            _ => Reply::Json(200, json!({ "ok": true }).to_string()),
+        }
+    })
+    .await;
+    let profile = signed_in::open(&fixture.base).await;
+    let edited = format!("{baseline}\n\n[ChapterName \"Second\"]\n\n1. d4 *");
+    let chapters = profile
+        .core
+        .call(
+            "syncLichessStudy",
+            vec![json!({
+                "account": "Alice", "studyId": "Study001",
+                "baseline": baseline, "pgn": edited,
+            })],
+        )
+        .await
+        .unwrap();
+    assert_eq!(chapters.as_array().map(Vec::len), Some(2), "{chapters}");
+    assert!(
+        chapters[1]["pgn"].as_str().unwrap().contains("1. d4"),
+        "{chapters}"
+    );
+    let sent = &fixture.to("/api/study/Study001/import-pgn")[0];
+    assert_eq!(sent.header("Authorization"), Some(signed_in::ALICE_LOGIN));
+    assert_eq!(
+        fixtures::form_field(&sent.body, "name").as_deref(),
+        Some("Second")
+    );
+}

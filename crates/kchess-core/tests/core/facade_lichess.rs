@@ -38,6 +38,14 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
                     "pvs": [{ "moves": "e2e4 e7e5", "cp": 20 }] })
             .to_string(),
         ),
+        "/broadcast/round/ijklMNOP/edit" => Reply::Json(
+            200,
+            json!({ "round": { "id": "ijklMNOP", "name": "Round 1", "ongoing": false,
+                               "startsAt": 1_793_058_153_233_i64 },
+                    "tour": { "id": "EUHb3ssn", "name": "Club Open" },
+                    "study": { "writeable": true } })
+            .to_string(),
+        ),
         _ => Reply::Json(200, "{}".into()),
     })
     .await;
@@ -634,6 +642,9 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
         &json!({ "sent": true })
     );
     assert_eq!(answers["setRelation"].as_ref().unwrap(), &json!(true));
+    let round = answers["updateBroadcastRound"].as_ref().unwrap();
+    assert_eq!(round["id"], json!("ijklMNOP"), "{round}");
+    assert_eq!(round["startsAt"], json!(1_793_058_153_233_i64), "{round}");
     assert_eq!(answers["setBookmark"].as_ref().unwrap(), &json!(true));
     assert_eq!(answers["addPlayerNote"].as_ref().unwrap(), &json!(true));
     assert_eq!(

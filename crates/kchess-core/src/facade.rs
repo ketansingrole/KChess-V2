@@ -101,7 +101,7 @@ impl CoreApi for Core {
             let Ok(runtime) = tokio::runtime::Handle::try_current() else {
                 return;
             };
-            runtime.spawn(async move {
+            crate::tasks::spawn_on(&runtime, async move {
                 if let Err(cause) = online.watch_accounts().await {
                     host.log(
                         Level::Warn,
@@ -340,9 +340,14 @@ impl Core {
         .await;
         self.tracker.wait().await;
         self.services.reset();
-        self.usage.close();
         self.puzzles.close().await;
+        // Its keeper ends as it ends it: stopped by the scope first, a pass under way was cut
+        // off and its close logged the cancellation.
         self.gamedb.close().await;
+        // Then what the calls left running, which no service ends, stops before the usage and
+        // the database it writes to close.
+        self.scope.close().await;
+        self.usage.close();
         self.database.close_async().await;
         let before_release = std::mem::take(&mut *lock(&self.before_release));
         for cleanup in before_release {

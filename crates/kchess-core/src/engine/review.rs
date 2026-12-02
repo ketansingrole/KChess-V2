@@ -737,7 +737,7 @@ fn kick(s: &Arc<Shared>) {
     let Ok(runtime) = tokio::runtime::Handle::try_current() else {
         return;
     };
-    runtime.spawn(pump(Arc::clone(s)));
+    crate::tasks::spawn_on(&runtime, pump(Arc::clone(s)));
 }
 
 /// Looks again for work after `ms`.

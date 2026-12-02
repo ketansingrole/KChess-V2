@@ -6,8 +6,8 @@
 //! - `discovery`: the socket, `core.json`, `core.token` and the runtime folder;
 //! - `transport`: Unix sockets and Windows named pipes;
 //! - `client`: connecting, and starting the service when none runs;
-//! - `handle`: a frontend's core, shared or embedded (by its host: `kchess_service::embed`), with
-//!   its events and host requests;
+//! - `handle`: a frontend's core, shared or served in its own process (by its host:
+//!   `kchess_service::embed`), over the same protocol, with its events and host requests;
 //! - `layout`: the profile and the programs a frontend configures the core with;
 //! - `runtime`: the per-release copy the service runs from.
 
@@ -29,8 +29,8 @@ pub use client::{
     Client, ClientEvent, ConnectError, Hello, Start, connect_or_start, connect_or_start_within,
 };
 pub use handle::{
-    Answer, BoxFuture, CORE_STACK, CoreHandle, EMBEDDED_CONNECTION, Embed, EmbeddedCore, Embedding,
-    Log, Mode, Options, core_runtime,
+    Answer, BoxFuture, CORE_STACK, CoreHandle, Embed, Embedding, InProcessCore, Log, Mode, Options,
+    core_runtime,
 };
 pub use layout::Layout;
 pub use protocol::Capability;

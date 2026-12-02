@@ -4655,6 +4655,7 @@ version = "2026.11.11"
 dependencies = [
  "kchess-domain",
  "kchess-hack",
+ "kchess-host",
  "serde",
  "serde_json",
 ]

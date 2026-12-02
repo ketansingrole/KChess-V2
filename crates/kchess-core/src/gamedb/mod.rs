@@ -504,6 +504,12 @@ impl GameDbService {
         own::settle(&self.inner).await
     }
 
+    /// Tests: the hold on the keeper's passes (`own::Held`).
+    #[doc(hidden)]
+    pub fn own_hold(&self) -> &tokio::sync::watch::Sender<own::Held> {
+        &self.inner.own.held
+    }
+
     pub async fn status(&self) -> Result<GameDbStatus> {
         let busy = self.inner.running().is_some();
         self.inner.sweep();

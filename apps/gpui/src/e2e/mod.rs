@@ -153,19 +153,20 @@ impl Harness {
         Self::boot(cx.clone(), profile, false)
     }
 
-    /// Start the app signed in to the stand-in Lichess; `game` puts a game under way there.
+    /// Start the app signed in to the stand-in Lichess, its first sync over; `game` puts a game
+    /// under way there.
     pub fn signed_in(cx: &mut TestAppContext, game: bool) -> (Harness, fake_lichess::Handle) {
         let mut app = Self::start(cx);
         let session = app.connect("Tester", game);
-        (app, session)
+        (app.synced(), session)
     }
 
-    /// Start the app signed in to the stand-in Lichess's showcase account: ratings in every
-    /// speed, a rating history and synced games.
+    /// Start the app signed in to the stand-in Lichess's showcase account, its first sync over:
+    /// ratings in every speed, a rating history and synced games.
     pub fn signed_in_showcase(cx: &mut TestAppContext) -> (Harness, fake_lichess::Handle) {
         let mut app = Self::start(cx);
         let session = app.connect_with("Showcase", false, |session| session.showcase = true);
-        (app, session)
+        (app.synced(), session)
     }
 
     /// Connect an account as a person would: the core opens the login page (`opened-urls.txt`,
@@ -221,6 +222,18 @@ impl Harness {
             crate::accounts::handle(cx).read(cx).active(cx).as_deref() == Some(username)
         });
         session
+    }
+
+    /// Once the sign-in's sync has ended. A sign-in syncs the account's games, and its "Lichess
+    /// games synced" toast covers the window's top right: arriving after a test had cleared the
+    /// toasts, it took the click on a team member's Remove button
+    /// (`a_leader_removes_a_member_once_confirmed`, when slower calls, recorded by `cargo xtask
+    /// calls-corpus`, ended the sync late). A test that watches the sync run connects itself.
+    fn synced(mut self) -> Self {
+        self.wait_for("the sign-in's sync to end", |_, cx| {
+            !crate::accounts::handle(cx).read(cx).working()
+        });
+        self
     }
 
     /// Take the computer to be on a network, whatever the machine running the test says.

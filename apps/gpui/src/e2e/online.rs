@@ -491,9 +491,6 @@ fn an_earlier_sync_does_not_undo_what_a_later_one_downloaded(cx: &mut gpui_kit::
     use kchess_contracts::calls::{SyncGames, Usage};
     use kchess_contracts::check::Username;
     let (mut app, lichess) = Harness::signed_in(cx, false);
-    app.wait_for("the sign-in's sync to end", |_, cx| {
-        !crate::accounts::handle(cx).read(cx).working()
-    });
     let early = app.hold_answers::<Usage>();
     app.with_window(|window, cx| {
         crate::accounts::handle(cx).update(cx, |accounts, cx| {

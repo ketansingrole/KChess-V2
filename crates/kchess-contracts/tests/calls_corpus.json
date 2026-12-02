@@ -1,0 +1,4919 @@
+[
+  {
+    "method": "acceptChallenge",
+    "args": [
+      "Chal1234"
+    ],
+    "answer": null
+  },
+  {
+    "method": "accountEmail",
+    "args": [
+      "Alice"
+    ],
+    "answer": ""
+  },
+  {
+    "method": "accountKid",
+    "args": [
+      "Alice"
+    ],
+    "answer": false
+  },
+  {
+    "method": "accountPreferences",
+    "args": [
+      "Alice"
+    ],
+    "answer": {}
+  },
+  {
+    "method": "activity",
+    "args": [
+      "Alice"
+    ],
+    "answer": []
+  },
+  {
+    "method": "addAccount",
+    "args": [
+      "Alice"
+    ],
+    "answer": {
+      "settings": {
+        "enginePath": "",
+        "voiceHistory": true,
+        "engineLevels": [
+          "beginner",
+          "club",
+          "expert",
+          "fm",
+          "im",
+          "gm",
+          "max"
+        ],
+        "reviewAuto": "recent",
+        "reviewOnBattery": false,
+        "receiveChallenges": true,
+        "onlineChat": true,
+        "correspondencePoll": 5.0,
+        "cloudEval": false
+      },
+      "accounts": [
+        {
+          "username": "Alice",
+          "connected": false
+        }
+      ],
+      "gameCount": 0
+    }
+  },
+  {
+    "method": "addChesscomAccount",
+    "args": [
+      "alice"
+    ],
+    "answer": [
+      {
+        "username": "Alice",
+        "addedAt": 1796221285048,
+        "lastSyncedAt": 1796221285048
+      }
+    ]
+  },
+  {
+    "method": "addFriends",
+    "args": [
+      [
+        "Bob"
+      ]
+    ],
+    "answer": {
+      "settings": {
+        "enginePath": "",
+        "voiceHistory": true,
+        "engineLevels": [
+          "beginner",
+          "club",
+          "expert",
+          "fm",
+          "im",
+          "gm",
+          "max"
+        ],
+        "reviewAuto": "recent",
+        "reviewOnBattery": false,
+        "receiveChallenges": true,
+        "onlineChat": true,
+        "correspondencePoll": 5.0,
+        "cloudEval": false
+      },
+      "accounts": [
+        {
+          "username": "Alice",
+          "connected": true
+        },
+        {
+          "username": "Bob",
+          "connected": false
+        }
+      ],
+      "gameCount": 0
+    }
+  },
+  {
+    "method": "addMistakes",
+    "args": [
+      "15f2c8ae52c3cac6",
+      "white"
+    ],
+    "answer": {
+      "added": 0,
+      "items": []
+    }
+  },
+  {
+    "method": "addPlayerNote",
+    "args": [
+      "Alice",
+      "Bob",
+      "plays the London"
+    ],
+    "answer": true
+  },
+  {
+    "method": "addWatchedGames",
+    "args": [
+      1,
+      [
+        "kcMore02"
+      ]
+    ],
+    "answer": null
+  },
+  {
+    "method": "aiConnect",
+    "args": [],
+    "answer": {
+      "connected": true,
+      "registered": true,
+      "email": "player@example.test",
+      "model": null,
+      "effort": "auto",
+      "effortRefused": false
+    }
+  },
+  {
+    "method": "aiDisconnect",
+    "args": [],
+    "answer": {
+      "connected": false,
+      "registered": true,
+      "email": null,
+      "model": "gpt-a",
+      "effort": "low",
+      "effortRefused": false
+    }
+  },
+  {
+    "method": "aiExplain",
+    "args": [
+      {
+        "kind": "wrong",
+        "fen": "6k1/5ppp/8/8/8/8/1b6/R5K1 b - - 0 1",
+        "played": "b2c3",
+        "moves": [
+          "h7h6"
+        ]
+      }
+    ],
+    "answer": {
+      "text": "That bishop move leaves your back rank open."
+    }
+  },
+  {
+    "method": "aiModels",
+    "args": [],
+    "answer": {
+      "models": [
+        {
+          "slug": "gpt-a",
+          "name": "A"
+        }
+      ]
+    }
+  },
+  {
+    "method": "aiSetOptions",
+    "args": [
+      null,
+      "high"
+    ],
+    "answer": {
+      "connected": false,
+      "registered": false,
+      "email": null,
+      "model": null,
+      "effort": "high",
+      "effortRefused": false
+    }
+  },
+  {
+    "method": "aiStatus",
+    "args": [],
+    "answer": {
+      "connected": false,
+      "registered": false,
+      "email": null,
+      "model": null,
+      "effort": "auto",
+      "effortRefused": false
+    }
+  },
+  {
+    "method": "answerMistake",
+    "args": [
+      "mate",
+      true
+    ],
+    "answer": []
+  },
+  {
+    "method": "answerTeamRequest",
+    "args": [
+      "Alice",
+      "club",
+      "Bob",
+      true
+    ],
+    "answer": true
+  },
+  {
+    "method": "assistanceStatus",
+    "args": [],
+    "answer": "allowed"
+  },
+  {
+    "method": "bestLine",
+    "args": [
+      [],
+      {
+        "fen": "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+        "movetime": 1000
+      }
+    ],
+    "answer": {
+      "uci": "e2e4",
+      "score": {
+        "cp": 31
+      }
+    }
+  },
+  {
+    "method": "bestMove",
+    "args": [
+      [],
+      "club",
+      {}
+    ],
+    "answer": "e2e4"
+  },
+  {
+    "method": "bookmarkedGames",
+    "args": [
+      "Second"
+    ],
+    "answer": []
+  },
+  {
+    "method": "broadcastAlerts",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "broadcastPlayerGames",
+    "args": [
+      "kcTour01",
+      "1503014"
+    ],
+    "answer": {
+      "player": {
+        "id": "1503014",
+        "name": "Ada",
+        "title": "GM",
+        "rating": 2800,
+        "fideId": 1503014,
+        "score": 1.5,
+        "played": 2
+      },
+      "games": [
+        {
+          "roundId": "kcRound1",
+          "gameId": "kcBoard1",
+          "opponent": {
+            "id": "Bo",
+            "name": "Bo",
+            "rating": 2650
+          },
+          "color": "white",
+          "points": "1",
+          "ongoing": false
+        }
+      ]
+    }
+  },
+  {
+    "method": "broadcastPlayers",
+    "args": [
+      "abcdEFGH"
+    ],
+    "answer": []
+  },
+  {
+    "method": "broadcastRound",
+    "args": [
+      "kcRound1"
+    ],
+    "answer": {
+      "tourId": "kcTour01",
+      "roundId": "kcRound1"
+    }
+  },
+  {
+    "method": "broadcastTeams",
+    "args": [
+      "abcdEFGH"
+    ],
+    "answer": []
+  },
+  {
+    "method": "broadcastTour",
+    "args": [
+      "tourBBBB"
+    ],
+    "answer": {
+      "id": "tourBBBB",
+      "name": "Next Cup",
+      "rounds": []
+    }
+  },
+  {
+    "method": "broadcasts",
+    "args": [
+      null
+    ],
+    "answer": []
+  },
+  {
+    "method": "bulkPairing",
+    "args": [
+      "Alice",
+      "rd6H425E"
+    ],
+    "answer": {
+      "id": "rd6H425E",
+      "games": [
+        {
+          "id": "efC9e9X2",
+          "white": "alice",
+          "black": "bob"
+        }
+      ],
+      "variant": "standard",
+      "clock": {
+        "limit": 300,
+        "increment": 2
+      },
+      "rated": false,
+      "pairAt": 1793058153917,
+      "pairedAt": 1793058153937,
+      "scheduledAt": 1793058153917
+    }
+  },
+  {
+    "method": "bulkPairingGames",
+    "args": [
+      "Alice",
+      "rd6H425E",
+      "Club night"
+    ],
+    "answer": {
+      "database": {
+        "id": "club-night-b016fe",
+        "name": "Club night",
+        "source": "imported",
+        "games": 1,
+        "bytes": 196608,
+        "updatedAt": 1796221285794,
+        "indexDepth": 40
+      },
+      "game": 1
+    }
+  },
+  {
+    "method": "bulkPairings",
+    "args": [
+      "Second"
+    ],
+    "answer": []
+  },
+  {
+    "method": "cachedProfile",
+    "args": [
+      "Bob"
+    ],
+    "answer": {
+      "profile": null,
+      "ratingHistory": null
+    }
+  },
+  {
+    "method": "cancelBulkPairing",
+    "args": [
+      "Alice",
+      "rd6H425E"
+    ],
+    "answer": true
+  },
+  {
+    "method": "cancelChallenge",
+    "args": [
+      "Outgoing1"
+    ],
+    "answer": null
+  },
+  {
+    "method": "cancelGameLink",
+    "args": [
+      "Alice",
+      "Bm9vM8bj"
+    ],
+    "answer": true
+  },
+  {
+    "method": "cancelOnline",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "challenges",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "chesscomAccounts",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "chesscomPlayer",
+    "args": [
+      "e2e_erin"
+    ],
+    "answer": {
+      "username": "e2e_erin",
+      "ratings": [
+        {
+          "speed": "blitz",
+          "rating": 1320,
+          "deviation": 50,
+          "ratedAt": 1579000000000,
+          "best": 1400,
+          "bestAt": 1578000000000,
+          "win": 4,
+          "draw": 1,
+          "loss": 5
+        },
+        {
+          "speed": "rapid",
+          "rating": 1500,
+          "deviation": 50,
+          "ratedAt": 1579000000000,
+          "best": 1620,
+          "bestAt": 1578000000000,
+          "win": 30,
+          "draw": 5,
+          "loss": 25
+        },
+        {
+          "speed": "daily",
+          "rating": 1710,
+          "deviation": 50,
+          "ratedAt": 1579000000000,
+          "best": 1750,
+          "bestAt": 1578000000000,
+          "win": 12,
+          "draw": 0,
+          "loss": 3
+        }
+      ]
+    }
+  },
+  {
+    "method": "clearAccountData",
+    "args": [
+      "Bob"
+    ],
+    "answer": {
+      "settings": {
+        "enginePath": "",
+        "voiceHistory": true,
+        "engineLevels": [
+          "beginner",
+          "club",
+          "expert",
+          "fm",
+          "im",
+          "gm",
+          "max"
+        ],
+        "reviewAuto": "recent",
+        "reviewOnBattery": false,
+        "receiveChallenges": true,
+        "onlineChat": true,
+        "correspondencePoll": 5.0,
+        "cloudEval": false
+      },
+      "accounts": [
+        {
+          "username": "Alice",
+          "connected": true
+        },
+        {
+          "username": "Bob",
+          "connected": false
+        }
+      ],
+      "gameCount": 0
+    }
+  },
+  {
+    "method": "clearNotifications",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "clearRepertoireMisses",
+    "args": [
+      "study:white"
+    ],
+    "answer": {
+      "misses": {},
+      "removed": {
+        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1": 2
+      }
+    }
+  },
+  {
+    "method": "clearRuns",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "clearVoiceHistory",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "cloudEval",
+    "args": [
+      "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      1
+    ],
+    "answer": {
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "depth": 30,
+      "knodes": 1000,
+      "lines": [
+        {
+          "rank": 1,
+          "depth": 30,
+          "cp": 20,
+          "pv": [
+            "e2e4",
+            "e7e5"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "method": "connectLichess",
+    "args": [],
+    "answer": {
+      "data": {
+        "settings": {
+          "enginePath": "",
+          "voiceHistory": true,
+          "engineLevels": [
+            "beginner",
+            "club",
+            "expert",
+            "fm",
+            "im",
+            "gm",
+            "max"
+          ],
+          "reviewAuto": "recent",
+          "reviewOnBattery": false,
+          "receiveChallenges": true,
+          "onlineChat": true,
+          "correspondencePoll": 5.0,
+          "cloudEval": false
+        },
+        "accounts": [
+          {
+            "username": "Elder",
+            "connected": true
+          }
+        ],
+        "gameCount": 0
+      },
+      "username": "Elder"
+    }
+  },
+  {
+    "method": "correspondenceTurn",
+    "args": [
+      "Alice",
+      "Corr1234",
+      "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    ],
+    "answer": 0
+  },
+  {
+    "method": "createBroadcast",
+    "args": [
+      "Tester",
+      {
+        "name": "KChess Open",
+        "info": {
+          "location": "Oslo"
+        },
+        "showScores": true,
+        "showRatingDiffs": true,
+        "teamTable": false,
+        "visibility": "public"
+      }
+    ],
+    "answer": {
+      "id": "kcTour01",
+      "name": "KChess Open",
+      "rounds": []
+    }
+  },
+  {
+    "method": "createBroadcastRound",
+    "args": [
+      "Tester",
+      "kcTour01",
+      {
+        "name": "Round 3",
+        "source": {
+          "kind": "push",
+          "value": ""
+        }
+      }
+    ],
+    "answer": {
+      "id": "kcRound2",
+      "name": "Round 2",
+      "ongoing": true,
+      "finished": false
+    }
+  },
+  {
+    "method": "createBulkPairing",
+    "args": [
+      "Second",
+      {
+        "pairs": [
+          {
+            "white": "Tester",
+            "black": "Second"
+          }
+        ],
+        "clock": {
+          "limit": 600,
+          "increment": 0
+        },
+        "rated": false,
+        "variant": "standard",
+        "rules": [
+          "noAbort"
+        ]
+      }
+    ],
+    "answer": {
+      "id": "Bulk0001",
+      "games": [
+        {
+          "id": "kcBulkG0",
+          "white": "tester",
+          "black": "second"
+        }
+      ],
+      "variant": "standard",
+      "clock": {
+        "limit": 600,
+        "increment": 0
+      },
+      "rated": false,
+      "pairAt": 1796221315839,
+      "pairedAt": 1796221315839,
+      "scheduledAt": 1796221315839
+    }
+  },
+  {
+    "method": "createGameLink",
+    "args": [
+      {
+        "minutes": 15,
+        "increment": 10,
+        "color": "random",
+        "rated": false,
+        "account": "Tester"
+      }
+    ],
+    "answer": {
+      "id": "E2eLink1",
+      "url": "https://lichess.org/E2eLink1",
+      "urlWhite": "https://lichess.org/E2eLink1?color=white",
+      "urlBlack": "https://lichess.org/E2eLink1?color=black"
+    }
+  },
+  {
+    "method": "createSwiss",
+    "args": [
+      "Tester",
+      "kc-club",
+      {
+        "name": "Thursday Swiss",
+        "clockLimit": 600,
+        "clockIncrement": 5,
+        "nbRounds": 7,
+        "startsAt": 1796227200000,
+        "variant": "standard",
+        "rated": true
+      }
+    ],
+    "answer": {
+      "id": "kcSwiss1",
+      "system": "swiss",
+      "name": "KChess Club Swiss",
+      "status": "started",
+      "variant": "standard",
+      "variantName": "standard",
+      "rated": true,
+      "clock": {
+        "limit": 600,
+        "increment": 5
+      },
+      "round": 1,
+      "nbRounds": 7,
+      "nbPlayers": 4,
+      "startsAt": 1793556000000,
+      "team": {
+        "id": "kc-club",
+        "name": "kc-club"
+      },
+      "playable": true
+    }
+  },
+  {
+    "method": "createTournament",
+    "args": [
+      "Alice",
+      {
+        "name": "Club Night",
+        "clockTime": 10,
+        "clockIncrement": 0,
+        "minutes": 60,
+        "variant": "standard",
+        "rated": true
+      }
+    ],
+    "answer": {
+      "id": "Club1234",
+      "system": "arena",
+      "name": "Club Night Arena",
+      "status": "created",
+      "variant": "standard",
+      "variantName": "Standard",
+      "rated": true,
+      "clock": {
+        "limit": 600,
+        "increment": 0
+      },
+      "minutes": 60,
+      "nbPlayers": 0,
+      "startsAt": 1793556000000,
+      "playable": true
+    }
+  },
+  {
+    "method": "createdTournaments",
+    "args": [
+      "Bob"
+    ],
+    "answer": []
+  },
+  {
+    "method": "crosstable",
+    "args": [
+      "Alice",
+      "Bob"
+    ],
+    "answer": {
+      "users": {},
+      "nbGames": 0
+    }
+  },
+  {
+    "method": "currentGame",
+    "args": [
+      "Ivo"
+    ],
+    "answer": {
+      "gameId": "kcIvoOld",
+      "ongoing": false
+    }
+  },
+  {
+    "method": "currentSimuls",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "customThemes",
+    "args": [],
+    "answer": {
+      "themes": [],
+      "dir": "{profile}/themes",
+      "problems": []
+    }
+  },
+  {
+    "method": "declineChallenge",
+    "args": [
+      "Chal1234",
+      "generic"
+    ],
+    "answer": null
+  },
+  {
+    "method": "deleteCloudChapter",
+    "args": [
+      "2dd2f288-78fd-40ea-9182-bfc24532c667",
+      "4c7845fc-4cda-403b-a56e-d26a20254c43"
+    ],
+    "answer": {
+      "id": "5a082020-5eec-4bda-b3cf-941c28088b82",
+      "studies": [
+        {
+          "id": "2dd2f288-78fd-40ea-9182-bfc24532c667",
+          "name": "Tester's openings",
+          "pgn": "[Event \"Tester's openings: Chapter 2\"]\n[StudyName \"Tester's openings\"]\n[ChapterName \"Chapter 2\"]\n[Site \"https://lichess.org/study/kcOwnSt1/kcChap02\"]\n\n1. e4 *",
+          "chapters": [
+            {
+              "id": "5a082020-5eec-4bda-b3cf-941c28088b82",
+              "name": "Chapter 2",
+              "pgn": "[Event \"Tester's openings: Chapter 2\"]\n[StudyName \"Tester's openings\"]\n[ChapterName \"Chapter 2\"]\n[Site \"https://lichess.org/study/kcOwnSt1/kcChap02\"]\n\n1. e4 *"
+            }
+          ],
+          "updatedAt": 1796221314534.0,
+          "cloud": {
+            "account": "Tester",
+            "id": "kcOwnSt1",
+            "downloadedPgn": "[Event \"Tester's openings: Chapter 2\"]\n[StudyName \"Tester's openings\"]\n[ChapterName \"Chapter 2\"]\n[Site \"https://lichess.org/study/kcOwnSt1/kcChap02\"]\n\n1. e4 *",
+            "downloadedAt": 1796221314534.0
+          }
+        }
+      ]
+    }
+  },
+  {
+    "method": "deleteEngine",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "deleteLichessEngine",
+    "args": [
+      "Alice",
+      "eei_one"
+    ],
+    "answer": true
+  },
+  {
+    "method": "desktopSettings",
+    "args": [],
+    "answer": {
+      "enginePath": "",
+      "voiceHistory": true,
+      "engineLevels": [
+        "beginner",
+        "club",
+        "expert",
+        "fm",
+        "im",
+        "gm",
+        "max"
+      ],
+      "reviewAuto": "recent",
+      "reviewOnBattery": false,
+      "receiveChallenges": true,
+      "onlineChat": true,
+      "correspondencePoll": 5.0,
+      "cloudEval": false,
+      "appearance": "system",
+      "boardTheme": "blue",
+      "lightTheme": "kchess",
+      "darkTheme": "kchess",
+      "pieceSet": "merida",
+      "pieceAnimation": "normal",
+      "coordinates": "outside",
+      "soundEnabled": true,
+      "soundVolume": 0.7,
+      "premove": true,
+      "promotion": "queen",
+      "showLegalMoves": true,
+      "notificationsEnabled": true,
+      "notifyActive": false,
+      "notifyBackground": true,
+      "notifyOpponentMove": true,
+      "notifyLowTime": true,
+      "notifyGameEvents": true,
+      "notifyComputerMove": true,
+      "notifySound": false,
+      "voicePushToTalk": false,
+      "voiceConfirmMoves": true,
+      "updateAutoCheck": true,
+      "updateAutoDownload": true,
+      "updateInstallOnQuit": true,
+      "notifyChallenges": true,
+      "notifyFollowing": true,
+      "zenMode": false,
+      "blindfold": false,
+      "showOpeningName": true,
+      "swipeNavigation": true,
+      "swipeIndicator": true,
+      "puzzleAutoNext": false,
+      "confirmCorrespondence": true,
+      "figurineNotation": false,
+      "openAtLogin": false,
+      "closeAction": "default",
+      "showTrayIcon": true,
+      "updateShowNotes": true,
+      "highlightMoves": true,
+      "premoveQueue": false
+    }
+  },
+  {
+    "method": "engineStatus",
+    "args": [],
+    "answer": {
+      "ready": false,
+      "path": "",
+      "bundled": false,
+      "managed": {
+        "installed": false,
+        "path": "{profile}/stockfish"
+      },
+      "canDownload": true
+    }
+  },
+  {
+    "method": "exportGame",
+    "args": [
+      "abcdefgh"
+    ],
+    "answer": "{}"
+  },
+  {
+    "method": "exportToLichessStudy",
+    "args": [
+      "alice",
+      "",
+      "KChess analysis",
+      "1. e4 e5 *"
+    ],
+    "answer": {
+      "needsReconnect": true
+    }
+  },
+  {
+    "method": "fidePlayer",
+    "args": [
+      35009192
+    ],
+    "answer": {
+      "id": 35009192,
+      "name": "Erigaisi Arjun",
+      "title": "GM",
+      "federation": "IND",
+      "year": 2003,
+      "inactive": false,
+      "standard": 2746,
+      "rapid": 2740,
+      "blitz": 2766
+    }
+  },
+  {
+    "method": "fideRatings",
+    "args": [
+      1503014
+    ],
+    "answer": {
+      "standard": [],
+      "rapid": [],
+      "blitz": []
+    }
+  },
+  {
+    "method": "following",
+    "args": [],
+    "answer": {
+      "users": [],
+      "problems": [
+        {
+          "account": "Tester",
+          "message": "Lichess has no such thing.",
+          "needsReconnect": false
+        }
+      ]
+    }
+  },
+  {
+    "method": "freeSpace",
+    "args": [],
+    "answer": 327519473664
+  },
+  {
+    "method": "gameChat",
+    "args": [
+      "abcdefgh"
+    ],
+    "answer": []
+  },
+  {
+    "method": "gameDbAddGames",
+    "args": [
+      "[Event \"Board\"]\n[White \"Eve\"]\n[Black \"Ana\"]\n[Result \"1-0\"]\n[WhiteElo \"2400\"]\n[BlackElo \"2300\"]\n[Date \"2024.05.01\"]\n\n1. c4 e5 1-0\n\n",
+      "club-b479fa"
+    ],
+    "answer": {
+      "database": {
+        "id": "club-b479fa",
+        "name": "Club",
+        "source": "imported",
+        "games": 5,
+        "bytes": 360960,
+        "updatedAt": 1796221285382,
+        "indexDepth": 40
+      },
+      "game": 5
+    }
+  },
+  {
+    "method": "gameDbBroadcastInstall",
+    "args": [
+      "round",
+      "Round123",
+      null,
+      "Final round"
+    ],
+    "answer": {
+      "database": {
+        "id": "final-round-45376f",
+        "name": "Final round",
+        "source": "imported",
+        "games": 1,
+        "bytes": 196608,
+        "updatedAt": 1796221285628,
+        "indexDepth": 40
+      },
+      "added": 1,
+      "skipped": 0
+    }
+  },
+  {
+    "method": "gameDbCancel",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "gameDbCopyGames",
+    "args": [
+      "tata-2451e8",
+      [
+        3
+      ],
+      null,
+      null,
+      "Club games"
+    ],
+    "answer": {
+      "database": {
+        "id": "club-games-1cff11",
+        "name": "Club games",
+        "source": "imported",
+        "games": 1,
+        "bytes": 196608,
+        "updatedAt": 1796221349653,
+        "indexDepth": 40
+      },
+      "added": 1,
+      "skipped": 0
+    }
+  },
+  {
+    "method": "gameDbDelete",
+    "args": [
+      "club-1085fb"
+    ],
+    "answer": {
+      "databases": [],
+      "busy": false
+    }
+  },
+  {
+    "method": "gameDbDeleteGames",
+    "args": [
+      "tata-2451e8",
+      [
+        3
+      ]
+    ],
+    "answer": 1
+  },
+  {
+    "method": "gameDbDuplicates",
+    "args": [
+      "tidy-046aa6"
+    ],
+    "answer": 1
+  },
+  {
+    "method": "gameDbEvent",
+    "args": [
+      "hastings-5bf615",
+      7
+    ],
+    "answer": {
+      "name": "Hastings",
+      "site": "Hastings ENG",
+      "firstDate": "2024.12.29",
+      "lastDate": "2024.12.29",
+      "games": 1,
+      "players": [
+        {
+          "name": "E",
+          "rating": 2000,
+          "halfPoints": 2,
+          "wins": 1,
+          "draws": 0,
+          "losses": 0,
+          "tiebreakQuarters": 0,
+          "performance": 2800,
+          "results": [
+            {
+              "game": 7,
+              "opponent": 1,
+              "white": true,
+              "halfPoints": 2,
+              "round": "1"
+            }
+          ]
+        },
+        {
+          "name": "F",
+          "rating": 2000,
+          "halfPoints": 0,
+          "wins": 0,
+          "draws": 0,
+          "losses": 1,
+          "tiebreakQuarters": 0,
+          "performance": 1200,
+          "results": [
+            {
+              "game": 7,
+              "opponent": 0,
+              "white": false,
+              "halfPoints": 0,
+              "round": "1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "method": "gameDbExport",
+    "args": [
+      "club-1c41cb",
+      "{profile}/ana.pgn",
+      null,
+      {
+        "database": "club-1c41cb",
+        "player": "ana",
+        "offset": 0,
+        "limit": 20
+      }
+    ],
+    "answer": 2
+  },
+  {
+    "method": "gameDbGame",
+    "args": [
+      "tata-0b9a89",
+      3
+    ],
+    "answer": "[Event \"Club\"]\n[Site \"?\"]\n[Date \"2023.05.02\"]\n[Round \"?\"]\n[White \"Smith\"]\n[Black \"Jones\"]\n[Result \"0-1\"]\n\n1. d4 d5 2. c4 0-1\n"
+  },
+  {
+    "method": "gameDbGames",
+    "args": [
+      {
+        "database": "club-0e53c7",
+        "event": "open",
+        "offset": 0,
+        "limit": 20
+      }
+    ],
+    "answer": {
+      "games": [],
+      "total": 0,
+      "offset": 0
+    }
+  },
+  {
+    "method": "gameDbImport",
+    "args": [
+      "{profile}/ruy.pgn"
+    ],
+    "answer": {
+      "database": {
+        "id": "ruy-14dcfe",
+        "name": "ruy",
+        "source": "imported",
+        "games": 3,
+        "bytes": 196608,
+        "updatedAt": 1796221297458,
+        "indexDepth": 40
+      },
+      "added": 3,
+      "skipped": 0
+    }
+  },
+  {
+    "method": "gameDbInsights",
+    "args": [
+      "lichess-7d13f4659ac8",
+      {}
+    ],
+    "answer": {
+      "account": "Scouted_Player",
+      "total": 2,
+      "record": {
+        "total": 2,
+        "win": 2,
+        "loss": 0,
+        "draw": 0
+      },
+      "byColor": {
+        "white": {
+          "total": 1,
+          "win": 1,
+          "loss": 0,
+          "draw": 0
+        },
+        "black": {
+          "total": 1,
+          "win": 1,
+          "loss": 0,
+          "draw": 0
+        }
+      },
+      "bySpeed": [
+        {
+          "speed": "blitz",
+          "record": {
+            "total": 2,
+            "win": 2,
+            "loss": 0,
+            "draw": 0
+          }
+        }
+      ],
+      "byOpening": [],
+      "byWeekday": [
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 1,
+          "win": 1,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 1,
+          "win": 1,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        }
+      ],
+      "byHour": [
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 2,
+          "win": 2,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        }
+      ],
+      "byOpponent": [
+        {
+          "label": "Much weaker (−200 or less)",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "Weaker (−199 to −50)",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "Similar (±49)",
+          "record": {
+            "total": 1,
+            "win": 1,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "Stronger (+50 to +199)",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "Much stronger (+200 or more)",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        }
+      ],
+      "byLength": [
+        {
+          "label": "Under 20 moves",
+          "record": {
+            "total": 2,
+            "win": 2,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "20–39 moves",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "40–59 moves",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "60 moves or more",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        }
+      ],
+      "endings": [
+        {
+          "status": "resign",
+          "record": {
+            "total": 2,
+            "win": 2,
+            "loss": 0,
+            "draw": 0
+          }
+        }
+      ],
+      "streaks": {
+        "longestWin": 2,
+        "longestLoss": 0,
+        "current": 2
+      },
+      "accuracy": {
+        "games": 1,
+        "average": 99,
+        "acpl": 5,
+        "perGame": {
+          "inaccuracy": 0.0,
+          "mistake": 0.0,
+          "blunder": 0.0
+        }
+      },
+      "timeUse": {
+        "games": 2,
+        "trouble": {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        "spare": {
+          "total": 2,
+          "win": 2,
+          "loss": 0,
+          "draw": 0
+        },
+        "phases": [
+          {
+            "phase": "opening",
+            "moves": 3,
+            "seconds": 3,
+            "share": 100
+          }
+        ],
+        "clockAt": [],
+        "blunders": {
+          "games": 1,
+          "short": {
+            "moves": 0,
+            "blunders": 0
+          },
+          "spare": {
+            "moves": 2,
+            "blunders": 0
+          }
+        }
+      },
+      "endgames": {
+        "tables": false,
+        "games": 0,
+        "won": [],
+        "drawn": []
+      },
+      "structures": {
+        "games": 2,
+        "yours": [],
+        "theirs": []
+      },
+      "variants": []
+    }
+  },
+  {
+    "method": "gameDbLichessInstall",
+    "args": [
+      {
+        "minRating": 2400
+      }
+    ],
+    "answer": {
+      "database": {
+        "id": "lichess-2400",
+        "name": "Lichess 2400+",
+        "source": "lichess",
+        "games": 2,
+        "bytes": 196608,
+        "updatedAt": 1796221285472,
+        "indexDepth": 40,
+        "lichessRating": 2400
+      },
+      "added": 2,
+      "skipped": 0
+    }
+  },
+  {
+    "method": "gameDbLichessMonths",
+    "args": [],
+    "answer": {
+      "months": [
+        "2026-10",
+        "2026-09"
+      ],
+      "held": []
+    }
+  },
+  {
+    "method": "gameDbLichessSize",
+    "args": [
+      "2026-09"
+    ],
+    "answer": 281
+  },
+  {
+    "method": "gameDbMasterInstall",
+    "args": [],
+    "answer": {
+      "database": {
+        "id": "master",
+        "name": "Broadcast games",
+        "source": "master",
+        "games": 2,
+        "bytes": 196608,
+        "updatedAt": 1796221297598,
+        "indexDepth": 40,
+        "attribution": "Lichess broadcast games, database.lichess.org, CC BY-SA 4.0"
+      },
+      "added": 2,
+      "skipped": 0
+    }
+  },
+  {
+    "method": "gameDbMergeGames",
+    "args": [
+      "ruy-a4e66f",
+      null,
+      {
+        "database": "ruy-a4e66f",
+        "sort": "newest",
+        "offset": 0,
+        "limit": 20
+      },
+      null,
+      "Ruy games"
+    ],
+    "answer": {
+      "study": "10e43840-3bc3-467c-9889-6aadaae1dafe",
+      "chapter": "2a359d44-1abb-4cf6-88ee-c05f721af99b",
+      "merged": 3,
+      "leftOut": 0,
+      "noRoom": 0,
+      "saved": {
+        "id": "10e43840-3bc3-467c-9889-6aadaae1dafe",
+        "studies": [
+          {
+            "id": "10e43840-3bc3-467c-9889-6aadaae1dafe",
+            "name": "Ruy games",
+            "pgn": "[Event \"?\"]\n[Site \"?\"]\n[Date \"????.??.??\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1. e4 e5 2. Nf3 Nc6 { The main line } { Ana – Ben, 1-0, 2024 } ( 2... Nf6 { Carl – Dora, 0-1, 2024 } ) 3. Bb5 { Eve – Ana, 1/2-1/2, 2024 } *\n",
+            "chapters": [
+              {
+                "id": "2a359d44-1abb-4cf6-88ee-c05f721af99b",
+                "name": "Ruy games",
+                "pgn": "[Event \"?\"]\n[Site \"?\"]\n[Date \"????.??.??\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1. e4 e5 2. Nf3 Nc6 { The main line } { Ana – Ben, 1-0, 2024 } ( 2... Nf6 { Carl – Dora, 0-1, 2024 } ) 3. Bb5 { Eve – Ana, 1/2-1/2, 2024 } *\n"
+              }
+            ],
+            "updatedAt": 1796221297450
+          }
+        ],
+        "order": [
+          "10e43840-3bc3-467c-9889-6aadaae1dafe"
+        ]
+      }
+    }
+  },
+  {
+    "method": "gameDbMergeNames",
+    "args": [
+      "tidy-046aa6",
+      "Carlsen, M",
+      [
+        "Carlsen, Magnus"
+      ]
+    ],
+    "answer": 1
+  },
+  {
+    "method": "gameDbNameGroups",
+    "args": [
+      "tidy-68a433"
+    ],
+    "answer": []
+  },
+  {
+    "method": "gameDbNovelty",
+    "args": [
+      "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "d2d4"
+      ]
+    ],
+    "answer": {
+      "games": 0,
+      "played": []
+    }
+  },
+  {
+    "method": "gameDbOpeningReport",
+    "args": [
+      "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    ],
+    "answer": {
+      "white": 0,
+      "draws": 0,
+      "black": 0,
+      "lines": [],
+      "best": []
+    }
+  },
+  {
+    "method": "gameDbPlayer",
+    "args": [
+      "tata-3d6750",
+      "Gukesh D"
+    ],
+    "answer": {
+      "name": "Gukesh D",
+      "firstYear": 2024,
+      "lastYear": 2024,
+      "white": {
+        "record": {
+          "games": 1,
+          "wins": 0,
+          "draws": 1,
+          "losses": 0
+        },
+        "openings": [
+          {
+            "name": "1. Nf3 Nc6",
+            "record": {
+              "games": 1,
+              "wins": 0,
+              "draws": 1,
+              "losses": 0
+            }
+          }
+        ]
+      },
+      "black": {
+        "record": {
+          "games": 1,
+          "wins": 0,
+          "draws": 0,
+          "losses": 1
+        },
+        "openings": [
+          {
+            "name": "1. e4 e5",
+            "record": {
+              "games": 1,
+              "wins": 0,
+              "draws": 0,
+              "losses": 1
+            }
+          }
+        ]
+      },
+      "ratings": [
+        {
+          "year": 2024,
+          "month": 1,
+          "rating": 2725
+        }
+      ],
+      "best": []
+    }
+  },
+  {
+    "method": "gameDbPlayerInstall",
+    "args": [
+      {
+        "site": "lichess",
+        "username": "Rival",
+        "rated": false
+      }
+    ],
+    "answer": {
+      "database": {
+        "id": "lichess-6c77d838bb9c",
+        "name": "Rival · Lichess",
+        "source": "player",
+        "games": 6,
+        "bytes": 196608,
+        "updatedAt": 1796221285575,
+        "indexDepth": 40,
+        "player": {
+          "site": "lichess",
+          "username": "Rival",
+          "rated": false
+        }
+      },
+      "added": 6,
+      "skipped": 0
+    }
+  },
+  {
+    "method": "gameDbRemoveDuplicates",
+    "args": [
+      "tidy-046aa6"
+    ],
+    "answer": 1
+  },
+  {
+    "method": "gameDbRename",
+    "args": [
+      "club-1085fb",
+      "Club games"
+    ],
+    "answer": {
+      "databases": [
+        {
+          "id": "club-1085fb",
+          "name": "Club games",
+          "source": "imported",
+          "games": 2,
+          "bytes": 204856,
+          "updatedAt": 1796221277263,
+          "indexDepth": 40
+        }
+      ],
+      "busy": false
+    }
+  },
+  {
+    "method": "gameDbRepertoire",
+    "args": [
+      [
+        {
+          "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+          "moves": [
+            "e2e4"
+          ]
+        }
+      ]
+    ],
+    "answer": [
+      {
+        "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "games": 0,
+        "moves": [
+          {
+            "uci": "e2e4",
+            "san": "e4",
+            "games": 0,
+            "white": 0,
+            "draws": 0,
+            "black": 0,
+            "verdict": "played"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "method": "gameDbRepertoireBuild",
+    "args": [
+      "white",
+      "own"
+    ],
+    "answer": {
+      "games": 6,
+      "moves": 5,
+      "pgn": "[Event \"?\"]\n[Site \"?\"]\n[Date \"????.??.??\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1. e4 e5 ( 1... c5 2. Nf3 ) 2. Nf3 *\n"
+    }
+  },
+  {
+    "method": "gameDbRepertoireGames",
+    "args": [
+      [
+        {
+          "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+          "moves": [
+            "e2e4"
+          ]
+        },
+        {
+          "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+          "moves": [
+            "e7e5",
+            "c7c5"
+          ]
+        },
+        {
+          "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+          "moves": [
+            "g1f3"
+          ]
+        },
+        {
+          "fen": "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+          "moves": [
+            "g1f3"
+          ]
+        }
+      ],
+      "white"
+    ],
+    "answer": {
+      "games": 0,
+      "reached": 0,
+      "gaps": []
+    }
+  },
+  {
+    "method": "gameDbRepertoirePlayer",
+    "args": [
+      [
+        {
+          "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+          "moves": [
+            "e2e4"
+          ]
+        },
+        {
+          "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+          "moves": [
+            "e7e5",
+            "c7c5"
+          ]
+        }
+      ],
+      "white",
+      "lichess-6c77d838bb9c"
+    ],
+    "answer": {
+      "games": 5,
+      "reached": 5,
+      "gaps": [
+        {
+          "step": 1,
+          "uci": "e7e6",
+          "san": "e6",
+          "yours": false,
+          "games": 1,
+          "won": 0,
+          "drawn": 0,
+          "lost": 1,
+          "last": "2026.10.01"
+        },
+        {
+          "step": 1,
+          "uci": "e7e5",
+          "san": "e5",
+          "yours": false,
+          "prepared": true,
+          "games": 2,
+          "won": 1,
+          "drawn": 0,
+          "lost": 1,
+          "last": "2026.10.01"
+        },
+        {
+          "step": 1,
+          "uci": "c7c5",
+          "san": "c5",
+          "yours": false,
+          "prepared": true,
+          "games": 1,
+          "won": 0,
+          "drawn": 1,
+          "lost": 0,
+          "last": "2026.10.01"
+        }
+      ]
+    }
+  },
+  {
+    "method": "gameDbReplaceGame",
+    "args": [
+      "tata-2ffb07",
+      3,
+      "[Event \"Club\"]\n[Site \"?\"]\n[Date \"2023.05.02\"]\n[Round \"?\"]\n[White \"Smith\"]\n[Black \"Jones\"]\n[Result \"0-1\"]\n\n1. d4 d5 2. c4 0-1\n"
+    ],
+    "answer": {
+      "database": {
+        "id": "tata-2ffb07",
+        "name": "tata",
+        "source": "imported",
+        "games": 3,
+        "bytes": 443120,
+        "updatedAt": 1796221297061,
+        "indexDepth": 40
+      },
+      "game": 4
+    }
+  },
+  {
+    "method": "gameDbStatus",
+    "args": [],
+    "answer": {
+      "databases": [],
+      "busy": true
+    }
+  },
+  {
+    "method": "gameDbTcecInstall",
+    "args": [],
+    "answer": {
+      "database": {
+        "id": "tcec",
+        "name": "TCEC engine games",
+        "source": "tcec",
+        "games": 1,
+        "bytes": 196608,
+        "updatedAt": 1796221296685,
+        "indexDepth": 40,
+        "attribution": "TCEC games, tcec-chess.com, CC BY-SA 3.0"
+      },
+      "added": 1,
+      "skipped": 0
+    }
+  },
+  {
+    "method": "gameDbTournamentInstall",
+    "args": [
+      "arena",
+      "Club1234",
+      null,
+      "Club Arena"
+    ],
+    "answer": {
+      "database": {
+        "id": "club-arena-69069c",
+        "name": "Club Arena",
+        "source": "imported",
+        "games": 2,
+        "bytes": 196608,
+        "updatedAt": 1796221285650,
+        "indexDepth": 40
+      },
+      "added": 2,
+      "skipped": 0
+    }
+  },
+  {
+    "method": "gameDbYourEndgames",
+    "args": [],
+    "answer": {
+      "tables": false,
+      "games": 0,
+      "endgames": []
+    }
+  },
+  {
+    "method": "gameLibraryOverview",
+    "args": [],
+    "answer": {
+      "byAccount": {},
+      "versus": {}
+    }
+  },
+  {
+    "method": "gamePage",
+    "args": [
+      {
+        "offset": 0,
+        "limit": 20
+      }
+    ],
+    "answer": {
+      "games": [],
+      "total": 0
+    }
+  },
+  {
+    "method": "gamePgn",
+    "args": [
+      "Alice",
+      "nothere1"
+    ],
+    "answer": null
+  },
+  {
+    "method": "gameRatingHistory",
+    "args": [
+      "Elder"
+    ],
+    "answer": []
+  },
+  {
+    "method": "humanMove",
+    "args": [
+      [
+        "e2e4",
+        "e7e5"
+      ],
+      1500,
+      {
+        "movetime": 50
+      }
+    ],
+    "answer": "d2d4"
+  },
+  {
+    "method": "importGame",
+    "args": [
+      "",
+      "1. e4 *"
+    ],
+    "answer": {
+      "id": "imported",
+      "url": "https://lichess.org/imported"
+    }
+  },
+  {
+    "method": "importedGames",
+    "args": [
+      "Alice"
+    ],
+    "answer": []
+  },
+  {
+    "method": "insights",
+    "args": [
+      {
+        "account": "Bob"
+      }
+    ],
+    "answer": {
+      "account": "Bob",
+      "total": 0,
+      "record": {
+        "total": 0,
+        "win": 0,
+        "loss": 0,
+        "draw": 0
+      },
+      "byColor": {
+        "white": {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        "black": {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        }
+      },
+      "bySpeed": [],
+      "byOpening": [],
+      "byWeekday": [
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        }
+      ],
+      "byHour": [
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        },
+        {
+          "total": 0,
+          "win": 0,
+          "loss": 0,
+          "draw": 0
+        }
+      ],
+      "byOpponent": [
+        {
+          "label": "Much weaker (−200 or less)",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "Weaker (−199 to −50)",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "Similar (±49)",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "Stronger (+50 to +199)",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "Much stronger (+200 or more)",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        }
+      ],
+      "byLength": [
+        {
+          "label": "Under 20 moves",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "20–39 moves",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "40–59 moves",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        },
+        {
+          "label": "60 moves or more",
+          "record": {
+            "total": 0,
+            "win": 0,
+            "loss": 0,
+            "draw": 0
+          }
+        }
+      ],
+      "endings": [],
+      "streaks": {
+        "longestWin": 0,
+        "longestLoss": 0,
+        "current": 0
+      },
+      "endgames": {
+        "tables": false,
+        "games": 0,
+        "won": [],
+        "drawn": []
+      },
+      "structures": {
+        "games": 0,
+        "yours": [],
+        "theirs": []
+      },
+      "variants": []
+    }
+  },
+  {
+    "method": "installEngine",
+    "args": [],
+    "answer": {
+      "path": "{profile}/stockfish",
+      "version": "sf_17.1",
+      "updated": true
+    }
+  },
+  {
+    "method": "joinTeam",
+    "args": [
+      "Alice",
+      "club"
+    ],
+    "answer": true
+  },
+  {
+    "method": "joinTournament",
+    "args": [
+      "arena",
+      "kcArena1",
+      "Tester"
+    ],
+    "answer": true
+  },
+  {
+    "method": "joinedTournaments",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "kickTeamMember",
+    "args": [
+      "Alice",
+      "club",
+      "Bob"
+    ],
+    "answer": true
+  },
+  {
+    "method": "leaderboard",
+    "args": [
+      "blitz"
+    ],
+    "answer": []
+  },
+  {
+    "method": "leaveTeam",
+    "args": [
+      "Alice",
+      "club"
+    ],
+    "answer": true
+  },
+  {
+    "method": "leaveTournament",
+    "args": [
+      "arena",
+      "Abcd1234",
+      "Alice"
+    ],
+    "answer": true
+  },
+  {
+    "method": "leftoverSize",
+    "args": [],
+    "answer": 0
+  },
+  {
+    "method": "library",
+    "args": [],
+    "answer": {
+      "studies": [],
+      "games": [],
+      "mistakes": [],
+      "sessions": {},
+      "joinedTournaments": [],
+      "repertoireMisses": {},
+      "repertoireSchedule": {}
+    }
+  },
+  {
+    "method": "lichessEngine",
+    "args": [
+      "Alice",
+      "eei_one"
+    ],
+    "answer": {
+      "id": "eei_one",
+      "name": "Home PC",
+      "maxThreads": 4,
+      "maxHash": 512,
+      "variants": [
+        "chess"
+      ],
+      "here": false
+    }
+  },
+  {
+    "method": "lichessEngineServing",
+    "args": [],
+    "answer": true
+  },
+  {
+    "method": "lichessEngines",
+    "args": [
+      "Tester"
+    ],
+    "answer": []
+  },
+  {
+    "method": "lichessServer",
+    "args": [],
+    "answer": {
+      "date": "2026-11-30T16:36:04Z",
+      "commit": "090c812efcf2"
+    }
+  },
+  {
+    "method": "lichessStudies",
+    "args": [
+      "Alice"
+    ],
+    "answer": []
+  },
+  {
+    "method": "lichessStudiesExport",
+    "args": [
+      "Tester"
+    ],
+    "answer": [
+      {
+        "id": "kcOwnSt1",
+        "name": "Tester's openings",
+        "chapters": [
+          {
+            "name": "Chapter 1",
+            "pgn": "[Event \"Tester's openings: Chapter 1\"]\n[StudyName \"Tester's openings\"]\n[ChapterName \"Chapter 1\"]\n[Site \"https://lichess.org/study/kcOwnSt1/kcChap01\"]\n\n1. e4 *"
+          },
+          {
+            "name": "Chapter 2",
+            "pgn": "[Event \"Tester's openings: Chapter 2\"]\n[StudyName \"Tester's openings\"]\n[ChapterName \"Chapter 2\"]\n[Site \"https://lichess.org/study/kcOwnSt1/kcChap02\"]\n\n1. e4 *"
+          }
+        ]
+      },
+      {
+        "id": "kcOwnSt2",
+        "name": "Tester's endgames",
+        "chapters": [
+          {
+            "name": "Chapter 1",
+            "pgn": "[Event \"Tester's endgames: Chapter 1\"]\n[StudyName \"Tester's endgames\"]\n[ChapterName \"Chapter 1\"]\n[Site \"https://lichess.org/study/kcOwnSt2/kcChap01\"]\n\n1. e4 *"
+          },
+          {
+            "name": "Chapter 2",
+            "pgn": "[Event \"Tester's endgames: Chapter 2\"]\n[StudyName \"Tester's endgames\"]\n[ChapterName \"Chapter 2\"]\n[Site \"https://lichess.org/study/kcOwnSt2/kcChap02\"]\n\n1. e4 *"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "method": "lichessStudyChapter",
+    "args": [
+      "kcStudy2",
+      ""
+    ],
+    "answer": {
+      "name": "Drops",
+      "pgn": "[Event \"Drops\"]\n[Variant \"Crazyhouse\"]\n\n1. e4 d5 2. exd5 Qxd5 *"
+    }
+  },
+  {
+    "method": "lichessStudyChapters",
+    "args": [
+      "Alice",
+      "abcdEFGH"
+    ],
+    "answer": {
+      "chapters": []
+    }
+  },
+  {
+    "method": "lichessStudyModified",
+    "args": [
+      "Tester",
+      "kcOwnSt1"
+    ],
+    "answer": 1577836800000.0
+  },
+  {
+    "method": "liveStreamers",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "loadData",
+    "args": [],
+    "answer": {
+      "settings": {
+        "enginePath": "",
+        "voiceHistory": true,
+        "engineLevels": [
+          "beginner",
+          "club",
+          "expert",
+          "fm",
+          "im",
+          "gm",
+          "max"
+        ],
+        "reviewAuto": "recent",
+        "reviewOnBattery": false,
+        "receiveChallenges": true,
+        "onlineChat": true,
+        "correspondencePoll": 5.0,
+        "cloudEval": false
+      },
+      "accounts": [],
+      "gameCount": 0
+    }
+  },
+  {
+    "method": "localLadder",
+    "args": [
+      {
+        "from": 1000,
+        "to": 2000,
+        "count": 2
+      }
+    ],
+    "answer": [
+      {
+        "id": "aaaaa",
+        "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+        "lastMove": "e2e4",
+        "solution": [
+          "e7e5",
+          "g1f3"
+        ],
+        "rating": 1500,
+        "themes": [
+          "fork",
+          "short"
+        ],
+        "plays": 10,
+        "gameId": "abcdefgh"
+      },
+      {
+        "id": "bbbbb",
+        "fen": "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+        "lastMove": "d2d4",
+        "solution": [
+          "d7d5",
+          "c2c4"
+        ],
+        "rating": 1800,
+        "themes": [
+          "mateIn2"
+        ],
+        "plays": 0
+      }
+    ]
+  },
+  {
+    "method": "localPuzzles",
+    "args": [
+      {
+        "minRating": 1700,
+        "maxRating": 2000,
+        "count": 5
+      }
+    ],
+    "answer": [
+      {
+        "id": "bbbbb",
+        "fen": "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+        "lastMove": "d2d4",
+        "solution": [
+          "d7d5",
+          "c2c4"
+        ],
+        "rating": 1800,
+        "themes": [
+          "mateIn2"
+        ],
+        "plays": 0
+      }
+    ]
+  },
+  {
+    "method": "loginChecks",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "logout",
+    "args": [
+      "Alice"
+    ],
+    "answer": {
+      "settings": {
+        "enginePath": "",
+        "voiceHistory": true,
+        "engineLevels": [
+          "beginner",
+          "club",
+          "expert",
+          "fm",
+          "im",
+          "gm",
+          "max"
+        ],
+        "reviewAuto": "recent",
+        "reviewOnBattery": false,
+        "receiveChallenges": true,
+        "onlineChat": true,
+        "correspondencePoll": 5.0,
+        "cloudEval": false
+      },
+      "accounts": [],
+      "gameCount": 0
+    }
+  },
+  {
+    "method": "logoutAll",
+    "args": [],
+    "answer": {
+      "settings": {
+        "enginePath": "",
+        "voiceHistory": true,
+        "engineLevels": [
+          "beginner",
+          "club",
+          "expert",
+          "fm",
+          "im",
+          "gm",
+          "max"
+        ],
+        "reviewAuto": "recent",
+        "reviewOnBattery": false,
+        "receiveChallenges": true,
+        "onlineChat": true,
+        "correspondencePoll": 5.0,
+        "cloudEval": false
+      },
+      "accounts": [
+        {
+          "username": "Bob",
+          "connected": false
+        },
+        {
+          "username": "Carol",
+          "connected": false
+        }
+      ],
+      "gameCount": 0
+    }
+  },
+  {
+    "method": "markNotificationsRead",
+    "args": [],
+    "answer": [
+      {
+        "id": "42881e04-479a-4722-9d95-2464a526b110",
+        "at": 1796221302443,
+        "title": "Your move against Anna",
+        "body": "",
+        "link": {
+          "kind": "none"
+        },
+        "read": true
+      }
+    ]
+  },
+  {
+    "method": "mastersGame",
+    "args": [
+      "abcdefgh"
+    ],
+    "answer": "[Event \"Masters\"]\n1. e4 *"
+  },
+  {
+    "method": "messageTeam",
+    "args": [
+      "Alice",
+      "club",
+      "Swiss tonight"
+    ],
+    "answer": true
+  },
+  {
+    "method": "mistakeGames",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "mistakes",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "myBroadcastRounds",
+    "args": [
+      "Tester"
+    ],
+    "answer": [
+      {
+        "tourId": "kcTour01",
+        "tourName": "KChess Open",
+        "roundId": "kcRound2",
+        "roundName": "Round 2",
+        "writeable": true,
+        "ongoing": true,
+        "finished": false
+      }
+    ]
+  },
+  {
+    "method": "notifications",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "officialBroadcasts",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "ongoingGames",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "onlineAction",
+    "args": [
+      "E2eGame1",
+      "abort"
+    ],
+    "answer": null
+  },
+  {
+    "method": "onlineBots",
+    "args": [],
+    "answer": [
+      {
+        "username": "maia1",
+        "title": "BOT",
+        "blitz": 1342,
+        "rapid": 1560,
+        "classical": 1693
+      },
+      {
+        "username": "E2eBot",
+        "title": "BOT",
+        "rapid": 2100
+      }
+    ]
+  },
+  {
+    "method": "onlineChat",
+    "args": [
+      "E2eGame1"
+    ],
+    "answer": []
+  },
+  {
+    "method": "openGame",
+    "args": [
+      "Alice",
+      "Corr1234"
+    ],
+    "answer": null
+  },
+  {
+    "method": "openingDescription",
+    "args": [
+      [
+        "e2e4"
+      ]
+    ],
+    "answer": {
+      "title": "Chess Opening Theory/1. e4",
+      "url": "https://en.wikibooks.org/wiki/Chess_Opening_Theory/1._e4",
+      "blocks": [
+        {
+          "text": "White takes the centre."
+        }
+      ],
+      "fetchedAt": 1796221285137
+    }
+  },
+  {
+    "method": "openingPopularity",
+    "args": [
+      [
+        "e2e4"
+      ]
+    ],
+    "answer": [
+      {
+        "month": "2024-01",
+        "share": 1.0,
+        "games": 1000
+      }
+    ]
+  },
+  {
+    "method": "playCorrespondence",
+    "args": [
+      "Alice",
+      "Corr1234",
+      "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      0,
+      "e2e4"
+    ],
+    "answer": null
+  },
+  {
+    "method": "playOnline",
+    "args": [
+      "AbCd1234",
+      "e2e4"
+    ],
+    "answer": null
+  },
+  {
+    "method": "playedGames",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "playedTournaments",
+    "args": [
+      "Bob"
+    ],
+    "answer": []
+  },
+  {
+    "method": "playerNotes",
+    "args": [
+      "Alice",
+      "Bob"
+    ],
+    "answer": []
+  },
+  {
+    "method": "playerPerf",
+    "args": [
+      "Bob",
+      "bullet"
+    ],
+    "answer": {
+      "perf": "bullet",
+      "count": null,
+      "bestWins": [],
+      "worstLosses": [],
+      "winStreak": {
+        "current": 0,
+        "best": 0
+      },
+      "lossStreak": {
+        "current": 0,
+        "best": 0
+      }
+    }
+  },
+  {
+    "method": "positionLookup",
+    "args": [
+      "tablebase",
+      "8/8/8/8/8/8/8/R6k w - - 2 2",
+      {
+        "variant": "antichess"
+      }
+    ],
+    "answer": {
+      "kind": "tablebase",
+      "fen": "8/8/8/8/8/8/8/R6k w - - 2 2",
+      "fetchedAt": 1796221293274,
+      "category": "loss",
+      "dtz": -1,
+      "moves": [
+        {
+          "uci": "a1h1",
+          "san": "Rxh1#",
+          "category": "win",
+          "dtz": 1
+        }
+      ],
+      "cached": true,
+      "stale": false
+    }
+  },
+  {
+    "method": "practiceLibrary",
+    "args": [],
+    "answer": {
+      "studies": [],
+      "games": [],
+      "mistakes": [],
+      "sessions": {},
+      "joinedTournaments": [],
+      "repertoireMisses": {},
+      "repertoireSchedule": {}
+    }
+  },
+  {
+    "method": "practiseTactic",
+    "args": [
+      {
+        "account": "Nobody"
+      },
+      "missedFork"
+    ],
+    "answer": {
+      "added": 0,
+      "items": []
+    }
+  },
+  {
+    "method": "presence",
+    "args": [
+      [
+        "Alice"
+      ]
+    ],
+    "answer": {
+      "users": {},
+      "latencyMs": 0
+    }
+  },
+  {
+    "method": "profile",
+    "args": [
+      "Bob"
+    ],
+    "answer": {
+      "username": ""
+    }
+  },
+  {
+    "method": "profileSize",
+    "args": [],
+    "answer": 741680
+  },
+  {
+    "method": "profiles",
+    "args": [
+      [
+        "Alice",
+        "Bob"
+      ]
+    ],
+    "answer": []
+  },
+  {
+    "method": "pushBroadcastRound",
+    "args": [
+      "Alice",
+      "ijklMNOP",
+      "1. e4 *"
+    ],
+    "answer": {
+      "games": 0
+    }
+  },
+  {
+    "method": "puzzleActivity",
+    "args": [
+      "Alice",
+      10
+    ],
+    "answer": []
+  },
+  {
+    "method": "puzzleById",
+    "args": [
+      "abc12"
+    ],
+    "answer": {
+      "id": "abc12",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+      "lastMove": "g8f6",
+      "solution": [
+        "f3g5",
+        "d7d5",
+        "e4d5"
+      ],
+      "rating": 1500,
+      "themes": [
+        "fork"
+      ]
+    }
+  },
+  {
+    "method": "puzzleDaily",
+    "args": [],
+    "answer": {
+      "id": "abc12",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+      "lastMove": "g8f6",
+      "solution": [
+        "f3g5",
+        "d7d5",
+        "e4d5"
+      ],
+      "rating": 1500,
+      "themes": [
+        "fork"
+      ]
+    }
+  },
+  {
+    "method": "puzzleDashboard",
+    "args": [
+      "alice",
+      30
+    ],
+    "answer": {
+      "needsReconnect": true
+    }
+  },
+  {
+    "method": "puzzleDbCancel",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "puzzleDbDelete",
+    "args": [],
+    "answer": {
+      "installed": false,
+      "count": 0,
+      "bytes": 0,
+      "busy": false
+    }
+  },
+  {
+    "method": "puzzleDbInstall",
+    "args": [],
+    "answer": {
+      "installed": false,
+      "count": 0,
+      "bytes": 0,
+      "busy": false
+    }
+  },
+  {
+    "method": "puzzleDbStatus",
+    "args": [],
+    "answer": {
+      "installed": false,
+      "count": 0,
+      "bytes": 0,
+      "busy": false
+    }
+  },
+  {
+    "method": "puzzleNext",
+    "args": [
+      {
+        "account": "",
+        "angle": "mix",
+        "difficulty": "normal"
+      }
+    ],
+    "answer": {}
+  },
+  {
+    "method": "puzzleProgress",
+    "args": [
+      {
+        "today": "2026-12-02",
+        "limit": 10
+      }
+    ],
+    "answer": {
+      "recent": [],
+      "dayStreak": 0,
+      "bestDayStreak": 0,
+      "today": {
+        "attempts": 0,
+        "solved": 0,
+        "hinted": 0,
+        "partial": 0,
+        "missed": 0,
+        "revealed": 0,
+        "movesFound": 0,
+        "movesTried": 0
+      },
+      "all": {
+        "attempts": 0,
+        "solved": 0,
+        "hinted": 0,
+        "partial": 0,
+        "missed": 0,
+        "revealed": 0,
+        "movesFound": 0,
+        "movesTried": 0
+      }
+    }
+  },
+  {
+    "method": "puzzleRace",
+    "args": [
+      "nkEw7"
+    ],
+    "answer": {
+      "id": "nkEw7",
+      "owner": "",
+      "players": [],
+      "puzzles": 0,
+      "startsAt": 0,
+      "finishesAt": 0
+    }
+  },
+  {
+    "method": "puzzleReplay",
+    "args": [
+      "Alice",
+      30,
+      "mix"
+    ],
+    "answer": {
+      "needsReconnect": true
+    }
+  },
+  {
+    "method": "puzzleSchedule",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "puzzleSolve",
+    "args": [
+      {
+        "account": "Alice",
+        "angle": "fork",
+        "id": "batch",
+        "win": false,
+        "rated": false
+      }
+    ],
+    "answer": {}
+  },
+  {
+    "method": "ratingHistory",
+    "args": [
+      "Bob"
+    ],
+    "answer": [
+      {
+        "name": "Blitz",
+        "points": [
+          [
+            2020,
+            0,
+            1,
+            1500
+          ],
+          [
+            2020,
+            1,
+            2,
+            1512
+          ]
+        ]
+      },
+      {
+        "name": "Bullet",
+        "points": []
+      }
+    ]
+  },
+  {
+    "method": "recentGames",
+    "args": [
+      "Orla"
+    ],
+    "answer": []
+  },
+  {
+    "method": "recordNotification",
+    "args": [
+      {
+        "title": "Game over",
+        "link": {
+          "kind": "liveGame"
+        }
+      }
+    ],
+    "answer": [
+      {
+        "id": "68b0c464-e19f-4565-8d9c-c6b6a9c18737",
+        "at": 1796221277556,
+        "title": "Game over",
+        "body": "",
+        "link": {
+          "kind": "liveGame"
+        },
+        "read": false
+      }
+    ]
+  },
+  {
+    "method": "recordPuzzleAttempt",
+    "args": [
+      {
+        "puzzle": {
+          "id": "aaaaa",
+          "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 2 4",
+          "solution": [
+            "f3f7",
+            "e8f7"
+          ],
+          "rating": 1500,
+          "themes": [
+            "mateIn1"
+          ]
+        },
+        "mode": "practice",
+        "retry": false,
+        "win": true,
+        "revealed": false,
+        "hinted": false,
+        "found": 2,
+        "wrong": 0,
+        "total": 2,
+        "day": "2026-12-02"
+      }
+    ],
+    "answer": {
+      "recent": [
+        {
+          "id": 1,
+          "at": 1796221307745,
+          "day": "2026-12-02",
+          "puzzle": {
+            "id": "aaaaa",
+            "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 2 4",
+            "solution": [
+              "f3f7",
+              "e8f7"
+            ],
+            "rating": 1500,
+            "themes": [
+              "mateIn1"
+            ]
+          },
+          "mode": "practice",
+          "retry": false,
+          "outcome": "solved",
+          "hinted": false,
+          "found": 2,
+          "wrong": 0,
+          "total": 2
+        }
+      ],
+      "dayStreak": 1,
+      "bestDayStreak": 1,
+      "today": {
+        "attempts": 1,
+        "solved": 1,
+        "hinted": 0,
+        "partial": 0,
+        "missed": 0,
+        "revealed": 0,
+        "movesFound": 2,
+        "movesTried": 2
+      },
+      "all": {
+        "attempts": 1,
+        "solved": 1,
+        "hinted": 0,
+        "partial": 0,
+        "missed": 0,
+        "revealed": 0,
+        "movesFound": 2,
+        "movesTried": 2
+      }
+    }
+  },
+  {
+    "method": "recordRepertoireMiss",
+    "args": [
+      "study:white",
+      "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+    ],
+    "answer": {
+      "study:white": {
+        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1": 1
+      }
+    }
+  },
+  {
+    "method": "registerLichessEngine",
+    "args": [
+      "Alice"
+    ],
+    "answer": {
+      "id": "eei_kchess",
+      "name": "KChess",
+      "maxThreads": 4,
+      "maxHash": 512,
+      "variants": [
+        "chess"
+      ],
+      "here": true
+    }
+  },
+  {
+    "method": "relation",
+    "args": [
+      "Alice",
+      "Bob"
+    ],
+    "answer": {
+      "needsReconnect": true
+    }
+  },
+  {
+    "method": "removeAccount",
+    "args": [
+      " Alice "
+    ],
+    "answer": {
+      "settings": {
+        "enginePath": "",
+        "voiceHistory": true,
+        "engineLevels": [
+          "beginner",
+          "club",
+          "expert",
+          "fm",
+          "im",
+          "gm",
+          "max"
+        ],
+        "reviewAuto": "recent",
+        "reviewOnBattery": false,
+        "receiveChallenges": true,
+        "onlineChat": true,
+        "correspondencePoll": 5.0,
+        "cloudEval": false
+      },
+      "accounts": [],
+      "gameCount": 0
+    }
+  },
+  {
+    "method": "removeArchivedGame",
+    "args": [
+      "Played01"
+    ],
+    "answer": null
+  },
+  {
+    "method": "removeChesscomAccount",
+    "args": [
+      "alice"
+    ],
+    "answer": []
+  },
+  {
+    "method": "removeLeftovers",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "renameLichessEngine",
+    "args": [
+      "Alice",
+      "eei_one",
+      "  Study PC "
+    ],
+    "answer": {
+      "id": "eei_one",
+      "name": "Study PC",
+      "maxThreads": 4,
+      "maxHash": 512,
+      "variants": [
+        "chess"
+      ],
+      "here": true
+    }
+  },
+  {
+    "method": "resetBroadcastRound",
+    "args": [
+      "Tester",
+      "kcRound2"
+    ],
+    "answer": true
+  },
+  {
+    "method": "resetUsage",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "restoreRepertoireMisses",
+    "args": [
+      "study:white",
+      {
+        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1": 2
+      }
+    ],
+    "answer": {
+      "study:white": {
+        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1": 2
+      }
+    }
+  },
+  {
+    "method": "resumeOnline",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "reviewCancel",
+    "args": [
+      "0123456789abcdef"
+    ],
+    "answer": null
+  },
+  {
+    "method": "reviewGet",
+    "args": [
+      "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1",
+      [
+        "e1d2"
+      ]
+    ],
+    "answer": null
+  },
+  {
+    "method": "reviewRepertoireLine",
+    "args": [
+      "study:white",
+      "e2e4 e7e5",
+      true
+    ],
+    "answer": {
+      "study:white": {
+        "e2e4 e7e5": {
+          "interval": 1.0,
+          "ease": 2.5,
+          "due": 1796307688260.0,
+          "reps": 1,
+          "lapses": 0
+        }
+      }
+    }
+  },
+  {
+    "method": "reviewRequest",
+    "args": [
+      {
+        "fen": "8/8/8/8/8/8/1k6/R3K3 w - - 0 1",
+        "moves": [
+          "a1a2",
+          "b2a2"
+        ]
+      }
+    ],
+    "answer": null
+  },
+  {
+    "method": "reviewStatus",
+    "args": [],
+    "answer": {
+      "waiting": 0
+    }
+  },
+  {
+    "method": "reviewSummaries",
+    "args": [
+      [
+        "cc-l1002",
+        "cc-l1001"
+      ]
+    ],
+    "answer": {}
+  },
+  {
+    "method": "runSchedule",
+    "args": [
+      "endgame"
+    ],
+    "answer": []
+  },
+  {
+    "method": "runSummary",
+    "args": [
+      "rush"
+    ],
+    "answer": {
+      "kind": "rush",
+      "best": {},
+      "recent": [],
+      "total": 0
+    }
+  },
+  {
+    "method": "saveArchivedGame",
+    "args": [
+      {
+        "id": "Played01",
+        "source": "board",
+        "startedAt": 1,
+        "updatedAt": 2,
+        "white": "A",
+        "black": "B",
+        "result": "*",
+        "reason": "-",
+        "timeControl": "-",
+        "finished": false,
+        "setup": {
+          "variant": "standard",
+          "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        },
+        "moves": [
+          "e2e4"
+        ]
+      }
+    ],
+    "answer": null
+  },
+  {
+    "method": "saveDesktopSettings",
+    "args": [
+      {
+        "enginePath": "",
+        "voiceHistory": true,
+        "engineLevels": [
+          "beginner",
+          "club",
+          "expert",
+          "fm",
+          "im",
+          "gm",
+          "max"
+        ],
+        "reviewAuto": "recent",
+        "reviewOnBattery": false,
+        "receiveChallenges": true,
+        "onlineChat": true,
+        "correspondencePoll": 5.0,
+        "cloudEval": false,
+        "appearance": "system",
+        "boardTheme": "brown",
+        "lightTheme": "kchess",
+        "darkTheme": "kchess",
+        "pieceSet": "cburnett",
+        "pieceAnimation": "normal",
+        "coordinates": "inside",
+        "soundEnabled": true,
+        "soundVolume": 1,
+        "premove": true,
+        "promotion": "premove",
+        "showLegalMoves": true,
+        "notificationsEnabled": true,
+        "notifyActive": false,
+        "notifyBackground": true,
+        "notifyOpponentMove": true,
+        "notifyLowTime": true,
+        "notifyGameEvents": true,
+        "notifyComputerMove": true,
+        "notifySound": false,
+        "voicePushToTalk": false,
+        "voiceConfirmMoves": true,
+        "updateAutoCheck": true,
+        "updateAutoDownload": true,
+        "updateInstallOnQuit": true,
+        "notifyChallenges": true,
+        "notifyFollowing": true,
+        "zenMode": true,
+        "blindfold": false,
+        "showOpeningName": true,
+        "swipeNavigation": true,
+        "swipeIndicator": true,
+        "puzzleAutoNext": false,
+        "confirmCorrespondence": true,
+        "figurineNotation": false,
+        "openAtLogin": false,
+        "closeAction": "default",
+        "showTrayIcon": true,
+        "updateShowNotes": true,
+        "highlightMoves": true,
+        "premoveQueue": false
+      }
+    ],
+    "answer": {
+      "enginePath": "",
+      "voiceHistory": true,
+      "engineLevels": [
+        "beginner",
+        "club",
+        "expert",
+        "fm",
+        "im",
+        "gm",
+        "max"
+      ],
+      "reviewAuto": "recent",
+      "reviewOnBattery": false,
+      "receiveChallenges": true,
+      "onlineChat": true,
+      "correspondencePoll": 5.0,
+      "cloudEval": false,
+      "appearance": "system",
+      "boardTheme": "brown",
+      "lightTheme": "kchess",
+      "darkTheme": "kchess",
+      "pieceSet": "cburnett",
+      "pieceAnimation": "normal",
+      "coordinates": "inside",
+      "soundEnabled": true,
+      "soundVolume": 1.0,
+      "premove": true,
+      "promotion": "premove",
+      "showLegalMoves": true,
+      "notificationsEnabled": true,
+      "notifyActive": false,
+      "notifyBackground": true,
+      "notifyOpponentMove": true,
+      "notifyLowTime": true,
+      "notifyGameEvents": true,
+      "notifyComputerMove": true,
+      "notifySound": false,
+      "voicePushToTalk": false,
+      "voiceConfirmMoves": true,
+      "updateAutoCheck": true,
+      "updateAutoDownload": true,
+      "updateInstallOnQuit": true,
+      "notifyChallenges": true,
+      "notifyFollowing": true,
+      "zenMode": true,
+      "blindfold": false,
+      "showOpeningName": true,
+      "swipeNavigation": true,
+      "swipeIndicator": true,
+      "puzzleAutoNext": false,
+      "confirmCorrespondence": true,
+      "figurineNotation": false,
+      "openAtLogin": false,
+      "closeAction": "default",
+      "showTrayIcon": true,
+      "updateShowNotes": true,
+      "highlightMoves": true,
+      "premoveQueue": false
+    }
+  },
+  {
+    "method": "saveRun",
+    "args": [
+      {
+        "kind": "storm",
+        "variant": "3min",
+        "score": 12,
+        "detail": {}
+      }
+    ],
+    "answer": {
+      "summary": {
+        "kind": "storm",
+        "best": {
+          "3min": {
+            "score": 12,
+            "playedAt": 1796221285115
+          }
+        },
+        "recent": [
+          {
+            "id": 1,
+            "kind": "storm",
+            "variant": "3min",
+            "score": 12,
+            "detail": {},
+            "playedAt": 1796221285115
+          }
+        ],
+        "total": 1
+      },
+      "isBest": true
+    }
+  },
+  {
+    "method": "saveSession",
+    "args": [
+      "analysis",
+      {
+        "pgn": "1. e4 e5 *",
+        "path": "e2e4"
+      }
+    ],
+    "answer": null
+  },
+  {
+    "method": "saveSettings",
+    "args": [
+      {
+        "enginePath": "",
+        "voiceHistory": true,
+        "engineLevels": [
+          "gm",
+          "beginner"
+        ],
+        "reviewAuto": "recent",
+        "reviewOnBattery": false,
+        "receiveChallenges": true,
+        "onlineChat": true,
+        "correspondencePoll": 5,
+        "cloudEval": false
+      }
+    ],
+    "answer": {
+      "enginePath": "",
+      "voiceHistory": true,
+      "engineLevels": [
+        "beginner",
+        "gm"
+      ],
+      "reviewAuto": "recent",
+      "reviewOnBattery": false,
+      "receiveChallenges": true,
+      "onlineChat": true,
+      "correspondencePoll": 5.0,
+      "cloudEval": false
+    }
+  },
+  {
+    "method": "saveVoiceAttempt",
+    "args": [
+      {
+        "source": "puzzles",
+        "heard": "e four",
+        "confidence": 1,
+        "words": [],
+        "outcome": "invalid",
+        "retryOf": 1
+      }
+    ],
+    "answer": 2
+  },
+  {
+    "method": "scheduleSwissRound",
+    "args": [
+      "Alice",
+      "Swiss123",
+      1793559600000
+    ],
+    "answer": true
+  },
+  {
+    "method": "searchFidePlayers",
+    "args": [
+      " Carlsen "
+    ],
+    "answer": []
+  },
+  {
+    "method": "searchPlayers",
+    "args": [
+      "Bo1"
+    ],
+    "answer": []
+  },
+  {
+    "method": "searchTeams",
+    "args": [
+      null,
+      2
+    ],
+    "answer": {
+      "teams": [
+        {
+          "id": "kc-quiet",
+          "name": "Quiet Bishops",
+          "description": "Quiet Bishops plays every Thursday.",
+          "leaders": [
+            "Bishop"
+          ],
+          "nbMembers": 2,
+          "open": false
+        }
+      ],
+      "page": 2,
+      "pages": 2,
+      "total": 3
+    }
+  },
+  {
+    "method": "sendChat",
+    "args": [
+      "AbCd1234",
+      "player",
+      "Good luck"
+    ],
+    "answer": null
+  },
+  {
+    "method": "sendMessage",
+    "args": [
+      "Alice",
+      "Bob",
+      "hi"
+    ],
+    "answer": {
+      "sent": true
+    }
+  },
+  {
+    "method": "serveLichessEngines",
+    "args": [
+      true
+    ],
+    "answer": true
+  },
+  {
+    "method": "session",
+    "args": [
+      "local"
+    ],
+    "answer": null
+  },
+  {
+    "method": "setAccountKid",
+    "args": [
+      "Alice",
+      true
+    ],
+    "answer": true
+  },
+  {
+    "method": "setBookmark",
+    "args": [
+      "Alice",
+      "abcdEFGH",
+      true
+    ],
+    "answer": true
+  },
+  {
+    "method": "setBroadcastAlert",
+    "args": [
+      "kcTour01",
+      false
+    ],
+    "answer": []
+  },
+  {
+    "method": "setGameAlerts",
+    "args": [
+      "Bob",
+      true
+    ],
+    "answer": {
+      "settings": {
+        "enginePath": "",
+        "voiceHistory": true,
+        "engineLevels": [
+          "beginner",
+          "club",
+          "expert",
+          "fm",
+          "im",
+          "gm",
+          "max"
+        ],
+        "reviewAuto": "recent",
+        "reviewOnBattery": false,
+        "receiveChallenges": true,
+        "onlineChat": true,
+        "correspondencePoll": 5.0,
+        "cloudEval": false
+      },
+      "accounts": [
+        {
+          "username": "Bob",
+          "connected": false
+        },
+        {
+          "username": "Carol",
+          "connected": false
+        }
+      ],
+      "gameCount": 0
+    }
+  },
+  {
+    "method": "setRelation",
+    "args": [
+      "Alice",
+      "Bob",
+      "follow"
+    ],
+    "answer": true
+  },
+  {
+    "method": "setViewPreference",
+    "args": [
+      {
+        "key": "kchess:book-page",
+        "value": 0
+      }
+    ],
+    "answer": null
+  },
+  {
+    "method": "settings",
+    "args": [],
+    "answer": {
+      "enginePath": "",
+      "voiceHistory": true,
+      "engineLevels": [
+        "beginner",
+        "club",
+        "expert",
+        "fm",
+        "im",
+        "gm",
+        "max"
+      ],
+      "reviewAuto": "recent",
+      "reviewOnBattery": false,
+      "receiveChallenges": true,
+      "onlineChat": true,
+      "correspondencePoll": 5.0,
+      "cloudEval": false
+    }
+  },
+  {
+    "method": "showChallenge",
+    "args": [
+      "Alice",
+      "Chal1234"
+    ],
+    "answer": {
+      "needsReconnect": true
+    }
+  },
+  {
+    "method": "startAnalysis",
+    "args": [
+      {
+        "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "lines": 3
+      }
+    ],
+    "answer": 1
+  },
+  {
+    "method": "startBulkPairingClocks",
+    "args": [
+      "Alice",
+      "rd6H425E"
+    ],
+    "answer": true
+  },
+  {
+    "method": "startGameClocks",
+    "args": [
+      "efC9e9X2",
+      "Alice",
+      "Bob"
+    ],
+    "answer": true
+  },
+  {
+    "method": "startOnline",
+    "args": [
+      {
+        "minutes": 10,
+        "increment": 0,
+        "color": "random",
+        "rated": false,
+        "account": "Tester"
+      }
+    ],
+    "answer": {
+      "seeking": true
+    }
+  },
+  {
+    "method": "stayConnected",
+    "args": [
+      ""
+    ],
+    "answer": null
+  },
+  {
+    "method": "stopAnalysis",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "stopEngine",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "stopGames",
+    "args": [
+      1
+    ],
+    "answer": null
+  },
+  {
+    "method": "stopWatching",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "stormDashboard",
+    "args": [
+      "Alice",
+      30
+    ],
+    "answer": {
+      "high": {},
+      "days": []
+    }
+  },
+  {
+    "method": "studies",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "studyCommand",
+    "args": [
+      {
+        "op": "rename",
+        "id": "missing",
+        "name": "x"
+      },
+      true
+    ],
+    "answer": {
+      "studies": [],
+      "order": [
+        "1e52b433-c78f-4243-9701-aed45985a90c",
+        "a76fe62b-ba29-4c3a-9c78-8b6777f84807",
+        "e6ca6a35-a243-48b8-a42f-f9643e6010a3",
+        "6a4a6934-861a-4981-a615-9d90c1d771e1"
+      ]
+    }
+  },
+  {
+    "method": "swissTrf",
+    "args": [
+      "Swiss123"
+    ],
+    "answer": "{}"
+  },
+  {
+    "method": "syncChesscomGames",
+    "args": [],
+    "answer": [
+      {
+        "username": "Alice",
+        "addedAt": 1796221288207,
+        "lastSyncedAt": 1796221288216
+      }
+    ]
+  },
+  {
+    "method": "syncGames",
+    "args": [
+      "Elder"
+    ],
+    "answer": {
+      "settings": {
+        "enginePath": "",
+        "voiceHistory": true,
+        "engineLevels": [
+          "beginner",
+          "club",
+          "expert",
+          "fm",
+          "im",
+          "gm",
+          "max"
+        ],
+        "reviewAuto": "recent",
+        "reviewOnBattery": false,
+        "receiveChallenges": true,
+        "onlineChat": true,
+        "correspondencePoll": 5.0,
+        "cloudEval": false
+      },
+      "accounts": [
+        {
+          "username": "Elder",
+          "connected": true,
+          "lastSyncedAt": 1796221309122,
+          "syncedPlayTime": 360000
+        }
+      ],
+      "gameCount": 0
+    }
+  },
+  {
+    "method": "syncLichessStudy",
+    "args": [
+      {
+        "account": "Alice",
+        "studyId": "Study001",
+        "baseline": "[Site \"https://lichess.org/study/Study001/Chapter1\"]\n[Event \"Club\"]\n[Result \"*\"]\n\n1. e4 *",
+        "pgn": "[Site \"https://lichess.org/study/Study001/Chapter1\"]\n[Event \"Club\"]\n[Result \"*\"]\n\n1. e4 *\n\n[ChapterName \"Second\"]\n\n1. d4 *"
+      }
+    ],
+    "answer": [
+      {
+        "name": "Club",
+        "pgn": "[Site \"https://lichess.org/study/Study001/Chapter1\"]\n[Event \"Club\"]\n[Result \"*\"]\n\n1. e4 *"
+      },
+      {
+        "name": "Second",
+        "pgn": "[Site \"https://lichess.org/study/Study001/Added\"]\n[Event \"?\"]\n[Site \"?\"]\n[Date \"????.??.??\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n[ChapterName \"Second\"]\n\n1. d4 *"
+      }
+    ]
+  },
+  {
+    "method": "syncedGame",
+    "args": [
+      "cc-d1001"
+    ],
+    "answer": null
+  },
+  {
+    "method": "tablebaseCancel",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "tablebaseDelete",
+    "args": [],
+    "answer": {
+      "installed": false,
+      "files": 0,
+      "totalFiles": 290,
+      "bytes": 0,
+      "totalBytes": 983957920,
+      "pieces": 5,
+      "busy": false
+    }
+  },
+  {
+    "method": "tablebaseInstall",
+    "args": [],
+    "answer": {
+      "installed": false,
+      "files": 0,
+      "totalFiles": 290,
+      "bytes": 0,
+      "totalBytes": 983957920,
+      "pieces": 5,
+      "busy": false
+    }
+  },
+  {
+    "method": "tablebaseStatus",
+    "args": [],
+    "answer": {
+      "installed": false,
+      "files": 0,
+      "totalFiles": 290,
+      "bytes": 0,
+      "totalBytes": 983957920,
+      "pieces": 5,
+      "busy": false
+    }
+  },
+  {
+    "method": "team",
+    "args": [
+      "kc-club",
+      ""
+    ],
+    "answer": {
+      "id": "kc-club",
+      "name": "KChess Club",
+      "description": "KChess Club plays every Thursday.",
+      "leaders": [
+        "Tester"
+      ],
+      "nbMembers": 25,
+      "open": false
+    }
+  },
+  {
+    "method": "teamMembers",
+    "args": [
+      "club",
+      "Alice"
+    ],
+    "answer": []
+  },
+  {
+    "method": "teamRequests",
+    "args": [
+      "Tester",
+      "kc-club"
+    ],
+    "answer": [
+      {
+        "name": "Hopeful",
+        "message": "I play every Thursday and would love to join.",
+        "date": 1793000000000
+      }
+    ]
+  },
+  {
+    "method": "teamTournaments",
+    "args": [
+      "club"
+    ],
+    "answer": []
+  },
+  {
+    "method": "teamUpdates",
+    "args": [
+      "Tester",
+      null,
+      1
+    ],
+    "answer": {
+      "updates": [],
+      "page": 1,
+      "pages": 1
+    }
+  },
+  {
+    "method": "teamsOf",
+    "args": [
+      "Tester"
+    ],
+    "answer": []
+  },
+  {
+    "method": "terminateTournament",
+    "args": [
+      "arena",
+      "Mine1234",
+      "Alice"
+    ],
+    "answer": true
+  },
+  {
+    "method": "timeline",
+    "args": [],
+    "answer": [
+      {
+        "date": 2000.0,
+        "player": "Bob",
+        "item": {
+          "kind": "puzzles",
+          "text": "Solved 2 puzzles"
+        }
+      }
+    ]
+  },
+  {
+    "method": "topPlayers",
+    "args": [],
+    "answer": []
+  },
+  {
+    "method": "tournament",
+    "args": [
+      "arena",
+      "Abcd1234",
+      "Alice"
+    ],
+    "answer": {
+      "id": "Abcd1234",
+      "system": "arena",
+      "name": "Hourly Rapid",
+      "status": "started",
+      "variant": "standard",
+      "variantName": "standard",
+      "rated": true,
+      "clock": {
+        "limit": 600,
+        "increment": 0
+      },
+      "nbPlayers": 2,
+      "startsAt": 1793556000000,
+      "playable": true,
+      "berserkable": false,
+      "standing": [],
+      "standingPage": 1
+    }
+  },
+  {
+    "method": "tournamentResults",
+    "args": [
+      "Done1234",
+      25
+    ],
+    "answer": []
+  },
+  {
+    "method": "tournamentTeams",
+    "args": [
+      "kcBattle"
+    ],
+    "answer": [
+      {
+        "rank": 1,
+        "id": "kc-club",
+        "score": 12,
+        "players": [
+          {
+            "name": "Clubber",
+            "score": 7
+          }
+        ]
+      },
+      {
+        "rank": 2,
+        "id": "kc-rivals",
+        "score": 5,
+        "players": []
+      }
+    ]
+  },
+  {
+    "method": "tournaments",
+    "args": [
+      "Alice"
+    ],
+    "answer": {
+      "arenas": [],
+      "swiss": [],
+      "problems": []
+    }
+  },
+  {
+    "method": "trustEnginePath",
+    "args": [
+      "/nonexistent/stockfish"
+    ],
+    "answer": null
+  },
+  {
+    "method": "tvChannelGames",
+    "args": [
+      "rapid"
+    ],
+    "answer": []
+  },
+  {
+    "method": "tvChannels",
+    "args": [],
+    "answer": [
+      {
+        "key": "best",
+        "label": "Top rated"
+      },
+      {
+        "key": "bullet",
+        "label": "Bullet"
+      },
+      {
+        "key": "blitz",
+        "label": "Blitz"
+      },
+      {
+        "key": "rapid",
+        "label": "Rapid"
+      },
+      {
+        "key": "classical",
+        "label": "Classical"
+      },
+      {
+        "key": "ultraBullet",
+        "label": "UltraBullet"
+      },
+      {
+        "key": "chess960",
+        "label": "Chess960"
+      },
+      {
+        "key": "kingOfTheHill",
+        "label": "King of the Hill"
+      },
+      {
+        "key": "threeCheck",
+        "label": "Three-check"
+      },
+      {
+        "key": "antichess",
+        "label": "Antichess"
+      },
+      {
+        "key": "atomic",
+        "label": "Atomic"
+      },
+      {
+        "key": "horde",
+        "label": "Horde"
+      },
+      {
+        "key": "racingKings",
+        "label": "Racing Kings"
+      },
+      {
+        "key": "crazyhouse",
+        "label": "Crazyhouse"
+      },
+      {
+        "key": "bot",
+        "label": "Bots"
+      },
+      {
+        "key": "computer",
+        "label": "Computer"
+      }
+    ]
+  },
+  {
+    "method": "updateBroadcast",
+    "args": [
+      "Tester",
+      "kcTour01",
+      {
+        "name": "KChess Open",
+        "info": {},
+        "showScores": true,
+        "showRatingDiffs": true,
+        "teamTable": true,
+        "visibility": "private"
+      }
+    ],
+    "answer": true
+  },
+  {
+    "method": "updateBroadcastRound",
+    "args": [
+      "Alice",
+      "ijklMNOP",
+      {
+        "name": "Round 1"
+      }
+    ],
+    "answer": {
+      "id": "ijklMNOP",
+      "name": "Round 1",
+      "ongoing": false,
+      "finished": false,
+      "startsAt": 1793058153233
+    }
+  },
+  {
+    "method": "updateSwiss",
+    "args": [
+      "Tester",
+      "kcSwiss1",
+      {
+        "name": "KChess Club Swiss",
+        "clockLimit": 600,
+        "clockIncrement": 5,
+        "nbRounds": 7,
+        "variant": "standard",
+        "rated": true
+      }
+    ],
+    "answer": {
+      "id": "kcSwiss1",
+      "system": "swiss",
+      "name": "KChess Club Swiss",
+      "status": "started",
+      "variant": "standard",
+      "variantName": "standard",
+      "rated": true,
+      "clock": {
+        "limit": 600,
+        "increment": 5
+      },
+      "round": 1,
+      "nbRounds": 7,
+      "nbPlayers": 4,
+      "startsAt": 1793556000000,
+      "playable": true
+    }
+  },
+  {
+    "method": "updateTeamBattle",
+    "args": [
+      "Alice",
+      "Mine1234",
+      [
+        "club",
+        "rivals"
+      ],
+      3
+    ],
+    "answer": true
+  },
+  {
+    "method": "updateTournament",
+    "args": [
+      "Tester",
+      "kcBattle",
+      {
+        "name": "Renamed Club",
+        "clockTime": 10.0,
+        "clockIncrement": 0.0,
+        "minutes": 60.0,
+        "startDate": 1893520800000,
+        "variant": "standard",
+        "rated": true
+      }
+    ],
+    "answer": {
+      "id": "kcBattle",
+      "system": "arena",
+      "name": "Club Battle Arena",
+      "status": "created",
+      "variant": "standard",
+      "variantName": "standard",
+      "rated": true,
+      "clock": {
+        "limit": 600,
+        "increment": 0
+      },
+      "minutes": 60,
+      "nbPlayers": 2,
+      "startsAt": 1893520800000,
+      "playable": true
+    }
+  },
+  {
+    "method": "updateVoiceAttempt",
+    "args": [
+      1,
+      {
+        "expected": "e4"
+      }
+    ],
+    "answer": null
+  },
+  {
+    "method": "usage",
+    "args": [],
+    "answer": {
+      "accounts": {},
+      "storage": {},
+      "dbBytes": 0
+    }
+  },
+  {
+    "method": "userBroadcasts",
+    "args": [
+      "Bob",
+      2
+    ],
+    "answer": {
+      "items": [],
+      "page": 2,
+      "pages": 2
+    }
+  },
+  {
+    "method": "viewPreferences",
+    "args": [],
+    "answer": {}
+  },
+  {
+    "method": "voiceAccept",
+    "args": [
+      "AAA="
+    ],
+    "answer": {
+      "partial": "e"
+    }
+  },
+  {
+    "method": "voiceFinish",
+    "args": [],
+    "answer": {
+      "result": {
+        "text": "",
+        "words": []
+      }
+    }
+  },
+  {
+    "method": "voiceHistory",
+    "args": [
+      10
+    ],
+    "answer": []
+  },
+  {
+    "method": "voiceHistoryDocument",
+    "args": [],
+    "answer": "{\n  \"exportedAt\": 1796221288268,\n  \"entries\": [\n    {\n      \"id\": 2,\n      \"at\": 1796221288267,\n      \"source\": \"puzzles\",\n      \"heard\": \"e four\",\n      \"confidence\": 1,\n      \"words\": [],\n      \"outcome\": \"invalid\",\n      \"retryOf\": 1,\n      \"time\": \"2026-12-02T14:21:28.267Z\"\n    },\n    {\n      \"id\": 1,\n      \"at\": 1796221288266,\n      \"source\": \"computer\",\n      \"heard\": \"knight f three\",\n      \"confidence\": 0.75,\n      \"words\": [\n        {\n          \"word\": \"knight\",\n          \"conf\": 1\n        },\n        {\n          \"word\": \"f\",\n          \"conf\": 0.5\n        }\n      ],\n      \"outcome\": \"confirmed\",\n      \"parsed\": \"Nf3\",\n      \"expected\": \"Nc3\",\n      \"fen\": \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\",\n      \"time\": \"2026-12-02T14:21:28.266Z\"\n    }\n  ]\n}\n"
+  },
+  {
+    "method": "voiceModelDelete",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "voiceModelInstall",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "voiceModelStatus",
+    "args": [],
+    "answer": {
+      "installed": false,
+      "bytes": 0,
+      "busy": false
+    }
+  },
+  {
+    "method": "voiceStart",
+    "args": [
+      [
+        "d four"
+      ],
+      16000
+    ],
+    "answer": null
+  },
+  {
+    "method": "voiceStop",
+    "args": [],
+    "answer": null
+  },
+  {
+    "method": "watch",
+    "args": [
+      {
+        "channel": "best"
+      }
+    ],
+    "answer": 1
+  },
+  {
+    "method": "watchBroadcast",
+    "args": [
+      "kcRound1"
+    ],
+    "answer": 3
+  },
+  {
+    "method": "watchBroadcastTour",
+    "args": [
+      "kcTour01"
+    ],
+    "answer": 4
+  },
+  {
+    "method": "watchGames",
+    "args": [
+      [
+        "kcFollo1"
+      ]
+    ],
+    "answer": 2
+  },
+  {
+    "method": "watchPlayersGames",
+    "args": [
+      [
+        "dana"
+      ]
+    ],
+    "answer": 1
+  }
+]
