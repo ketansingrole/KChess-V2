@@ -243,7 +243,7 @@ async fn serve(
                     continue;
                 }
                 let id = acquired.id.clone();
-                if let Err(cause) = answer(inner, parts, acquired, &job).await {
+                if let Err(cause) = answer(inner, parts, acquired, &job, serving).await {
                     let level = if job.is_cancelled() {
                         Level::Debug
                     } else {
@@ -271,12 +271,14 @@ async fn serve(
 }
 
 /// Runs one request's search and streams it up. Lichess closing the upload (the asker went
-/// away) stops the search; the search ending ends the upload with its `bestmove`.
+/// away) stops the search; the search ending ends the upload with its `bestmove`, and an
+/// interrupted job (`job`) ends it without one. Only the end of `serving` aborts the upload.
 async fn answer(
     inner: &Arc<Inner>,
     parts: &ProviderParts,
     acquired: Acquired,
     job: &CancellationToken,
+    serving: &CancellationToken,
 ) -> Result<()> {
     let Acquired { id, work, .. } = acquired;
     let fairy = rules(&work.variant)?;
@@ -284,15 +286,25 @@ async fn answer(
     let located = inner.engine.locate(&configured, fairy.is_some()).await?;
     let target = inner.engine.open(&located, || job.is_cancelled())?.uci;
     let (lines, received) = mpsc::unbounded_channel::<String>();
+    // An ended job ends the body, never the request: a request cancelled before its head was
+    // written is dropped unsent, so the asker never heard the search had ended (CI, 2026-12-02:
+    // `job2`'s upload lost on a loaded runner). Only the end of serving aborts it.
     let body = reqwest::Body::wrap_stream(futures_util::stream::unfold(
-        received,
-        |mut received| async move {
-            let mut line = received.recv().await?;
+        (received, job.clone()),
+        |(mut received, job)| async move {
+            let mut line = tokio::select! {
+                biased;
+                () = job.cancelled() => None,
+                line = received.recv() => line,
+            }?;
             line.push('\n');
-            Some((Ok::<Bytes, std::io::Error>(Bytes::from(line)), received))
+            Some((
+                Ok::<Bytes, std::io::Error>(Bytes::from(line)),
+                (received, job),
+            ))
         },
     ));
-    let upload = parts.host.submit(&id, body, job);
+    let upload = parts.host.submit(&id, body, serving);
     let search = async {
         let outcome = search(inner, &target, &work, fairy, job, lines.clone()).await;
         // The body ends with the search, which ends the upload.
