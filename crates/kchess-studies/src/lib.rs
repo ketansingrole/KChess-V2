@@ -65,6 +65,17 @@ const CLOCK: Duration = Duration::from_secs(60);
 
 /// What a study's card shows of it: its final position, players and event; none for a PGN that
 /// cannot be imported.
+/// A study's summary and what a search reads of it, with the PGN and name they were made from:
+/// kept by the study's id, and made again once either changes. Looking one up hashes the id
+/// alone, where keying them by PGN hashed every study's moves twice a frame.
+struct Kept {
+    pgn: String,
+    name: String,
+    summary: Option<StudySummary>,
+    /// The name, players and event, lowercase.
+    text: String,
+}
+
 fn summary(pgn: &str) -> Option<StudySummary> {
     kchess_domain::records::studies::summarize_study(pgn)
 }
@@ -119,9 +130,11 @@ pub struct StudiesPage {
     /// Each row of cards' height as it was last laid out, and the cards' width then; a row not yet
     /// made is taken to be as tall as the first measured.
     row_heights: std::rc::Rc<std::cell::RefCell<RowHeights>>,
-    /// Each listed study's summary by its PGN: reading it parses the study and plays it out, and
-    /// every frame of the page asks for each study's twice.
-    summaries: std::cell::RefCell<HashMap<String, Option<StudySummary>>>,
+    /// Each listed study's summary and search text by its id: reading a summary parses the study
+    /// and plays it out, and every frame of the page asks for each study's twice and searches it.
+    summaries: std::cell::RefCell<HashMap<String, Kept>>,
+    #[cfg(any(test, feature = "test-support"))]
+    summaries_made: std::cell::Cell<usize>,
     area: Measured,
     focus: FocusHandle,
     _clock: Task<()>,
@@ -201,6 +214,8 @@ impl StudiesPage {
             grid: Measured::default(),
             row_heights: Default::default(),
             summaries: Default::default(),
+            #[cfg(any(test, feature = "test-support"))]
+            summaries_made: Default::default(),
             area: Measured::default(),
             focus: cx.focus_handle(),
             _clock: clock,
@@ -657,21 +672,56 @@ impl StudiesPage {
     /// The PGNs whose summaries are kept, in order.
     #[cfg(any(test, feature = "test-support"))]
     pub fn kept_summaries(&self) -> Vec<String> {
-        let mut kept: Vec<String> = self.summaries.borrow().keys().cloned().collect();
+        let mut kept: Vec<String> = self
+            .summaries
+            .borrow()
+            .values()
+            .map(|kept| kept.pgn.clone())
+            .collect();
         kept.sort();
         kept
     }
 
-    /// A study's summary, kept while the study is listed.
-    fn summary(&self, pgn: &str) -> Option<StudySummary> {
-        if let Some(kept) = self.summaries.borrow().get(pgn) {
-            return kept.clone();
+    /// How many studies' summaries and search texts were made.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn summaries_made(&self) -> usize {
+        self.summaries_made.get()
+    }
+
+    /// `study`'s kept summary and search text, made first if it has none or its PGN or name
+    /// changed; `read` reads them.
+    fn kept<T>(&self, study: &Study, read: impl FnOnce(&Kept) -> T) -> T {
+        let mut summaries = self.summaries.borrow_mut();
+        let current = summaries
+            .get(&study.id)
+            .is_some_and(|kept| kept.pgn == study.pgn && kept.name == study.name);
+        if !current {
+            #[cfg(any(test, feature = "test-support"))]
+            self.summaries_made.set(self.summaries_made.get() + 1);
+            let made = summary(&study.pgn);
+            let text = format!(
+                "{} {} {}",
+                study.name,
+                made.as_ref().map_or("", |summary| summary.players.as_str()),
+                made.as_ref().map_or("", |summary| summary.event.as_str())
+            )
+            .to_lowercase();
+            summaries.insert(
+                study.id.clone(),
+                Kept {
+                    pgn: study.pgn.clone(),
+                    name: study.name.clone(),
+                    summary: made,
+                    text,
+                },
+            );
         }
-        let made = summary(pgn);
-        self.summaries
-            .borrow_mut()
-            .insert(pgn.to_string(), made.clone());
-        made
+        read(&summaries[&study.id])
+    }
+
+    /// A study's summary, kept while the study is listed.
+    fn summary(&self, study: &Study) -> Option<StudySummary> {
+        self.kept(study, |kept| kept.summary.clone())
     }
 
     fn render_device(
@@ -684,7 +734,7 @@ impl StudiesPage {
         let library = Self::library(cx);
         let (items, error) = {
             let library = library.read(cx);
-            (library.items().to_vec(), library.error.clone())
+            (library.shared_items(), library.error.clone())
         };
         let error_line = error.clone().map(|error| {
             div()
@@ -736,30 +786,20 @@ impl StudiesPage {
         let words: Vec<&str> = query.split_whitespace().collect();
         let found: Vec<String> = words.iter().map(|word| word.to_string()).collect();
         let by_name = crate::prefs::get(cx).studies_sort.as_deref() == Some("name");
-        // Summaries of studies no longer in the library (edited, removed) are let go.
+        // Summaries of studies no longer in the library are let go; an edited study's are made
+        // again when next asked for.
         let listed: std::collections::HashSet<&str> =
-            items.iter().map(|study| study.pgn.as_str()).collect();
+            items.iter().map(|study| study.id.as_str()).collect();
         self.summaries
             .borrow_mut()
-            .retain(|pgn, _| listed.contains(pgn.as_str()));
-        let mut studies: Vec<Study> = items
+            .retain(|id, _| listed.contains(id.as_str()));
+        let mut studies: Vec<&Study> = items
             .iter()
             .filter(|study| {
-                let summary = self.summary(&study.pgn);
-                let text = format!(
-                    "{} {} {}",
-                    study.name,
-                    summary
-                        .as_ref()
-                        .map_or("", |summary| summary.players.as_str()),
-                    summary
-                        .as_ref()
-                        .map_or("", |summary| summary.event.as_str())
-                )
-                .to_lowercase();
-                words.iter().all(|word| text.contains(word))
+                self.kept(study, |kept| {
+                    words.iter().all(|word| kept.text.contains(word))
+                })
             })
-            .cloned()
             .collect();
         if by_name {
             studies.sort_by(|a, b| natural_cmp(&a.name, &b.name));

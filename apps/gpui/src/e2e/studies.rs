@@ -455,6 +455,45 @@ fn studies_are_found_by_name(cx: &mut gpui_kit::TestAppContext) {
     wait_for_listed(&mut app, &["Alpha"]);
 }
 
+/// 2026-12-02: each frame of the page copied every study (each chapter's moves too), hashed each
+/// study's moves twice to find its summary and wrote its search text out again. The studies are
+/// listed by reference now, and each one's summary and search text are kept by its id: a search
+/// makes none again, and a renamed study's are made again under its new name.
+#[gpui_kit::test]
+fn searching_studies_reuses_their_summaries(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    import_study(&mut app, "Alpha", "[Event \"Spring open\"]\n\n1. e4 e5 *");
+    app.open("Analysis board");
+    app.click_square("d2", true);
+    app.click_square("d4", true);
+    app.click("save-as-study");
+    name_in_dialog(&mut app, "Beta");
+    app.open("Studies");
+    wait_for_listed(&mut app, &["Alpha", "Beta"]);
+    let made = |app: &mut Harness| {
+        app.with_window(|_, cx| {
+            crate::shell::view::<StudiesPage>(cx)
+                .expect("the page")
+                .read(cx)
+                .summaries_made()
+        })
+    };
+    let before = made(&mut app);
+    app.click_label("Search studies");
+    app.type_text("spring");
+    wait_for_listed(&mut app, &["Alpha"]);
+    assert_eq!(made(&mut app), before, "a search reuses the summaries");
+    app.click_label("Actions for Alpha");
+    app.click_label("Rename…");
+    name_in_dialog(&mut app, "Alpine");
+    wait_for_listed(&mut app, &["Alpine"]);
+    assert_eq!(
+        made(&mut app),
+        before + 1,
+        "the renamed study's are made again"
+    );
+}
+
 #[gpui_kit::test]
 fn an_analysis_is_saved_as_a_study(cx: &mut gpui_kit::TestAppContext) {
     let mut app = Harness::start(cx);
