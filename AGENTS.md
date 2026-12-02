@@ -32,7 +32,9 @@ request (Dependabot included), bad config and a measurement that surprises you.
 - Before opening or updating the PR, run `cargo xtask check-fast`. CI runs the full check, so
   you do not need `cargo xtask check` for a PR.
 - When CI fails, read every failed job (`gh run view <id> --log-failed`) and fix them all in one
-  push: each push restarts the whole run and cancels the one before it.
+  push: each push restarts the whole run and cancels the one before it. A run whose only failures
+  are jobs GitHub found no runner for is tried again by the Runner retry workflow
+  (`cargo xtask runner-retry`): its jobs run again once, or a merge queue batch is queued again.
 - Once the PR is open, carry on. Mergify's merge queue (`.mergify.yml`) merges it: the user's
   pull requests join it once CI is green, others with a `@mergifyio queue` comment, and the
   `hold` label keeps one out. Do not rebase a green pull request onto a newer `main` by hand;
