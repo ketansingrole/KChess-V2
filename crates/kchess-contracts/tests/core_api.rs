@@ -17,6 +17,27 @@ fn passes(method: &str, args: &[Value]) -> bool {
     matches!(check(method, args), Some(Ok(_)))
 }
 
+/// A live read (`#[reads(..)]`) is read again whenever its areas change, so it may change
+/// nothing itself: a method that wrote as it read would write again on every change it caused.
+/// Its typed call names the same areas as its row in `METHODS`.
+#[test]
+fn a_live_read_writes_nothing_and_its_call_names_its_areas() {
+    let live: Vec<_> = METHODS
+        .iter()
+        .filter(|method| !method.reads.is_empty())
+        .collect();
+    assert!(!live.is_empty(), "some method is a live read");
+    for method in live {
+        assert!(method.writes.is_empty(), "{} reads and writes", method.name);
+    }
+    assert_eq!(calls::Notifications::READS, [ProfileArea::Notifications]);
+    assert_eq!(
+        core_api::method("notifications").expect("declared").reads,
+        calls::Notifications::READS
+    );
+    assert!(calls::RecordNotification::READS.is_empty());
+}
+
 #[test]
 fn method_names_are_unique() {
     let mut names: Vec<&str> = METHODS.iter().map(|m| m.name).collect();

@@ -115,7 +115,10 @@ whose CI did not run and pass every job, and every push to `main` runs CI to the
 ## Lifecycle ownership
 
 Replaceable work carries an epoch or generation, checked after every await before its answer is
-adopted (the app's pages do this for every lookup, read and search). Use `EngineContext::lease`
+adopted (the app's pages do this for every lookup, read and search). What a page shows from the
+profile is a live read instead: the method names the areas it reads (`#[reads(..)]` in
+`core_api!`) and the page keeps its answer in `kchess_app::live::Live`, which reads again on every
+change to them, shows only the latest answer and reads again after a change made meanwhile. Use `EngineContext::lease`
 (`crates/kchess-core/src/engine/mod.rs`) for engine configuration and search; it releases the
 scheduler on success, failure and cancellation. `UciController` (`engine/uci.rs`) owns process
 deadlines and UCI pipes.

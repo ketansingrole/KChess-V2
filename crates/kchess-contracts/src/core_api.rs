@@ -31,6 +31,7 @@ core_api! {
         ) -> crate::types::PositionLookup;
         /// The offline endgame tablebases, which answer `positionLookup`'s tablebase on this
         /// computer for the positions they cover.
+        #[reads(Tablebases)]
         TablebaseStatus = "tablebaseStatus" fn tablebase_status() -> crate::types::TablebaseStatus;
         /// Downloads and verifies the tables not yet on disk, reporting `tablebase:progress`.
         #[writes(Tablebases)]
@@ -874,6 +875,7 @@ core_api! {
             days: Days
         ) -> crate::types::StormDashboard;
         /// Local puzzle database (downloaded from database.lichess.org).
+        #[reads(Puzzles)]
         PuzzleDbStatus = "puzzleDbStatus" fn puzzle_db_status() -> crate::types::PuzzleDbStatus;
         #[writes(Puzzles)]
         PuzzleDbInstall = "puzzleDbInstall" fn puzzle_db_install() -> crate::types::PuzzleDbStatus;
@@ -1002,15 +1004,18 @@ core_api! {
             based_on: Option<crate::check::SessionBase>
         ) -> ();
         /// Tournaments joined from KChess that have not ended.
+        #[reads(Tournaments)]
         JoinedTournaments = "joinedTournaments" fn joined_tournaments() -> Vec<JoinedTournament>;
         /// The unfinished game or analysis of this kind kept to resume, or null; the library's
         /// `sessions` alone.
+        #[reads(Sessions)]
         Session = "session" fn session(kind: SessionKind) -> Option<SessionDocument>;
         /// The mistake drills; the library's `mistakes` alone.
         Mistakes = "mistakes" fn mistakes() -> Vec<Drill>;
         /// The played games, the most recent first; the library's `games` alone.
         PlayedGames = "playedGames" fn played_games() -> Vec<crate::types::PlayedGame>;
         /// The saved studies; the library's `studies` alone.
+        #[reads(Studies)]
         Studies = "studies" fn studies() -> Vec<crate::types::Study>;
         /// The library without its played games, sessions or tournaments, all read at once: the
         /// studies, mistake drills and repertoire notes that practice and Home show together.
@@ -1041,6 +1046,7 @@ core_api! {
             correct: bool
         ) -> RepertoireSchedule;
         /// How each page was last left (tabs, filters, toggles).
+        #[reads(ViewPreferences)]
         ViewPreferences = "viewPreferences" fn view_preferences() -> crate::types::ViewPreferences;
         /// Remember a view preference for every KChess app on this profile; a null value forgets
         /// it.
@@ -1050,6 +1056,7 @@ core_api! {
         ) -> ();
         /// The notifications kept on this profile, newest first: at most 100, none older than
         /// 30 days.
+        #[reads(Notifications)]
         Notifications = "notifications" fn notifications() -> Vec<NotificationEntry>;
         /// Keep a notification the app showed. One with the key of a kept one replaces it, or,
         /// saying the same, leaves it as it was. Answers the notifications kept.

@@ -22,6 +22,9 @@ pub trait CoreCall: Send + Sized + 'static {
     const METHOD: &'static str;
     /// What the method answers.
     type Answer: DeserializeOwned + Send + 'static;
+    /// The parts of the profile its answer is read from: once one changes, the answer may be
+    /// out of date (`#[reads(..)]`). Empty for a method whose answer no profile change outdates.
+    const READS: &'static [ProfileArea] = &[];
     /// The arguments, in the method's order; an error when one cannot be written as JSON.
     fn args(self) -> Result<Vec<Value>, CoreError>;
     /// The arguments as the checks read them, written from their types as values, with no JSON
@@ -112,6 +115,8 @@ pub struct Method {
     pub assist: Option<Assist>,
     /// The parts of the profile a successful call changes.
     pub writes: &'static [ProfileArea],
+    /// The parts of the profile its answer is read from (`CoreCall::READS`).
+    pub reads: &'static [ProfileArea],
     /// Its answer's type as declared, for the protocol fingerprint: a build whose answer changed
     /// shape does not share a core with one that reads the old shape.
     pub answer: &'static str,
@@ -196,6 +201,8 @@ pub fn answer(value: impl Serialize) -> Result<Value, CoreError> {
 /// and the answer. An argument is checked by its type (`check::Validate`). `#[check(f)]` checks
 /// the arguments together once each passed (`f(&(a, b, …))`), `#[assist(Gate)]` refuses the method
 /// during a live game and `#[writes(Area, …)]` reports the profile areas it changes.
+/// `#[reads(Area, …)]` names the profile areas its answer is read from, so a frontend can keep
+/// the answer live (`kchess_app::live`): read again once one of them changes.
 macro_rules! core_api {
     (@assist) => { None };
     (@assist $gate:ident) => { Some(Assist::$gate) };
@@ -208,6 +215,7 @@ macro_rules! core_api {
                 $(#[doc = $doc:literal])*
                 $(#[assist($gate:ident)])?
                 $(#[writes($($written:ident),*)])?
+                $(#[reads($($read:ident),*)])?
                 $(#[check($together:path)])?
                 $call:ident = $method:literal fn $fn:ident(
                     $($arg:ident : $ty:ty),*
@@ -239,6 +247,7 @@ macro_rules! core_api {
                 impl CoreCall for $call {
                     const METHOD: &'static str = $method;
                     type Answer = $answer;
+                    const READS: &'static [ProfileArea] = &[$($(ProfileArea::$read),*)?];
                     fn args(self) -> Result<Vec<Value>, crate::error::CoreError> {
                         Ok(crate::api::without_trailing_nulls(vec![
                             $(crate::api::arg($method, self.$arg)?,)*
@@ -414,6 +423,7 @@ macro_rules! core_api {
                 ],
                 assist: core_api!(@assist $($gate)?),
                 writes: &[$($(ProfileArea::$written),*)?],
+                reads: &[$($(ProfileArea::$read),*)?],
                 answer: stringify!($answer),
             },
         )*)*];
