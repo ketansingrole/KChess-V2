@@ -299,7 +299,7 @@ fn settings_commands(cx: &App) -> Vec<Command> {
             Command::new(
                 format!("setting:coordinates:{mode:?}"),
                 format!("Coordinates: {label}"),
-                icon("layout-grid"),
+                icon("table-cell-center"),
                 move |_, cx| crate::settings::change(cx, move |s| s.frontend.coordinates = mode),
             )
             .keywords("board labels files ranks")

@@ -107,7 +107,7 @@ impl PageTab for Tab {
                 "simuls",
                 "Simuls",
                 "Simuls",
-                "swords",
+                "simul",
                 "simul simultaneous exhibition host",
             ),
             Tab::Boards => (
