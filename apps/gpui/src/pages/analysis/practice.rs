@@ -127,7 +127,7 @@ impl AnalysisPage {
         let Some(key) = self.practice.as_ref().map(|practice| practice.key.clone()) else {
             return;
         };
-        let shown = self.review(cx).map(|review| review.key);
+        let shown = self.review(cx).map(|review| review.key.clone());
         if self.mainline_key() != key && shown.as_deref() != Some(key.as_str()) {
             self.stop_practice(cx);
         }

@@ -428,9 +428,16 @@ pub fn fen_problem(fen: &str) -> Option<FenProblem> {
 
 /* ── PGN games ── */
 
+/// The FEN a game is set up from: its `FEN` header, unless it is empty (`[FEN ""]`, which some
+/// exports write for the usual start). None for its variant's usual start.
+pub fn setup_fen(game: &Game) -> Option<&str> {
+    game.header("FEN").filter(|fen| !fen.is_empty())
+}
+
+/// The position a game starts from, by its `Variant` header's rules; None when they refuse it.
 pub fn starting_position(game: &Game) -> Option<VariantPosition> {
     let variant = rules::pgn_variant(game.header("Variant"))?;
-    match game.header("FEN").filter(|fen| !fen.is_empty()) {
+    match setup_fen(game) {
         Some(fen) => rules::setup_position(variant, rules::parse_fen(fen)?),
         None => Some(rules::default_position(variant)),
     }

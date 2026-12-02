@@ -109,7 +109,7 @@ pub(super) fn rows_in_view(
 impl StudiesPage {
     pub(super) fn render_cards(
         &mut self,
-        studies: Vec<Study>,
+        studies: Vec<&Study>,
         found: Vec<String>,
         width: Pixels,
         window: &Window,
@@ -121,7 +121,7 @@ impl StudiesPage {
         // of listed studies scrolled out of view are kept for when they come back.
         let listed: std::collections::HashSet<String> = studies
             .iter()
-            .filter_map(|study| self.summary(&study.pgn).map(|summary| summary.fen))
+            .filter_map(|study| self.summary(study).map(|summary| summary.fen))
             .collect();
         self.previews.retain(|fen| listed.contains(fen));
         let rows = studies.len().div_ceil(count);
@@ -144,7 +144,7 @@ impl StudiesPage {
                 .take(count)
                 .map(|study| {
                     let (id, name) = (study.id.clone(), study.name.clone());
-                    let summary = self.summary(&study.pgn);
+                    let summary = self.summary(study);
                     let board = summary
                         .as_ref()
                         .map(|summary| self.preview(&summary.fen, cx).into());

@@ -367,3 +367,52 @@ fn a_wrong_answer_in_practice_goes_back_off_the_board(cx: &mut gpui_kit::TestApp
     );
     assert_eq!(squares(&mut app), before);
 }
+
+/// 2026-12-02: each engine update (about eight a second) redrew the move list, the board and the
+/// review panel, and each worked the review's marks out again: copying the whole review several
+/// times a frame and joining every main-line path. They are worked out once per review and main
+/// line now: moving along the game and redrawing reuse them, and a changed main line does not.
+#[gpui_kit::test]
+fn redrawing_a_reviewed_game_reuses_its_marks(cx: &mut gpui_kit::TestAppContext) {
+    use crate::pages::analysis::AnalysisPage;
+    let mut app = scholars_mate(cx);
+    app.click("review-start");
+    wait_for_review(&mut app);
+    let built = |app: &mut Harness| {
+        app.with_window(|_, cx| {
+            crate::shell::view::<AnalysisPage>(cx)
+                .expect("the analysis board")
+                .read(cx)
+                .review_marks_built()
+        })
+    };
+    let before = built(&mut app);
+    assert!(before > 0, "the reviewed game's marks are worked out");
+    for step in [
+        "analysis-end",
+        "analysis-back",
+        "analysis-back",
+        "analysis-forward",
+    ] {
+        app.click(step);
+    }
+    // The move list draws the marks too.
+    app.click("Moves");
+    for _ in 0..8 {
+        app.cx.update(|cx| {
+            crate::shell::view::<AnalysisPage>(cx)
+                .expect("the analysis board")
+                .update(cx, |_, cx| cx.notify());
+        });
+        app.settle();
+    }
+    assert_eq!(built(&mut app), before, "redraws reuse the marks");
+    // The last move deleted: the main line changed, so its marks are new.
+    app.click("tree-e2e4 e7e5 d1h5 b8c6 f1c4 g8f6 h5f7");
+    app.click("analysis-more");
+    app.click_label("Delete from here");
+    app.wait_for("the marks of the new main line", |_, cx| {
+        crate::shell::view::<AnalysisPage>(cx)
+            .is_some_and(|page| page.read(cx).review_marks_built() > before)
+    });
+}

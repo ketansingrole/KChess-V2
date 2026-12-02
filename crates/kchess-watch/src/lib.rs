@@ -100,14 +100,14 @@ impl PageTab for Tab {
                 "streamers",
                 "Streamers",
                 "Streamers",
-                "monitor",
+                "video-person",
                 "streaming live stream twitch youtube",
             ),
             Tab::Simuls => (
                 "simuls",
                 "Simuls",
                 "Simuls",
-                "swords",
+                "simul",
                 "simul simultaneous exhibition host",
             ),
             Tab::Boards => (

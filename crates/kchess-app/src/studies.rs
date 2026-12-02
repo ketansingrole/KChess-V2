@@ -6,6 +6,7 @@
 use crate::log::ResultExt as _;
 use kchess_contracts::calls;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use futures::StreamExt as _;
 use futures::channel::{mpsc, oneshot};
@@ -49,7 +50,9 @@ pub fn is_stale(cause: &CoreError) -> bool {
 }
 
 pub struct StudyLibrary {
-    items: Vec<Study>,
+    /// Shared (`StudyLibrary::shared_items`): a page lists the studies by reference rather than
+    /// copying each study's moves on every frame. Changed in place when nothing else holds it.
+    items: Rc<Vec<Study>>,
     /// Why the last command failed, until one succeeds; or why the stored studies could not be read.
     pub error: Option<String>,
     writes: Writer<Write>,
@@ -77,7 +80,7 @@ pub fn init(library: &Library, cx: &mut App) {
     };
     let writes = Writer::start(saving, CLOSED, cx);
     let entity = cx.new(|_| StudyLibrary {
-        items,
+        items: Rc::new(items),
         error,
         writes,
         reads: Reads::default(),
@@ -324,6 +327,11 @@ impl StudyLibrary {
         &self.items
     }
 
+    /// The studies, shared: to hold them past a read of the library without copying them.
+    pub fn shared_items(&self) -> Rc<Vec<Study>> {
+        self.items.clone()
+    }
+
     pub fn study(&self, id: &str) -> Option<&Study> {
         self.items.iter().find(|study| study.id == id)
     }
@@ -392,14 +400,15 @@ impl StudyLibrary {
     pub fn apply(&mut self, result: &StudyCommandResult) {
         let studies = result.studies.clone();
         let Some(order) = &result.order else {
-            self.items = studies;
+            self.items = Rc::new(studies);
             return;
         };
+        let items = Rc::make_mut(&mut self.items);
         let mut by_id: HashMap<String, Study> = HashMap::new();
-        for study in self.items.drain(..).chain(studies) {
+        for study in items.drain(..).chain(studies) {
             by_id.insert(study.id.clone(), study);
         }
-        self.items = order.iter().filter_map(|id| by_id.remove(id)).collect();
+        *items = order.iter().filter_map(|id| by_id.remove(id)).collect();
     }
 
     /// Show the studies the profile keeps (after a command failed, or another window changed
@@ -418,7 +427,7 @@ impl StudyLibrary {
             if let Some(items) = library.await.warn_on_err() {
                 this.update(cx, |this, cx| match this.reads.answer(read) {
                     Answer::Show => {
-                        this.items = items;
+                        this.items = Rc::new(items);
                         cx.notify();
                     }
                     Answer::Again => this.reload(cx),
@@ -444,6 +453,7 @@ mod tests {
     use kchess_contracts::CoreError;
     use kchess_contracts::types::{Study, StudyChapter, StudyCommand, StudyCommandResult};
     use std::collections::HashMap;
+    use std::rc::Rc;
     use std::sync::{Arc, Mutex};
 
     /// A library whose writer sends to a stand-in core: it refuses every command while `refuse`
@@ -476,7 +486,7 @@ mod tests {
             .spawn_local(write_in_order(saving, queue))
             .unwrap();
         StudyLibrary {
-            items: vec![study("a", "A", &[("c", "C", "1. d4 *")])],
+            items: Rc::new(vec![study("a", "A", &[("c", "C", "1. d4 *")])]),
             error: None,
             writes,
             reads: Default::default(),
@@ -563,7 +573,7 @@ mod tests {
     fn answers_show_the_changed_studies_in_the_library_order() {
         let (writes, _queue) = Writer::queued(CLOSED);
         let mut library = StudyLibrary {
-            items: vec![study("a", "A", &[]), study("b", "B", &[])],
+            items: Rc::new(vec![study("a", "A", &[]), study("b", "B", &[])]),
             error: None,
             writes,
             reads: Default::default(),
@@ -584,7 +594,7 @@ mod tests {
         assert_eq!(library.items.len(), 1);
         // A whole answer replaces the list.
         library.apply(&answer(vec![study("z", "Z2", &[])], None));
-        assert_eq!(library.items, [study("z", "Z2", &[])]);
+        assert_eq!(*library.items, [study("z", "Z2", &[])]);
         assert_eq!(library.fresh_name("Z"), "Z");
     }
 
@@ -658,7 +668,7 @@ mod tests {
     fn a_reopened_chapter_takes_its_base_after_the_saves_queued_before() {
         let (writes, mut queue) = Writer::queued(CLOSED);
         let library = StudyLibrary {
-            items: vec![study("a", "A", &[("c", "C", "1. d4 *")])],
+            items: Rc::new(vec![study("a", "A", &[("c", "C", "1. d4 *")])]),
             error: None,
             writes,
             reads: Default::default(),

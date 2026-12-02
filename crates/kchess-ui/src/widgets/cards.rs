@@ -142,7 +142,7 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
                         .size_full()
                         .object_fit(ObjectFit::Contain)
                         .into_any_element(),
-                    None => icon("book-open")
+                    None => icon("library-big")
                         .size(px(48.))
                         .text_color(palette.text_muted)
                         .into_any_element(),

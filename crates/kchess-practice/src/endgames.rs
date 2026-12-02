@@ -542,7 +542,7 @@ impl Endgames {
         let mut cards = vec![
             Self::card(
                 DRILLS,
-                icon("swords"),
+                icon("chess-king"),
                 "Endgame drills".into(),
                 "Win or hold against Stockfish".into(),
                 Some((done, drills().len())),

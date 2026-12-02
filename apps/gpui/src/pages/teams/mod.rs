@@ -82,7 +82,7 @@ fn team_row(
         .cursor_pointer()
         .hover(|row| row.bg(palette.elevated))
         .on_click(move |_, window, cx| open(window, cx))
-        .child(icon("users").size(px(20.)).flex_none())
+        .child(icon("people-team").size(px(20.)).flex_none())
         .child(
             div()
                 .flex_1()
@@ -469,7 +469,7 @@ impl PageView for TeamsPage {
         page: crate::pages::Page::Teams,
         label: "Teams",
         short: "Teams",
-        icon: "users",
+        icon: "people-team",
         group: Some(crate::pages::NavGroup::Lichess),
         keywords: "team club members join",
     };

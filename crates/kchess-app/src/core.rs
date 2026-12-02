@@ -198,7 +198,7 @@ impl CoreBridge {
         #[cfg(not(any(test, feature = "test-support")))]
         let closed = false;
         #[cfg(any(test, feature = "test-support"))]
-        let work = self.held_back(work);
+        let work = self.jittered(work);
         let task = (!closed).then(|| self.runtime.spawn(work));
         async move {
             let _waiting = waiting;
@@ -213,7 +213,7 @@ impl CoreBridge {
     /// never before the events the core sent ahead of it: a check's own report, sent before its
     /// answer, never comes after it. `close` ends and waits for it.
     #[cfg(any(test, feature = "test-support"))]
-    fn held_back<T: Send + 'static, F: Future<Output = T> + Send + 'static>(
+    fn jittered<T: Send + 'static, F: Future<Output = T> + Send + 'static>(
         &self,
         answer: F,
     ) -> impl Future<Output = T> + Send + 'static + use<T, F> {
@@ -243,9 +243,9 @@ impl CoreBridge {
         C::Answer: Send,
     {
         let waiting = Waiting::start(&self.waiting);
-        let answer = self.handle.request(call);
+        let answer = self.held_back::<C, _>(self.handle.request(call));
         #[cfg(any(test, feature = "test-support"))]
-        let answer = self.held_back(answer);
+        let answer = self.jittered(answer);
         let answer = abortable(self.runtime.handle(), answer);
         async move {
             let _waiting = waiting;
@@ -274,26 +274,39 @@ impl CoreBridge {
     where
         C::Answer: Send,
     {
-        let answer = self.handle.request(call);
-        #[cfg(any(test, feature = "test-support"))]
-        let answer = {
-            let release = held(&self.held)
-                .as_ref()
-                .filter(|(method, _)| *method == C::METHOD)
-                .map(|(_, released)| released.clone());
-            let closing = self.closing.clone();
-            async move {
-                let answer = answer.await;
-                if let Some(mut release) = release {
-                    // The sender is dropped only after it released them; `close` ends the wait.
-                    closing
-                        .run_until_cancelled(release.wait_for(|released| *released))
-                        .await;
-                }
-                answer
-            }
-        };
+        let answer = self.held_back::<C, _>(self.handle.request(call));
         self.spawn(answer)
+    }
+
+    /// `answer`, held back while a test holds the answers to `C` (`CoreBridge::hold`).
+    #[cfg(any(test, feature = "test-support"))]
+    fn held_back<C: CoreCall, F: Future<Output: Send> + Send + 'static>(
+        &self,
+        answer: F,
+    ) -> impl Future<Output = F::Output> + Send + 'static + use<C, F> {
+        let release = held(&self.held)
+            .as_ref()
+            .filter(|(method, _)| *method == C::METHOD)
+            .map(|(_, released)| released.clone());
+        let closing = self.closing.clone();
+        async move {
+            let answer = answer.await;
+            if let Some(mut release) = release {
+                // The sender is dropped only after it released them; `close` ends the wait.
+                closing
+                    .run_until_cancelled(release.wait_for(|released| *released))
+                    .await;
+            }
+            answer
+        }
+    }
+
+    #[cfg(not(any(test, feature = "test-support")))]
+    fn held_back<C: CoreCall, F: Future<Output: Send> + Send + 'static>(
+        &self,
+        answer: F,
+    ) -> impl Future<Output = F::Output> + Send + 'static + use<C, F> {
+        answer
     }
 
     /// A typed core call waited for: only before the window opens, as the app needs its library
