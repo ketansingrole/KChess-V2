@@ -25,18 +25,9 @@ use serde_json::{Value, json};
 
 /// The methods with no sample yet, as no test suite calls them through the core. Each one added
 /// to a suite (or to the corpus by hand) comes off this list; the test refuses a stale entry.
-const UNSAMPLED: &[&str] = &[
-    "bulkPairing",
-    "correspondenceTurn",
-    "humanMove",
-    "installEngine",
-    "openGame",
-    "playCorrespondence",
-    "syncLichessStudy",
-    "tablebaseInstall",
-    "updateBroadcastRound",
-    "voiceFinish",
-];
+/// `installEngine`'s sample is written by hand: through the core it downloads only the official
+/// Stockfish release (`engine::managed::download_allowed`), which no test reaches.
+const UNSAMPLED: &[&str] = &[];
 
 fn corpus_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/calls_corpus.json")

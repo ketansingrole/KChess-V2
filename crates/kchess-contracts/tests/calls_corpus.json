@@ -365,6 +365,32 @@
     "answer": []
   },
   {
+    "method": "bulkPairing",
+    "args": [
+      "Alice",
+      "rd6H425E"
+    ],
+    "answer": {
+      "id": "rd6H425E",
+      "games": [
+        {
+          "id": "efC9e9X2",
+          "white": "alice",
+          "black": "bob"
+        }
+      ],
+      "variant": "standard",
+      "clock": {
+        "limit": 300,
+        "increment": 2
+      },
+      "rated": false,
+      "pairAt": 1793058153917,
+      "pairedAt": 1793058153937,
+      "scheduledAt": 1793058153917
+    }
+  },
+  {
     "method": "bulkPairingGames",
     "args": [
       "Alice",
@@ -605,6 +631,15 @@
       },
       "username": "Elder"
     }
+  },
+  {
+    "method": "correspondenceTurn",
+    "args": [
+      "Alice",
+      "Corr1234",
+      "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    ],
+    "answer": 0
   },
   {
     "method": "createBroadcast",
@@ -2142,6 +2177,20 @@
     "answer": []
   },
   {
+    "method": "humanMove",
+    "args": [
+      [
+        "e2e4",
+        "e7e5"
+      ],
+      1500,
+      {
+        "movetime": 50
+      }
+    ],
+    "answer": "d2d4"
+  },
+  {
     "method": "importGame",
     "args": [
       "",
@@ -2484,6 +2533,15 @@
         "theirs": []
       },
       "variants": []
+    }
+  },
+  {
+    "method": "installEngine",
+    "args": [],
+    "answer": {
+      "path": "{profile}/stockfish",
+      "version": "sf_17.1",
+      "updated": true
     }
   },
   {
@@ -2946,6 +3004,14 @@
     "answer": []
   },
   {
+    "method": "openGame",
+    "args": [
+      "Alice",
+      "Corr1234"
+    ],
+    "answer": null
+  },
+  {
     "method": "openingDescription",
     "args": [
       [
@@ -2977,6 +3043,17 @@
         "games": 1000
       }
     ]
+  },
+  {
+    "method": "playCorrespondence",
+    "args": [
+      "Alice",
+      "Corr1234",
+      "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      0,
+      "e2e4"
+    ],
+    "answer": null
   },
   {
     "method": "playOnline",
@@ -4265,6 +4342,27 @@
     }
   },
   {
+    "method": "syncLichessStudy",
+    "args": [
+      {
+        "account": "Alice",
+        "studyId": "Study001",
+        "baseline": "[Site \"https://lichess.org/study/Study001/Chapter1\"]\n[Event \"Club\"]\n[Result \"*\"]\n\n1. e4 *",
+        "pgn": "[Site \"https://lichess.org/study/Study001/Chapter1\"]\n[Event \"Club\"]\n[Result \"*\"]\n\n1. e4 *\n\n[ChapterName \"Second\"]\n\n1. d4 *"
+      }
+    ],
+    "answer": [
+      {
+        "name": "Club",
+        "pgn": "[Site \"https://lichess.org/study/Study001/Chapter1\"]\n[Event \"Club\"]\n[Result \"*\"]\n\n1. e4 *"
+      },
+      {
+        "name": "Second",
+        "pgn": "[Site \"https://lichess.org/study/Study001/Added\"]\n[Event \"?\"]\n[Site \"?\"]\n[Date \"????.??.??\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n[ChapterName \"Second\"]\n\n1. d4 *"
+      }
+    ]
+  },
+  {
     "method": "syncedGame",
     "args": [
       "cc-d1001"
@@ -4278,6 +4376,19 @@
   },
   {
     "method": "tablebaseDelete",
+    "args": [],
+    "answer": {
+      "installed": false,
+      "files": 0,
+      "totalFiles": 290,
+      "bytes": 0,
+      "totalBytes": 983957920,
+      "pieces": 5,
+      "busy": false
+    }
+  },
+  {
+    "method": "tablebaseInstall",
     "args": [],
     "answer": {
       "installed": false,
@@ -4568,6 +4679,23 @@
     "answer": true
   },
   {
+    "method": "updateBroadcastRound",
+    "args": [
+      "Alice",
+      "ijklMNOP",
+      {
+        "name": "Round 1"
+      }
+    ],
+    "answer": {
+      "id": "ijklMNOP",
+      "name": "Round 1",
+      "ongoing": false,
+      "finished": false,
+      "startsAt": 1793058153233
+    }
+  },
+  {
     "method": "updateSwiss",
     "args": [
       "Tester",
@@ -4689,6 +4817,16 @@
     ],
     "answer": {
       "partial": "e"
+    }
+  },
+  {
+    "method": "voiceFinish",
+    "args": [],
+    "answer": {
+      "result": {
+        "text": "",
+        "words": []
+      }
     }
   },
   {

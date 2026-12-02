@@ -434,3 +434,30 @@ async fn your_endgames_list_the_wins_your_moves_gave_away() {
     assert_eq!(found["endgames"][1]["number"], 1);
     core.close().await;
 }
+
+/// Through the core, a download cancelled while the mirror holds its files back answers the
+/// status as it stands, no longer busy, and is no failure.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_download_the_core_cancels_answers_its_status() {
+    let profile = tempfile::tempdir().unwrap();
+    let mirror = fixtures::serve(|_| Reply::Hang).await;
+    let config = Config {
+        test: Some(TestSwitches {
+            lichess_origin: Some(mirror.base.clone()),
+            ..TestSwitches::default()
+        }),
+        ..Config::new(profile.path().to_path_buf())
+    };
+    let core = Arc::new(Core::open(config, support::host()).expect("opens"));
+    let running = tokio::spawn({
+        let core = Arc::clone(&core);
+        async move { core.call("tablebaseInstall", vec![]).await }
+    });
+    support::until("the first file's request", || !mirror.requests().is_empty()).await;
+    core.call("tablebaseCancel", vec![]).await.expect("cancels");
+    let status = running.await.unwrap().expect("a cancel is no failure");
+    assert_eq!(status["busy"], false, "{status}");
+    assert_eq!(status["installed"], false, "{status}");
+    assert_eq!(status["totalFiles"], 290, "{status}");
+    core.close().await;
+}
