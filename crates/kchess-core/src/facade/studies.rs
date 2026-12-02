@@ -14,6 +14,7 @@ use kchess_contracts::types::{
 use crate::core::Core;
 use crate::lichess::{lookups, studies};
 use kchess_contracts::error::{CoreError, Result};
+use kchess_domain::variant::Variant;
 
 impl StudiesApi for Core {
     async fn position_lookup(
@@ -26,8 +27,14 @@ impl StudiesApi for Core {
         if kind == PositionLookupKind::Database {
             return self.gamedb.lookup(fen.0, options.unwrap_or_default()).await;
         }
-        // The tablebases on this computer answer what they cover; Lichess's the rest.
+        // The tablebases on this computer answer what they cover, in standard chess (Chess960
+        // endgames are standard ones); Lichess's the rest, and every other variant's.
+        let variant = options
+            .as_ref()
+            .and_then(|options| options.variant)
+            .unwrap_or_default();
         if kind == PositionLookupKind::Tablebase
+            && matches!(variant, Variant::Standard | Variant::Chess960)
             && let Some(found) = self.tablebases.lookup(&fen.0, crate::time::now_ms()).await
         {
             return Ok(found);

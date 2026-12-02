@@ -437,24 +437,33 @@ impl PositionLookups {
                 message: None,
             });
         }
-        let admitted = {
-            let mut pending = lock(&self.pending);
-            if let Some(known) = pending.get(&key).cloned() {
-                Err(known)
-            } else {
-                if pending.len() >= PENDING_MAX {
-                    return Err(CoreError::new(
-                        "Too many position lookups are pending. Try again shortly.",
-                    ));
+        // A lookup of the same position under way is waited for. Its caller may go before it
+        // ends (another window's Explorer moved on, cancelling it): the next waiter takes the
+        // lookup over, where it once failed as cancelled though it still wanted the answer.
+        let send = loop {
+            let admitted = {
+                let mut pending = lock(&self.pending);
+                if let Some(known) = pending.get(&key).cloned() {
+                    Err(known)
+                } else {
+                    if pending.len() >= PENDING_MAX {
+                        return Err(CoreError::new(
+                            "Too many position lookups are pending. Try again shortly.",
+                        ));
+                    }
+                    let (send, receive) = watch::channel(None);
+                    pending.insert(key.clone(), receive);
+                    Ok(send)
                 }
-                let (send, receive) = watch::channel(None);
-                pending.insert(key.clone(), receive);
-                Ok(send)
+            };
+            match admitted {
+                Ok(send) => break send,
+                Err(known) => {
+                    if let Some(result) = wait_for(known).await {
+                        return result;
+                    }
+                }
             }
-        };
-        let send = match admitted {
-            Ok(send) => send,
-            Err(known) => return wait_for(known).await,
         };
         let _pending = PendingLookup {
             pending: &self.pending,
@@ -1126,14 +1135,14 @@ fn decode_cached(raw: Option<&Value>) -> Option<Cached> {
 }
 
 /// Waits for a lookup another caller started. A lookup abandoned before it answers reports so.
-async fn wait_for(mut receiver: Pending) -> CoreResult<PositionLookup> {
+/// The answer of the lookup `receiver` waits for; `None` when it ended without one (its caller
+/// went away).
+async fn wait_for(mut receiver: Pending) -> Option<CoreResult<PositionLookup>> {
     loop {
         if let Some(result) = receiver.borrow().clone() {
-            return result;
+            return Some(result);
         }
-        if receiver.changed().await.is_err() {
-            return Err(CoreError::new("Position lookup was cancelled."));
-        }
+        receiver.changed().await.ok()?;
     }
 }
 

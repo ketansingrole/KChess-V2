@@ -142,6 +142,7 @@ impl Core {
 
     /// Registers this computer's engine and serves it from here.
     pub(crate) async fn register_this_engine(&self, account: &str) -> Result<Reply<LichessEngine>> {
+        let _editing = self.provider_edits.lock().await;
         let mut state = self.provider_state().await?;
         let secret = self.provider_secret(&mut state).await?;
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
@@ -174,6 +175,7 @@ impl Core {
         id: &str,
         name: &str,
     ) -> Result<Reply<LichessEngine>> {
+        let _editing = self.provider_edits.lock().await;
         let lichess = self.services.lichess();
         let Reply::Done(current) = lichess.external_engine(account, id).await? else {
             return Ok(Reply::NeedsReconnect);
@@ -207,6 +209,7 @@ impl Core {
 
     /// Unregisters an engine; with none left to serve, serving stops.
     pub(crate) async fn unregister_engine(&self, account: &str, id: &str) -> Result<Reply<bool>> {
+        let _editing = self.provider_edits.lock().await;
         let reply = self
             .services
             .lichess()
@@ -225,6 +228,7 @@ impl Core {
     }
 
     pub(crate) async fn set_serving(&self, on: bool) -> Result<bool> {
+        let _editing = self.provider_edits.lock().await;
         let mut state = self.provider_state().await?;
         if on {
             self.serve(&mut state).await?;
