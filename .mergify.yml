@@ -19,6 +19,11 @@ queue_rules:
     merge_conditions:
       - check-success = ci-passed
 
+# No queue status comments: each queue attempt posted one, so every pull request mailed its
+# author once per attempt. Why one left the queue is in its Mergify check and `mergify events`.
+merge_queue:
+  status_comments: none
+
 # Your own pull requests join the queue once CI is green, as auto-merge did. Others join with a
 # `@mergifyio queue` comment. The `hold` label keeps one out.
 merge_protections_settings:
