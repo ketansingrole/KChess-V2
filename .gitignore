@@ -61,9 +61,6 @@ coverage/
 test-results/
 
 # Generated report output (curated *.md stays tracked)
-docs/lighthouse/**/*.html
-docs/lighthouse/**/*.json
-docs/lighthouse/**/*.png
 docs/benchmarks/raw/
 
 # Rust build output
