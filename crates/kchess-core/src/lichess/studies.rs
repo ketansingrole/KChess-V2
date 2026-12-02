@@ -8,9 +8,11 @@
 use serde_json::Value;
 
 use super::accounts::{Lichess, Reply, path_segment};
-use super::client::TextLimit;
+use super::client::{Lane, TextLimit};
 use kchess_contracts::error::{CoreError, Result as CoreResult};
-use kchess_contracts::types::{ChapterInput, LichessStudy, StudySyncRequest, UsageKind};
+use kchess_contracts::types::{
+    ChapterInput, LichessStudy, LichessStudyCopy, StudySyncRequest, UsageKind,
+};
 use kchess_domain::{js, position};
 
 /// The most of a study export that is read, in UTF-16 units.
@@ -208,6 +210,170 @@ pub async fn lichess_study_chapters(
                 .collect())
         })
         .await
+}
+
+/// The most of every study of an account that is read at once, in UTF-16 units.
+const ALL_STUDIES_LIMIT: TextLimit<'static> = TextLimit {
+    utf16_units: 40_000_000,
+    message: "Your studies are too large to download at once.",
+};
+
+/// Every study `account` can read of `owner`'s, with its chapters, in one request
+/// (`/api/study/by/{owner}/export.pgn`): each chapter names its study in its `Site` and
+/// `StudyName`. Studies come in the order Lichess sends them; at most `MAX_STUDIES`.
+pub async fn export_all_studies(
+    lichess: &Lichess,
+    account: &str,
+    owner: &str,
+) -> CoreResult<Reply<Vec<LichessStudyCopy>>> {
+    lichess
+        .as_account(account, UsageKind::Study, |auth| async move {
+            let path = format!("/api/study/by/{}/export.pgn", path_segment(owner));
+            let query = [
+                ("comments", "true"),
+                ("variations", "true"),
+                ("clocks", "false"),
+                ("orientation", "true"),
+            ];
+            let text = lichess
+                .client()
+                .get(&path, &auth)
+                .query(&query)
+                .accept("application/x-chess-pgn")
+                .lane(Lane::Export)
+                .read_text(Some(ALL_STUDIES_LIMIT))
+                .await?;
+            Ok(group_studies(&text))
+        })
+        .await
+}
+
+/// An account's export of every study, as studies: chapters grouped by the study their `Site`
+/// names, in the order each study first appears. A chapter naming no study is left out.
+fn group_studies(text: &str) -> Vec<LichessStudyCopy> {
+    let mut studies: Vec<LichessStudyCopy> = Vec::new();
+    for pgn in split_pgn(text) {
+        let Some((study, _)) = tag_value(&pgn, "Site").and_then(|site| study_chapter_id(&site))
+        else {
+            continue;
+        };
+        let at = match studies.iter().position(|copy| copy.id == study) {
+            Some(at) => at,
+            None if studies.len() < MAX_STUDIES => {
+                let name = study_name(&pgn).unwrap_or_else(|| study.clone());
+                studies.push(LichessStudyCopy {
+                    id: study,
+                    name: js::slice_utf16(&name, 100).to_string(),
+                    chapters: Vec::new(),
+                });
+                studies.len() - 1
+            }
+            None => continue,
+        };
+        let chapters = &mut studies[at].chapters;
+        if chapters.len() < MAX_CHAPTERS {
+            let name = chapter_name(&pgn, chapters.len());
+            chapters.push(ChapterInput { name, pgn });
+        }
+    }
+    studies
+}
+
+/// When the study `id` last changed on Lichess, in milliseconds: the `Last-Modified` of its PGN,
+/// asked with `HEAD`, so nothing is downloaded. `None` when Lichess does not say.
+pub async fn study_modified(
+    lichess: &Lichess,
+    account: &str,
+    id: &str,
+) -> CoreResult<Reply<Option<f64>>> {
+    lichess
+        .as_account(account, UsageKind::Study, |auth| async move {
+            let path = format!("/api/study/{}.pgn", path_segment(id));
+            let modified = lichess
+                .client()
+                .request(reqwest::Method::HEAD, &path, &auth)
+                .read_header("last-modified")
+                .await?;
+            Ok(modified.as_deref().and_then(http_date_ms))
+        })
+        .await
+}
+
+/// An HTTP date (`Tue, 01 Dec 2026 19:58:03 GMT`, the only form Lichess sends) in milliseconds.
+fn http_date_ms(text: &str) -> Option<f64> {
+    let mut parts = text.split_whitespace().skip(1);
+    let day: i64 = parts.next()?.parse().ok()?;
+    let month = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ]
+    .iter()
+    .position(|name| Some(*name) == parts.clone().next())? as i64
+        + 1;
+    parts.next();
+    let year: i64 = parts.next()?.parse().ok()?;
+    let mut clock = parts
+        .next()?
+        .split(':')
+        .map(|part| part.parse::<i64>().ok());
+    let (hour, minute, second) = (clock.next()??, clock.next()??, clock.next()??);
+    if parts.next()? != "GMT" || !(1..=31).contains(&day) || hour > 23 || minute > 59 || second > 60
+    {
+        return None;
+    }
+    // Days from 1970-01-01 to the date (the proleptic Gregorian calendar).
+    let (y, m) = if month <= 2 {
+        (year - 1, month + 9)
+    } else {
+        (year, month - 3)
+    };
+    let era = y.div_euclid(400);
+    let of_era = y - era * 400;
+    let of_year = (153 * m + 2) / 5 + day - 1;
+    let of_cycle = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
+    let days = era * 146_097 + of_cycle - 719_468;
+    Some(((days * 86_400 + hour * 3_600 + minute * 60 + second) * 1_000) as f64)
+}
+
+/// Deletes chapter `chapter` of the Lichess study `study`. Lichess refuses to delete a study's
+/// only chapter.
+pub async fn delete_chapter(
+    lichess: &Lichess,
+    account: &str,
+    study: &str,
+    chapter: &str,
+) -> CoreResult<Reply<()>> {
+    lichess
+        .as_account(account, UsageKind::Study, |auth| async move {
+            let path = format!(
+                "/api/study/{}/{}",
+                path_segment(study),
+                path_segment(chapter)
+            );
+            lichess.client().delete(&path, &auth).send().await
+        })
+        .await
+}
+
+/// The cloud chapter that a linked study's chapter `index` is, read from the study as it was
+/// downloaded (`baseline`, `chapters` long while the study keeps its structure): the chapter's
+/// id on Lichess, and the baseline without it.
+pub fn baseline_chapter(
+    baseline: &str,
+    study: &str,
+    index: usize,
+    chapters: usize,
+) -> Option<(String, String)> {
+    let mut games = split_pgn(baseline);
+    if games.len() != chapters || index >= chapters {
+        return None;
+    }
+    let site = tag_value(&games[index], "Site")?;
+    let (of, chapter) = study_chapter_id(&site)?;
+    if of != study {
+        return None;
+    }
+    games.remove(index);
+    Some((chapter, games.join("\n\n")))
 }
 
 /// One chapter of a public study, as a study link names it
@@ -618,6 +784,72 @@ fn map_set(map: &mut Vec<(String, String)>, key: &str, value: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn http_dates_read_as_milliseconds() {
+        assert_eq!(http_date_ms("Thu, 01 Jan 1970 00:00:00 GMT"), Some(0.));
+        assert_eq!(
+            http_date_ms("Tue, 01 Dec 2026 19:58:03 GMT"),
+            Some(1_796_155_083_000.)
+        );
+        assert_eq!(
+            http_date_ms("Thu, 29 Feb 2024 12:00:00 GMT"),
+            Some(1_709_208_000_000.)
+        );
+        assert_eq!(http_date_ms("yesterday"), None);
+        assert_eq!(http_date_ms("Tue, 01 Dec 2026 19:58:03 CET"), None);
+    }
+
+    /// Every study's chapters export as one PGN: they are grouped by the study each names.
+    #[test]
+    fn an_export_of_every_study_is_grouped_by_study() {
+        let text = [
+            "[StudyName \"Openings\"]\n[ChapterName \"Italian\"]\n[Site \"https://lichess.org/study/aaaaaaaa/cccccc01\"]\n\n1. e4 *",
+            "[StudyName \"Endgames\"]\n[ChapterName \"Lucena\"]\n[Site \"https://lichess.org/study/bbbbbbbb/cccccc02\"]\n\n*",
+            "[StudyName \"Openings\"]\n[ChapterName \"Ruy\"]\n[Site \"https://lichess.org/study/aaaaaaaa/cccccc03\"]\n\n1. e4 e5 *",
+            "[Event \"Not a study\"]\n[Site \"https://lichess.org/abcdefgh\"]\n\n*",
+        ]
+        .join("\n\n\n");
+        let studies = group_studies(&text);
+        let shape: Vec<(&str, &str, Vec<&str>)> = studies
+            .iter()
+            .map(|study| {
+                let names = study.chapters.iter().map(|c| c.name.as_str()).collect();
+                (study.id.as_str(), study.name.as_str(), names)
+            })
+            .collect();
+        assert_eq!(
+            shape,
+            [
+                ("aaaaaaaa", "Openings", vec!["Italian", "Ruy"]),
+                ("bbbbbbbb", "Endgames", vec!["Lucena"]),
+            ]
+        );
+    }
+
+    /// A linked study's chapter is found on Lichess by the baseline's `Site`, never the local
+    /// chapter's, which the person may have edited; a baseline of another shape finds nothing.
+    #[test]
+    fn a_linked_chapter_is_found_in_the_baseline() {
+        let chapter =
+            |id: &str| format!("[Site \"https://lichess.org/study/aaaaaaaa/{id}\"]\n\n1. e4 *");
+        let baseline = [
+            chapter("cccccc01"),
+            chapter("cccccc02"),
+            chapter("cccccc03"),
+        ]
+        .join("\n\n");
+        assert_eq!(
+            baseline_chapter(&baseline, "aaaaaaaa", 1, 3),
+            Some((
+                "cccccc02".to_string(),
+                [chapter("cccccc01"), chapter("cccccc03")].join("\n\n")
+            ))
+        );
+        assert_eq!(baseline_chapter(&baseline, "aaaaaaaa", 1, 4), None);
+        assert_eq!(baseline_chapter(&baseline, "bbbbbbbb", 1, 3), None);
+        assert_eq!(baseline_chapter(&baseline, "aaaaaaaa", 3, 3), None);
+    }
 
     #[test]
     fn splits_a_study_into_games() {

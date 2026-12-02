@@ -49,6 +49,16 @@ core_api! {
             account: Username,
             id: LichessId
         ) -> Reply<Vec<crate::types::ChapterInput>>;
+        /// Every study of the account's with its chapters, in one download: at most 300.
+        LichessStudiesExport = "lichessStudiesExport" fn lichess_studies_export(
+            account: Username
+        ) -> Reply<Vec<crate::types::LichessStudyCopy>>;
+        /// When a study last changed on Lichess, in milliseconds, asked without downloading it;
+        /// none when Lichess does not say.
+        LichessStudyModified = "lichessStudyModified" fn lichess_study_modified(
+            account: Username,
+            id: LichessId
+        ) -> Reply<Option<f64>>;
         /// One chapter of a public study, its first when chapter is empty.
         LichessStudyChapter = "lichessStudyChapter" fn lichess_study_chapter(
             id: LichessId,
@@ -881,6 +891,14 @@ core_api! {
             incremental: Option<bool>,
             based_on: Option<crate::check::ChapterPgn>
         ) -> StudyCommandResult;
+        /// Deletes chapter `chapter` of the linked study `id` on Lichess, then here: the study
+        /// stays linked, so its other edits still upload. Refused once the study's chapters were
+        /// moved, added or removed since the download, and for its only chapter.
+        #[writes(Studies)]
+        DeleteCloudChapter = "deleteCloudChapter" fn delete_cloud_chapter(
+            id: LibraryId,
+            chapter: LibraryId
+        ) -> Reply<StudyCommandResult>;
         /// Add or replace a played game; it becomes the most recent.
         #[writes(PlayedGames)]
         SaveArchivedGame = "saveArchivedGame" fn save_archived_game(game: ArchivedGame) -> ();

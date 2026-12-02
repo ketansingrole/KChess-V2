@@ -332,11 +332,43 @@ impl StudiesPage {
         );
     }
 
-    /// `download`: keep (or refresh) the offline copy; the study on the board takes it in.
+    /// `download`: keep (or refresh) the offline copy; the study on the board takes it in. An
+    /// offline copy Lichess has not changed since is not downloaded again: Lichess is asked when
+    /// the study last changed, without sending it.
     fn download(&mut self, item: LichessStudy, window: &mut Window, cx: &mut Context<Self>) {
         self.lichess.busy = true;
         self.lichess.message.clear();
         cx.notify();
+        let downloaded_at = self
+            .offline_copy(&item.id, cx)
+            .and_then(|copy| copy.cloud)
+            .and_then(|cloud| cloud.downloaded_at);
+        let Some(downloaded_at) = downloaded_at else {
+            self.fetch(item, window, cx);
+            return;
+        };
+        let modified = cx.global::<AppCore>().request(calls::LichessStudyModified {
+            account: Username(self.lichess.account.clone()),
+            id: LichessId(item.id.clone()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let modified = modified.await;
+            this.update_in(cx, |this, window, cx| match modified {
+                Ok(Reply::Done(Some(modified))) if modified <= downloaded_at => {
+                    this.lichess.busy = false;
+                    this.lichess.message = "Already up to date".into();
+                    cx.notify();
+                }
+                // Lichess did not say, or asking failed: the download says what is wrong.
+                _ => this.fetch(item, window, cx),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Downloads the study whole and keeps it offline.
+    fn fetch(&mut self, item: LichessStudy, window: &mut Window, cx: &mut Context<Self>) {
         // The board's own edits reach the library before the cloud copy is merged in.
         let flushed = kchess_board::analysis::save_study(window, cx);
         cx.spawn_in(window, async move |this, cx| {
@@ -385,6 +417,93 @@ impl StudiesPage {
                     .ok();
             },
         );
+    }
+
+    /// Every study of the account's kept offline, downloaded in one request. A study in a
+    /// variant KChess does not play is left out and counted.
+    fn download_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let account = self.lichess.account.clone();
+        if account.is_empty() || self.lichess.busy {
+            return;
+        }
+        self.lichess.busy = true;
+        self.lichess.message.clear();
+        cx.notify();
+        let export = cx.global::<AppCore>().request(calls::LichessStudiesExport {
+            account: Username(account.clone()),
+        });
+        let library = cx.global::<StudyHandle>().0.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let note = match export.await {
+                Ok(Reply::NeedsReconnect) => format!(
+                    "Lichess needs the study permission: connect @{account} again in Settings → My accounts."
+                ),
+                Err(cause) => kchess_app::loading::failure("studies", &cause),
+                Ok(Reply::Done(studies)) => {
+                    let (mut kept, mut skipped) = (0, 0);
+                    let mut failure = None;
+                    for study in studies {
+                        if study
+                            .chapters
+                            .iter()
+                            .any(|chapter| !crate::game::pgn_analysable(&chapter.pgn))
+                        {
+                            skipped += 1;
+                            continue;
+                        }
+                        let command = StudyCommand::Offline {
+                            account: account.clone(),
+                            remote: RemoteStudy {
+                                id: study.id,
+                                name: study.name,
+                            },
+                            chapters: study.chapters,
+                        };
+                        let Ok(answer) = cx.update(|_, cx| library.read(cx).command(command))
+                        else {
+                            return;
+                        };
+                        match answer.await {
+                            Ok(result) => {
+                                cx.update(|_, cx| {
+                                    library.update(cx, |library, cx| {
+                                        library.apply(&result);
+                                        cx.notify();
+                                    })
+                                })
+                                .ok();
+                                kept += 1;
+                            }
+                            // The library is full: the rest would fail the same way.
+                            Err(cause) => {
+                                failure = Some(cause);
+                                break;
+                            }
+                        }
+                    }
+                    let mut note = format!(
+                        "{} available offline",
+                        widgets::format_counted(kept as f64, "study", "studies")
+                    );
+                    if skipped > 0 {
+                        note.push_str(&format!(
+                            " · {skipped} in variants KChess does not play left out"
+                        ));
+                    }
+                    if let Some(cause) = failure {
+                        note = format!("{note} · {cause}");
+                    }
+                    note
+                }
+            };
+            this.update(cx, |this, cx| {
+                this.lichess.busy = false;
+                this.lichess.message = note;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// `send`: the analysis board as a chapter of a study (or a new private one).
@@ -528,6 +647,16 @@ impl StudiesPage {
                     .on_click(
                         cx.listener(|this, _, window, cx| this.load_lichess(true, window, cx)),
                     ),
+            )
+            .child(
+                Button::new("lichess-studies-download-all")
+                    .outline()
+                    .small()
+                    .icon(icon("download"))
+                    .label("Make all available offline")
+                    .loading(busy)
+                    .disabled(busy || entry.items.as_ref().is_none_or(Vec::is_empty))
+                    .on_click(cx.listener(|this, _, window, cx| this.download_all(window, cx))),
             )
             .child(div().flex_1())
             .child(send);

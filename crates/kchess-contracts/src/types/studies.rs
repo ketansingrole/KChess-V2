@@ -33,6 +33,15 @@ pub struct ChapterInput {
     pub pgn: String,
 }
 
+/// A Lichess study with its chapters, as an export of every study of an account has it.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LichessStudyCopy {
+    pub id: String,
+    pub name: String,
+    pub chapters: Vec<ChapterInput>,
+}
+
 /// A Lichess study a local one is a copy of.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(expecting = "an object")]
