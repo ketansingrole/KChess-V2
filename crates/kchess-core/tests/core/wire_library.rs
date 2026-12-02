@@ -20,6 +20,7 @@ const STAMPED: &[&str] = &[
     "at",
     "playedAt",
     "updatedAt",
+    "downloadedAt",
     "exportedAt",
     "importedAt",
     "dueAt",

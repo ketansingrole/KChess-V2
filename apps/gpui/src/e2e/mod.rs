@@ -44,6 +44,7 @@ mod shell;
 mod social;
 mod stability;
 mod studies;
+mod teams;
 mod tournaments;
 mod watch;
 mod watch_tv;

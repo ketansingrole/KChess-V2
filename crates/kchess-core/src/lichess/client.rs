@@ -432,6 +432,23 @@ impl<'c> Request<'c> {
         })
     }
 
+    /// The answer's header `name`, for a request whose body is not read (`HEAD`).
+    pub async fn read_header(mut self, name: &str) -> Result<Option<String>> {
+        let Admitted { response, hold } = self.admit().await?;
+        let status = response.status().as_u16();
+        if !(200..300).contains(&status) {
+            drop(hold);
+            return Err(self.refused(response).await);
+        }
+        let value = response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string);
+        drop(hold);
+        Ok(value)
+    }
+
     /// Sends the request; the answer's body is not read for data (Lichess answers `204`).
     pub async fn send(self) -> Result<()> {
         self.read_text(None).await.map(|_| ())

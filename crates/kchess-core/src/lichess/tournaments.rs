@@ -308,22 +308,9 @@ struct RawArenaList {
     finished: List<RawArena>,
 }
 
-/// A team of the account; a key of another shape reads as empty.
-#[derive(Default, Deserialize)]
-struct RawTeam {
-    #[serde(default)]
-    id: Loose<String>,
-    #[serde(default)]
-    name: Loose<String>,
-    #[serde(default)]
-    leaders: List<RawLightUser>,
-}
-
-/// `{ id?, name }`: a player as a team or a team battle names them.
+/// `{ id?, name }`: a player as a team battle names them.
 #[derive(Deserialize)]
 struct RawLightUser {
-    #[serde(default)]
-    id: Loose<String>,
     name: Text<40>,
     #[serde(default)]
     title: Option<Text<8>>,
@@ -766,52 +753,26 @@ struct TeamEvents {
 /// The upcoming arenas and Swiss events of the account's teams (the first eight teams), and the
 /// teams it leads. A team whose events cannot be read adds a problem and the others still load.
 async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) -> CoreResult<()> {
-    // Lichess lists a player's teams only to signed-in apps; a rejected login falls back.
-    let path = format!("/api/team/of/{}", path_segment(account));
-    let teams: Loose<Vec<Loose<RawTeam>>> = lichess
-        .as_owner(account, UsageKind::Tournament, |auth| {
-            let path = &path;
-            async move { lichess.client().get(path, &auth).read_json().await }
-        })
-        .await?;
-    let teams = teams
-        .0
-        .ok_or_else(|| CoreError::new("Lichess sent an unreadable team list."))?;
+    let teams = super::teams::teams_of(lichess, account, UsageKind::Tournament).await?;
     // Lichess asks for one request at a time; a few teams are plenty.
     for raw_team in teams.into_iter().take(8) {
-        let raw_team = raw_team.0.unwrap_or_default();
-        let leads = each(&raw_team.leaders).any(|leader| {
-            leader.name.eq_ignore_ascii_case(account)
-                || leader
-                    .id
-                    .0
-                    .as_deref()
-                    .is_some_and(|id| id.eq_ignore_ascii_case(account))
-        });
+        let leads = raw_team
+            .leaders
+            .iter()
+            .any(|leader| leader.eq_ignore_ascii_case(account));
         let team = TournamentTeam {
-            id: raw_team.id.0.unwrap_or_default(),
-            name: raw_team.name.0.unwrap_or_default(),
+            id: raw_team.id,
+            name: raw_team.name,
         };
         if leads {
             events.led_teams.push(team.clone());
         }
-        let path = format!("/api/team/{}/swiss", path_segment(&team.id));
+        let upcoming = |summary: &TournamentSummary| summary.status != TournamentStatus::Finished;
         // A malformed line fails the team's read as it arrives.
-        let outcome = lichess
-            .client()
-            .get(
-                &path,
-                &lichess.client().counted(account, UsageKind::Tournament),
-            )
-            .query(&[("max", "10")])
-            .records("tournament", usize::MAX, |raw: Loose<RawSwiss>| {
-                let (summary, _) = swiss_read(raw.0?, Some(team.clone()));
-                (summary.status != TournamentStatus::Finished).then_some(summary)
-            })
-            .await;
+        let outcome = team_swiss(lichess, account, &team.id, Some(&team)).await;
         let swiss_failed = outcome.is_err();
         match outcome {
-            Ok(summaries) => events.swiss.extend(summaries),
+            Ok(summaries) => events.swiss.extend(summaries.into_iter().filter(upcoming)),
             Err(cause) => {
                 lichess.host().log(
                     Level::Warn,
@@ -825,22 +786,9 @@ async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) 
                 ));
             }
         }
-        let path = format!("/api/team/{}/arena", path_segment(&team.id));
-        let outcome = lichess
-            .client()
-            .get(
-                &path,
-                &lichess.client().counted(account, UsageKind::Tournament),
-            )
-            .query(&[("max", "10")])
-            .records("tournament", usize::MAX, |raw: Loose<RawArena>| {
-                let mut summary = arena_summary(raw.0?);
-                summary.team = Some(team.clone());
-                (summary.status != TournamentStatus::Finished).then_some(summary)
-            })
-            .await;
+        let outcome = team_arenas(lichess, account, &team.id, Some(&team)).await;
         match outcome {
-            Ok(summaries) => events.arenas.extend(summaries),
+            Ok(summaries) => events.arenas.extend(summaries.into_iter().filter(upcoming)),
             Err(cause) => {
                 lichess.host().log(
                     Level::Warn,
@@ -860,6 +808,55 @@ async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) 
         }
     }
     Ok(())
+}
+
+/// How many of a team's latest arenas and Swiss events are read.
+const TEAM_EVENTS: &str = "10";
+
+/// The latest Swiss events of the team `id` (ten at most), finished ones too, counted against
+/// `account`; each names `team` when given. An unreadable event is left out.
+pub(crate) async fn team_swiss(
+    lichess: &Lichess,
+    account: &str,
+    id: &str,
+    team: Option<&TournamentTeam>,
+) -> CoreResult<Vec<TournamentSummary>> {
+    let path = format!("/api/team/{}/swiss", path_segment(id));
+    lichess
+        .client()
+        .get(
+            &path,
+            &lichess.client().counted(account, UsageKind::Tournament),
+        )
+        .query(&[("max", TEAM_EVENTS)])
+        .records("tournament", usize::MAX, |raw: Loose<RawSwiss>| {
+            Some(swiss_read(raw.0?, team.cloned()).0)
+        })
+        .await
+}
+
+/// The latest arenas of the team `id` (ten at most), finished ones too, as `team_swiss` reads
+/// its Swiss events.
+pub(crate) async fn team_arenas(
+    lichess: &Lichess,
+    account: &str,
+    id: &str,
+    team: Option<&TournamentTeam>,
+) -> CoreResult<Vec<TournamentSummary>> {
+    let path = format!("/api/team/{}/arena", path_segment(id));
+    lichess
+        .client()
+        .get(
+            &path,
+            &lichess.client().counted(account, UsageKind::Tournament),
+        )
+        .query(&[("max", TEAM_EVENTS)])
+        .records("tournament", usize::MAX, |raw: Loose<RawArena>| {
+            let mut summary = arena_summary(raw.0?);
+            summary.team = team.cloned();
+            Some(summary)
+        })
+        .await
 }
 
 /// One tournament with its leaderboard (`tournament`). As `account` it also says whether you are
