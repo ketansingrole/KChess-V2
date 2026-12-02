@@ -1,188 +1,72 @@
 //! The core in a frontend's own process (`Mode::Embedded`): what the programs that host the core
 //! (the app, the command line) hand `CoreHandle::open` as `Options::embed`, so the handle and the
 //! crates a frontend is built from never build the core themselves.
+//!
+//! It is served exactly as the shared service serves its socket (`server::handle`), over a pipe
+//! in this process: the same frames, checks, connection ids, event routing and cancellation. A
+//! frontend, and every test of one, runs the path its people run.
 
-use std::future::Future;
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
-use kchess_client::{
-    BoxFuture, ClientEvent, EMBEDDED_CONNECTION, Embed, EmbeddedCore, Embedding, Log,
-};
-use kchess_contracts::calls::CoreCall;
-use kchess_contracts::core_api::TypedCore;
-use kchess_contracts::{CoreError, CoreEvent, HostReply, Level};
-use kchess_core::connection::{APP, ClientInfo};
+use kchess_client::{BoxFuture, Embed, Embedding, InProcessCore, transport::Stream};
 use kchess_core::{Core, Host};
-use serde_json::Value;
-use tokio::sync::{mpsc, oneshot};
+
+use crate::discovery;
+use crate::server::{ServiceHost, State, handle};
+
+/// How much a pipe between a frontend and its core holds before a writer waits.
+const PIPE: usize = 256 * 1024;
 
 /// Opens a core in this process for the frontend that asks.
 pub fn embed() -> Embed {
-    Arc::new(|embedding| open(embedding).map(|core| core as Arc<dyn EmbeddedCore>))
+    Arc::new(|embedding| open(embedding).map(|core| core as Arc<dyn InProcessCore>))
 }
 
-/// The core's host in an embedded core: its events go to the frontend's channel.
-struct Forward {
-    events: mpsc::UnboundedSender<ClientEvent>,
-    log: Log,
+/// A core served in this process.
+pub struct InProcess {
+    state: Arc<State>,
 }
 
-impl Host for Forward {
-    fn log(&self, level: Level, scope: &str, message: &str) {
-        (self.log)(level, scope, message);
-    }
-
-    fn emit(&self, event: CoreEvent) {
-        // The frontend has gone when the receiver is dropped; late events have nowhere to go.
-        let _ = self.events.send(ClientEvent::Event(event));
-    }
+fn open(embedding: Embedding) -> Result<Arc<InProcess>, String> {
+    let Embedding { config, log } = embedding;
+    let host = Arc::new(ServiceHost::logging_to(log));
+    let core = Core::open(config, Arc::clone(&host) as Arc<dyn Host>).map_err(|e| e.message)?;
+    core.serve_connections();
+    let token = discovery::new_token().map_err(|error| format!("No token: {error}"))?;
+    Ok(Arc::new(InProcess {
+        state: State::new(Arc::new(core), host, token),
+    }))
 }
 
-/// A core embedded by one frontend, whose connection is the core's own app (`APP`).
-struct Embedded {
-    core: Arc<Core>,
-    /// The frontend's calls in the order it made them, for `start_in_order`.
-    calls: mpsc::UnboundedSender<Call>,
-}
-
-/// A call waiting for its turn to start: given the core (`None` once it has gone), it starts the
-/// call and sends its answer where its caller waits.
-type Call = Box<dyn FnOnce(Option<Arc<Core>>) + Send>;
-
-/// What a call whose core has gone answers.
-const STOPPED: &str = "The KChess core stopped.";
-
-/// Starts each call in the order the frontend made it, then lets it run on beside the others. A
-/// call spawned straight from the frontend started whenever a worker picked it up, so a stop
-/// made before a start could stop nothing and leave the start running.
-async fn start_in_order(core: Weak<Core>, mut calls: mpsc::UnboundedReceiver<Call>) {
-    while let Some(start) = calls.recv().await {
-        start(core.upgrade());
+impl InProcess {
+    /// The core, for a test that reaches past the protocol.
+    pub fn core(&self) -> &Arc<Core> {
+        self.state.core()
     }
 }
 
-/// Starts `work` on `core` in its turn, unless its caller has gone, and sends its answer.
-fn begin<T, W>(
-    core: Option<Arc<Core>>,
-    work: impl FnOnce(Arc<Core>) -> W,
-    mut answer: oneshot::Sender<Result<T, CoreError>>,
-) where
-    T: Send + 'static,
-    W: Future<Output = Result<T, CoreError>> + Send + 'static,
-{
-    // Dropped before its turn: nobody waits for it.
-    if answer.is_closed() {
-        return;
+impl InProcessCore for InProcess {
+    fn connect(&self) -> Result<(Stream, String), String> {
+        let (client, server) = tokio::io::duplex(PIPE);
+        let state = Arc::clone(&self.state);
+        tokio::spawn(async move { handle(state, Box::new(server), true).await });
+        Ok((Box::new(client), self.state.token().to_string()))
     }
-    let Some(core) = core else {
-        let _ = answer.send(Err(CoreError::new(STOPPED)));
-        return;
-    };
-    let call = kchess_core::tasks::started(work(core));
-    // Boxed, so tokio's task machinery is compiled once rather than once per kind of call (201
-    // copies, most of this crate's build).
-    let task: BoxFuture<()> = Box::pin(async move {
-        // Its caller dropped it: the core stops the work, not only the reply.
-        let answered = tokio::select! {
-            biased;
-            answered = call => Some(answered),
-            () = answer.closed() => None,
-        };
-        if let Some(answered) = answered {
-            let _ = answer.send(answered);
-        }
-    });
-    tokio::spawn(task);
-}
 
-fn open(embedding: Embedding) -> Result<Arc<Embedded>, String> {
-    let Embedding {
-        config,
-        hello,
-        events,
-        log,
-    } = embedding;
-    let core = Core::open(config, Arc::new(Forward { events, log })).map_err(|e| e.message)?;
-    core.embedded_by(ClientInfo {
-        kind: hello.kind,
-        release: kchess_client::protocol::release(),
-        capabilities: hello.capabilities,
-    });
-    let core = Arc::new(core);
-    let (calls, queued) = mpsc::unbounded_channel();
-    tokio::spawn(start_in_order(Arc::downgrade(&core), queued));
-    Ok(Arc::new(Embedded { core, calls }))
-}
-
-impl Embedded {
-    /// Queues `work` behind the calls made before it; its answer, or why there is none.
-    fn queue<T, W>(
-        &self,
-        work: impl FnOnce(Arc<Core>) -> W + Send + 'static,
-    ) -> BoxFuture<Result<T, CoreError>>
-    where
-        T: Send + 'static,
-        W: Future<Output = Result<T, CoreError>> + Send + 'static,
-    {
-        let (answer, answered) = oneshot::channel();
-        let start: Call = Box::new(move |core| begin(core, work, answer));
-        let queued = self.calls.send(start).is_ok();
-        Box::pin(async move {
-            if !queued {
-                return Err(CoreError::new(STOPPED));
-            }
-            answered
-                .await
-                .unwrap_or_else(|_| Err(CoreError::new(STOPPED)))
-        })
+    fn close(&self) -> BoxFuture<()> {
+        let core = Arc::clone(self.state.core());
+        Box::pin(async move { core.close().await })
     }
 }
-
-/// A typed call goes to the core in its types (`Core::call_typed`), in the same queue as the
-/// calls by name.
-impl TypedCore for Embedded {
-    fn run<C: CoreCall>(self: Arc<Self>, call: C) -> BoxFuture<Result<C::Answer, CoreError>> {
-        self.queue(move |core| async move { core.call_typed(call).await })
-    }
-}
-
-impl EmbeddedCore for Embedded {
-    fn call(
-        self: Arc<Self>,
-        method: String,
-        args: Vec<Value>,
-    ) -> BoxFuture<Result<Value, CoreError>> {
-        self.queue(move |core| async move { core.call(&method, args).await })
-    }
-
-    fn host_reply(&self, id: u64, reply: HostReply) -> Result<(), CoreError> {
-        self.core.host_reply(id, reply)
-    }
-
-    fn focus(&self, focused: bool) {
-        self.core.focus(APP, focused);
-    }
-
-    fn suspend(&self) {
-        self.core.suspend_connection(APP);
-    }
-
-    fn close(self: Arc<Self>) -> BoxFuture<()> {
-        Box::pin(async move { self.core.close().await })
-    }
-}
-
-// The handle names the embedding frontend's connection without the core.
-const _: () = assert!(EMBEDDED_CONNECTION == APP);
 
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
 
-    use kchess_client::{Answer, CoreHandle, Hello, Mode, Options};
-    use kchess_contracts::{Capability, HostRequest};
+    use kchess_client::{Answer, ClientEvent, CoreHandle, Hello, Log, Mode, Options};
+    use kchess_contracts::{Capability, CoreError, CoreEvent, HostReply, HostRequest};
     use kchess_core::Config;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::*;
 
@@ -197,7 +81,7 @@ mod tests {
     }
 
     /// The core a test's handle opened, kept where the test can reach it.
-    type Opened = Arc<Mutex<Option<Arc<Embedded>>>>;
+    type Opened = Arc<Mutex<Option<Arc<InProcess>>>>;
 
     fn embedded(profile: &std::path::Path, answer: Option<Answer>) -> (Options, Opened) {
         embedded_as(
@@ -218,7 +102,7 @@ mod tests {
             Arc::new(move |embedding| {
                 let core = open(embedding)?;
                 *lock(&opened) = Some(Arc::clone(&core));
-                Ok(core as Arc<dyn EmbeddedCore>)
+                Ok(core as Arc<dyn InProcessCore>)
             })
         };
         let options = Options {
@@ -236,8 +120,13 @@ mod tests {
         (options, opened)
     }
 
-    fn inner(opened: &Opened) -> Arc<Embedded> {
-        lock(opened).clone().expect("the embedded core")
+    fn inner(opened: &Opened) -> Arc<Core> {
+        Arc::clone(
+            lock(opened)
+                .as_ref()
+                .expect("the core in this process")
+                .core(),
+        )
     }
 
     /// A frontend that answers where requests arrive is never handed one, and its answer
@@ -256,7 +145,6 @@ mod tests {
         let (options, opened) = embedded(profile.path(), Some(answer));
         let (core, mut events) = CoreHandle::open(options).await.expect("opens");
         let answer = inner(&opened)
-            .core
             .capabilities()
             .request(HostRequest::Focus)
             .await
@@ -295,9 +183,9 @@ mod tests {
         core.close().await;
     }
 
-    /// Typed calls, which reach the core in their types, join the same queue as the calls by
-    /// name when they are made, not when they are first awaited: mixed, and awaited last to
-    /// first, they still take effect in the order they were made.
+    /// Typed calls join the same queue as the calls by name when they are made, not when they
+    /// are first awaited: mixed, and awaited last to first, they still take effect in the order
+    /// they were made.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn typed_calls_and_calls_by_name_share_one_order() {
         use kchess_contracts::calls::{SetViewPreference, ViewPreferences};
@@ -325,96 +213,6 @@ mod tests {
         }
         let preferences = core.request(ViewPreferences {}).await.expect("read");
         assert_eq!(preferences.book_page, Some(199));
-        core.close().await;
-    }
-
-    /// A typed call on the embedded core answers as the same call by name: the same answer, the
-    /// same refusal of its arguments, the same write, the same refusal while help is withheld.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_typed_call_answers_as_the_same_call_by_name() {
-        use kchess_contracts::calls::{self, CoreCall};
-        use kchess_contracts::check::{Fen, LibraryId, Moves};
-        use kchess_contracts::types::ViewPreference;
-
-        /// `call` typed, and by name with its answer read as a frontend reads it.
-        async fn both<C: CoreCall + Clone>(
-            core: &CoreHandle,
-            call: C,
-        ) -> [Result<C::Answer, String>; 2] {
-            let typed = core
-                .request(call.clone())
-                .await
-                .map_err(|refused| refused.message);
-            let args = call.args().expect("args");
-            let by_name = core
-                .call(C::METHOD, args)
-                .await
-                .and_then(kchess_contracts::calls::decode::<C>)
-                .map_err(|refused| refused.message);
-            [typed, by_name]
-        }
-        /// Alike, as far as `Debug` shows (not every answer compares).
-        fn alike<T: std::fmt::Debug>([typed, by_name]: &[T; 2]) -> bool {
-            format!("{typed:?}") == format!("{by_name:?}")
-        }
-
-        let profile = tempfile::tempdir().expect("profile");
-        let (options, _) = embedded(profile.path(), None);
-        let (core, _events) = CoreHandle::open(options).await.expect("opens");
-        let split = vec![0.25, 0.75];
-        // Each way writes its own preference, so neither hides what the other left out.
-        let typed = core.request(calls::SetViewPreference {
-            preference: ViewPreference::BookSplit(Some(split.clone())),
-        });
-        assert_eq!(typed.await, Ok(()));
-        let by_name = core.call(
-            "setViewPreference",
-            vec![json!({ "key": "kchess:book-stack", "value": split })],
-        );
-        assert_eq!(by_name.await, Ok(Value::Null));
-        let read = both(&core, calls::ViewPreferences {}).await;
-        let kept = read[0]
-            .as_ref()
-            .map(|read| [read.book_split.clone(), read.book_stack.clone()]);
-        assert_eq!(kept, Ok([Some(split.clone()), Some(split)]));
-        assert_eq!(read[0], read[1]);
-        // A name no preference has cannot be built as a typed call; refused by name, it is
-        // refused alike by its check.
-        let refused = core
-            .call(
-                "setViewPreference",
-                vec![json!({ "key": "Typed", "value": null })],
-            )
-            .await;
-        assert!(refused.is_err(), "{refused:?}");
-        let refused = both(
-            &core,
-            calls::RemoveArchivedGame {
-                id: LibraryId(String::new()),
-            },
-        )
-        .await;
-        assert!(
-            refused[0].is_err() && refused[0] == refused[1],
-            "{refused:?}"
-        );
-        let settings = both(&core, calls::DesktopSettings {}).await;
-        assert!(settings[0].is_ok() && alike(&settings), "{settings:?}");
-
-        // A review is help a live game withholds: a core that has not yet heard from Lichess
-        // refuses it alike either way (each gate, before and after, is compared on its own by
-        // `kchess-contracts`' `a_typed_call_runs_as_the_same_call_by_name`).
-        let review = calls::ReviewGet {
-            fen: Fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1".into()),
-            moves: Moves(vec!["e2e4".into()]),
-            variant: None,
-        };
-        let reviewed = both(&core, review).await;
-        let withheld = "Review is unavailable until your Lichess game status is verified.";
-        assert!(
-            matches!(&reviewed[0], Err(refused) if refused == withheld) && alike(&reviewed),
-            "{reviewed:?}"
-        );
         core.close().await;
     }
 
@@ -466,7 +264,7 @@ mod tests {
         core.close().await;
     }
 
-    /// An embedded core's log lines reach the frontend's log.
+    /// A core in this process logs through its frontend.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn an_embedded_core_logs_through_its_frontend() {
         let profile = tempfile::tempdir().expect("profile");
@@ -495,7 +293,7 @@ mod tests {
         let profile = tempfile::tempdir().expect("profile");
         let (options, opened) = embedded(profile.path(), None);
         let (core, mut events) = CoreHandle::open(options).await.expect("opens");
-        let capabilities = inner(&opened).core.capabilities();
+        let capabilities = inner(&opened).capabilities();
         let mut asking =
             tokio::spawn(async move { capabilities.request(HostRequest::Focus).await });
         let answer = loop {
@@ -513,7 +311,7 @@ mod tests {
         };
         assert_eq!(answer, json!(true));
         core.close().await;
-        let refused = core.call("library", Vec::new()).await;
+        let refused: Result<Value, _> = core.call("library", Vec::new()).await;
         assert!(refused.is_err(), "a closed core answers nothing");
     }
 
@@ -525,14 +323,42 @@ mod tests {
         let profile = tempfile::tempdir().expect("profile");
         let (options, opened) = embedded_as(profile.path(), None, vec![Capability::Browser]);
         let (core, _events) = CoreHandle::open(options).await.expect("opens");
-        let embedded = inner(&opened);
-        let connections = embedded.core.connections();
-        let info = connections.info(APP).expect("the frontend");
+        let me = core.connection();
+        let inner = inner(&opened);
+        let connections = inner.connections();
+        let info = connections.info(me).expect("the frontend");
         assert_eq!(info.kind, "test");
         assert_eq!(info.capabilities, [Capability::Browser]);
-        assert_eq!(connections.route(Capability::Focus, Some(APP)), None);
+        assert_eq!(connections.route(Capability::Focus, Some(me)), None);
         assert_eq!(connections.alert_owner(), None);
-        assert_eq!(connections.route(Capability::Browser, Some(APP)), Some(APP));
+        assert_eq!(connections.route(Capability::Browser, Some(me)), Some(me));
+        core.close().await;
+    }
+
+    /// The frontend's writes carry its own connection as their origin, as a window's on the
+    /// shared core do: before, a core in the frontend's process named every write the app's
+    /// (connection 0), whatever connection a test or a second window believed it had.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_write_names_the_frontend_s_connection() {
+        let profile = tempfile::tempdir().expect("profile");
+        let (options, _) = embedded(profile.path(), None);
+        let (core, mut events) = CoreHandle::open(options).await.expect("opens");
+        core.call("clearNotifications", vec![])
+            .await
+            .expect("cleared");
+        let origin = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            loop {
+                if let Some(ClientEvent::Event(CoreEvent::ProfileChanged(change))) =
+                    events.recv().await
+                {
+                    break change.origin;
+                }
+            }
+        })
+        .await
+        .expect("the change is announced");
+        assert_eq!(origin, core.connection());
+        assert_ne!(origin, 0, "a connection of its own, not the app's");
         core.close().await;
     }
 }

@@ -8,7 +8,7 @@
 
 use serde_json::Value;
 
-pub use crate::api::{Assist, BoxFuture, Method, Param, RunsCall, TypedCore};
+pub use crate::api::{Assist, BoxFuture, Method, Param};
 use crate::api::{answer, core_api, count_error};
 use crate::check::*;
 use crate::error::CoreError;

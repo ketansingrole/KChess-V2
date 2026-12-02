@@ -3,13 +3,12 @@
 
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Arc;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::core_api::{CoreApi, EmbeddedCalls};
+use crate::core_api::CoreApi;
 use crate::error::{CoreError, ErrorKind};
 use crate::types::{Assistance, ProfileArea};
 
@@ -36,32 +35,6 @@ pub trait CoreCall: Send + Sized + 'static {
         self,
         api: &A,
     ) -> impl Future<Output = Result<Self::Answer, CoreError>> + Send;
-    /// The call made on a core in this process, queued before this returns.
-    fn embedded<E: EmbeddedCalls + ?Sized>(
-        self,
-        core: Arc<E>,
-    ) -> BoxFuture<Result<Self::Answer, CoreError>>;
-}
-
-/// A core in this process that runs typed calls: what the embedded core implements, which makes
-/// it `EmbeddedCalls`.
-pub trait TypedCore: Send + Sync + 'static {
-    /// Runs `call`, queued before this returns: calls start in the order they were made.
-    fn run<C: CoreCall>(self: Arc<Self>, call: C) -> BoxFuture<Result<C::Answer, CoreError>>
-    where
-        Self: Sized;
-}
-
-/// The typed call `C` on a core in this process, callable on a `dyn` core: `EmbeddedCalls` is
-/// one of these for every call.
-pub trait RunsCall<C: CoreCall>: Send + Sync {
-    fn run_call(self: Arc<Self>, call: C) -> BoxFuture<Result<C::Answer, CoreError>>;
-}
-
-impl<C: CoreCall, T: TypedCore> RunsCall<C> for T {
-    fn run_call(self: Arc<Self>, call: C) -> BoxFuture<Result<C::Answer, CoreError>> {
-        TypedCore::run(self, call)
-    }
 }
 
 /// The core's answer to `C` in its shape, or an error that names the method.
@@ -272,12 +245,6 @@ macro_rules! core_api {
                         let args = self.checked();
                         async move { super::runs::$fn(api, args?).await }
                     }
-                    fn embedded<E: super::EmbeddedCalls + ?Sized>(
-                        self,
-                        core: ::std::sync::Arc<E>,
-                    ) -> crate::api::BoxFuture<Result<$answer, crate::error::CoreError>> {
-                        crate::api::RunsCall::<$call>::run_call(core, self)
-                    }
                 }
             )*)*
         }
@@ -368,14 +335,6 @@ macro_rules! core_api {
                 }
             )*)*
         }
-
-        /// A core in this process, as a frontend's handle calls it without knowing its type:
-        /// every typed call (`TypedCore` makes a core one).
-        pub trait EmbeddedCalls: $(
-            $(crate::api::RunsCall<calls::$call> +)*
-        )* Send + Sync {}
-
-        impl<T: crate::api::TypedCore> EmbeddedCalls for T {}
 
         /// The core's API: every area's methods, and what the generated dispatch asks of it.
         pub trait CoreApi: $($area +)* Sync {

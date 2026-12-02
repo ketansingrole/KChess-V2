@@ -6,7 +6,6 @@
 //! analysis and game review. They share the one database (`store::Database`) and the battery
 //! reading the scheduler consults.
 
-use kchess_contracts::calls::CoreCall;
 use kchess_contracts::types::AlertOwner;
 use kchess_contracts::{CoreEvent, HostReply};
 use serde_json::Value;
@@ -347,13 +346,6 @@ impl Core {
     /// Unknown methods and malformed arguments are errors.
     pub async fn call(&self, method: &str, args: Vec<Value>) -> Result<Value> {
         self.call_as(APP, method, args).await
-    }
-
-    /// Run a typed call (`kchess_contracts::calls`) for the app embedding this core: as `call`
-    /// runs it by name, with the same checks, gates and turn, but its arguments and its answer
-    /// handed over in their types rather than written as JSON and read back.
-    pub async fn call_typed<C: CoreCall>(&self, call: C) -> Result<C::Answer> {
-        caught_as(APP, C::METHOD, self.in_turn(Box::pin(call.run(self)))).await
     }
 
     /// Run one method for client `connection` (`connect`): what it starts (an analysis, a watch,

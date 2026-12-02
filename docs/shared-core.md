@@ -1,8 +1,8 @@
 # Shared core: one core per profile, any number of KChess windows
 
 Status: built, 2026-10-26. Its clients are the app and the CLI (`kchess-cli`). Stages 1–6 have
-shipped, except that the app still accepts `KCHESS_CORE_MODE=embedded` (the end-to-end tests use
-it) and there is no MCP client.
+shipped, except that there is no MCP client. A core in a frontend's own process
+(`KCHESS_CORE_MODE=embedded`, the end-to-end tests) is served over the same protocol, in a pipe.
 
 ## Why
 
@@ -311,24 +311,26 @@ older one; nothing tries to make two versions work together.
 ## Clients
 
 - Both frontends hold their core through `kchess_client::CoreHandle` (`crates/kchess-client`,
-  `handle.rs`): one shared or embedded backend, one event channel, typed calls, host replies,
+  `handle.rs`): one connection, to the shared core or to one in this process, one event channel, typed calls, host replies,
   focus, `suspend` and `close` with one meaning each, and, for the app, a reconnect after the
   service stops. Both configure it through `kchess_client::Layout` (`layout.rs`): the profile, the
   engines, the speech helper, the service binary and the test switches, read once as the frontend
   starts. `kchess-client` does not depend on the core: an embedded core is opened by
   `kchess_service::embed`, which the app's and the CLI's `core.rs` pass in, so the crates the app
   is built from do not rebuild when the core changes.
-- Only the socket carries JSON text. An embedded core is handed a typed call in its types and
-  hands back its answer as it is (`CoreCall::embedded`, `Core::call_typed`): the arguments are
-  written as JSON values, which their checks read as they read the socket's, and the checks, assistance gates and reports are the ones
-  the dispatch by name runs (`core_api!`'s `runs`).
+- One protocol, wherever the core runs. A core in the frontend's own process is served by the
+  service's own connection handler (`server::handle`) over an in-process pipe
+  (`kchess_service::embedded`): the same frames, token, connection ids, event routing and
+  cancellation as the socket. A frontend and its tests therefore run the path people run; before,
+  an embedded core was handed typed calls directly and named every write connection 0, so tests
+  never exercised the protocol.
 - **GPUI.** `CoreBridge` (`apps/gpui/src/core.rs`) runs the handle on its runtime; views do not
   change. `answer_host` answers routed `host:request`s on the UI thread.
 - **CLI** (`apps/cli`), **and MCP (later).** Socket clients without a window: the CLI declares
   only `browser`, whose requests the handle answers as they arrive. If no service runs, they start one; it stops 10
   seconds after they disconnect.
-- **Embedded mode for tests.** `KCHESS_CORE_MODE=embedded` keeps an in-process core for tests that
-  need no second process (the app's end-to-end tests).
+- **A core in this process.** `KCHESS_CORE_MODE=embedded` serves the core in the frontend's own
+  process for tests that need no second process (the app's end-to-end tests), over the protocol.
 
 ## Install, update and uninstall
 

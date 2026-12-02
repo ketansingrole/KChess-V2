@@ -43,14 +43,29 @@ pub struct ServeOptions {
 /// A client's queue of frames, and what cuts it off.
 type Outlet = (mpsc::Sender<Frame>, Arc<Notify>);
 
+/// Where the core's log lines go: the service's own log file, or the frontend that serves the core
+/// in its own process.
+enum Sink {
+    File(Mutex<Option<std::fs::File>>),
+    Frontend(kchess_client::Log),
+}
+
 /// The core's host in the service: events become frames for the connections they are for.
-struct ServiceHost {
+pub(crate) struct ServiceHost {
     /// Each client's queue, and what cuts it off.
     clients: Mutex<HashMap<u64, Outlet>>,
-    log: Mutex<Option<std::fs::File>>,
+    log: Sink,
 }
 
 impl ServiceHost {
+    /// The host of a core served in a frontend's own process: its lines go to the frontend's log.
+    pub(crate) fn logging_to(log: kchess_client::Log) -> ServiceHost {
+        ServiceHost {
+            clients: Mutex::new(HashMap::new()),
+            log: Sink::Frontend(log),
+        }
+    }
+
     fn new(profile: &std::path::Path) -> ServiceHost {
         let path = profile.join("logs").join("service.log");
         let log = std::fs::create_dir_all(profile.join("logs"))
@@ -67,7 +82,7 @@ impl ServiceHost {
             });
         ServiceHost {
             clients: Mutex::new(HashMap::new()),
-            log: Mutex::new(log),
+            log: Sink::File(Mutex::new(log)),
         }
     }
 
@@ -135,7 +150,11 @@ fn frame(event: CoreEvent) -> serde_json::Result<Frame> {
 
 impl Host for ServiceHost {
     fn log(&self, level: Level, scope: &str, message: &str) {
-        if let Ok(mut log) = self.log.lock()
+        let file = match &self.log {
+            Sink::File(file) => file,
+            Sink::Frontend(log) => return log(level, scope, message),
+        };
+        if let Ok(mut log) = file.lock()
             && let Some(file) = log.as_mut()
         {
             let at = kchess_core::time::now_ms();
@@ -174,7 +193,7 @@ impl Host for ServiceHost {
     }
 }
 
-struct State {
+pub(crate) struct State {
     core: Arc<Core>,
     host: Arc<ServiceHost>,
     token: String,
@@ -189,6 +208,34 @@ struct State {
     /// Set, under its lock, when a sole client of another release closes this core: admission
     /// takes the same lock, so no client is welcomed into a core that is closing.
     closing: Mutex<bool>,
+}
+
+impl State {
+    /// What serving `core` keeps: its host, the token a client's `hello` must carry, and its
+    /// clients.
+    pub(crate) fn new(core: Arc<Core>, host: Arc<ServiceHost>, token: String) -> Arc<State> {
+        Arc::new(State {
+            core,
+            host,
+            token,
+            release: protocol::release(),
+            protocol: protocol::protocol(),
+            active: AtomicUsize::new(0),
+            handshakes: Semaphore::new(HANDSHAKES),
+            changed: Notify::new(),
+            shutdown: Notify::new(),
+            closing: Mutex::new(false),
+        })
+    }
+
+    /// The token a client's `hello` must carry.
+    pub(crate) fn token(&self) -> &str {
+        &self.token
+    }
+
+    pub(crate) fn core(&self) -> &Arc<Core> {
+        &self.core
+    }
 }
 
 /// Opens the profile's core and serves it until it has been idle for `options.idle`. Fails when
@@ -247,18 +294,7 @@ pub async fn serve(options: ServeOptions) -> Result<(), String> {
         ),
     );
 
-    let state = Arc::new(State {
-        core: Arc::clone(&core),
-        host: Arc::clone(&host),
-        token,
-        release: info.release.clone(),
-        protocol: info.protocol.clone(),
-        active: AtomicUsize::new(0),
-        handshakes: Semaphore::new(HANDSHAKES),
-        changed: Notify::new(),
-        shutdown: Notify::new(),
-        closing: Mutex::new(false),
-    });
+    let state = State::new(Arc::clone(&core), Arc::clone(&host), token);
     tokio::spawn(idle_watch(Arc::clone(&state), options.idle));
 
     loop {
@@ -341,7 +377,7 @@ fn version_refusal(core: &str, client: &str) -> String {
 }
 
 /// One client, from `hello` to its last frame.
-async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
+pub(crate) async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
     let Ok(handshake) = state.handshakes.try_acquire() else {
         return;
     };
@@ -693,7 +729,7 @@ mod tests {
     fn a_full_queue_drops_only_progress() {
         let host = ServiceHost {
             clients: Mutex::new(HashMap::new()),
-            log: Mutex::new(None),
+            log: Sink::File(Mutex::new(None)),
         };
         let connected = |host: &ServiceHost| host.clients.lock().expect("clients").contains_key(&1);
         let (sender, _queue) = mpsc::channel(1);
