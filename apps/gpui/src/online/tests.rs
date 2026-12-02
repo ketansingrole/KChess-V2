@@ -48,6 +48,49 @@ fn each_resume_is_counted_as_it_starts(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(app.with_window(|_, cx| online.read(cx).resumes), before + 2);
 }
 
+/// A seek made after the core reported the check for a game in progress over, but before the
+/// check answered, stays: the answer put the page back to its form while Lichess held the seek
+/// (`e2e::live_game::a_seek_waits_for_the_check_for_a_game_in_progress`, found with
+/// `KCHESS_TEST_JITTER=20`, `SEED=12227702194085158620`).
+#[gpui_kit::test]
+fn a_seek_made_as_the_check_ends_stays(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_domain::online_game::connection::{Lane, OnlinePhase};
+    use kchess_domain::online_game::model::GamePhase;
+    let mut app = started(cx, None);
+    let online = settled(&mut app);
+    let held = app.with_window(|_, cx| {
+        cx.global::<kchess_app::core::AppCore>()
+            .bridge
+            .hold("resumeOnline")
+    });
+    let before = app.with_window(|_, cx| online.read(cx).model.state_epoch);
+    app.with_window(|_, cx| super::resume(online.clone(), cx));
+    app.wait_for("the check's answer to be held", |_, _| held.held() > 0);
+    // The core reported this check over before it answered; the seek starts then.
+    app.wait_for("the check's report", |_, cx| {
+        let model = &online.read(cx).model;
+        model.state_epoch > before
+            && model.online_connection.as_ref().is_some_and(|connection| {
+                connection.lane == Lane::Game && connection.phase != OnlinePhase::Checking
+            })
+    });
+    app.with_window(|_, cx| {
+        online.update(cx, |online, cx| {
+            online.set_phase(GamePhase::Seeking, cx);
+            // The check's answer alone puts the first wait back.
+            online.recheck_after = std::time::Duration::from_secs(4 * 60);
+        })
+    });
+    held.release();
+    app.wait_for("the check's answer", |_, cx| {
+        online.read(cx).recheck_after == super::RECHECK_FIRST
+    });
+    assert_eq!(
+        app.with_window(|_, cx| online.read(cx).model.online_phase),
+        GamePhase::Seeking
+    );
+}
+
 /// A game being played redraws its clocks as they tick, and nothing else does.
 #[gpui_kit::test]
 fn a_game_being_played_redraws_as_its_clocks_tick(cx: &mut gpui_kit::TestAppContext) {

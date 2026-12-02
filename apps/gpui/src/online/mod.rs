@@ -1076,7 +1076,17 @@ fn resume_quietly(state: Entity<OnlineState>, quiet_first: bool, cx: &mut App) {
                         state.model.online_phase = GamePhase::Disconnected;
                     }
                 }
-                Ok(_) => state.model.online_phase = GamePhase::Idle,
+                // No game: the check's own state ends. A seek made once the core reported the
+                // check over, before this answer came, stays: the page went back to its form
+                // while Lichess held the seek.
+                Ok(_) => {
+                    if !matches!(
+                        state.model.online_phase,
+                        GamePhase::Playing | GamePhase::Seeking
+                    ) {
+                        state.model.online_phase = GamePhase::Idle;
+                    }
+                }
                 Err(cause) => {
                     log(&format!("resuming online game failed: {}", cause.message));
                     if let Some(connection) = state.model.online_connection.as_mut()
@@ -1084,7 +1094,10 @@ fn resume_quietly(state: Entity<OnlineState>, quiet_first: bool, cx: &mut App) {
                     {
                         connection.phase = OnlinePhase::Disconnected;
                     }
-                    if state.model.online_phase != GamePhase::Playing {
+                    if !matches!(
+                        state.model.online_phase,
+                        GamePhase::Playing | GamePhase::Seeking
+                    ) {
                         state.model.online_phase = GamePhase::Idle;
                     }
                     // The core keeps help locked until a check answers: nothing else asks again.

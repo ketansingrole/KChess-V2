@@ -645,7 +645,7 @@ fn replayed<T: Tally>(
     target: &Target,
     stop: &AtomicBool,
 ) -> Result<T> {
-    let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let workers = kchess_host::env::cores();
     let file = db
         .path()
         .filter(|path| !path.is_empty())

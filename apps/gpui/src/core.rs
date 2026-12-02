@@ -91,7 +91,8 @@ pub fn start(data_dir: PathBuf, cx: &mut App) -> Result<(), String> {
     if matches!(mode, Mode::Service { .. }) {
         kchess_app::crashes::report_panics();
     }
-    let (bridge, mut receiver) = open(config, mode)?;
+    let (bridge, receiver) = open(config, mode)?;
+    let mut receiver = bridge.deliver(receiver);
     if let Some(test) = test {
         if let Some(audio) = test.voice_audio.clone() {
             cx.set_global(kchess_board::voice::capture::TestAudio(audio));

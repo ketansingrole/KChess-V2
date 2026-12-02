@@ -19,10 +19,36 @@ fn allowed(app: &mut Harness) -> bool {
 fn check_failed(cx: &mut gpui_kit::TestAppContext) -> (Harness, Handle) {
     let mut app = Harness::start(cx);
     let lichess = app.connect_with("Tester", false, |session| session.fail_check = true);
+    // The core reports the failed check before it answers, and the answer sets the retry.
     app.wait_for("the check to fail", |_, cx| {
-        crate::online::handle(cx).read(cx).pause() == Some(Pause::Unverified)
+        let state = crate::online::handle(cx).read(cx);
+        state.pause() == Some(Pause::Unverified) && state.retry_set()
     });
     (app, lichess)
+}
+
+/// A failed check is waited for until its answer, which sets the retry: the core reports the
+/// failure before it answers, so the clock moved on before the retry was set and the retry came
+/// after the test stopped waiting (macOS CI, 2026-12-01; `KCHESS_TEST_JITTER=20`,
+/// `SEED=9822095787467402729`).
+#[gpui_kit::test]
+fn a_failed_checks_retry_is_set_by_its_answer(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    let held = app.hold_answers::<kchess_contracts::calls::ResumeOnline>();
+    let lichess = app.connect_with("Tester", false, |session| session.fail_check = true);
+    app.wait_for("the failed check's report", |_, cx| {
+        crate::online::handle(cx).read(cx).pause() == Some(Pause::Unverified)
+    });
+    assert!(!app.with_window(|_, cx| crate::online::handle(cx).read(cx).retry_set()));
+    held.release();
+    app.wait_for("the answer to set the retry", |_, cx| {
+        crate::online::handle(cx).read(cx).retry_set()
+    });
+    lichess.lock().fail_check = false;
+    app.cx.executor().advance_clock(Duration::from_secs(16));
+    app.wait_for("the retry to unlock engine help", |_, cx| {
+        crate::online::handle(cx).read(cx).assistance_allowed()
+    });
 }
 
 /// 2026-11-20: when the check for a game in progress failed (offline, Lichess down), the core

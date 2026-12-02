@@ -508,11 +508,11 @@ impl AnalysisPage {
             .when(self.computer.is_some(), |panel| {
                 panel.child(self.render_computer_practice(cx, &palette))
             })
-            .when(self.practice.is_some(), |panel| {
+            .when(self.practice.is_some() && self.assisted, |panel| {
                 panel.child(self.render_practice(cx, &palette))
             })
             .when(
-                self.practice.is_none() && self.computer.is_none(),
+                (self.practice.is_none() || !self.assisted) && self.computer.is_none(),
                 |panel| panel.child(self.render_engine(cx, &palette)),
             )
             .child(self.render_tabs(tool, &palette))
