@@ -692,8 +692,8 @@ impl AnalysisPage {
         let review = self
             .review(cx)
             .filter(|review| review.complete && review.key == self.mainline_key())?;
-        let (analysis, _) = self.game_analysis(cx)?;
-        Some((review, analysis))
+        let (analysis, _) = &*self.game_analysis(cx)?;
+        Some(((*review).clone(), analysis.clone()))
     }
 
     fn position(&self) -> Option<VariantPosition> {

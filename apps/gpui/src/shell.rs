@@ -247,6 +247,16 @@ fn current_handle(cx: &App) -> Option<crate::pages::PageHandle> {
     workspace(cx)?.read(cx).pages.current_handle()
 }
 
+/// Call `on_change` whenever the shell changes (the page it shows, the sidebar), until the
+/// subscription is dropped.
+pub fn observe_shell(
+    mut on_change: impl FnMut(&mut App) + 'static,
+    cx: &mut App,
+) -> Option<Subscription> {
+    let workspace = workspace(cx)?;
+    Some(cx.observe(&workspace, move |_, cx| on_change(cx)))
+}
+
 /// Copy outside a text field: the page's game as PGN, or its position as FEN where it has no
 /// game (the board editor), as its own Copy command would. Under a dialog, or on a page with
 /// nothing to copy, nothing happens.

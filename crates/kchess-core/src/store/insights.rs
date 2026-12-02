@@ -13,9 +13,9 @@
 use rusqlite::{Connection, params_from_iter, types::Value as Sql};
 use serde_json::Value;
 
-use shakmaty::fen::Fen;
 use shakmaty::san::San;
-use shakmaty::{CastlingMode, Chess, Color, Move, Position as _};
+use shakmaty::variant::VariantPosition;
+use shakmaty::{Chess, Color, Move, Position as _};
 use shakmaty_syzygy::Tablebase;
 use std::sync::Arc;
 
@@ -32,6 +32,8 @@ use kchess_contracts::types::{
 use kchess_domain::gamedb::patterns;
 use kchess_domain::js;
 use kchess_domain::js::truthy;
+use kchess_domain::pgn::parse_pgn;
+use kchess_domain::position::starting_position;
 use kchess_domain::review::MoveVerdict;
 use kchess_domain::tactics::{self, MissedTactic};
 use kchess_domain::time_use::{PHASES, TimeUse, time_use};
@@ -433,12 +435,12 @@ pub fn replayed_games(
     replay(replay_rows(db, query, now)?.as_deref(), tables)
 }
 
-/// A game Insights replays: the player's side, its result for them, the position it was set up
-/// from (none for the usual start) and its moves in SAN.
+/// A game Insights replays: the player's side, its result for them, its PGN, whose headers give
+/// the position it was set up from (none for the usual start), and its moves in SAN.
 pub struct ReplayRow {
     you: Color,
     result: String,
-    fen: Option<String>,
+    pgn: Option<String>,
     sans: String,
 }
 
@@ -467,7 +469,6 @@ pub fn replay_rows(
     let mut read = Vec::new();
     while let Some(row) = rows.next().sql()? {
         let color: String = row.get(0).sql()?;
-        let pgn: Option<String> = row.get(2).sql()?;
         read.push(ReplayRow {
             you: if color == "white" {
                 Color::White
@@ -475,7 +476,7 @@ pub fn replay_rows(
                 Color::Black
             },
             result: row.get(3).sql()?,
-            fen: pgn.as_deref().and_then(setup_fen).map(str::to_string),
+            pgn: row.get(2).sql()?,
             sans: row.get(1).sql()?,
         });
     }
@@ -492,7 +493,7 @@ pub fn replay(
     };
     let mut replays = Replays::default();
     for row in rows {
-        let replayed = replayed(row.fen.as_deref(), &row.sans);
+        let replayed = replayed(row.pgn.as_deref(), &row.sans);
         replays.add(row.you, &row.result, replayed, tables)?;
     }
     Ok(replays.report(tables.is_some()))
@@ -607,23 +608,15 @@ impl Replays {
     }
 }
 
-/// The FEN a game's PGN was set up from, if its headers give one.
-fn setup_fen(pgn: &str) -> Option<&str> {
-    pgn.lines()
-        .map(str::trim)
-        .take_while(|line| line.starts_with('['))
-        .find_map(|line| line.strip_prefix("[FEN \"")?.strip_suffix("\"]"))
-}
-
-/// A synced game's start, its `fen` or the usual one, and its moves (`sans`) from there.
-fn replayed(fen: Option<&str>, sans: &str) -> Option<(Chess, Vec<Move>)> {
-    let mut pos: Chess = match fen {
-        Some(fen) => fen
-            .parse::<Fen>()
-            .ok()?
-            .into_position(CastlingMode::Standard)
-            .ok()?,
-        None => Chess::default(),
+/// A synced game's start, the one its `pgn` sets up (by its rules, Chess960's castling too) or
+/// the usual one, and its moves (`sans`) from there; none for a variant's start.
+fn replayed(pgn: Option<&str>, sans: &str) -> Option<(Chess, Vec<Move>)> {
+    let start = match pgn.and_then(|pgn| parse_pgn(pgn).into_iter().next()) {
+        Some(game) => starting_position(&game)?,
+        None => VariantPosition::Chess(Chess::default()),
+    };
+    let VariantPosition::Chess(mut pos) = start else {
+        return None;
     };
     let start = pos.clone();
     let mut moves = Vec::new();
@@ -1121,5 +1114,14 @@ mod tests {
                 "no game is in the period"
             );
         });
+    }
+
+    /// An empty `[FEN ""]` is the usual start: such a game once went unreplayed.
+    #[test]
+    fn an_empty_fen_tag_replays_from_the_usual_start() {
+        let pgn = "[Event \"x\"]\n[FEN \"\"]\n\n1. e4 e5 *";
+        let (start, moves) = replayed(Some(pgn), "e4 e5").expect("replayed");
+        assert_eq!(start.board(), Chess::default().board());
+        assert_eq!(moves.len(), 2);
     }
 }

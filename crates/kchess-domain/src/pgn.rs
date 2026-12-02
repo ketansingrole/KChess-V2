@@ -759,9 +759,7 @@ pub fn make_pgn(game: &Game) -> String {
     for comment in game.comments.iter().flatten() {
         tokens.comment(comment);
     }
-    let initial_ply = game
-        .header("FEN")
-        .filter(|fen| !fen.is_empty())
+    let initial_ply = crate::position::setup_fen(game)
         .and_then(rules::parse_fen)
         .map_or(0, |setup| {
             (setup.fullmoves.get() - 1) * 2 + u32::from(!setup.turn.is_white())

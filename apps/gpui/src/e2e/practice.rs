@@ -1077,6 +1077,51 @@ fn a_mistake_is_practised_from_quick_pick(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
+/// 2026-12-02: Quick Pick made its results once for each query and kept them, watching the page
+/// but not the views inside it, so the Mistakes trainer's commands stayed as they were while it
+/// was open: none, after a mistake came in. The page's commands are read as they are shown.
+#[gpui_kit::test]
+fn quick_pick_follows_the_mistakes_trainer_while_open(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = practice(cx);
+    tab(&mut app, crate::pages::practice::Tab::Mistakes);
+    app.find("review-a-game");
+    app.press("secondary-k");
+    app.type_text(">practice due");
+    let offered = |window: &mut gpui_kit::Window, _: &mut gpui_kit::App| {
+        use gpui_kit::test::TestWindowExt as _;
+        window
+            .try_find(("palette-item", 0usize))
+            .is_some_and(|item| item.label() == Some("Practice due positions"))
+    };
+    app.holds_for_a_while("nothing to practise", |window, cx| !offered(window, cx));
+    app.cx.update(|cx| {
+        let mistakes = crate::shell::view::<crate::pages::practice::PracticePage>(cx)
+            .and_then(|page| page.read(cx).mistakes())
+            .expect("the mistakes trainer");
+        mistakes.update(cx, |mistakes, cx| {
+            mistakes.seed(
+                vec![serde_json::json!({
+                    "id": "back-rank",
+                    "fen": "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1",
+                    "solution": ["a1a8"],
+                    "dueAt": 0,
+                })],
+                cx,
+            )
+        });
+    });
+    // Within a second of the test's clock: the trainer is drawn inside the page, which is not
+    // told, so before, the results stayed as they were until something else made them again.
+    let mut ticks = 0;
+    while !app.with_window(offered) {
+        ticks += 1;
+        assert!(ticks <= 20, "the due mistake is offered within a second");
+        app.cx
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(50));
+    }
+}
+
 /// A solved mistake's board answers the keys as a puzzle's: the arrows step back through its
 /// moves, and F turns it. A click on the board gives the keys back to the page.
 #[gpui_kit::test]

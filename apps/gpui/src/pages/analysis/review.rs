@@ -11,6 +11,7 @@ use kchess_contracts::types::{
 use kchess_domain::review::{Classification, GameAnalysis, PhaseAccuracy};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
@@ -118,9 +119,31 @@ pub struct ReviewState {
     /// answers them in any order, so only the latest counts. Two drills answered in quick
     /// succession left the first one's list, without the second answer.
     pub mistake_answers: crate::loading::Epoch,
-    /// The last review analysed, with what it was worked out from: two updates can share a
-    /// millisecond, so its time alone does not tell them apart.
-    analysed: RefCell<Option<(StoredReview, Analysed)>>,
+    /// What is worked out from the review shown and the main line, until either changes.
+    memo: RefCell<ReviewMemo>,
+}
+
+/// The review's verdict on each main-line move, by path.
+pub type Marks = Rc<HashMap<String, ReviewMark>>;
+
+/// What the move list, the board and the review panel work out from the review shown and the
+/// main line. Each engine update redraws them, about eight times a second while the engine runs,
+/// and working these out again each time copied the review (every move's evaluation and line)
+/// several times a frame and joined every main-line path, a cost growing with the square of the
+/// game's length. A review is shared by the review store and a changed one is a new `Rc`
+/// (`ReviewCache`), so its identity tells whether it changed: two updates can share a
+/// millisecond, so its time alone would not.
+#[derive(Default)]
+struct ReviewMemo {
+    /// The review analysed, and its analysis and classifications.
+    analysed: Option<(Rc<StoredReview>, Rc<Analysed>)>,
+    /// The marks, with the analysis and the main line they were worked out from.
+    marks: Option<(Rc<Analysed>, String, Marks)>,
+    /// The main line's paths, with the main line they are of.
+    mainline: Option<(String, Rc<HashSet<String>>)>,
+    /// How many times the marks were worked out (the tests count them).
+    #[cfg(test)]
+    marks_built: usize,
 }
 
 impl ReviewState {
@@ -147,13 +170,42 @@ impl AnalysisPage {
         )
     }
 
-    /// The review shown.
-    pub(super) fn review(&self, cx: &App) -> Option<StoredReview> {
+    /// The review shown, shared with the review store: the same `Rc` until it changes.
+    pub(super) fn review(&self, cx: &App) -> Option<Rc<StoredReview>> {
         cx.global::<ReviewHandle>()
             .0
             .read(cx)
-            .get(&self.review.shown)
-            .cloned()
+            .shared(&self.review.shown)
+    }
+
+    /// The main line as a path: what the marks and the main line's paths are kept for.
+    fn mainline_path(&self) -> String {
+        self.root.line_end("")
+    }
+
+    /// Every path on the main line (`TreeView::mainline`), worked out once per main line.
+    pub(super) fn mainline_paths(&self) -> Rc<HashSet<String>> {
+        let line = self.mainline_path();
+        let mut memo = self.review.memo.borrow_mut();
+        if let Some((known, paths)) = &memo.mainline
+            && *known == line
+        {
+            return paths.clone();
+        }
+        let moves = moves_of(&line);
+        let paths: Rc<HashSet<String>> = Rc::new(
+            (1..=moves.len())
+                .map(|count| path_of(&moves[..count]))
+                .collect(),
+        );
+        memo.mainline = Some((line, paths.clone()));
+        paths
+    }
+
+    /// How many times the review's marks were worked out.
+    #[cfg(test)]
+    pub(crate) fn review_marks_built(&self) -> usize {
+        self.review.memo.borrow().marks_built
     }
 
     /// Follow the main line's review: the cached one, else the stored one, once looked up.
@@ -230,38 +282,61 @@ impl AnalysisPage {
         self.reviewed_plies(review) == review.moves.len()
     }
 
-    /// The analysis and classifications of the review shown, worked out once per update.
-    pub(super) fn game_analysis(&self, cx: &App) -> Option<Analysed> {
+    /// The analysis and classifications of the review shown, worked out once per review.
+    pub(super) fn game_analysis(&self, cx: &App) -> Option<Rc<Analysed>> {
         let review = self.review(cx)?;
         if !Self::assistance_allowed(cx) || review.fen != self.root.fen {
             return None;
         }
-        let mut memo = self.review.analysed.borrow_mut();
-        if let Some((known, analysed)) = memo.as_ref()
-            && *known == review
+        let mut memo = self.review.memo.borrow_mut();
+        if let Some((known, analysed)) = &memo.analysed
+            && Rc::ptr_eq(known, &review)
         {
             return Some(analysed.clone());
         }
         let analysis = kchess_domain::review::analyse(&review).ok()?;
         let classes = kchess_domain::review::classifications(&review).unwrap_or_default();
-        *memo = Some((review, (analysis.clone(), classes.clone())));
-        Some((analysis, classes))
+        let analysed = Rc::new((analysis, classes));
+        memo.analysed = Some((review, analysed.clone()));
+        Some(analysed)
     }
 
-    /// The review's verdict on each main-line move, by path.
-    pub(super) fn review_marks(&self, cx: &App) -> HashMap<String, ReviewMark> {
-        let mut marks = HashMap::new();
-        let (Some(review), Some((analysis, classes))) = (self.review(cx), self.game_analysis(cx))
-        else {
-            return marks;
+    /// The review's verdict on each main-line move, by path, worked out once per review and main
+    /// line.
+    pub(super) fn review_marks(&self, cx: &App) -> Marks {
+        let (Some(review), Some(analysed)) = (self.review(cx), self.game_analysis(cx)) else {
+            return Rc::default();
         };
-        let mainline = self.mainline();
-        for index in 0..self.reviewed_plies(&review) {
+        let line = self.mainline_path();
+        let mut memo = self.review.memo.borrow_mut();
+        if let Some((known, known_line, marks)) = &memo.marks
+            && Rc::ptr_eq(known, &analysed)
+            && *known_line == line
+        {
+            return marks.clone();
+        }
+        #[cfg(test)]
+        {
+            memo.marks_built += 1;
+        }
+        let (analysis, classes) = &*analysed;
+        let mut marks = HashMap::new();
+        let mainline = moves_of(&line);
+        let mut path = String::new();
+        for (index, uci) in mainline
+            .iter()
+            .enumerate()
+            .take(self.reviewed_plies(&review))
+        {
+            if index > 0 {
+                path.push(' ');
+            }
+            path.push_str(uci);
             let Some(verdict) = analysis.moves.get(index) else {
                 break;
             };
             marks.insert(
-                path_of(&mainline[..=index]),
+                path.clone(),
                 ReviewMark {
                     index,
                     color: verdict.color,
@@ -272,6 +347,8 @@ impl AnalysisPage {
                 },
             );
         }
+        let marks = Rc::new(marks);
+        memo.marks = Some((analysed.clone(), line, marks.clone()));
         marks
     }
 
@@ -279,7 +356,8 @@ impl AnalysisPage {
     /// labels.
     pub(super) fn review_chart(&self, cx: &App) -> Option<Chart> {
         let review = self.review(cx)?;
-        let (analysis, _) = self.game_analysis(cx)?;
+        let analysed = self.game_analysis(cx)?;
+        let (analysis, _) = &*analysed;
         let plies = self.reviewed_plies(&review);
         if plies == 0 {
             return None;
@@ -483,14 +561,15 @@ impl AnalysisPage {
 
     /// Save whichever of those sides is not in practice yet, then practise them on the board.
     fn practice_mistakes(&mut self, cx: &mut Context<Self>) {
-        let (Some(review), Some((analysis, _))) = (self.review(cx), self.game_analysis(cx)) else {
+        let (Some(review), Some(analysed)) = (self.review(cx), self.game_analysis(cx)) else {
             return;
         };
+        let (analysis, _) = &*analysed;
         let key = review.key.clone();
         self.review.practice_feedback = None;
         let (_, saved) = self.saved_positions(&key);
         let sides: Vec<&'static str> = self
-            .practice_sides(&analysis)
+            .practice_sides(analysis)
             .into_iter()
             .filter(|color| {
                 !saved.contains(color) && !self.review.tried.contains(&format!("{key}:{color}"))
@@ -932,11 +1011,12 @@ impl AnalysisPage {
             .as_ref()
             .filter(|review| self.review_whole(review))
             .zip(analysis.as_ref())
-            .map(|(review, (analysis, _))| {
+            .map(|(review, analysed)| {
+                let (analysis, _) = &**analysed;
                 self.render_review_table(review, analysis, &marks, cx, palette)
             });
         let can_practice = complete
-            && analysis.as_ref().is_some_and(|(analysis, _)| {
+            && analysis.as_deref().is_some_and(|(analysis, _)| {
                 let (count, _) = self.saved_positions(&key);
                 count > 0
                     || self
@@ -1012,8 +1092,8 @@ impl AnalysisPage {
         let review = self.review(cx)?;
         let ply = self.review_ply(self.reviewed_plies(&review))?;
         let index = ply.checked_sub(1)?;
-        let (analysis, _) = self.game_analysis(cx)?;
-        analysis.moves.get(index)?.judgment?;
+        let analysed = self.game_analysis(cx)?;
+        analysed.0.moves.get(index)?.judgment?;
         let moment = kchess_domain::coach::review_moment(&review, index)?;
         let reason = moment["reason"].as_str().map(str::to_string);
         let request = serde_json::from_value(moment["request"].clone()).ok()?;

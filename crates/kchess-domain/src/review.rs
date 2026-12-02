@@ -924,7 +924,7 @@ pub fn comment_eval(comment: &str) -> Option<ReviewEval> {
 /// None without an eval on any move, or from a start that is not a legal position.
 pub fn pgn_review(game: &Game) -> Option<StoredReview> {
     let fen = rules::make_setup_fen(&rules::parse_fen(
-        game.header("FEN").unwrap_or(INITIAL_FEN),
+        crate::position::setup_fen(game).unwrap_or(INITIAL_FEN),
     )?);
     rules::standard_from_fen(&fen)?;
     let nodes: Vec<usize> = game.main_line().collect();
@@ -1665,5 +1665,11 @@ pub(crate) mod tests {
 
         let plain = crate::pgn::parse_pgn("1. e4 { [%clk 0:03:00] } 1... e5 *").remove(0);
         assert!(pgn_review(&plain).is_none());
+
+        // An empty `[FEN ""]` is the usual start: its evals once went unread.
+        let empty =
+            crate::pgn::parse_pgn("[FEN \"\"]\n\n1. e4 { [%eval 0.3] } 1... e5 *").remove(0);
+        let review = pgn_review(&empty).expect("a review from the usual start");
+        assert_eq!((review.fen.as_str(), review.moves.len()), (INITIAL_FEN, 2));
     }
 }
