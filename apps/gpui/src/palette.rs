@@ -660,8 +660,38 @@ fn modes(include_go: bool, cx: &App) -> Vec<Command> {
         .collect()
 }
 
-/// The palette's groups for what is typed.
-fn groups(query: &str, cx: &App) -> Vec<Group> {
+#[cfg(test)]
+thread_local! {
+    static MADE: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+/// How many times the palette made its groups, and classified pasted text, on this thread.
+#[cfg(test)]
+pub(crate) fn made() -> (usize, usize) {
+    MADE.get()
+}
+
+/// The text last read as pasted, and what it opens.
+type Pasted = Option<(String, Vec<PageCommand>)>;
+
+/// What pasted `text` opens, read once for each text: numbered moves are parsed as a whole game.
+fn pasted_commands(last: &mut Pasted, text: &str) -> Vec<PageCommand> {
+    if let Some((read, commands)) = last
+        && read == text
+    {
+        return commands.clone();
+    }
+    #[cfg(test)]
+    MADE.set((MADE.get().0, MADE.get().1 + 1));
+    let commands = crate::links::pasted(text);
+    *last = Some((text.to_string(), commands.clone()));
+    commands
+}
+
+/// The palette's groups for what is typed; `pasted` keeps the pasted text last read.
+fn groups(query: &str, pasted: &mut Pasted, cx: &App) -> Vec<Group> {
+    #[cfg(test)]
+    MADE.set((MADE.get().0 + 1, MADE.get().1));
     let (mode, text) = quick_pick::parse(query);
     match mode {
         Mode::Help => group(None, modes(true, cx)).into_iter().collect(),
@@ -776,7 +806,7 @@ fn groups(query: &str, cx: &App) -> Vec<Group> {
         Mode::All => {
             let pasted = group(
                 Some("Pasted"),
-                crate::links::pasted(text)
+                pasted_commands(pasted, text)
                     .into_iter()
                     .map(Command::of)
                     .collect(),
@@ -803,6 +833,17 @@ pub struct CommandPalette {
     input: Entity<InputState>,
     open: bool,
     selected: usize,
+    /// The results shown: made when the query or what they read changes, never while drawing,
+    /// so choosing among them with the keys or the pointer makes nothing again.
+    groups: Vec<Group>,
+    pasted: Pasted,
+    /// While open, what the results read: the settings, the accounts, the online game and the
+    /// shell. The keys shown beside them and the recent entries change only away from the
+    /// palette, which closes it.
+    watching: Vec<Subscription>,
+    /// The page shown's, while open: made again whenever the shell changes, as it may show
+    /// another page.
+    watching_page: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -833,13 +874,13 @@ impl CommandPalette {
             |this, input, event: &InputEvent, window, cx| match event {
                 InputEvent::Focus => {
                     this.open = true;
-                    this.refresh_placeholder(window, cx);
+                    this.refresh(window, cx);
                     cx.notify();
                 }
                 // Anything else taking the keys closes it, as VS Code's quick pick does.
                 InputEvent::Blur => {
                     this.open = false;
-                    this.refresh_placeholder(window, cx);
+                    this.refresh(window, cx);
                     cx.notify();
                 }
                 // Typing opens it; text cleared on closing does not.
@@ -848,7 +889,7 @@ impl CommandPalette {
                     if input.read(cx).focus_handle(cx).is_focused(window) {
                         this.open = true;
                     }
-                    this.refresh_placeholder(window, cx);
+                    this.refresh(window, cx);
                     cx.notify();
                 }
                 InputEvent::PressEnter { .. } => this.run_selected(window, cx),
@@ -858,15 +899,79 @@ impl CommandPalette {
             input,
             open: false,
             selected: 0,
+            groups: Vec::new(),
+            pasted: None,
+            watching: Vec::new(),
+            watching_page: None,
             _subscriptions: subscriptions,
         }
     }
 
-    fn refresh_placeholder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// After the query or `open` changed: the placeholder and the results for them.
+    fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let query = self.input.read(cx).value().to_string();
         let text = placeholder(quick_pick::parse(&query).0, self.open);
         self.input
             .update(cx, |input, cx| input.set_placeholder(text, window, cx));
+        self.make_results(cx);
+    }
+
+    /// Make the results for the query and the app as they are now; closed, there are none, and
+    /// nothing is watched.
+    fn make_results(&mut self, cx: &mut Context<Self>) {
+        if !self.open {
+            self.groups = Vec::new();
+            self.pasted = None;
+            self.watching = Vec::new();
+            self.watching_page = None;
+            return;
+        }
+        if self.watching.is_empty() {
+            self.watch(cx);
+        }
+        let query = self.input.read(cx).value().to_string();
+        self.groups = groups(&query, &mut self.pasted, cx);
+    }
+
+    /// Something the results read changed while open.
+    fn inputs_changed(&mut self, cx: &mut Context<Self>) {
+        self.make_results(cx);
+        cx.notify();
+    }
+
+    /// Watch what the results read, for as long as the palette is open.
+    fn watch(&mut self, cx: &mut Context<Self>) {
+        let settings = cx.global::<SettingsHandle>().0.clone();
+        let accounts = crate::accounts::handle(cx);
+        let online = crate::online::handle(cx);
+        self.watching = vec![
+            cx.observe(&settings, |this, _, cx| this.inputs_changed(cx)),
+            cx.observe(&accounts, |this, _, cx| this.inputs_changed(cx)),
+            cx.observe(&online, |this, _, cx| this.inputs_changed(cx)),
+        ];
+        let palette = cx.weak_entity();
+        self.watching.extend(crate::shell::observe_shell(
+            move |cx| {
+                palette
+                    .update(cx, |this, cx| {
+                        this.watch_page(cx);
+                        this.inputs_changed(cx);
+                    })
+                    .ok();
+            },
+            cx,
+        ));
+        self.watch_page(cx);
+    }
+
+    fn watch_page(&mut self, cx: &mut Context<Self>) {
+        let palette = cx.weak_entity();
+        self.watching_page = crate::shell::observe_page(
+            move |cx| {
+                palette.update(cx, Self::inputs_changed).ok();
+            },
+            cx,
+        );
     }
 
     /// ⌘K, or ⇧⌘P with `>`: open with `prefix` typed.
@@ -878,7 +983,7 @@ impl CommandPalette {
             input.set_value(prefix, window, cx);
             input.focus(window, cx);
         });
-        self.refresh_placeholder(window, cx);
+        self.refresh(window, cx);
         cx.notify();
     }
 
@@ -888,22 +993,25 @@ impl CommandPalette {
         self.input
             .update(cx, |input, cx| input.set_value("", window, cx));
         window.blur(cx);
-        self.refresh_placeholder(window, cx);
+        self.refresh(window, cx);
         cx.notify();
     }
 
-    fn entries(&self, cx: &App) -> Vec<Command> {
-        let query = self.input.read(cx).value().to_string();
-        groups(&query, cx)
-            .into_iter()
-            .flat_map(|group| group.items.into_iter().map(|(command, _)| command))
-            .collect()
+    /// The results, in the order they are shown.
+    fn entries(&self) -> impl Iterator<Item = &Command> {
+        self.groups
+            .iter()
+            .flat_map(|group| group.items.iter().map(|(command, _)| command))
     }
 
     fn run_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let entries = self.entries(cx);
-        if let Some(command) = entries.get(self.selected.min(entries.len().saturating_sub(1))) {
-            self.run(command.clone(), window, cx);
+        let count = self.entries().count();
+        let command = self
+            .entries()
+            .nth(self.selected.min(count.saturating_sub(1)))
+            .cloned();
+        if let Some(command) = command {
+            self.run(command, window, cx);
         }
     }
 
@@ -936,7 +1044,7 @@ impl CommandPalette {
                 cx.stop_propagation();
             }
             "down" => {
-                let count = self.entries(cx).len();
+                let count = self.entries().count();
                 if count > 0 {
                     self.selected = (self.selected + 1) % count;
                 }
@@ -944,7 +1052,7 @@ impl CommandPalette {
                 cx.notify();
             }
             "up" => {
-                let count = self.entries(cx).len();
+                let count = self.entries().count();
                 if count > 0 {
                     self.selected = (self.selected + count - 1) % count;
                 }
@@ -957,7 +1065,7 @@ impl CommandPalette {
                 if query.chars().count() == 1 && quick_pick::parse(&query).0 != Mode::All {
                     self.input
                         .update(cx, |input, cx| input.set_value("", window, cx));
-                    self.refresh_placeholder(window, cx);
+                    self.refresh(window, cx);
                     cx.stop_propagation();
                 }
             }
@@ -971,14 +1079,14 @@ impl Render for CommandPalette {
         let palette = *cx.global::<Palette>();
         let open = self.open;
         let query = self.input.read(cx).value().to_string();
-        let groups = if open { groups(&query, cx) } else { Vec::new() };
+        let groups: &[Group] = if open { &self.groups } else { &[] };
         let count: usize = groups.iter().map(|g| g.items.len()).sum();
         let selected = self.selected.min(count.saturating_sub(1));
         let (_, text) = quick_pick::parse(&query);
         let mut index = 0usize;
         let results = open.then(|| {
             let sections: Vec<AnyElement> = groups
-                .into_iter()
+                .iter()
                 .enumerate()
                 .map(|(at_group, group)| {
                     let heading = group.label.map(|label| {
@@ -993,8 +1101,9 @@ impl Render for CommandPalette {
                     });
                     let items: Vec<AnyElement> = group
                         .items
-                        .into_iter()
+                        .iter()
                         .map(|(command, ranges)| {
+                            let command = command.clone();
                             let at = index;
                             index += 1;
                             let chosen = at == selected;
@@ -1040,7 +1149,7 @@ impl Render for CommandPalette {
                                         .gap(px(8.))
                                         .child(div().flex_none().child(widgets::highlighted(
                                             command.label.clone(),
-                                            &ranges,
+                                            ranges,
                                             &palette,
                                         )))
                                         .children(command.detail.map(|detail| {
