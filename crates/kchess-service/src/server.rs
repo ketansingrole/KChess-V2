@@ -455,7 +455,7 @@ async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
     state.changed.notify_one();
     let mut writing = tokio::spawn(async move {
         while let Some(frame) = queue.recv().await {
-            if write_frame(&mut writer, &frame).await.is_err() {
+            if send(&mut writer, &frame).await.is_err() {
                 break;
             }
         }
@@ -599,10 +599,59 @@ async fn stop_calls(calls: &Mutex<HashMap<u64, JoinHandle<()>>>, stopped: Vec<Jo
     }
 }
 
+/// Writes `frame` to a client. An answer too large for a frame goes as an error in its place,
+/// so the connection lasts: one (every study of a big account) once ended it, and with it every
+/// answer and event after.
+async fn send<W: tokio::io::AsyncWrite + Unpin>(
+    writer: &mut W,
+    frame: &Frame,
+) -> std::io::Result<()> {
+    match (write_frame(writer, frame).await, frame) {
+        // Nothing of it was written: the frame was refused before any byte went.
+        (Err(error), Frame::Result { id, .. })
+            if error.kind() == std::io::ErrorKind::InvalidData =>
+        {
+            let refused = Frame::Result {
+                id: *id,
+                value: None,
+                error: Some("The answer was too large to send.".into()),
+                kind: None,
+                aborted: false,
+            };
+            write_frame(writer, &refused).await
+        }
+        (written, _) => written,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// An answer over the frame limit reaches the client as an error, and the connection goes
+    /// on: the server once stopped writing to it.
+    #[tokio::test]
+    async fn an_answer_too_large_for_a_frame_is_sent_as_an_error() {
+        let mut written = Vec::new();
+        let large = Frame::Result {
+            id: 7,
+            value: Some(json!("x".repeat(protocol::MAX_FRAME + 1))),
+            error: None,
+            kind: None,
+            aborted: false,
+        };
+        send(&mut written, &large).await.expect("sent");
+        let mut reader = written.as_slice();
+        let answer = read_frame(&mut reader)
+            .await
+            .expect("read")
+            .expect("a frame");
+        assert_eq!(
+            serde_json::to_value(&answer).expect("json"),
+            json!({ "type": "result", "id": 7, "error": "The answer was too large to send." })
+        );
+    }
 
     /// Two releases are named; one release with two protocols is said to be two builds of it.
     #[test]

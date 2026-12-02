@@ -10,6 +10,8 @@ pub struct RaceResults {
     /// None until read.
     race: Option<PuzzleRace>,
     loading: crate::loading::Loading,
+    /// Reads the results again once the race read while running has finished.
+    at_finish: Option<Task<()>>,
 }
 
 impl RaceResults {
@@ -18,6 +20,7 @@ impl RaceResults {
             id,
             race: None,
             loading: crate::loading::Loading::default(),
+            at_finish: None,
         };
         results.load(cx);
         results
@@ -32,8 +35,16 @@ impl RaceResults {
             "puzzles",
             |this: &mut Self| &mut this.loading,
             race,
-            |this, answer, _| {
+            |this, answer, cx| {
                 if let Ok(race) = answer {
+                    // Still running: read again as it finishes, for the final scores. The
+                    // standings of the moment once stayed as its result.
+                    this.at_finish = until_finish(&race).map(|left| {
+                        cx.spawn(async move |this, cx| {
+                            cx.background_executor().timer(left).await;
+                            this.update(cx, |this, cx| this.load(cx)).ok();
+                        })
+                    });
                     this.race = Some(race);
                 }
             },
@@ -44,12 +55,30 @@ impl RaceResults {
 
 /// Whether the race is still being run, by this computer's clock.
 fn racing(race: &PuzzleRace) -> bool {
-    let now = std::time::SystemTime::now()
+    race.finishes_at > now_ms()
+}
+
+/// How long until a race still running has finished and Lichess has its last scores: a second
+/// past its end.
+fn until_finish(race: &PuzzleRace) -> Option<std::time::Duration> {
+    let left = race
+        .finishes_at
+        .checked_sub(now_ms())
+        .filter(|left| *left > 0)?;
+    Some(std::time::Duration::from_millis(
+        u64::try_from(left)
+            .unwrap_or(u64::MAX)
+            .saturating_add(1_000),
+    ))
+}
+
+/// This computer's clock, in milliseconds.
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| {
             i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
-        });
-    race.finishes_at > now
+        })
 }
 
 impl Render for RaceResults {

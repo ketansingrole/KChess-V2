@@ -19,9 +19,16 @@ queue_rules:
     merge_conditions:
       - check-success = ci-passed
 
+# Fewer status comments, since each one mails the author: a queue attempt comments once it ends
+# (merged, or why it left the queue), not while it waits. Merge protections post none; their
+# Mergify check shows the same.
+merge_queue:
+  status_comments: outcomes
+
 # Your own pull requests join the queue once CI is green, as auto-merge did. Others join with a
 # `@mergifyio queue` comment. The `hold` label keeps one out.
 merge_protections_settings:
+  post_comment: false
   auto_merge_conditions:
     - author = ketansingrole
     - -label = hold

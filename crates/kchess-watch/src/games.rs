@@ -270,14 +270,21 @@ impl WatchPage {
         cx.notify();
     }
 
-    /// No longer watch `id` beside the others; the last one closes the boards' stream.
+    /// No longer watch `id` beside the others; the last one closes the boards' stream. Lichess's
+    /// stream takes games in but never lets one go, so the others reopen it without `id`: kept
+    /// in it, removed boards once counted against its limit until no board could be added.
     pub(super) fn remove_board(&mut self, id: &str, cx: &mut Context<Self>) {
+        if !self.on_boards(id) {
+            return;
+        }
         self.games.picked.retain(|picked| picked != id);
         self.games.boards.retain(|game| game.id != id);
         self.games.board_previews.remove(&id.to_string());
         if self.games.picked.is_empty() {
             self.stop_boards(cx);
             self.games.boards_error = None;
+        } else {
+            self.start_boards(cx);
         }
         cx.notify();
     }

@@ -138,6 +138,9 @@ pub struct Session {
     pub inbox: Vec<Value>,
     /// The account's game download waits until this is cleared: a sync still running.
     pub hold_games: bool,
+    /// A study chapter's deletion waits until this is cleared, once recorded: Lichess still
+    /// answering.
+    pub hold_study_deletes: bool,
     /// The games the account's download sends (after the showcase's), as Lichess's export
     /// writes them (`set_up`); none for most tests.
     pub synced: Vec<Value>,
@@ -1187,6 +1190,9 @@ fn own_studies(
         }
         ("DELETE", p) if p.starts_with("/api/study/") => {
             session.lock().writes.push(format!("DELETE {p}"));
+            while session.lock().hold_study_deletes {
+                std::thread::sleep(Duration::from_millis(5));
+            }
             kchess_testkit::respond(out, 204, "text/plain", b"")
         }
         _ => return None,
@@ -1342,6 +1348,11 @@ fn tcec_release(path: &str) -> Option<(&'static str, Vec<u8>)> {
 
 /// A finished puzzle race: three racers, one of them anonymous.
 pub const RACE: &str = "kcRace1";
+/// A puzzle race still running: it ends half a minute after it is first read, its racer's
+/// score the more puzzles the more often it is read.
+pub const RUNNING_RACE: &str = "kcRace2";
+static RUNNING_RACE_READS: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+static RUNNING_RACE_ENDS: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
 /// The theme whose failed puzzles are replayed, from the dashboard: the one trained here, so
 /// its results are taken.
 pub const REPLAYED: &str = TRAINED_THEME;
@@ -1371,6 +1382,19 @@ fn social_public(request: &Request, out: &mut TcpStream) -> Option<std::io::Resu
                          { "name": "Anonymous fox", "score": 30 },
                          { "name": "Tester", "id": "tester", "score": 21 },
                      ] }),
+        ));
+    }
+    if request.path() == format!("/api/racer/{RUNNING_RACE}") {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_millis() as i64);
+        let ends = *RUNNING_RACE_ENDS.get_or_init(|| now + 30_000);
+        let reads = 1 + RUNNING_RACE_READS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        return Some(reply(
+            out,
+            &json!({ "id": RUNNING_RACE, "owner": "racer1", "startsAt": ends - 90_000,
+                     "finishesAt": ends, "puzzles": [{}, {}, {}],
+                     "players": [{ "name": "Racer1", "id": "racer1", "score": reads }] }),
         ));
     }
     if request.path() == "/api/player" {

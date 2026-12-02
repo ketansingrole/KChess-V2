@@ -198,11 +198,22 @@ fn tv_games_are_added_to_the_open_boards_and_removed(cx: &mut gpui_kit::TestAppC
         "one stream for both boards"
     );
 
+    // The board left goes on in a stream of its own: the removed game, once kept in the old
+    // one, counted against its limit.
+    let alone = format!(" {}", MORE_GAMES[0]);
+    let reopened = move || {
+        watch_sent("POST /api/stream/games/kchess-")
+            .into_iter()
+            .filter(|line| !line.contains("/add") && line.ends_with(&alone))
+            .count()
+    };
+    let before = reopened();
     choose_tab(&mut app, Tab::Boards);
     reveal(&mut app, ("watch-board-remove", 1usize));
     app.click(("watch-board-remove", 1usize));
     app.wait_gone(("watch-board", 1usize));
     reveal(&mut app, ("watch-board", 0usize));
+    app.wait_for("the boards' stream reopened", |_, _| reopened() > before);
 }
 
 /// Rapid's other games show under its featured one, and one opens from there.

@@ -1068,6 +1068,82 @@ fn a_study_changed_on_lichess_since_it_was_kept_is_downloaded_again(
     });
 }
 
+/// Moves entered on the board while Lichess deletes the chapter stay: the study once opened
+/// over them when Lichess answered.
+#[gpui_kit::test]
+fn moves_entered_while_lichess_deletes_a_chapter_stay(cx: &mut gpui_kit::TestAppContext) {
+    let pgn = edited_while_lichess_deletes_a_chapter(cx, |app| {
+        app.click_label("Enter a chess move in SAN or UCI");
+        app.type_text("e4");
+        app.press("enter");
+        app.find("tree-e2e4");
+    });
+    assert!(pgn.contains("1. e4"), "{pgn}");
+}
+
+/// A game detail typed in while Lichess deletes the chapter stays, though the board has no
+/// move: the study once opened over it.
+#[gpui_kit::test]
+fn details_typed_while_lichess_deletes_a_chapter_stay(cx: &mut gpui_kit::TestAppContext) {
+    let pgn = edited_while_lichess_deletes_a_chapter(cx, |app| {
+        app.with_window(|_, cx| {
+            let analysis =
+                crate::shell::view::<crate::pages::analysis::AnalysisPage>(cx).expect("Analysis");
+            analysis.update(cx, |analysis, cx| {
+                analysis.set_header("Event", "Club final", cx)
+            });
+        });
+    });
+    assert!(pgn.contains("Club final"), "{pgn}");
+}
+
+/// Deletes the first chapter of an offline study on Lichess, doing `edit` on the emptied board
+/// while Lichess answers; the board's PGN once Lichess answered, the study left off it.
+fn edited_while_lichess_deletes_a_chapter(
+    cx: &mut gpui_kit::TestAppContext,
+    edit: impl FnOnce(&mut Harness),
+) -> String {
+    let (mut app, lichess) = Harness::signed_in(cx, false);
+    open_lichess_studies(&mut app);
+    let remote = super::fake_lichess::OWN_STUDIES[0];
+    app.click(format!("keep-{remote}"));
+    let id = offline_copy(&mut app, remote).id;
+    let open = id.clone();
+    app.with_window(move |window, cx| {
+        kchess_board::analysis::open(kchess_board::analysis::Open::Study(open), window, cx)
+    });
+    wait_for_value(&mut app, "Study name", "Tester's openings");
+    lichess.lock().hold_study_deletes = true;
+    app.press("secondary-k");
+    app.type_text(">Delete chapter on Lichess");
+    super::palette::wait_for_first(&mut app, "Delete chapter on Lichess");
+    app.press("enter");
+    super::palette::wait_until_closed(&mut app);
+    app.click("ok");
+    wait_for_sent(
+        &mut app,
+        &lichess,
+        &format!("DELETE /api/study/{remote}/kcChap01"),
+    );
+    edit(&mut app);
+    lichess.lock().hold_study_deletes = false;
+    app.wait_for("one chapter left", |_, cx| {
+        cx.global::<crate::studies::StudyHandle>()
+            .0
+            .read(cx)
+            .study(&id)
+            .is_some_and(|study| study.chapters.len() == 1)
+    });
+    app.settle();
+    app.with_window(|_, cx| {
+        let analysis =
+            crate::shell::view::<crate::pages::analysis::AnalysisPage>(cx).expect("Analysis");
+        let analysis = analysis.read(cx);
+        assert_eq!(analysis.study_id(), "", "the study opened over the edit");
+        analysis.pgn()
+    })
+}
+
 /// Delete chapter on Lichess asks first, deletes the chapter there by its id, and here.
 #[gpui_kit::test]
 fn a_chapter_is_deleted_on_lichess_and_here(cx: &mut gpui_kit::TestAppContext) {

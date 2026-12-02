@@ -1123,6 +1123,60 @@ fn the_board_saves_its_game_to_a_database(cx: &mut gpui_kit::TestAppContext) {
     });
 }
 
+/// A save that ends after another game took the board leaves that game alone: it once became
+/// the saved game, and its Save changes then wrote over it.
+#[gpui_kit::test]
+fn a_save_that_ends_after_another_game_opened_leaves_it_unlinked(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    let mut app = Harness::start(cx);
+    import_games(&mut app);
+    app.click_label(SMITH_JONES);
+    app.wait_for_page(crate::pages::Page::Analysis);
+    let before = app.cx.update(|cx| {
+        cx.global::<kchess_board::game_db::GameDbHandle>()
+            .0
+            .read(cx)
+            .databases()[0]
+            .updated_at
+    });
+    app.with_window(|window, cx| {
+        let analysis =
+            crate::shell::view::<crate::pages::analysis::AnalysisPage>(cx).expect("Analysis");
+        let game = analysis
+            .read(cx)
+            .database_game()
+            .cloned()
+            .expect("from tata");
+        crate::pages::study_bar::save_game(
+            &analysis,
+            Some(game.database),
+            None,
+            Some(game.game),
+            window,
+            cx,
+        );
+        // Another game takes the board before the save ends.
+        analysis.update(cx, |analysis, cx| {
+            analysis.load_line(&["e2e4".to_string()], cx);
+        });
+    });
+    app.wait_for("the save", |_, cx| {
+        cx.global::<kchess_board::game_db::GameDbHandle>()
+            .0
+            .read(cx)
+            .databases()[0]
+            .updated_at
+            != before
+    });
+    app.settle();
+    app.with_window(|_, cx| {
+        let analysis =
+            crate::shell::view::<crate::pages::analysis::AnalysisPage>(cx).expect("Analysis");
+        assert_eq!(analysis.read(cx).database_game(), None);
+    });
+}
+
 /// A game opened from a database marks its novelty: Eve's 3...Nf6 left the other games, one of
 /// which reached the position and played 3...a6; another reached 2...Nc6 by other moves. The game
 /// itself, which the database holds, does not count against it.

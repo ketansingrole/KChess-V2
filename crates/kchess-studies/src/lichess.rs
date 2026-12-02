@@ -343,16 +343,19 @@ impl StudiesPage {
         self.lichess.busy = true;
         self.lichess.message.clear();
         cx.notify();
+        // The account asked for it is used throughout: switched meanwhile, the download once
+        // went on with the other account's login.
+        let account = self.lichess.account.clone();
         let kept_modified = self
             .offline_copy(&item.id, cx)
             .and_then(|copy| copy.cloud)
             .and_then(|cloud| cloud.lichess_modified);
         let Some(kept_modified) = kept_modified else {
-            self.fetch(item, window, cx);
+            self.fetch(item, account, window, cx);
             return;
         };
         let modified = cx.global::<AppCore>().request(calls::LichessStudyModified {
-            account: Username(self.lichess.account.clone()),
+            account: Username(account.clone()),
             id: LichessId(item.id.clone()),
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -364,7 +367,7 @@ impl StudiesPage {
                     cx.notify();
                 }
                 // Lichess did not say, or asking failed: the download says what is wrong.
-                _ => this.fetch(item, window, cx),
+                _ => this.fetch(item, account, window, cx),
             })
             .ok();
         })
@@ -372,25 +375,39 @@ impl StudiesPage {
     }
 
     /// Downloads the study whole and keeps it offline.
-    fn fetch(&mut self, item: LichessStudy, window: &mut Window, cx: &mut Context<Self>) {
+    fn fetch(
+        &mut self,
+        item: LichessStudy,
+        account: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // The board's own edits reach the library before the cloud copy is merged in.
         let flushed = kchess_board::analysis::save_study(window, cx);
         cx.spawn_in(window, async move |this, cx| {
             if let Some(flushed) = flushed {
                 let _ = flushed.await;
             }
-            this.update_in(cx, |this, window, cx| this.merge_cloud(item, window, cx))
-                .ok();
+            this.update_in(cx, |this, window, cx| {
+                this.merge_cloud(item, account, window, cx)
+            })
+            .ok();
         })
         .detach();
     }
 
     /// Keep the cloud copy, then reopen it on the board when the board shows that study.
-    fn merge_cloud(&mut self, item: LichessStudy, window: &mut Window, cx: &mut Context<Self>) {
+    fn merge_cloud(
+        &mut self,
+        item: LichessStudy,
+        account: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let page = cx.entity().downgrade();
         let failed = page.clone();
         Self::keep_offline(
-            self.lichess.account.clone(),
+            account,
             item,
             window,
             cx,
