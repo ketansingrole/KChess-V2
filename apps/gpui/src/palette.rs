@@ -154,10 +154,20 @@ impl Command {
 }
 
 /// A group of results: its heading, and each entry with the ranges of its label to highlight.
+#[derive(Clone)]
 struct Group {
     label: Option<&'static str>,
     items: Vec<(Command, Vec<(usize, usize)>)>,
     score: f64,
+    /// Its list's place among those searched, which equal scores keep (`Made::Search`).
+    order: usize,
+}
+
+impl Group {
+    fn at(mut self, order: usize) -> Group {
+        self.order = order;
+        self
+    }
 }
 
 fn group(label: Option<&'static str>, commands: Vec<Command>) -> Option<Group> {
@@ -165,6 +175,7 @@ fn group(label: Option<&'static str>, commands: Vec<Command>) -> Option<Group> {
         label,
         items: commands.into_iter().map(|c| (c, Vec::new())).collect(),
         score: 0.,
+        order: 0,
     })
 }
 
@@ -212,6 +223,7 @@ fn searched(
         label: Some(label),
         items: ranked.into_iter().map(|(_, c, m)| (c, m.ranges)).collect(),
         score,
+        order: 0,
     })
 }
 
@@ -369,7 +381,8 @@ pub(crate) fn page_command_keys(cx: &App) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Every command Quick Pick can offer now: recent entries are found among them by id.
+/// Every command Quick Pick can offer now.
+#[cfg(test)]
 fn all_commands(cx: &App) -> Vec<Command> {
     [
         places(cx),
@@ -688,30 +701,132 @@ fn pasted_commands(last: &mut Pasted, text: &str) -> Vec<PageCommand> {
     commands
 }
 
-/// The palette's groups for what is typed; `pasted` keeps the pasted text last read.
-fn groups(query: &str, pasted: &mut Pasted, cx: &App) -> Vec<Group> {
+/// The results made for what is typed, all but the page's own commands: those are read from the
+/// page each time the results are shown (`Made::shown`). A page's commands may follow any model
+/// it holds (the analysis board's study bar), and the palette is drawn again whenever a model it
+/// read while drawing changes, so they are never out of date; the rest is made only when the
+/// query or what it reads changes, and reused while choosing among the results.
+enum Made {
+    /// Groups with none of the page's commands: help, settings, players.
+    Plain(Vec<Group>),
+    /// Command mode with nothing typed: the page's commands, then these.
+    PageThen(Vec<Group>),
+    /// Command mode: the page's commands found by `text`, then these, each command once.
+    FoundPageThen(String, Vec<Group>),
+    /// Nothing typed: the modes and the games to resume, the recent entries found among every
+    /// command, then the pages.
+    Home {
+        modes: Option<Group>,
+        resume: Vec<Command>,
+        recent: Vec<String>,
+        /// Every command, the page's aside: the places before them and the rest after.
+        places: Vec<Command>,
+        rest: Vec<Command>,
+        pages: Vec<Command>,
+    },
+    /// Typed: what is pasted, then every list found by `text`, the page's commands among them,
+    /// the best first; each command once.
+    Search {
+        text: String,
+        pasted: Option<Group>,
+        results: Vec<Group>,
+    },
+}
+
+impl Made {
+    /// The results as shown, the page's commands as they are now.
+    fn shown(&self, cx: &App) -> Vec<Group> {
+        match self {
+            Made::Plain(groups) => groups.iter().map(Clone::clone).collect(),
+            Made::PageThen(groups) => group(Some("This page"), page_commands(cx))
+                .into_iter()
+                .chain(groups.iter().map(Clone::clone))
+                .collect(),
+            Made::FoundPageThen(text, groups) => once_each(
+                searched("This page", text, page_commands(cx), 8)
+                    .into_iter()
+                    .chain(groups.iter().map(Clone::clone))
+                    .collect(),
+            ),
+            Made::Home {
+                modes,
+                resume,
+                recent,
+                places,
+                rest,
+                pages,
+            } => {
+                let all = [places.clone(), page_commands(cx), rest.clone()].concat();
+                let recent: Vec<Command> = recent
+                    .iter()
+                    .filter_map(|id| all.iter().find(|c| c.id == *id).cloned())
+                    .filter(|c| !resume.iter().any(|r| r.id == c.id))
+                    .take(6)
+                    .enumerate()
+                    .map(|(index, command)| {
+                        if index == 0 && command.hint.is_none() {
+                            command.hint(Some("recently used"))
+                        } else {
+                            command
+                        }
+                    })
+                    .collect();
+                let had_recent = !recent.is_empty();
+                [
+                    modes.clone(),
+                    group(None, resume.clone()),
+                    group(None, recent),
+                    group(if had_recent { Some("Pages") } else { None }, pages.clone()),
+                ]
+                .into_iter()
+                .flatten()
+                .collect()
+            }
+            Made::Search {
+                text,
+                pasted,
+                results,
+            } => {
+                let mut results: Vec<Group> = results
+                    .iter()
+                    .map(Clone::clone)
+                    .chain(searched("This page", text, page_commands(cx), 8).map(|g| g.at(1)))
+                    .collect();
+                // Equal scores keep the lists' order: the page's commands after the places.
+                results.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.order.cmp(&b.order)));
+                // A pasted position or game link is what was meant: its actions come first.
+                once_each(pasted.iter().map(Clone::clone).chain(results).collect())
+            }
+        }
+    }
+}
+
+/// The palette's results for what is typed, all but the page's commands (`Made`); `pasted` keeps
+/// the pasted text last read.
+fn make(query: &str, pasted: &mut Pasted, cx: &App) -> Made {
     #[cfg(test)]
     MADE.set((MADE.get().0 + 1, MADE.get().1));
     let (mode, text) = quick_pick::parse(query);
     match mode {
-        Mode::Help => group(None, modes(true, cx)).into_iter().collect(),
-        Mode::Commands if text.is_empty() => [
-            group(Some("This page"), page_commands(cx)),
-            group(
-                Some("Play"),
-                play_commands(cx)
-                    .into_iter()
-                    .filter(|c| c.kind != Kind::OtherSide)
-                    .collect(),
-            ),
-            group(Some("App"), app_commands(cx)),
-        ]
-        .into_iter()
-        .flatten()
-        .collect(),
-        Mode::Commands => once_each(
+        Mode::Help => Made::Plain(group(None, modes(true, cx)).into_iter().collect()),
+        Mode::Commands if text.is_empty() => Made::PageThen(
             [
-                searched("This page", text, page_commands(cx), 8),
+                group(
+                    Some("Play"),
+                    play_commands(cx)
+                        .into_iter()
+                        .filter(|c| c.kind != Kind::OtherSide)
+                        .collect(),
+                ),
+                group(Some("App"), app_commands(cx)),
+            ]
+            .into_iter()
+            .flatten()
+            .collect(),
+        ),
+        Mode::Commands => Made::FoundPageThen(
+            text.to_string(),
+            [
                 searched("Play", text, play_commands(cx), 12),
                 searched("App", text, app_commands(cx), 8),
                 searched("Settings", text, settings_commands(cx), 8),
@@ -724,17 +839,21 @@ fn groups(query: &str, pasted: &mut Pasted, cx: &App) -> Vec<Group> {
             let all = settings_commands(cx);
             let (sections, toggles): (Vec<Command>, Vec<Command>) =
                 all.into_iter().partition(|c| c.kind == Kind::Section);
-            [
-                group(Some("Quick settings"), toggles),
-                group(Some("Settings pages"), sections),
-            ]
-            .into_iter()
-            .flatten()
-            .collect()
+            Made::Plain(
+                [
+                    group(Some("Quick settings"), toggles),
+                    group(Some("Settings pages"), sections),
+                ]
+                .into_iter()
+                .flatten()
+                .collect(),
+            )
         }
-        Mode::Settings => searched("Settings", text, settings_commands(cx), 20)
-            .into_iter()
-            .collect(),
+        Mode::Settings => Made::Plain(
+            searched("Settings", text, settings_commands(cx), 20)
+                .into_iter()
+                .collect(),
+        ),
         Mode::Players => {
             let players = player_commands(cx);
             let mut out = Vec::new();
@@ -765,67 +884,54 @@ fn groups(query: &str, pasted: &mut Pasted, cx: &App) -> Vec<Group> {
                     )],
                 ));
             }
-            out
+            Made::Plain(out)
         }
         Mode::All if text.is_empty() => {
-            let resume = resume(cx);
-            let all = all_commands(cx);
-            let recent = crate::prefs::get(cx)
-                .palette_recent
-                .clone()
-                .unwrap_or_default();
-            let recent: Vec<Command> = recent
+            let places = places(cx);
+            let pages: Vec<Command> = places
                 .iter()
-                .filter_map(|id| all.iter().find(|c| c.id == *id).cloned())
-                .filter(|c| !resume.iter().any(|r| r.id == c.id))
-                .take(6)
-                .enumerate()
-                .map(|(index, command)| {
-                    if index == 0 && command.hint.is_none() {
-                        command.hint(Some("recently used"))
-                    } else {
-                        command
-                    }
-                })
-                .collect();
-            let pages: Vec<Command> = places(cx)
-                .into_iter()
                 .filter(|c| c.kind == Kind::Page)
+                .cloned()
                 .collect();
-            let had_recent = !recent.is_empty();
-            [
-                group(None, modes(false, cx)),
-                group(None, resume),
-                group(None, recent),
-                group(if had_recent { Some("Pages") } else { None }, pages),
-            ]
-            .into_iter()
-            .flatten()
-            .collect()
+            Made::Home {
+                modes: group(None, modes(false, cx)),
+                resume: resume(cx),
+                recent: crate::prefs::get(cx)
+                    .palette_recent
+                    .clone()
+                    .unwrap_or_default(),
+                places,
+                rest: [
+                    play_commands(cx),
+                    app_commands(cx),
+                    settings_commands(cx),
+                    player_commands(cx),
+                ]
+                .concat(),
+                pages,
+            }
         }
-        Mode::All => {
-            let pasted = group(
+        Mode::All => Made::Search {
+            text: text.to_string(),
+            pasted: group(
                 Some("Pasted"),
                 pasted_commands(pasted, text)
                     .into_iter()
                     .map(Command::of)
                     .collect(),
-            );
-            let mut results: Vec<Group> = [
-                searched("Go to", text, places(cx), 8),
-                searched("This page", text, page_commands(cx), 8),
-                searched("Play", text, play_commands(cx), 8),
-                searched("Commands", text, app_commands(cx), 8),
-                searched("Settings", text, settings_commands(cx), 8),
-                searched("Following", text, player_commands(cx), 8),
+            ),
+            // In the order the lists are searched: the page's commands, second, are added as shown.
+            results: [
+                searched("Go to", text, places(cx), 8).map(|g| g.at(0)),
+                searched("Play", text, play_commands(cx), 8).map(|g| g.at(2)),
+                searched("Commands", text, app_commands(cx), 8).map(|g| g.at(3)),
+                searched("Settings", text, settings_commands(cx), 8).map(|g| g.at(4)),
+                searched("Following", text, player_commands(cx), 8).map(|g| g.at(5)),
             ]
             .into_iter()
             .flatten()
-            .collect();
-            results.sort_by(|a, b| b.score.total_cmp(&a.score));
-            // A pasted position or game link is what was meant: its actions come first.
-            once_each(pasted.into_iter().chain(results).collect())
-        }
+            .collect(),
+        },
     }
 }
 
@@ -833,17 +939,14 @@ pub struct CommandPalette {
     input: Entity<InputState>,
     open: bool,
     selected: usize,
-    /// The results shown: made when the query or what they read changes, never while drawing,
-    /// so choosing among them with the keys or the pointer makes nothing again.
-    groups: Vec<Group>,
+    /// The results but the page's commands: made when the query or what they read changes, never
+    /// while drawing, so choosing among them with the keys or the pointer makes nothing again.
+    made: Made,
     pasted: Pasted,
     /// While open, what the results read: the settings, the accounts, the online game and the
     /// shell. The keys shown beside them and the recent entries change only away from the
-    /// palette, which closes it.
+    /// palette, which closes it; the page's commands are read as they are shown.
     watching: Vec<Subscription>,
-    /// The page shown's, while open: made again whenever the shell changes, as it may show
-    /// another page.
-    watching_page: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -899,10 +1002,9 @@ impl CommandPalette {
             input,
             open: false,
             selected: 0,
-            groups: Vec::new(),
+            made: Made::Plain(Vec::new()),
             pasted: None,
             watching: Vec::new(),
-            watching_page: None,
             _subscriptions: subscriptions,
         }
     }
@@ -920,17 +1022,16 @@ impl CommandPalette {
     /// nothing is watched.
     fn make_results(&mut self, cx: &mut Context<Self>) {
         if !self.open {
-            self.groups = Vec::new();
+            self.made = Made::Plain(Vec::new());
             self.pasted = None;
             self.watching = Vec::new();
-            self.watching_page = None;
             return;
         }
         if self.watching.is_empty() {
             self.watch(cx);
         }
         let query = self.input.read(cx).value().to_string();
-        self.groups = groups(&query, &mut self.pasted, cx);
+        self.made = make(&query, &mut self.pasted, cx);
     }
 
     /// Something the results read changed while open.
@@ -952,26 +1053,10 @@ impl CommandPalette {
         let palette = cx.weak_entity();
         self.watching.extend(crate::shell::observe_shell(
             move |cx| {
-                palette
-                    .update(cx, |this, cx| {
-                        this.watch_page(cx);
-                        this.inputs_changed(cx);
-                    })
-                    .ok();
-            },
-            cx,
-        ));
-        self.watch_page(cx);
-    }
-
-    fn watch_page(&mut self, cx: &mut Context<Self>) {
-        let palette = cx.weak_entity();
-        self.watching_page = crate::shell::observe_page(
-            move |cx| {
                 palette.update(cx, Self::inputs_changed).ok();
             },
             cx,
-        );
+        ));
     }
 
     /// ⌘K, or ⇧⌘P with `>`: open with `prefix` typed.
@@ -997,18 +1082,27 @@ impl CommandPalette {
         cx.notify();
     }
 
+    /// The results shown now, closed none.
+    fn shown(&self, cx: &App) -> Vec<Group> {
+        if self.open {
+            self.made.shown(cx)
+        } else {
+            Vec::new()
+        }
+    }
+
     /// The results, in the order they are shown.
-    fn entries(&self) -> impl Iterator<Item = &Command> {
-        self.groups
-            .iter()
-            .flat_map(|group| group.items.iter().map(|(command, _)| command))
+    fn entries(&self, cx: &App) -> Vec<Command> {
+        self.shown(cx)
+            .into_iter()
+            .flat_map(|group| group.items.into_iter().map(|(command, _)| command))
+            .collect()
     }
 
     fn run_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let count = self.entries().count();
-        let command = self
-            .entries()
-            .nth(self.selected.min(count.saturating_sub(1)))
+        let entries = self.entries(cx);
+        let command = entries
+            .get(self.selected.min(entries.len().saturating_sub(1)))
             .cloned();
         if let Some(command) = command {
             self.run(command, window, cx);
@@ -1044,7 +1138,7 @@ impl CommandPalette {
                 cx.stop_propagation();
             }
             "down" => {
-                let count = self.entries().count();
+                let count = self.entries(cx).len();
                 if count > 0 {
                     self.selected = (self.selected + 1) % count;
                 }
@@ -1052,7 +1146,7 @@ impl CommandPalette {
                 cx.notify();
             }
             "up" => {
-                let count = self.entries().count();
+                let count = self.entries(cx).len();
                 if count > 0 {
                     self.selected = (self.selected + count - 1) % count;
                 }
@@ -1079,7 +1173,7 @@ impl Render for CommandPalette {
         let palette = *cx.global::<Palette>();
         let open = self.open;
         let query = self.input.read(cx).value().to_string();
-        let groups: &[Group] = if open { &self.groups } else { &[] };
+        let groups = self.shown(cx);
         let count: usize = groups.iter().map(|g| g.items.len()).sum();
         let selected = self.selected.min(count.saturating_sub(1));
         let (_, text) = quick_pick::parse(&query);

@@ -257,15 +257,6 @@ pub fn observe_shell(
     Some(cx.observe(&workspace, move |_, cx| on_change(cx)))
 }
 
-/// Call `on_change` whenever the page shown now changes, as its actions may, until the
-/// subscription is dropped.
-pub fn observe_page(
-    on_change: impl FnMut(&mut App) + 'static,
-    cx: &mut App,
-) -> Option<Subscription> {
-    Some(current_handle(cx)?.observe(on_change, cx))
-}
-
 /// Copy outside a text field: the page's game as PGN, or its position as FEN where it has no
 /// game (the board editor), as its own Copy command would. Under a dialog, or on a page with
 /// nothing to copy, nothing happens.
