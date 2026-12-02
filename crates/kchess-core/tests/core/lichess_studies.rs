@@ -463,18 +463,53 @@ async fn names_chapters_from_their_tags_and_numbers_the_rest() {
         format!("{BASELINE}\n\n[Event \"Other\"]\n\n1. d4 *\n\n[ChapterName \"Named\"]\n\n1. c4 *");
     let fixture = serve(move |_| Reply::Text(200, "application/x-chess-pgn", text.clone())).await;
     let lichess = service(&fixture.base);
-    let Outcome::Done(chapters) = lichess_study_chapters(&lichess, "Alice", "Study001")
+    let Outcome::Done(download) = lichess_study_chapters(&lichess, "Alice", "Study001")
         .await
         .unwrap()
     else {
         panic!("the login is connected");
     };
-    let names: Vec<&str> = chapters
+    let names: Vec<&str> = download
+        .chapters
         .iter()
         .map(|chapter| chapter.name.as_str())
         .collect();
     assert_eq!(names, ["Example", "Other", "Named"]);
-    crate::support::wire::assert_wire("lichessStudyChapters.named", &chapters);
+    assert_eq!(download.modified, None);
+    crate::support::wire::assert_wire("lichessStudyChapters.named", &download);
+}
+
+/// A downloaded study comes with Lichess's own time for it (`Last-Modified`), which a later
+/// check of the study is compared with: this computer's clock may run ahead of Lichess's.
+#[tokio::test]
+async fn a_downloaded_study_keeps_when_lichess_says_it_changed() {
+    let fixture = serve(|_| {
+        Reply::WithHeaders(
+            200,
+            vec![
+                ("Content-Type", "application/x-chess-pgn".to_string()),
+                ("Last-Modified", "Tue, 01 Dec 2026 19:58:03 GMT".to_string()),
+            ],
+            BASELINE.to_string(),
+        )
+    })
+    .await;
+    let lichess = service(&fixture.base);
+    let Outcome::Done(download) = lichess_study_chapters(&lichess, "Alice", "Study001")
+        .await
+        .unwrap()
+    else {
+        panic!("the login is connected");
+    };
+    assert_eq!(download.chapters.len(), 1);
+    assert_eq!(download.modified, Some(1_796_155_083_000.));
+    let Outcome::Done(studies) = export_all_studies(&lichess, "Alice", "Alice")
+        .await
+        .unwrap()
+    else {
+        panic!("the login is connected");
+    };
+    assert_eq!(studies[0].modified, Some(1_796_155_083_000.));
 }
 
 #[tokio::test]
