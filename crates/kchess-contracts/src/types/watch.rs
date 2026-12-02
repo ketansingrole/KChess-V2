@@ -370,3 +370,32 @@ pub struct LiveStreamer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub headline: Option<String>,
 }
+
+/// A simultaneous exhibition on Lichess (`currentSimuls`): one host playing many at once.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Simul {
+    pub id: String,
+    /// Its name as Lichess shows it ("FM daddystrength simul").
+    pub name: String,
+    /// The host's Lichess username.
+    pub host: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_rating: Option<i64>,
+    /// The host's game in progress, while the simul runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_game: Option<String>,
+    /// Its variants' names.
+    pub variants: Vec<String>,
+    /// Started; otherwise still taking players.
+    pub running: bool,
+    /// Players waiting to be accepted, before it starts.
+    pub applicants: i64,
+    /// Games, once it has started.
+    pub pairings: i64,
+    /// When the host means to start it, in milliseconds since 1970.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starts_at: Option<i64>,
+}

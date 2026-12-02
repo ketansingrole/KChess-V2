@@ -179,6 +179,7 @@ async fn lichess_methods_reach_their_endpoints_as_the_account() {
             vec!["GET /api/streamer/live"],
             false,
         ),
+        ("currentSimuls", vec![], vec!["GET /api/simul"], false),
         (
             "broadcasts",
             vec![Value::Null],
