@@ -169,7 +169,7 @@ fn chosen(folder: &Path) -> BTreeMap<String, Value> {
             let key = (
                 fault(method, args, answer).is_some(),
                 line.len(),
-                line.to_string(),
+                line.clone(),
             );
             if chosen.get(method).is_none_or(|kept| key < *kept) {
                 chosen.insert(method.to_string(), key);
