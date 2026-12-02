@@ -12,9 +12,10 @@
 //! - its answer reads as its type and is written again exactly as the core wrote it, also after
 //!   crossing as text.
 //!
-//! `calls_corpus.json` holds one sample per method, the smallest the suites made.
-//! `cargo xtask calls-corpus` records the suites' calls (`kchess_core::record`) and writes it
-//! again; run it when a method is added or its arguments or answer change shape.
+//! `calls_corpus.json` holds one sample per method. `cargo xtask calls-corpus` records the
+//! suites' calls (`kchess_core::record`) and writes it again: a sample that still reads back
+//! stays, and a method with none, or one that no longer reads back, takes the smallest call the
+//! suites made. Run it when a method is added or its arguments or answer change shape.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -182,12 +183,36 @@ fn chosen(folder: &Path) -> BTreeMap<String, Value> {
         .collect()
 }
 
+/// The corpus's samples of methods that still exist and that still read back.
+fn still_good() -> Vec<Value> {
+    let Ok(text) = std::fs::read_to_string(corpus_path()) else {
+        return Vec::new();
+    };
+    let cases: Vec<Value> = serde_json::from_str(&text).unwrap_or_default();
+    cases
+        .into_iter()
+        .filter(|case| {
+            let here = placed(case.clone());
+            let (method, args, answer) = sample(&here);
+            METHODS.iter().any(|known| known.name == method)
+                && fault(method, args, answer).is_none()
+        })
+        .collect()
+}
+
 #[test]
 fn every_method_reads_back_from_its_json() {
     if let Some(folder) = kchess_host::env::var("KCHESS_RECORD_CALLS")
         && kchess_host::env::var("KCHESS_WRITE_CORPUS").as_deref() == Some("1")
     {
-        let cases: Vec<Value> = chosen(Path::new(&folder)).into_values().collect();
+        let mut chosen = chosen(Path::new(&folder));
+        // A sample that still reads back stays as it was: a new recording differs in its ids and
+        // times alone, and rewriting every sample with them hid the samples that changed.
+        for case in still_good() {
+            let method = case["method"].as_str().expect("a method").to_string();
+            chosen.insert(method, case);
+        }
+        let cases: Vec<Value> = chosen.into_values().collect();
         let text = serde_json::to_string_pretty(&cases).expect("the corpus");
         std::fs::write(corpus_path(), format!("{text}\n")).expect("written");
         let sampled: Vec<&str> = cases.iter().filter_map(|c| c["method"].as_str()).collect();
