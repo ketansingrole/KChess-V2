@@ -558,6 +558,8 @@ fn endgames_count_the_won_and_drawn_positions_by_their_pieces() {
 fn structures_count_the_games_each_side_kept_one() {
     const ISOLATED: &str = "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQ1RK1 w - - 0 1";
     const TRADED: &str = "r1bq1rk1/pp2bppp/2n2n2/4p3/3P4/2NB1N2/PP3PPP/R1BQ1RK1 w - - 0 1";
+    // Castling rights only Chess960's rules allow, with the king on f1.
+    const FISCHER: &str = "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/1RBQ1K1R w KQ - 0 1";
     let store = fresh();
     let set_up = |id: &str, fen: &str, color: &str, winner: Value, moves: &str, day: f64| {
         game(
@@ -595,6 +597,15 @@ fn structures_count_the_games_each_side_kept_one() {
                 "Re1 Nb4 Bb1 b6",
                 2.0,
             ),
+            // A game from a Chess960 start once went unreplayed.
+            set_up(
+                "Fischer",
+                FISCHER,
+                "white",
+                json!("white"),
+                "h3 Nb4 Bb5 b6",
+                1.5,
+            ),
             set_up(
                 "Traded",
                 TRADED,
@@ -617,10 +628,10 @@ fn structures_count_the_games_each_side_kept_one() {
     assert_eq!(
         json!(report),
         json!({
-            "games": 3,
+            "games": 4,
             "yours": [{
                 "structure": "isolatedQueenPawn",
-                "record": { "total": 1, "win": 1, "loss": 0, "draw": 0 },
+                "record": { "total": 2, "win": 2, "loss": 0, "draw": 0 },
             }],
             "theirs": [{
                 "structure": "isolatedQueenPawn",

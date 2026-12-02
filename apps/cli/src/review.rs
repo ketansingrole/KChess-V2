@@ -96,8 +96,7 @@ pub fn main_line(pgn: &str) -> Result<Line, String> {
             (fen, moves)
         }
         None => {
-            let fen = game
-                .header("FEN")
+            let fen = kchess_domain::position::setup_fen(&game)
                 .unwrap_or(kchess_domain::rules::INITIAL_FEN)
                 .to_string();
             let moves = san_to_uci(&fen, &sans);
@@ -297,6 +296,10 @@ mod tests {
         .expect("a Chess960 game");
         assert_eq!(fischer.sans, ["O-O", "Kd7", "Rfe1"]);
         assert_eq!(fischer.moves.len(), 3, "{:?}", fischer.moves);
+        // An empty FEN tag is the usual start, not a start with no legal move.
+        let empty = main_line("[FEN \"\"]\n\n1. e4 e5 *").expect("a game from the usual start");
+        assert_eq!(empty.fen, kchess_domain::rules::INITIAL_FEN);
+        assert_eq!(empty.moves, ["e2e4", "e7e5"]);
         assert_eq!(
             main_line("1. e4 e5 2. Ke3 *"),
             Err("Move 2 (Ke3) is not legal there.".into())
