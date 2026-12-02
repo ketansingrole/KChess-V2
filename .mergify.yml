@@ -32,3 +32,14 @@ merge_protections_settings:
   auto_merge_conditions:
     - author = ketansingrole
     - -label = hold
+
+# `@mergifyio queue` from anyone who can write here, as by default, and from the Runner retry
+# workflow (`.github/workflows/runner-retry.yml`), which queues a batch's pull requests again when
+# its run failed only because GitHub found no runner for a job. A pull request from a fork gets a
+# read-only token, so only this repository's own workflows comment as this bot.
+commands_restrictions:
+  queue:
+    conditions:
+      - or:
+          - sender-permission >= write
+          - sender = github-actions[bot]

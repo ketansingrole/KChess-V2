@@ -1,0 +1,42 @@
+name: Runner retry
+# After a failed CI run whose only failures are jobs GitHub found no runner for ("The job was not
+# acquired by Runner of type hosted even after multiple attempts"), runs them again, or queues the
+# merge queue batch's pull requests again (`cargo xtask runner-retry`, which says why and when). A
+# run with any other failure stays failed. 2026-12-01: GitHub ran short of macOS runners for eight
+# hours, and 22 merge queue runs dequeued their pull requests for jobs that never started.
+#
+# It runs main's copy of this workflow and of xtask, never the pull request's code, and reads only
+# the run's id and attempt from the event. No concurrency group: GitHub keeps one pending run of a
+# group and cancels the others, which would drop a retry.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Run the failed jobs again.
+      actions: write
+      # Read a job's annotations, and Mergify's check on a pull request.
+      checks: read
+      # Comment `@mergifyio queue`.
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/xtask
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: target/debug/xtask runner-retry "$RUN" "$ATTEMPT"
