@@ -335,6 +335,7 @@ impl HistoryPage {
     /// Read the game's PGN (list rows carry none) and go through it.
     pub fn open_lichess(&mut self, game: LichessGame, window: &mut Window, cx: &mut Context<Self>) {
         let opening = self.lichess.opening.start();
+        self.want_bookmarks(cx);
         let read = if game.pgn.is_some() {
             None
         } else {
@@ -527,6 +528,7 @@ impl HistoryPage {
                             .text_color(palette.text_muted)
                             .child(line)
                     }))
+                    .child(self.bookmark_button(game, cx))
                     .child(
                         Button::new("lichess-review")
                             .outline()
@@ -1137,13 +1139,13 @@ mod tests {
         app.with_window(|_, cx| {
             page.update(cx, |page, cx| {
                 page.choose_source(crate::Source::Bookmarks, cx);
-                assert!(page.bookmarks_loading.busy(), "asked, not yet answered");
+                assert!(page.bookmarks.loading.busy(), "asked, not yet answered");
             })
         });
         app.wait_for("the reconnect asked", |_, cx| {
-            page.read(cx).bookmarks_reconnect
+            page.read(cx).bookmarks.reconnect
         });
-        let idle = app.with_window(|_, cx| !page.read(cx).bookmarks_loading.busy());
+        let idle = app.with_window(|_, cx| !page.read(cx).bookmarks.loading.busy());
         assert!(idle);
     }
 }

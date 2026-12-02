@@ -13,8 +13,8 @@ pub(super) fn source_tabs(
     let mut sources = vec![Source::Computer, Source::Board, Source::Lichess];
     let mut labels = vec!["Computer", "Over the board", "Online"];
     if connected {
-        sources.push(Source::Bookmarks);
-        labels.push("Bookmarks");
+        sources.extend([Source::Bookmarks, Source::Imported]);
+        labels.extend(["Bookmarks", "Imported"]);
     }
     let page = cx.entity().downgrade();
     widgets::header_pills(

@@ -45,6 +45,11 @@ pub fn puzzle_id(s: &str) -> bool {
     run(s, 3, 12, alnum)
 }
 
+/// `^[a-zA-Z0-9]{3,12}$`: a Lichess puzzle race (`lichess.org/racer/ID`).
+pub fn racer_id(s: &str) -> bool {
+    run(s, 3, 12, alnum)
+}
+
 /// `^\d{4}-\d{2}-\d{2}$`, and a real calendar day (LOCAL_DAY)
 pub fn local_day(s: &str) -> bool {
     crate::trainer::puzzle_progress::day_number(s).is_some()
