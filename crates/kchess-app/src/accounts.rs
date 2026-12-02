@@ -1187,6 +1187,14 @@ mod tests {
             data.accounts = both;
             data
         });
+        // The sign-out reads the accounts again, and the test core has none of its own: answered
+        // before the check, that read left no account to play (`active` None, Linux CI, PR 600).
+        // Held, the accounts are the ones the sign-out left.
+        let _reread = cx.update(|cx| {
+            cx.global::<AppCore>()
+                .bridge
+                .hold(<calls::LoadData as kchess_contracts::calls::CoreCall>::METHOD)
+        });
         cx.update_window(window, |_, window, cx| {
             super::handle(cx).update(cx, |this, cx| {
                 this.after_sign_out(async move { Ok(data) }, None, window, cx);

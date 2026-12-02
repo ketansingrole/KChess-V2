@@ -719,6 +719,16 @@ impl WatchPage {
         self.broadcasts.round.clone()
     }
 
+    /// Whether the account runs the open tournament, so its menu offers the organiser's tools,
+    /// for the tests.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn organises_broadcast(&self, cx: &App) -> bool {
+        self.broadcasts
+            .tour
+            .as_ref()
+            .is_some_and(|tour| self.broadcasts.directory.owns(&tour.id, cx))
+    }
+
     /// The broadcast board open, for the tests.
     #[cfg(any(test, feature = "test-support"))]
     pub fn broadcast_board(&self) -> String {
