@@ -314,10 +314,7 @@ impl Inner {
     }
 
     fn logged<T>(&self, method: &str, result: Result<T>) -> Result<T> {
-        // A call its caller gave up on did not fail.
-        if let Err(error) = &result
-            && !error.aborted
-        {
+        if let Err(error) = &result {
             self.host.log(
                 Level::Warn,
                 "gamedb",

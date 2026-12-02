@@ -1924,12 +1924,11 @@ pub(super) fn add_games(app: &mut Harness, label: &str) {
 /// in a database of millions of games, the first letter's alone took seconds, and the last
 /// one's answer waited behind them all. Now the page searches once typing settles; a search
 /// it replaces before its answer is dropped, which stops it in the core; and a year half typed,
-/// which filters nothing, sends the same search again for nothing.
+/// which filters nothing, does not send the same search again.
 #[gpui_kit::test]
 fn typing_a_filter_searches_once_it_settles(cx: &mut gpui_kit::TestAppContext) {
     use kchess_contracts::calls::GameDbGames;
-    // The page's wait for typing to settle (`SEARCH_WAIT`).
-    let settle = std::time::Duration::from_millis(250);
+    let settle = kchess_board::player_search::SEARCH_WAIT;
     let mut app = Harness::start(cx);
     import_games(&mut app);
 

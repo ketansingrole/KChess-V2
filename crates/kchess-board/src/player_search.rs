@@ -76,8 +76,8 @@ fn keep_recent(site: GameSite, recent: Vec<String>) -> ViewPreference {
 const RECENT_KEPT: usize = 8;
 /// Names offered under a search.
 pub const SUGGESTED: usize = 12;
-/// How long typing settles before names are searched.
-const SEARCH_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
+/// How long typing settles before names, or a game database's filters, are searched.
+pub const SEARCH_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// Put a player looked up on `site` first among its recent ones, wherever players are searched.
 pub fn remember(site: GameSite, username: &str, cx: &mut App) {

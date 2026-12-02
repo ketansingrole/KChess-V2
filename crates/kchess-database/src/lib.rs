@@ -54,9 +54,6 @@ use crate::theme::{Palette, radii};
 use crate::widgets::{Choice, Pill};
 
 const PAGE_SIZES: [usize; 4] = [20, 50, 100, 200];
-/// How long typing in a filter settles before its search is sent: as names are searched
-/// (`player_search`). In a database of millions of games a letter's search may take seconds.
-const SEARCH_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
 const SIDES: [(&str, &str); 3] = [
     ("either", "Either side"),
     ("white", "As White"),
@@ -156,9 +153,9 @@ pub struct DatabasePage {
     /// `gameDbGames`'s load: answers to an earlier page or filter are dropped.
     loading: Loading,
     /// The search last sent, until it failed: typing that leaves it as it was (a year half
-    /// typed) sends it again for nothing.
+    /// typed) does not send it again.
     asked: Option<GameDbQuery>,
-    /// Typing's wait for it to settle (`SEARCH_WAIT`), replaced at each key.
+    /// Typing's wait for it to settle (`player_search::SEARCH_WAIT`), replaced at each key.
     typing: Option<Task<()>>,
     /// Its games were refused while help was held back: listed once it is lent.
     refused: Refused,
@@ -597,7 +594,11 @@ impl DatabasePage {
     /// that is not the search already sent.
     fn typed(&mut self, cx: &mut Context<Self>) {
         self.typing = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(SEARCH_WAIT).await;
+            // As names are searched: in a database of millions of games, a letter's search may
+            // take seconds.
+            cx.background_executor()
+                .timer(kchess_board::player_search::SEARCH_WAIT)
+                .await;
             this.update(cx, |this, cx| {
                 let asked = this
                     .database
