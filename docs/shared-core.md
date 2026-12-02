@@ -202,6 +202,12 @@ profile. Every window sees the same data, so a write in one window must reach th
   sessions, tournaments, repertoire, Lichess games, accounts, desktop settings, puzzles, voice
   history, usage, engine, view preferences) and the connection that wrote. `settings:saved` already reported
   settings, and still does.
+- A write no client's call made (a background job's: the usage counters, an automatic review, a
+  sync a call left running) is announced by the store itself, from the tables it changed, with
+  origin `NOBODY` (`Database::announce`, `store::shown_in`). Every table says where its rows
+  show, so a new table decides.
+- A window keeps what it shows from the profile live with `kchess_app::live::Live`: a method
+  that names the areas it reads (`#[reads(..)]`) is read again on every change to them.
 - A window ignores its own writes (`origin`) and refetches what it shows: its studies, played
   games and accounts (`core::on_profile_change`). It adopts another window's view preferences at once, except names they changed themselves since reading. Events name areas, not
   documents, so the core stays the source of truth. A window with its own edits still to save

@@ -113,6 +113,8 @@ struct Changes {
     reviews: AtomicU64,
     /// The documents written since the library last looked: only some are the library's.
     documents: Mutex<Vec<i64>>,
+    /// The tables changed since the last write ended (`Database::announce`).
+    touched: Mutex<std::collections::BTreeSet<String>>,
 }
 
 /// When a kept read was made: the connection it was read on, its area's changes then, and the
@@ -125,6 +127,12 @@ const DOCUMENTS_KEPT: usize = 64;
 impl Changes {
     fn told(&self, action: rusqlite::hooks::Action, table: &str, rowid: i64) {
         self.told.fetch_add(1, Ordering::Relaxed);
+        {
+            let mut touched = lock(&self.touched);
+            if !touched.contains(table) {
+                touched.insert(table.to_string());
+            }
+        }
         match table {
             "games" | "accounts" => {
                 self.games.fetch_add(1, Ordering::Relaxed);
@@ -350,7 +358,55 @@ pub struct Database {
 #[derive(Clone, Copy)]
 enum Access {
     Read,
-    Write,
+    /// A write; `announce` when no client's call made it (a background job's), so the store
+    /// tells every window what it changed. A client's call reports its own (`#[writes(..)]`).
+    Write {
+        announce: bool,
+    },
+}
+
+impl Access {
+    /// A write made from here: announced unless a client's call runs on this task.
+    fn write() -> Access {
+        Access::Write {
+            announce: crate::connection::current().is_none(),
+        }
+    }
+}
+
+/// Where a table's rows show, so a write no call reported is announced to the windows showing it.
+/// Every table is named here (`every_table_says_where_it_shows`): a new one decides.
+pub(crate) fn shown_in(table: &str) -> Shown {
+    use kchess_contracts::types::ProfileArea::*;
+    Shown::In(match table {
+        "accounts" | "tokens" | "chesscom_accounts" | "dismissed_friends" => Accounts,
+        "games" | "chesscom_archives" | "reviews" | "game_reviews" => LichessGames,
+        "archived_games" => PlayedGames,
+        "studies" => Studies,
+        "puzzles" | "puzzle_meta" | "runs" => Puzzles,
+        "settings" => DesktopSettings,
+        "usage" => Usage,
+        "voice_log" => VoiceHistory,
+        // Keyed documents of many areas: their writers report which.
+        "documents" => return Shown::ByWriter,
+        // Caches and bookkeeping no window shows.
+        "api_cache"
+        | "position_lookups"
+        | "pending_game_sync"
+        | "lichess_review_checks"
+        | "legacy_import"
+        | "legacy_logins" => return Shown::Nowhere,
+        _ => return Shown::Unknown,
+    })
+}
+
+/// Where a table's rows show (`shown_in`).
+#[derive(Debug, PartialEq)]
+pub(crate) enum Shown {
+    In(kchess_contracts::types::ProfileArea),
+    ByWriter,
+    Nowhere,
+    Unknown,
 }
 
 impl Database {
@@ -394,7 +450,7 @@ impl Database {
 
     /// Runs a write on this thread. Blocking: never on an async executor thread.
     pub fn write<T>(&self, work: impl FnOnce(&StoreContext) -> Result<T>) -> Result<T> {
-        self.here(Access::Write, work)
+        self.here(Access::write(), work)
     }
 
     /// Runs a read on a blocking worker, in turn with every other call.
@@ -420,7 +476,7 @@ impl Database {
         T: Send + 'static,
         F: FnOnce(&StoreContext) -> Result<T> + Send + 'static,
     {
-        self.admitted(Access::Write, move || Ok(work))
+        self.admitted(Access::write(), move || Ok(work))
     }
 
     /// Runs the write `prepare` returns once the database admits it. `prepare` runs at admission:
@@ -436,7 +492,7 @@ impl Database {
         W: FnOnce(&StoreContext) -> Result<T> + Send + 'static,
         P: FnOnce() -> Result<W>,
     {
-        self.admitted(Access::Write, prepare)
+        self.admitted(Access::write(), prepare)
     }
 
     #[track_caller]
@@ -473,8 +529,15 @@ impl Database {
             config: &self.config,
             cache: &self.cache,
         };
+        if matches!(access, Access::Write { .. }) {
+            lock(&self.cache.changes.touched).clear();
+        }
         let result = work(&ctx);
-        if matches!(access, Access::Write) {
+        if let Access::Write { announce } = access {
+            let touched = std::mem::take(&mut *lock(&self.cache.changes.touched));
+            if announce {
+                self.announce(&touched);
+            }
             match own_games::take_changes(db) {
                 Ok(true) => self.own_games.send_modify(|count| *count += 1),
                 Ok(false) => {}
@@ -486,6 +549,33 @@ impl Database {
             }
         }
         result
+    }
+
+    /// Tells every window of the profile areas a write no client's call made changed: a call
+    /// reports its own (`#[writes(..)]`), but a background job's write (the usage counters, an
+    /// automatic review) would otherwise leave every live read of them out of date.
+    fn announce(&self, touched: &std::collections::BTreeSet<String>) {
+        let mut areas = Vec::new();
+        for table in touched {
+            match shown_in(table) {
+                Shown::In(area) if !areas.contains(&area) => areas.push(area),
+                Shown::Unknown => self.host.log(
+                    crate::host::Level::Warn,
+                    "db",
+                    &format!("A write to {table}, which shows nowhere known, was not announced"),
+                ),
+                _ => {}
+            }
+        }
+        if !areas.is_empty() {
+            self.host
+                .emit(kchess_contracts::events::CoreEvent::ProfileChanged(
+                    kchess_contracts::types::ProfileChange {
+                        areas,
+                        origin: crate::connection::NOBODY,
+                    },
+                ));
+        }
     }
 
     /// The caches, for a read that finishes its work off the lane (`StoreCache::insights_stamp`).
@@ -595,6 +685,79 @@ mod tests {
             crate::test_host::TestHost::quiet(),
         ));
         (dir, database)
+    }
+
+    /// A background job's write (here the usage counters, flushed on a timer) is announced to
+    /// every window: before, a live read of Usage stayed out of date until something else
+    /// changed. A client's call reports its own writes, so the store announces none of them.
+    #[tokio::test]
+    async fn a_write_no_call_made_is_announced_and_a_calls_is_not() {
+        let dir = tempfile::tempdir().expect("profile");
+        let host = crate::test_host::TestHost::new();
+        let database = Arc::new(Database::new(
+            Config::new(dir.path().to_path_buf()),
+            host.clone(),
+        ));
+        let changes = || host.named("profile:changed");
+        let usage = |account: &str| {
+            vec![crate::store::usage::UsageRow {
+                account: account.into(),
+                kind: "api".into(),
+                requests: 1,
+                bytes_in: 1,
+            }]
+        };
+        let rows = usage("alice");
+        database
+            .write_async(move |ctx| usage::flush_usage(ctx.db, &rows))
+            .await
+            .expect("flushed");
+        assert_eq!(
+            changes(),
+            [serde_json::json!({"areas": ["usage"], "origin": crate::connection::NOBODY})]
+        );
+        let rows = usage("bob");
+        let database_in_call = Arc::clone(&database);
+        crate::connection::scope(3, async move {
+            database_in_call
+                .write_async(move |ctx| usage::flush_usage(ctx.db, &rows))
+                .await
+        })
+        .await
+        .expect("flushed in a call");
+        assert_eq!(changes().len(), 1, "a call's write is the call's to report");
+        // A read announces nothing.
+        database
+            .read_async(usage::usage_report)
+            .await
+            .expect("read");
+        assert_eq!(changes().len(), 1);
+        database.close_async().await;
+    }
+
+    /// Every table of a migrated profile says where its rows show, so a write a background job
+    /// makes to a new one is announced, or knowingly not.
+    #[test]
+    fn every_table_says_where_it_shows() {
+        let (_dir, database) = database();
+        let tables: Vec<String> = database
+            .read(|ctx| {
+                let mut statement = ctx
+                    .db
+                    .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+                    .sql()?;
+                let names = statement
+                    .query_map([], |row| row.get::<_, String>(0))
+                    .sql()?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+                    .sql()?;
+                Ok(names)
+            })
+            .expect("tables");
+        assert!(tables.contains(&"usage".to_string()), "{tables:?}");
+        for table in tables.iter().filter(|table| !table.starts_with("sqlite_")) {
+            assert_ne!(super::shown_in(table), super::Shown::Unknown, "{table}");
+        }
     }
 
     fn played_games(database: &Database) -> usize {
