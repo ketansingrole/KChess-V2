@@ -259,3 +259,113 @@ fn start_and_open_every_page_over_a_full_profile(cx: &mut TestAppContext) {
         );
     }
 }
+
+/// Redraws of the analysis board over a reviewed game, as each engine line redraws it, and
+/// keystrokes in the Studies search over 50 studies (the most a library holds): the frames
+/// whose review marks and study summaries are kept between draws.
+/// `cargo test --release -p kchess-gpui e2e::perf::redraws -- --ignored --nocapture`.
+#[gpui_kit::test]
+#[ignore = "a benchmark: run with --ignored --nocapture"]
+fn redraws_of_a_reviewed_game_and_a_studies_search(cx: &mut TestAppContext) {
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    let mut app = Harness::start(cx);
+    let mut seed = 0x2545_F491_4F6C_DD1D;
+    let (_, pgn) = random_game(&mut seed, 80);
+    app.open("Analysis board");
+    super::analysis::import(&mut app, &pgn);
+    app.click("Review");
+    app.click("review-start");
+    app.wait_for("the review to finish", |window, _| {
+        window.try_find("practice-review-mistakes").is_some()
+            && window.try_find("review-stop").is_none()
+            && window.try_find("review-start").is_none()
+    });
+    app.click("Moves");
+    app.settle();
+    let mut redraws = Vec::new();
+    for _ in 0..500 {
+        redraws.push(redrawing(&mut app));
+    }
+    for n in 0..50 {
+        let (_, pgn) = random_game(&mut seed, 60);
+        let command = json!({ "op": "save", "name": format!("Study {n}"), "pgn": pgn });
+        app.request(calls::StudyCommand {
+            command: serde_json::from_value(command).expect("a study command"),
+            incremental: None,
+            based_on: None,
+        });
+    }
+    app.changed_elsewhere(&[kchess_contracts::types::ProfileArea::Studies]);
+    app.open("Studies");
+    app.wait_for("the studies", |window, _| {
+        window.try_find_by_label("Actions for Study 49").is_some()
+    });
+    app.click_label("Search studies");
+    app.settle();
+    let mut keys = Vec::new();
+    for _ in 0..20 {
+        for key in ["s", "t", "u", "d", "y", " ", "4", "2"] {
+            keys.push(keystroke(&mut app, |window, cx| window.input(key, cx)));
+        }
+        for _ in 0..8 {
+            keys.push(keystroke(&mut app, |window, cx| {
+                window.press("backspace", cx)
+            }));
+        }
+    }
+    // The keys reached the search: it finds one study.
+    app.type_text("study 42");
+    app.wait_for("the search", |window, _| {
+        window.try_find_by_label("Actions for Study 42").is_some()
+            && window.try_find_by_label("Actions for Study 7").is_none()
+    });
+    println!(
+        "reviewed game (80 plies), page redraw: median {:.3} ms, p90 {:.3} ms",
+        median(redraws.clone()),
+        percentile(redraws, 0.9)
+    );
+    println!(
+        "Studies search over 50 studies (the most a library holds), keystroke and frame: median {:.3} ms, p90 {:.3} ms",
+        median(keys.clone()),
+        percentile(keys, 0.9)
+    );
+}
+
+fn percentile(mut values: Vec<f64>, p: f64) -> f64 {
+    values.sort_by(f64::total_cmp);
+    values[((values.len() - 1) as f64 * p).round() as usize]
+}
+
+/// The analysis page told to redraw, and the frame that draws it.
+#[inline(never)]
+fn redrawing(app: &mut Harness) -> f64 {
+    use crate::pages::analysis::AnalysisPage;
+    app.cx.run_until_parked();
+    let started = Instant::now();
+    app.cx
+        .update_window(app.window, |_, window, cx| {
+            if let Some(page) = crate::shell::view::<AnalysisPage>(cx) {
+                page.update(cx, |_, cx| cx.notify());
+            }
+            draw(window, cx);
+        })
+        .expect("the window is open");
+    ms(started.elapsed())
+}
+
+/// One key in the focused field, and the frame that shows it.
+#[inline(never)]
+fn keystroke(
+    app: &mut Harness,
+    key: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App),
+) -> f64 {
+    app.cx.run_until_parked();
+    let started = Instant::now();
+    app.cx
+        .update_window(app.window, |_, window, cx| {
+            key(window, cx);
+            draw(window, cx);
+        })
+        .expect("the window is open");
+    ms(started.elapsed())
+}

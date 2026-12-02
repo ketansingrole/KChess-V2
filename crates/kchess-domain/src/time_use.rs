@@ -3,7 +3,7 @@
 //! the middlegame and the endgame began, so time can be told apart by phase.
 
 use crate::pgn::{Game, parse_pgn};
-use crate::position::comment_clock;
+use crate::position::{comment_clock, starting_position};
 use crate::review::phase_starts;
 use crate::rules;
 use shakmaty::Position as _;
@@ -101,11 +101,7 @@ pub fn time_use_of(game: &Game) -> Option<TimeUse> {
     if clocks.iter().all(Option::is_none) {
         return None;
     }
-    let variant = rules::pgn_variant(game.header("Variant"))?;
-    let start = match game.header("FEN") {
-        Some(fen) => rules::setup_position(variant, rules::parse_fen(fen)?)?,
-        None => rules::default_position(variant),
-    };
+    let start = starting_position(game)?;
     let white_starts = start.turn() == shakmaty::Color::White;
     let (middlegame, endgame) = phase_starts(start, sans.len(), |pos, ply| {
         rules::parse_san(pos, &sans[ply])
@@ -180,6 +176,17 @@ mod tests {
         assert_eq!((time.middlegame, time.endgame), (0, 0));
         assert_eq!(time.phase(0), 2);
         assert!(time.white(0));
+    }
+
+    /// An empty `[FEN ""]`, as some exports write for a game from the usual start, is that start:
+    /// it once made the game's time use none.
+    #[test]
+    fn an_empty_fen_tag_is_the_usual_start() {
+        let pgn = "[TimeControl \"180+2\"]\n[FEN \"\"]\n\n\
+            1. e4 { [%clk 0:03:00] } 1... e5 { [%clk 0:02:59] } *";
+        let time = time_use(pgn).expect("a clocked game");
+        assert_eq!(time.clocks, [Some(180.0), Some(179.0)]);
+        assert!(time.white_starts);
     }
 
     fn clocked(white_starts: bool) -> TimeUse {

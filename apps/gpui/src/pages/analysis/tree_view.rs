@@ -105,11 +105,11 @@ pub(super) struct TreeView<'a> {
     pub(super) page: WeakEntity<AnalysisPage>,
     pub(super) palette: Palette,
     /// The review's label on each main-line move, by path.
-    pub(super) marks: HashMap<String, review::ReviewMark>,
+    pub(super) marks: review::Marks,
     /// The novelty's move, by path, and what its N says.
     pub(super) novelty: Option<(String, SharedString)>,
     /// Paths on the main line.
-    pub(super) mainline: std::collections::HashSet<String>,
+    pub(super) mainline: std::rc::Rc<std::collections::HashSet<String>>,
     /// Bring the move shown into view after it changes (`block: 'nearest'`).
     pub(super) reveal: std::rc::Rc<std::cell::Cell<bool>>,
     pub(super) scroll: ScrollHandle,
