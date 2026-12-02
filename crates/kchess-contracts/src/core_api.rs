@@ -557,6 +557,7 @@ core_api! {
         /// The tournament a broadcast round is in.
         BroadcastRound = "broadcastRound" fn broadcast_round(id: LichessId) -> BroadcastRoundPlace;
         /// The broadcasts the player is alerted to when a round starts (`broadcast:round-started`).
+        #[reads(Broadcasts)]
         BroadcastAlerts = "broadcastAlerts" fn broadcast_alerts() -> Vec<BroadcastAlert>;
         /// Alert the player (`on`) or no longer to the tournament `tour_id`'s rounds as they
         /// start: every round, or `round_id` alone. A round already under way is not announced.

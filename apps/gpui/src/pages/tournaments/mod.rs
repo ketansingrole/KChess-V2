@@ -5,8 +5,8 @@
 //! arenas and Swiss events, a team battle's teams, a Swiss round's start, and ending an event.
 
 use crate::loading::Epoch;
-use kchess_app::live::Live;
 use crate::pages::PageView;
+use kchess_app::live::Live;
 use kchess_contracts::calls::{self, CoreCall};
 use kchess_contracts::check::{
     Bounded, OptionalAccount, TournamentId, TournamentPassword, Username,

@@ -5,6 +5,7 @@
 use crate::loading::Loading;
 use crate::prefs::ViewPreference;
 use futures::FutureExt as _;
+use kchess_app::live::Live;
 use kchess_contracts::calls;
 use kchess_contracts::check::{BroadcastQuery, LichessId, Username};
 use kchess_contracts::types::{
@@ -179,14 +180,14 @@ pub struct Broadcasts {
     /// The search for `query`: a later one replaces it.
     searching: Loading,
     pub(super) tour: Option<BroadcastTourDetail>,
-    /// The broadcasts the player is alerted to when a round starts (the core's).
-    pub(super) alerts: Vec<BroadcastAlert>,
+    /// The broadcasts the player is alerted to when a round starts (the core's), read again
+    /// whenever this window, another one or the core's watch changes them. Only the latest read
+    /// counts, and an alert set here makes the reads before it out of date: a read asked before
+    /// the bell was pressed, answered after it, once turned the alert back off.
+    pub(super) alerts: Entity<Live<calls::BroadcastAlerts>>,
     /// Why the last change of an alert failed.
     alert_error: Option<String>,
-    /// The reads of `alerts`: the core answers them in any order, so only the latest counts,
-    /// and an alert set or removed since makes them out of date. A read asked before the bell
-    /// was pressed, answered after it, turned the alert back off.
-    alert_reads: crate::loading::Epoch,
+    _alerts_seen: Subscription,
     round: String,
     round_select: Entity<SelectState<Vec<Choice>>>,
     /// The round's boards in the order they first came, by id.
@@ -217,6 +218,7 @@ impl Broadcasts {
             InputState::new(window, cx).placeholder("Search broadcasts, or @name for a creator's")
         });
         let round_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
+        let alerts = Live::new(calls::BroadcastAlerts {}, "watch", cx);
         let subscriptions = vec![
             cx.subscribe(&query, |this, _, event: &InputEvent, cx| {
                 if let InputEvent::Change = event {
@@ -242,9 +244,9 @@ impl Broadcasts {
             results: Vec::new(),
             searching: Loading::default(),
             tour: None,
-            alerts: Vec::new(),
+            _alerts_seen: cx.observe(&alerts, |_, _, cx| cx.notify()),
+            alerts,
             alert_error: None,
-            alert_reads: crate::loading::Epoch::default(),
             round: String::new(),
             round_select,
             games: Vec::new(),
@@ -402,21 +404,28 @@ impl Broadcasts {
         self.previews.board(game.id.clone(), state, cx)
     }
 
+    /// The alerts as last read.
+    fn alerts<'a>(&self, cx: &'a App) -> &'a [BroadcastAlert] {
+        self.alerts.read(cx).value().map_or(&[], Vec::as_slice)
+    }
+
     /// Whether every round of `tour` is alerted.
-    fn alerted_tour(&self, tour: &str) -> bool {
-        self.alerts
+    fn alerted_tour(&self, tour: &str, cx: &App) -> bool {
+        self.alerts(cx)
             .iter()
             .any(|alert| alert.tour_id == tour && alert.round_id.is_none())
     }
 
     /// Whether any round of `tour` is alerted.
-    fn alerted_any(&self, tour: &str) -> bool {
-        self.alerts.iter().any(|alert| alert.tour_id == tour)
+    fn alerted_any(&self, tour: &str, cx: &App) -> bool {
+        self.alerts(cx).iter().any(|alert| alert.tour_id == tour)
     }
 
     /// Whether `round` of `tour` is alerted, alone or with every round.
-    fn alerted_round(&self, tour: &str, round: &str) -> bool {
-        self.alerts.iter().any(|alert| alert.covers(tour, round))
+    fn alerted_round(&self, tour: &str, round: &str, cx: &App) -> bool {
+        self.alerts(cx)
+            .iter()
+            .any(|alert| alert.covers(tour, round))
     }
 
     pub fn load(&mut self, cx: &mut Context<WatchPage>) {
@@ -443,14 +452,9 @@ impl Broadcasts {
 impl WatchPage {
     /// The broadcasts the player is alerted to, afresh.
     pub(super) fn load_alerts(&mut self, cx: &mut Context<Self>) {
-        let read = self.broadcasts.alert_reads.start();
-        let call = cx.global::<AppCore>().request(calls::BroadcastAlerts {});
-        crate::loading::fetch(cx, "watch", call, move |this: &mut Self, alerts, cx| {
-            if this.broadcasts.alert_reads.is_current(read) {
-                this.broadcasts.alerts = alerts;
-                cx.notify();
-            }
-        });
+        self.broadcasts
+            .alerts
+            .update(cx, |live, cx| live.refresh(cx));
     }
 
     /// Alert the player (`on`) or no longer when `tour`'s rounds start: every round, or `round`.
@@ -472,11 +476,11 @@ impl WatchPage {
             // The page may have closed meanwhile.
             this.update(cx, |this, cx| {
                 match answer {
-                    Ok(alerts) => {
-                        // Newer than every read asked before it.
-                        this.broadcasts.alert_reads.invalidate();
-                        this.broadcasts.alerts = alerts;
-                    }
+                    // Newer than every read asked before it.
+                    Ok(alerts) => this
+                        .broadcasts
+                        .alerts
+                        .update(cx, |live, cx| live.adopt(alerts, cx)),
                     Err(cause) => {
                         this.broadcasts.alert_error = Some(crate::loading::failure("watch", &cause))
                     }
@@ -491,7 +495,7 @@ impl WatchPage {
     /// A broadcast's bell: on while any of its rounds is alerted; it turns every round's alert
     /// on, or every one off.
     fn alert_bell(&self, id: ElementId, tour: &str, cx: &mut Context<Self>) -> Button {
-        let on = self.broadcasts.alerted_any(tour);
+        let on = self.broadcasts.alerted_any(tour, cx);
         let tour = tour.to_string();
         Button::new(id)
             .ghost()
@@ -516,14 +520,14 @@ impl WatchPage {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let id = tour.id.clone();
-        let every = self.broadcasts.alerted_tour(&id);
-        let any = self.broadcasts.alerted_any(&id);
+        let every = self.broadcasts.alerted_tour(&id, cx);
+        let any = self.broadcasts.alerted_any(&id, cx);
         let rounds: Vec<(String, String, bool)> = tour
             .rounds
             .iter()
             .filter(|round| !round.finished && !round.ongoing)
             .map(|round| {
-                let on = self.broadcasts.alerted_round(&id, &round.id);
+                let on = self.broadcasts.alerted_round(&id, &round.id, cx);
                 (round.id.clone(), round.name.clone(), on)
             })
             .collect();
@@ -565,9 +569,9 @@ impl WatchPage {
     /// The alerts the player set, each with its remove button: above the listings while any.
     fn alert_list(&self, width: Pixels, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         let (count, row_width) = widgets::columns(width, ROW_MIN, ROW_GAP);
-        let mut rows = self
-            .broadcasts
-            .alerts
+        // Copied: each row's button borrows the page's context.
+        let alerts = self.broadcasts.alerts(cx).to_vec();
+        let mut rows = alerts
             .iter()
             .enumerate()
             .map(|(index, alert)| {
@@ -1293,9 +1297,10 @@ impl WatchPage {
                     .text_color(palette.error)
                     .child(error)
             }))
-            .when(!searching && !self.broadcasts.alerts.is_empty(), |body| {
-                body.child(self.alert_list(width, cx, palette))
-            })
+            .when(
+                !searching && !self.broadcasts.alerts(cx).is_empty(),
+                |body| body.child(self.alert_list(width, cx, palette)),
+            )
             .children(sections.into_iter().map(|(section, title, items)| {
                 let list = if section == Some(BroadcastSection::Past) {
                     self.broadcast_rows(&items, width, &mut index, disabled, cx, palette)

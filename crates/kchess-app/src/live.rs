@@ -174,6 +174,15 @@ where
         }
     }
 
+    /// Show `value`, the profile's own answer as a write made here left it (a write that answers
+    /// what it read after writing): reads asked before the write no longer count.
+    pub fn adopt(&mut self, value: C::Answer, cx: &mut Context<Self>) {
+        self.reads.edited();
+        self.error = None;
+        self.value = Some(value);
+        cx.notify();
+    }
+
     /// Send `write`, showing `change` at once, then read the profile's own answer whether the
     /// write worked or not: a refused one puts back what the profile keeps. A failure is logged
     /// under the live call's area; the task answers the write's answer for whoever wants it.
