@@ -324,6 +324,15 @@ fn practice_opened_while_help_is_held_back_starts_once_allowed(cx: &mut gpui_kit
         !app.shows("practice-hint"),
         "practice shown while help is held back"
     );
+    // Nor does it judge a move: the mistake played again stays on the board as any move would,
+    // where practice would take it back as wrong.
+    let white_at_bottom = app.white_at_bottom();
+    app.drag_square("g8", "f6", white_at_bottom);
+    app.settle();
+    assert_eq!(app.square_name("f6"), "f6, black knight");
+    assert!(!app.shows("practice-solution"));
+    // Back at the position, practice shows once help is allowed.
+    app.press("left");
     set_assistance(&mut app, kchess_contracts::types::Assistance::Allowed);
     app.wait_for("practice to start", |window, _| {
         use gpui_kit::test::TestWindowExt as _;
