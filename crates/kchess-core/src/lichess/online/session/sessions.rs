@@ -620,10 +620,13 @@ impl OnlineSession {
         if !crate::tasks::lock(&self.inner.listing_challenges).insert(account.to_string()) {
             return;
         }
+        // Before the request goes: what the stream says from now on is newer than this listing.
+        self.inner.challenges.listing_started(account);
         let this = self.clone();
         let account = account.to_string();
         crate::tasks::spawn(async move {
             let _listed = crate::tasks::on_drop(|| {
+                this.inner.challenges.listing_ended(&account);
                 crate::tasks::lock(&this.inner.listing_challenges).remove(&account);
             });
             this.sync_challenges(&account, &auth).await;
