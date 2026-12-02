@@ -81,6 +81,16 @@ pub fn migrate(db: &Connection, migrations: &[&str], newer: &str) -> Result<()> 
 /// call holds up every read behind it.
 const SLOW_CALL: Duration = Duration::from_millis(500);
 
+/// How many of SQLite's steps a statement takes between looks at whether its caller gave up
+/// (`Lane::run_stoppable`): a look is an atomic read, and a thousand steps take microseconds.
+const STEPS_BETWEEN_LOOKS: std::ffi::c_int = 1000;
+
+/// What a call cancelled by its caller fails with (`Lane::run_stoppable`).
+const STOPPED: &str = "The read stopped.";
+
+/// The stop flag of the call on a lane that its caller may give up on, if one runs.
+type Watched = Arc<Mutex<Option<Arc<AtomicBool>>>>;
+
 /// How a lane opens its file.
 type Opener = Box<dyn Fn(&dyn Host) -> Result<Connection> + Send + Sync>;
 
@@ -129,6 +139,8 @@ pub struct Lane {
     closed: AtomicBool,
     /// A call slower than this is logged (`SLOW_CALL`).
     slow_call: Duration,
+    /// The running call's stop flag, which the connection's progress handler reads.
+    watched: Watched,
 }
 
 impl Lane {
@@ -148,6 +160,7 @@ impl Lane {
             work: TaskTracker::new(),
             closed: AtomicBool::new(false),
             slow_call: SLOW_CALL,
+            watched: Watched::default(),
         }
     }
 
@@ -159,8 +172,22 @@ impl Lane {
             return Err(CoreError::new(self.messages.closed));
         }
         if db.is_none() {
-            let connection = (self.open)(self.host.as_ref())?;
+            let mut connection = (self.open)(self.host.as_ref())?;
             release_without_checkpoint(&connection)?;
+            // The handler reads the flag of the call running now, set by `run_stoppable` alone:
+            // a call any other way never stops, as before.
+            let watched = Arc::clone(&self.watched);
+            connection
+                .progress_handler(
+                    STEPS_BETWEEN_LOOKS,
+                    Some(move || {
+                        watched.try_lock().is_ok_and(|stop| {
+                            stop.as_ref()
+                                .is_some_and(|stop| stop.load(Ordering::Relaxed))
+                        })
+                    }),
+                )
+                .sql()?;
             // A close that began while the file opened keeps it released.
             if self.closed.load(Ordering::SeqCst) {
                 return Err(CoreError::new(self.messages.closed));
@@ -171,6 +198,35 @@ impl Lane {
             Some(connection) => work(connection),
             None => Err(CoreError::new(self.messages.stopped)),
         }
+    }
+
+    /// `run`, for a read its caller may give up on: once `stopped` is raised the statement running
+    /// for it is interrupted, and the call fails as cancelled (`CoreError::aborted`) rather than
+    /// holding up every call behind it. One stopped before the lane admits it never starts.
+    #[track_caller]
+    pub fn run_stoppable<T, F>(
+        self: &Arc<Self>,
+        stopped: Arc<AtomicBool>,
+        work: F,
+    ) -> impl Future<Output = Result<T>> + use<T, F>
+    where
+        T: Send + 'static,
+        F: FnOnce(&Connection) -> Result<T> + Send + 'static,
+    {
+        let watched = Arc::clone(&self.watched);
+        self.run_admitted(move || {
+            Ok(move |db: &Connection| {
+                if stopped.load(Ordering::Relaxed) {
+                    return Err(CoreError::aborted(STOPPED));
+                }
+                let _watching = Watching::start(&watched, Arc::clone(&stopped));
+                let result = work(db);
+                match result {
+                    Err(_) if stopped.load(Ordering::Relaxed) => Err(CoreError::aborted(STOPPED)),
+                    result => result,
+                }
+            })
+        })
     }
 
     /// Runs `work` on a blocking worker once the lane admits it.
@@ -269,6 +325,29 @@ impl Lane {
     }
 }
 
+/// The stop flag of the call running on a lane, while it runs: dropped (the call ended, or
+/// panicked), the next call's statements are not stopped by it.
+struct Watching<'a>(&'a Watched);
+
+impl<'a> Watching<'a> {
+    fn start(watched: &'a Watched, stopped: Arc<AtomicBool>) -> Self {
+        *lock_watched(watched) = Some(stopped);
+        Watching(watched)
+    }
+}
+
+impl Drop for Watching<'_> {
+    fn drop(&mut self) {
+        *lock_watched(self.0) = None;
+    }
+}
+
+fn lock_watched(watched: &Watched) -> MutexGuard<'_, Option<Arc<AtomicBool>>> {
+    watched
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// The connection behind `slot`, as a call may use it. A call that panicked holding the lock may
 /// have left its transaction open, and a ROLLBACK that failed leaves one open too: either way the
 /// connection is dropped (SQLite rolls the transaction back) and the next call opens the file
@@ -360,6 +439,59 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM t", [], |row| row.get(0))
             .expect("count");
         assert_eq!(count, 1);
+    }
+
+    /// Counts to `n` in SQLite: a statement of about `6 n` steps.
+    fn count_to(db: &Connection, n: i64) -> Result<i64> {
+        db.query_row(
+            "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < ?1)
+             SELECT COUNT(*) FROM c",
+            [n],
+            |row| row.get(0),
+        )
+        .sql()
+    }
+
+    /// A read its caller gave up on used to run to its end: a search typed a letter later
+    /// counted every game of the first letter's, holding up every read of the file behind it.
+    /// Stopped while its statement runs, it ends there as cancelled; the lane's next calls run
+    /// whole, the stopped flag no longer read; and one stopped before its turn never starts.
+    #[tokio::test]
+    async fn a_read_stopped_by_its_caller_ends_and_frees_the_lane() {
+        let lane = memory_lane(Arc::new(AtomicUsize::new(0)));
+        let stopped = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&stopped);
+        // A billion: minutes of counting were the statement not stopped.
+        let error = lane
+            .run_stoppable(Arc::clone(&stopped), move |db| {
+                flag.store(true, Ordering::Relaxed);
+                count_to(db, 1_000_000_000)
+            })
+            .await
+            .expect_err("stopped");
+        assert!(error.aborted, "{error:?}");
+        let counted = lane
+            .run(|db| count_to(db, 100_000))
+            .await
+            .expect("the next call");
+        assert_eq!(counted, 100_000);
+        let started = Arc::new(AtomicBool::new(false));
+        let ran = Arc::clone(&started);
+        let error = lane
+            .run_stoppable(stopped, move |_| {
+                ran.store(true, Ordering::Relaxed);
+                Ok(())
+            })
+            .await
+            .expect_err("stopped before its turn");
+        assert!(error.aborted, "{error:?}");
+        assert!(!started.load(Ordering::Relaxed));
+        let go = Arc::new(AtomicBool::new(false));
+        let counted = lane
+            .run_stoppable(go, |db| count_to(db, 100_000))
+            .await
+            .expect("a read nobody stopped");
+        assert_eq!(counted, 100_000);
     }
 
     /// A call that panicked holding the connection used to leave the lock poisoned, so every

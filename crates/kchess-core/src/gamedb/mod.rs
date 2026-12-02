@@ -314,7 +314,10 @@ impl Inner {
     }
 
     fn logged<T>(&self, method: &str, result: Result<T>) -> Result<T> {
-        if let Err(error) = &result {
+        // A call its caller gave up on did not fail.
+        if let Err(error) = &result
+            && !error.aborted
+        {
             self.host.log(
                 Level::Warn,
                 "gamedb",
@@ -1122,16 +1125,23 @@ impl GameDbService {
     }
 
     pub async fn games(&self, query: GameDbQuery) -> Result<GameDbPage> {
-        // A search the caller dropped (a newer one replaced it) stops replaying games for nobody.
+        // A search the caller dropped (a newer one replaced it, typed a letter later) stops
+        // replaying games and counting matches for nobody, and frees the file's lane.
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let listed = Arc::clone(&self.inner.listed);
         let result = match self.inner.reader(&query.database) {
             Ok(lane) if query.position.is_some() || scan::deep(&query) => {
-                lane.run(move |db| explore::games_at(db, &query, &listed, &stopped))
+                let flag = Arc::clone(&stopped);
+                lane.run_stoppable(stopped, move |db| {
+                    explore::games_at(db, &query, &listed, &flag)
+                })
+                .await
+            }
+            Ok(lane) => {
+                lane.run_stoppable(stopped, move |db| search::games(db, &query))
                     .await
             }
-            Ok(lane) => lane.run(move |db| search::games(db, &query)).await,
             Err(error) => Err(error),
         };
         drop(stop);

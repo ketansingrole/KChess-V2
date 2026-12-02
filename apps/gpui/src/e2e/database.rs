@@ -1919,3 +1919,60 @@ pub(super) fn add_games(app: &mut Harness, label: &str) {
     app.click("database-add");
     app.click_label(label);
 }
+
+/// Typing a filter used to send a search at each key, every one run to its end in the core:
+/// in a database of millions of games, the first letter's alone took seconds, and the last
+/// one's answer waited behind them all. Now the page searches once typing settles; a search
+/// it replaces before its answer is dropped, which stops it in the core; and a year half typed,
+/// which filters nothing, sends the same search again for nothing.
+#[gpui_kit::test]
+fn typing_a_filter_searches_once_it_settles(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_contracts::calls::GameDbGames;
+    // The page's wait for typing to settle (`SEARCH_WAIT`).
+    let settle = std::time::Duration::from_millis(250);
+    let mut app = Harness::start(cx);
+    import_games(&mut app);
+
+    let held = app.hold_answers::<GameDbGames>();
+    app.click_label("Player");
+    for letter in ["c", "a", "r", "l"] {
+        app.type_text(letter);
+    }
+    assert_eq!(held.held(), 0, "a search sent while typing");
+    app.cx.executor().advance_clock(settle);
+    app.cx.run_until_parked();
+    assert_eq!(held.held(), 1, "one search once typing settled");
+
+    // Typed on before its answer came: the search it replaces is dropped.
+    app.type_text("sen");
+    app.cx.executor().advance_clock(settle);
+    app.cx.run_until_parked();
+    app.wait_for("only the latest search waiting", |_, _| held.held() == 1);
+    held.release();
+    wait_for_listed(
+        &mut app,
+        "Carlsen's games",
+        &[GUKESH_CARLSEN, CARLSEN_GUKESH],
+    );
+
+    let held = app.hold_answers::<GameDbGames>();
+    app.click_label("From year");
+    app.type_text("20");
+    app.cx.executor().advance_clock(settle);
+    app.cx.run_until_parked();
+    assert_eq!(
+        held.held(),
+        0,
+        "the same search sent again for a year half typed"
+    );
+    app.type_text("24");
+    app.cx.executor().advance_clock(settle);
+    app.cx.run_until_parked();
+    assert_eq!(held.held(), 1, "the year's search");
+    held.release();
+    wait_for_listed(
+        &mut app,
+        "Carlsen's games in 2024",
+        &[GUKESH_CARLSEN, CARLSEN_GUKESH],
+    );
+}
