@@ -597,6 +597,7 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     // So are teams: finding them, and each one with its members and events, which say whether
     // the account asking is in it.
     if let Some(answer) = tv(out, &request)
+        .or_else(|| variant_tablebase(out, &request))
         .or_else(|| social_public(&request, out))
         .or_else(|| tournament_public(&request, out))
         .or_else(|| team_public(&request, session.as_ref(), out))
@@ -1727,6 +1728,17 @@ fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()
 }
 
 /// TV's feeds and the featured games' exports.
+/// Lichess's Antichess tablebase: taking the last piece wins for the side left with none.
+fn variant_tablebase(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
+    (request.path() == "/tablebase/antichess").then(|| {
+        reply(
+            out,
+            &json!({ "category": "loss", "dtz": -1,
+                     "moves": [{ "uci": "a1h1", "category": "win", "dtz": 1 }] }),
+        )
+    })
+}
+
 /// The username a test login belongs to (`lip_e2e_<code>`).
 fn login_owner(token: &str) -> Option<String> {
     let code = token.strip_prefix("lip_e2e_")?;

@@ -587,7 +587,7 @@ impl Render for PositionExplorer {
         let kinds: Vec<PositionLookupKind> = KINDS
             .into_iter()
             .filter(|kind| self.layout.offers(*kind))
-            .filter(|kind| !self.variants_only() || holds_variants(*kind))
+            .filter(|kind| self.answers(*kind))
             .collect();
         let chosen = kinds
             .iter()
