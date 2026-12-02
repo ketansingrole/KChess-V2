@@ -103,4 +103,18 @@ mod tests {
             }
         }
     }
+
+    /// The rail shows only icons, so no two pages share one (Books and Openings
+    /// both drew an open book).
+    #[test]
+    fn each_page_has_its_own_icon() {
+        registered();
+        let mut owner = std::collections::HashMap::new();
+        for page in Page::all() {
+            let icon = page.info().icon;
+            if let Some(other) = owner.insert(icon, page) {
+                panic!("{other:?} and {page:?} both use the icon {icon}");
+            }
+        }
+    }
 }

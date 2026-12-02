@@ -765,7 +765,7 @@ impl Mistakes {
             .when(self.nothing_saved(), |card| {
                 card.child(
                     widgets::empty_state(
-                        icon("book-open"),
+                        icon("book-alert"),
                         "No mistakes yet",
                         Some(
                             "When you review one of your games, its mistakes are added here".into(),
