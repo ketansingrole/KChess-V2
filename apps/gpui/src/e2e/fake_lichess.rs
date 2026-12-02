@@ -123,6 +123,10 @@ pub struct Session {
     pub takeback_offered: bool,
     /// The app's writes, in order ("POST /api/board/game/E2eGame1/move/e2e4").
     pub writes: Vec<String>,
+    /// The games the account bookmarked, by id: the first two of the showcase's at first.
+    pub bookmarks: Option<Vec<String>>,
+    /// The account's private notes, newest first.
+    pub notes: Vec<Value>,
     /// Events still to send on the account's event stream, in order (a challenge received).
     pub events: Vec<Value>,
     /// The challenge events sent on the account's event stream that the app has not accepted or
@@ -581,10 +585,12 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     // Lichess TV is public: a Rapid game two moves in and an Atomic one at its start, each
     // channel's feed open until the app hangs up. Other channels and the channel list send
     // nothing, as a test of TV out of reach needs.
-    // So are the tournaments' pages: results, teams, games, a Swiss event and a player's arenas.
+    // So are a puzzle race's results, every leaderboard's top ten and the tournaments' pages:
+    // results, teams, games, a Swiss event and a player's arenas.
     // So are teams: finding them, and each one with its members and events, which say whether
     // the account asking is in it.
     if let Some(answer) = tv(out, &request)
+        .or_else(|| social_public(&request, out))
         .or_else(|| tournament_public(&request, out))
         .or_else(|| team_public(&request, session.as_ref(), out))
     {
@@ -1086,7 +1092,8 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             }, "language": "en-GB" }),
         ),
         // The organiser's writes, recorded with what they send.
-        _ => organiser_write(&session, &request, out)
+        _ => social_signed(&session, &request, out)
+            .or_else(|| organiser_write(&session, &request, out))
             .or_else(|| team_signed(&session, &request, out))
             .or_else(|| broadcast_write(&session, &request, out))
             .unwrap_or_else(|| not_found(out)),
@@ -1291,6 +1298,140 @@ fn tcec_release(path: &str) -> Option<(&'static str, Vec<u8>)> {
         return Some(("application/json", answer.to_string().into_bytes()));
     }
     (path == format!("/tcec/download/{TAG}/{ASSET}")).then(|| ("application/zip", tcec_zip()))
+}
+
+/// A finished puzzle race: three racers, one of them anonymous.
+pub const RACE: &str = "kcRace1";
+/// The theme whose failed puzzles are replayed, from the dashboard: the one trained here, so
+/// its results are taken.
+pub const REPLAYED: &str = TRAINED_THEME;
+
+/// A player whose profile is public, for notes about them.
+pub const RIVAL: &str = "Rival";
+
+/// A puzzle race's results, every rating category's top ten and `RIVAL`'s profile, which are
+/// public; None for another request.
+fn social_public(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> {
+    if request.method != "GET" {
+        return None;
+    }
+    if request
+        .path()
+        .eq_ignore_ascii_case(&format!("/api/user/{RIVAL}"))
+    {
+        return Some(reply(out, &account(RIVAL)));
+    }
+    if request.path() == format!("/api/racer/{RACE}") {
+        return Some(reply(
+            out,
+            &json!({ "id": RACE, "owner": "racer1", "startsAt": 1_793_000_000_000i64,
+                     "finishesAt": 1_793_000_090_000i64, "puzzles": [{}, {}, {}],
+                     "players": [
+                         { "name": "Racer1", "id": "racer1", "score": 12 },
+                         { "name": "Anonymous fox", "score": 30 },
+                         { "name": "Tester", "id": "tester", "score": 21 },
+                     ] }),
+        ));
+    }
+    if request.path() == "/api/player" {
+        let user = |name: &str, perf: &str, rating: u32| {
+            json!({ "username": name, "id": name.to_lowercase(),
+                    "perfs": { perf: { "rating": rating, "progress": 0 } } })
+        };
+        return Some(reply(
+            out,
+            &json!({
+                "bullet": [user("BulletKing", "bullet", 3200), user("FastHands", "bullet", 3100)],
+                "blitz": [user("BlitzQueen", "blitz", 3050)],
+            }),
+        ));
+    }
+    None
+}
+
+/// The signed-in account's puzzle dashboard, the failed puzzles it replays, its bookmarks and
+/// imported games, and its notes about players; None for another request.
+fn social_signed(
+    session: &Handle,
+    request: &Request,
+    out: &mut TcpStream,
+) -> Option<std::io::Result<()>> {
+    let path = request.path();
+    let username = session.lock().username.clone();
+    match request.method.as_str() {
+        "GET" if path.starts_with("/api/puzzle/dashboard/") => Some(reply(
+            out,
+            &json!({ "days": 30, "global": { "nb": 12, "firstWins": 7, "performance": 1600 },
+                     "themes": { REPLAYED: { "theme": "Mate in 1", "results": {
+                         "nb": 6, "firstWins": 2, "replayWins": 1, "performance": 1400 } } } }),
+        )),
+        "GET" if path == format!("/api/puzzle/replay/30/{REPLAYED}") => Some(reply(
+            out,
+            &json!({ "replay": { "days": 30, "theme": REPLAYED, "nb": 1,
+                                 "remaining": [LINKED_PUZZLE] },
+                     "angle": { "key": REPLAYED, "name": "Mate in 1", "desc": "" } }),
+        )),
+        "GET" if path == "/api/games/export/bookmarks" => {
+            let kept = bookmarks(session);
+            let games: Vec<Value> = showcase_games(&username)
+                .into_iter()
+                .filter(|game| kept.iter().any(|id| game["id"].as_str() == Some(id)))
+                .collect();
+            Some(ndjson_lines(out, &games))
+        }
+        "POST" if path.starts_with("/bookmark/") => {
+            let id = path.trim_start_matches("/bookmark/").to_string();
+            let on = request.query("v") == Some("true".into());
+            let mut kept = bookmarks(session);
+            kept.retain(|kept| *kept != id);
+            if on {
+                kept.insert(0, id);
+            }
+            let mut session = session.lock();
+            session.bookmarks = Some(kept);
+            session
+                .writes
+                .push(format!("POST {path}?{}", request.query_string()));
+            Some(reply(out, &json!({ "ok": true })))
+        }
+        "GET" if path == "/api/games/export/imports" => Some(pgn(
+            out,
+            "[Event \"Club Championship\"]\n[Date \"2026.10.02\"]\n[White \"Ann\"]\n\
+             [Black \"Bo\"]\n[Result \"1-0\"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0\n\n",
+        )),
+        _ => {
+            // A note about a player: written, or the account's notes read.
+            path.strip_prefix("/api/user/")
+                .and_then(|rest| rest.strip_suffix("/note"))?;
+            if request.method == "POST" {
+                let text = request
+                    .body
+                    .strip_prefix("text=")
+                    .unwrap_or_default()
+                    .replace('+', " ");
+                let mut session = session.lock();
+                session.writes.push(format!("POST {path} {}", request.body));
+                session
+                    .notes
+                    .insert(0, json!({ "text": text, "date": now_ms() }));
+                return Some(reply(out, &json!({ "ok": true })));
+            }
+            let notes = session.lock().notes.clone();
+            Some(reply(out, &json!(notes)))
+        }
+    }
+}
+
+/// The account's bookmarks, by id: the first two of the showcase's games until changed.
+fn bookmarks(session: &Handle) -> Vec<String> {
+    let username = session.lock().username.clone();
+    session.lock().bookmarks.clone().unwrap_or_else(|| {
+        showcase_games(&username)
+            .iter()
+            .take(2)
+            .filter_map(|game| game["id"].as_str().map(str::to_string))
+            .collect()
+    })
 }
 
 /// The months of Lichess's rated games the stand-in lists, newest first.

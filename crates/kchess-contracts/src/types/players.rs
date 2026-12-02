@@ -155,6 +155,9 @@ pub struct PuzzleResults {
     /// Solved at the first try.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub first_wins: Option<i64>,
+    /// Failed at first, then solved when played again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replay_wins: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub performance: Option<i64>,
 }
@@ -357,6 +360,23 @@ pub struct LeaderboardEntry {
     pub progress: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub online: Option<bool>,
+}
+
+/// One rating category's top ten, from Lichess's overview of every leaderboard (`GET /api/player`).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TopList {
+    pub perf: PerfType,
+    pub players: Vec<LeaderboardEntry>,
+}
+
+/// A private note the account wrote about a player, seen by the account alone.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerNote {
+    pub text: String,
+    /// When it was written, in milliseconds since 1970.
+    pub date: i64,
 }
 
 /// A player on FIDE's rating lists, as Lichess shows them. FIDE leaves out what a player has

@@ -48,6 +48,7 @@ use kchess_ui::icon;
 mod daily;
 mod history;
 mod panel;
+mod race;
 mod rush;
 pub use rush::RushAction;
 mod stats;
@@ -551,6 +552,12 @@ impl PuzzlesPage {
         self.puzzle.clone()
     }
 
+    /// The id of the Train tab's puzzle, for tests.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn current_puzzle(&self) -> Option<String> {
+        self.session.current().map(|puzzle| puzzle.id.clone())
+    }
+
     /// The puzzle on the Train tab, told apart from the one before it.
     #[cfg(any(test, feature = "test-support"))]
     pub fn puzzle_key(&self) -> u64 {
@@ -821,6 +828,19 @@ pub fn open_puzzle(id: String, window: &mut Window, cx: &mut App) {
 /// Play the missed puzzles due, one after another, on Puzzles → Train.
 pub fn review_missed(puzzles: Vec<Puzzle>, window: &mut Window, cx: &mut App) {
     kchess_nav::shell::show::<PuzzlesPage>(window, cx, move |page, _, cx| page.review(puzzles, cx));
+}
+
+/// A Lichess puzzle race's results, over the Puzzles page.
+pub fn open_race(id: String, window: &mut Window, cx: &mut App) {
+    kchess_nav::shell::show::<PuzzlesPage>(window, cx, move |_, window, cx| {
+        let results = cx.new(|cx| race::RaceResults::new(id, cx));
+        crate::widgets::open_dialog(window, cx, move |modal, _, _| {
+            modal
+                .title("Puzzle race")
+                .w(px(420.))
+                .child(results.clone())
+        });
+    });
 }
 
 /// Puzzles from one opening, by the key Lichess names its puzzles by.

@@ -52,6 +52,16 @@ impl PuzzlesPage {
             .child(actions("reconnect-lichess", "Reconnect", cx))
             .into_any_element(),
             Phase::NoDatabase => crate::puzzle_db::card(false, cx, palette).into_any_element(),
+            Phase::Exhausted if self.session.replay().is_some() => {
+                empty(icon("check"), "No mistakes left to replay".into(), None)
+                    .child(
+                        Button::new("replay-done")
+                            .primary()
+                            .label("Back to training")
+                            .on_click(cx.listener(|this, _, _, cx| this.stop_replay(cx))),
+                    )
+                    .into_any_element()
+            }
             Phase::Exhausted => {
                 let difficulty = crate::prefs::get(cx)
                     .puzzle_difficulty
@@ -159,6 +169,50 @@ impl PuzzlesPage {
                 .into_any_element(),
         };
         content
+    }
+
+    /// While failed puzzles are replayed: whose theme, and how many are left, with the way back.
+    fn render_replay(&self, cx: &mut Context<Self>, palette: &Palette) -> Option<AnyElement> {
+        let replay = self.session.replay()?;
+        let theme = if replay.name.is_empty() {
+            theme_name(&replay.theme, &self.theme_list)
+        } else {
+            replay.name.clone()
+        };
+        // The one on the board counts as played: the first of two reads "1 of 2".
+        let left = if replay.listed && replay.total > 0 {
+            let at = (replay.total - replay.remaining.len()).max(1);
+            format!(" · {at} of {}", replay.total)
+        } else {
+            String::new()
+        };
+        Some(
+            h_flex()
+                .id("puzzle-replay")
+                .test_support()
+                .role(gpui_kit::Role::Status)
+                .aria_label(SharedString::from(format!(
+                    "Replaying {theme} mistakes{left}"
+                )))
+                .gap(px(8.))
+                .text_size(px(13.))
+                .child(icon("rotate-ccw").size(px(14.)).text_color(palette.primary))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(format!("Replaying {theme} mistakes{left}")),
+                )
+                .child(
+                    Button::new("replay-stop")
+                        .ghost()
+                        .small()
+                        .label("Stop")
+                        .on_click(cx.listener(|this, _, _, cx| this.stop_replay(cx))),
+                )
+                .into_any_element(),
+        )
     }
 
     /// The session's tally, the day streak and the latest attempts.
@@ -545,6 +599,7 @@ impl PuzzlesPage {
                     }))
             })
             .child(div().h(px(1.)).bg(palette.border))
+            .children(self.render_replay(cx, palette))
             .child(self.render_session(cx, palette));
         self.layout
             .render("puzzle-train", board_column, panel, window, cx)
