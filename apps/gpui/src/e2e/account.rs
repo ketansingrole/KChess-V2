@@ -25,6 +25,16 @@ fn click(app: &mut Harness, id: impl Into<gpui_kit::ElementId>) {
     app.click(id);
 }
 
+/// A signed-in app has ended the sign-in's sync: its "Lichess games synced" toast, coming later,
+/// took a test's click on a button under it (a team member's Remove, when calls ran slower).
+/// Its answers late by `KCHESS_TEST_JITTER=20`, the sync still ran as the sign-in returned.
+#[gpui_kit::test]
+fn signing_in_ends_with_the_sign_ins_sync_over(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, _lichess) = Harness::signed_in(cx, false);
+    let working = app.with_window(|_, cx| crate::accounts::handle(cx).read(cx).working());
+    assert!(!working, "the sign-in's sync still runs");
+}
+
 /// The account's row shows its email address, and its kid mode switch turns kid mode on on
 /// Lichess.
 #[gpui_kit::test]
