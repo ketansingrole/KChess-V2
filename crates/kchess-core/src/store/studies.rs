@@ -465,6 +465,7 @@ pub(crate) fn study_command(
                 id: remote_id.clone(),
                 downloaded_pgn: baseline.clone(),
                 structure_changed,
+                downloaded_at: Some(now),
             };
             mark_cloud(&mut studies, id, cloud);
         }
@@ -472,7 +473,7 @@ pub(crate) fn study_command(
             account,
             remote,
             chapters,
-        } => offline(&mut studies, account, remote, chapters, &mut result)?,
+        } => offline(&mut studies, now, account, remote, chapters, &mut result)?,
         StudyCommand::Remove { id } => {
             result.removed = studies.find(id).cloned();
             studies.items.retain(|item| item.id() != id);
@@ -525,6 +526,7 @@ fn cloud_copy_name(name: &str) -> String {
 /// A cloud copy of a study, kept beside a changed local one.
 fn offline(
     studies: &mut Studies,
+    now: f64,
     account: &str,
     remote: &RemoteStudy,
     chapters: &[ChapterInput],
@@ -568,6 +570,7 @@ fn offline(
         id: remote.id.clone(),
         downloaded_pgn: downloaded,
         structure_changed: false,
+        downloaded_at: Some(now),
     };
     mark_cloud(studies, &id, cloud);
     result.id = Some(id);

@@ -18,7 +18,7 @@ use crate::shell::{self, Navigator, Shell};
 use crate::swipe::Direction;
 use kchess_app::prefs::{ViewPreference, ViewPreferences};
 
-const ORDER: [Page; 19] = [
+const ORDER: [Page; 20] = [
     Page::Dashboard,
     Page::Computer,
     Page::Local,
@@ -37,6 +37,7 @@ const ORDER: [Page; 19] = [
     Page::Insights,
     Page::Friends,
     Page::Players,
+    Page::Teams,
     Page::Settings,
 ];
 
@@ -117,11 +118,11 @@ impl<const N: usize> PageView for Stand<N> {
     }
 
     fn opened_by() -> Option<Box<dyn gpui_kit::Action>> {
-        (N == 18).then(|| Box::new(OpenLast) as Box<dyn gpui_kit::Action>)
+        (N == 19).then(|| Box::new(OpenLast) as Box<dyn gpui_kit::Action>)
     }
 }
 
-static REGISTRY: [Registered; 19] = [
+static REGISTRY: [Registered; 20] = [
     register::<Stand<0>>(),
     register::<Stand<1>>(),
     register::<Stand<2>>(),
@@ -141,6 +142,7 @@ static REGISTRY: [Registered; 19] = [
     register::<Stand<16>>(),
     register::<Stand<17>>(),
     register::<Stand<18>>(),
+    register::<Stand<19>>(),
 ];
 
 /// A page is described by the registry the app set, at its own place.
@@ -149,7 +151,7 @@ fn a_page_is_what_the_registry_says(cx: &mut TestAppContext) {
     set_registry(&REGISTRY);
     assert_eq!(Page::Analysis.info().page, Page::Analysis);
     assert_eq!(REGISTRY[7].page(), Page::Analysis);
-    assert_eq!(Page::all().count(), 19);
+    assert_eq!(Page::all().count(), 20);
     assert_eq!(Page::named("Watch"), Some(Page::Watch));
     assert!(crate::page::opened_by(Page::Players).is_none());
     assert!(

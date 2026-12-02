@@ -1,5 +1,5 @@
 //! Watch's lists of live games over local fixtures: a player's current game, a game's spectator
-//! chat, a TV channel's other games, the live streamers, and the games streams (the players'
+//! chat, a TV channel's other games, the live streamers, the current simuls, and the games streams (the players'
 //! games against each other, and boards side by side with games added to them).
 
 use crate::fixtures;
@@ -12,7 +12,7 @@ use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, Request, lichess_ser
 use kchess_contracts::types::{ChatRoom, GamesUpdate};
 use kchess_core::lichess::accounts::Lichess;
 use kchess_core::lichess::watch::{
-    GameStreams, current_game, game_chat, live_streamers, tv_channel_games,
+    GameStreams, current_game, current_simuls, game_chat, live_streamers, tv_channel_games,
 };
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -191,6 +191,68 @@ async fn live_streamers_are_listed_with_their_streams_title() {
             { "name": "lefonghua", "title": "FM", "status": "Analyzing games",
               "headline": "Coach from Montreal" },
             { "name": "quiet", "headline": "Just chess" },
+        ])
+    );
+}
+
+/// Running simuls come first, each with its host's game; those still taking players follow,
+/// with when they start. A finished simul and an unreadable entry are left out.
+#[tokio::test]
+async fn current_simuls_list_running_ones_first_with_the_hosts_game() {
+    let fixture = serve(|seen: &Request| match seen.path() {
+        "/api/simul" => Reply::Json(
+            200,
+            json!({
+                "pending": [],
+                "created": [{
+                    "id": "dsVfCEjB", "name": "FM daddystrength",
+                    "fullName": "FM daddystrength simul",
+                    "host": { "name": "daddystrength", "id": "daddystrength", "title": "FM",
+                              "rating": 2223, "online": true },
+                    "variants": [{ "key": "standard", "icon": "", "name": "Standard" }],
+                    "isCreated": true, "isRunning": false, "isFinished": false,
+                    "nbApplicants": 9, "nbPairings": 0, "estimatedStartAt": 1793058070241u64,
+                }],
+                "started": [
+                    {
+                        "id": "GacoD8J6", "name": "ian7272", "fullName": "ian7272 simul",
+                        "host": { "name": "ian7272", "id": "ian7272", "rating": 1235,
+                                  "gameId": "fmkhsW6M" },
+                        "variants": [
+                            { "key": "standard", "name": "Standard" },
+                            { "key": "chess960", "name": "Chess960" },
+                        ],
+                        "isCreated": false, "isRunning": true, "isFinished": false,
+                        "nbApplicants": 0, "nbPairings": 6,
+                    },
+                    { "id": "nohost" },
+                ],
+                "finished": [{
+                    "id": "oldOne12", "name": "old", "fullName": "old simul",
+                    "host": { "name": "old", "id": "old" }, "variants": [],
+                    "isCreated": false, "isRunning": false, "isFinished": true,
+                    "nbApplicants": 0, "nbPairings": 3,
+                }],
+            })
+            .to_string(),
+        ),
+        _ => Reply::Json(404, "{}".into()),
+    })
+    .await;
+    let host = Arc::new(Recording::default());
+    let simuls = current_simuls(&service(&fixture.base, &host))
+        .await
+        .unwrap();
+    assert_eq!(fixture.to("/api/simul")[0].method, "GET");
+    assert_eq!(
+        serde_json::to_value(&simuls).unwrap(),
+        json!([
+            { "id": "GacoD8J6", "name": "ian7272 simul", "host": "ian7272", "hostRating": 1235,
+              "hostGame": "fmkhsW6M", "variants": ["Standard", "Chess960"], "running": true,
+              "applicants": 0, "pairings": 6 },
+            { "id": "dsVfCEjB", "name": "FM daddystrength simul", "host": "daddystrength",
+              "hostTitle": "FM", "hostRating": 2223, "variants": ["Standard"], "running": false,
+              "applicants": 9, "pairings": 0, "startsAt": 1793058070241u64 },
         ])
     );
 }

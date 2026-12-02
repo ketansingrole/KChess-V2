@@ -49,6 +49,16 @@ core_api! {
             account: Username,
             id: LichessId
         ) -> Reply<Vec<crate::types::ChapterInput>>;
+        /// Every study of the account's with its chapters, in one download: at most 300.
+        LichessStudiesExport = "lichessStudiesExport" fn lichess_studies_export(
+            account: Username
+        ) -> Reply<Vec<crate::types::LichessStudyCopy>>;
+        /// When a study last changed on Lichess, in milliseconds, asked without downloading it;
+        /// none when Lichess does not say.
+        LichessStudyModified = "lichessStudyModified" fn lichess_study_modified(
+            account: Username,
+            id: LichessId
+        ) -> Reply<Option<f64>>;
         /// One chapter of a public study, its first when chapter is empty.
         LichessStudyChapter = "lichessStudyChapter" fn lichess_study_chapter(
             id: LichessId,
@@ -498,6 +508,8 @@ core_api! {
         ) -> Vec<LiveGame>;
         /// Who is streaming chess now.
         LiveStreamers = "liveStreamers" fn live_streamers() -> Vec<LiveStreamer>;
+        /// The simuls running now, then those still taking players, as Lichess lists them.
+        CurrentSimuls = "currentSimuls" fn current_simuls() -> Vec<Simul>;
         /// Follow the games the players play against each other, as they start and end; the
         /// games in progress on `watch:games`. Answers the stream's session.
         WatchPlayersGames = "watchPlayersGames" fn watch_players_games(
@@ -732,6 +744,72 @@ core_api! {
         ) -> Reply<bool>;
     }
 
+    /// Lichess teams.
+    trait TeamsApi {
+        /// The teams a player is in.
+        TeamsOf = "teamsOf" fn teams_of(username: Username) -> Vec<LichessTeam>;
+        /// Teams whose name matches `text`, or the most popular ones when it is empty or
+        /// absent; `page` from 1 (the first when absent).
+        SearchTeams = "searchTeams" fn search_teams(
+            ; text: Option<TeamQuery>,
+            page: Option<TeamListPage>
+        ) -> TeamList;
+        /// One team; as `account`, whether it is a member or asked to join, when it has a login.
+        Team = "team" fn team(id: TeamId, account: OptionalAccount) -> LichessTeam;
+        /// A team's arenas and Swiss events, the latest ten of each.
+        TeamTournaments = "teamTournaments" fn team_tournaments(
+            id: TeamId
+        ) -> Vec<TournamentSummary>;
+        /// A team's members, the latest to join first (at most 5,000); as `account` when the list
+        /// is private to its members.
+        TeamMembers = "teamMembers" fn team_members(
+            id: TeamId,
+            account: OptionalAccount
+        ) -> Vec<TeamMember>;
+        /// Joins a team as the account; a team that reviews who joins needs `message`, and one
+        /// with a password its `password`. Answers `true` once joined or asked.
+        JoinTeam = "joinTeam" fn join_team(
+            account: Username,
+            id: TeamId;
+            message: Option<TeamJoinMessage>,
+            password: Option<TeamPassword>
+        ) -> Reply<bool>;
+        /// Answers `true` once left.
+        LeaveTeam = "leaveTeam" fn leave_team(account: Username, id: TeamId) -> Reply<bool>;
+        /// The messages leaders sent the account's teams, or one team's when `team` is given,
+        /// the newest first; `page` from 1.
+        TeamUpdates = "teamUpdates" fn team_updates(
+            account: Username;
+            team: Option<TeamId>,
+            page: Option<TeamListPage>
+        ) -> Reply<TeamUpdatePage>;
+        /// The requests to join a team the account leads, waiting for an answer.
+        TeamRequests = "teamRequests" fn team_requests(
+            account: Username,
+            id: TeamId
+        ) -> Reply<Vec<TeamJoinRequest>>;
+        /// Lets `username` into a team the account leads (`accept`), or turns them down.
+        /// Answers `true` once done.
+        AnswerTeamRequest = "answerTeamRequest" fn answer_team_request(
+            account: Username,
+            id: TeamId,
+            username: Username,
+            accept: bool
+        ) -> Reply<bool>;
+        /// Removes a member from a team the account leads. Answers `true` once done.
+        KickTeamMember = "kickTeamMember" fn kick_team_member(
+            account: Username,
+            id: TeamId,
+            username: Username
+        ) -> Reply<bool>;
+        /// Sends every member of a team the account leads a message. Answers `true` once sent.
+        MessageTeam = "messageTeam" fn message_team(
+            account: Username,
+            id: TeamId,
+            text: MessageText
+        ) -> Reply<bool>;
+    }
+
     /// Puzzles, the puzzle database, training runs and the voice input log.
     trait PuzzlesApi {
         /// Lichess puzzle training. Rated results change the account's Lichess puzzle rating.
@@ -848,6 +926,14 @@ core_api! {
             incremental: Option<bool>,
             based_on: Option<crate::check::ChapterPgn>
         ) -> StudyCommandResult;
+        /// Deletes chapter `chapter` of the linked study `id` on Lichess, then here: the study
+        /// stays linked, so its other edits still upload. Refused once the study's chapters were
+        /// moved, added or removed since the download, and for its only chapter.
+        #[writes(Studies)]
+        DeleteCloudChapter = "deleteCloudChapter" fn delete_cloud_chapter(
+            id: LibraryId,
+            chapter: LibraryId
+        ) -> Reply<StudyCommandResult>;
         /// Add or replace a played game; it becomes the most recent.
         #[writes(PlayedGames)]
         SaveArchivedGame = "saveArchivedGame" fn save_archived_game(game: ArchivedGame) -> ();
