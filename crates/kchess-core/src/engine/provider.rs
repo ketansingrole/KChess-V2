@@ -237,6 +237,9 @@ async fn serve(
                         &format!("Request {} left during a live game", acquired.id),
                     );
                     inner.end_job(generation);
+                    // `begin_job` stopped the engine's idle countdown: it starts again, or a
+                    // warm engine stayed open for good.
+                    inner.engine.release();
                     continue;
                 }
                 let id = acquired.id.clone();

@@ -273,6 +273,11 @@ fn remove_all_but(folder: &Path, kept: &[PathBuf]) {
         if kept.contains(&path) {
             continue;
         }
+        // A link goes, never what it names: a linked profile folder was once emptied through it.
+        if std::fs::symlink_metadata(&path).is_ok_and(|meta| meta.file_type().is_symlink()) {
+            let _ = std::fs::remove_file(&path);
+            continue;
+        }
         if kept.iter().any(|file| file.starts_with(&path)) {
             remove_all_but(&path, kept);
         } else if path.is_dir() {
@@ -598,6 +603,22 @@ mod tests {
         std::os::unix::fs::symlink(&shared, other.join("target")).unwrap();
         let said = sweep_after(&root, 30 * 24 * HOUR, 0);
         assert!(said.is_empty(), "{said:?}");
+        assert!(shared.join("debug/deps/kchess-0123").is_file());
+    }
+
+    /// A build folder whose profile links to one elsewhere goes, the link with it, but what the
+    /// link names stays: the sweep once emptied it through the link.
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_profile_folder_is_never_followed() {
+        let (dir, root, other) = repo();
+        let shared = built(&dir.path().join("shared"));
+        let target = other.join("target");
+        std::fs::create_dir(&target).unwrap();
+        std::os::unix::fs::symlink(shared.join("debug"), target.join("debug")).unwrap();
+        let said = sweep_after(&root, 30 * 24 * HOUR, 0);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(!target.exists());
         assert!(shared.join("debug/deps/kchess-0123").is_file());
     }
 

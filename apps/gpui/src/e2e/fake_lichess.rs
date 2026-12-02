@@ -138,6 +138,9 @@ pub struct Session {
     pub inbox: Vec<Value>,
     /// The account's game download waits until this is cleared: a sync still running.
     pub hold_games: bool,
+    /// A study chapter's deletion waits until this is cleared, once recorded: Lichess still
+    /// answering.
+    pub hold_study_deletes: bool,
     /// The games the account's download sends (after the showcase's), as Lichess's export
     /// writes them (`set_up`); none for most tests.
     pub synced: Vec<Value>,
@@ -1158,6 +1161,9 @@ fn own_studies(
         }
         ("DELETE", p) if p.starts_with("/api/study/") => {
             session.lock().writes.push(format!("DELETE {p}"));
+            while session.lock().hold_study_deletes {
+                std::thread::sleep(Duration::from_millis(5));
+            }
             kchess_testkit::respond(out, 204, "text/plain", b"")
         }
         _ => return None,

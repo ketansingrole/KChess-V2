@@ -217,6 +217,12 @@ impl AnalysisPage {
         })
     }
 
+    /// The board is as `close_study` left it at `navigation`: empty, no other game opened and
+    /// no move entered since.
+    pub fn left_empty(&self, navigation: u64) -> bool {
+        self.navigation == navigation && self.study.is_empty() && self.root.children.is_empty()
+    }
+
     /// Link the board to a study again (a deleted one restored), while the board still holds it.
     pub fn relink(&mut self, id: String, chapter: String, navigation: u64, cx: &mut Context<Self>) {
         if self.navigation == navigation && self.study.is_empty() {

@@ -77,7 +77,7 @@ pub struct Core {
     pub(crate) provider: crate::engine::provider::Provider,
     /// Held while the provider's saved registration changes: each change reads the record,
     /// waits on Lichess and saves it again, so two at once lost one's engine and secret.
-    pub(crate) provider_edits: AsyncMutex<()>,
+    pub(crate) provider_edits: Arc<AsyncMutex<()>>,
     /// ChatGPT plan usage.
     pub(crate) ai: Arc<crate::ai::Ai>,
     /// The Lichess services (client, online session, spectator, explorer, cloud evaluation).
@@ -312,7 +312,7 @@ impl Core {
             analysis,
             reviews,
             provider,
-            provider_edits: AsyncMutex::new(()),
+            provider_edits: Arc::new(AsyncMutex::new(())),
             ai: Arc::new(crate::ai::Ai::new(
                 test.openai_origin,
                 CancellationToken::new(),

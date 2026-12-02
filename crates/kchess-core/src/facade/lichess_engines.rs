@@ -75,8 +75,12 @@ impl Core {
             Arc::clone(&self.host),
         );
         let (provider, parts) = (self.provider.clone(), self.provider_parts());
+        let edits = Arc::clone(&self.provider_edits);
         runtime.spawn(async move {
             let resumed = async {
+                // One change at a time with the person's: serving turned off while this read
+                // the saved state was once turned on again from what it had read.
+                let _editing = edits.lock().await;
                 let state = database.read_async(stored::provider).await?;
                 let (true, Some(sealed)) = (state.serving, state.sealed) else {
                     return Ok(());
