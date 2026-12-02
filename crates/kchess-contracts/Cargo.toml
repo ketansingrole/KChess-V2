@@ -12,5 +12,9 @@ serde.workspace = true
 serde_json.workspace = true
 kchess-hack = { version = "0.1", path = "../kchess-hack" }
 
+[dev-dependencies]
+# The corpus test's switches (`tests/calls_corpus.rs`).
+kchess-host.workspace = true
+
 [lints]
 workspace = true

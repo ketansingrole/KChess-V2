@@ -64,7 +64,7 @@ impl OnlineSession {
             return;
         };
         let this = self.clone();
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             this.lobby_task(account, cancel.clone()).await;
             // A stream that ended on its own (no login, refused, gave up) no longer counts as
             // running, so the next `stay_connected` opens a new one.
@@ -140,7 +140,7 @@ impl OnlineSession {
                     this.started_elsewhere(&game_id, false);
                     let this = this.clone();
                     let account = for_account.clone();
-                    tokio::spawn(async move {
+                    crate::tasks::spawn(async move {
                         let attached = crate::tasks::caught(this.attach(&account, &game_id))
                             .await
                             .unwrap_or_else(|_| {

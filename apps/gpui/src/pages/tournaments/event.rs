@@ -73,6 +73,7 @@ impl TournamentsPage {
             detail.summary.system.as_str(),
             &detail.summary.id,
             Self::account(cx).as_deref(),
+            cx,
         )
     }
 

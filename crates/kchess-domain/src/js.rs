@@ -2,6 +2,18 @@
 //! lengths in UTF-16 units, `\s`/`trim`, `Number(…)` and `String(…)` coercion,
 //! `Math.round/max/min`, `JSON.stringify`). Every crate takes these from here rather than keeping
 //! its own copy.
+//!
+//! They stay for what each kind of use needs, not as leftovers of the TypeScript core (checked
+//! 2026-12-02, before removing them was considered):
+//!
+//! - Coercion (`to_number`, `falsy`, `to_string`, …) reads what JavaScript wrote: an earlier
+//!   release's profile, imported by `store::import`.
+//! - Lengths in UTF-16 units (`utf16_len`, `slice_utf16`) and `trim` are the limits stored names and
+//!   documents were measured by, and the ones Lichess measures by; counting characters instead
+//!   would cut what people already have differently.
+//! - `max`, `min` and `round` carry NaN and halves as `Math` does, which `f64::max`, `f64::min`
+//!   and `f64::round` do not; the rules corpus (`tests/rules_corpus.rs`) pins the answers they
+//!   give.
 
 use serde_json::{Map, Value};
 

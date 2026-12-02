@@ -1510,7 +1510,9 @@ async fn a_rebuild_waits_for_the_import_running() {
         .expect("the import ended");
     let rebuilt = events
         .iter()
-        .position(|(name, _)| name == "profile:changed")
+        .position(|(name, body)| {
+            name == "profile:changed" && body["areas"] == serde_json::json!(["gameDb"])
+        })
         .expect("Your games was written");
     assert!(ended < rebuilt, "{events:?}");
     assert_eq!(own.own().await.unwrap().games, 1);

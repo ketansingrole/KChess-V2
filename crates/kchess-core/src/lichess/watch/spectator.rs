@@ -220,7 +220,7 @@ impl Spectator {
     pub fn watch(&self, target: WatchTarget) -> u64 {
         let (session, token) = self.inner.begin();
         let inner = Arc::clone(&self.inner);
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             inner.report(session, &token, WatchPhase::Connecting, None);
             let followed = async {
                 match &target {
@@ -287,7 +287,7 @@ impl Spectator {
         let (session, token) = self.inner.begin();
         let inner = Arc::clone(&self.inner);
         let id = id.to_string();
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             let round = one_round.then_some(id.as_str());
             let followed = inner.follow_pgn(&path, round, session, &token);
             let what = format!("Broadcast feed failed: {id}");
@@ -715,7 +715,7 @@ impl Inner {
         let inner = Arc::clone(self);
         let (live, follow, token) = (Arc::clone(live), Arc::clone(follow), token.clone());
         let (channel, game_id) = (channel.to_string(), game_id.to_string());
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             inner
                 .lining_up(&channel, &live, &follow, &game_id, session, &token)
                 .await;
@@ -935,7 +935,7 @@ impl Inner {
         let inner = Arc::clone(self);
         let channel = channel.to_string();
         let token = token.clone();
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             let result = inner.fetch_tv_game(&entry.game_id, &token).await;
             match result {
                 Ok(game) => {

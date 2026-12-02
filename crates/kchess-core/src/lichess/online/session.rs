@@ -481,7 +481,7 @@ impl OnlineSession {
         });
         let this = self.clone();
         let cancel = handle.token;
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             this.listen(request, cancel, emit, options).await;
         });
     }
@@ -588,7 +588,7 @@ impl OnlineSession {
         if let Some(timer) = st.ongoing_timer.take() {
             timer.abort();
         }
-        st.ongoing_timer = Some(tokio::spawn(async move {
+        st.ongoing_timer = Some(crate::tasks::spawn(async move {
             tokio::time::sleep(ONGOING_DEBOUNCE).await;
             this.emit(CoreEvent::OngoingChanged(()));
         }));

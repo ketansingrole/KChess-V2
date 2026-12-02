@@ -29,6 +29,7 @@ pub mod power;
 mod process;
 pub mod profile_lock;
 pub mod puzzles;
+pub mod record;
 pub mod secrets;
 pub mod sources;
 pub mod store;

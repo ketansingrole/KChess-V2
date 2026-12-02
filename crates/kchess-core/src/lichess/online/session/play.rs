@@ -156,7 +156,7 @@ impl OnlineSession {
         let game_id = id.to_string();
         let cancel = handle.token.clone();
         let handle_id = handle.id;
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             this.listen(request, cancel, emit, options).await;
             // The live game ends when its stream ended for a finished game, and this
             // stream is still the game's controller.
