@@ -145,7 +145,7 @@ impl Changes {
                     self.library.fetch_add(1, Ordering::Relaxed);
                 }
             }
-            "documents" | "archived_games" | "studies" => {
+            "documents" | "archived_games" | "studies" | "study_chapters" => {
                 self.library.fetch_add(1, Ordering::Relaxed);
             }
             "reviews" | "game_reviews" => {
@@ -382,7 +382,7 @@ pub(crate) fn shown_in(table: &str) -> Shown {
         "accounts" | "tokens" | "chesscom_accounts" | "dismissed_friends" => Accounts,
         "games" | "chesscom_archives" | "reviews" | "game_reviews" => LichessGames,
         "archived_games" => PlayedGames,
-        "studies" => Studies,
+        "studies" | "study_chapters" => Studies,
         "puzzles" | "puzzle_meta" | "runs" => Puzzles,
         "settings" => DesktopSettings,
         "usage" => Usage,

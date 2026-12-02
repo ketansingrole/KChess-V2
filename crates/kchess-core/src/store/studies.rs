@@ -58,6 +58,42 @@ pub(crate) fn study_text(study: &Study) -> String {
     js_json(&serde_json::to_value(study).unwrap_or_default())
 }
 
+/// Stores `study` at `position` with its stored size `units`: its row without its chapters, which
+/// are rows of their own (`study_chapters`), so no two of them share an id.
+pub(crate) fn store_study(db: &Connection, study: &Study, position: i64, units: i64) -> Result<()> {
+    let mut body = serde_json::to_value(study).map_err(|cause| CoreError::wrap("study", cause))?;
+    if let Some(fields) = body.as_object_mut() {
+        fields.remove("chapters");
+    }
+    db.execute(
+        "INSERT INTO studies (id, body, position, textUnits) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(id) DO UPDATE SET body = excluded.body, position = excluded.position,
+         textUnits = excluded.textUnits",
+        params![study.id, js_json(&body), position, units],
+    )
+    .sql()?;
+    db.execute(
+        "DELETE FROM study_chapters WHERE study = ?1",
+        params![study.id],
+    )
+    .sql()?;
+    for (place, chapter) in study.chapters.iter().enumerate() {
+        let chapter =
+            serde_json::to_value(chapter).map_err(|cause| CoreError::wrap("chapter", cause))?;
+        db.execute(
+            "INSERT INTO study_chapters (study, id, position, body) VALUES (?1, ?2, ?3, ?4)",
+            params![
+                study.id,
+                chapter["id"].as_str(),
+                place as i64,
+                js_json(&chapter)
+            ],
+        )
+        .sql()?;
+    }
+    Ok(())
+}
+
 /// The time a command stamps on a study: a whole number of milliseconds without a fraction.
 fn stamp(now: f64) -> serde_json::Number {
     match js::number_to_json(now) {
@@ -732,16 +768,15 @@ fn finish_studies(
         result.order = incremental.then_some(order);
         return Ok(result);
     }
-    // Encode each full study once; unread ones reuse their persisted size. The map backs both
-    // the size guard and the row writes below.
-    let encoded: HashMap<&str, (String, i64)> = studies
+    // Size each full study once; unread ones reuse their persisted size. The map backs both the
+    // size guard and the row writes below.
+    let encoded: HashMap<&str, (&Study, i64)> = studies
         .items
         .iter()
         .filter_map(Stored::study)
         .map(|study| {
-            let body = study_text(study);
-            let units = utf16_len(&body) as i64;
-            (study.id.as_str(), (body, units))
+            let units = utf16_len(&study_text(study)) as i64;
+            (study.id.as_str(), (study, units))
         })
         .collect();
     let mut text_units: usize = 2 + studies.items.len().saturating_sub(1);
@@ -772,9 +807,8 @@ fn finish_studies(
         }
         for (position, item) in studies.items.iter().enumerate() {
             match encoded.get(item.id()) {
-                Some((body, units)) if changed_ids.contains(item.id()) => {
-                    db.execute("INSERT INTO studies (id, body, position, textUnits) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(id) DO UPDATE SET body = excluded.body, position = excluded.position, textUnits = excluded.textUnits",
-                        params![item.id(), body, position as i64, units]).sql()?;
+                Some((study, units)) if changed_ids.contains(item.id()) => {
+                    store_study(db, study, position as i64, *units)?;
                 }
                 _ => {
                     db.execute(
@@ -864,11 +898,12 @@ mod tests {
         }
     }
 
-    /// A study whose chapters share an id: removing that chapter removed both, and picking the
-    /// next one from none left overflowed, a panic with the database held. A restore that would
-    /// store such a study is refused; one stored already loses only the chapter found.
+    /// A restore whose chapters share an id is refused: removing one of them once took both,
+    /// and picking the next from none left overflowed, a panic with the database held. A
+    /// study's chapters are rows keyed by their ids now, so no study is stored that way
+    /// (`migrations::a_study_s_chapters_become_rows_with_ids_of_their_own`).
     #[test]
-    fn chapters_sharing_an_id_are_never_all_removed() {
+    fn a_restore_whose_chapters_share_an_id_is_refused() {
         let db = database();
         let id = create(&db, "Openings", "1. e4 *");
         let mut twice = study(&db, &id);
@@ -878,20 +913,33 @@ mod tests {
         let refused = run(&db, json!({ "op": "restore", "study": twice }))
             .expect_err("a restore with one chapter id twice");
         assert_eq!(refused.message, "That study cannot be restored.");
+    }
 
-        twice["id"] = json!(id);
-        db.execute(
-            "UPDATE studies SET body = ?1 WHERE id = ?2",
-            params![twice.to_string(), id],
-        )
-        .expect("damage");
-        let removed = run(
+    /// A study is a row and its chapters rows of their own, read back whole and in order; a
+    /// deleted study's chapters go with it.
+    #[test]
+    fn a_study_reads_back_with_its_chapters_in_order() {
+        let db = database();
+        let id = create(&db, "Openings", "1. e4 *");
+        run(
             &db,
-            json!({ "op": "removeChapter", "id": id, "chapterId": chapter["id"] }),
+            json!({ "op": "addChapter", "id": id, "name": "Second" }),
         )
-        .expect("remove");
-        assert_eq!(removed["id"], chapter["id"]);
-        assert_eq!(chapter_names(&study(&db, &id)).len(), 1);
+        .expect("added");
+        let stored: i64 = db
+            .query_row(
+                "SELECT COUNT(*) FROM study_chapters WHERE study = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .expect("rows");
+        assert_eq!(stored, 2);
+        assert_eq!(chapter_names(&study(&db, &id)).len(), 2);
+        run(&db, json!({ "op": "remove", "id": id })).expect("removed");
+        let left: i64 = db
+            .query_row("SELECT COUNT(*) FROM study_chapters", [], |row| row.get(0))
+            .expect("rows");
+        assert_eq!(left, 0);
     }
 
     #[test]

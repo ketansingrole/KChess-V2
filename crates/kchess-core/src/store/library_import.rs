@@ -50,13 +50,8 @@ pub(crate) fn migrate_studies(db: &Connection) -> Result<()> {
             return Err(CoreError::new(DAMAGED_STUDIES));
         }
         for (position, study) in items.iter().enumerate() {
-            let body = study_text(study);
-            let units = utf16_len(&body) as i64;
-            db.execute(
-                "INSERT INTO studies (id, body, position, textUnits) VALUES (?1, ?2, ?3, ?4)",
-                params![study.id, body, position as i64, units],
-            )
-            .sql()?;
+            let units = utf16_len(&study_text(study)) as i64;
+            super::studies::store_study(db, study, position as i64, units)?;
         }
         write_document(db, STUDIES, &json!({ "version": 3 }), "")?;
         Ok(())
@@ -105,7 +100,7 @@ pub(crate) fn read_study_rows(db: &Connection, bodies: StudyBodies) -> Result<Ve
     for row in rows {
         let (id, body) = row.sql()?;
         items.push(match body {
-            Some(body) => Stored::Read(decode_study_row(&id, &body)?),
+            Some(body) => Stored::Read(decode_study_row(db, &id, &body)?),
             None => Stored::Unread(id),
         });
     }
@@ -115,9 +110,27 @@ pub(crate) fn read_study_rows(db: &Connection, bodies: StudyBodies) -> Result<Ve
     Ok(items)
 }
 
-fn decode_study_row(id: &str, body: &str) -> Result<Study> {
+/// A study's row with its chapters' rows; a row that still holds its chapters (one stored before
+/// they had rows of their own, and left whole as it could not be read) is read as it is.
+fn decode_study_row(db: &Connection, id: &str, body: &str) -> Result<Study> {
     let damaged = || CoreError::new(DAMAGED_STUDIES);
-    let raw = parse_text(body).ok_or_else(damaged)?;
+    let mut raw = parse_text(body).ok_or_else(damaged)?;
+    if let Some(fields) = raw.as_object_mut()
+        && !fields.contains_key("chapters")
+    {
+        let mut statement = db
+            .prepare_cached("SELECT body FROM study_chapters WHERE study = ?1 ORDER BY position")
+            .sql()?;
+        let chapters = statement
+            .query_map(params![id], |row| row.get::<_, String>(0))
+            .sql()?
+            .map(|chapter| {
+                let chapter = chapter.sql()?;
+                parse_text(&chapter).ok_or_else(damaged)
+            })
+            .collect::<Result<Vec<Value>>>()?;
+        fields.insert("chapters".into(), Value::Array(chapters));
+    }
     let study = kchess_domain::library::decode_study(&raw).ok_or_else(damaged)?;
     if study.id != id {
         return Err(damaged());
