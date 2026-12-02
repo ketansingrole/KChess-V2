@@ -70,6 +70,8 @@ pub fn command(args: &[String]) -> Command {
     command
         .args(args)
         .env("KCHESS_CORES", CORES)
+        // Tokio's runtimes (the core's among them) start a worker per core unless told.
+        .env("TOKIO_WORKER_THREADS", CORES)
         .env("KCHESS_TEST_JITTER", JITTER);
     command
 }
@@ -92,7 +94,8 @@ pub fn announce(slow: &Slow) {
         None => "with nothing to hold them to fewer cores here".to_string(),
     };
     say(&format!(
-        "Slow run: tests {how}, KCHESS_CORES={CORES}, KCHESS_TEST_JITTER={JITTER}, the \
+        "Slow run: tests {how}, KCHESS_CORES={CORES}, TOKIO_WORKER_THREADS={CORES}, \
+         KCHESS_TEST_JITTER={JITTER}, the \
          changed tests {} times.",
         slow.repeat
     ));
@@ -188,13 +191,18 @@ pub fn changed_tests(repo: &Path, base: &str) -> Result<Vec<String>> {
 }
 
 /// Each file of a `git diff -U0` with the lines (from 1) it added or changed, and for a removal
-/// the line after it.
+/// the line before it, where git places it. A deleted file has no lines.
 fn changed_lines(diff: &str) -> Vec<(String, Vec<usize>)> {
     let mut files: Vec<(String, Vec<usize>)> = Vec::new();
+    let mut deleted = false;
     for line in diff.lines() {
         if let Some(file) = line.strip_prefix("+++ b/") {
             files.push((file.to_string(), Vec::new()));
+            deleted = false;
+        } else if line == "+++ /dev/null" {
+            deleted = true;
         } else if let Some(hunk) = line.strip_prefix("@@ ")
+            && !deleted
             && let Some(lines) = files.last_mut().map(|(_, lines)| lines)
             && let Some(new) = hunk.split(' ').nth(1).and_then(|new| new.strip_prefix('+'))
         {
@@ -207,7 +215,8 @@ fn changed_lines(diff: &str) -> Vec<(String, Vec<usize>)> {
     files
 }
 
-/// The tests in `source` that contain one of `lines`, or every test when `lines` is `None`.
+/// The tests in `source` that contain one of `lines`, or every test when `lines` is `None`. A
+/// line of a test's attributes or doc comment counts as the test's.
 fn tests_at(source: &str, lines: Option<&[usize]>) -> Vec<String> {
     let text: Vec<&str> = source.lines().collect();
     let mut tests = Vec::new();
@@ -221,11 +230,16 @@ fn tests_at(source: &str, lines: Option<&[usize]>) -> Vec<String> {
     match lines {
         Some(lines) => {
             for &line in lines {
-                // The nearest `fn` at or above the line.
-                if let Some(index) = (0..line.min(text.len()))
-                    .rev()
-                    .find(|&index| fn_name(text[index]).is_some())
-                {
+                let index = line.saturating_sub(1).min(text.len().saturating_sub(1));
+                // Above a `fn`, the `fn` below; else the nearest `fn` at or above the line.
+                let below = (index..text.len())
+                    .take_while(|&index| fn_name(text[index]).is_some() || preamble(text[index]))
+                    .find(|&index| fn_name(text[index]).is_some());
+                if let Some(index) = below.or_else(|| {
+                    (0..=index)
+                        .rev()
+                        .find(|&index| fn_name(text.get(index).copied().unwrap_or("")).is_some())
+                }) {
                     add(index);
                 }
             }
@@ -233,6 +247,17 @@ fn tests_at(source: &str, lines: Option<&[usize]>) -> Vec<String> {
         None => (0..text.len()).for_each(add),
     }
     tests
+}
+
+/// Whether `line` may stand between a `fn` and what comes before it: an attribute, a line of one
+/// written over several, or a comment.
+fn preamble(line: &str) -> bool {
+    let line = line.trim();
+    line.starts_with("#[")
+        || line.starts_with("//")
+        || line.ends_with(")]")
+        || line.ends_with(',')
+        || line.ends_with('(')
 }
 
 /// The name of the test declared at line `index` of `text`: a `fn` whose attributes above it name
@@ -243,7 +268,7 @@ fn test_named_at(text: &[&str], index: usize) -> Option<String> {
         .iter()
         .rev()
         .map(|line| line.trim())
-        .take_while(|line| line.starts_with("#[") || line.starts_with("//") || line.ends_with(')'));
+        .take_while(|line| preamble(line));
     attributes
         .into_iter()
         .any(|line| {
@@ -259,12 +284,17 @@ fn test_named_at(text: &[&str], index: usize) -> Option<String> {
 
 /// The name a line declares with `fn`, if it does.
 fn fn_name(line: &str) -> Option<String> {
-    let rest = line.trim_start();
-    let rest = rest
-        .strip_prefix("pub(crate) ")
-        .or_else(|| rest.strip_prefix("pub "))
-        .unwrap_or(rest);
-    let rest = rest.strip_prefix("async ").unwrap_or(rest);
+    let mut rest = line.trim_start();
+    if let Some(visible) = rest.strip_prefix("pub") {
+        rest = match visible.strip_prefix('(') {
+            Some(scope) => scope.split_once(')')?.1,
+            None => visible,
+        }
+        .trim_start();
+    }
+    for qualifier in ["const ", "async ", "unsafe "] {
+        rest = rest.strip_prefix(qualifier).unwrap_or(rest);
+    }
     let name: String = rest
         .strip_prefix("fn ")?
         .chars()
@@ -325,6 +355,12 @@ mod tests {
 
     #[test_case(1)]
     fn not_libtest() {}
+
+    #[test]
+    #[expect(
+        clippy::unwrap_used,
+    )]
+    pub(super) const fn scoped() {}
 ";
 
     #[test]
@@ -335,6 +371,11 @@ mod tests {
             (&[6, 7, 13], &["plain", "awaited"]),
             (&[20], &["drawn"]),
             (&[24], &[]),
+            // A test's doc comment or attribute is the test's, not the one above.
+            (&[16], &["drawn"]),
+            (&[5], &["plain"]),
+            (&[28], &["scoped"]),
+            (&[30], &["scoped"]),
         ] {
             assert_eq!(
                 tests_at(SOURCE, Some(lines)),
@@ -344,7 +385,7 @@ mod tests {
         }
         assert_eq!(
             tests_at(SOURCE, None),
-            strings(&["plain", "awaited", "drawn"])
+            strings(&["plain", "awaited", "drawn", "scoped"])
         );
     }
 
@@ -361,6 +402,10 @@ diff --git a/y.rs b/y.rs
 --- /dev/null
 +++ b/y.rs
 @@ -0,0 +1,2 @@
+diff --git a/z.rs b/z.rs
+--- a/z.rs
++++ /dev/null
+@@ -1,9 +0,0 @@
 ";
         assert_eq!(
             changed_lines(diff),

@@ -15,11 +15,13 @@ CI's runners have 3 or 4 slow cores, and most tests that went red only there pas
 first: an answer or event that came in an order the code did not expect, a wait that ran out, work
 that grew with the core count. `cargo xtask check-fast --slow` runs the tests as a runner would:
 built at full speed, then run on a share of the machine (`taskpolicy -c utility` on macOS,
-`taskset` to two cores on Linux), with `KCHESS_CORES=2`, which every count of cores goes through
-(`kchess_host::env::cores`; clippy refuses `available_parallelism`), and `KCHESS_TEST_JITTER=20`,
+`taskset` to two cores on Linux), with `KCHESS_CORES=2`, which KChess's own counts of cores go
+through (`kchess_host::env::cores`; clippy refuses `available_parallelism`), `TOKIO_WORKER_THREADS=2`
+for Tokio's runtimes (GPUI's executor still starts a thread per core), and `KCHESS_TEST_JITTER=20`,
 which delays each of the app's core answers and events by a seeded random time up to 20 ms, events
 in their order (`crates/kchess-app/src/jitter.rs`). Then it runs the tests whose lines changed
-since `main` 10 times over (`--repeat <n>`), since a race shows in one run of many. Run it on a
+since `main` 10 times over (`--repeat <n>`), since a race shows in one run of many: a line in
+a test, its attributes or doc comment, not in a helper it calls. Run it on a
 change that touches timing, ordering or threads, and on a test CI found flaky. A test that fails
 there prints its `SEED`; `SEED=<n> KCHESS_TEST_JITTER=20` gives it the same delays again. It
 cannot show what only Windows or Linux does.
