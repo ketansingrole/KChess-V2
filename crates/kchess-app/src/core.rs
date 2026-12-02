@@ -31,6 +31,9 @@ pub struct CoreBridge {
     /// The method whose answers are held back, and when they go (`hold`).
     #[cfg(any(test, feature = "test-support"))]
     held: Held,
+    /// The seeded delays of answers and events (`jitter.rs`), when `KCHESS_TEST_JITTER` asks.
+    #[cfg(any(test, feature = "test-support"))]
+    jitter: Option<Arc<crate::jitter::Jitter>>,
 }
 
 /// The method whose answers are held back, and the signal that releases them.
@@ -104,7 +107,23 @@ impl CoreBridge {
             waiting: Arc::default(),
             #[cfg(any(test, feature = "test-support"))]
             held: Arc::default(),
+            #[cfg(any(test, feature = "test-support"))]
+            jitter: crate::jitter::Jitter::from_switches(),
         }
+    }
+
+    /// The core's events as the app receives them: as they come, or in tests each after the
+    /// seeded delay `KCHESS_TEST_JITTER` asks for (`jitter.rs`), in their order, counted in
+    /// `waiting` until delivered.
+    pub fn deliver(
+        &self,
+        events: tokio::sync::mpsc::UnboundedReceiver<ClientEvent>,
+    ) -> tokio::sync::mpsc::UnboundedReceiver<ClientEvent> {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(jitter) = self.jitter.clone() {
+            return delayed(self.runtime.handle(), events, jitter, &self.waiting);
+        }
+        events
     }
 
     /// For tests: the answers to `method`'s calls sent until `HeldAnswers::stop_holding` reach the
@@ -143,6 +162,17 @@ impl CoreBridge {
         work: W,
     ) -> impl Future<Output = Result<T, CoreError>> + 'static + use<T, W> {
         let waiting = Waiting::start(&self.waiting);
+        #[cfg(any(test, feature = "test-support"))]
+        let work = {
+            let delay = self.jitter.as_ref().map(|jitter| jitter.next());
+            async move {
+                let answer = work.await;
+                if let Some(delay) = delay {
+                    tokio::time::sleep(delay).await;
+                }
+                answer
+            }
+        };
         let task = self.runtime.spawn(work);
         async move {
             let _waiting = waiting;
@@ -161,7 +191,19 @@ impl CoreBridge {
         C::Answer: Send,
     {
         let waiting = Waiting::start(&self.waiting);
-        let answer = abortable(self.runtime.handle(), self.handle.request(call));
+        let answer = self.handle.request(call);
+        #[cfg(any(test, feature = "test-support"))]
+        let answer = {
+            let delay = self.jitter.as_ref().map(|jitter| jitter.next());
+            async move {
+                let answer = answer.await;
+                if let Some(delay) = delay {
+                    tokio::time::sleep(delay).await;
+                }
+                answer
+            }
+        };
+        let answer = abortable(self.runtime.handle(), answer);
         async move {
             let _waiting = waiting;
             answer.await
@@ -237,6 +279,39 @@ impl CoreBridge {
             .map_err(|_| "The core did not close within 5 s")
             .warn_on_err();
     }
+}
+
+/// `events`, each released `jitter`'s next delay after it came but never before the one ahead of
+/// it, and counted in `waiting` until it is. Each one's time is set as it comes, so a burst of
+/// events is not delayed by the sum of their delays.
+#[cfg(any(test, feature = "test-support"))]
+fn delayed<E: Send + 'static>(
+    runtime: &tokio::runtime::Handle,
+    mut events: tokio::sync::mpsc::UnboundedReceiver<E>,
+    jitter: Arc<crate::jitter::Jitter>,
+    waiting: &Arc<AtomicUsize>,
+) -> tokio::sync::mpsc::UnboundedReceiver<E> {
+    let (timed, mut due) = tokio::sync::mpsc::unbounded_channel();
+    let (send, delivered) = tokio::sync::mpsc::unbounded_channel();
+    let waiting = Arc::clone(waiting);
+    runtime.spawn(async move {
+        let mut last = tokio::time::Instant::now();
+        while let Some(event) = events.recv().await {
+            last = last.max(tokio::time::Instant::now() + jitter.next());
+            if timed.send((event, last, Waiting::start(&waiting))).is_err() {
+                break;
+            }
+        }
+    });
+    runtime.spawn(async move {
+        while let Some((event, at, _waiting)) = due.recv().await {
+            tokio::time::sleep_until(at).await;
+            if send.send(event).is_err() {
+                break;
+            }
+        }
+    });
+    delivered
 }
 
 /// Runs `work` on `runtime`; the future resolves on any executor, and dropped first it aborts
@@ -422,6 +497,30 @@ pub fn service_folder() -> Option<std::path::PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    /// Delayed events still arrive in the order the core sent them, and are waited on until
+    /// they do: an event overtaking another would be a race the core never causes.
+    #[test]
+    fn delayed_events_keep_their_order() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let waiting = std::sync::Arc::default();
+        let (send, events) = tokio::sync::mpsc::unbounded_channel();
+        let jitter = std::sync::Arc::new(crate::jitter::Jitter::new(5, 3));
+        let mut delivered = super::delayed(runtime.handle(), events, jitter, &waiting);
+        for event in 0..40 {
+            send.send(event).unwrap();
+        }
+        drop(send);
+        let received = runtime.block_on(async {
+            let mut received = Vec::new();
+            while let Some(event) = delivered.recv().await {
+                received.push(event);
+            }
+            received
+        });
+        assert_eq!(received, (0..40).collect::<Vec<_>>());
+        assert_eq!(waiting.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
     use super::{Answer, Reads};
     use kchess_contracts::types::ProfileArea;
 
