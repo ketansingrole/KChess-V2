@@ -365,8 +365,13 @@ impl Core {
     /// socket client whose call has no deadline) is answered rather than left waiting forever.
     /// The panic hook has logged where.
     pub async fn call_as(&self, connection: u64, method: &str, args: Vec<Value>) -> Result<Value> {
+        let recorded = crate::record::on().then(|| args.clone());
         let call = caught_as(connection, method, self.call_unscoped(method, args));
-        self.scope.run(call).await
+        let answer = self.scope.run(call).await;
+        if let (Some(args), Ok(answered)) = (&recorded, &answer) {
+            crate::record::answered(method, args, answered);
+        }
+        answer
     }
 
     /// A new client of this core (the shared service's socket connections); its connection id.

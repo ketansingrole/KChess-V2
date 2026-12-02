@@ -406,6 +406,22 @@ macro_rules! core_api {
             })
         }
 
+        /// `answer`, an answer of `method` as JSON, read as the method's answer type and written
+        /// again: what a frontend reads of it, as the core would send that. `None` for an unknown
+        /// method.
+        pub fn reread_answer(method: &str, answer: Value) -> Option<Result<Value, String>> {
+            Some(match method {
+                $($(
+                    $method => serde_json::from_value::<$answer>(answer)
+                        .map_err(|cause| cause.to_string())
+                        .and_then(|read| {
+                            serde_json::to_value(read).map_err(|cause| cause.to_string())
+                        }),
+                )*)*
+                _ => return None,
+            })
+        }
+
         /// Runs `method` on `api` (`runs`): its arguments checked, the assistance gate before and
         /// after, the profile areas it changed reported, and its answer as JSON.
         pub async fn dispatch<A: CoreApi>(

@@ -212,7 +212,9 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
   (`kchess_contracts::check::Validate`), its answer, its assistance gate and the profile areas it
   writes. That makes its typed call, its row in `METHODS` and its method on the area's trait,
   which the core implements in `crates/kchess-core/src/facade/`. Events are `CoreEvent` variants
-  (`kchess-contracts/src/events.rs`).
+  (`kchess-contracts/src/events.rs`). Every method's arguments and answer must read back from
+  their JSON unchanged (`kchess-contracts/tests/calls_corpus.rs`, on a sample of a call the
+  tests made): after adding a method or changing its shape, run `cargo xtask calls-corpus`.
 - Frontends call the core with typed calls (`kchess_contracts::calls`, `AppCore::request`). A
   call by name (`call("…")`) is only for the plumbing in `core.rs`; xtask's `boundaries` test
   refuses it elsewhere. An answer is `Value` until a caller reads it as a contract type: give it

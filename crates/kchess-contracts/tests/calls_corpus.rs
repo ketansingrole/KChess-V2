@@ -1,0 +1,186 @@
+//! Every core method's arguments and answer read back from their JSON as they were written.
+//!
+//! A frontend and the core meet only through the JSON of a call: its arguments as the checks read
+//! them (`check_arguments`) and its answer as the frontend reads it (`reread_answer`, the method's
+//! answer type). A type whose JSON reads back as something else (a field written under one name
+//! and read under another, one left out when empty that the reader requires, a number written
+//! whole and read as text) breaks that method for every frontend, though each side's own tests
+//! pass. This checks each method on a sample of a call the test suites made:
+//!
+//! - its arguments pass their checks, and what the checks keep passes them again unchanged, also
+//!   after crossing as text;
+//! - its answer reads as its type and is written again exactly as the core wrote it, also after
+//!   crossing as text.
+//!
+//! `calls_corpus.json` holds one sample per method, the smallest the suites made.
+//! `cargo xtask calls-corpus` records the suites' calls (`kchess_core::record`) and writes it
+//! again; run it when a method is added or its arguments or answer change shape.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use kchess_contracts::core_api::{METHODS, check_arguments, reread_answer};
+use serde_json::{Value, json};
+
+/// The methods with no sample yet, as no test suite calls them through the core. Each one added
+/// to a suite (or to the corpus by hand) comes off this list; the test refuses a stale entry.
+const UNSAMPLED: &[&str] = &[
+    "bulkPairing",
+    "correspondenceTurn",
+    "customThemes",
+    "engineStatus",
+    "gameDbExport",
+    "gameDbImport",
+    "humanMove",
+    "installEngine",
+    "openGame",
+    "playCorrespondence",
+    "syncLichessStudy",
+    "tablebaseCancel",
+    "tablebaseInstall",
+    "updateBroadcastRound",
+    "voiceFinish",
+];
+
+fn corpus_path() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/calls_corpus.json")
+}
+
+/// One call: its method, its arguments and its answer, as JSON carried them.
+fn sample(case: &Value) -> (&str, Vec<Value>, Value) {
+    let method = case["method"].as_str().expect("a method");
+    let args = case["args"].as_array().expect("arguments").clone();
+    (method, args, case["answer"].clone())
+}
+
+/// `value` written as text and read again, as it crosses a pipe or a socket.
+fn through_text(value: &Value) -> Value {
+    serde_json::from_str(&value.to_string()).expect("JSON reads back")
+}
+
+/// What is wrong with a sample, or `None`.
+fn fault(method: &str, args: Vec<Value>, answer: Value) -> Option<String> {
+    let checked = match check_arguments(method, args) {
+        None => return Some("not a core method".into()),
+        Some(Err(refused)) => return Some(format!("its arguments are refused: {refused}")),
+        Some(Ok(checked)) => checked,
+    };
+    for again in [
+        checked.clone(),
+        through_text(&json!(checked)).as_array()?.clone(),
+    ] {
+        match check_arguments(method, again) {
+            Some(Ok(kept)) if kept == checked => {}
+            other => return Some(format!("its checked arguments read back as {other:?}")),
+        }
+    }
+    let read = match reread_answer(method, answer.clone()) {
+        Some(Ok(read)) => read,
+        other => return Some(format!("its answer does not read: {other:?}")),
+    };
+    if read != answer {
+        return Some(format!("its answer {answer} reads back as {read}"));
+    }
+    match reread_answer(method, through_text(&answer)) {
+        Some(Ok(read)) if read == answer => None,
+        other => Some(format!("its answer read from text is {other:?}")),
+    }
+}
+
+/// Paths of this machine in a recorded call (a profile's folder, a temporary file): such a
+/// sample is not kept, so the corpus names no one's folders.
+fn names_a_path(text: &str) -> bool {
+    [
+        "/Users/",
+        "/home/",
+        "/private/",
+        "/var/",
+        "/tmp/",
+        ":\\\\",
+        "\\\\Users\\\\",
+    ]
+    .iter()
+    .any(|path| text.contains(path))
+}
+
+/// The smallest sample of each method among the calls recorded in `folder`
+/// (`KCHESS_RECORD_CALLS`), leaving out those naming a path. One that reads back is kept over
+/// one that does not; a method none of whose calls reads back keeps its smallest, so the test
+/// names it rather than the method going unsampled.
+fn chosen(folder: &Path) -> BTreeMap<String, Value> {
+    // By method: whether it is at fault, its size and its text, the least kept.
+    let mut chosen: BTreeMap<String, (bool, usize, String)> = BTreeMap::new();
+    for entry in std::fs::read_dir(folder).expect("the recorded calls") {
+        let text = std::fs::read_to_string(entry.expect("a file").path()).expect("calls");
+        for line in text.lines() {
+            let Ok(case) = serde_json::from_str::<Value>(line) else {
+                continue;
+            };
+            if names_a_path(line) {
+                continue;
+            }
+            let (method, args, answer) = sample(&case);
+            // A host's reply crosses as a call too, but is no method of the core.
+            if !METHODS.iter().any(|known| known.name == method) {
+                continue;
+            }
+            let key = (
+                fault(method, args, answer).is_some(),
+                line.len(),
+                line.to_string(),
+            );
+            if chosen.get(method).is_none_or(|kept| key < *kept) {
+                chosen.insert(method.to_string(), key);
+            }
+        }
+    }
+    chosen
+        .into_iter()
+        .map(|(method, (_, _, line))| (method, serde_json::from_str(&line).expect("a call")))
+        .collect()
+}
+
+#[test]
+fn every_method_reads_back_from_its_json() {
+    if let Some(folder) = kchess_host::env::var("KCHESS_RECORD_CALLS")
+        && kchess_host::env::var("KCHESS_WRITE_CORPUS").as_deref() == Some("1")
+    {
+        let cases: Vec<Value> = chosen(Path::new(&folder)).into_values().collect();
+        let text = serde_json::to_string_pretty(&cases).expect("the corpus");
+        std::fs::write(corpus_path(), format!("{text}\n")).expect("written");
+        let sampled: Vec<&str> = cases.iter().filter_map(|c| c["method"].as_str()).collect();
+        let missing: Vec<&str> = METHODS
+            .iter()
+            .map(|method| method.name)
+            .filter(|name| !sampled.contains(name))
+            .collect();
+        println!("no sample of {} methods: {missing:#?}", missing.len());
+        return;
+    }
+    let text = std::fs::read_to_string(corpus_path()).expect("the corpus");
+    let cases: Vec<Value> = serde_json::from_str(&text).expect("the corpus reads");
+    let mut faults = Vec::new();
+    let mut sampled = Vec::new();
+    for case in &cases {
+        let (method, args, answer) = sample(case);
+        sampled.push(method);
+        if let Some(fault) = fault(method, args, answer) {
+            faults.push(format!("{method}: {fault}"));
+        }
+    }
+    assert!(faults.is_empty(), "{}", faults.join("\n"));
+    for method in METHODS {
+        let listed = UNSAMPLED.contains(&method.name);
+        let has = sampled.contains(&method.name);
+        assert!(
+            has != listed,
+            "{}: {}",
+            method.name,
+            if has {
+                "has a sample now: take it off UNSAMPLED"
+            } else {
+                "has no sample: run `cargo xtask calls-corpus`, or list it in UNSAMPLED"
+            }
+        );
+    }
+}
