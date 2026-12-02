@@ -53,11 +53,13 @@ fn open(cx: &mut App, origin: Option<String>, deliver: bool) -> TestCore {
         log: Arc::new(|_, _, _| {}),
         answer: None,
     };
-    let (handle, mut events) = runtime
+    let (handle, events) = runtime
         .block_on(CoreHandle::open(options))
         .expect("the core");
+    let bridge = CoreBridge::new(runtime, handle);
+    let mut events = bridge.deliver(events);
     let core = AppCore {
-        bridge: Arc::new(CoreBridge::new(runtime, handle)),
+        bridge: Arc::new(bridge),
         events: cx.new(|_| CoreEvents),
     };
     cx.set_global(core.clone());

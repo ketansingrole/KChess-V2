@@ -17,7 +17,11 @@ use kchess_testkit::random::Rng;
 pub struct Jitter {
     /// The longest delay, in milliseconds.
     max: usize,
-    rng: Mutex<Rng>,
+    /// The answers' delays, drawn in the order the calls are sent.
+    answers: Mutex<Rng>,
+    /// The events' delays, drawn in the order the events come: apart from the answers', whose
+    /// calls are sent from other threads, so a seed gives each the same sequence again.
+    events: Mutex<Rng>,
 }
 
 impl Jitter {
@@ -35,13 +39,23 @@ impl Jitter {
     pub fn new(max: usize, seed: u64) -> Jitter {
         Jitter {
             max,
-            rng: Mutex::new(Rng::new(seed)),
+            answers: Mutex::new(Rng::new(seed)),
+            events: Mutex::new(Rng::new(seed ^ 0x5EED_E7E7_5EED_E7E7)),
         }
     }
 
-    /// The next delay, from none to `max` milliseconds.
-    pub fn next(&self) -> Duration {
-        let mut rng = self.rng.lock().unwrap_or_else(PoisonError::into_inner);
+    /// The next answer's delay, from none to `max` milliseconds.
+    pub fn answer(&self) -> Duration {
+        self.draw(&self.answers)
+    }
+
+    /// The next event's delay, from none to `max` milliseconds.
+    pub fn event(&self) -> Duration {
+        self.draw(&self.events)
+    }
+
+    fn draw(&self, rng: &Mutex<Rng>) -> Duration {
+        let mut rng = rng.lock().unwrap_or_else(PoisonError::into_inner);
         Duration::from_millis(rng.below(self.max + 1) as u64)
     }
 }
@@ -75,16 +89,28 @@ mod tests {
         }
     }
 
+    /// A seed gives the answers the same delays however events came between them: drawn from one
+    /// generator, how a test's answers and events interleaved changed the delays, and a seed did
+    /// not give them again.
     #[test]
     fn a_seed_gives_the_same_delays_within_the_longest() {
-        let delays = |seed| {
+        let answers = |seed, events_between: usize| {
             let jitter = Jitter::new(20, seed);
-            (0..50).map(|_| jitter.next()).collect::<Vec<_>>()
+            (0..50)
+                .map(|index| {
+                    if index % 3 == 0 {
+                        for _ in 0..events_between {
+                            jitter.event();
+                        }
+                    }
+                    jitter.answer()
+                })
+                .collect::<Vec<_>>()
         };
-        assert_eq!(delays(7), delays(7));
-        assert_ne!(delays(7), delays(8));
+        assert_eq!(answers(7, 0), answers(7, 2));
+        assert_ne!(answers(7, 0), answers(8, 0));
         assert!(
-            delays(7)
+            answers(7, 1)
                 .iter()
                 .all(|delay| *delay <= Duration::from_millis(20))
         );

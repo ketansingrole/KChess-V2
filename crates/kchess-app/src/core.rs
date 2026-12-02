@@ -164,7 +164,7 @@ impl CoreBridge {
         let waiting = Waiting::start(&self.waiting);
         #[cfg(any(test, feature = "test-support"))]
         let work = {
-            let delay = self.jitter.as_ref().map(|jitter| jitter.next());
+            let delay = self.jitter.as_ref().map(|jitter| jitter.answer());
             async move {
                 let answer = work.await;
                 if let Some(delay) = delay {
@@ -194,7 +194,7 @@ impl CoreBridge {
         let answer = self.handle.request(call);
         #[cfg(any(test, feature = "test-support"))]
         let answer = {
-            let delay = self.jitter.as_ref().map(|jitter| jitter.next());
+            let delay = self.jitter.as_ref().map(|jitter| jitter.answer());
             async move {
                 let answer = answer.await;
                 if let Some(delay) = delay {
@@ -297,7 +297,7 @@ fn delayed<E: Send + 'static>(
     runtime.spawn(async move {
         let mut last = tokio::time::Instant::now();
         while let Some(event) = events.recv().await {
-            last = last.max(tokio::time::Instant::now() + jitter.next());
+            last = last.max(tokio::time::Instant::now() + jitter.event());
             if timed.send((event, last, Waiting::start(&waiting))).is_err() {
                 break;
             }
