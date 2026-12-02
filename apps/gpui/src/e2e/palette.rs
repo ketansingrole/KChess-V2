@@ -1005,6 +1005,13 @@ fn choosing_a_result_does_not_search_again(cx: &mut gpui_kit::TestAppContext) {
     wait_for_first(&mut app, "Analyse this position");
     let first = app.find(("palette-item", 0usize)).bounds();
     let second = app.find(("palette-item", 1usize)).bounds();
+    // The app's start-up reads answered and adopted first: each one that changes what Quick Pick
+    // lists makes its lists again, rightly, and on a loaded machine they can still be arriving
+    // here (three during the choosing below on Linux CI, 2026-12-02).
+    app.wait_for("the start-up reads answered", |_, cx| {
+        cx.global::<crate::core::AppCore>().bridge.waiting() == 0
+    });
+    app.cx.run_until_parked();
     let made = crate::palette::made();
     for key in ["down", "down", "up", "down"] {
         app.press(key);
