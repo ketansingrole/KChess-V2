@@ -86,7 +86,7 @@ commands! {
         "<link|file|moves>" => "Review a game with the engine: accuracy and faulted moves",
     }
     Explore "explore" [] {
-        "[masters|opening|tablebase] [--variant name] <fen|startpos|moves>" => "Look a position up (the tablebase for 7 pieces or fewer)",
+        "[masters|opening|tablebase] [--variant name] <fen|startpos|moves>" => "Look a position up (the tablebase for 7 pieces or fewer; Atomic and Antichess too)",
         "database <id> <fen|startpos|moves>" => "Look a position up in a game database on this computer",
     }
     Db "db" ["database"] {
@@ -853,7 +853,19 @@ fn explore_request(
                 };
                 Ok((PositionLookupKind::Opening, fen, options))
             }
-            Some(_) => Err("Masters games and tablebases are standard chess only.".into()),
+            Some(PositionLookupKind::Tablebase)
+                if matches!(variant, Variant::Atomic | Variant::Antichess) =>
+            {
+                let options = LookupOptions {
+                    variant: Some(variant),
+                    ..LookupOptions::default()
+                };
+                Ok((PositionLookupKind::Tablebase, fen, options))
+            }
+            Some(PositionLookupKind::Tablebase) => {
+                Err("Lichess's tablebases cover standard chess, Atomic and Antichess.".into())
+            }
+            Some(_) => Err("Masters games are standard chess only.".into()),
         };
     }
     let kind = named.unwrap_or_else(|| {
@@ -1278,7 +1290,34 @@ mod tests {
         );
         assert_eq!(
             explore_request(&strings(&["masters", "--variant", "atomic", "startpos"])),
-            Err("Masters games and tablebases are standard chess only.".into())
+            Err("Masters games are standard chess only.".into())
+        );
+        // Lichess has Atomic and Antichess tablebases, and none for the other variants.
+        let ending = "8/8/8/8/8/8/8/R6k w - - 0 1";
+        assert_eq!(
+            explore_request(&strings(&[
+                "tablebase",
+                "--variant",
+                "antichess",
+                "8/8/8/8/8/8/8/R6k",
+                "w",
+                "-",
+                "-",
+                "0",
+                "1"
+            ])),
+            Ok((
+                PositionLookupKind::Tablebase,
+                ending.to_string(),
+                LookupOptions {
+                    variant: Some(Variant::Antichess),
+                    ..LookupOptions::default()
+                }
+            ))
+        );
+        assert_eq!(
+            explore_request(&strings(&["tablebase", "--variant", "horde", "startpos"])),
+            Err("Lichess's tablebases cover standard chess, Atomic and Antichess.".into())
         );
         // A game database is named by its id, before the position.
         assert_eq!(

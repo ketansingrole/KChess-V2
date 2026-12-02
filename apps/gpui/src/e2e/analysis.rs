@@ -1575,6 +1575,31 @@ fn the_explorer_looks_up_a_crazyhouse_position_in_its_variant(cx: &mut gpui_kit:
     });
 }
 
+/// An Antichess ending is looked up in Lichess's Antichess tablebase, whose move plays on the
+/// board.
+#[gpui_kit::test]
+fn the_explorer_looks_up_an_antichess_ending_in_its_tablebase(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, _lichess) = Harness::signed_in(cx, false);
+    app.open("Analysis board");
+    app.find("chess-board");
+    import(
+        &mut app,
+        "[Variant \"Antichess\"]\n[SetUp \"1\"]\n[FEN \"8/8/8/8/8/8/R7/6k1 w - - 0 1\"]\n\n1. Ra1 Kh1 *",
+    );
+    app.wait_gone("import-run");
+    app.click("tree-a2a1 g1h1");
+    app.click("Explorer");
+    app.click_label("Tablebase");
+    app.click("explorer-lookup");
+    app.wait_for("the Antichess tablebase's move", |window, _| {
+        window.try_find_by_label("Play Rxh1#").is_some()
+    });
+    assert!(app.with_window(|window, _| window.try_find_by_label("Masters").is_none()));
+    app.click_label("Play Rxh1#");
+    app.click("Moves");
+    assert_eq!(selected(&mut app, "a2a1 g1h1 a1h1"), Some(true));
+}
+
 const TATA_STEEL: &str = r#"[Event "Tata Steel"]
 [Date "2024.01.20"]
 [White "Carlsen, Magnus"]

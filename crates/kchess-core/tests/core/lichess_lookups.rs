@@ -463,6 +463,65 @@ async fn refuses_a_tablebase_lookup_for_a_position_with_more_than_seven_pieces()
     assert!(fixture.requests().is_empty());
 }
 
+/// An Antichess position asks the Antichess tablebase, its moves checked by Antichess's rules
+/// (the rook must take the king, its last piece, which wins; in standard chess the king stood in
+/// check with White to move), and
+/// is saved apart from the standard tablebase's answers. A variant without a tablebase asks
+/// nothing.
+#[tokio::test]
+async fn a_variant_position_asks_that_variants_tablebase() {
+    let fixture = serve(|seen: &Request| match seen.path() {
+        "/antichess" => Reply::Json(
+            200,
+            json!({ "category": "loss", "dtz": -1,
+                    "moves": [{ "uci": "a1h1", "category": "win", "dtz": 1 }] })
+            .to_string(),
+        ),
+        _ => Reply::Json(404, "{}".into()),
+    })
+    .await;
+    let lookups = lookups(&fixture.base, 1_000);
+    let position = "8/8/8/8/8/8/8/R6k w - - 0 1";
+    let found = lookups
+        .service
+        .lookup(
+            Kind::Tablebase,
+            position,
+            Some(&options(json!({ "variant": "antichess" }))),
+        )
+        .await
+        .unwrap();
+    assert_eq!(found.saved.moves[0].san, "Rxh1#");
+    assert_eq!(found.saved.category.as_deref(), Some("loss"));
+    let asked = fixture.requests();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].path(), "/antichess");
+    let keys: Vec<String> = lookups
+        .cache
+        .values
+        .lock()
+        .unwrap()
+        .keys()
+        .cloned()
+        .collect();
+    assert_eq!(keys, [format!("tablebase/antichess:{position}")]);
+
+    let refused = lookups
+        .service
+        .lookup(
+            Kind::Tablebase,
+            "8/8/8/8/8/8/8/R6k w - - 0 1",
+            Some(&options(json!({ "variant": "crazyhouse" }))),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.message,
+        "Tablebases cover standard chess, Atomic and Antichess."
+    );
+    assert_eq!(fixture.requests().len(), 1);
+}
+
 #[tokio::test]
 async fn saves_a_tablebase_answer_and_serves_it_again_while_fresh() {
     let fixture = serve(|_| {
@@ -688,7 +747,7 @@ async fn asks_the_lichess_database_in_a_variant_and_checks_its_moves_by_that_var
             .any(|key| key.contains("\"variant\":\"crazyhouse\"")),
         "{keys:?}"
     );
-    // Masters games and tablebases are standard chess only, and nothing is asked for them.
+    // Masters games are standard chess only, and nothing is asked for them.
     let masters = lookups
         .service
         .lookup(
