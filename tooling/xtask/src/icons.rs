@@ -193,6 +193,7 @@ const ICONS: &[(&str, Option<&str>)] = &[
     ("user-search", Some("person_search")),
     ("user-x", Some("person_delete")),
     ("users", Some("people")),
+    ("video-person", Some("video_person")),
     ("volume-2", Some("speaker_2")),
     ("wifi-off", Some("cloud_off")),
     ("x", Some("dismiss")),
