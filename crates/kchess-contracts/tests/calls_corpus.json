@@ -810,6 +810,15 @@
     "answer": []
   },
   {
+    "method": "customThemes",
+    "args": [],
+    "answer": {
+      "themes": [],
+      "dir": "{profile}/themes",
+      "problems": []
+    }
+  },
+  {
     "method": "declineChallenge",
     "args": [
       "Chal1234",
@@ -923,6 +932,20 @@
       "updateShowNotes": true,
       "highlightMoves": true,
       "premoveQueue": false
+    }
+  },
+  {
+    "method": "engineStatus",
+    "args": [],
+    "answer": {
+      "ready": false,
+      "path": "",
+      "bundled": false,
+      "managed": {
+        "installed": false,
+        "path": "{profile}/stockfish"
+      },
+      "canDownload": true
     }
   },
   {
@@ -1151,6 +1174,21 @@
     }
   },
   {
+    "method": "gameDbExport",
+    "args": [
+      "club-c477cb",
+      "{profile}/ana.pgn",
+      null,
+      {
+        "database": "club-c477cb",
+        "player": "ana",
+        "offset": 0,
+        "limit": 20
+      }
+    ],
+    "answer": 2
+  },
+  {
     "method": "gameDbGame",
     "args": [
       "tata-19031c",
@@ -1172,6 +1210,25 @@
       "games": [],
       "total": 0,
       "offset": 0
+    }
+  },
+  {
+    "method": "gameDbImport",
+    "args": [
+      "{profile}/ruy.pgn"
+    ],
+    "answer": {
+      "database": {
+        "id": "ruy-0b571a",
+        "name": "ruy",
+        "source": "imported",
+        "games": 3,
+        "bytes": 196608,
+        "updatedAt": 1796220281840,
+        "indexDepth": 40
+      },
+      "added": 3,
+      "skipped": 0
     }
   },
   {

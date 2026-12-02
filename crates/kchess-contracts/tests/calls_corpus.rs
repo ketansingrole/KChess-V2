@@ -27,10 +27,6 @@ use serde_json::{Value, json};
 const UNSAMPLED: &[&str] = &[
     "bulkPairing",
     "correspondenceTurn",
-    "customThemes",
-    "engineStatus",
-    "gameDbExport",
-    "gameDbImport",
     "humanMove",
     "installEngine",
     "openGame",
@@ -87,8 +83,52 @@ fn fault(method: &str, args: Vec<Value>, answer: Value) -> Option<String> {
     }
 }
 
-/// Paths of this machine in a recorded call (a profile's folder, a temporary file): such a
-/// sample is not kept, so the corpus names no one's folders.
+/// Where a recorded path's folder was. The corpus keeps the file's name under it, and the test
+/// puts this computer's temporary folder in its place, so a check that wants an absolute path
+/// reads one on every system and the corpus names no one's folders.
+const PROFILE: &str = "{profile}";
+
+/// `value` with each string that is a path of this machine written as `{profile}/<its file>`.
+fn scrubbed(value: Value) -> Value {
+    match value {
+        Value::String(text) if Path::new(&text).is_absolute() && names_a_path(&text) => {
+            let name = Path::new(&text)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default();
+            Value::String(format!("{PROFILE}/{name}"))
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(scrubbed).collect()),
+        Value::Object(fields) => Value::Object(
+            fields
+                .into_iter()
+                .map(|(key, value)| (key, scrubbed(value)))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+/// `value` with `{profile}` as this computer's temporary folder.
+fn placed(value: Value) -> Value {
+    match value {
+        Value::String(text) if text.starts_with(PROFILE) => {
+            let folder = std::env::temp_dir();
+            Value::String(text.replacen(PROFILE, &folder.display().to_string(), 1))
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(placed).collect()),
+        Value::Object(fields) => Value::Object(
+            fields
+                .into_iter()
+                .map(|(key, value)| (key, placed(value)))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+/// Whether `text` names a folder of this machine (a profile's, a temporary file's): what
+/// `scrubbed` leaves of one, inside a longer text, keeps the sample out of the corpus.
 fn names_a_path(text: &str) -> bool {
     [
         "/Users/",
@@ -116,10 +156,13 @@ fn chosen(folder: &Path) -> BTreeMap<String, Value> {
             let Ok(case) = serde_json::from_str::<Value>(line) else {
                 continue;
             };
-            if names_a_path(line) {
+            let case = scrubbed(case);
+            let line = case.to_string();
+            if names_a_path(&line) {
                 continue;
             }
-            let (method, args, answer) = sample(&case);
+            let here = placed(case);
+            let (method, args, answer) = sample(&here);
             // A host's reply crosses as a call too, but is no method of the core.
             if !METHODS.iter().any(|known| known.name == method) {
                 continue;
@@ -162,8 +205,9 @@ fn every_method_reads_back_from_its_json() {
     let mut faults = Vec::new();
     let mut sampled = Vec::new();
     for case in &cases {
-        let (method, args, answer) = sample(case);
-        sampled.push(method);
+        let placed = placed(case.clone());
+        let (method, args, answer) = sample(&placed);
+        sampled.push(case["method"].as_str().expect("a method"));
         if let Some(fault) = fault(method, args, answer) {
             faults.push(format!("{method}: {fault}"));
         }
