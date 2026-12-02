@@ -5,6 +5,7 @@
 //! arenas and Swiss events, a team battle's teams, a Swiss round's start, and ending an event.
 
 use crate::loading::Epoch;
+use kchess_app::live::Live;
 use crate::pages::PageView;
 use kchess_contracts::calls::{self, CoreCall};
 use kchess_contracts::check::{
@@ -162,12 +163,10 @@ pub struct TournamentsPage {
     list: Option<TournamentList>,
     /// The list's request: an answer to an earlier one (another account's) is dropped.
     loading: crate::loading::Loading,
-    /// `JoinedTournament`s the core keeps.
-    joined: Vec<kchess_contracts::types::JoinedTournament>,
-    /// The reads of `joined`: the core answers them on its own threads, in any order, so only the
-    /// latest one's answer is shown. One asked before a join could come after the read the join
-    /// started, and Join stayed.
-    joined_reads: Epoch,
+    /// `JoinedTournament`s the core keeps, read again whenever another window or the core changes
+    /// them; only the latest read is shown (a read asked before a join once came after the one
+    /// the join started, and Join stayed).
+    joined: Entity<Live<calls::JoinedTournaments>>,
     open: Option<Open>,
     password: Entity<InputState>,
     busy: bool,
@@ -216,8 +215,8 @@ impl TournamentsPage {
                 .placeholder("Entry code (if any)")
         });
         let accounts = crate::accounts::handle(cx);
-        let page = cx.entity().downgrade();
         let databases = cx.global::<crate::game_db::GameDbHandle>().0.clone();
+        let joined = Live::new(calls::JoinedTournaments {}, "tournaments", cx);
         let subscriptions = vec![
             // An event's games, downloaded into a database from here.
             cx.subscribe_in(
@@ -242,13 +241,7 @@ impl TournamentsPage {
             cx.observe(&databases, |_, _, cx| cx.notify()),
             cx.observe(&accounts, |_, _, cx| cx.notify()),
             // Another window joined or left a tournament.
-            crate::core::profile_changes(
-                cx,
-                &[kchess_contracts::types::ProfileArea::Tournaments],
-                move |cx| {
-                    page.update(cx, |page, cx| page.reload_joined(cx)).ok();
-                },
-            ),
+            cx.observe(&joined, |_, _, cx| cx.notify()),
             // Return in the entry code joins, as the Join button beside it does.
             cx.subscribe_in(
                 &password,
@@ -299,8 +292,7 @@ impl TournamentsPage {
             playable_only: false,
             list: None,
             loading: Default::default(),
-            joined: Vec::new(),
-            joined_reads: Epoch::default(),
+            joined,
             open: None,
             password,
             busy: false,
@@ -317,7 +309,6 @@ impl TournamentsPage {
             _subscriptions: subscriptions,
         };
         page.refresh(cx);
-        page.reload_joined(cx);
         page
     }
 
@@ -355,22 +346,21 @@ impl TournamentsPage {
     }
 
     fn reload_joined(&mut self, cx: &mut Context<Self>) {
-        let turn = self.joined_reads.start();
-        let call = cx.global::<AppCore>().request(calls::JoinedTournaments {});
-        crate::loading::fetch(cx, "tournaments", call, move |this, joined, _| {
-            if this.joined_reads.is_current(turn) {
-                this.joined = joined;
-            }
-        });
+        self.joined.update(cx, |live, cx| live.refresh(cx));
+    }
+
+    /// The tournaments the core keeps as joined, as last read.
+    fn joined<'a>(&self, cx: &'a App) -> &'a [kchess_contracts::types::JoinedTournament] {
+        self.joined.read(cx).value().map_or(&[], Vec::as_slice)
     }
 
     /// Joined from KChess by `account` and not over yet.
-    fn is_joined(&self, system: &str, id: &str, account: Option<&str>) -> bool {
+    fn is_joined(&self, system: &str, id: &str, account: Option<&str>, cx: &App) -> bool {
         let now = kchess_games::now_ms();
         let Some(account) = account else {
             return false;
         };
-        self.joined.iter().any(|entry| {
+        self.joined(cx).iter().any(|entry| {
             entry.system.as_str() == system
                 && entry.id == id
                 && entry.joined_by(account)
@@ -394,7 +384,7 @@ impl TournamentsPage {
     /// A tournament known only by its id (a game's): Swiss if KChess knows it as one, else arena.
     pub fn show_known_event(&mut self, id: &str, cx: &mut Context<Self>) {
         let swiss = self
-            .joined
+            .joined(cx)
             .iter()
             .any(|entry| entry.id == id && entry.system.as_str() == "swiss")
             || self

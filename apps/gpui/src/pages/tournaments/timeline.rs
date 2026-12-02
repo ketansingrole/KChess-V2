@@ -399,7 +399,7 @@ impl TournamentsPage {
                             .iter()
                             .find(|(category, _, _)| *category == category_of(arena))
                             .map_or(0x3a8a30, |(_, _, color)| *color);
-                        let joined = self.is_joined("arena", &id, account.as_deref());
+                        let joined = self.is_joined("arena", &id, account.as_deref(), cx);
                         let finished = arena.status == TournamentStatus::Finished;
                         let players = arena.nb_players.as_f64().unwrap_or_default();
                         let sub = format!(
