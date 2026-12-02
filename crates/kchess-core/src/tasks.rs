@@ -308,6 +308,33 @@ mod tests {
         assert_eq!(spawn(async { 7 }).await.expect("ran"), 7);
     }
 
+    /// A source's lines up to its test module, whichever line endings its checkout has.
+    fn before_tests(text: &str) -> Vec<&str> {
+        let lines: Vec<&str> = text.lines().collect();
+        let tests = lines
+            .windows(2)
+            .position(|pair| pair[0] == "#[cfg(test)]" && pair[1].starts_with("mod tests"));
+        lines[..tests.unwrap_or(lines.len())].to_vec()
+    }
+
+    /// A Windows checkout ends lines with "\r\n": a search for "\n#[cfg(test)]\nmod tests"
+    /// never found the test module there, so its tests' spawns counted as the core's
+    /// (`the_core_spawns_only_in_its_scope`, Windows CI).
+    #[test]
+    fn a_sources_tests_are_found_whatever_its_line_endings() {
+        for ending in ["\n", "\r\n"] {
+            let text = [
+                "fn work() {}",
+                "#[cfg(test)]",
+                "mod tests {",
+                "    spawn();",
+                "}",
+            ]
+            .join(ending);
+            assert_eq!(before_tests(&text), ["fn work() {}"], "{ending:?}");
+        }
+    }
+
     /// Every task the core spawns belongs to its scope: no source of the core spawns with
     /// `tokio::spawn` or a runtime's `spawn` outside its tests, so closing the core stops all
     /// of its work. Use `tasks::spawn` (or `spawn_on`).
@@ -333,11 +360,7 @@ mod tests {
                     continue;
                 }
                 let text = std::fs::read_to_string(&path).expect("a source");
-                let code = match text.find("\n#[cfg(test)]\nmod tests") {
-                    Some(tests) => &text[..tests],
-                    None => &text[..],
-                };
-                for (number, line) in code.lines().enumerate() {
+                for (number, line) in before_tests(&text).iter().enumerate() {
                     let line = line.trim_start();
                     if line.starts_with("//") {
                         continue;
