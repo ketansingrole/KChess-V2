@@ -295,7 +295,7 @@ pub fn ensure(db: &Connection, path: &std::path::Path) -> Result<()> {
     let depth = usize::try_from(depth).unwrap_or(0);
     let parent = path.parent().unwrap_or_else(|| std::path::Path::new("."));
     let mut builder = DeepBuilder::new(parent, BUILD_CAPACITY)?;
-    let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let workers = kchess_host::env::cores();
     type Read = Vec<(i64, Option<String>, Vec<u8>)>;
     let (send, games) = std::sync::mpsc::sync_channel::<Read>(workers * 2);
     let games = std::sync::Mutex::new(games);

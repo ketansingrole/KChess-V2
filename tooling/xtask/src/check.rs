@@ -135,6 +135,37 @@ fn run_tests(packages: &[String]) -> Result {
     Ok(())
 }
 
+/// `run_tests` as on a CI runner (`slow.rs`): built at full speed, run held to a runner's share
+/// of this machine, then the tests the branch changed `slow.repeat` times over.
+fn run_tests_slowly(packages: &[String], slow: &crate::slow::Slow, base: &str) -> Result {
+    let nextest = nextest();
+    let commands = test_commands(packages, nextest);
+    for args in &commands {
+        let mut build = args.clone();
+        build.push("--no-run".to_string());
+        run_with(Command::new("cargo").args(&build))?;
+    }
+    crate::slow::announce(slow);
+    for args in &commands {
+        run_with(&mut crate::slow::command(args))?;
+    }
+    let tests = crate::slow::changed_tests(&root(), base)?;
+    if tests.is_empty() {
+        say("No test changed since main: nothing to repeat.");
+        return Ok(());
+    }
+    say(&format!(
+        "Repeating {} changed test(s) {} times: {}",
+        tests.len(),
+        slow.repeat,
+        tests.join(", ")
+    ));
+    for args in crate::slow::repeat_commands(packages, &tests, slow.repeat, nextest) {
+        run_with(&mut crate::slow::command(&args))?;
+    }
+    Ok(())
+}
+
 /// The members outside the coverage gate whose tests `check` runs: without the app's and its UI
 /// crates' (`app` false) when CI's `gpui` job runs them (`ui_tests`). They build GPUI without
 /// coverage's instruments, which that job builds anyway: here it cost 2 min 45 s with a warm cache
@@ -482,7 +513,11 @@ fn changed_files(repo: &Path, base: &str, uncommitted: bool) -> Result<Vec<Strin
 
 /// `check-fast`: format, lints, the steps that read a changed file, and the tests of the packages
 /// changed since main (committed or not). Never a substitute for `check` before a push to main.
-pub fn fast() -> Result {
+///
+/// With `--slow` (`slow.rs`) the tests run as on a CI runner, and the changed ones `--repeat`
+/// times over.
+pub fn fast(args: &[String]) -> Result {
+    let slow = crate::slow::parse(args)?;
     crate::sweep::build_folder(false)?;
     let base = crate::util::merge_base(&root())?;
     let files = changed_files(&root(), &base, true)?;
@@ -500,12 +535,21 @@ pub fn fast() -> Result {
     }
     step("format", format)?;
     step("lints", clippy_workspace)?;
-    match selection {
-        Selection::Everything => step("tests", || run_tests(&[])),
-        Selection::Packages(packages) => step(&format!("tests of {}", packages.join(", ")), || {
-            run_tests(&packages)
+    let packages = match selection {
+        Selection::Everything => Vec::new(),
+        Selection::Packages(packages) => packages,
+        Selection::Nothing | Selection::Lints => return Ok(()),
+    };
+    let name = if packages.is_empty() {
+        "tests".to_string()
+    } else {
+        format!("tests of {}", packages.join(", "))
+    };
+    match slow {
+        Some(slow) => step(&format!("{name}, slowly"), || {
+            run_tests_slowly(&packages, &slow, &base)
         }),
-        Selection::Nothing | Selection::Lints => Ok(()),
+        None => step(&name, || run_tests(&packages)),
     }
 }
 

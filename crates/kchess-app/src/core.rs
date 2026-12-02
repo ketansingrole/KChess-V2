@@ -28,9 +28,25 @@ pub struct CoreBridge {
     handle: CoreHandle,
     /// The calls sent and not yet answered to the app (`waiting`).
     waiting: Arc<AtomicUsize>,
+    /// The events the core sent and the app has not yet been given: only while tests delay them
+    /// (`deliver`).
+    delivering: Arc<AtomicUsize>,
     /// The method whose answers are held back, and when they go (`hold`).
     #[cfg(any(test, feature = "test-support"))]
     held: Held,
+    /// The seeded delays of answers and events (`jitter.rs`), when `KCHESS_TEST_JITTER` asks.
+    #[cfg(any(test, feature = "test-support"))]
+    jitter: Option<Arc<crate::jitter::Jitter>>,
+    /// Ends the bridge's own work in tests (delays, held answers, delayed events) at `close`.
+    #[cfg(any(test, feature = "test-support"))]
+    closing: tokio_util::sync::CancellationToken,
+    /// That work, which `close` waits for: a delay that outlived it woke a GPUI task after the
+    /// test's executor was gone, on a core thread, and aborted the test binary.
+    #[cfg(any(test, feature = "test-support"))]
+    tasks: tokio_util::task::TaskTracker,
+    /// Where the delayed events stand (`deliver`), which answers wait on.
+    #[cfg(any(test, feature = "test-support"))]
+    order: Arc<std::sync::OnceLock<Order<ClientEvent>>>,
 }
 
 /// The method whose answers are held back, and the signal that releases them.
@@ -102,9 +118,41 @@ impl CoreBridge {
             runtime,
             handle,
             waiting: Arc::default(),
+            delivering: Arc::default(),
             #[cfg(any(test, feature = "test-support"))]
             held: Arc::default(),
+            #[cfg(any(test, feature = "test-support"))]
+            jitter: crate::jitter::Jitter::from_switches(),
+            #[cfg(any(test, feature = "test-support"))]
+            closing: tokio_util::sync::CancellationToken::new(),
+            #[cfg(any(test, feature = "test-support"))]
+            tasks: tokio_util::task::TaskTracker::new(),
+            #[cfg(any(test, feature = "test-support"))]
+            order: Arc::default(),
         }
+    }
+
+    /// The core's events as the app receives them: as they come, or in tests each after the
+    /// seeded delay `KCHESS_TEST_JITTER` asks for (`jitter.rs`), in their order, counted in
+    /// `waiting` until delivered (apart from the calls, so a call's count is never one off for
+    /// an event the core sent meanwhile).
+    pub fn deliver(
+        &self,
+        events: tokio::sync::mpsc::UnboundedReceiver<ClientEvent>,
+    ) -> tokio::sync::mpsc::UnboundedReceiver<ClientEvent> {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(jitter) = self.jitter.clone() {
+            let (delivered, order) = delayed(
+                self.runtime.handle(),
+                events,
+                jitter,
+                &self.delivering,
+                (&self.closing, &self.tasks),
+            );
+            self.order.set(order).ok();
+            return delivered;
+        }
+        events
     }
 
     /// For tests: the answers to `method`'s calls sent until `HeldAnswers::stop_holding` reach the
@@ -143,12 +191,46 @@ impl CoreBridge {
         work: W,
     ) -> impl Future<Output = Result<T, CoreError>> + 'static + use<T, W> {
         let waiting = Waiting::start(&self.waiting);
-        let task = self.runtime.spawn(work);
+        // A call after `close` in tests is answered here: its answer, woken on a core thread,
+        // could otherwise reach a test whose executor is gone.
+        #[cfg(any(test, feature = "test-support"))]
+        let closed = self.closing.is_cancelled();
+        #[cfg(not(any(test, feature = "test-support")))]
+        let closed = false;
+        #[cfg(any(test, feature = "test-support"))]
+        let work = self.jittered(work);
+        let task = (!closed).then(|| self.runtime.spawn(work));
         async move {
             let _waiting = waiting;
-            task.await
-                .unwrap_or_else(|_| Err(CoreError::new("The KChess core stopped")))
+            match task {
+                Some(task) => task.await.unwrap_or_else(|_| Err(stopped())),
+                None => Err(stopped()),
+            }
         }
+    }
+
+    /// For tests: `answer`, then the next delay `KCHESS_TEST_JITTER` asks for (`jitter.rs`), and
+    /// never before the events the core sent ahead of it: a check's own report, sent before its
+    /// answer, never comes after it. `close` ends and waits for it.
+    #[cfg(any(test, feature = "test-support"))]
+    fn jittered<T: Send + 'static, F: Future<Output = T> + Send + 'static>(
+        &self,
+        answer: F,
+    ) -> impl Future<Output = T> + Send + 'static + use<T, F> {
+        let delay = self.jitter.as_ref().map(|jitter| jitter.answer());
+        let closing = self.closing.clone();
+        let order = Arc::clone(&self.order);
+        self.tasks.track_future(async move {
+            let answer = answer.await;
+            let sent = order.get().map(Order::sent);
+            if let Some(delay) = delay {
+                closing.run_until_cancelled(tokio::time::sleep(delay)).await;
+            }
+            if let (Some(order), Some(sent)) = (order.get(), sent) {
+                closing.run_until_cancelled(order.delivered(sent)).await;
+            }
+            answer
+        })
     }
 
     /// `request` for a lookup a newer one replaces: dropped before its answer, it cancels the
@@ -162,6 +244,8 @@ impl CoreBridge {
     {
         let waiting = Waiting::start(&self.waiting);
         let answer = self.held_back::<C, _>(self.handle.request(call));
+        #[cfg(any(test, feature = "test-support"))]
+        let answer = self.jittered(answer);
         let answer = abortable(self.runtime.handle(), answer);
         async move {
             let _waiting = waiting;
@@ -169,10 +253,16 @@ impl CoreBridge {
         }
     }
 
-    /// The calls this app has sent the core and not yet had answered: none while it waits on
-    /// nothing. The end-to-end tests let real time pass for the core's threads only while some
-    /// are (`Harness::settle`).
+    /// The calls this app has sent the core and not yet had answered, and the core's events it
+    /// has not yet been given (only while tests delay them): none while it waits on nothing. The
+    /// end-to-end tests let real time pass for the core's threads only while some are
+    /// (`Harness::settle`).
     pub fn waiting(&self) -> usize {
+        self.calls() + self.delivering.load(Ordering::SeqCst)
+    }
+
+    /// The calls alone of `waiting`.
+    fn calls(&self) -> usize {
         self.waiting.load(Ordering::SeqCst)
     }
 
@@ -198,11 +288,14 @@ impl CoreBridge {
             .as_ref()
             .filter(|(method, _)| *method == C::METHOD)
             .map(|(_, released)| released.clone());
+        let closing = self.closing.clone();
         async move {
             let answer = answer.await;
             if let Some(mut release) = release {
-                // The sender is dropped only after it released them.
-                release.wait_for(|released| *released).await.ok();
+                // The sender is dropped only after it released them; `close` ends the wait.
+                closing
+                    .run_until_cancelled(release.wait_for(|released| *released))
+                    .await;
             }
             answer
         }
@@ -246,11 +339,128 @@ impl CoreBridge {
         let closing = self.runtime.spawn(async move { handle.close().await });
         self.runtime
             .block_on(async {
-                tokio::time::timeout(std::time::Duration::from_secs(5), closing).await
+                tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                    let closed = closing.await;
+                    // The bridge's own work in tests ends, before the test's executor goes.
+                    #[cfg(any(test, feature = "test-support"))]
+                    {
+                        self.closing.cancel();
+                        self.tasks.close();
+                        self.tasks.wait().await;
+                    }
+                    closed
+                })
+                .await
             })
             .map_err(|_| "The core did not close within 5 s")
             .warn_on_err();
     }
+}
+
+/// Where delayed events stand: how many the core has sent and how many reached the app.
+#[cfg(any(test, feature = "test-support"))]
+struct Order<E> {
+    /// The core's events not yet taken for delaying.
+    source: Arc<std::sync::Mutex<tokio::sync::mpsc::UnboundedReceiver<E>>>,
+    /// The events taken for delaying.
+    taken: Arc<std::sync::atomic::AtomicU64>,
+    /// The events handed to the app.
+    delivered: tokio::sync::watch::Receiver<u64>,
+}
+
+#[cfg(any(test, feature = "test-support"))]
+impl<E> Order<E> {
+    /// The events the core has sent so far, delivered or not.
+    fn sent(&self) -> u64 {
+        let source = self
+            .source
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.taken.load(Ordering::SeqCst) + source.len() as u64
+    }
+
+    /// Once the app has been given `count` events.
+    async fn delivered(&self, count: u64) {
+        let mut delivered = self.delivered.clone();
+        // Gone only once no event will come.
+        delivered
+            .wait_for(|delivered| *delivered >= count)
+            .await
+            .ok();
+    }
+}
+
+/// `events`, each released `jitter`'s next delay after it came but never before the one ahead of
+/// it, and counted in `waiting` until it is; with where they stand, for the answers to wait on.
+/// Each one's time is set as it comes, so a burst of events is not delayed by the sum of their
+/// delays. `closing` ends it, and `tasks` holds it for `close` to wait on.
+#[cfg(any(test, feature = "test-support"))]
+fn delayed<E: Send + 'static>(
+    runtime: &tokio::runtime::Handle,
+    events: tokio::sync::mpsc::UnboundedReceiver<E>,
+    jitter: Arc<crate::jitter::Jitter>,
+    waiting: &Arc<AtomicUsize>,
+    (closing, tasks): (
+        &tokio_util::sync::CancellationToken,
+        &tokio_util::task::TaskTracker,
+    ),
+) -> (tokio::sync::mpsc::UnboundedReceiver<E>, Order<E>) {
+    let (timed, mut due) = tokio::sync::mpsc::unbounded_channel();
+    let (send, delivered) = tokio::sync::mpsc::unbounded_channel();
+    let (handed, handed_count) = tokio::sync::watch::channel(0u64);
+    let order = Order {
+        source: Arc::new(std::sync::Mutex::new(events)),
+        taken: Arc::default(),
+        delivered: handed_count,
+    };
+    let (source, taken) = (Arc::clone(&order.source), Arc::clone(&order.taken));
+    let waiting = Arc::clone(waiting);
+    let ended = closing.clone();
+    let closing = closing.clone();
+    tasks.spawn_on(
+        async move {
+            // Taken and counted under the lock `Order::sent` reads them under.
+            let next = || {
+                std::future::poll_fn(|cx| {
+                    let mut source = source
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    source.poll_recv(cx).map(|event| {
+                        event.map(|event| (event, taken.fetch_add(1, Ordering::SeqCst) + 1))
+                    })
+                })
+            };
+            let mut last = tokio::time::Instant::now();
+            while let Some(Some((event, number))) = closing.run_until_cancelled(next()).await {
+                last = last.max(tokio::time::Instant::now() + jitter.event());
+                let counted = Waiting::start(&waiting);
+                if timed.send((event, number, last, counted)).is_err() {
+                    break;
+                }
+            }
+        },
+        runtime,
+    );
+    let closing = ended;
+    tasks.spawn_on(
+        async move {
+            while let Some(Some((event, number, at, _waiting))) =
+                closing.run_until_cancelled(due.recv()).await
+            {
+                let slept = closing.run_until_cancelled(tokio::time::sleep_until(at));
+                if slept.await.is_none() || send.send(event).is_err() {
+                    break;
+                }
+                handed.send_replace(number);
+            }
+        },
+        runtime,
+    );
+    (delivered, order)
+}
+
+fn stopped() -> CoreError {
+    CoreError::new("The KChess core stopped")
 }
 
 /// Runs `work` on `runtime`; the future resolves on any executor, and dropped first it aborts
@@ -436,6 +646,37 @@ pub fn service_folder() -> Option<std::path::PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    /// Delayed events still arrive in the order the core sent them, and are waited on until
+    /// they do: an event overtaking another would be a race the core never causes.
+    #[test]
+    fn delayed_events_keep_their_order() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let waiting = std::sync::Arc::default();
+        let (send, events) = tokio::sync::mpsc::unbounded_channel();
+        let jitter = std::sync::Arc::new(crate::jitter::Jitter::new(5, 3));
+        let (closing, tasks) = Default::default();
+        let (mut delivered, _) = super::delayed(
+            runtime.handle(),
+            events,
+            jitter,
+            &waiting,
+            (&closing, &tasks),
+        );
+        for event in 0..40 {
+            send.send(event).unwrap();
+        }
+        drop(send);
+        let received = runtime.block_on(async {
+            let mut received = Vec::new();
+            while let Some(event) = delivered.recv().await {
+                received.push(event);
+            }
+            received
+        });
+        assert_eq!(received, (0..40).collect::<Vec<_>>());
+        assert_eq!(waiting.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
     use super::{Answer, Reads};
     use kchess_contracts::types::ProfileArea;
 
@@ -457,6 +698,52 @@ mod tests {
         );
     }
 
+    /// An answer waits for the events the core sent before it, delivered or not yet taken for
+    /// delaying: delayed apart, a check's answer came before the check's own report, and the
+    /// late report undid a seek made in between (`KCHESS_TEST_JITTER=20`,
+    /// `SEED=12227702194085158620`).
+    #[test]
+    fn an_answer_waits_for_the_events_sent_before_it() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let waiting = std::sync::Arc::default();
+        let (send, events) = tokio::sync::mpsc::unbounded_channel();
+        let jitter = std::sync::Arc::new(crate::jitter::Jitter::new(20, 5));
+        let (closing, tasks) = Default::default();
+        let (mut delivered, order) = super::delayed(
+            runtime.handle(),
+            events,
+            jitter,
+            &waiting,
+            (&closing, &tasks),
+        );
+        send.send(1).unwrap();
+        send.send(2).unwrap();
+        let sent = order.sent();
+        assert_eq!(sent, 2);
+        runtime.block_on(order.delivered(sent));
+        assert_eq!(delivered.try_recv(), Ok(1));
+        assert_eq!(delivered.try_recv(), Ok(2));
+    }
+
+    /// Closing ends the delays the bridge holds answers back by, and waits for them: a delay
+    /// that outlived it woke a GPUI task after the test's executor had gone, on a core thread,
+    /// which aborted the whole test binary ("local task dropped by a thread that didn't spawn
+    /// it").
+    #[test]
+    fn close_ends_and_waits_for_the_delays() {
+        use futures::FutureExt as _;
+        let (_profile, mut bridge, _events) = crate::tests::embedded(None);
+        // Up to a minute: longer than any test waits.
+        bridge.jitter = Some(std::sync::Arc::new(crate::jitter::Jitter::new(60_000, 1)));
+        let answer = bridge.request(kchess_contracts::calls::Usage {});
+        bridge.close();
+        assert!(bridge.tasks.is_empty());
+        assert!(answer.now_or_never().is_some());
+        // A call after close is answered at once, never from a core thread later.
+        let late = bridge.request(kchess_contracts::calls::Usage {});
+        assert!(late.now_or_never().is_some_and(|answer| answer.is_err()));
+    }
+
     /// A call is waited on from when it is sent until its answer is taken or the call is dropped,
     /// a lookup's too: the end-to-end tests let real time pass only while one is.
     #[gpui_kit::test]
@@ -464,14 +751,14 @@ mod tests {
         let _core = cx.update(crate::tests::start_core);
         let core = cx.read(|cx| cx.global::<super::AppCore>().clone());
         let bridge = &core.bridge;
-        assert_eq!(bridge.waiting(), 0);
+        assert_eq!(bridge.calls(), 0);
         let answer = bridge.request(kchess_contracts::calls::Usage {});
         let lookup = bridge.lookup(kchess_contracts::calls::Usage {});
-        assert_eq!(bridge.waiting(), 2);
+        assert_eq!(bridge.calls(), 2);
         drop(lookup);
-        assert_eq!(bridge.waiting(), 1);
+        assert_eq!(bridge.calls(), 1);
         assert!(futures::executor::block_on(answer).is_ok());
-        assert_eq!(bridge.waiting(), 0);
+        assert_eq!(bridge.calls(), 0);
     }
 
     /// A test core given a stand-in Lichess asks it, never lichess.org.

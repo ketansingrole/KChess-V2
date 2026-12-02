@@ -400,15 +400,29 @@ fn serving_unless(
     log: &std::path::Path,
     blocked: Arc<dyn Fn() -> bool + Send + Sync>,
 ) -> Provider {
-    let host = support::host();
-    let ctx = support::context(&host, support::scheduler(2, false), "search", log);
-    let provider = Provider::new(ctx);
-    let policy = Policy::new(
-        Arc::clone(&host) as Arc<dyn Host>,
+    serving_through(base, log, blocked, policy())
+}
+
+/// A request policy of its own, as each core has.
+fn policy() -> Arc<Policy> {
+    Policy::new(
+        support::host() as Arc<dyn Host>,
         Arc::new(kchess_core::usage::Unmetered) as Arc<dyn kchess_core::usage::Meter>,
         fixtures::http_client(),
         tokio_util::sync::CancellationToken::new(),
-    );
+    )
+}
+
+/// `serving_unless`, its requests sent through `policy`.
+fn serving_through(
+    base: &str,
+    log: &std::path::Path,
+    blocked: Arc<dyn Fn() -> bool + Send + Sync>,
+    policy: Arc<Policy>,
+) -> Provider {
+    let host = support::host();
+    let ctx = support::context(&host, support::scheduler(2, false), "search", log);
+    let provider = Provider::new(ctx);
     provider.start(
         "provider-secret".to_string(),
         ProviderParts {
@@ -560,6 +574,66 @@ async fn a_live_game_or_a_new_engine_ends_the_search_and_serving_goes_on() {
         "{received:?}"
     );
     assert!(provider.serving());
+    provider.stop();
+}
+
+/// A search interrupted while its upload still waits for its turn to connect is answered all
+/// the same, without a best move. Its upload shared the search's cancellation, so a job ended
+/// before the request's head was written dropped the request unsent: on a loaded CI runner
+/// (2026-12-02) Lichess never heard `job2` had ended. Two requests hold the policy's places here,
+/// so the upload waits as it did there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_interrupted_search_is_answered_though_its_upload_waited_its_turn() {
+    use futures_util::FutureExt as _;
+    let (open, gate) = tokio::sync::watch::channel(false);
+    let mut handed = false;
+    let fixture = serve(move |seen| match seen.path() {
+        "/api/external-engine/work" if !handed => {
+            handed = true;
+            let work = json!({ "sessionId": "s", "variant": "chess", "initialFen": START,
+                               "moves": [], "movetime": 600_000 });
+            Reply::Gated(
+                gate.clone(),
+                Box::new(Reply::Json(
+                    200,
+                    json!({ "id": "job1", "work": work,
+                            "engine": engine("eei_kchess", "KChess") })
+                    .to_string(),
+                )),
+            )
+        }
+        "/api/external-engine/work" => Reply::Hang,
+        _ => Reply::Json(200, "{}".into()),
+    })
+    .await;
+    let log = support::log_path("provider-queued-upload");
+    let policy = policy();
+    let provider = serving_through(&fixture.base, &log, Arc::new(|| false), Arc::clone(&policy));
+    // The provider's poll holds one place, held open by the gate.
+    fixture.requested("/api/external-engine/work", 1).await;
+    // Two other requests ask for a place, polled once and then left: the first takes the other
+    // place, the second queues ahead of the upload and takes the poll's place when it ends.
+    let others = EngineHost::new(LichessClient::with_base(&fixture.base, policy));
+    let cancel = tokio_util::sync::CancellationToken::new();
+    let mut first = Box::pin(others.acquire("other", &cancel));
+    let mut second = Box::pin(others.acquire("other", &cancel));
+    assert!((&mut first).now_or_never().is_none());
+    assert!((&mut second).now_or_never().is_none());
+    open.send(true).unwrap();
+    support::wait_until(Duration::from_secs(20), "the search", || {
+        support::received(&log)
+            .contains(&"go movetime 600000".to_string())
+            .then_some(())
+    })
+    .await;
+    provider.interrupt();
+    drop((first, second));
+    let answered = fixture.requested("/api/external-engine/work/job1", 1).await;
+    assert!(
+        !answered[0].body.contains("bestmove"),
+        "{:?}",
+        answered[0].body
+    );
     provider.stop();
 }
 

@@ -16,6 +16,9 @@ disallowed-methods = [
     { path = "std::process::Command::status", reason = "waits for the process on this thread", replacement = "tokio::process::Command::status" },
     { path = "std::process::Child::wait", reason = "waits for the process on this thread", replacement = "tokio::process::Child::wait" },
     { path = "std::process::Child::wait_with_output", reason = "waits for the process on this thread", replacement = "tokio::process::Child::wait_with_output" },
+    # Work sized by the core count runs on a 2- to 4-core CI runner too; `KCHESS_CORES` lowers the
+    # count so `check-fast --slow` sizes it as a runner does.
+    { path = "std::thread::available_parallelism", reason = "misses KCHESS_CORES, which sizes work as a CI runner would", replacement = "kchess_host::env::cores" },
     # serde_json reads a reader a byte at a time: read it whole, then parse.
     { path = "serde_json::from_reader", reason = "parsing from a reader is many times slower than from a buffer", replacement = "serde_json::from_slice" },
 ]

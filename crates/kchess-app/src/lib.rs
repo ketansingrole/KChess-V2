@@ -14,6 +14,8 @@ use kchess_hack as _;
 pub mod accounts;
 pub mod core;
 pub mod crashes;
+#[cfg(any(test, feature = "test-support"))]
+mod jitter;
 pub mod loading;
 pub mod log;
 pub mod network;

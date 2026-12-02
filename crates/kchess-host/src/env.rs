@@ -62,6 +62,28 @@ pub fn forward(command: &mut std::process::Command) {
     }
 }
 
+/// How many cores KChess sizes its work by (a game-database lookup's readers, the engine's search
+/// threads): the machine's, or fewer when the switch `KCHESS_CORES` asks. `cargo xtask check-fast
+/// --slow` sets it to 2, as a CI runner has, so work that grows with the core count shows on a
+/// developer's machine before CI: a lookup that started a thread per core took 7.8 s on a 10-core
+/// Mac and 61–124 s on a Windows runner (#487).
+pub fn cores() -> usize {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the one read of the machine's core count"
+    )]
+    let machine = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
+    cores_within(machine, var("KCHESS_CORES").as_deref())
+}
+
+/// `machine`'s cores, or `setting`'s when it names fewer (and at least one).
+fn cores_within(machine: usize, setting: Option<&str>) -> usize {
+    setting
+        .and_then(|setting| setting.trim().parse::<usize>().ok())
+        .filter(|&cores| cores > 0)
+        .map_or(machine, |cores| cores.min(machine))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -92,5 +114,19 @@ mod tests {
         let environment = std::env::var_os("PATH");
         assert_eq!(var_os("PATH"), environment);
         reset(name);
+    }
+
+    #[test]
+    fn kchess_cores_only_lowers_the_count() {
+        for (setting, expected) in [
+            (None, 10),
+            (Some("2"), 2),
+            (Some(" 3 "), 3),
+            (Some("64"), 10),
+            (Some("0"), 10),
+            (Some("two"), 10),
+        ] {
+            assert_eq!(cores_within(10, setting), expected, "{setting:?}");
+        }
     }
 }

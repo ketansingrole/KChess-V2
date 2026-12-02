@@ -53,6 +53,14 @@ impl Run<'_> {
             self.m.state_epoch = session;
             self.effect(Effect::ConnectionChanged);
         }
+        // The core reports a check over before it answers, but the answer may reach the page
+        // first: the page went back to its form, and a seek begun then is not this report's to
+        // end. A report ending anything else (a sign-out) still ends a seek.
+        let ends_check = self
+            .m
+            .online_connection
+            .as_ref()
+            .is_some_and(OnlineConnection::checking);
         self.m.online_connection = Some(report.clone());
         if !report.account.is_empty() {
             self.m.online_account = report.account.clone();
@@ -64,6 +72,9 @@ impl Run<'_> {
             return;
         }
         if report.lane == Lane::Game && report.phase == OnlinePhase::Idle {
+            if ends_check && self.m.online_phase == GamePhase::Seeking {
+                return;
+            }
             self.m.online_phase = GamePhase::Idle;
             self.m.online_id.clear();
             self.m.online_status = "No game in progress.".into();
@@ -576,6 +587,33 @@ mod tests {
         model.online_phase = GamePhase::Seeking;
         Run::new(&mut model, &ctx).read_connection(&failed(""));
         assert_eq!(model.online_phase, GamePhase::Disconnected);
+    }
+
+    /// 2026-12-02, `KCHESS_TEST_JITTER=20` (`a_seek_is_cancelled_from_quick_pick`): the core
+    /// reports a check for a game over before it answers, but the answer can reach the page
+    /// first. The page went back to its form, a seek began, and the report then ended the seek
+    /// while Lichess held it. A sign-out's report still ends one.
+    #[test]
+    fn a_checks_late_report_leaves_a_seek_begun_after_its_answer() {
+        let ctx = Ctx::default();
+        let idle = |session: u64| OnlineConnection {
+            session: Number::from(session),
+            account: String::new(),
+            game_id: String::new(),
+            lane: Lane::Game,
+            phase: OnlinePhase::Idle,
+            message: None,
+            kind: None,
+        };
+        let mut model = Model::idle();
+        Run::new(&mut model, &ctx).checking();
+        // The check's answer, then a seek.
+        model.online_phase = GamePhase::Seeking;
+        Run::new(&mut model, &ctx).read_connection(&idle(2));
+        assert_eq!(model.online_phase, GamePhase::Seeking);
+        // Signed out while seeking: the core's report, once the check's is in, ends the seek.
+        Run::new(&mut model, &ctx).read_connection(&idle(3));
+        assert_eq!(model.online_phase, GamePhase::Idle);
     }
 
     /// The board's own checking report carries the epoch it holds, and -1 when it holds none.

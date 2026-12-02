@@ -28,6 +28,7 @@ mod pinned;
 mod pins;
 mod release;
 mod review_guard;
+mod slow;
 mod source_check;
 mod store_notes;
 mod sums;
@@ -110,11 +111,18 @@ const COMMANDS: &[Command] = &[
     },
     Command {
         name: "check-fast",
-        forms: &[(
-            "",
-            "Format, lints and the tests of the packages changed since main",
-        )],
-        run: |_| check::fast(),
+        forms: &[
+            (
+                "",
+                "Format, lints and the tests of the packages changed since main",
+            ),
+            (
+                "--slow [--repeat <n>]",
+                "The same, its tests run as on a CI runner (a few slow cores, KCHESS_CORES=2), \
+                 then the tests changed since main <n> times over (10)",
+            ),
+        ],
+        run: check::fast,
     },
     Command {
         name: "hack",

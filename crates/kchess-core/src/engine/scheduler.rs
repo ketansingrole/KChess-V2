@@ -74,7 +74,7 @@ pub struct Scheduler {
 impl Scheduler {
     /// `power` is consulted on every `search_threads` call.
     pub fn new(power: impl Power + 'static) -> Scheduler {
-        let cpus = std::thread::available_parallelism().map_or(1, |count| count.get());
+        let cpus = kchess_host::env::cores();
         Scheduler::with_budget(default_budget(cpus), power)
     }
 

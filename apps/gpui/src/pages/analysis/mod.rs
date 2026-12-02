@@ -531,6 +531,8 @@ impl AnalysisPage {
                     this.assisted = assisted;
                     this.follow_review(cx);
                     this.find_novelty(cx);
+                    // Practice held back shows again, its arrows too.
+                    this.redraw(cx);
                 }
             }),
             // A database imported, changed or deleted: the novelty is looked up again.

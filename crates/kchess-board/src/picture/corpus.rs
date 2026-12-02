@@ -267,7 +267,7 @@ pub(super) fn run(case: Case) -> Outcome {
 
 /// Every case read, on as many threads as there are cores.
 pub(super) fn run_all(cases: Vec<Case>) -> Vec<Outcome> {
-    let threads = std::thread::available_parallelism().map_or(4, usize::from);
+    let threads = kchess_host::env::cores();
     let chunk = cases.len().div_ceil(threads).max(1);
     std::thread::scope(|scope| {
         let running: Vec<_> = cases

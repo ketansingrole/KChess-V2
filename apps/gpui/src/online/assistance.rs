@@ -98,6 +98,12 @@ impl OnlineState {
         }));
     }
 
+    /// Whether a failed check's retry waits on its timer (tests).
+    #[cfg(test)]
+    pub fn retry_set(&self) -> bool {
+        self._recheck.is_some()
+    }
+
     /// Where the retry of a failed check stands, for a test that waits on it to say.
     #[cfg(test)]
     pub fn retry_state(&self) -> String {
