@@ -409,6 +409,30 @@ fn line_review_key(fen: &str, moves: &[String]) -> Option<String> {
     ))
 }
 
+/// The latest synced game a review links, found by its id (`idx_games_id`).
+const REVIEW_SYNCED_GAME: &str = "SELECT g.id, g.account, g.color, g.opponent, g.createdAt
+     FROM game_reviews gr JOIN games g ON g.id = gr.gameId
+     WHERE gr.reviewKey = ?1 ORDER BY g.createdAt DESC LIMIT 1";
+
+/// The games played here by the review key of their line, the latest first for each, read on
+/// the first call.
+fn played_games<'a>(
+    host: &dyn Host,
+    db: &Connection,
+    played: &'a mut Option<std::collections::HashMap<String, PlayedGame>>,
+) -> Result<&'a std::collections::HashMap<String, PlayedGame>> {
+    if played.is_none() {
+        let mut games = std::collections::HashMap::new();
+        for game in super::library_import::read_games(host, db)? {
+            if let Some(key) = line_review_key(&game.setup.fen, &game.moves) {
+                games.entry(key).or_insert(game);
+            }
+        }
+        *played = Some(games);
+    }
+    Ok(played.get_or_insert_default())
+}
+
 /// Each review with positions in practice, most recently played first, with
 /// its game when that is known: a synced Lichess game through its review link, or a game played
 /// here whose line it reviews (with the player's side of a computer game).
@@ -426,22 +450,13 @@ pub fn mistake_games(host: &dyn Host, db: &Connection) -> Result<Vec<MistakeGame
     if keys.is_empty() {
         return Ok(Vec::new());
     }
-    let mut played = std::collections::HashMap::new();
-    for game in super::library_import::read_games(host, db)? {
-        if let Some(key) = line_review_key(&game.setup.fen, &game.moves) {
-            played.entry(key).or_insert(game);
-        }
-    }
-    let mut lichess = db
-        .prepare(
-            "SELECT g.id, g.account, g.color, g.opponent, g.createdAt
-             FROM game_reviews gr JOIN games g ON g.id = gr.gameId
-             WHERE gr.reviewKey = ?1 ORDER BY g.createdAt DESC LIMIT 1",
-        )
-        .sql()?;
+    // The games played here by the review key of their line, read and replayed only once a
+    // review has no synced game.
+    let mut played: Option<std::collections::HashMap<String, PlayedGame>> = None;
+    let mut lichess = db.prepare(REVIEW_SYNCED_GAME).sql()?;
     let mut games = Vec::new();
     for key in keys {
-        let Some(review) = super::reviews::read_review(host, db, &key)? else {
+        let Some(review) = super::reviews::read_review_line(host, db, &key)? else {
             continue;
         };
         let mut entry = MistakeGame {
@@ -485,7 +500,7 @@ pub fn mistake_games(host: &dyn Host, db: &Connection) -> Result<Vec<MistakeGame
             {
                 at = created as f64;
             }
-        } else if let Some(game) = played.get(&entry.key) {
+        } else if let Some(game) = played_games(host, db, &mut played)?.get(&entry.key) {
             let (white, black) = (game.white.as_str(), game.black.as_str());
             entry.white = Some(white.to_string());
             entry.black = Some(black.to_string());
@@ -1496,6 +1511,28 @@ mod tests {
         }
     }
 
+    /// Each review finds its synced game by the game's id, not by reading every synced game: the
+    /// Mistakes page asks for each of its reviews on every load.
+    #[test]
+    fn a_reviews_synced_game_is_found_by_its_id() {
+        let db = drills_db();
+        let plan: Vec<String> = db
+            .prepare(&format!("EXPLAIN QUERY PLAN {REVIEW_SYNCED_GAME}"))
+            .expect("plan")
+            .query_map(params!["key"], |row| row.get(3))
+            .expect("plan")
+            .collect::<std::result::Result<_, _>>()
+            .expect("plan");
+        assert!(
+            plan.contains(&"SEARCH g USING INDEX idx_games_id (id=?)".to_string()),
+            "{plan:?}"
+        );
+        assert!(
+            !plan.iter().any(|step| step.starts_with("SCAN")),
+            "{plan:?}"
+        );
+    }
+
     #[test]
     fn drill_games_name_the_game_a_review_came_from() {
         let db = drills_db();
@@ -1548,6 +1585,69 @@ mod tests {
             (json!("Bob"), json!("Alice"), json!("Lichess1"))
         );
         assert_eq!(games[0]["playedAt"], json!(99));
+
+        // Beside it, in the same answer, a review with no synced game still names the game
+        // played here, after the later synced one.
+        let other = ["d2d4", "d7d5"];
+        let other_key = kchess_domain::records::review::review_key(START, &other, None);
+        crate::store::reviews::write_review(
+            &QUIET,
+            &db,
+            serde_json::from_value(json!({
+                "key": other_key, "fen": START, "moves": other, "source": "local",
+                "complete": true, "depth": 20, "updatedAt": 7, "evals": [null, null, null],
+            }))
+            .expect("a stored review"),
+        )
+        .expect("write review");
+        let mut drills = read_mistakes(&db).expect("drills");
+        let mut drill = drills[0].clone();
+        drill.id = format!("{other_key}:1");
+        drills.push(drill);
+        write_mistakes(&db, drills).expect("drills");
+        let mut game = game.clone();
+        game["id"] = json!("local2");
+        game["moves"] = json!(other);
+        game["startedAt"] = json!(40);
+        write_game(
+            &db,
+            &kchess_domain::library::decode_archived_game(&game).expect("a played game"),
+        )
+        .expect("save");
+        let games = mistake_games(&QUIET, &db).expect("games");
+        let line = |game: &Value| {
+            (
+                game["key"].clone(),
+                game["moves"].clone(),
+                game["white"].clone(),
+                game["gameId"].clone(),
+                game["playedAt"].clone(),
+            )
+        };
+        assert_eq!(
+            games
+                .as_array()
+                .expect("games")
+                .iter()
+                .map(line)
+                .collect::<Vec<_>>(),
+            [
+                (
+                    json!(key),
+                    json!(BLUNDER),
+                    json!("Bob"),
+                    json!("Lichess1"),
+                    json!(99)
+                ),
+                (
+                    json!(other_key),
+                    json!(other),
+                    json!("Stockfish"),
+                    Value::Null,
+                    json!(40)
+                ),
+            ]
+        );
 
         remove_archived_game(&db, "local1")
             .map(|()| Value::Null)

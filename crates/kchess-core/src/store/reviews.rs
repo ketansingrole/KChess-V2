@@ -61,6 +61,29 @@ pub fn read_review(host: &dyn Host, db: &Connection, key: &str) -> Result<Option
     Ok(read_stored(host, db, key)?.map(|stored| stored.review))
 }
 
+/// The line a stored review covers and when it was written, without its scores.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewLine {
+    pub fen: String,
+    /// UCI, from `fen`.
+    pub moves: Vec<String>,
+    pub updated_at: i64,
+}
+
+/// `read_review`'s line alone: the scores, most of a review, are skipped rather than read.
+pub fn read_review_line(host: &dyn Host, db: &Connection, key: &str) -> Result<Option<ReviewLine>> {
+    let data = db
+        .query_row(
+            "SELECT data FROM reviews WHERE key = ?1",
+            params![key],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .sql()?;
+    Ok(data.and_then(|data| parse_logged(host, &data)))
+}
+
 /// Which review to keep: Lichess's own beats ours, a finished one beats one in progress.
 fn rank(review: &StoredReview) -> u8 {
     2 * u8::from(review.complete) + u8::from(review.source == ReviewSource::Lichess)
