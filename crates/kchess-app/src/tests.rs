@@ -31,12 +31,41 @@ pub fn start_core_delivering(cx: &mut App, origin: Option<String>) -> TestCore {
 }
 
 fn open(cx: &mut App, origin: Option<String>, deliver: bool) -> TestCore {
-    let profile = tempfile::tempdir().expect("a profile");
-    let runtime = kchess_client::core_runtime().expect("the core's runtime");
-    let mut config = kchess_core::Config::new(profile.path().to_path_buf());
     if let Some(origin) = &origin {
         cx.set_global(crate::core::TestLichessOrigin(origin.clone()));
     }
+    let (profile, bridge, events) = embedded(origin);
+    let events = deliver.then(|| bridge.deliver(events));
+    let core = AppCore {
+        bridge: Arc::new(bridge),
+        events: cx.new(|_| CoreEvents),
+    };
+    cx.set_global(core.clone());
+    let Some(mut events) = events else {
+        return TestCore { _profile: profile };
+    };
+    // The test core names no host capability, so it asks the host nothing to answer.
+    cx.spawn(async move |cx| {
+        while let Some(event) = events.recv().await {
+            core.events.update(cx, |_, cx| cx.emit(event));
+        }
+    })
+    .detach();
+    TestCore { _profile: profile }
+}
+
+/// A core embedded over a fresh profile, with Lichess at `origin`: the profile, the bridge the app
+/// holds it by, and its events.
+pub(crate) fn embedded(
+    origin: Option<String>,
+) -> (
+    tempfile::TempDir,
+    CoreBridge,
+    tokio::sync::mpsc::UnboundedReceiver<crate::core::ClientEvent>,
+) {
+    let profile = tempfile::tempdir().expect("a profile");
+    let runtime = kchess_client::core_runtime().expect("the core's runtime");
+    let mut config = kchess_core::Config::new(profile.path().to_path_buf());
     config.test = origin.map(|origin| kchess_core::TestSwitches {
         lichess_origin: Some(origin),
         ..Default::default()
@@ -56,24 +85,7 @@ fn open(cx: &mut App, origin: Option<String>, deliver: bool) -> TestCore {
     let (handle, events) = runtime
         .block_on(CoreHandle::open(options))
         .expect("the core");
-    let bridge = CoreBridge::new(runtime, handle);
-    let mut events = bridge.deliver(events);
-    let core = AppCore {
-        bridge: Arc::new(bridge),
-        events: cx.new(|_| CoreEvents),
-    };
-    cx.set_global(core.clone());
-    if !deliver {
-        return TestCore { _profile: profile };
-    }
-    // The test core names no host capability, so it asks the host nothing to answer.
-    cx.spawn(async move |cx| {
-        while let Some(event) = events.recv().await {
-            core.events.update(cx, |_, cx| cx.emit(event));
-        }
-    })
-    .detach();
-    TestCore { _profile: profile }
+    (profile, CoreBridge::new(runtime, handle), events)
 }
 
 /// The process's log, started the first time in a folder of the tests' own: what has been

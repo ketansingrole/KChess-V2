@@ -9,7 +9,7 @@ publish.workspace = true
 [features]
 # What the app's end-to-end tests check with: the slow calls a frame made (`slow_calls::drawing`);
 # and a real core for the tests of the crates the app is built from (`tests::start_core`).
-test-support = ["dep:kchess-core", "dep:kchess-service", "dep:kchess-testkit", "dep:tempfile"]
+test-support = ["dep:kchess-core", "dep:kchess-service", "dep:kchess-testkit", "dep:tempfile", "dep:tokio-util"]
 
 [dependencies]
 kchess-contracts.workspace = true
@@ -35,6 +35,8 @@ kchess-service = { workspace = true, optional = true }
 tempfile = { version = "3", optional = true }
 # The seeded delays of the core's answers and events in tests (`test-support`, `src/jitter.rs`).
 kchess-testkit = { workspace = true, optional = true }
+# The delays end at close, which waits for them (`test-support`, `src/core.rs`).
+tokio-util = { version = "0.7", features = ["rt"], optional = true }
 kchess-hack = { version = "0.1", path = "../kchess-hack" }
 
 [dev-dependencies]
@@ -46,6 +48,7 @@ kchess-service.workspace = true
 # A stand-in Lichess for the test core (`start_core_with_lichess`).
 kchess-testkit.workspace = true
 tempfile = "3"
+tokio-util = { version = "0.7", features = ["rt"] }
 
 [lints]
 workspace = true
