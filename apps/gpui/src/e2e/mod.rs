@@ -397,7 +397,18 @@ impl Harness {
 
     /// Wait, in real time, until `ready` holds for a fresh frame; `what` names it on failure.
     pub fn wait_for(&mut self, what: &str, ready: impl FnMut(&mut Window, &mut App) -> bool) {
-        self.wait(what, ready, false);
+        self.wait(what, ready, |_, _| String::new(), false);
+    }
+
+    /// `wait_for`, its failure also saying what `explain` reads of the app then: for a wait
+    /// that timed out on one platform's CI only, where the elements alone did not say why.
+    pub fn wait_for_explained(
+        &mut self,
+        what: &str,
+        ready: impl FnMut(&mut Window, &mut App) -> bool,
+        explain: impl FnMut(&mut Window, &mut App) -> String,
+    ) {
+        self.wait(what, ready, explain, false);
     }
 
     /// `wait_for`, with GPUI's test clock kept up with real time: for a page whose clock reads
@@ -409,13 +420,14 @@ impl Harness {
         what: &str,
         ready: impl FnMut(&mut Window, &mut App) -> bool,
     ) {
-        self.wait(what, ready, true);
+        self.wait(what, ready, |_, _| String::new(), true);
     }
 
     fn wait(
         &mut self,
         what: &str,
         mut ready: impl FnMut(&mut Window, &mut App) -> bool,
+        mut explain: impl FnMut(&mut Window, &mut App) -> String,
         real_time: bool,
     ) {
         let started = Instant::now();
@@ -425,8 +437,16 @@ impl Harness {
                 return;
             }
             if started.elapsed() > TIMEOUT {
+                let state = self.with_window(&mut explain);
+                let state = if state.is_empty() {
+                    state
+                } else {
+                    format!(" ({state})")
+                };
                 let paths = self.paths();
-                panic!("timed out after {TIMEOUT:?} waiting for {what}. Registered: {paths}");
+                panic!(
+                    "timed out after {TIMEOUT:?} waiting for {what}{state}. Registered: {paths}"
+                );
             }
             if real_time {
                 std::thread::sleep(POLL);

@@ -16,6 +16,28 @@ fn wait_for_write(app: &mut Harness, lichess: &Handle, write: &str) {
     });
 }
 
+/// Click Accept on the first challenge, then wait until Lichess has been sent its accept. Windows
+/// CI once waited 30 s with Accept still shown and no accept sent nor refused (run 46799733551),
+/// so a timeout says whether the click started the accept and what the app still waits on.
+fn accept_first_challenge(app: &mut Harness, lichess: &Handle, write: &str) {
+    app.click(("challenge-accept", 0usize));
+    app.wait_for_explained(
+        &format!("{write:?} to reach Lichess"),
+        |_, _| writes(lichess).iter().any(|sent| sent == write),
+        |_, cx| {
+            let online = crate::online::handle(cx).read(cx);
+            let listed: Vec<&str> = online.challenges.iter().map(|c| c.id.as_str()).collect();
+            format!(
+                "accept in flight for {:?}; challenges listed {listed:?}; core calls unanswered {}; \
+                 sent to Lichess {:?}",
+                online.busy_challenge,
+                cx.global::<crate::core::AppCore>().bridge.waiting(),
+                writes(lichess),
+            )
+        },
+    );
+}
+
 /// Lichess's computer is chosen as the opponent with its level: it is asked for as such, never
 /// rated (the form hides the choice and a player to challenge), and its game comes to the board.
 #[gpui_kit::test]
@@ -113,8 +135,7 @@ fn a_pasted_challenge_link_shows_the_challenge_to_accept(cx: &mut gpui_kit::Test
         })
     });
     app.settle();
-    app.click(("challenge-accept", 0usize));
-    wait_for_write(&mut app, &lichess, "POST /api/challenge/Chal1234/accept");
+    accept_first_challenge(&mut app, &lichess, "POST /api/challenge/Chal1234/accept");
 }
 
 /// A challenge's plain link reads as a game's: Lichess has no game by it yet, so the challenge is
@@ -129,8 +150,7 @@ fn a_pasted_plain_link_with_no_game_shows_its_challenge(cx: &mut gpui_kit::TestA
         ));
     app.press("secondary-v");
     app.wait_for_page(crate::pages::Page::Online);
-    app.click(("challenge-accept", 0usize));
-    wait_for_write(&mut app, &lichess, "POST /api/challenge/Chal1234/accept");
+    accept_first_challenge(&mut app, &lichess, "POST /api/challenge/Chal1234/accept");
 }
 
 /// "+15 seconds" gives the opponent time on Lichess, from the game's buttons and from Quick

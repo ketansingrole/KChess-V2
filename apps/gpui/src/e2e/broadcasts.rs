@@ -67,6 +67,22 @@ fn wait_for_round(app: &mut Harness, round: &str) {
     });
 }
 
+/// Wait until the open tournament's menu offers the organiser's tools: the page has the
+/// rounds the account runs. Lichess having been asked for them is not enough, as the menu
+/// opened before its answer offers none (Linux CI, 2026-12-02: no Reset round).
+fn wait_for_organiser(app: &mut Harness) {
+    app.wait_for("the organiser's tools", |_, cx| organiser(cx));
+}
+
+/// Whether the open tournament's menu offers the organiser's tools now.
+fn organises(app: &mut Harness) -> bool {
+    app.with_window(|_, cx| organiser(cx))
+}
+
+fn organiser(cx: &mut gpui_kit::App) -> bool {
+    crate::shell::view::<WatchPage>(cx).is_some_and(|watch| watch.read(cx).organises_broadcast(cx))
+}
+
 /// A menu entry of the open tournament's menu.
 fn choose_from_menu(app: &mut Harness, entry: &str) {
     app.click("broadcast-menu");
@@ -236,7 +252,7 @@ fn a_new_broadcast_is_created_and_a_round_added(cx: &mut gpui_kit::TestAppContex
 fn edit_event_asks_who_can_see_it(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, lichess) = Harness::signed_in(cx, false);
     open_tour(&mut app);
-    wait_for_write(&mut app, &lichess, "GET /api/broadcast/my-rounds", &[]);
+    wait_for_organiser(&mut app);
     choose_from_menu(&mut app, "Edit event");
     app.find("broadcast-event-save");
     assert!(!app.enabled("broadcast-event-save"));
@@ -259,8 +275,14 @@ fn edit_event_asks_who_can_see_it(cx: &mut gpui_kit::TestAppContext) {
 #[gpui_kit::test]
 fn reset_round_asks_then_resets(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, lichess) = Harness::signed_in(cx, false);
+    // Lichess was asked for the rounds the account runs and the page has not had the answer, as
+    // on a loaded runner: the organiser's tools are not offered yet.
+    let rounds = app.hold_answers::<kchess_contracts::calls::MyBroadcastRounds>();
     open_tour(&mut app);
     wait_for_write(&mut app, &lichess, "GET /api/broadcast/my-rounds", &[]);
+    assert!(!organises(&mut app));
+    rounds.release();
+    wait_for_organiser(&mut app);
     choose_from_menu(&mut app, "Reset round");
     app.find("ok");
     let reset = format!("POST /api/broadcast/round/{}/reset", BROADCAST_ROUNDS[1]);
@@ -274,7 +296,7 @@ fn reset_round_asks_then_resets(cx: &mut gpui_kit::TestAppContext) {
 fn send_games_pushes_pgn_to_the_round(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, lichess) = Harness::signed_in(cx, false);
     open_tour(&mut app);
-    wait_for_write(&mut app, &lichess, "GET /api/broadcast/my-rounds", &[]);
+    wait_for_organiser(&mut app);
     choose_from_menu(&mut app, "Send games");
     app.fill_in_dialog("PGN", "1. e4 e5 *");
     app.click("broadcast-push-send");
