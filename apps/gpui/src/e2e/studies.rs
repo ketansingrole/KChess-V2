@@ -1043,6 +1043,31 @@ fn an_unchanged_study_is_not_downloaded_again(cx: &mut gpui_kit::TestAppContext)
     assert_eq!(downloads, 1);
 }
 
+/// A collaborator's edit made after the copy was kept is downloaded, though this computer's
+/// clock is years ahead of Lichess's: the copy is compared by the time Lichess gave it.
+#[gpui_kit::test]
+fn a_study_changed_on_lichess_since_it_was_kept_is_downloaded_again(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    let (mut app, lichess) = Harness::signed_in(cx, false);
+    open_lichess_studies(&mut app);
+    let remote = super::fake_lichess::OWN_STUDIES[0];
+    app.click(format!("keep-{remote}"));
+    offline_copy(&mut app, remote);
+    lichess.lock().studies_edited = 1;
+    app.click(format!("keep-{remote}"));
+    let download = format!("GET /api/study/{remote}.pgn");
+    app.wait_for("the changed study downloaded again", |_, _| {
+        lichess
+            .lock()
+            .writes
+            .iter()
+            .filter(|write| **write == download)
+            .count()
+            == 2
+    });
+}
+
 /// Delete chapter on Lichess asks first, deletes the chapter there by its id, and here.
 #[gpui_kit::test]
 fn a_chapter_is_deleted_on_lichess_and_here(cx: &mut gpui_kit::TestAppContext) {
