@@ -1294,8 +1294,13 @@ mod tests {
         let usable =
             |app: &mut kchess_board::testing::Started, ready: Option<bool>, allowed: bool| {
                 app.with_window(|_, cx| {
-                    kchess_board::live_game::handle(cx)
-                        .update(cx, |live, cx| live.set(allowed, false, cx));
+                    kchess_board::live_game::handle(cx).update(cx, |live, cx| {
+                        live.set(
+                            (!allowed).then_some(kchess_board::live_game::Pause::LiveGame),
+                            false,
+                            cx,
+                        )
+                    });
                     page.update(cx, |page, cx| {
                         page.engine_ready = ready;
                         page.engine_usable(cx)
