@@ -156,6 +156,7 @@ impl TournamentsPage {
             Some(
                 h_flex()
                     .gap(px(8.))
+                    .children(self.battle_teams(detail, cx, palette))
                     .when(account.is_some(), |row| {
                         row.child(
                             div().w(px(180.)).child(
@@ -431,6 +432,61 @@ impl TournamentsPage {
                 card.child(widgets::hint("No players yet", palette))
             })
             .children(widgets::standings_rows("standing", &rows, palette))
+    }
+
+    /// Before joining a team battle: the team to play for, when the account is in several of its
+    /// teams, or why it cannot join when in none.
+    fn battle_teams(
+        &self,
+        detail: &TournamentDetail,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> Option<AnyElement> {
+        let battle = detail.team_battle.as_ref()?;
+        if super::needs_battle_team(detail) {
+            return Some(
+                widgets::hint("Only the battle's teams can play", palette).into_any_element(),
+            );
+        }
+        if battle.join_with.len() < 2 || detail.me.is_some() {
+            return None;
+        }
+        let pills = battle
+            .join_with
+            .iter()
+            .map(|id| widgets::Pill {
+                icon: None,
+                label: battle
+                    .teams
+                    .iter()
+                    .find(|team| &team.id == id)
+                    .map_or_else(|| id.clone(), |team| team.name.clone())
+                    .into(),
+                badge: None,
+                disabled: false,
+            })
+            .collect();
+        let chosen = self.open.as_ref().map_or(0, |open| open.battle_team);
+        let page = cx.entity().downgrade();
+        Some(
+            widgets::pills(
+                "tournament-battle-team",
+                pills,
+                chosen,
+                move |index, _, cx| {
+                    page.update(cx, |this, cx| {
+                        if let Some(open) = this.open.as_mut() {
+                            open.battle_team = index;
+                        }
+                        cx.notify();
+                    })
+                    .ok();
+                },
+                true,
+                palette,
+            )
+            .into_any_element(),
+        )
     }
 
     /// A team battle's teams, best first, each with its top players.

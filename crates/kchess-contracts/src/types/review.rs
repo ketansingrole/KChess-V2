@@ -49,6 +49,9 @@ pub enum Assistance {
     LiveGame,
     /// Lichess has not confirmed that no game is in progress: the check is running, or failed.
     Unverified,
+    /// An account is in a Lichess arena and not paused: Lichess may pair it any moment, and its
+    /// stream can take a while to say so.
+    Arena,
 }
 
 /// Progress of the review queue, sent whenever it changes.

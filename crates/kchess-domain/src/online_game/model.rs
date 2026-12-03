@@ -105,6 +105,14 @@ pub struct Model {
     pub first_move_by: Option<f64>,
     pub berserked: bool,
     pub chat: Vec<ChatEntry>,
+    /// How many lines the stream has brought to each room, ever: a chat load keeps those heard
+    /// after it was asked for, which Lichess's answer may lack.
+    #[serde(skip)]
+    pub chat_heard: ChatHeard,
+    /// The lines a chat load's answer held that the stream had yet to bring, in order: the stream
+    /// brings each later, which is then not shown again.
+    #[serde(skip)]
+    pub chat_ahead: Vec<ChatEntry>,
     pub last_game: Option<FinishedGame>,
     pub state_epoch: f64,
     pub shown_game: String,
@@ -123,6 +131,40 @@ impl ChatEntry {
     /// Said by the players, not the spectators.
     pub fn players(&self) -> bool {
         self.room == ChatRoom::Player
+    }
+}
+
+/// How many lines the stream has added to each chat room, and the last line it brought there.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ChatHeard {
+    pub players: u64,
+    pub spectators: u64,
+    pub last: [Option<ChatEntry>; 2],
+}
+
+impl ChatHeard {
+    /// The count of `room`.
+    pub fn of(&self, room: ChatRoom) -> u64 {
+        match room {
+            ChatRoom::Player => self.players,
+            ChatRoom::Spectator => self.spectators,
+        }
+    }
+
+    /// The last line the stream brought to `room`.
+    pub fn last(&self, room: ChatRoom) -> Option<&ChatEntry> {
+        self.last[usize::from(room == ChatRoom::Spectator)].as_ref()
+    }
+
+    /// The stream brought `line`, added to the chat shown when `added`.
+    pub fn heard(&mut self, line: &ChatEntry, added: bool) {
+        if added {
+            match line.room {
+                ChatRoom::Player => self.players += 1,
+                ChatRoom::Spectator => self.spectators += 1,
+            }
+        }
+        self.last[usize::from(line.room == ChatRoom::Spectator)] = Some(line.clone());
     }
 }
 
@@ -236,6 +278,9 @@ pub enum Pending {
     },
     Chat {
         id: String,
+        /// The lines heard when it was asked for (`Model::chat_heard`).
+        #[serde(skip)]
+        heard: ChatHeard,
     },
 }
 
@@ -531,6 +576,8 @@ impl Model {
             first_move_by: None,
             berserked: false,
             chat: Vec::new(),
+            chat_heard: ChatHeard::default(),
+            chat_ahead: Vec::new(),
             last_game: None,
             state_epoch: -1.0,
             shown_game: String::new(),

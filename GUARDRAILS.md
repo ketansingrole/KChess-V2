@@ -48,9 +48,36 @@ the game was on and the board came to show Lichess's game. `correspondence` repl
 notifications that go stale while the phone plays, in a game that comes back to the same
 position: each reply landed on the turn it was confirmed for, once. `challenges` sends, abandons
 and withdraws challenges and answers Bob's: one given up on is withdrawn on Lichess, an answer
-goes once, a settled challenge leaves the inbox and an accepted game reaches the board.
-`SEED=<n>` replays a run exactly, `SIM_TRACE=1` prints each run. A change to
-online play, streams or the request policy adds the fault or the step it is about there.
+goes once, a settled challenge leaves the inbox and an accepted game reaches the board; by
+correspondence, both ways, Alice's challenge waits on Lichess until Bob answers or she withdraws it,
+and each accepted game is opened from her games and played out.
+`tournaments` joins an arena, a team battle (with one of Alice's teams in it, its teams' standings
+read once it ends, as a Swiss event's are), an arena for a team's members (its verdict says she may join only when Lichess
+would take her) or a Swiss event (joining its team first when Lichess turns her away), pauses in
+it and comes back: every game it pairs
+reaches the board by itself and is played out, even when its start arrives before the last game's
+end, and the finished event is forgotten once looked up; in an arena, help is never lent from a
+join that succeeded until a pause that did, nor after the arena ends.
+`bulk` schedules a bulk pairing between Alice and Bob, both connected, and sometimes cancels it:
+Lichess holds only the pairing meant, even when scheduling's answer was lost, a cancel that
+succeeded makes no game, and every game it makes reaches the board and is played out.
+`teams` has Bob join an open team and ask to join Alice's, which she answers, and Alice message her
+team: each answer and message is given once, what KChess says of it is what Lichess holds, and every
+team page reads back as Lichess has it.
+`chat` plays a real-time or correspondence game whose players and spectators talk, Alice too, as
+the app's online game shows it: the panel ends with both rooms exactly as Lichess keeps them
+(150 lines each), through dropped streams and failed reads, a correspondence game's earlier chat,
+its phone's lines and a gallery talking far past that included, and never loses the players'
+lines on the way; no line reaches Lichess twice, and a "Good game" after the end reaches it.
+`simuls` lists a simul while it takes players and runs, and watches its host's boards through
+dropped, failed and silent streams: each watch shows only its game's positions, in order, keeps
+up with it and ends on its last one.
+`SEED=<n>` replays a run exactly, `SIM_TRACE=1` prints each run. The core's blocking work (its
+credential store, its files) runs on real threads, so two requests can reach the simulated
+Lichess at one instant in either order: each request, and each thing Lichess does by itself,
+draws from a generator of its own, made from the seed and what it is, never from a shared one.
+A change to online play, streams or the request policy adds the fault or the step it is about
+there.
 
 A store or other state that many commands change is tested against a model of it: random
 commands (`kchess_testkit::random`, whose failures name their `SEED`), each applied to the real
