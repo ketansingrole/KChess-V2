@@ -48,11 +48,6 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 tar = { version = "0.4", default-features = false }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 tempfile = "3"
-# Game database imports of a `.7z` of PGN files (`gamedb::import`): pure Rust (Apache-2.0), with
-# LZMA, LZMA2, PPMd and BZip2 and no encryption, so a password-protected archive is refused.
-sevenz-rust2 = { version = "0.25", default-features = false, features = ["ppmd", "bzip2"] }
-# `.pgn.bz2` imports (FICS's games): the Rust port of libbzip2, as the app's update patches use.
-bzip2 = "0.6"
 # Offline endgame tablebases (`tablebase`): probes the Syzygy tables of up to five pieces
 # (GPL-3.0-or-later, as KChess is; no memory map, so a table read is an ordinary file read).
 shakmaty-syzygy = "0.28"
@@ -65,12 +60,6 @@ base64 = "0.23"
 # Cargo.lock through reqwest; no new code is pulled in.
 tokio-util = { version = "0.7", features = ["rt"] }
 kchess-hack = { version = "0.1", path = "../kchess-hack" }
-
-# rustix (already in Cargo.lock through tempfile): `access(2)` for engine/status.rs, and SIGTERM
-# before SIGKILL, so an engine can exit cleanly (tokio can only send SIGKILL), without unsafe.
-[target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["fs", "process"] }
-
 
 [features]
 # Set by `cargo xtask package` for every shipped build: the development overrides (test switch,
