@@ -32,6 +32,8 @@ pub const STANDARD_FEN: &str = kchess_domain::rules::INITIAL_FEN;
 use kchess_domain::variant::{Setup, Variant};
 use serde_json::Value;
 
+pub use kchess_domain::variant::{pgn_analysable, pgn_variant};
+
 pub use kchess_domain::links::{
     BroadcastLink, GameLink, broadcast_link, game_link, is_username, pgn_orientation, profile_link,
     study_link,
@@ -134,31 +136,6 @@ pub fn setup_problem(variant: Variant, fen: &str) -> Option<&'static str> {
         .then_some("That FEN is not a legal position")
 }
 
-/// Whether a PGN's `Variant` header names a game the analysis board can play (any variant KChess
-/// knows, or none at all).
-pub fn pgn_analysable(pgn: &str) -> bool {
-    pgn_variant(pgn).is_some()
-}
-
-/// The variant a PGN's `Variant` header names, standard without one; `None` for a variant KChess
-/// does not know.
-pub fn pgn_variant(pgn: &str) -> Option<Variant> {
-    // The tags before the moves, one per line or (pasted into a one-line field) side by side.
-    let mut name = None;
-    let mut rest = pgn.trim_start();
-    while let Some(tag) = rest.strip_prefix('[') {
-        let Some(end) = tag.find(']') else { break };
-        if let Some(value) = tag[..end].strip_prefix("Variant ") {
-            name = value
-                .trim()
-                .strip_prefix('"')
-                .and_then(|v| v.strip_suffix('"'));
-        }
-        rest = tag[end + 1..].trim_start();
-    }
-    Variant::from_pgn_name(name)
-}
-
 /// A position's setup for a game started from it: Chess960 when it can still castle with a king
 /// or rook off their usual squares, which an engine reads only with `UCI_Chess960` on, and
 /// standard otherwise.
@@ -210,49 +187,6 @@ pub fn setup_label(setup: &Setup) -> Option<&'static str> {
         (setup.fen != STANDARD_FEN).then_some("From position")
     } else {
         Some(setup.variant.label())
-    }
-}
-
-#[cfg(test)]
-mod pgn_tests {
-    use super::{pgn_analysable, pgn_variant};
-    use kchess_domain::variant::Variant;
-
-    #[test]
-    fn known_variants_are_analysable_and_standard_ones_follow_standard_rules() {
-        for pgn in [
-            "1. e4 e5 *",
-            "[Event \"x\"]\n\n1. e4 *",
-            "[Variant \"Standard\"]\n\n1. e4 *",
-            "[Variant \"Chess960\"]\n[FEN \"x\"]\n\n1. e4 *",
-        ] {
-            assert!(
-                pgn_analysable(pgn) && pgn_variant(pgn).is_some_and(Variant::standard_rules),
-                "{pgn}"
-            );
-        }
-        for pgn in [
-            "[Variant \"Atomic\"]\n\n1. e4 *",
-            "[Event \"x\"]\n[Variant \"Crazyhouse\"]\n\n1. e4 *",
-            // Pasted into a one-line field, the tags sit side by side.
-            "[Event \"x\"] [Variant \"Crazyhouse\"] 1. e4 *",
-        ] {
-            assert!(
-                pgn_analysable(pgn) && !pgn_variant(pgn).is_some_and(Variant::standard_rules),
-                "{pgn}"
-            );
-        }
-        assert!(!pgn_analysable("[Variant \"Something else\"]\n\n1. e4 *"));
-        assert_eq!(pgn_variant("1. e4 *"), Some(Variant::Standard));
-        assert_eq!(
-            pgn_variant("[Variant \"Chess960\"]\n\n*"),
-            Some(Variant::Chess960)
-        );
-        assert_eq!(
-            pgn_variant("[Variant \"King of the Hill\"]\n\n*"),
-            Some(Variant::KingOfTheHill)
-        );
-        assert_eq!(pgn_variant("[Variant \"Something else\"]\n\n*"), None);
     }
 }
 

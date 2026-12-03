@@ -3,7 +3,7 @@
 //! Chess.com game link, numbered moves or a position. Paste, Quick Pick and the analysis board's
 //! import read it here, so they agree on what each one is; the app says what each can open.
 
-use crate::game::{BroadcastLink, GameLink};
+use crate::links::{BroadcastLink, GameLink};
 
 /// Something pasted that KChess can open.
 pub enum Pasted {
@@ -39,55 +39,55 @@ pub enum Pasted {
 /// game), a Chess.com game link, numbered moves,
 /// then a FEN.
 pub fn classify(text: &str) -> Option<Pasted> {
-    if let Some((study, chapter)) = crate::game::study_link(text) {
+    if let Some((study, chapter)) = crate::links::study_link(text) {
         return Some(Pasted::StudyChapter { study, chapter });
     }
-    if let Some(link) = crate::game::broadcast_link(text) {
+    if let Some(link) = crate::links::broadcast_link(text) {
         return Some(Pasted::Broadcast(link));
     }
-    if let Some(channel) = kchess_domain::links::tv_link(text) {
+    if let Some(channel) = crate::links::tv_link(text) {
         return Some(Pasted::Tv(channel));
     }
-    if let Some((system, id)) = kchess_domain::links::tournament_link(text) {
+    if let Some((system, id)) = crate::links::tournament_link(text) {
         return Some(Pasted::Tournament { system, id });
     }
-    if let Some(name) = crate::game::profile_link(text) {
+    if let Some(name) = crate::links::profile_link(text) {
         return Some(Pasted::Profile(name));
     }
-    if let Some(id) = kchess_domain::links::fide_link(text) {
+    if let Some(id) = crate::links::fide_link(text) {
         return Some(Pasted::FidePlayer(id));
     }
-    if let Some(id) = kchess_domain::links::training_link(text) {
+    if let Some(id) = crate::links::training_link(text) {
         return Some(Pasted::Puzzle(id));
     }
-    if let Some(id) = kchess_domain::links::racer_link(text) {
+    if let Some(id) = crate::links::racer_link(text) {
         return Some(Pasted::Racer(id));
     }
-    if let Some(id) = kchess_domain::links::challenge_link(text) {
+    if let Some(id) = crate::links::challenge_link(text) {
         return Some(Pasted::Challenge(id));
     }
-    if let Some(link) = crate::game::game_link(text) {
+    if let Some(link) = crate::links::game_link(text) {
         return Some(Pasted::Game(link));
     }
-    if let Some(id) = kchess_domain::chesscom::pasted_game_link(text) {
+    if let Some(id) = crate::chesscom::pasted_game_link(text) {
         return Some(Pasted::ChesscomGame(id));
     }
     if let Some(pgn) = movetext(text) {
         return Some(Pasted::Moves(pgn));
     }
     text.contains('/')
-        .then(|| kchess_domain::editor::EditorSetup::from_fen(text))
+        .then(|| crate::editor::EditorSetup::from_fen(text))
         .flatten()
         .map(|setup| setup.fen())
-        .filter(|fen| crate::game::position_problem(fen).is_none())
+        .filter(|fen| crate::position::fen_problem(fen).is_none())
         .map(Pasted::Position)
 }
 
 /// Numbered moves (`1. e4 e5 2. Nf3`, with or without PGN headers) the analysis board can play.
 fn movetext(text: &str) -> Option<String> {
     let numbered = text.split_whitespace().any(|word| word.starts_with("1."));
-    (numbered && crate::game::pgn_analysable(text))
-        .then(|| crate::game::tree::TreeNode::from_pgn(text))
+    (numbered && crate::variant::pgn_analysable(text))
+        .then(|| crate::tree::TreeNode::from_pgn(text))
         .flatten()
         .filter(|tree| !tree.children.is_empty())
         .map(|_| text.to_string())
