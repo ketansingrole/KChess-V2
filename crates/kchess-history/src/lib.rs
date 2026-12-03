@@ -5,6 +5,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(test, allow(clippy::disallowed_types, reason = "tests write their fixtures as JSON"))]
 
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
@@ -29,7 +30,6 @@ use kchess_contracts::types::{HistoryKind, LichessGame, PlayedGame, Reply};
 use kchess_domain::variant::Variant;
 use kchess_nav::link::Link;
 use kchess_nav::page::PageView;
-use serde_json::json;
 use shakmaty::Color;
 
 use crate::played::{PlayedGames, PlayedHandle};
@@ -140,26 +140,33 @@ fn details(game: &PlayedGame) -> String {
 fn pgn(game: &PlayedGame) -> Option<String> {
     let clocks: Vec<&str> = game.time_control.as_str().split(" / ").collect();
     let split = clocks.len() > 1 && clocks[0] != clocks[1];
-    let mut headers = json!({
-        "Event": if game.source == HistoryKind::Computer {
-            "KChess computer game"
-        } else {
-            "KChess over-the-board game"
-        },
-        "White": game.white.as_str(),
-        "Black": game.black.as_str(),
-        "Result": game.result.as_str(),
-        "Date": date_header(game.started_at),
-        "TimeControl": if split { "-" } else { clocks[0] },
-        "Termination": if game.result.as_str() == "*" {
-            "unterminated"
-        } else {
-            game.reason.as_str()
-        },
-    });
+    let date = date_header(game.started_at);
+    let mut headers = vec![
+        (
+            "Event",
+            if game.source == HistoryKind::Computer {
+                "KChess computer game"
+            } else {
+                "KChess over-the-board game"
+            },
+        ),
+        ("White", game.white.as_str()),
+        ("Black", game.black.as_str()),
+        ("Result", game.result.as_str()),
+        ("Date", date.as_str()),
+        ("TimeControl", if split { "-" } else { clocks[0] }),
+        (
+            "Termination",
+            if game.result.as_str() == "*" {
+                "unterminated"
+            } else {
+                game.reason.as_str()
+            },
+        ),
+    ];
     if split {
-        headers["WhiteTimeControl"] = json!(clocks[0]);
-        headers["BlackTimeControl"] = json!(clocks[1]);
+        headers.push(("WhiteTimeControl", clocks[0]));
+        headers.push(("BlackTimeControl", clocks[1]));
     }
     crate::game::setup_pgn(&game.setup, &game.moves, &headers)
 }

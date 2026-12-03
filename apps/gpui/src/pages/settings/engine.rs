@@ -530,7 +530,7 @@ impl SettingsPage {
                     |s, value| s.core.review_auto = value,
                     palette,
                 ),
-                Some(super::defaults::Reset::new("reviewAuto", settings, |d| {
+                Some(super::defaults::Reset::new(kchess_app::settings::SettingKey::ReviewAuto, settings, |d| {
                     super::name_of(&REVIEW_AUTO, d.core.review_auto)
                 })),
                 palette,

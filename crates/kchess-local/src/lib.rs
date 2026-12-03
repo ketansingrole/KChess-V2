@@ -4,6 +4,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(test, allow(clippy::disallowed_types, reason = "tests write their fixtures as JSON"))]
 
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
@@ -63,7 +64,6 @@ use kchess_contracts::types::{HistoryKind, SessionDocument, SessionKind, Session
 use kchess_domain::games::Outcome;
 use kchess_domain::games::archive::Snapshot;
 use kchess_domain::games::otb_clock::{Config, OtbClock, Side};
-use serde_json::json;
 use shakmaty::Color;
 
 use crate::board::{BoardEvent, ChessBoard};
@@ -803,13 +803,13 @@ impl LocalPage {
 
     fn copy_pgn(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let date = crate::dates::today("%Y.%m.%d");
-        let headers = json!({
-            "Event": local::EVENT,
-            "Date": date,
-            "White": "White",
-            "Black": "Black",
-            "Result": Outcome::tag(self.game.outcome()),
-        });
+        let headers = [
+            ("Event", local::EVENT),
+            ("Date", date.as_str()),
+            ("White", "White"),
+            ("Black", "Black"),
+            ("Result", Outcome::tag(self.game.outcome())),
+        ];
         match crate::game::setup_pgn(self.setup(), &self.moves(), &headers) {
             Some(pgn) => {
                 cx.write_to_clipboard(ClipboardItem::new_string(pgn));

@@ -73,7 +73,7 @@ impl PlayersPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let username = match ChesscomUsername::validate(serde_json::Value::String(name.clone())) {
+        let username = match ChesscomUsername::validate(name.clone().into()) {
             Ok(username) => username,
             Err(refusal) => {
                 self.profile_loading.refuse(if name.is_empty() {

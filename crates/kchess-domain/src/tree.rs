@@ -467,6 +467,18 @@ pub fn tree_to_pgn(
 }
 
 impl TreeNode {
+    /// The PGN header `name` (on the root), when it is text.
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.as_ref()?.get(name)?.as_str()
+    }
+
+    /// Set the PGN header `name` (on the root).
+    pub fn set_header(&mut self, name: &str, value: &str) {
+        self.headers
+            .get_or_insert_with(Default::default)
+            .insert(name.to_string(), Value::String(value.to_string()));
+    }
+
     /// A tree holding only its start; an unusable FEN starts from the usual position.
     pub fn new(fen: Option<&str>) -> TreeNode {
         let (fen, ply) = tree_root(fen.unwrap_or(rules::INITIAL_FEN));

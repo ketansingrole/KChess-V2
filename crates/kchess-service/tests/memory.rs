@@ -4,6 +4,8 @@
 //! `cargo test -p kchess-service --test memory -- --nocapture` prints the figures. Its own binary,
 //! since the allocator counts the whole process; the scenarios take turns.
 
+#![allow(clippy::disallowed_types, reason = "tests write their fixtures as JSON")]
+
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::Path;
 use std::sync::atomic::{AtomicIsize, Ordering};

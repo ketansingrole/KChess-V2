@@ -10,6 +10,8 @@
 //! `cargo test -p kchess-core --test memory -- --nocapture` prints them here.
 //! Its own binary: the allocator counts the whole process, so the scenarios run one at a time.
 
+#![allow(clippy::disallowed_types, reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; what it answers is typed by `core_api!`")]
+
 mod support;
 
 use std::alloc::{GlobalAlloc, Layout, System};

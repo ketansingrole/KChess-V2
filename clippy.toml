@@ -22,3 +22,15 @@ disallowed-methods = [
     # serde_json reads a reader a byte at a time: read it whole, then parse.
     { path = "serde_json::from_reader", reason = "parsing from a reader is many times slower than from a buffer", replacement = "serde_json::from_slice" },
 ]
+
+# Untyped JSON stays where JSON is the right type, as rust-analyzer keeps `serde_json::Value` to
+# the edges of the LSP and Zed to its settings' raw edits and migrations (AGENTS.md, "Architecture
+# and regression ownership"). What crosses the core boundary, and what a frontend reads from it,
+# is a contract type. `Map` too: `json!({ … })` builds one, so an object built by hand is caught.
+# A crate whose job is JSON (the core reads Lichess and the store, the domain stored documents)
+# allows it at its root with its reason; elsewhere a use that must stay says why with
+# `#[expect(clippy::disallowed_types, reason = "…")]`, and tests allow it at the crate's root.
+disallowed-types = [
+    { path = "serde_json::Value", reason = "data that crosses the core boundary or that a frontend reads has a type: a contract type or a struct of its own" },
+    { path = "serde_json::Map", reason = "data that crosses the core boundary or that a frontend reads has a type: a contract type or a struct of its own" },
+]

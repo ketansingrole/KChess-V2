@@ -1,6 +1,8 @@
 //! A frontend's `CoreHandle` on the shared core, against a stand-in core on a real local socket:
 //! what it sends the core, what it hands on, and how it reconnects when the core stops.
 
+#![allow(clippy::disallowed_types, reason = "tests write their fixtures as JSON")]
+
 #![cfg(unix)]
 
 use std::path::Path;

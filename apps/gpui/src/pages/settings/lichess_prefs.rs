@@ -7,11 +7,13 @@ use kchess_contracts::types::{
     CoordinateMode, FrontendPreferences, LichessPreferences, PieceAnimation, PromotionMode,
 };
 
+use kchess_app::settings::SettingKey;
+
 use super::{ANIMATIONS, COORDINATES, PROMOTIONS, defaults, name_of};
 
 /// A yes/no setting: its stored name, what Lichess has, and the setting itself.
 type Toggle = (
-    &'static str,
+    SettingKey,
     Option<bool>,
     fn(&mut FrontendPreferences) -> &mut bool,
 );
@@ -30,9 +32,9 @@ pub(crate) fn adopted(
 ) -> (FrontendPreferences, Vec<Change>) {
     let mut next = now.clone();
     let mut changes = Vec::new();
-    let mut note = |key: &str, value: String| {
+    let mut note = |key: SettingKey, value: String| {
         let setting = defaults::name(key)
-            .map_or(key, |(name, _)| name)
+            .map_or(key.stored_name(), |(name, _)| name)
             .to_string();
         changes.push(Change { setting, value });
     };
@@ -43,21 +45,21 @@ pub(crate) fn adopted(
         && next.board_theme != id
     {
         next.board_theme = id.to_string();
-        note("boardTheme", board.name.clone());
+        note(SettingKey::BoardTheme, board.name.clone());
     }
     if let Some(id) = prefs.piece_set.as_deref()
         && let Some(set) = looks::piece_sets().iter().find(|set| set.id == id)
         && next.piece_set != id
     {
         next.piece_set = id.to_string();
-        note("pieceSet", set.name.clone());
+        note(SettingKey::PieceSet, set.name.clone());
     }
     if let Some(animation) = prefs.animation.and_then(animation)
         && next.piece_animation != animation
     {
         next.piece_animation = animation;
         note(
-            "pieceAnimation",
+            SettingKey::PieceAnimation,
             name_of(&ANIMATIONS, animation).to_string(),
         );
     }
@@ -66,7 +68,7 @@ pub(crate) fn adopted(
     {
         next.coordinates = coordinates;
         note(
-            "coordinates",
+            SettingKey::Coordinates,
             name_of(&COORDINATES, coordinates).to_string(),
         );
     }
@@ -74,21 +76,21 @@ pub(crate) fn adopted(
         && next.promotion != promotion
     {
         next.promotion = promotion;
-        note("promotion", name_of(&PROMOTIONS, promotion).to_string());
+        note(SettingKey::Promotion, name_of(&PROMOTIONS, promotion).to_string());
     }
     let toggles: [Toggle; 5] = [
-        ("showLegalMoves", prefs.destination, |f| {
+        (SettingKey::ShowLegalMoves, prefs.destination, |f| {
             &mut f.show_legal_moves
         }),
-        ("highlightMoves", prefs.highlight, |f| {
+        (SettingKey::HighlightMoves, prefs.highlight, |f| {
             &mut f.highlight_moves
         }),
-        ("premove", prefs.premove, |f| &mut f.premove),
+        (SettingKey::Premove, prefs.premove, |f| &mut f.premove),
         // Lichess's zen has "in games only" (2) besides on (1): KChess's is for games anyway.
-        ("blindfold", prefs.blindfold.map(|on| on != 0), |f| {
+        (SettingKey::Blindfold, prefs.blindfold.map(|on| on != 0), |f| {
             &mut f.blindfold
         }),
-        ("zenMode", prefs.zen.map(|zen| zen != 0), |f| {
+        (SettingKey::ZenMode, prefs.zen.map(|zen| zen != 0), |f| {
             &mut f.zen_mode
         }),
     ];

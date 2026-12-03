@@ -16,6 +16,8 @@
 //! with an `undefined` property, NaN, an infinity or binary data, or a `null` handed straight to
 //! a validator (which a call reads as an argument not given), answer as that JSON does.
 
+#![allow(clippy::disallowed_types, reason = "tests write their fixtures as JSON")]
+
 mod corpus;
 
 /// Methods whose rules are gone: nothing but the corpus called them.

@@ -4,6 +4,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(test, allow(clippy::disallowed_types, reason = "tests write their fixtures as JSON"))]
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
@@ -123,7 +124,6 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::{CoreError, Level};
-use serde_json::{Value, json};
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Color, Position as _, Square};
 
@@ -1046,20 +1046,14 @@ impl AnalysisPage {
     /// The game's PGN headers (White, Black, Event, Date, Result).
     pub fn header(&self, key: &str) -> String {
         self.root
-            .headers
-            .as_ref()
-            .and_then(|headers| headers.get(key))
-            .and_then(Value::as_str)
+            .header(key)
             .filter(|value| *value != "?")
             .unwrap_or_default()
             .to_string()
     }
 
     pub fn set_header(&mut self, key: &str, value: &str, cx: &mut Context<Self>) {
-        self.root
-            .headers
-            .get_or_insert_with(Default::default)
-            .insert(key.to_string(), json!(value));
+        self.root.set_header(key, value);
         self.changed(cx);
     }
 

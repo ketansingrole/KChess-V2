@@ -189,7 +189,7 @@ impl SettingsPage {
                     |s, value| s.frontend.appearance = value,
                     palette,
                 ),
-                Some(defaults::Reset::new("appearance", settings, move |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::Appearance, settings, move |d| {
                     name_of(&appearances, d.frontend.appearance)
                 })),
                 palette,
@@ -213,7 +213,7 @@ impl SettingsPage {
                     |s, value| s.frontend.coordinates = value,
                     palette,
                 ),
-                Some(defaults::Reset::new("coordinates", settings, |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::Coordinates, settings, |d| {
                     name_of(&COORDINATES, d.frontend.coordinates)
                 })),
                 palette,
@@ -228,7 +228,7 @@ impl SettingsPage {
                     |s, value| s.frontend.piece_animation = value,
                     palette,
                 ),
-                Some(defaults::Reset::new("pieceAnimation", settings, |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::PieceAnimation, settings, |d| {
                     name_of(&ANIMATIONS, d.frontend.piece_animation)
                 })),
                 palette,
@@ -243,7 +243,7 @@ impl SettingsPage {
                     |s, value| s.frontend.figurine_notation = value,
                     palette,
                 ),
-                Some(defaults::Reset::new("figurineNotation", settings, |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::FigurineNotation, settings, |d| {
                     name_of(&NOTATIONS, d.frontend.figurine_notation)
                 })),
                 palette,
@@ -252,7 +252,7 @@ impl SettingsPage {
                 "Piece set",
                 None,
                 grid(count, pieces),
-                Some(defaults::Reset::new("pieceSet", settings, |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::PieceSet, settings, |d| {
                     looks::piece_sets()
                         .iter()
                         .find(|set| set.id == d.frontend.piece_set)
@@ -265,7 +265,7 @@ impl SettingsPage {
                 "Board theme",
                 None,
                 grid(count, boards),
-                Some(defaults::Reset::new("boardTheme", settings, |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::BoardTheme, settings, |d| {
                     looks::boards()
                         .iter()
                         .find(|board| board.id == d.frontend.board_theme)
@@ -385,7 +385,7 @@ impl SettingsPage {
                     |s, value| s.frontend.appearance = value,
                     palette,
                 ),
-                Some(defaults::Reset::new("appearance", settings, move |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::Appearance, settings, move |d| {
                     name_of(&appearances, d.frontend.appearance)
                 })),
                 palette,
@@ -394,7 +394,7 @@ impl SettingsPage {
                 "Light mode theme",
                 None,
                 picker(false),
-                Some(defaults::Reset::new("lightTheme", settings, move |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::LightTheme, settings, move |d| {
                     theme_name(&d.frontend.light_theme)
                 })),
                 palette,
@@ -403,7 +403,7 @@ impl SettingsPage {
                 "Dark mode theme",
                 None,
                 picker(true),
-                Some(defaults::Reset::new("darkTheme", settings, move |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::DarkTheme, settings, move |d| {
                     dark_name(&d.frontend.dark_theme)
                 })),
                 palette,

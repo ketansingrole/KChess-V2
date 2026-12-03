@@ -234,8 +234,7 @@ struct Rung {
 
 /// A ladder level's id as Settings stores it.
 fn level_id(id: &str) -> Result<EngineLevel, String> {
-    serde_json::from_value(serde_json::Value::String(id.into()))
-        .map_err(|cause| format!("engine level {id}: {cause}"))
+    EngineLevel::from_key(id).ok_or_else(|| format!("engine level {id}: not one KChess has"))
 }
 
 pub struct SettingsPage {
@@ -820,7 +819,7 @@ impl SettingsPage {
                     |s, value| s.frontend.promotion = value,
                     palette,
                 ),
-                Some(defaults::Reset::new("promotion", settings, |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::Promotion, settings, |d| {
                     name_of(&PROMOTIONS, d.frontend.promotion)
                 })),
                 palette,
@@ -829,7 +828,7 @@ impl SettingsPage {
                 "Computer levels",
                 Some("Approximate engine ratings"),
                 checkboxes,
-                Some(defaults::Reset::new("engineLevels", settings, |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::EngineLevels, settings, |d| {
                     format!("{} levels", d.core.engine_levels.len()).into()
                 })),
                 palette,
@@ -863,7 +862,7 @@ impl SettingsPage {
                 widgets::setting_field(
                     Select::new(&self.poll).accessibility_label("Check correspondence games"),
                 ),
-                Some(defaults::Reset::new("correspondencePoll", settings, |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::CorrespondencePoll, settings, |d| {
                     name_of(&POLL, d.core.correspondence_poll)
                 })),
                 palette,
@@ -889,7 +888,7 @@ impl SettingsPage {
                         .disabled(!frontend.sound_enabled)
                         .accessibility_label("Volume"),
                 ),
-                Some(defaults::Reset::new("soundVolume", settings, |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::SoundVolume, settings, |d| {
                     format!("{}%", (d.frontend.sound_volume * 100.).round()).into()
                 })),
                 palette,
@@ -977,7 +976,7 @@ impl SettingsPage {
                     },
                     palette,
                 ),
-                Some(defaults::Reset::new("closeAction", settings, |d| {
+                Some(defaults::Reset::new(kchess_app::settings::SettingKey::CloseAction, settings, |d| {
                     name_of(&CLOSES, crate::background::chosen(d.frontend.close_action))
                 })),
                 palette,

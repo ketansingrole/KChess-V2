@@ -4,6 +4,8 @@
 //! It points the runtime folder at a test folder for the whole process and the service it starts
 //! (`kchess_host::env`), so it is the only test in this binary.
 
+#![allow(clippy::disallowed_types, reason = "tests write their fixtures as JSON")]
+
 use std::path::Path;
 use std::time::Duration;
 

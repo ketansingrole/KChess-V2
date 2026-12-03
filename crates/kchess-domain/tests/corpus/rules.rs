@@ -104,14 +104,12 @@ fn answer(method: &str, args: &[Value]) -> Result<Option<Value>, String> {
             to_value(stored_review(args)?.and_then(|r| review::classifications(&r)))?
         }
         "reviewPhases" => to_value(stored_review(args)?.and_then(|r| review::phases(&r)))?,
-        "reviewMoment" => stored_review(args)?
-            .and_then(|r| {
-                coach::review_moment(
-                    &r,
-                    arg(args, 1).and_then(Value::as_u64).unwrap_or(0) as usize,
-                )
-            })
-            .unwrap_or(Value::Null),
+        "reviewMoment" => to_value(stored_review(args)?.and_then(|r| {
+            coach::review_moment(
+                &r,
+                arg(args, 1).and_then(Value::as_u64).unwrap_or(0) as usize,
+            )
+        }))?,
         "puzzleClue" => json!(coach::puzzle_clue(
             text(args, 0, "fen")?,
             &texts(args, 1, "moves")?

@@ -219,8 +219,15 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
   tests made): after adding a method or changing its shape, run `cargo xtask calls-corpus`.
 - Frontends call the core with typed calls (`kchess_contracts::calls`, `AppCore::request`). A
   call by name (`call("…")`) is only for the plumbing in `core.rs`; xtask's `boundaries` test
-  refuses it elsewhere. An answer is `Value` until a caller reads it as a contract type: give it
-  that type in its `core_api!` declaration when you do.
+  refuses it elsewhere. Every method's answer has its contract type in `core_api!`.
+- Data that crosses the core boundary, and data a frontend reads, has a type: a contract type
+  (`kchess_contracts::types`), or a struct of the frontend's own for what it prints or keeps,
+  never a `serde_json::Value` read by key or a `json!({ … })` built by hand. Clippy refuses
+  `serde_json::Value` and `serde_json::Map` (`disallowed-types`, `clippy.toml`). JSON stays only
+  where it is the right type: transport frames, `call`'s pass-through, serde plumbing and the
+  crates whose job is JSON (the core, the domain's stored documents, the stand-in Lichess), each
+  allowed at its crate root with its reason. A use elsewhere that must stay says why on it with
+  `#[expect(clippy::disallowed_types, reason = "…")]`; tests allow it at the crate's root.
 - Frontends import `CoreError`, `ErrorKind` and `Level` from `kchess-contracts`. Only the files
   that start, configure or host the core name `kchess_core`: xtask's `boundaries` test holds the
   list (`tooling/xtask/src/boundaries.rs`, run by CI). Add to it only for host wiring, never to

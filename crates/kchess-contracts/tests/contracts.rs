@@ -1,5 +1,7 @@
 //! The contract shapes as frontends rely on them: wire values, defaults and the method table.
 
+#![allow(clippy::disallowed_types, reason = "tests write their fixtures as JSON")]
+
 use kchess_contracts::defaults::default_settings;
 use kchess_contracts::types::*;
 use kchess_domain::variant::{VARIANTS, Variant};
