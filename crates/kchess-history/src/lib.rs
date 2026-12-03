@@ -35,8 +35,8 @@ use shakmaty::Color;
 use crate::played::{PlayedGames, PlayedHandle};
 use kchess_nav::page::Page;
 use kchess_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, side_padding};
-use replay::GameReplay;
 use kchess_ui::icon;
+use replay::GameReplay;
 
 mod account_games;
 pub mod lichess;

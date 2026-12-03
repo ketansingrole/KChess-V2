@@ -72,8 +72,12 @@ pub fn resizable(board: &Entity<ChessBoard>) -> AnyElement {
                 window.refresh();
             }
         })
-        .on_mouse_up(MouseButton::Left, |_, _, cx| kchess_app::board_size::finish(cx))
-        .on_mouse_up_out(MouseButton::Left, |_, _, cx| kchess_app::board_size::finish(cx))
+        .on_mouse_up(MouseButton::Left, |_, _, cx| {
+            kchess_app::board_size::finish(cx)
+        })
+        .on_mouse_up_out(MouseButton::Left, |_, _, cx| {
+            kchess_app::board_size::finish(cx)
+        })
         .on_click(|event, _, cx| {
             if event.click_count() == 2 {
                 kchess_app::board_size::fit_again(cx);

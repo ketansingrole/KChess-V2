@@ -46,14 +46,12 @@ pub mod testing;
 pub mod widgets;
 
 // The sounds and voice, under the board's names for them.
-pub use kchess_audio::{SpaceTalks, microphone, sound, voice};
 use kchess_audio::space_talks;
+pub use kchess_audio::{SpaceTalks, microphone, sound, voice};
 
 use gpui_kit::App;
 // The design system and the app's services, under the names the app's modules use.
-use kchess_app::{
-    accounts, core, loading, log, network, played, prefs, quit, settings, slow_calls,
-};
+use kchess_app::{accounts, core, loading, log, network, played, prefs, quit, settings};
 use kchess_ui::keys::keys;
 use kchess_ui::{chart, dates, theme};
 
