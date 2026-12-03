@@ -20,7 +20,7 @@ use crate::support;
 const KQVK_WIN: &str = "7k/8/6K1/8/8/8/8/1Q6 w - - 0 1";
 
 fn fixtures_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tablebase/fixtures")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../kchess-core-store/src/tablebase/fixtures")
 }
 
 /// The four fixture tables, as the list names them.

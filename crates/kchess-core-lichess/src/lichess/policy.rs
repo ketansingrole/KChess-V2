@@ -244,7 +244,7 @@ fn millis(duration: Duration) -> i64 {
 use crate::tasks::lock;
 
 /// A request Lichess did not answer within its deadline.
-pub(crate) fn timed_out() -> CoreError {
+pub fn timed_out() -> CoreError {
     CoreError::new("Lichess didn’t answer in time.").with_kind(ErrorKind::TimedOut)
 }
 

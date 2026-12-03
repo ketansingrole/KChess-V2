@@ -1202,7 +1202,8 @@ async fn a_save_admitted_after_its_account_is_discarded_writes_nothing() {
 async fn the_tablebases_judge_a_reviews_endgame() {
     const WON: &str = "8/8/8/8/8/8/1k6/R3K3 w - - 0 1";
     let rig = rig("review", "tablebase", false, "off", true);
-    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/tablebase/fixtures");
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../kchess-core-store/src/tablebase/fixtures");
     let folder = tempfile::tempdir().expect("a folder");
     for name in ["KRvK.rtbw", "KRvK.rtbz"] {
         std::fs::copy(fixtures.join(name), folder.path().join(name)).expect("a table");

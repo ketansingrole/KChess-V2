@@ -286,7 +286,7 @@ impl Search {
     }
 
     /// Register before settings are read, so stop/suspend also cancel that wait.
-    pub(crate) fn best_move_with_settings<'a>(
+    pub fn best_move_with_settings<'a>(
         &self,
         moves: Vec<String>,
         level: &str,
@@ -298,7 +298,7 @@ impl Search {
     }
 
     /// `best_line` with the engine settings still to be read.
-    pub(crate) fn best_line_with_settings<'a>(
+    pub fn best_line_with_settings<'a>(
         &self,
         moves: Vec<String>,
         options: BestMoveOptions,
@@ -308,7 +308,7 @@ impl Search {
     }
 
     /// `best_move_with_settings` for the move people rated `rating` would play.
-    pub(crate) fn human_move_with_settings<'a>(
+    pub fn human_move_with_settings<'a>(
         &self,
         moves: Vec<String>,
         rating: u32,

@@ -1,0 +1,48 @@
+[package]
+name = "kchess-core-engine"
+description = "The KChess core's engines: UCI processes, their scheduler, analysis, reviews and engine downloads."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kchess-contracts.workspace = true
+kchess-core-base.workspace = true
+kchess-domain.workspace = true
+kchess-core-store.workspace = true
+kchess-core-lichess.workspace = true
+kchess-delta.workspace = true
+kchess-host.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "json", "form", "http2", "gzip"] }
+futures-util = "0.3"
+bytes = "1"
+getrandom = "0.4"
+# Engine download: SHA-256 digest check (`sha2`), archive extraction (`flate2` inflates tar.gz,
+# `tar`, `zip` with deflate only, no symlinks), and a private staging directory (`tempfile`).
+sha2 = { version = "0.11", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+tar = { version = "0.4", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+tempfile = "3"
+# `CancellationToken`: cancels the engine controllers and scheduler.
+tokio-util = { version = "0.7", features = ["rt"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "process", "net"] }
+kchess-hack = { version = "0.1", path = "../kchess-hack" }
+
+# rustix: `access(2)` for engine/status.rs, and SIGTERM before SIGKILL, so an engine can exit
+# cleanly (tokio can only send SIGKILL), without unsafe.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs", "process"] }
+
+[features]
+# Set by `cargo xtask package` through `kchess-core/packaged`: the development overrides are ignored.
+packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-core-lichess/packaged", "kchess-host/packaged"]
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
+
+[lints]
+workspace = true

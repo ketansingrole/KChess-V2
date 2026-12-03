@@ -59,8 +59,8 @@ const LENGTH_BANDS: [(&str, f64, f64); 4] = [
     ("60 moves or more", 120.0, INF),
 ];
 
-pub(crate) const DAY_MS: f64 = 86_400_000.0;
-pub(crate) const ROW_LIMIT: i64 = 20_000;
+pub const DAY_MS: f64 = 86_400_000.0;
+pub const ROW_LIMIT: i64 = 20_000;
 pub(crate) const REVIEW_LIMIT: i64 = 2_000;
 /// The newest clocked games read for time use: each one's PGN is parsed and replayed.
 pub(crate) const CLOCK_LIMIT: i64 = 2_000;
@@ -270,7 +270,7 @@ pub fn insights(
 /// The report of `account`'s games `rows`, newest first: their results overall and broken
 /// down, and the streaks. Accuracy, time use, endgames, structures and variants are the
 /// producer's to add.
-pub(crate) fn results(account: &str, rows: &[Row]) -> Result<InsightsReport> {
+pub fn results(account: &str, rows: &[Row]) -> Result<InsightsReport> {
     let mut record = GameRecord::default();
     let mut by_color = [GameRecord::default(), GameRecord::default()];
     let mut speeds: Slots<GameRecord> = Slots::new();
@@ -501,7 +501,7 @@ pub fn replay(
 
 /// The games replayed for their endgames and pawn structures, newest first.
 #[derive(Default)]
-pub(crate) struct Replays {
+pub struct Replays {
     games: i64,
     won: Slots<EndgameRecord>,
     drawn: Slots<EndgameRecord>,
@@ -519,7 +519,7 @@ impl Replays {
     /// One game the player had `you` in, with its `result` for them, from its start along its
     /// moves (none when they do not replay, which still counts the game): the structures it
     /// kept, and its endgame as `tables` decide it.
-    pub(crate) fn add(
+    pub fn add(
         &mut self,
         you: Color,
         result: &str,
@@ -568,12 +568,12 @@ impl Replays {
     }
 
     /// Whether `REPLAY_LIMIT` games are in.
-    pub(crate) fn full(&self) -> bool {
+    pub fn full(&self) -> bool {
         self.games >= REPLAY_LIMIT
     }
 
     /// The endgames (decided only with `tables`) and the structures of the games added.
-    pub(crate) fn report(self, tables: bool) -> (Option<EndgameReport>, Option<StructureReport>) {
+    pub fn report(self, tables: bool) -> (Option<EndgameReport>, Option<StructureReport>) {
         let endgame_lines = |slots: Slots<EndgameRecord>| {
             let mut lines: Vec<EndgameRecord> = slots
                 .into_items()
@@ -629,7 +629,7 @@ fn replayed(pgn: Option<&str>, sans: &str) -> Option<(Chess, Vec<Move>)> {
 }
 
 /// One finished game as the report counts it.
-pub(crate) struct Row {
+pub struct Row {
     /// The player's colour: `white` or `black`.
     pub color: String,
     /// Its speed's Lichess key (`blitz`); none when its time control is unknown.
@@ -711,7 +711,7 @@ fn accuracy_report(
 
 /// The reviewed games' accuracy and mistakes, summed.
 #[derive(Default)]
-pub(crate) struct Mistakes {
+pub struct Mistakes {
     games: i64,
     accuracy_sum: f64,
     accuracy_games: u32,
@@ -723,13 +723,13 @@ pub(crate) struct Mistakes {
 
 impl Mistakes {
     /// One more reviewed game, counted whether or not its side's figures can be read.
-    pub(crate) fn reviewed(&mut self) {
+    pub fn reviewed(&mut self) {
         self.games += 1;
     }
 
     /// The player's side of a reviewed game: its accuracy, its average centipawn loss, and its
     /// inaccuracies, mistakes and blunders.
-    pub(crate) fn side(&mut self, accuracy: Option<f64>, acpl: Option<f64>, counts: [f64; 3]) {
+    pub fn side(&mut self, accuracy: Option<f64>, acpl: Option<f64>, counts: [f64; 3]) {
         if let Some(accuracy) = accuracy {
             self.accuracy_sum += accuracy;
             self.accuracy_games += 1;
@@ -744,7 +744,7 @@ impl Mistakes {
     }
 
     /// None without a reviewed game.
-    pub(crate) fn report(&self) -> Option<AccuracyReport> {
+    pub fn report(&self) -> Option<AccuracyReport> {
         if self.games == 0 {
             return None;
         }
@@ -764,14 +764,14 @@ impl Mistakes {
     }
 
     /// Whether `REVIEW_LIMIT` games are in.
-    pub(crate) fn full(&self) -> bool {
+    pub fn full(&self) -> bool {
         self.games >= REVIEW_LIMIT
     }
 }
 
 /// Time use across the clocked games.
 #[derive(Default)]
-pub(crate) struct Clocks {
+pub struct Clocks {
     games: i64,
     /// Results of games where the player's clock fell under a tenth of its start, and of the rest.
     trouble: GameRecord,
@@ -790,7 +790,7 @@ pub(crate) struct Clocks {
 
 impl Clocks {
     /// One game: the player's side, its result, its clock and its review's move labels.
-    pub(crate) fn add(
+    pub fn add(
         &mut self,
         white: bool,
         result: &str,
@@ -884,12 +884,12 @@ impl Clocks {
     }
 
     /// None without a clocked game.
-    pub(crate) fn finish(&self) -> Option<TimeUseReport> {
+    pub fn finish(&self) -> Option<TimeUseReport> {
         (self.games > 0).then(|| self.report())
     }
 
     /// Whether `CLOCK_LIMIT` games are in.
-    pub(crate) fn full(&self) -> bool {
+    pub fn full(&self) -> bool {
         self.games >= CLOCK_LIMIT
     }
 }

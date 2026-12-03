@@ -2,14 +2,14 @@
 //! (`util::pinned` refuses any other bytes), and `cargo xtask pins --check` asks upstream whether
 //! a newer one is out. asc, which the App Store workflows install (`.github/actions/install-asc`),
 //! is pinned here too so that check covers it. CI keys its engine cache on this file and on the
-//! shipped Stockfish's own pin (`crates/kchess-core/src/engine/managed/shipped.rs`, which the core
+//! shipped Stockfish's own pin (`crates/kchess-core-engine/src/engine/managed/shipped.rs`, which the core
 //! installs at run time).
 //!
 //! A pin changes only in a reviewed pull request, which CI packages and tests.
 
 // The core's pin, compiled here as well: plain data, so this reads the very constants the core
 // installs from.
-#[path = "../../../crates/kchess-core/src/engine/managed/shipped.rs"]
+#[path = "../../../crates/kchess-core-engine/src/engine/managed/shipped.rs"]
 pub(crate) mod shipped;
 
 /// Where a pinned file comes from upstream.
@@ -169,11 +169,12 @@ pub fn all() -> Vec<(Pin, &'static str)> {
             .into_iter()
             .map(|pin| (pin, ".github/actions/install-asc/action.yml")),
     );
-    pins.extend(
-        stockfish()
-            .into_iter()
-            .map(|pin| (pin, "crates/kchess-core/src/engine/managed/shipped.rs")),
-    );
+    pins.extend(stockfish().into_iter().map(|pin| {
+        (
+            pin,
+            "crates/kchess-core-engine/src/engine/managed/shipped.rs",
+        )
+    }));
     pins
 }
 
@@ -225,7 +226,7 @@ mod tests {
         }
         assert_eq!(all.len(), 8 + stockfish().len());
         assert!(all.iter().any(|(pin, file)| pin.name == "Stockfish"
-            && *file == "crates/kchess-core/src/engine/managed/shipped.rs"));
+            && *file == "crates/kchess-core-engine/src/engine/managed/shipped.rs"));
         assert!(stockfish_tag().starts_with("sf_"), "{}", stockfish_tag());
         assert_eq!(stockfish_tag(), shipped::SHIPPED.tag);
     }

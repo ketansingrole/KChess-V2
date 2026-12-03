@@ -43,9 +43,13 @@ async fn an_archive_is_imported_through_the_core() {
     assert_eq!(imported["added"], 2);
     assert_eq!(imported["database"]["name"], "twic1620g");
     // And a `.7z`, as Lumbra's Gigabase and CCRL publish their games: the core's own fixture,
-    // the unit tests' games forty times (`src/gamedb/fixtures/README.md`).
+    // the unit tests' games forty times (`crates/kchess-core-gamedb/src/gamedb/fixtures/README.md`).
     let path = files.path().join("CCRL-4040.[120].pgn.7z");
-    std::fs::write(&path, include_bytes!("../../src/gamedb/fixtures/many.7z")).expect("saves");
+    std::fs::write(
+        &path,
+        include_bytes!("../../../kchess-core-gamedb/src/gamedb/fixtures/many.7z"),
+    )
+    .expect("saves");
     let imported = core
         .call("gameDbImport", vec![json!(path.to_string_lossy())])
         .await

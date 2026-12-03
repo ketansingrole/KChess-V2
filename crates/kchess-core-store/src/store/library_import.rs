@@ -24,7 +24,7 @@ use kchess_domain::library::MAX_STUDIES;
 use kchess_domain::misc::value::J;
 
 /// Migrate an earlier release's document atomically, retaining it unchanged on any failure.
-pub(crate) fn migrate_studies(db: &Connection) -> Result<()> {
+pub fn migrate_studies(db: &Connection) -> Result<()> {
     let Some(body) = read_document_text(db, STUDIES)? else {
         return Ok(());
     };
@@ -72,7 +72,7 @@ pub(crate) fn read_studies(db: &Connection) -> Result<Vec<Study>> {
 }
 
 /// Which stored studies a read decodes; the rest are their id alone.
-pub(crate) enum StudyBodies<'a> {
+pub enum StudyBodies<'a> {
     All,
     /// Only the study with this id (none: no study at all).
     Only(Option<&'a str>),
@@ -80,7 +80,7 @@ pub(crate) enum StudyBodies<'a> {
 
 /// The `studies` table in order. A damaged row, one stored under another id, or more studies
 /// than the library holds refuses the whole read, so no edit can drop what it could not read.
-pub(crate) fn read_study_rows(db: &Connection, bodies: StudyBodies) -> Result<Vec<Stored>> {
+pub fn read_study_rows(db: &Connection, bodies: StudyBodies) -> Result<Vec<Stored>> {
     let (all, target) = match bodies {
         StudyBodies::All => (true, None),
         StudyBodies::Only(target) => (false, target),
@@ -138,7 +138,7 @@ fn decode_study_row(db: &Connection, id: &str, body: &str) -> Result<Study> {
     Ok(study)
 }
 
-pub(crate) fn read_mistakes(db: &Connection) -> Result<Vec<Drill>> {
+pub fn read_mistakes(db: &Connection) -> Result<Vec<Drill>> {
     Ok(read_document_text(db, MISTAKES)?
         .and_then(|body| decode_mistakes_text(&body))
         .unwrap_or_default())

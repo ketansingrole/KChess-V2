@@ -81,7 +81,7 @@ impl EngineContext {
 
 /// Stops every engine owner: the computer's search, the analysis and the running review, whose
 /// engine closes. With `close`, the search's and the analysis' engines close too.
-pub(crate) fn stop_engines(
+pub fn stop_engines(
     search: &search::Search,
     analysis: &analysis::Analysis,
     reviews: &review::Reviews,

@@ -41,11 +41,11 @@ To reproduce CI's Linux build locally, start Docker (on macOS, `brew install col
   its `core_api!` declaration (`crates/kchess-contracts/src/core_api.rs`).
 - A new setting is a field of the `Settings` type with its default in
   `crates/kchess-contracts/src/defaults.rs`, its check in `crates/kchess-contracts/src/check/accounts.rs`,
-  and its column: a new entry at the end of `MIGRATIONS` in `crates/kchess-core/src/store/migrations.rs`
+  and its column: a new entry at the end of `MIGRATIONS` in `crates/kchess-core-store/src/store/migrations.rs`
   (never edit an earlier migration). The store reads and writes every field by its name.
 - Be gentle with Lichess. Bulk downloads run one request at a time, and every request names its
   account and kind for the data-usage counters (`Policy::usage` in
-  `crates/kchess-core/src/lichess/policy.rs`).
+  `crates/kchess-core-lichess/src/lichess/policy.rs`).
 
 ## Licensing of contributions
 

@@ -24,7 +24,7 @@ mod sources;
 use sources::Source;
 
 /// The core's table files, `<name> <bytes> <sha256>` a line.
-const TABLE_FILES: &str = include_str!("../../../crates/kchess-core/src/tablebase/files.txt");
+const TABLE_FILES: &str = include_str!("../../../crates/kchess-core-store/src/tablebase/files.txt");
 
 /// The longest a request may take, connecting included.
 const MAX_SECONDS: u32 = 60;
@@ -850,7 +850,14 @@ c136acdf343293c45252906fee91e3b561fb26a936979f52dbe04bb649a2fd86  lichess_db_sta
     }
 
     /// The core's shipped sources: the crate its services stand on, and the services.
-    const CORE_SOURCES: [&str; 2] = ["crates/kchess-core-base/src", "crates/kchess-core/src"];
+    const CORE_SOURCES: [&str; 6] = [
+        "crates/kchess-core-base/src",
+        "crates/kchess-core-store/src",
+        "crates/kchess-core-lichess/src",
+        "crates/kchess-core-gamedb/src",
+        "crates/kchess-core-engine/src",
+        "crates/kchess-core/src",
+    ];
 
     #[test]
     fn every_third_party_address_is_a_source() {
