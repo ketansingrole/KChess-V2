@@ -78,7 +78,7 @@ impl AnalysisPage {
     /// Pick a PGN or FEN file and import it, as if its text were pasted; one that cannot be
     /// read says so under the field.
     pub(super) fn choose_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        crate::links::choose_game_file(window, cx, |this, text, window, cx| match text {
+        kchess_board::export::choose_game_file(window, cx, |this, text, window, cx| match text {
             Some(text) => {
                 this.import
                     .update(cx, |field, cx| field.set_value(text, window, cx));
@@ -113,13 +113,15 @@ impl AnalysisPage {
             return;
         }
         // A Lichess game or study link is read as Paste and Quick Pick read it.
-        match crate::links::classify(&text) {
-            Some(crate::links::Link::Game(link)) => return self.import_game(link, window, cx),
-            Some(crate::links::Link::StudyChapter { study, chapter }) => {
+        match kchess_board::pasted::classify(&text) {
+            Some(kchess_board::pasted::Pasted::Game(link)) => {
+                return self.import_game(link, window, cx);
+            }
+            Some(kchess_board::pasted::Pasted::StudyChapter { study, chapter }) => {
                 return self.import_study(study, chapter, window, cx);
             }
             // Opened from the synced games, where a missing one is said with Sync.
-            Some(crate::links::Link::ChesscomGame(id)) => {
+            Some(kchess_board::pasted::Pasted::ChesscomGame(id)) => {
                 self.importing = None;
                 window.close_dialog(cx);
                 window.defer(cx, move |window, cx| {
