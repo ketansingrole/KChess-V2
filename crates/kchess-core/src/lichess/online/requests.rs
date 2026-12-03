@@ -48,6 +48,11 @@ pub(crate) struct Listen {
     pub(crate) game_id: String,
     /// What the player is told when Lichess refuses the request (the seek's rules).
     pub(crate) refused: Option<&'static str>,
+    /// The account's challenges come on this stream, with its login: each time it opens, the
+    /// inbox is brought up to date from Lichess's listing. A reconnect replays only the
+    /// challenges still open, so one withdrawn or answered while the stream was down stayed in
+    /// the inbox (2026-12-03, `simulation::challenges`).
+    pub(crate) challenges: Option<Auth>,
 }
 
 /// The form fields of a seek or challenge.

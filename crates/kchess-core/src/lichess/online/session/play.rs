@@ -149,6 +149,7 @@ impl OnlineSession {
             account,
             game_id: id.to_string(),
             refused: None,
+            challenges: None,
         };
         let request =
             StreamRequest::get(format!("/api/board/game/stream/{}", path_segment(id)), auth);

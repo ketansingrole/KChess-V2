@@ -47,6 +47,7 @@ impl OnlineSession {
             }
             st.attach_generation += 1;
             st.attaching_account.clear();
+            st.attaching_game.clear();
             let leaving_correspondence = st
                 .live
                 .as_ref()
@@ -88,6 +89,11 @@ impl OnlineSession {
                 .pending_challenge
                 .take()
                 .map(|id| (id, st.current_account.clone()));
+            // It may have been accepted already, with the stream that would say so ended here:
+            // its game is on until Lichess confirms the withdrawal (`cancel_challenge`).
+            if let Some((id, _)) = &cancel_pending {
+                st.started_elsewhere(id);
+            }
             (phase_report, cancel_pending)
         };
         // The accounts the ended streams covered are watched until a new stream covers them.
@@ -136,19 +142,29 @@ impl OnlineSession {
 
     /// Open a known game of `account` on the board: its event stream, then its game stream.
     pub async fn attach(&self, account: &str, id: &str) -> CoreResult<()> {
-        if self.st().is_live(id) {
-            return Ok(());
-        }
         let generation = {
             let mut st = self.st();
+            if st.is_live(id) {
+                return Ok(());
+            }
+            // This game is being opened already: a second opening would cancel the first, and its
+            // caller would hear the game failed though it comes to the board (2026-12-03: an
+            // accepted challenge's game, opened by the accept and by the event stream's
+            // `gameStart`, answered "Attachment cancelled.").
+            if st.attaching_game == id {
+                return Ok(());
+            }
             st.attach_generation += 1;
+            st.attaching_account = account.to_string();
+            st.attaching_game = id.to_string();
             st.attach_generation
         };
-        self.st().attaching_account = account.to_string();
         let outcome = self.attach_inner(account, id, generation).await;
         let current = self.attachment_current(generation);
         if current {
-            self.st().attaching_account.clear();
+            let mut st = self.st();
+            st.attaching_account.clear();
+            st.attaching_game.clear();
         }
         match outcome {
             Err(_) if !current => Err(CoreError::aborted("Attachment cancelled.")),
@@ -198,6 +214,7 @@ impl OnlineSession {
             let mut st = self.st();
             st.attach_generation += 1;
             st.attaching_account.clear();
+            st.attaching_game.clear();
             st.resume_attempt += 1;
             st.recovery_unverified = true;
             st.resume_attempt
@@ -615,8 +632,10 @@ impl OnlineSession {
     /// List `account`'s challenges in the background: the games answer without waiting for it
     /// (Lichess can take a request's whole deadline, 30 s, to list them), and what it finds reaches
     /// the app as events (`ChallengeReceived`, the inbox's `ChallengesUpdate`). One listing an
-    /// account at a time; asked again while one runs, that one answers.
-    fn list_challenges_later(&self, account: &str, auth: Auth) {
+    /// account at a time; asked again while one runs, that one answers. While the account's event
+    /// stream is open, a listing that failed for now is asked again (`RETRY`): it is what drops
+    /// the challenges withdrawn or answered while the stream was down.
+    pub(super) fn list_challenges_later(&self, account: &str, auth: Auth) {
         if !crate::tasks::lock(&self.inner.listing_challenges).insert(account.to_string()) {
             return;
         }
@@ -629,11 +648,23 @@ impl OnlineSession {
                 this.inner.challenges.listing_ended(&account);
                 crate::tasks::lock(&this.inner.listing_challenges).remove(&account);
             });
-            this.sync_challenges(&account, &auth).await;
+            let (mut failures, mut waited) = (0, std::time::Duration::ZERO);
+            while let Err(cause) = this.sync_challenges(&account, &auth).await {
+                if !super::worth_retrying(&cause)
+                    || waited >= super::RETRY_FOR
+                    || !this.has_event_stream(&account)
+                {
+                    break;
+                }
+                let wait = super::RETRY.after(failures);
+                tokio::time::sleep(wait).await;
+                (failures, waited) = (failures + 1, waited + wait);
+            }
         });
     }
 
-    async fn sync_challenges(&self, account: &str, auth: &Auth) {
+    /// One listing of `account`'s challenges: the failure of the request, if it failed.
+    async fn sync_challenges(&self, account: &str, auth: &Auth) -> CoreResult<()> {
         let listed = self
             .inner
             .lichess
@@ -650,7 +681,7 @@ impl OnlineSession {
                         format!("Could not load challenges: {account} {}", cause.message),
                     );
                 }
-                return;
+                return Err(cause);
             }
         };
         let Some(fresh) = self.inner.challenges.sync(account, &listed) else {
@@ -658,10 +689,11 @@ impl OnlineSession {
                 Level::Warn,
                 format!("Lichess returned an invalid challenge list: {account}"),
             );
-            return;
+            return Ok(());
         };
         for info in fresh {
             self.emit(CoreEvent::ChallengeReceived(Box::new(info)));
         }
+        Ok(())
     }
 }
