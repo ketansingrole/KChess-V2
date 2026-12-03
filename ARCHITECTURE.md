@@ -12,7 +12,8 @@ apps/
     src/e2e/             End-to-end tests that drive the whole app headless
   cli/                   `kchess-cli`, the command line
 crates/
-  kchess-domain/         Chess, PGN, review, training and library document rules
+  kchess-domain/         Chess, PGN, review, training and library document rules, and what
+                         pasted text is
   kchess-games/          Sessions as frontends drive them: computer, over-the-board, puzzle,
                          archive and Game history, and the round a broadcast opens at
   kchess-contracts/      `CoreApi`, its typed calls, its events and the serde types frontends decode
@@ -36,8 +37,7 @@ crates/
                          with Undo, the accounts' Lichess engines
   kchess-board/          The board and what every board page shares: game sessions, notation,
                          sounds, voice and the microphone, what pages know of the live game,
-                         the puzzle board and database, exporting games, finding players,
-                         what pasted text is
+                         the puzzle board and database, exporting games, finding players
   kchess-nav/            Pages as the shell drives them: what a page declares, opening one from
                          another, the board pages' layout
   kchess-explorer/       The opening explorer and tablebases, shown by Analysis, Openings and the
