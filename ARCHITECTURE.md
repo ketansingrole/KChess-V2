@@ -16,6 +16,8 @@ crates/
   kchess-games/          Sessions as frontends drive them: computer, over-the-board, puzzle,
                          archive and Game history, and the round a broadcast opens at
   kchess-contracts/      `CoreApi`, its typed calls, its events and the serde types frontends decode
+  kchess-core-base/      What the core's services stand on: its task scope, clock, network and
+                         downloads, the host it answers to, the profile lock and its secrets
   kchess-core/           The headless core: storage, engines, Lichess, puzzles, reviews, voice
   kchess-client/         The core as a frontend holds it, without the core: the handle, the
                          service's protocol and socket, the profile's layout

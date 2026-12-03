@@ -141,7 +141,7 @@ whose CI did not run and pass every job, and every push to `main` runs CI to the
 - Never log tokens, passwords, request bodies or PGNs; the diagnostics export redacts Bearer
   tokens, `lip_`/`lio_` keys, OAuth codes and emails. Cancellations log at debug.
 - Expected cancellations stay distinguishable from failures (a cancelled search is an
-  `AbortError`). A panic in a core task is caught and logged (`kchess-core/src/panics.rs`,
+  `AbortError`). A panic in a core task is caught and logged (`kchess-core-base/src/panics.rs`,
   `tasks.rs`).
 
 ## Lifecycle ownership
@@ -181,7 +181,7 @@ reduced motion, so dialogs and popovers are at rest when a test clicks them.
 - `fuzz/` holds cargo-fuzz targets for PGN, FEN, UCI output, online events and the game tree,
   over the typed rules; `check` builds them when the rules change, and
   `.github/workflows/fuzz.yml` runs them.
-- Every third-party address the core reaches is in `crates/kchess-core/src/sources.rs`, with who
+- Every third-party address the core reaches is in `crates/kchess-core-base/src/sources.rs`, with who
   runs it; xtask's `every_third_party_address_is_a_source` refuses one anywhere else. Each
   download there has a check in `cargo xtask source-check`, which asks for a small part of it (an
   archive's index, a release listing, a file's first bytes) and fails naming the source and its
