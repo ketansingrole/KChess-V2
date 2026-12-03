@@ -674,7 +674,7 @@ pub fn restrict_database(path: &Path, host: &dyn Host, tag: &str) {
 }
 
 #[cfg(not(unix))]
-pub(crate) fn restrict_database(_path: &Path, _host: &dyn Host, _tag: &str) {}
+pub fn restrict_database(_path: &Path, _host: &dyn Host, _tag: &str) {}
 
 #[cfg(test)]
 mod tests {
