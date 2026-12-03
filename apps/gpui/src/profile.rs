@@ -1,11 +1,11 @@
 //! Where the app keeps its data: the profile every KChess release has used, with its games,
 //! settings and accounts. `KCHESS_USER_DATA_DIR` picks another profile (isolated tests,
-//! development with fresh data); `kchess_service::Layout` resolves it, as it does for the CLI.
+//! development with fresh data); `kchess_client::Layout` resolves it, as it does for the CLI.
 
 use std::path::PathBuf;
 
 /// The product name, which names the profile folder.
-pub const APP_NAME: &str = kchess_service::layout::APP_NAME;
+pub const APP_NAME: &str = kchess_client::layout::APP_NAME;
 
 #[cfg(test)]
 thread_local! {
@@ -21,7 +21,7 @@ pub fn data_dir() -> std::io::Result<PathBuf> {
         std::fs::create_dir_all(&dir)?;
         return Ok(dir);
     }
-    let dir = kchess_service::Layout::current().profile();
+    let dir = kchess_client::Layout::current().profile();
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }
@@ -33,7 +33,7 @@ mod tests {
     #[test]
     fn an_isolated_profile_keeps_its_own_engine() {
         let folder = tempfile::tempdir().expect("a profile");
-        let config = kchess_service::Layout::current().config(folder.path(), true);
+        let config = kchess_client::Layout::current().config(folder.path(), true);
         let engine = config.managed_engine_dir.expect("a managed engine folder");
         assert!(engine.starts_with(folder.path()), "{}", engine.display());
     }

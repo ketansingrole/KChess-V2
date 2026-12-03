@@ -321,8 +321,9 @@ older one; nothing tries to make two versions work together.
   service stops. Both configure it through `kchess_client::Layout` (`layout.rs`): the profile, the
   engines, the speech helper, the service binary and the test switches, read once as the frontend
   starts. `kchess-client` does not depend on the core: an embedded core is opened by
-  `kchess_service::embed`, which the app's and the CLI's `core.rs` pass in, so the crates the app
-  is built from do not rebuild when the core changes.
+  `kchess_service::embed`, which the CLI's `core.rs` passes in, and the app's only with its
+  `embedded-core` feature (its tests and benchmark), so neither the crates the app is built from
+  nor the shipped app rebuild when the core changes.
 - One protocol, wherever the core runs. A core in the frontend's own process is served by the
   service's own connection handler (`server::handle`) over an in-process pipe
   (`kchess_service::embedded`): the same frames, token, connection ids, event routing and
@@ -336,6 +337,8 @@ older one; nothing tries to make two versions work together.
   seconds after they disconnect.
 - **A core in this process.** `KCHESS_CORE_MODE=embedded` serves the core in the frontend's own
   process for tests that need no second process (the app's end-to-end tests), over the protocol.
+  The app can only with `embedded-core`; a build without it that finds no service beside it says
+  the service is missing, rather than run a core the command line and other windows cannot share.
 
 ## Install, update and uninstall
 
@@ -346,7 +349,9 @@ download, as it is today.
 ### Size
 
 - The core lives in the service binary; the app keeps only what it calls directly (rules, the
-  socket client).
+  socket client). The app links none of the core (xtask's `boundaries` test): until 2026-12-03 it
+  did, to embed one when no service was beside it, and a third of the debug app's symbols were
+  the core's, every one of them also in the service.
 - Two installed copies of KChess hold two copies of the service binary on disk. Only one ever runs
   per profile.
 
