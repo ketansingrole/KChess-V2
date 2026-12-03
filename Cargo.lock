@@ -4664,22 +4664,20 @@ dependencies = [
 name = "kchess-core"
 version = "2026.11.11"
 dependencies = [
- "aes-gcm",
  "base64 0.23.1",
  "bytes",
  "bzip2",
  "flate2",
  "futures-util",
  "getrandom 0.4.3",
- "http",
  "kchess-contracts",
+ "kchess-core-base",
  "kchess-delta",
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
  "kchess-testkit",
  "kchess-voice",
- "keyring",
  "reqwest",
  "rusqlite",
  "rustix",
@@ -4690,6 +4688,33 @@ dependencies = [
  "sha2 0.11.1",
  "shakmaty",
  "shakmaty-syzygy",
+ "tar",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "zip",
+]
+
+[[package]]
+name = "kchess-core-base"
+version = "2026.11.11"
+dependencies = [
+ "aes-gcm",
+ "base64 0.23.1",
+ "bytes",
+ "futures-util",
+ "getrandom 0.4.3",
+ "http",
+ "kchess-contracts",
+ "kchess-delta",
+ "kchess-hack",
+ "kchess-host",
+ "keyring",
+ "reqwest",
+ "rustix",
+ "ruzstd",
+ "serde",
+ "serde_json",
  "tar",
  "tempfile",
  "tokio",
