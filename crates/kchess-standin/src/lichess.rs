@@ -1,5 +1,5 @@
-//! A stand-in Lichess for the end-to-end tests: one HTTP/1.1 server on 127.0.0.1 for the whole test
-//! process, which the core reaches through its test origin. Tests run side by side, so each one
+//! A stand-in Lichess for the app's end-to-end tests and `cargo xtask bench`: one HTTP/1.1 server
+//! on 127.0.0.1 for the whole process, which the core reaches through its test origin. Tests run side by side, so each one
 //! that signs in (`Harness::signed_in`) has a `Session` of its own, told apart by its login.
 //!
 //! A request without a login is dropped unanswered: to every test that does not sign in, Lichess
@@ -168,6 +168,9 @@ pub struct Session {
     /// The seconds after 2020-01-01 00:00:00 UTC at which the account's own studies last
     /// changed, as their `Last-Modified` says: long before this computer's clock.
     pub studies_edited: u32,
+    /// The game plays this line by itself, one move every `LINE_MOVE_EVERY` from when its board
+    /// stream opens, each stream from the start (`cargo xtask bench`): nobody moves.
+    pub autoplay: Option<&'static [&'static str]>,
     /// Counts changes: a game stream sends the state again whenever this moves on.
     version: usize,
 }
@@ -210,6 +213,10 @@ struct Server {
     played: Mutex<HashMap<String, u64>>,
 }
 
+#[allow(
+    clippy::expect_used,
+    reason = "without a port there is no stand-in, and every test reaching it fails"
+)]
 fn server() -> &'static Server {
     static SERVER: OnceLock<Server> = OnceLock::new();
     SERVER.get_or_init(|| Server {
@@ -235,6 +242,20 @@ pub fn base() -> String {
     server().http.base().to_string()
 }
 
+/// Every permission KChess asks Lichess for, comma-separated, as `/api/token/test` grants a
+/// login made since they were all asked for (`grant_every_scope`).
+static EVERY_SCOPE: OnceLock<String> = OnceLock::new();
+
+/// The permissions KChess asks for (the core's `OAUTH_SCOPES`): the stand-in does not depend on
+/// the core, so its user names them once before signing in.
+pub fn grant_every_scope(scopes: &[&str]) {
+    EVERY_SCOPE.get_or_init(|| scopes.join(","));
+}
+
+fn every_scope() -> String {
+    EVERY_SCOPE.get().cloned().unwrap_or_default()
+}
+
 /// A new session, and the code that signs in to it.
 pub fn session(username: &str, game: bool) -> (String, Handle) {
     let server = server();
@@ -254,6 +275,10 @@ pub fn session(username: &str, game: bool) -> (String, Handle) {
 
 /// Return from the login page to the core's callback, as the browser does; `url` is the page the
 /// core asked to open.
+#[allow(
+    clippy::expect_used,
+    reason = "a test's step: a login the core cannot finish fails the test"
+)]
 pub fn return_from_login(url: &str, code: &str) {
     let query = url.split_once('?').map_or("", |(_, query)| query);
     let param = |name: &str| {
@@ -347,7 +372,7 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
                         let scopes = if session.lock().old_login {
                             "board:play,challenge:read,challenge:write".to_string()
                         } else {
-                            kchess_core::lichess::oauth::OAUTH_SCOPES.join(",")
+                            every_scope()
                         };
                         json!({ "scopes": scopes, "expires": null })
                     })
@@ -660,8 +685,8 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
         }
         ("GET", "/display") => {
             let cover: &[u8] = match request.query("path").as_deref() {
-                Some("light.png") => include_bytes!("../../build/icon-light.png"),
-                Some("dark.png") => include_bytes!("../../build/icon-dark.png"),
+                Some("light.png") => include_bytes!("../../../apps/gpui/build/icon-light.png"),
+                Some("dark.png") => include_bytes!("../../../apps/gpui/build/icon-dark.png"),
                 _ => return not_found(out),
             };
             return kchess_testkit::respond(out, 200, "image/png", cover);
@@ -768,6 +793,7 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     }
     // Nobody signed in: no answer at all.
     let Some(session) = session else {
+        unknown_path(&request);
         return Ok(());
     };
     if session.lock().revoked {
@@ -833,6 +859,15 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     }
     if let Some(answered) = own_studies(&session, request.method.as_str(), path, out) {
         return answered;
+    }
+    // The account's own profile, as anyone's: the Online page shows it with its rating history.
+    let own = format!("/api/user/{}", session.lock().username.to_lowercase());
+    if request.method == "GET" && path.to_lowercase() == own {
+        let username = session.lock().username.clone();
+        return reply(out, &account(&username));
+    }
+    if request.method == "GET" && path.to_lowercase() == format!("{own}/rating-history") {
+        return reply(out, &json!([]));
     }
     match (request.method.as_str(), path) {
         ("GET", "/api/account") => {
@@ -940,6 +975,17 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
                 return refuse(
                     out,
                     &json!({ "error": "This game cannot be played with the Board API." }),
+                );
+            }
+            let autoplay = session.lock().autoplay;
+            if let Some(line) = autoplay {
+                let since = Instant::now();
+                let watched = session.clone();
+                return stream(
+                    out,
+                    vec![first],
+                    move || !watched.lock().board_refused,
+                    move |sent| line_game_next(line, sent, since),
                 );
             }
             let mut seen = seen;
@@ -1113,7 +1159,10 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
             .or_else(|| organiser_write(&session, &request, out))
             .or_else(|| team_signed(&session, &request, out))
             .or_else(|| broadcast_write(&session, &request, out))
-            .unwrap_or_else(|| not_found(out)),
+            .unwrap_or_else(|| {
+                unknown_path(&request);
+                not_found(out)
+            }),
     }
 }
 
@@ -1310,6 +1359,7 @@ const TCEC_FRC: &str = "[Event \"TCEC FRC 7\"]\n[Date \"2026.03.01\"]\n[White \"
      [Black \"Random\"]\n[Result \"0-1\"]\n\n1. e4 e5 0-1\n\n";
 
 /// TCEC's compact zip: every game, then the standard competitions' and Chess960's files.
+#[allow(clippy::expect_used, reason = "a zip written to memory")]
 fn tcec_zip() -> Vec<u8> {
     use std::io::Write as _;
     use zip::write::SimpleFileOptions;
@@ -1554,6 +1604,139 @@ fn standard_archive(name: &str) -> Option<Vec<u8>> {
         .map(|month| packed(month))
 }
 
+/// What a benchmark (`cargo xtask bench`) plays against the stand-in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Script {
+    /// `Bench` is signed in; nothing happens.
+    Idle,
+    /// `Bench` has a game under way, which plays `line` by itself.
+    Game,
+    /// Every Lichess TV feed plays `line` from the usual start.
+    Tv,
+}
+
+/// The account a benchmark signs in as, with the code `apps/gpui/src/bench.rs` returns from the
+/// login page with.
+pub const BENCH_USERNAME: &str = "Bench";
+const BENCH_CODE: &str = "bench";
+
+/// How often a scripted line moves: the benchmark's line lasts its warm-up and a 30 s run.
+pub const LINE_MOVE_EVERY: Duration = Duration::from_millis(1500);
+
+/// The line a TV feed plays, when a benchmark asks for it.
+static TV_LINE: Mutex<Option<&'static [(&'static str, &'static str)]>> = Mutex::new(None);
+
+/// Sets the stand-in up for one benchmark scenario, playing `line` (UCI moves, each with the FEN
+/// it reaches), and returns its origin: `Bench` signs in with the code the benchmark's login
+/// returns, replacing an earlier scenario's session.
+pub fn bench(script: Script, line: &'static [(&'static str, &'static str)]) -> String {
+    let moves: &'static [&'static str] = Box::leak(
+        line.iter()
+            .map(|(uci, _)| *uci)
+            .collect::<Vec<_>>()
+            .into_boxed_slice(),
+    );
+    let session = Handle(Arc::new(Mutex::new(Session {
+        username: BENCH_USERNAME.to_string(),
+        game: script == Script::Game,
+        autoplay: (script == Script::Game).then_some(moves),
+        ..Session::default()
+    })));
+    let server = server();
+    server
+        .sessions
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(BENCH_CODE.to_string(), session);
+    *TV_LINE.lock().unwrap_or_else(PoisonError::into_inner) =
+        (script == Script::Tv).then_some(line);
+    server.http.base().to_string()
+}
+
+/// A TV feed playing `line` from the usual start, one move every `LINE_MOVE_EVERY` from when it
+/// opens.
+fn tv_line(
+    out: &mut TcpStream,
+    id: &str,
+    players: Value,
+    line: &'static [(&'static str, &'static str)],
+) -> std::io::Result<()> {
+    let featured = json!({
+        "t": "featured",
+        "d": { "id": id, "orientation": "white", "players": players, "fen": START_FEN },
+    });
+    let since = Instant::now();
+    stream(
+        out,
+        vec![featured],
+        || true,
+        move |sent| line_tv_next(line, sent, since),
+    )
+}
+
+/// A scripted game's state after `plies` moves of `line`, `elapsed` into it: each side's clock
+/// (`full`'s ten minutes and five seconds a move) has run for its own moves.
+fn line_state(line: &[&str], plies: usize, elapsed: Duration) -> Value {
+    let every = LINE_MOVE_EVERY.as_millis() as u64;
+    let spent = |side: usize| {
+        let moves = (plies + 1 - side) / 2;
+        (moves as u64 * every).min(elapsed.as_millis() as u64)
+    };
+    let increment = |side: usize| ((plies + 1 - side) / 2) as u64 * 5_000;
+    json!({
+        "type": "gameState",
+        "moves": line[..plies].join(" "),
+        "wtime": 600_000 - spent(0) + increment(0),
+        "btime": 600_000 - spent(1) + increment(1),
+        "winc": 5_000,
+        "binc": 5_000,
+        "status": "started"
+    })
+}
+
+/// A scripted game's next state on a board stream opened at `since`, once its time has come
+/// (`sent` lines so far, `gameFull` first).
+fn line_game_next(line: &[&str], sent: usize, since: Instant) -> Option<Value> {
+    let plies = sent;
+    (plies <= line.len() && since.elapsed() >= LINE_MOVE_EVERY * plies as u32)
+        .then(|| line_state(line, plies, since.elapsed()))
+}
+
+/// A scripted TV game's next move on a feed opened at `since`, once its time has come (`sent`
+/// lines so far, `featured` first): each side's clock loses a second a move.
+fn line_tv_next(line: &[(&str, &str)], sent: usize, since: Instant) -> Option<Value> {
+    let ply = sent;
+    (ply >= 1 && ply <= line.len() && since.elapsed() >= LINE_MOVE_EVERY * ply as u32).then(|| {
+        let (uci, fen) = line[ply - 1];
+        let seconds = |side: usize| 600 - ((ply + 1 - side) / 2) as u64;
+        json!({
+            "t": "fen",
+            "d": { "fen": fen, "lm": uci, "wc": seconds(0), "bc": seconds(1) }
+        })
+    })
+}
+
+/// The requests the stand-in has no answer for, as "GET /api/…", which a benchmark reports.
+static UNKNOWN: Mutex<std::collections::BTreeSet<String>> =
+    Mutex::new(std::collections::BTreeSet::new());
+
+fn unknown_path(request: &Request) {
+    UNKNOWN
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(format!("{} {}", request.method, request.path()));
+}
+
+/// Every request so far the stand-in had no answer for.
+pub fn unknown() -> Vec<String> {
+    UNKNOWN
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .cloned()
+        .collect()
+}
+
 fn not_found(out: &mut TcpStream) -> std::io::Result<()> {
     kchess_testkit::json(out, 404, &json!({ "error": "Not found" }))
 }
@@ -1670,6 +1853,20 @@ fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()
     // The watched player's profile, which Players opens.
     if method == "GET" && path.eq_ignore_ascii_case(&format!("/api/user/{WATCHED_PLAYER}")) {
         return Some(reply(out, &account(WATCHED_PLAYER)));
+    }
+    // The benchmark's account, whose profile the Online page reads without signing in.
+    if method == "GET" && path.eq_ignore_ascii_case(&format!("/api/user/{BENCH_USERNAME}")) {
+        return Some(reply(out, &account(BENCH_USERNAME)));
+    }
+    // While the benchmark's TV plays, its game's spectators say nothing.
+    if method == "GET"
+        && path == format!("/api/game/{TV_FEATURED}/chat")
+        && TV_LINE
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
+    {
+        return Some(reply(out, &json!({ "lines": [] })));
     }
     // A game's spectator stream: its description, then nothing until the app hangs up. Every
     // one is noted, so a test sees a game opened that should not have been.
@@ -1864,7 +2061,7 @@ fn bulk_pairings(
         ("GET", "") => reply(out, &json!({ "bulks": session.bulks })),
         ("POST", "") => {
             let body = &request.body;
-            let now = kchess_games::now_ms() as i64;
+            let now = now_ms() as i64;
             let pair_at = form_value(body, "pairAt").and_then(|at| at.parse::<i64>().ok());
             let games: Vec<Value> = players
                 .iter()
@@ -2042,6 +2239,15 @@ fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
     {
         if channel == "featured" {
             sent(request);
+        }
+        // The benchmark's TV plays its line on every channel, Top rated (`best`, which the Watch
+        // page opens first and the tests leave failing) among them.
+        if let Some(line) = *TV_LINE.lock().unwrap_or_else(PoisonError::into_inner) {
+            let id = games
+                .iter()
+                .find(|game| game.0 == channel)
+                .map_or(TV_FEATURED, |game| game.1);
+            return Some(tv_line(out, id, players, line));
         }
         let (_, id, _, fen, _) = games.iter().find(|game| game.0 == channel)?;
         let featured = json!({
@@ -2679,9 +2885,9 @@ fn activity(name: &str) -> Value {
     let day = |ago: u64, body: Value| {
         let start = today - (ago + shift) * DAY;
         let mut day = json!({ "interval": { "start": start, "end": start + DAY } });
-        day.as_object_mut()
-            .expect("an object")
-            .extend(body.as_object().expect("an object").clone());
+        if let (Some(day), Some(body)) = (day.as_object_mut(), body.as_object()) {
+            day.extend(body.clone());
+        }
         day
     };
     let (win, loss) = (1 + seed % 6, seed % 4);
@@ -2783,10 +2989,10 @@ fn showcase_history() -> Value {
         let points: Vec<Value> = ratings
             .iter()
             .enumerate()
-            .map(|(index, rating)| {
+            .filter_map(|(index, rating)| {
                 let back = jiff::Span::new().days((points - 1 - index) as i64 * every);
-                let day = today.checked_sub(back).expect("a day in range");
-                json!([day.year(), day.month() - 1, day.day(), rating])
+                let day = today.checked_sub(back).ok()?;
+                Some(json!([day.year(), day.month() - 1, day.day(), rating]))
             })
             .collect();
         json!({ "name": name, "points": points })
@@ -3149,3 +3355,6 @@ fn broadcast_write(
         reply(out, &round(BROADCAST_ROUNDS[1]))
     })
 }
+
+#[cfg(test)]
+mod tests;

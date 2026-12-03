@@ -57,6 +57,7 @@ crates/
   kchess-recognise/      A picture of a chess diagram to its position, on this computer alone
   kchess-books/          A chess book's pages: a PDF opened and each page drawn, on this computer
   kchess-testkit/        The loopback HTTP/1.1 server the tests' and xtask's stand-ins answer through
+  kchess-standin/        The stand-in Lichess the app's end-to-end tests and `cargo xtask bench` sign in to
   kchess-hack/           The workspace hack (`cargo hakari`): one feature set for every dependency
 tooling/xtask/           `cargo xtask`: checks, the pre-push hook, release versions, packaging
 fuzz/                    cargo-fuzz targets over the rules (its own workspace; `check` builds it)

@@ -21,7 +21,6 @@ mod chesscom;
 mod computer;
 mod database;
 mod fake_chesscom;
-mod fake_lichess;
 mod fide;
 mod history;
 mod lichess_engines;
@@ -56,10 +55,12 @@ use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt as _};
+// The stand-in Lichess every test that signs in talks to, shared with `cargo xtask bench`.
 use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, ElementId, InputEvent as _, Modifiers, MouseButton,
     MouseDownEvent, MouseUpEvent, Pixels, Point, TestAppContext, Window,
 };
+use kchess_standin::lichess as fake_lichess;
 
 /// How long a step may take to show: real time, since the core answers on its own threads. A
 /// loaded CI runner took over 10 s for an import (2026.10.15); a passing step never waits this out.
@@ -1085,6 +1086,7 @@ fn environment() {
     static SET: OnceLock<()> = OnceLock::new();
     SET.get_or_init(|| {
         let engine = engine();
+        fake_lichess::grant_every_scope(&kchess_core::lichess::oauth::OAUTH_SCOPES);
         let lichess =
             kchess_host::env::var("KCHESS_E2E_LICHESS").unwrap_or_else(fake_lichess::base);
         set("KCHESS_CORE_MODE", "embedded");
