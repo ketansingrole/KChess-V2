@@ -3,29 +3,8 @@
 
 use super::*;
 
-/// Why engine help is held back now (`OnlineState::pause`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Pause {
-    /// Lichess is being asked for a game in progress.
-    Checking,
-    /// Lichess could not be asked, or did not answer: offered again (`check_again`).
-    Unverified,
-    /// A live game is being played, looked for, or not yet seen to end.
-    LiveGame,
-    /// An account is in a Lichess arena and not paused: a game may start any moment.
-    Arena,
-}
-
-impl Pause {
-    pub fn text(self) -> &'static str {
-        match self {
-            Pause::Checking => "Checking Lichess for a game in progress…",
-            Pause::Unverified => "Couldn't check Lichess for a game in progress",
-            Pause::LiveGame => "Paused during your Lichess game",
-            Pause::Arena => "Paused while you're in a Lichess arena",
-        }
-    }
-}
+/// Why engine help is held back now (`OnlineState::pause`), as the board and the pages know it.
+pub use kchess_board::live_game::Pause;
 
 /// The first wait before a failed check for a game in progress is tried again, and the longest.
 pub(super) const RECHECK_FIRST: Duration = Duration::from_secs(15);
@@ -174,15 +153,4 @@ pub fn check_again(cx: &mut App) {
     if failed {
         resume(state, cx);
     }
-}
-
-/// The Check again link shown where a failed check holds engine help back.
-pub fn check_again_button(id: &'static str) -> gpui_kit::component::button::Button {
-    use gpui_kit::component::Sizable as _;
-    use gpui_kit::component::button::{Button, ButtonVariants as _};
-    Button::new(id)
-        .link()
-        .small()
-        .label("Check again")
-        .on_click(|_, _, cx| check_again(cx))
 }

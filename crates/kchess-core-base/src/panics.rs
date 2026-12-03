@@ -12,7 +12,7 @@ static HOST: RwLock<Option<Weak<dyn Host>>> = RwLock::new(None);
 static INSTALL: Once = Once::new();
 
 /// Send panics to `host`'s log from now on, keeping the previous hook (stderr) as well.
-pub(crate) fn report_to(host: &Arc<dyn Host>) {
+pub fn report_to(host: &Arc<dyn Host>) {
     if let Ok(mut current) = HOST.write() {
         *current = Some(Arc::downgrade(host));
     }

@@ -110,7 +110,7 @@ needed only Practice. Watch came last of the pages that rarely change
 player's name opened their profile there (`player_search::player_link`, answered by the Players
 page through `OpenPlayer`).
 
-The live Lichess game went back to the app (`apps/gpui/src/online.rs`, 2026-11-20). The pages
+The live Lichess game went back to the app (`apps/gpui/src/online/`, 2026-11-20). The pages
 asked only two things of it, whether engine help may show and whether a game holds the
 connection, so `kchess-board` keeps just those (`live_game::LiveGame`), which the app's game
 keeps up to date and the pages read or observe. Online changes as often as anything in the app
@@ -246,9 +246,20 @@ Each step is one pull request, each green on its own.
   failed only the macOS build.
 - No `unwrap` or `expect` outside tests: a library is linted for them (`cargo xtask check`),
   where the app's binary is not.
-- Tests that need a core, Settings, the theme and a window start `kchess_board::testing::Started`
-  (`test-support`), not the app's end-to-end harness, which a crate cannot reach.
+- Tests that need a core, Settings, the theme and a window start `kchess_board::testing::Started`,
+  not the app's end-to-end harness, which a crate cannot reach. Prefer `Started::scripted`
+  (`test-support`): the test says what each call answers (`kchess_app::scripted::Script`) and when
+  (`Script::hold`), events come when it sends them (`Script::emit`), and everything runs on GPUI's
+  executor, so the test is the same every run and the crate's tests never build the core.
+  `Started::new` (`real-core`) embeds a real core that answers on its own threads in real time;
+  keep it for what only the core can show, since a crate that uses it builds the core for its
+  tests and runs them again whenever the core changes.
   A test of how other pages open a page sets `kchess_nav::testing::OnlyPage`, a shell holding only
   that page.
+- A page opens another by following a `kchess_nav::link::Link` (`kchess_nav::link::follow`), which
+  the page it names answers in `PageView::follow`, never by calling into the other page's crate.
+  What two pages draw alike (a played game's row, the database picker) lives in `kchess-board`.
+  xtask's `no_page_crate_names_another` refuses a page crate depending on another, outside its
+  short list with reasons: each such dependency rebuilt the page after every edit to the other.
 - xtask's checks that name a file by its path (`boundaries.rs`) name its new one: a check that
   cannot find its file fails, as the clocks' did when Puzzle Rush moved.

@@ -205,6 +205,10 @@ pub trait PageView: Render + Focusable + Sized {
     /// Another page is shown in its place.
     fn hidden(_this: &Entity<Self>, _window: &mut Window, _cx: &mut App) {}
 
+    /// Show what another page links to here (`crate::link::follow`); the page is shown already.
+    /// A page that no `Link` names keeps the default, which shows nothing more.
+    fn follow(&mut self, _link: crate::link::Link, _window: &mut Window, _cx: &mut Context<Self>) {}
+
     /// The page has a level to step out of (or into) going `direction`, before the pages visited:
     /// a game in Game history, a broadcast's game.
     fn can_step(&self, _direction: Direction, _cx: &App) -> bool {
@@ -446,6 +450,8 @@ pub struct Registered {
     create: fn(&mut Window, &mut App) -> Rc<dyn AnyPage>,
     places: fn(&App) -> Vec<PageCommand>,
     opened_by: fn() -> Option<Box<dyn gpui_kit::Action>>,
+    /// Shows what a `Link` asks on the page's view.
+    follow: fn(AnyView, crate::link::Link, &mut Window, &mut App),
 }
 
 impl Registered {
@@ -459,8 +465,33 @@ pub const fn register<V: PageView>() -> Registered {
     Registered {
         info: V::INFO,
         create: create::<V>,
+        follow: follow_on::<V>,
         places: V::places,
         opened_by: V::opened_by,
+    }
+}
+
+pub(crate) fn follow_on<V: PageView>(
+    view: AnyView,
+    link: crate::link::Link,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if let Ok(page) = view.downcast::<V>() {
+        page.update(cx, |page, cx| page.follow(link, window, cx));
+    }
+}
+
+/// Have `page`'s `view` show what `link` asks.
+pub(crate) fn follow(
+    page: Page,
+    view: AnyView,
+    link: crate::link::Link,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if let Some(registered) = registry().get(page as usize) {
+        (registered.follow)(view, link, window, cx);
     }
 }
 

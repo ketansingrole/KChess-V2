@@ -908,12 +908,12 @@ pub fn handle(cx: &App) -> Entity<OnlineState> {
 
 pub use crate::accounts::set_active_account;
 
-/// Tells the board and the pages (`kchess_board::live_game`) whether engine help may show and
-/// whether a game holds the connection.
+/// Tells the board and the pages (`kchess_board::live_game`) why engine help is held back, if it
+/// is, and whether a game holds the connection.
 fn tell_live_game(state: &Entity<OnlineState>, cx: &mut App) {
     let state = state.read(cx);
-    let (allowed, busy) = (state.assistance_allowed(), state.busy_with_game());
-    kchess_board::live_game::handle(cx).update(cx, |live, cx| live.set(allowed, busy, cx));
+    let (pause, busy) = (state.pause(), state.busy_with_game());
+    kchess_board::live_game::handle(cx).update(cx, |live, cx| live.set(pause, busy, cx));
 }
 
 pub fn init(cx: &mut App) {
@@ -966,6 +966,12 @@ pub fn init(cx: &mut App) {
     tell_live_game(&state, cx);
     cx.observe(&state, |state, cx| tell_live_game(&state, cx))
         .detach();
+    // A page's Check again (`kchess_board::live_game::check_again_button`).
+    cx.subscribe(
+        &kchess_board::live_game::handle(cx),
+        |_, _: &kchess_board::live_game::CheckAgain, cx| check_again(cx),
+    )
+    .detach();
     let events = cx.global::<AppCore>().events.clone();
     cx.subscribe(&events, {
         let state = state.clone();

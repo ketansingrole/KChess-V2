@@ -207,11 +207,24 @@ pub fn ndjson_stream(
     out.flush()?;
     let mut quiet = Instant::now();
     // A hang-up is seen at once, not at the next keep-alive: the client does not send on a
-    // stream, so a read that ends means it has gone.
+    // stream, so a read that ends means it has gone. One that closed with lines unread reset the
+    // connection, which reads as an error (always on Windows); only a read that timed out
+    // means it still listens.
     out.set_read_timeout(Some(Duration::from_millis(1)))?;
     while open() {
-        if matches!(out.peek(&mut [0u8; 1]), Ok(0)) {
-            return Ok(());
+        match out.peek(&mut [0u8; 1]) {
+            Ok(0) => return Ok(()),
+            Err(error)
+                if !matches!(
+                    error.kind(),
+                    std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::TimedOut
+                        | std::io::ErrorKind::Interrupted
+                ) =>
+            {
+                return Ok(());
+            }
+            _ => {}
         }
         if let Some(line) = next(sent) {
             out.write_all(chunk(&format!("{line}\n")).as_bytes())?;

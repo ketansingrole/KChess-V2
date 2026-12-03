@@ -715,22 +715,39 @@ fn the_spinner_shows_until_the_latest_profile_read_ends(cx: &mut gpui_kit::TestA
     let page = |cx: &mut gpui_kit::App| crate::shell::view::<FriendsPage>(cx).expect("the page");
     let loading = |cx: &mut gpui_kit::App| page(cx).read(cx).loading_profiles();
     app.wait_for_app("the profiles read", |cx| !loading(cx));
+    // What the page itself asked for: Home asks for the account's saved profile too, as the
+    // accounts change, and on Windows Stress (2026-12-03, #611) its request, held with the
+    // page's, read as a second one from the page. Each wait is for the page's own request.
+    let asked = |what: &str| {
+        FriendsPage::profile_reads()
+            .iter()
+            .filter(|line| line.contains(what))
+            .count()
+    };
+    let (lichess, saved) = ("asks Lichess", "asks for the saved profile");
     // The first read waits on its profiles from Lichess, the second on the saved ones.
     let first = app.hold_answers::<Profiles>();
+    let before = asked(lichess);
     app.cx
         .update(|cx| page(cx).update(cx, |page, cx| page.reload_profiles(cx)));
-    // Each wait reports more reads than the one asked for apart from none at all: Linux CI
-    // waited 30 s for the second read once (run 46692453413) and could not say which it was.
-    app.wait_for_app("the first read to ask Lichess", |_| first.held() >= 1);
-    assert_eq!(first.held(), 1, "reads asking Lichess for profiles");
+    app.wait_for_app("the first read to ask Lichess", |_| asked(lichess) > before);
     first.stop_holding();
     let second = app.hold_answers::<CachedProfile>();
+    // Home reads the account's again as a sync ends (Bob's, on Windows), its request held too.
+    app.cx.update(|cx| {
+        let home = crate::shell::view::<crate::pages::home::HomePage>(cx).expect("Home");
+        let card = home.read(cx).activity().expect("the activity card");
+        card.update(cx, |card, cx| card.load("Tester", cx));
+    });
+    app.wait_for_app("Home to ask for the account's saved profile", |_| {
+        second.held() >= 1
+    });
+    let before = asked(saved);
     app.cx
         .update(|cx| page(cx).update(cx, |page, cx| page.reload_profiles(cx)));
     app.wait_for_app("the second read to ask for a saved profile", |_| {
-        second.held() >= 1
+        asked(saved) > before
     });
-    assert_eq!(second.held(), 1, "reads asking for a saved profile");
     second.stop_holding();
     first.release();
     app.holds_for_a_while("the spinner", |_, cx| loading(cx));

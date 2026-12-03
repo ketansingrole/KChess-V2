@@ -20,7 +20,6 @@ use crate::assets::icon;
 use crate::game::played::DatabaseGame;
 use crate::game_db::GameDbHandle;
 use crate::name_dialog::NameDialog;
-use crate::pages::database;
 use crate::studies::{MAX_CHAPTERS, StudyHandle, chapter_items};
 use crate::theme::Palette;
 use crate::widgets::Choice;
@@ -735,9 +734,9 @@ impl StudyBar {
             .read(cx)
             .database_game()
             .map(|game| game.database.clone());
-        let ask = database::target::Ask {
+        let ask = kchess_board::database_target::Ask {
             title: "Save to a database",
-            choices: database::target::targets(
+            choices: kchess_board::database_target::targets(
                 cx.global::<GameDbHandle>().0.read(cx).databases(cx),
                 None,
             ),
@@ -747,7 +746,7 @@ impl StudyBar {
             confirm: "Save".to_string(),
             glyph: "save",
         };
-        database::target::open(ask, window, cx, move |into, name, window, cx| {
+        kchess_board::database_target::open(ask, window, cx, move |into, name, window, cx| {
             save_game(&analysis, into, name, None, window, cx)
         });
     }

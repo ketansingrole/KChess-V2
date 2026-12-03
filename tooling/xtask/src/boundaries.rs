@@ -10,6 +10,9 @@
 //!
 //! It also holds the app's rules of look that span every page (spinners, named selects, corners,
 //! steady clocks), which no test of one page can see.
+//!
+//! And it keeps the documents true to the tree: every path they name exists, and
+//! ARCHITECTURE.md's map lists every crate.
 
 use std::path::Path;
 
@@ -530,8 +533,9 @@ fn a_fenced_block_in_a_doc_comment_is_found() {
 /// The core's crates. A UI crate holds its core through `kchess-client`; one that built these
 /// rebuilt after every edit to the core (2026-11-20: ten did, through `kchess-app` naming
 /// `kchess-service`, which ran their builds and tests again for 91 of the core's 221 commits that
-/// month that touched no frontend). Only their tests may, through `test-support`.
-const CORE_CRATES: [&str; 2] = ["kchess-core", "kchess-service"];
+/// month that touched no frontend). Only their tests may, through `real-core`; `test-support`'s
+/// scripted core builds none.
+const CORE_CRATES: [&str; 3] = ["kchess-core-base", "kchess-core", "kchess-service"];
 
 /// Each UI crate that builds a core crate through the members it always depends on (not an
 /// optional dependency, a test's, or a build script's), as the path it takes.
@@ -628,6 +632,100 @@ fn a_ui_crate_reaching_the_core_is_named_with_its_path() {
             "kchess-board → kchess-app → kchess-service"
         ]
     );
+
+    // What the core's services stand on is the core too: a UI crate reaching for its clock or its
+    // network built it.
+    let metadata = serde_json::json!({ "packages": [
+        package("kchess-app", serde_json::json!([normal("kchess-client")])),
+        package("kchess-client", serde_json::json!([normal("kchess-core-base")])),
+        package("kchess-core-base", serde_json::json!([])),
+    ]});
+    assert_eq!(
+        ui_crates_building_the_core(&metadata),
+        ["kchess-app → kchess-client → kchess-core-base"]
+    );
+}
+
+/* A page crate links into another page through `kchess_nav::link`, never by naming its crate. */
+
+/// The crates that each hold one or more of the app's pages.
+const PAGE_CRATES: [&str; 8] = [
+    "kchess-database",
+    "kchess-history",
+    "kchess-home",
+    "kchess-local",
+    "kchess-practice",
+    "kchess-puzzles",
+    "kchess-studies",
+    "kchess-watch",
+];
+
+/// The page crates one may depend on, with why. Home lists Today's practice, which Practice works
+/// out (`kchess_practice::today`) from its repertoire lines and drills.
+const PAGE_CRATE_DEPENDENCIES: [(&str, &str); 1] = [("kchess-home", "kchess-practice")];
+
+/// Each page crate that depends on another, outside `PAGE_CRATE_DEPENDENCIES`, as `from → to`.
+/// Opening another page goes through `kchess_nav::link::Link`, and what two pages draw alike sits
+/// in `kchess-board` (`game_rows`, `database_target`): naming another page's crate rebuilt the
+/// page after every edit to the other and kept them from building side by side (2026-12-03:
+/// Home named History, Puzzles and Practice; Database, Studies and Practice named one each; Watch
+/// named Database).
+fn page_crates_naming_another(metadata: &serde_json::Value) -> Vec<String> {
+    let mut found = Vec::new();
+    for package in metadata["packages"].as_array().into_iter().flatten() {
+        let Some(name) = package["name"].as_str() else {
+            continue;
+        };
+        if !PAGE_CRATES.contains(&name) {
+            continue;
+        }
+        for dependency in package["dependencies"].as_array().into_iter().flatten() {
+            let Some(used) = dependency["name"].as_str() else {
+                continue;
+            };
+            let allowed = PAGE_CRATE_DEPENDENCIES.contains(&(name, used));
+            if dependency["kind"].is_null() && PAGE_CRATES.contains(&used) && !allowed {
+                found.push(format!("{name} → {used}"));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+#[test]
+fn no_page_crate_names_another() {
+    let text = crate::util::output(
+        "cargo",
+        &["metadata", "--no-deps", "--format-version", "1", "--locked"],
+    )
+    .expect("cargo metadata");
+    let metadata = serde_json::from_str(&text).expect("its JSON");
+    let found = page_crates_naming_another(&metadata);
+    assert!(
+        found.is_empty(),
+        "a page crate names another; follow a `kchess_nav::link::Link` instead: {found:?}"
+    );
+}
+
+#[test]
+fn a_page_crate_naming_another_is_found_but_not_an_allowed_one() {
+    let dependency =
+        |name: &str, kind: Option<&str>| serde_json::json!({ "name": name, "kind": kind });
+    let metadata = serde_json::json!({ "packages": [
+        { "name": "kchess-watch", "dependencies": [
+            dependency("kchess-database", None),
+            dependency("kchess-board", None),
+            // A test's: never in the page's own build.
+            dependency("kchess-history", Some("dev")),
+        ]},
+        { "name": "kchess-home", "dependencies": [dependency("kchess-practice", None)] },
+        { "name": "kchess-gpui", "dependencies": [dependency("kchess-watch", None)] },
+    ]});
+    assert_eq!(
+        page_crates_naming_another(&metadata),
+        ["kchess-watch → kchess-database"]
+    );
 }
 
 /* The app's look: rules that hold across every page, which no test of one page can see. */
@@ -651,7 +749,8 @@ fn app_sources() -> Vec<(String, String)> {
 /// Each item of a UI crate the app is built from compiled only for that crate's own tests, as
 /// `path:line`: the app's tests build the crate without `cfg(test)`, so such an item is missing
 /// from them. A test module is the only test-only item; anything the app's tests use sits behind
-/// the crate's `test-support` feature as well. History's `search_lichess`, test-only on macOS,
+/// the crate's `test-support` feature as well, or `real-core`, which turns `test-support` on and
+/// adds a real core for the crates' own tests (the app's tests embed theirs). History's `search_lichess`, test-only on macOS,
 /// failed only the macOS build (2026-11-19), and a `cfg(test)` check once went quiet unseen.
 fn test_only_items(files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
@@ -664,7 +763,8 @@ fn test_only_items(files: &[(String, String)]) -> Vec<String> {
             let line = line.trim();
             let test_only = line.starts_with("#[cfg(")
                 && line.contains("test")
-                && !line.contains("feature = \"test-support\"");
+                && !line.contains("feature = \"test-support\"")
+                && !line.contains("feature = \"real-core\"");
             let item = lines[index + 1..]
                 .iter()
                 .map(|next| next.trim())
@@ -699,7 +799,7 @@ fn a_test_only_item_is_found_but_not_a_test_module() {
             "crates/kchess-ui/src/a.rs",
             "#[cfg(test)]\nmod tests {}\n#[cfg(all(test, target_os = \"macos\"))]\n\
              #[allow(unused)]\npub fn shown() {}\n#[cfg(any(test, feature = \"test-support\"))]\n\
-             pub fn kept() {}\n",
+             pub fn kept() {}\n#[cfg(any(test, feature = \"real-core\"))]\npub fn real() {}\n",
         ),
         file("apps/gpui/src/a.rs", "#[cfg(test)]\nfn helper() {}\n"),
     ];
@@ -930,4 +1030,110 @@ fn a_look_and_feel_read_by_hand_is_found_with_its_line() {
         ),
     ];
     assert_eq!(frontend_read_by_hand(&files), ["apps/gpui/src/a.rs:3"]);
+}
+
+/* The documents describe the repository as it is. */
+
+/// The folders a document may name a path under, from the repository root.
+const DOCUMENTED: [&str; 6] = [
+    "crates/", "apps/", "tooling/", "docs/", ".github/", ".config/",
+];
+
+/// Build output a document names that is never checked in (`apps/gpui/dist/` is written by
+/// `cargo xtask package`).
+const GENERATED: [&str; 1] = ["apps/gpui/dist/"];
+
+/// Every path a document names in backticks under `DOCUMENTED` (a `:line` or `::item` after it
+/// read off), as `document:line: path`, where `exists` says it is not there.
+fn missing_paths(documents: &[(String, String)], exists: impl Fn(&str) -> bool) -> Vec<String> {
+    let mut found = Vec::new();
+    for (document, text) in documents {
+        for (number, line) in text.lines().enumerate() {
+            for named in line.split('`').skip(1).step_by(2) {
+                let path = named.split(':').next().unwrap_or_default();
+                let path_like = path
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "_./-".contains(c));
+                if !path_like
+                    || !DOCUMENTED.iter().any(|folder| path.starts_with(folder))
+                    || GENERATED.iter().any(|folder| path.starts_with(folder))
+                {
+                    continue;
+                }
+                if !exists(path.trim_end_matches('/')) {
+                    found.push(format!("{document}:{}: {path}", number + 1));
+                }
+            }
+        }
+    }
+    found
+}
+
+/// The repository's documents: the Markdown at its root and in `docs/`.
+fn documents() -> Vec<(String, String)> {
+    let root = root();
+    let mut documents = Vec::new();
+    for folder in [root.clone(), root.join("docs")] {
+        for entry in std::fs::read_dir(&folder).expect("the documents' folder") {
+            let path = entry.expect("an entry").path();
+            if path.extension().is_some_and(|extension| extension == "md") {
+                let name = path.strip_prefix(&root).expect("under the root");
+                let text = std::fs::read_to_string(&path).expect("a document");
+                documents.push((name.display().to_string(), text));
+            }
+        }
+    }
+    documents
+}
+
+/// A path the documents name still exists: 2026-12-03 found two pointing at files that had moved
+/// (`apps/gpui/src/online.rs`, `apps/gpui/src/studies.rs`), which sent a reader looking in vain.
+#[test]
+fn the_documents_name_paths_that_exist() {
+    let root = root();
+    let found = missing_paths(&documents(), |path| root.join(path).exists());
+    assert!(
+        found.is_empty(),
+        "documents name paths that are not there; point them at where the code is now:\n{}",
+        found.join("\n")
+    );
+}
+
+#[test]
+fn a_missing_path_is_found_and_the_rest_are_not() {
+    let documents = [file(
+        "docs/a.md",
+        "See `crates/a/src/lib.rs:12` and `crates/a/src/gone.rs`.\n\
+         Not paths: `cargo xtask check`, `kchess_core::net`, `apps/gpui/dist/KChess.app`,\n\
+         `crates/a/`, `README.md`, `tooling/x/src/{a,b}.rs`.\n",
+    )];
+    let exists = |path: &str| matches!(path, "crates/a/src/lib.rs" | "crates/a");
+    assert_eq!(
+        missing_paths(&documents, exists),
+        ["docs/a.md:1: crates/a/src/gone.rs"]
+    );
+}
+
+/// ARCHITECTURE.md's map lists every crate under `crates/` (as `  name/`): 2026-12-03 it was
+/// missing the three the app gained in November.
+#[test]
+fn the_architecture_map_lists_every_crate() {
+    let root = root();
+    let map = std::fs::read_to_string(root.join("ARCHITECTURE.md")).expect("ARCHITECTURE.md");
+    let mut missing = Vec::new();
+    for entry in std::fs::read_dir(root.join("crates")).expect("crates/") {
+        let path = entry.expect("an entry").path();
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default();
+        if path.join("Cargo.toml").exists() && !map.contains(&format!("\n  {name}/")) {
+            missing.push(name.to_string());
+        }
+    }
+    missing.sort();
+    assert!(
+        missing.is_empty(),
+        "ARCHITECTURE.md's map is missing crates: {missing:?}"
+    );
 }

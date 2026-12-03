@@ -25,7 +25,7 @@ use reqwest::header::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::usage::Meter;
+use crate::meter::Meter;
 use kchess_contracts::error::{CoreError, ErrorKind, Result};
 
 pub use crate::tasks::ABORTED;
@@ -36,7 +36,7 @@ pub use crate::tasks::ABORTED;
 /// through `host`'s transport when there is one (`crate::net`).
 pub fn client(host: &dyn crate::host::Host, silence: Option<Duration>) -> Result<crate::net::Http> {
     let builder = kchess_host::http::client()
-        .user_agent(crate::USER_AGENT)
+        .user_agent(kchess_contracts::USER_AGENT)
         .connect_timeout(CONNECT_TIMEOUT)
         .no_gzip();
     crate::net::Http::build(builder, None, silence, host.transport())
@@ -852,7 +852,10 @@ mod tests {
             .send()
             .await
             .unwrap();
-        let user_agent = format!("user-agent: {}", crate::USER_AGENT.to_lowercase());
+        let user_agent = format!(
+            "user-agent: {}",
+            kchess_contracts::USER_AGENT.to_lowercase()
+        );
         assert!(heads.lock().unwrap()[0].contains(&user_agent));
     }
 

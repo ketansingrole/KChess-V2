@@ -1076,16 +1076,22 @@ mod tests {
 
     /// Run the app's and the core's work until `area` has logged more than `before` lines: the
     /// core answers on a runtime of its own, so this waits in real time, at most five seconds.
-    fn wait_for_log(cx: &mut gpui_kit::TestAppContext, area: &str, before: usize) {
+    /// Wait until the accounts' work has ended and more is logged under `area` than `before`.
+    /// The log is the process's, which the tests running beside this one write to as well: a
+    /// line of theirs once ended the wait while this action was still at work, so the work's
+    /// end is waited for too (its refusal is logged as it ends).
+    fn wait_for_log(cx: &mut gpui_kit::TestAppContext, what: &str, area: &str, before: usize) {
         for _ in 0..500 {
             cx.run_until_parked();
-            if crate::tests::logged_in(area) > before {
+            let working = cx.update(|cx| super::handle(cx).read(cx).working());
+            if !working && crate::tests::logged_in(area) > before {
                 return;
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
+        let working = cx.update(|cx| super::handle(cx).read(cx).working());
         panic!(
-            "nothing more was logged under [{area}]:\n{}",
+            "{what}: still working: {working}; logged under [{area}]:\n{}",
             crate::tests::logged()
         );
     }
@@ -1124,9 +1130,7 @@ mod tests {
                 super::handle(cx).update(cx, |this, cx| action(invalid(), this, window, cx));
             })
             .unwrap();
-            wait_for_log(cx, "accounts", before);
-            let busy = cx.update(|cx| super::handle(cx).read(cx).working());
-            assert!(!busy, "{what}: the refusal ends the work");
+            wait_for_log(cx, what, "accounts", before);
         }
     }
 

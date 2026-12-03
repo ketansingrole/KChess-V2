@@ -84,6 +84,11 @@ thing and to a plain list that says what it should hold, and the two compared af
 refused commands included. `store::studies`'s `random_commands_leave_the_library_its_model_expects`
 is the pattern.
 
+A page's own behaviour (what it shows while a read is out, which answer wins when two race, how
+it reads a failure) is tested in its crate over a scripted core (`kchess_board::testing::Started::
+scripted`, `docs/app-crates.md`): the test makes the order of answers and events, so a race a
+loaded runner hits now and then fails on every run, here first.
+
 The app's end-to-end tests (`apps/gpui/src/e2e`) run the whole app headless over a fresh profile
 with the scripted engine: `cargo test -p kchess-gpui e2e::`, or one area with `e2e::computer`.
 They run with the app's unit tests in `cargo xtask check`, and in CI's `gpui` job on macOS,
@@ -167,7 +172,7 @@ whose CI did not run and pass every job, and every push to `main` runs CI to the
 - Never log tokens, passwords, request bodies or PGNs; the diagnostics export redacts Bearer
   tokens, `lip_`/`lio_` keys, OAuth codes and emails. Cancellations log at debug.
 - Expected cancellations stay distinguishable from failures (a cancelled search is an
-  `AbortError`). A panic in a core task is caught and logged (`kchess-core/src/panics.rs`,
+  `AbortError`). A panic in a core task is caught and logged (`kchess-core-base/src/panics.rs`,
   `tasks.rs`).
 
 ## Lifecycle ownership
@@ -207,7 +212,7 @@ reduced motion, so dialogs and popovers are at rest when a test clicks them.
 - `fuzz/` holds cargo-fuzz targets for PGN, FEN, UCI output, online events and the game tree,
   over the typed rules; `check` builds them when the rules change, and
   `.github/workflows/fuzz.yml` runs them.
-- Every third-party address the core reaches is in `crates/kchess-core/src/sources.rs`, with who
+- Every third-party address the core reaches is in `crates/kchess-core-base/src/sources.rs`, with who
   runs it; xtask's `every_third_party_address_is_a_source` refuses one anywhere else. Each
   download there has a check in `cargo xtask source-check`, which asks for a small part of it (an
   archive's index, a release listing, a file's first bytes) and fails naming the source and its

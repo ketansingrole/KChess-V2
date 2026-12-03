@@ -580,7 +580,9 @@ mod tests {
     #[gpui_kit::test]
     fn only_a_file_that_cannot_be_read_is_logged(cx: &mut gpui_kit::TestAppContext) {
         let dir = tempfile::tempdir().expect("a folder");
-        crate::log::init(dir.path());
+        // The process's log, in the tests' folder that outlives this test: starting it here, in
+        // `dir`, sent every later test's lines to a folder deleted when this one ended.
+        crate::tests::logged();
         let missing = dir.path().join("missing-old-setting.json");
         // A folder where the file should be: there, but not readable as text.
         let unreadable = dir.path().join("unreadable-old-setting.json");

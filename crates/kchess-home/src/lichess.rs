@@ -22,7 +22,8 @@ use crate::rating_history::RatingHistory;
 use crate::theme::{Palette, radii};
 use crate::widgets;
 use crate::widgets::Pressable as _;
-use kchess_history::lichess::{RowDetail, game_row};
+use kchess_board::game_rows::{RowDetail, game_row};
+use kchess_nav::link::Link;
 use kchess_ui::icon;
 
 /// Synced games shown.
@@ -540,10 +541,14 @@ impl Render for LichessActivity {
                     .when(!self.recent.is_empty(), |header| {
                         header.child(crate::view_all("home-lichess-all").on_click(
                             move |_, window, cx| match &all_source {
-                                Source::Lichess => kchess_history::open_lichess(window, cx),
-                                Source::Chesscom(_) => {
-                                    kchess_history::open_account(&all_account, window, cx)
+                                Source::Lichess => {
+                                    kchess_nav::link::follow(Link::LichessGames, window, cx)
                                 }
+                                Source::Chesscom(_) => kchess_nav::link::follow(
+                                    Link::LichessAccount(all_account.clone()),
+                                    window,
+                                    cx,
+                                ),
                             },
                         ))
                     }),
@@ -587,7 +592,11 @@ impl Render for LichessActivity {
                             None,
                             RowDetail::Brief,
                             move |window, cx| {
-                                kchess_history::open_lichess_game(chosen.clone(), window, cx)
+                                kchess_nav::link::follow(
+                                    Link::LichessGame(Box::new(chosen.clone())),
+                                    window,
+                                    cx,
+                                )
                             },
                             &palette,
                         )
@@ -672,45 +681,77 @@ mod tests {
     }
 
     use gpui_kit::AppContext as _;
+    use kchess_app::scripted::Script;
     use kchess_board::testing::Started;
+    use kchess_contracts::calls;
+    use kchess_contracts::types::{CachedProfile, GameLibraryOverview, GamePage};
+
+    /// What a fresh profile's core reads for an account with no synced games and no profile.
+    fn nothing_saved(script: &Script) {
+        script
+            .answer::<calls::GameLibraryOverview>(GameLibraryOverview {
+                by_account: Default::default(),
+                versus: Default::default(),
+            })
+            .answer::<calls::GamePage>(GamePage {
+                games: Vec::new(),
+                total: 0,
+            })
+            .answer::<calls::GameRatingHistory>(Vec::new())
+            .answer::<calls::CachedProfile>(CachedProfile {
+                profile: None,
+                rating_history: None,
+                profile_fetched_at: None,
+            })
+            .answer::<calls::Profile>(Default::default())
+            .answer::<calls::RatingHistory>(Vec::new());
+    }
 
     /// The empty state waits for the saved games: it does not flash before them.
     #[gpui_kit::test]
     fn no_synced_games_shows_only_once_they_are_read(cx: &mut gpui_kit::TestAppContext) {
-        let mut app = Started::new(cx);
+        let (mut app, script) = Started::scripted(cx);
+        nothing_saved(&script);
+        let games = script.hold::<calls::GamePage>();
         let activity = app.with_window(|window, cx| {
             let activity = cx.new(|cx| LichessActivity::new(window, cx));
             activity.update(cx, |activity, cx| activity.load("nobody", cx));
-            assert!(
-                !activity.read(cx).shows_empty(),
-                "still reading the saved games"
-            );
             activity
         });
-        app.wait_for("the saved games to be read", |_, cx| {
-            activity.read(cx).shows_empty()
-        });
+        app.cx().run_until_parked();
+        assert_eq!(games.held(), 1);
+        assert!(
+            !app.with_window(|_, cx| activity.read(cx).shows_empty()),
+            "still reading the saved games"
+        );
+        games.release();
+        app.cx().run_until_parked();
+        assert!(app.with_window(|_, cx| activity.read(cx).shows_empty()));
     }
 
     /// A read of the games that fails shows its failure, not "No synced games yet" with a sync
     /// that cannot help: the failure used to be dropped, and the empty state shown in its place.
     #[gpui_kit::test]
     fn a_failed_read_shows_its_failure_not_an_empty_list(cx: &mut gpui_kit::TestAppContext) {
-        let mut app = Started::new(cx);
+        let (mut app, script) = Started::scripted(cx);
+        nothing_saved(&script);
+        script.fail::<calls::GamePage>("The account name is not valid.");
         let activity = app.with_window(|window, cx| {
             let activity = cx.new(|cx| LichessActivity::new(window, cx));
-            // A name the core refuses: every read of its games fails.
             activity.update(cx, |activity, cx| activity.load("not a name!", cx));
             activity
         });
-        app.wait_for("the reads to answer", |_, cx| {
-            !activity.read(cx).games.busy()
-        });
+        app.cx().run_until_parked();
         let activity = app.with_window(|_, cx| {
             let activity = activity.read(cx);
-            (activity.shows_empty(), activity.games.error().cloned())
+            (
+                activity.games.busy(),
+                activity.shows_empty(),
+                activity.games.error().cloned(),
+            )
         });
-        assert!(!activity.0, "no empty state for a read that failed");
-        assert!(activity.1.is_some(), "the failure is shown");
+        assert!(!activity.0, "every read answered");
+        assert!(!activity.1, "no empty state for a read that failed");
+        assert!(activity.2.is_some(), "the failure is shown");
     }
 }

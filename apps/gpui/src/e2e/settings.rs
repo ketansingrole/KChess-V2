@@ -846,8 +846,12 @@ fn undo_takes_back_a_settings_change(cx: &mut gpui_kit::TestAppContext) {
     app.open_settings("Sound");
     app.click("sound");
     app.wait_for_saved("soundEnabled", json!(false));
-    assert!(app.shows(crate::setting_notice::UNDO), "{}", app.paths());
-    app.click(crate::setting_notice::UNDO);
+    assert!(
+        app.shows(kchess_app::setting_notice::UNDO),
+        "{}",
+        app.paths()
+    );
+    app.click(kchess_app::setting_notice::UNDO);
     assert_eq!(app.find("sound").checked(), Some(true));
     app.wait_for_saved("soundEnabled", json!(true));
 }
@@ -863,9 +867,9 @@ fn undo_goes_back_to_before_a_run_of_changes(cx: &mut gpui_kit::TestAppContext) 
     app.click(ask);
     app.click(queen);
     app.wait_for_saved("promotion", json!("queen"));
-    app.click(crate::setting_notice::UNDO);
+    app.click(kchess_app::setting_notice::UNDO);
     app.wait_for_saved("promotion", first);
-    assert!(!app.shows(crate::setting_notice::UNDO));
+    assert!(!app.shows(kchess_app::setting_notice::UNDO));
 }
 
 /// A new profile promotes a premoved pawn to a queen, as Lichess does, and asks otherwise.
@@ -907,7 +911,7 @@ fn restore_defaults_puts_a_category_back_and_undo_returns_it(cx: &mut gpui_kit::
     assert_eq!(app.find("premove").checked(), Some(true));
     app.wait_for_saved("promotion", json!("premove"));
     app.wait_gone("restore-defaults");
-    app.click(crate::setting_notice::UNDO);
+    app.click(kchess_app::setting_notice::UNDO);
     assert_eq!(app.find("premove").checked(), Some(false));
     app.wait_for_saved("promotion", json!("ask"));
     assert!(app.shows("restore-defaults"));
@@ -934,7 +938,7 @@ fn a_row_resets_its_setting_and_undo_returns_it(cx: &mut gpui_kit::TestAppContex
     assert_eq!(app.find(("promotion", 2usize)).selected(), Some(true));
     app.wait_for_saved("promotion", json!("premove"));
     app.wait_gone("reset-promotion");
-    app.click(crate::setting_notice::UNDO);
+    app.click(kchess_app::setting_notice::UNDO);
     assert_eq!(app.find(("promotion", 0usize)).selected(), Some(true));
     app.wait_for_saved("promotion", json!("ask"));
     assert!(app.shows("reset-promotion"));

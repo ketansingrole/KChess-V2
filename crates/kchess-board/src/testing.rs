@@ -1,4 +1,7 @@
-//! What the board's tests and the pages' share: the app as a board page needs it.
+//! What the board's tests and the pages' share: the app as a board page needs it, over a
+//! scripted core (`Started::scripted`, deterministic: answers come when the test says, on GPUI's
+//! executor, with no core built) or a real one (`Started::new`, feature `real-core`, waited for in
+//! real time).
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -8,7 +11,6 @@ use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, Context, IntoElement, Render, Subscription, Task, Window,
 };
 use kchess_app::core::{AppCore, ClientEvent, CoreEvent};
-use kchess_app::tests::TestCore;
 use kchess_contracts::calls;
 use kchess_contracts::types::Assistance;
 
@@ -18,7 +20,9 @@ use kchess_contracts::types::Assistance;
 pub struct Started {
     cx: gpui_kit::TestAppContext,
     window: AnyWindowHandle,
-    _core: TestCore,
+    /// The real core's profile (`kchess_app::tests::TestCore`), removed with the app; `None` on a
+    /// scripted core.
+    _core: Option<Box<dyn std::any::Any>>,
     /// Standing in for the app's live game, which none is played here (`follow_assistance`).
     _assistance: Option<(Subscription, Task<()>)>,
 }
@@ -51,7 +55,13 @@ fn follow_assistance(cx: &mut App) -> (Subscription, Task<()>) {
     let reports = Reports::default();
     let tell = |assistance: Assistance, cx: &mut App| {
         crate::live_game::handle(cx).update(cx, |live, cx| {
-            live.set(assistance == Assistance::Allowed, false, cx)
+            let pause = match assistance {
+                Assistance::Allowed => None,
+                Assistance::LiveGame => Some(crate::live_game::Pause::LiveGame),
+                Assistance::Unverified => Some(crate::live_game::Pause::Unverified),
+                Assistance::Arena => Some(crate::live_game::Pause::Arena),
+            };
+            live.set(pause, false, cx)
         });
     };
     let resume = core.request(calls::ResumeOnline {});
@@ -76,6 +86,18 @@ fn follow_assistance(cx: &mut App) -> (Subscription, Task<()>) {
     (reported, answered)
 }
 
+/// What the app starts beside its core that a board page reads: Settings, the accounts, the live
+/// game, the game databases, the theme and voice.
+fn init_app(cx: &mut App) {
+    kchess_app::settings::init_for_tests(cx);
+    kchess_app::accounts::init(cx);
+    crate::live_game::init(cx);
+    crate::game_db::init(cx);
+    let colors = kchess_ui::theme::colors("kchess", &[], false);
+    cx.set_global(kchess_ui::theme::Palette::of(&colors, false));
+    crate::voice::init(cx);
+}
+
 struct Blank;
 
 impl Render for Blank {
@@ -85,11 +107,32 @@ impl Render for Blank {
 }
 
 impl Started {
+    /// The app as a board page needs it, over a scripted core: the test says what each call
+    /// answers (`kchess_app::scripted::Script`). No Lichess game is in progress and engine help is
+    /// lent, as a fresh profile's core says; every other call fails until scripted.
+    pub fn scripted(cx: &mut gpui_kit::TestAppContext) -> (Started, kchess_app::scripted::Script) {
+        let script = cx.update(|cx| {
+            gpui_kit::init(cx);
+            let script = kchess_app::scripted::start(cx);
+            script
+                .answer::<calls::ResumeOnline>(None)
+                .answer::<calls::AssistanceStatus>(Assistance::Allowed);
+            init_app(cx);
+            script
+        });
+        let mut started = Started::open(cx, None);
+        started._assistance = Some(cx.update(follow_assistance));
+        started.cx.run_until_parked();
+        (started, script)
+    }
+
+    #[cfg(any(test, feature = "real-core"))]
     pub fn new(cx: &mut gpui_kit::TestAppContext) -> Started {
         Started::with_lichess(cx, None)
     }
 
     /// `new`, with the core's Lichess at `origin` (a local stand-in, `kchess_testkit::Server`).
+    #[cfg(any(test, feature = "real-core"))]
     pub fn with_lichess(cx: &mut gpui_kit::TestAppContext, origin: Option<String>) -> Started {
         let mut started = Started::bare(cx, origin);
         started._assistance = Some(cx.update(follow_assistance));
@@ -98,21 +141,21 @@ impl Started {
 
     /// `with_lichess` for the app's own live game, which tells the pages what they know of it
     /// (`live_game`) itself: nothing stands in for it.
+    #[cfg(any(test, feature = "real-core"))]
     pub fn bare(cx: &mut gpui_kit::TestAppContext, origin: Option<String>) -> Started {
         // The core answers on its Tokio threads; the test waits for them in real time.
         cx.executor().allow_parking();
         let core = cx.update(|cx| {
             gpui_kit::init(cx);
             let core = kchess_app::tests::start_core_delivering(cx, origin);
-            kchess_app::settings::init_for_tests(cx);
-            kchess_app::accounts::init(cx);
-            crate::live_game::init(cx);
-            crate::game_db::init(cx);
-            let colors = kchess_ui::theme::colors("kchess", &[], false);
-            cx.set_global(kchess_ui::theme::Palette::of(&colors, false));
-            crate::voice::init(cx);
+            init_app(cx);
             core
         });
+        Started::open(cx, Some(Box::new(core)))
+    }
+
+    /// The window the page's views go in, over the core started already.
+    fn open(cx: &mut gpui_kit::TestAppContext, core: Option<Box<dyn std::any::Any>>) -> Started {
         let window = cx.update(|cx| {
             gpui_kit::open_window(Default::default(), cx, |_, cx| cx.new(|_| Blank))
                 .expect("a window")
@@ -161,9 +204,9 @@ impl Started {
         });
     }
 
-    /// Wait, in real time, until `ready` holds; `what` names it on failure. The core answers on
-    /// its own threads, so the test looks again every 5 ms for up to 30 s, as the app's
-    /// end-to-end harness does.
+    /// Wait until `ready` holds; `what` names it on failure. A real core answers on its own
+    /// threads, so the test looks again every 5 ms of real time for up to 30 s, as the app's
+    /// end-to-end harness does; over a scripted core only GPUI's clock moves.
     pub fn wait_for(&mut self, what: &str, ready: impl FnMut(&mut Window, &mut App) -> bool) {
         self.wait_within(Duration::from_secs(30), what, ready);
     }
@@ -183,7 +226,11 @@ impl Started {
                 started.elapsed() < limit,
                 "timed out after {limit:?} waiting for {what}"
             );
-            std::thread::sleep(POLL);
+            // A real core answers on its own threads, in real time; a scripted one on this
+            // executor, so its waits take none.
+            if self._core.is_some() {
+                std::thread::sleep(POLL);
+            }
             self.cx.executor().advance_clock(POLL);
             self.cx.run_until_parked();
         }

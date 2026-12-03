@@ -1,5 +1,5 @@
 //! `cargo xtask source-check`: whether every third-party download the core makes
-//! (`crates/kchess-core/src/sources.rs`) still serves what KChess reads. Each source is asked only
+//! (`crates/kchess-core-base/src/sources.rs`) still serves what KChess reads. Each source is asked only
 //! for a small part: an archive's `list.txt` and `sha256sums.txt` and the first bytes of its newest
 //! month, a GitHub release's listing, the first bytes of a file and its size, or one player's
 //! latest game. A source that went silent, moved, or answers with something else (a parked or
@@ -18,7 +18,7 @@ use crate::util::{Result, civil_date, say, unix_now};
 // The core's addresses, compiled here as well: plain data, so this checks the very addresses the
 // core downloads from. The services are there for their owners; nothing here fetches them.
 #[allow(dead_code)]
-#[path = "../../../crates/kchess-core/src/sources.rs"]
+#[path = "../../../crates/kchess-core-base/src/sources.rs"]
 mod sources;
 
 use sources::Source;
@@ -810,7 +810,7 @@ c136acdf343293c45252906fee91e3b561fb26a936979f52dbe04bb649a2fd86  lichess_db_sta
                 source.name
             );
         }
-        let text = include_str!("../../../crates/kchess-core/src/sources.rs");
+        let text = include_str!("../../../crates/kchess-core-base/src/sources.rs");
         let declared = text.matches(": Source = Source {").count();
         assert_eq!(
             declared,
@@ -849,16 +849,20 @@ c136acdf343293c45252906fee91e3b561fb26a936979f52dbe04bb649a2fd86  lichess_db_sta
         found
     }
 
+    /// The core's shipped sources: the crate its services stand on, and the services.
+    const CORE_SOURCES: [&str; 2] = ["crates/kchess-core-base/src", "crates/kchess-core/src"];
+
     #[test]
     fn every_third_party_address_is_a_source() {
         let mut files = Vec::new();
-        crate::util::sources_under(&crate::util::root(), "crates/kchess-core/src", &mut files)
-            .unwrap();
+        for core in CORE_SOURCES {
+            crate::util::sources_under(&crate::util::root(), core, &mut files).unwrap();
+        }
         assert!(files.len() > 50);
         let found = addresses_outside_sources(&files);
         assert!(
             found.is_empty(),
-            "Third-party addresses belong in crates/kchess-core/src/sources.rs, with their owner \
+            "Third-party addresses belong in crates/kchess-core-base/src/sources.rs, with their owner \
              (and a source-check for a download):\n{}",
             found.join("\n")
         );
@@ -869,8 +873,9 @@ c136acdf343293c45252906fee91e3b561fb26a936979f52dbe04bb649a2fd86  lichess_db_sta
     #[test]
     fn the_address_scan_reads_a_windows_checkout_alike() {
         let mut files = Vec::new();
-        crate::util::sources_under(&crate::util::root(), "crates/kchess-core/src", &mut files)
-            .unwrap();
+        for core in CORE_SOURCES {
+            crate::util::sources_under(&crate::util::root(), core, &mut files).unwrap();
+        }
         let lf = addresses_outside_sources(&files);
         let crlf: Vec<(String, String)> = files
             .iter()
@@ -905,7 +910,7 @@ c136acdf343293c45252906fee91e3b561fb26a936979f52dbe04bb649a2fd86  lichess_db_sta
                 "fn a() {}\n#[cfg(test)]\nmod tests {\n \"https://example.org\"\n}\n",
             ),
             file(
-                "crates/kchess-core/src/sources.rs",
+                "crates/kchess-core-base/src/sources.rs",
                 "\"https://lichess.org\"\n",
             ),
         ];

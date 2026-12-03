@@ -1,28 +1,38 @@
-//! What the crate's tests share: a real core, embedded, over a fresh profile.
+//! What the crate's tests share: the log as a test reads it, and (`real-core`) a real core,
+//! embedded, over a fresh profile. A page that needs no real core tests against a scripted one
+//! (`crate::scripted`), which builds no core.
 
+#[cfg(any(test, feature = "real-core"))]
 use std::sync::Arc;
 
+#[cfg(any(test, feature = "real-core"))]
 use gpui_kit::{App, AppContext as _};
+#[cfg(any(test, feature = "real-core"))]
 use kchess_client::{CoreHandle, Hello, Mode, Options};
 
+#[cfg(any(test, feature = "real-core"))]
 use crate::core::{AppCore, CoreBridge, CoreEvents};
 
+#[cfg(any(test, feature = "real-core"))]
 /// The profile a test's core keeps, removed when the test ends.
 pub struct TestCore {
     _profile: tempfile::TempDir,
 }
 
+#[cfg(any(test, feature = "real-core"))]
 /// A core of the test's own, embedded over a fresh profile, as the app holds it
 /// (`cx.global::<AppCore>()`).
 pub fn start_core(cx: &mut App) -> TestCore {
     start_core_with_lichess(cx, None)
 }
 
+#[cfg(any(test, feature = "real-core"))]
 /// `start_core`, with Lichess (its API and its puzzle database) at `origin`: a local stand-in.
 pub fn start_core_with_lichess(cx: &mut App, origin: Option<String>) -> TestCore {
     open(cx, origin, false)
 }
 
+#[cfg(any(test, feature = "real-core"))]
 /// `start_core_with_lichess`, whose events reach the app's views as in the app (`CoreEvents`),
 /// such as the core's engine-help lock once its startup check ends. They arrive from the core's
 /// threads, so only a test that waits in real time (`allow_parking`) takes them.
@@ -30,6 +40,7 @@ pub fn start_core_delivering(cx: &mut App, origin: Option<String>) -> TestCore {
     open(cx, origin, true)
 }
 
+#[cfg(any(test, feature = "real-core"))]
 fn open(cx: &mut App, origin: Option<String>, deliver: bool) -> TestCore {
     if let Some(origin) = &origin {
         cx.set_global(crate::core::TestLichessOrigin(origin.clone()));
@@ -54,6 +65,7 @@ fn open(cx: &mut App, origin: Option<String>, deliver: bool) -> TestCore {
     TestCore { _profile: profile }
 }
 
+#[cfg(any(test, feature = "real-core"))]
 /// A core embedded over a fresh profile, with Lichess at `origin`: the profile, the bridge the app
 /// holds it by, and its events.
 pub(crate) fn embedded(

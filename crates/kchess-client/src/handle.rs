@@ -169,6 +169,16 @@ impl CoreHandle {
         Ok((handle, received))
     }
 
+    /// A handle on no core, as one is once closed: every call fails as a stopped core's does. For
+    /// a frontend that answers its calls some other way (a test's scripted core).
+    pub fn detached() -> CoreHandle {
+        CoreHandle {
+            slot: Arc::new(Mutex::new(None)),
+            owned: None,
+            focused: Arc::default(),
+        }
+    }
+
     fn client(&self) -> Option<Client> {
         lock(&self.slot).clone()
     }
