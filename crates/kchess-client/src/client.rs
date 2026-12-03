@@ -142,6 +142,16 @@ impl Client {
         let stream = transport::connect(Path::new(&info.socket))
             .await
             .map_err(|_| ConnectError::NotRunning)?;
+        Self::over(stream, token, hello).await
+    }
+
+    /// Says `hello` with `token` on `stream`, a connection to a core already made (the socket's,
+    /// or a pipe to a core served in this process), and speaks the protocol on it from then on.
+    pub async fn over(
+        stream: transport::Stream,
+        token: String,
+        hello: &Hello,
+    ) -> Result<(Client, mpsc::UnboundedReceiver<ClientEvent>), ConnectError> {
         let (mut reader, mut writer) = tokio::io::split(stream);
         write_frame(
             &mut writer,

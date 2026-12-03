@@ -406,7 +406,7 @@ impl AnalysisEngine {
             finish,
         } = pending;
         let shared = Arc::clone(&self.shared);
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             // Declared before the finish bookkeeping, which so runs first: then the next
             // analysis may start.
             let mut place = place;

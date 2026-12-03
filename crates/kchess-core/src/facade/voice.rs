@@ -37,7 +37,7 @@ impl Core {
         }
         let owner = std::sync::Arc::clone(&self.voice_owner);
         let voice = std::sync::Arc::clone(&self.voice);
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             let mut owner = owner.lock().await;
             if *owner == Some(connection) {
                 *owner = None;

@@ -8,6 +8,7 @@ mod app_icon;
 mod bench;
 #[cfg(test)]
 mod boundaries;
+mod calls_corpus;
 mod check;
 mod ci_times;
 mod deb;
@@ -291,6 +292,15 @@ const COMMANDS: &[Command] = &[
             "Check THIRD_PARTY_NOTICES.md names every shipped dependency",
         )],
         run: |_| licenses::check_notices(),
+    },
+    Command {
+        name: "calls-corpus",
+        forms: &[(
+            "",
+            "Record the tests' core calls and keep a sample of each method's JSON \
+             (kchess-contracts/tests/calls_corpus.json)",
+        )],
+        run: |_| calls_corpus::write(),
     },
     Command {
         name: "app-icon",

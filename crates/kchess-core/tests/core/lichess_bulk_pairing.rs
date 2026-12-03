@@ -36,6 +36,7 @@ async fn a_bulk_pairing_carries_every_players_login_and_its_games_come_back() {
         ("GET", "/api/stream/event") => Reply::Hang,
         ("POST", "/api/bulk-pairing") => Reply::Json(200, bulk().to_string()),
         ("GET", "/api/bulk-pairing") => Reply::Json(200, json!({ "bulks": [bulk()] }).to_string()),
+        ("GET", "/api/bulk-pairing/rd6H425E") => Reply::Json(200, bulk().to_string()),
         ("GET", "/api/bulk-pairing/rd6H425E/games") => {
             Reply::Text(200, "application/x-chess-pgn", GAME_PGN.into())
         }
@@ -84,6 +85,16 @@ async fn a_bulk_pairing_carries_every_players_login_and_its_games_come_back() {
         .unwrap();
     assert_eq!(listed[0]["games"][0]["black"], json!("bob"));
     assert_eq!(listed[0]["clock"]["limit"], json!(300));
+    // One pairing alone, as its own page reads it.
+    let shown = core
+        .call("bulkPairing", vec![json!("Alice"), json!("rd6H425E")])
+        .await
+        .unwrap();
+    assert_eq!(shown["games"][0]["white"], json!("alice"));
+    assert_eq!(
+        fixture.to("/api/bulk-pairing/rd6H425E")[0].header("Authorization"),
+        Some(ALICE_LOGIN)
+    );
 
     let saved = core
         .call(

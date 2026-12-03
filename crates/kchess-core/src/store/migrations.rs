@@ -300,6 +300,40 @@ pub const MIGRATIONS: &[&str] = &[
     // (`games::purge_account_data`). The primary key starts with the account, so each of them
     // scanned every game.
     r#"CREATE INDEX idx_games_id ON games (id, account);"#,
+    // A study's chapters, one row each: two chapters of a study can no longer share an id (one
+    // removed with the other once took both). Chapters that did share one keep the first's, the
+    // others theirs with their place added. A study whose body cannot be read keeps it whole, so
+    // it still reads as damaged.
+    r#"CREATE TABLE study_chapters (
+    study TEXT NOT NULL REFERENCES studies(id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    PRIMARY KEY (study, id)
+  );
+  CREATE TEMP TABLE split_studies AS
+  SELECT id FROM studies
+  WHERE json_valid(body) AND json_type(body, '$.chapters') = 'array'
+    AND NOT EXISTS (
+      SELECT 1 FROM json_each(body, '$.chapters') c WHERE json_type(c.value, '$.id') IS NOT 'text'
+    );
+  INSERT INTO study_chapters (study, id, position, body)
+  SELECT study,
+         CASE WHEN n = 1 THEN id ELSE id || '~' || position END,
+         position,
+         CASE WHEN n = 1 THEN body ELSE json_set(body, '$.id', id || '~' || position) END
+  FROM (
+    SELECT s.id AS study, json_extract(c.value, '$.id') AS id, CAST(c.key AS INTEGER) AS position,
+           c.value AS body,
+           ROW_NUMBER() OVER (
+             PARTITION BY s.id, json_extract(c.value, '$.id') ORDER BY CAST(c.key AS INTEGER)
+           ) AS n
+    FROM studies s, json_each(s.body, '$.chapters') c
+    WHERE s.id IN (SELECT id FROM split_studies)
+  );
+  UPDATE studies SET body = json_remove(body, '$.chapters')
+  WHERE id IN (SELECT id FROM split_studies);
+  DROP TABLE split_studies;"#,
 ];
 
 /// Apply every migration newer than the database's `user_version`, each in its own transaction.
@@ -360,6 +394,80 @@ mod tests {
             )
             .unwrap();
         assert_eq!(schema, again);
+    }
+
+    /// Each chapter becomes a row of its own. Chapters that shared an id (a restore stored them,
+    /// and removing one took both) keep their text under ids of their own; a body that cannot be
+    /// read stays whole, still damaged, rather than losing its chapters.
+    #[test]
+    fn a_study_s_chapters_become_rows_with_ids_of_their_own() {
+        let db = Connection::open_in_memory().unwrap();
+        let split = MIGRATIONS
+            .iter()
+            .position(|sql| sql.contains("CREATE TABLE study_chapters"))
+            .unwrap();
+        for sql in &MIGRATIONS[..split] {
+            db.execute_batch(sql).unwrap();
+        }
+        db.execute_batch(&format!("PRAGMA user_version = {split}"))
+            .unwrap();
+        let twice = serde_json::json!({
+            "id": "s1", "name": "Openings", "pgn": "1. e4 *", "updatedAt": 1,
+            "chapters": [
+                {"id": "c", "name": "Main", "pgn": "1. e4 *"},
+                {"id": "c", "name": "Side", "pgn": "1. d4 *"},
+                {"id": "d", "name": "Third", "pgn": "1. c4 *"},
+            ],
+        });
+        for (id, body, position) in [
+            ("s1", twice.to_string(), 0),
+            ("s2", "{not json".to_string(), 1),
+        ] {
+            db.execute(
+                "INSERT INTO studies (id, body, position, textUnits) VALUES (?1, ?2, ?3, 10)",
+                rusqlite::params![id, body, position],
+            )
+            .unwrap();
+        }
+        migrate(&db).unwrap();
+        let chapters: Vec<(String, i64, String)> = db
+            .prepare(
+                "SELECT id, position, json_extract(body, '$.name') FROM study_chapters
+                 WHERE study = 's1' ORDER BY position",
+            )
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(
+            chapters,
+            [
+                ("c".into(), 0, "Main".into()),
+                ("c~1".into(), 1, "Side".into()),
+                ("d".into(), 2, "Third".into()),
+            ]
+        );
+        let moved: Option<String> = db
+            .query_row(
+                "SELECT json_extract(body, '$.chapters') FROM studies WHERE id = 's1'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(moved, None, "the study's row no longer holds its chapters");
+        let damaged: String = db
+            .query_row("SELECT body FROM studies WHERE id = 's2'", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(damaged, "{not json");
+        // Two chapters of a study can no longer share an id.
+        let refused = db.execute(
+            "INSERT INTO study_chapters (study, id, position, body) VALUES ('s1', 'd', 3, '{}')",
+            [],
+        );
+        assert!(refused.is_err());
     }
 
     /// The one-time backfill keeps completed games and resets cursors once.

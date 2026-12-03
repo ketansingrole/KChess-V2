@@ -5,17 +5,14 @@
 //! `announce` is the one way to alert the player: the app decides whether and how to show it
 //! (its Settings switches, the window in front) and keeps what it showed here.
 
-use gpui_kit::{App, AppContext as _, Context, Entity, Global};
+use gpui_kit::{App, Context, Entity, Global};
 use kchess_contracts::calls;
 use kchess_contracts::check::NotificationId;
-use kchess_contracts::error::CoreError;
 use kchess_contracts::types::{
-    NotificationEntry, NotificationInput, NotificationKind, NotificationLink, ProfileArea,
+    NotificationEntry, NotificationInput, NotificationKind, NotificationLink,
 };
 
-use crate::core::AppCore;
-use crate::loading::Epoch;
-use crate::log::ResultExt as _;
+use crate::live::Live;
 
 /// An alert for the player: what it says, where it leads, and which Settings switch allows it.
 #[derive(Clone, Debug, PartialEq)]
@@ -60,83 +57,59 @@ pub fn input(announcement: Announcement, read: bool) -> NotificationInput {
     }
 }
 
-pub struct NotificationCentre {
-    /// Newest first.
-    entries: Vec<NotificationEntry>,
-    /// The latest request: only its answer replaces `entries`, since each answers the whole list
-    /// after its change.
-    epoch: Epoch,
-}
+/// The notifications kept, newest first, read again whenever they change anywhere.
+pub type NotificationCentre = Live<calls::Notifications>;
 
-impl NotificationCentre {
+/// The log's scope for the list's failures.
+const AREA: &str = "notifications";
+
+impl Live<calls::Notifications> {
     pub fn entries(&self) -> &[NotificationEntry] {
-        &self.entries
+        self.value().map_or(&[], Vec::as_slice)
     }
 
     pub fn unread(&self) -> usize {
-        self.entries.iter().filter(|entry| !entry.read).count()
-    }
-
-    /// Send `call` and show the list it answers, unless a later request was sent meanwhile.
-    fn send<C>(&mut self, call: C, cx: &mut Context<Self>)
-    where
-        C: kchess_contracts::calls::CoreCall<Answer = Vec<NotificationEntry>> + Send + 'static,
-    {
-        let turn = self.epoch.start();
-        let answer = cx.global::<AppCore>().request(call);
-        cx.spawn(async move |this, cx| {
-            let answer: Result<Vec<NotificationEntry>, CoreError> = answer.await;
-            let Some(entries) = answer.log_err() else {
-                return;
-            };
-            this.update(cx, |this, cx| {
-                if this.epoch.is_current(turn) && this.entries != entries {
-                    this.entries = entries;
-                    cx.notify();
-                }
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    /// Read the list again: another window or the command line changed it.
-    pub fn reload(&mut self, cx: &mut Context<Self>) {
-        self.send(calls::Notifications {}, cx);
+        self.entries().iter().filter(|entry| !entry.read).count()
     }
 
     pub fn record(&mut self, input: NotificationInput, cx: &mut Context<Self>) {
-        self.send(calls::RecordNotification { entry: input }, cx);
+        self.send(calls::RecordNotification { entry: input }, |_| {}, cx)
+            .detach();
     }
 
     /// Mark `id` read, or every notification: shown at once, then as the core keeps it.
     pub fn mark_read(&mut self, id: Option<String>, cx: &mut Context<Self>) {
-        let mut changed = false;
-        for entry in &mut self.entries {
-            if !entry.read && id.as_ref().is_none_or(|id| &entry.id == id) {
-                entry.read = true;
-                changed = true;
-            }
-        }
-        if !changed {
+        let unread =
+            |entry: &NotificationEntry| !entry.read && id.as_ref().is_none_or(|id| &entry.id == id);
+        if !self.entries().iter().any(unread) {
             return;
         }
-        cx.notify();
-        let id = id.map(NotificationId);
-        self.send(calls::MarkNotificationsRead { id }, cx);
+        let call = calls::MarkNotificationsRead {
+            id: id.clone().map(NotificationId),
+        };
+        self.send(
+            call,
+            |entries| {
+                for entry in entries.iter_mut().filter(|entry| unread(entry)) {
+                    entry.read = true;
+                }
+            },
+            cx,
+        )
+        .detach();
     }
 
     /// Remove `id`, or every notification: gone at once, then as the core keeps it.
     pub fn clear(&mut self, id: Option<String>, cx: &mut Context<Self>) {
-        let before = self.entries.len();
-        self.entries
-            .retain(|entry| id.as_ref().is_some_and(|id| &entry.id != id));
-        if self.entries.len() == before {
+        let removed = |entry: &NotificationEntry| id.as_ref().is_none_or(|id| &entry.id == id);
+        if !self.entries().iter().any(removed) {
             return;
         }
-        cx.notify();
-        let id = id.map(NotificationId);
-        self.send(calls::ClearNotifications { id }, cx);
+        let call = calls::ClearNotifications {
+            id: id.clone().map(NotificationId),
+        };
+        self.send(call, |entries| entries.retain(|entry| !removed(entry)), cx)
+            .detach();
     }
 }
 
@@ -148,17 +121,7 @@ impl Global for CentreHandle {}
 
 /// Read the list kept, and again whenever another window or the command line changes it.
 pub fn init(cx: &mut App) {
-    let centre = cx.new(|_| NotificationCentre {
-        entries: Vec::new(),
-        epoch: Epoch::default(),
-    });
-    centre.update(cx, |centre, cx| centre.reload(cx));
-    crate::core::on_profile_change(cx, &[ProfileArea::Notifications], {
-        let centre = centre.downgrade();
-        move |cx| {
-            centre.update(cx, |centre, cx| centre.reload(cx)).ok();
-        }
-    });
+    let centre = Live::new(calls::Notifications {}, AREA, cx);
     cx.set_global(CentreHandle(centre));
 }
 
@@ -167,10 +130,12 @@ pub fn handle(cx: &mut App) -> Entity<NotificationCentre> {
     if let Some(CentreHandle(centre)) = cx.try_global::<CentreHandle>() {
         return centre.clone();
     }
-    let centre = cx.new(|_| NotificationCentre {
-        entries: Vec::new(),
-        epoch: Epoch::default(),
-    });
+    let centre = Live::with_source(
+        calls::Notifications {},
+        AREA,
+        |_, _| Box::pin(std::future::ready(Ok(Vec::new()))),
+        cx,
+    );
     cx.set_global(CentreHandle(centre.clone()));
     centre
 }

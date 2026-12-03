@@ -3,13 +3,12 @@
 
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Arc;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::core_api::{CoreApi, EmbeddedCalls};
+use crate::core_api::CoreApi;
 use crate::error::{CoreError, ErrorKind};
 use crate::types::{Assistance, ProfileArea};
 
@@ -22,6 +21,9 @@ pub trait CoreCall: Send + Sized + 'static {
     const METHOD: &'static str;
     /// What the method answers.
     type Answer: DeserializeOwned + Send + 'static;
+    /// The parts of the profile its answer is read from: once one changes, the answer may be
+    /// out of date (`#[reads(..)]`). Empty for a method whose answer no profile change outdates.
+    const READS: &'static [ProfileArea] = &[];
     /// The arguments, in the method's order; an error when one cannot be written as JSON.
     fn args(self) -> Result<Vec<Value>, CoreError>;
     /// The arguments as the checks read them, written from their types as values, with no JSON
@@ -33,32 +35,6 @@ pub trait CoreCall: Send + Sized + 'static {
         self,
         api: &A,
     ) -> impl Future<Output = Result<Self::Answer, CoreError>> + Send;
-    /// The call made on a core in this process, queued before this returns.
-    fn embedded<E: EmbeddedCalls + ?Sized>(
-        self,
-        core: Arc<E>,
-    ) -> BoxFuture<Result<Self::Answer, CoreError>>;
-}
-
-/// A core in this process that runs typed calls: what the embedded core implements, which makes
-/// it `EmbeddedCalls`.
-pub trait TypedCore: Send + Sync + 'static {
-    /// Runs `call`, queued before this returns: calls start in the order they were made.
-    fn run<C: CoreCall>(self: Arc<Self>, call: C) -> BoxFuture<Result<C::Answer, CoreError>>
-    where
-        Self: Sized;
-}
-
-/// The typed call `C` on a core in this process, callable on a `dyn` core: `EmbeddedCalls` is
-/// one of these for every call.
-pub trait RunsCall<C: CoreCall>: Send + Sync {
-    fn run_call(self: Arc<Self>, call: C) -> BoxFuture<Result<C::Answer, CoreError>>;
-}
-
-impl<C: CoreCall, T: TypedCore> RunsCall<C> for T {
-    fn run_call(self: Arc<Self>, call: C) -> BoxFuture<Result<C::Answer, CoreError>> {
-        TypedCore::run(self, call)
-    }
 }
 
 /// The core's answer to `C` in its shape, or an error that names the method.
@@ -112,6 +88,8 @@ pub struct Method {
     pub assist: Option<Assist>,
     /// The parts of the profile a successful call changes.
     pub writes: &'static [ProfileArea],
+    /// The parts of the profile its answer is read from (`CoreCall::READS`).
+    pub reads: &'static [ProfileArea],
     /// Its answer's type as declared, for the protocol fingerprint: a build whose answer changed
     /// shape does not share a core with one that reads the old shape.
     pub answer: &'static str,
@@ -196,6 +174,8 @@ pub fn answer(value: impl Serialize) -> Result<Value, CoreError> {
 /// and the answer. An argument is checked by its type (`check::Validate`). `#[check(f)]` checks
 /// the arguments together once each passed (`f(&(a, b, …))`), `#[assist(Gate)]` refuses the method
 /// during a live game and `#[writes(Area, …)]` reports the profile areas it changes.
+/// `#[reads(Area, …)]` names the profile areas its answer is read from, so a frontend can keep
+/// the answer live (`kchess_app::live`): read again once one of them changes.
 macro_rules! core_api {
     (@assist) => { None };
     (@assist $gate:ident) => { Some(Assist::$gate) };
@@ -208,6 +188,7 @@ macro_rules! core_api {
                 $(#[doc = $doc:literal])*
                 $(#[assist($gate:ident)])?
                 $(#[writes($($written:ident),*)])?
+                $(#[reads($($read:ident),*)])?
                 $(#[check($together:path)])?
                 $call:ident = $method:literal fn $fn:ident(
                     $($arg:ident : $ty:ty),*
@@ -239,6 +220,7 @@ macro_rules! core_api {
                 impl CoreCall for $call {
                     const METHOD: &'static str = $method;
                     type Answer = $answer;
+                    const READS: &'static [ProfileArea] = &[$($(ProfileArea::$read),*)?];
                     fn args(self) -> Result<Vec<Value>, crate::error::CoreError> {
                         Ok(crate::api::without_trailing_nulls(vec![
                             $(crate::api::arg($method, self.$arg)?,)*
@@ -262,12 +244,6 @@ macro_rules! core_api {
                         // Written before it runs: the call itself is not kept while it runs.
                         let args = self.checked();
                         async move { super::runs::$fn(api, args?).await }
-                    }
-                    fn embedded<E: super::EmbeddedCalls + ?Sized>(
-                        self,
-                        core: ::std::sync::Arc<E>,
-                    ) -> crate::api::BoxFuture<Result<$answer, crate::error::CoreError>> {
-                        crate::api::RunsCall::<$call>::run_call(core, self)
                     }
                 }
             )*)*
@@ -360,14 +336,6 @@ macro_rules! core_api {
             )*)*
         }
 
-        /// A core in this process, as a frontend's handle calls it without knowing its type:
-        /// every typed call (`TypedCore` makes a core one).
-        pub trait EmbeddedCalls: $(
-            $(crate::api::RunsCall<calls::$call> +)*
-        )* Send + Sync {}
-
-        impl<T: crate::api::TypedCore> EmbeddedCalls for T {}
-
         /// The core's API: every area's methods, and what the generated dispatch asks of it.
         pub trait CoreApi: $($area +)* Sync {
             /// Whether assistance is lent now, and why not: a live human game is played, or one
@@ -414,6 +382,7 @@ macro_rules! core_api {
                 ],
                 assist: core_api!(@assist $($gate)?),
                 writes: &[$($(ProfileArea::$written),*)?],
+                reads: &[$($(ProfileArea::$read),*)?],
                 answer: stringify!($answer),
             },
         )*)*];
@@ -432,6 +401,22 @@ macro_rules! core_api {
                             ])
                         },
                     ),
+                )*)*
+                _ => return None,
+            })
+        }
+
+        /// `answer`, an answer of `method` as JSON, read as the method's answer type and written
+        /// again: what a frontend reads of it, as the core would send that. `None` for an unknown
+        /// method.
+        pub fn reread_answer(method: &str, answer: Value) -> Option<Result<Value, String>> {
+            Some(match method {
+                $($(
+                    $method => serde_json::from_value::<$answer>(answer)
+                        .map_err(|cause| cause.to_string())
+                        .and_then(|read| {
+                            serde_json::to_value(read).map_err(|cause| cause.to_string())
+                        }),
                 )*)*
                 _ => return None,
             })

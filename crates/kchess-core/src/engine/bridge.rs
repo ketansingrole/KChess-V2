@@ -99,7 +99,7 @@ impl Battery {
         };
         let weak: Weak<Battery> = Arc::downgrade(self);
         let stopped = self.stopped.clone();
-        runtime.spawn(async move {
+        crate::tasks::spawn_on(&runtime, async move {
             loop {
                 tokio::select! {
                     () = stopped.cancelled() => return,

@@ -197,26 +197,56 @@ impl CoreBridge {
         let closed = self.closing.is_cancelled();
         #[cfg(not(any(test, feature = "test-support")))]
         let closed = false;
-        #[cfg(any(test, feature = "test-support"))]
-        let work = self.jittered(work);
-        let task = (!closed).then(|| self.runtime.spawn(work));
+        let answer = (!closed).then(|| self.run(work, false));
         async move {
             let _waiting = waiting;
-            match task {
-                Some(task) => task.await.unwrap_or_else(|_| Err(stopped())),
+            match answer {
+                Some(answer) => answer.await,
                 None => Err(stopped()),
             }
         }
     }
 
+    /// `work` run on the core's runtime, and its answer; `abort`: dropped unanswered, the answer
+    /// stops the work.
+    #[cfg(not(any(test, feature = "test-support")))]
+    fn run<T: Send + 'static, W: Future<Output = Result<T, CoreError>> + Send + 'static>(
+        &self,
+        work: W,
+        abort: bool,
+    ) -> impl Future<Output = Result<T, CoreError>> + 'static + use<T, W> {
+        run_on(self.runtime.handle(), work, abort)
+    }
+
+    /// `run`, the answer late as `jittered` holds it back. It comes through a channel the delay
+    /// fills before it ends: `close` waits for the delays (a `TaskTracker`), and a task's own
+    /// output is stored only after its future is dropped, so an answer read from the task could
+    /// still be pending once `close` returned (`close_ends_and_waits_for_the_delays`, Linux CI).
+    #[cfg(any(test, feature = "test-support"))]
+    fn run<T: Send + 'static, W: Future<Output = Result<T, CoreError>> + Send + 'static>(
+        &self,
+        work: W,
+        abort: bool,
+    ) -> impl Future<Output = Result<T, CoreError>> + 'static + use<T, W> {
+        let (handed, answer) = tokio::sync::oneshot::channel();
+        let delayed = self.jittered(work, handed);
+        let task = self.runtime.spawn(delayed);
+        let abort = abort.then(|| AbortOnDrop(task.abort_handle()));
+        async move {
+            let _abort = abort;
+            answer.await.unwrap_or_else(|_| Err(stopped()))
+        }
+    }
+
     /// For tests: `answer`, then the next delay `KCHESS_TEST_JITTER` asks for (`jitter.rs`), and
     /// never before the events the core sent ahead of it: a check's own report, sent before its
-    /// answer, never comes after it. `close` ends and waits for it.
+    /// answer, never comes after it. It is handed over on `handed`; `close` ends and waits for it.
     #[cfg(any(test, feature = "test-support"))]
     fn jittered<T: Send + 'static, F: Future<Output = T> + Send + 'static>(
         &self,
         answer: F,
-    ) -> impl Future<Output = T> + Send + 'static + use<T, F> {
+        handed: tokio::sync::oneshot::Sender<T>,
+    ) -> impl Future<Output = ()> + Send + 'static + use<T, F> {
         let delay = self.jitter.as_ref().map(|jitter| jitter.answer());
         let closing = self.closing.clone();
         let order = Arc::clone(&self.order);
@@ -229,7 +259,8 @@ impl CoreBridge {
             if let (Some(order), Some(sent)) = (order.get(), sent) {
                 closing.run_until_cancelled(order.delivered(sent)).await;
             }
-            answer
+            // Nobody may be waiting for it any more: a dropped call.
+            handed.send(answer).ok();
         })
     }
 
@@ -244,9 +275,7 @@ impl CoreBridge {
     {
         let waiting = Waiting::start(&self.waiting);
         let answer = self.held_back::<C, _>(self.handle.request(call));
-        #[cfg(any(test, feature = "test-support"))]
-        let answer = self.jittered(answer);
-        let answer = abortable(self.runtime.handle(), answer);
+        let answer = self.run(answer, true);
         async move {
             let _waiting = waiting;
             answer.await
@@ -463,24 +492,28 @@ fn stopped() -> CoreError {
     CoreError::new("The KChess core stopped")
 }
 
-/// Runs `work` on `runtime`; the future resolves on any executor, and dropped first it aborts
-/// the work, which drops the core call with it.
-fn abortable<T: Send + 'static, W: Future<Output = Result<T, CoreError>> + Send + 'static>(
+/// Stops a task when dropped.
+struct AbortOnDrop(tokio::task::AbortHandle);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// Runs `work` on `runtime`; the future resolves on any executor, and with `abort`, dropped
+/// first it aborts the work, which drops the core call with it.
+#[cfg_attr(any(test, feature = "test-support"), allow(dead_code))]
+fn run_on<T: Send + 'static, W: Future<Output = Result<T, CoreError>> + Send + 'static>(
     runtime: &tokio::runtime::Handle,
     work: W,
+    abort: bool,
 ) -> impl Future<Output = Result<T, CoreError>> + 'static + use<T, W> {
-    struct Abort(tokio::task::AbortHandle);
-    impl Drop for Abort {
-        fn drop(&mut self) {
-            self.0.abort();
-        }
-    }
     let task = runtime.spawn(work);
-    let abort = Abort(task.abort_handle());
+    let abort = abort.then(|| AbortOnDrop(task.abort_handle()));
     async move {
         let _abort = abort;
-        task.await
-            .unwrap_or_else(|_| Err(CoreError::new("The KChess core stopped")))
+        task.await.unwrap_or_else(|_| Err(stopped()))
     }
 }
 
@@ -744,6 +777,26 @@ mod tests {
         assert!(late.now_or_never().is_some_and(|answer| answer.is_err()));
     }
 
+    /// Every answer a close waited for is ready once it returns, however the threads ran. Its
+    /// answer was the delayed task's output, stored only after the delay's tracker let `close`
+    /// go: with ten of these at once on this Mac, six processes found one still pending, and
+    /// `close_ends_and_waits_for_the_delays` failed on Linux CI.
+    #[test]
+    fn every_answer_a_close_waited_for_is_ready() {
+        use futures::FutureExt as _;
+        let mut failed = 0;
+        for _ in 0..400 {
+            let (_profile, mut bridge, _events) = crate::tests::embedded(None);
+            bridge.jitter = Some(std::sync::Arc::new(crate::jitter::Jitter::new(60_000, 1)));
+            let answer = bridge.request(kchess_contracts::calls::Usage {});
+            bridge.close();
+            if answer.now_or_never().is_none() {
+                failed += 1;
+            }
+        }
+        assert_eq!(failed, 0, "of 400");
+    }
+
     /// A call is waited on from when it is sent until its answer is taken or the call is dropped,
     /// a lookup's too: the end-to-end tests let real time pass only while one is.
     #[gpui_kit::test]
@@ -807,11 +860,15 @@ mod tests {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let (sender, dropped) = std::sync::mpsc::channel();
         let (started, running) = std::sync::mpsc::channel();
-        let lookup = super::abortable(runtime.handle(), async move {
-            let _work = Dropped(sender);
-            let _ = started.send(());
-            std::future::pending::<Result<(), kchess_contracts::CoreError>>().await
-        });
+        let lookup = super::run_on(
+            runtime.handle(),
+            async move {
+                let _work = Dropped(sender);
+                let _ = started.send(());
+                std::future::pending::<Result<(), kchess_contracts::CoreError>>().await
+            },
+            true,
+        );
         running.recv().unwrap();
         drop(lookup);
         assert!(

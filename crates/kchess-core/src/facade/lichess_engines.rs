@@ -80,7 +80,7 @@ impl Core {
         let (provider, parts) = (self.provider.clone(), self.provider_parts());
         let edits = Arc::clone(&self.provider_edits);
         let closed = Arc::clone(&self.closed);
-        runtime.spawn(async move {
+        crate::tasks::spawn_on(&runtime, async move {
             let resumed = async {
                 // One change at a time with the person's: serving turned off while this read
                 // the saved state was once turned on again from what it had read.

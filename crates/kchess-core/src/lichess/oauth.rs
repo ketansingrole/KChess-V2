@@ -177,7 +177,7 @@ fn page_response(status: u16, body: &str) -> Vec<u8> {
 /// Leaves an answered callback connection open until the browser hangs up, so the page is not
 /// lost to a reset (`loopback::close_after_client`); the sign-in goes on meanwhile.
 fn hand_back(mut socket: TcpStream) {
-    tokio::spawn(async move { crate::loopback::close_after_client(&mut socket).await });
+    crate::tasks::spawn(async move { crate::loopback::close_after_client(&mut socket).await });
 }
 
 /// The callback a sign-in waits for (`wait_for_redirect`): its `path` and `state`, the page the
