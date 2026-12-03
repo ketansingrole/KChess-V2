@@ -246,8 +246,14 @@ Each step is one pull request, each green on its own.
   failed only the macOS build.
 - No `unwrap` or `expect` outside tests: a library is linted for them (`cargo xtask check`),
   where the app's binary is not.
-- Tests that need a core, Settings, the theme and a window start `kchess_board::testing::Started`
-  (`test-support`), not the app's end-to-end harness, which a crate cannot reach.
+- Tests that need a core, Settings, the theme and a window start `kchess_board::testing::Started`,
+  not the app's end-to-end harness, which a crate cannot reach. Prefer `Started::scripted`
+  (`test-support`): the test says what each call answers (`kchess_app::scripted::Script`) and when
+  (`Script::hold`), events come when it sends them (`Script::emit`), and everything runs on GPUI's
+  executor, so the test is the same every run and the crate's tests never build the core.
+  `Started::new` (`real-core`) embeds a real core that answers on its own threads in real time;
+  keep it for what only the core can show, since a crate that uses it builds the core for its
+  tests and runs them again whenever the core changes.
   A test of how other pages open a page sets `kchess_nav::testing::OnlyPage`, a shell holding only
   that page.
 - xtask's checks that name a file by its path (`boundaries.rs`) name its new one: a check that
