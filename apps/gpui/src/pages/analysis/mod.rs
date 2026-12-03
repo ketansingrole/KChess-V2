@@ -124,7 +124,6 @@ use crate::game::tree::{
 };
 use crate::game::view::Way;
 use crate::game_db::GameDbHandle;
-use crate::online::OnlineHandle;
 use crate::pages::study_bar::{STUDY_BAR, StudyBar};
 use crate::part::Part;
 use crate::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, panel_style};
@@ -136,6 +135,7 @@ use crate::theme::{Palette, radii, tint};
 use crate::widgets;
 use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
+use kchess_board::live_game::{Pause, check_again_button};
 use kchess_contracts::types::{AnalysisSession, SessionDocument, SessionKind, Sessions};
 use kchess_domain::variant::{Setup, Variant};
 
@@ -246,7 +246,7 @@ fn result_of(position: &VariantPosition) -> &'static str {
 
 /// Why the review or the explorer is held back, and Check again when a check for a Lichess game
 /// failed.
-fn paused_note(pause: crate::online::Pause, palette: &Palette) -> AnyElement {
+fn paused_note(pause: Pause, palette: &Palette) -> AnyElement {
     v_flex()
         .flex_1()
         .items_center()
@@ -257,8 +257,8 @@ fn paused_note(pause: crate::online::Pause, palette: &Palette) -> AnyElement {
         .text_center()
         .text_color(palette.text_muted)
         .child(pause.text())
-        .when(pause == crate::online::Pause::Unverified, |note| {
-            note.child(crate::online::check_again_button("assistance-check-again"))
+        .when(pause == Pause::Unverified, |note| {
+            note.child(check_again_button("assistance-check-again"))
         })
         .into_any_element()
 }
@@ -452,7 +452,8 @@ impl AnalysisPage {
                 .placeholder("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1")
         });
         let settings = cx.global::<SettingsHandle>().0.clone();
-        let online = cx.global::<OnlineHandle>().0.clone();
+        // Engine help as the live Lichess game lends it.
+        let live_game = kchess_board::live_game::handle(cx);
         let events = cx.global::<AppCore>().events.clone();
         let notes_field = cx.new(|cx| {
             TextareaState::new(window, cx)
@@ -522,7 +523,7 @@ impl AnalysisPage {
             cx.observe(&crate::lichess_engines::handle(cx), |this, _, cx| {
                 this.pick_lichess_engine(cx)
             }),
-            cx.observe(&online, |this, _, cx| {
+            cx.observe(&live_game, |this, _, cx| {
                 this.engine_changed(cx);
                 let assisted = Self::assistance_allowed(cx);
                 if assisted != this.assisted {

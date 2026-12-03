@@ -8,7 +8,7 @@ shipped, except that there is no MCP client. A core in a frontend's own process
 
 Before this, every KChess app embedded its own core on a Tokio runtime inside the app
 (`apps/gpui/src/core.rs`).
-The core is the profile's only writer, and `ProfileClaim` (`crates/kchess-core/src/profile_lock.rs`)
+The core is the profile's only writer, and `ProfileClaim` (`crates/kchess-core-base/src/profile_lock.rs`)
 enforces that with an advisory `profile.lock`: a second app on the same profile fails with
 "A KChess core is already running for this profile."
 
@@ -52,7 +52,7 @@ The goal is to keep **exactly one core per profile** and let **any number of cli
 
 - A Rust binary in its own crate (`crates/kchess-service`, `src/bin/kchess-service.rs`) that
   builds a `Config`, calls `Core::open`, and serves connections. The `Host` it passes to the core
-  (`crates/kchess-core/src/host.rs`) routes `emit` to connections and `log` to the service's own
+  (`crates/kchess-core-base/src/host.rs`) routes `emit` to connections and `log` to the service's own
   log file in the profile.
 - Shipped inside every app package, beside the app's executable, the bundled Stockfish and
   `kchess-voice`. It never runs from there: see [Install, update and uninstall](#install-update-and-uninstall).
@@ -68,7 +68,7 @@ The goal is to keep **exactly one core per profile** and let **any number of cli
 
 - Windows, menus, the Dock, desktop notifications, the browser, the microphone permission prompt.
 - Host capabilities that need a window: `focus` (`Capability::Focus`). The core reads the
-  battery itself (`kchess-core/src/power.rs`). Opening the browser
+  battery itself (`kchess-core-base/src/power.rs`). Opening the browser
   (`Capability::Browser`) is the app's and the CLI's. See
   [Routing host requests](#routing-host-requests).
 
@@ -217,7 +217,7 @@ profile. Every window sees the same data, so a write in one window must reach th
   documents, so the core stays the source of truth. A window with its own edits still to save
   keeps them and shows the library once they are saved.
 - Concurrent edits: `studyCommand` takes an optional `basedOn`, the chapter's PGN as the window's
-  board last read or wrote it. The library (`apps/gpui/src/studies.rs`) keeps it per chapter and send it with every chapter save; a library refresh does not move it, so a board
+  board last read or wrote it. The library (`crates/kchess-app/src/studies.rs`) keeps it per chapter and sends it with every chapter save; a library refresh does not move it, so a board
   still showing older moves stays protected. A save whose chapter has changed since is refused
   ("This study was changed in another KChess window. Reload it to see the latest version.")
   instead of overwriting the other window's, and is not retried: reopening the study adopts the
@@ -281,7 +281,7 @@ show its own system notification.
 
 ### Routing host requests
 
-`host:request` (`crates/kchess-core/src/capabilities.rs`) asks the host for something only a
+`host:request` (`crates/kchess-core-base/src/capabilities.rs`) asks the host for something only a
 window can do.
 
 - A request caused by a call goes to the connection that made the call (signing in to Lichess

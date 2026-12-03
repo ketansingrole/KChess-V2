@@ -16,6 +16,7 @@ pub mod core;
 pub mod crashes;
 #[cfg(any(test, feature = "test-support"))]
 mod jitter;
+pub mod lichess_engines;
 pub mod live;
 pub mod loading;
 pub mod log;
@@ -30,6 +31,7 @@ pub mod runs;
 // Test code, which other crates' tests build too.
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 pub mod scripted;
+pub mod setting_notice;
 pub mod settings;
 pub mod slow_calls;
 pub mod studies;

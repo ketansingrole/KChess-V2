@@ -16,6 +16,8 @@ crates/
   kchess-games/          Sessions as frontends drive them: computer, over-the-board, puzzle,
                          archive and Game history, and the round a broadcast opens at
   kchess-contracts/      `CoreApi`, its typed calls, its events and the serde types frontends decode
+  kchess-core-base/      What the core's services stand on: its task scope, clock, network and
+                         downloads, the host it answers to, the profile lock and its secrets
   kchess-core/           The headless core: storage, engines, Lichess, puzzles, reviews, voice
   kchess-client/         The core as a frontend holds it, without the core: the handle, the
                          service's protocol and socket, the profile's layout
@@ -30,7 +32,8 @@ crates/
   kchess-ui/             The app's design system over GPUI Kit: theme, motion, the line chart
                          (`docs/app-crates.md`: splitting the app into crates)
   kchess-app/            The app's services: the core as the app holds it, Settings, view
-                         preferences, the log, a page's loading, quitting
+                         preferences, the log, a page's loading, quitting, the setting notice
+                         with Undo, the accounts' Lichess engines
   kchess-board/          The board and what every board page shares: game sessions, notation,
                          sounds, voice and the microphone, what pages know of the live game,
                          the puzzle board and database, exporting games, finding players
@@ -46,6 +49,10 @@ crates/
   kchess-puzzles/        The Puzzles page: training, the daily puzzle, Puzzle Rush, stats, history
   kchess-studies/        The Studies page
   kchess-watch/          The Watch page: Lichess TV, followed players' games, broadcasts
+  kchess-background/      What keeps KChess running without its window: the menu bar or tray icon
+                         and its menu, and opening at login
+  kchess-recognise/      A picture of a chess diagram to its position, on this computer alone
+  kchess-books/          A chess book's pages: a PDF opened and each page drawn, on this computer
   kchess-testkit/        The loopback HTTP/1.1 server the tests' and xtask's stand-ins answer through
   kchess-hack/           The workspace hack (`cargo hakari`): one feature set for every dependency
 tooling/xtask/           `cargo xtask`: checks, the pre-push hook, release versions, packaging
