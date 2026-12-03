@@ -111,7 +111,7 @@ pub fn knight_distance(from: &str, to: &str) -> Option<u32> {
 }
 
 /// A knight's journey: from one square to another, `best` jumps apart (none when unreachable).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct KnightChallenge {
     pub from: String,
     pub to: String,

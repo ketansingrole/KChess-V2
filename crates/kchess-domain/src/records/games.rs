@@ -13,13 +13,14 @@ use crate::variant::Variant;
 use crate::{position, replay, rules};
 
 /// How a game ended: the winner, none for a draw, and why.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct GameEnd {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
         with = "crate::color::option_by_name"
     )]
+    #[schemars(with = "Option<crate::color::ColorName>")]
     pub winner: Option<Color>,
     pub reason: String,
 }

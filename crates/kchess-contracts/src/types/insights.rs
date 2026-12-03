@@ -3,7 +3,7 @@
 use super::*;
 
 /// The insights filter: one account's finished games.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InsightsQuery {
     pub account: String,
@@ -21,7 +21,7 @@ pub struct InsightsQuery {
 
 /// The insights filter of a game database's player (`gameDbInsights`): `InsightsQuery`'s, with
 /// no account, since the database names its player.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InsightsFilters {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -50,7 +50,9 @@ impl InsightsFilters {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default, schemars::JsonSchema,
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Streaks {
     pub longest_win: i64,
@@ -61,7 +63,7 @@ pub struct Streaks {
 
 /// One account's finished games as insights: results overall and broken down, streaks, and
 /// accuracy and time use where reviews and clocks allow.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InsightsReport {
     pub account: String,
@@ -102,19 +104,21 @@ pub struct InsightsReport {
     pub variants: Vec<Variant>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default, schemars::JsonSchema,
+)]
 pub struct ByColor {
     pub white: GameRecord,
     pub black: GameRecord,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct SpeedRecord {
     pub speed: String,
     pub record: GameRecord,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct OpeningRecord {
     pub name: String,
@@ -125,7 +129,7 @@ pub struct OpeningRecord {
 
 /// The endgames of the games, by the first position at the player's move that the endgame
 /// tablebases decide: won ones, and drawn ones.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EndgameReport {
     /// Whether the tablebases are on this computer; without them nothing is decided.
@@ -139,7 +143,7 @@ pub struct EndgameReport {
 }
 
 /// One kind of endgame, "KR vs K" (the player's pieces first), and how its games ended.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EndgameRecord {
     pub material: String,
@@ -150,7 +154,7 @@ pub struct EndgameRecord {
 }
 
 /// The pawn structures the games reached and kept, as a Database search finds them.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 pub struct StructureReport {
     /// The games read, the newest first.
     pub games: i64,
@@ -161,19 +165,19 @@ pub struct StructureReport {
 }
 
 /// One pawn structure and how its games ended for the player.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct StructureRecord {
     pub structure: GameDbStructure,
     pub record: GameRecord,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct BandRecord {
     pub label: String,
     pub record: GameRecord,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct EndingRecord {
     /// The game's Lichess status (`mate`, `resign`, ...).
     pub status: String,
@@ -181,7 +185,7 @@ pub struct EndingRecord {
 }
 
 /// The reviewed games' accuracy and mistakes.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AccuracyReport {
     pub games: i64,
@@ -190,18 +194,20 @@ pub struct AccuracyReport {
         skip_serializing_if = "Option::is_none",
         with = "js_number::option"
     )]
+    #[schemars(with = "Option<f64>")]
     pub average: Option<f64>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
         with = "js_number::option"
     )]
+    #[schemars(with = "Option<f64>")]
     pub acpl: Option<f64>,
     pub per_game: MistakeRates,
 }
 
 /// The tactics behind the player's mistakes and blunders, from the reviewed games.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 pub struct TacticsReport {
     /// The reviewed games read, the newest first.
     pub games: i64,
@@ -210,7 +216,7 @@ pub struct TacticsReport {
 }
 
 /// One kind of tactic: how often it was behind a mistake, and how its games ended.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct TacticRecord {
     pub tactic: MissedTactic,
     pub moves: i64,
@@ -218,7 +224,7 @@ pub struct TacticRecord {
 }
 
 /// Inaccuracies, mistakes and blunders per reviewed game.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Default, schemars::JsonSchema)]
 pub struct MistakeRates {
     pub inaccuracy: f64,
     pub mistake: f64,
@@ -226,7 +232,7 @@ pub struct MistakeRates {
 }
 
 /// How the clock was used in the clocked games.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TimeUseReport {
     pub games: i64,
@@ -242,11 +248,12 @@ pub struct TimeUseReport {
 }
 
 /// The player's average time per move in one phase of the game.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct PhaseTime {
     pub phase: kchess_domain::time_use::Phase,
     pub moves: i64,
     #[serde(with = "js_number")]
+    #[schemars(with = "f64")]
     pub seconds: f64,
     /// Percent of all the time the player spent.
     #[serde(
@@ -254,30 +261,37 @@ pub struct PhaseTime {
         skip_serializing_if = "Option::is_none",
         with = "js_number::option"
     )]
+    #[schemars(with = "Option<f64>")]
     pub share: Option<f64>,
 }
 
 /// The clocks at a move, as percentages of the start, averaged over the games that reached it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct ClockAt {
     #[serde(rename = "move")]
     pub at_move: i64,
     pub games: i64,
     #[serde(with = "js_number")]
+    #[schemars(with = "f64")]
     pub player: f64,
     #[serde(with = "js_number")]
+    #[schemars(with = "f64")]
     pub opponent: f64,
 }
 
 /// Blunders when short of time against with time to spare, in the reviewed clocked games.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default, schemars::JsonSchema,
+)]
 pub struct BlundersByTime {
     pub games: i64,
     pub short: Blunders,
     pub spare: Blunders,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default, schemars::JsonSchema,
+)]
 pub struct Blunders {
     pub moves: i64,
     pub blunders: i64,

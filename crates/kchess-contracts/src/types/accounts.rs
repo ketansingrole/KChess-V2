@@ -17,7 +17,7 @@ union!(#[doc = "Which app area a metered action belongs to."] UsageKind {
 });
 
 /// A Lichess account or added player, with what was synced.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Account {
     pub username: String,
@@ -43,7 +43,7 @@ fn is_alerted(on: &bool) -> bool {
 }
 
 /// A connected account whose Lichess login lacks permissions KChess asks for now.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LoginCheck {
     pub username: String,
@@ -53,7 +53,7 @@ pub struct LoginCheck {
 }
 
 /// The Lichess server code running now: when it was built and its commit.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessServer {
     /// When it was built (ISO 8601).
@@ -62,7 +62,7 @@ pub struct LichessServer {
 }
 
 /// The core's settings, the accounts and how many games are synced.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AppData {
     pub settings: CoreSettings,
@@ -71,7 +71,7 @@ pub struct AppData {
 }
 
 /// A Lichess account signed in through the browser, and the data with it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct ConnectedLichess {
     pub data: AppData,
     /// The account Lichess authorised.
@@ -79,7 +79,7 @@ pub struct ConnectedLichess {
 }
 
 /// A Chess.com player whose games are synced.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ChesscomAccount {
     /// As Chess.com spells it.
@@ -111,7 +111,7 @@ impl ChesscomSpeed {
 }
 
 /// A Chess.com player as their public profile and stats show them.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ChesscomPlayer {
     /// As Chess.com spells it.
@@ -132,7 +132,7 @@ pub struct ChesscomPlayer {
 }
 
 /// A Chess.com player's rating and record in one speed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ChesscomRating {
     pub speed: ChesscomSpeed,
@@ -161,7 +161,7 @@ impl ChesscomRating {
 }
 
 /// A player's profile and rating history as last saved, with no network.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CachedProfile {
     /// Null when never fetched.
@@ -172,7 +172,7 @@ pub struct CachedProfile {
     pub profile_fetched_at: Option<i64>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageCell {
     pub requests: i64,
@@ -180,7 +180,7 @@ pub struct UsageCell {
     pub bytes_in: i64,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AccountUsage {
     pub total: UsageCell,
@@ -188,7 +188,7 @@ pub struct AccountUsage {
     pub by_kind: Keyed<UsageCell>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AccountStorage {
     pub games: i64,
@@ -198,7 +198,7 @@ pub struct AccountStorage {
     pub cache_bytes: i64,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageReport {
     /// Username → downloads from Lichess; the empty key is traffic with no account (login, etc.).
@@ -216,7 +216,7 @@ pub struct UsageReport {
 /// The Lichess preferences of an account that have a KChess setting of the same meaning
 /// (`GET /api/account/preferences`), as Lichess numbers them; each is absent when Lichess
 /// did not send it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessPreferences {
     /// Premoves allowed.

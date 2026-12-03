@@ -32,7 +32,9 @@ pub type LeaderCount = Bounded<1, 100>;
 pub type RoundDate = Bounded<1, 9_007_199_254_740_991>;
 
 /// A Lichess team's id: letters, digits, `-` and `_`, at most 60 characters.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct TeamId(pub String);
 
@@ -53,7 +55,7 @@ impl Validate for TeamId {
 }
 
 /// The teams of a team battle: 2 to 200 team ids, each once.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct TeamIds(pub Vec<String>);
 
@@ -80,7 +82,7 @@ impl Validate for TeamIds {
 }
 
 /// The Swiss event as sent, and no other keys.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SentSwiss {

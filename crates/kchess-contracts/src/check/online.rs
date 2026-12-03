@@ -32,7 +32,7 @@ fn one_of_numbers(n: f64, options: &[f64], msg: Msg, path: &str) -> Result<(), R
 macro_rules! text_newtype {
     ($(#[$meta:meta])* $name:ident) => {
         $(#[$meta])*
-        #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+        #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
         #[serde(transparent)]
         pub struct $name(pub String);
     };
@@ -128,7 +128,7 @@ impl Validate for VoiceAudio {
 }
 
 /// Users whose presence is asked: trimmed Lichess usernames, at most 50.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PresenceUsers(pub Vec<String>);
 
@@ -150,7 +150,7 @@ impl Validate for PresenceUsers {
 
 /// Players whose games against each other are streamed: 1 to 300 trimmed Lichess usernames, as
 /// Lichess's stream of users' games takes.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct StreamUsers(pub Vec<String>);
 
@@ -171,7 +171,7 @@ impl Validate for StreamUsers {
 }
 
 /// One of the TV channels KChess lists, by its key.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct TvChannelKey(pub String);
 
@@ -187,7 +187,7 @@ impl Validate for TvChannelKey {
 
 /// The phrases speech recognition listens for: 1 to 4,096 of at most 200 characters, as the
 /// `kchess-voice` helper accepts.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct VoiceGrammar(pub Vec<String>);
 
@@ -204,7 +204,7 @@ impl Validate for VoiceGrammar {
 }
 
 /// The microphone's sample rate in Hz: 8,000 to 192,000.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct SampleRate(pub f64);
 
@@ -282,7 +282,7 @@ pub fn watch_target(value: Value, channels: &[&str]) -> Result<WatchTarget, Refu
 }
 
 /// The online options as sent: their fields checked one by one, for their messages.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 #[serde(rename_all = "camelCase")]
 struct SentOnlineOptions {
@@ -366,7 +366,7 @@ impl Validate for OnlineOptions {
 }
 
 /// The arena as sent: its clock, schedule and options, and no other keys.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SentArena {
@@ -447,7 +447,7 @@ impl Validate for NewArena {
 }
 
 /// A bulk pairing as sent.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SentBulkPairing {

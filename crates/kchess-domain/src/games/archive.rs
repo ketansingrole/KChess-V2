@@ -8,7 +8,7 @@ use crate::misc::constants::HistoryKind;
 use crate::variant::Setup;
 
 /// The archive entry an unfinished session keeps updating.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Identity {
     pub id: String,
@@ -16,7 +16,7 @@ pub struct Identity {
 }
 
 /// The identity and whether the session has had any play.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct State {
     pub identity: Identity,
@@ -24,7 +24,7 @@ pub struct State {
 }
 
 /// A session's game as Game history describes it, before it has an entry of its own.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub source: HistoryKind,

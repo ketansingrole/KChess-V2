@@ -98,6 +98,7 @@ kchess-recognise = { path = "crates/kchess-recognise" }
 kchess-books = { path = "crates/kchess-books" }
 shakmaty = { version = "0.30", features = ["variant"] }
 serde = { version = "1", features = ["derive"] }
+schemars = { version = "1", default-features = false, features = ["std", "derive"] }
 serde_json = { version = "1", features = ["preserve_order", "unbounded_depth", "float_roundtrip"] }
 memchr = "2"
 

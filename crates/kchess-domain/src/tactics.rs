@@ -21,7 +21,7 @@ use crate::rules;
 const LINE_PLIES: usize = 10;
 
 /// The tactics a line can be credited with.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Tactic {
     /// `square`'s piece was taken for nothing.
@@ -51,7 +51,7 @@ pub enum Tactic {
 }
 
 /// What a line achieves for the side it favours.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LineFacts {
     /// The line in SAN, from its first move.
@@ -68,7 +68,7 @@ impl LineFacts {
 }
 
 /// What a played move did, and what the best move would have done.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MoveFacts {
     pub san: String,

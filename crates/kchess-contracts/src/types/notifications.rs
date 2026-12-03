@@ -4,7 +4,7 @@
 use super::*;
 
 /// Where a notification leads when it is opened again.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum NotificationLink {
     /// Nowhere in particular.
@@ -32,7 +32,7 @@ pub enum NotificationLink {
 }
 
 /// A notification to keep, as the app showed it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NotificationInput {
     pub title: String,
@@ -50,12 +50,13 @@ pub struct NotificationInput {
 }
 
 /// A notification kept on this profile.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NotificationEntry {
     pub id: String,
     /// When it arrived, in milliseconds since 1970.
     #[serde(with = "js_number")]
+    #[schemars(with = "f64")]
     pub at: f64,
     pub title: String,
     #[serde(default)]

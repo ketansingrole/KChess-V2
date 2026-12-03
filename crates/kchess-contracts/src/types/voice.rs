@@ -40,15 +40,16 @@ union!(#[doc = "OS permission state of the microphone."] MicrophoneStatus {
 });
 
 /// One recognized word and the recognizer's confidence in it (0–1).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceWord {
     pub word: String,
     #[serde(with = "js_number")]
+    #[schemars(with = "f64")]
     pub conf: f64,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceAttemptInput {
     pub source: VoiceSource,
@@ -73,7 +74,7 @@ pub struct VoiceAttemptInput {
 }
 
 /// A logged phrase: its id and time, then the phrase as saved.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceAttempt {
     pub id: i64,
@@ -83,7 +84,7 @@ pub struct VoiceAttempt {
 }
 
 /// A logged phrase's later outcome, and what the player meant once known.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceUpdate {
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -29,7 +29,7 @@ pub const MOVETIME: f64 = 1000.;
 const BEST_LOSS: u32 = 20;
 
 /// How good a move was, against the engine's best.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Rating {
     Best,

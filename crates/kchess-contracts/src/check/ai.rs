@@ -9,7 +9,9 @@ const MODEL: &str = "Invalid model.";
 const UNEXPLAINABLE: &str = "That position cannot be explained.";
 
 /// A model's slug: 1 to 100 bytes.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct AiModelName(pub String);
 

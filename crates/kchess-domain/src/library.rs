@@ -30,7 +30,7 @@ fn object(v: Option<&Value>) -> Option<&Map<String, Value>> {
 /* ── Studies ── */
 
 /// A study's chapter: its id, name and PGN.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 pub struct StudyChapter {
     pub id: String,
@@ -39,7 +39,7 @@ pub struct StudyChapter {
 }
 
 /// The Lichess study a local one is a copy of, and the PGN as it was downloaded.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StudyCloud {
     pub account: String,
@@ -61,7 +61,7 @@ pub struct StudyCloud {
 }
 
 /// A study as the library keeps it. Its `pgn` is its first chapter's.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Study {
     pub id: String,
@@ -184,7 +184,7 @@ pub fn decode_studies(raw: &Value) -> Option<Vec<Study>> {
 /* ── Played games ── */
 
 /// A game played in KChess as Game history keeps it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayedGame {
     pub id: String,
@@ -317,7 +317,7 @@ pub const MAX_ARCHIVED_GAMES: usize = 500;
 /// Its numbers keep the form they were written in (a drill answered since it was read writes
 /// whole numbers, one read back from the profile fractional ones): the `*_ms`, `streak` and
 /// `attempts` methods read them.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Drill {
     /// The review's key and the ply, `key:ply`.

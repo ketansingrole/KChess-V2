@@ -41,11 +41,13 @@ pub fn of(board: &Board, color: Color) -> i32 {
 
 /// The pieces each side has beyond the other's, most valuable first, and `score`, the balance
 /// in pawns (positive when White is ahead), as Lichess shows them beside the players.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Diff {
     #[serde(serialize_with = "names")]
+    #[schemars(with = "Vec<String>")]
     pub white: Vec<Role>,
     #[serde(serialize_with = "names")]
+    #[schemars(with = "Vec<String>")]
     pub black: Vec<Role>,
     pub score: i64,
 }

@@ -397,6 +397,32 @@ macro_rules! core_api {
             },
         )*)*];
 
+        /// Each method's arguments and answer as JSON Schema, in declaration order: the wire
+        /// schema's methods (`crate::wire`), its types' schemas left in `generator`.
+        #[doc(hidden)]
+        pub fn method_schemas(
+            generator: &mut schemars::SchemaGenerator,
+        ) -> Vec<crate::wire::MethodSchema> {
+            vec![$($(
+                crate::wire::MethodSchema {
+                    name: $method,
+                    params: vec![
+                        $(crate::wire::ParamSchema {
+                            name: stringify!($arg),
+                            optional: false,
+                            schema: generator.subschema_for::<$ty>(),
+                        },)*
+                        $($(crate::wire::ParamSchema {
+                            name: stringify!($opt),
+                            optional: true,
+                            schema: generator.subschema_for::<$opt_ty>(),
+                        },)+)?
+                    ],
+                    answer: generator.subschema_for::<$answer>(),
+                },
+            )*)*]
+        }
+
         /// The arguments of `method` checked: their count, then each in order (the first refusal
         /// is the answer), normalized. `None` for an unknown method.
         #[allow(unused_variables)]

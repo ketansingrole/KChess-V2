@@ -17,6 +17,7 @@ pub mod events;
 pub mod host;
 pub mod types;
 pub mod voice;
+pub mod wire;
 
 pub use core_api::calls;
 pub use error::{CoreError, ErrorKind, Level};

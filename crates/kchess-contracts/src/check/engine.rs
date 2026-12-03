@@ -7,12 +7,16 @@ use super::*;
 use crate::types::{AnalysisRequest, BestMoveOptions, ENGINE_LEVELS, EngineLevel};
 
 /// The id of an engine registered on Lichess: `eei_` and up to 32 letters and digits.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct LichessEngineId(pub String);
 
 /// An engine's name on Lichess, trimmed: 3 to 200 characters.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct LichessEngineName(pub String);
 

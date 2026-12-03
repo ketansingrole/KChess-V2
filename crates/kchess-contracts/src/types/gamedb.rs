@@ -19,7 +19,7 @@ union!(#[doc = "Where a player's games are downloaded from."] GameSite {
 
 /// One player's games to download into a database of their own (`gameDbPlayerInstall`). The
 /// database keeps it, so an update brings the same games again.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerGames {
     pub site: GameSite,
@@ -39,7 +39,7 @@ pub struct PlayerGames {
 /// A month of Lichess's rated games to keep the strong games of (`gameDbLichessInstall`): those
 /// whose players were both rated at least `min_rating`, bullet and bots' games left out. Each
 /// floor has a database of its own, which gathers months.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessGames {
     /// `YYYY-MM`; the newest month the database lacks when absent.
@@ -50,7 +50,7 @@ pub struct LichessGames {
 
 /// Lichess's months of rated games (`gameDbLichessMonths`), and which of them each database of
 /// strong Lichess games holds.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessArchive {
     /// `YYYY-MM`, newest first.
@@ -59,7 +59,7 @@ pub struct LichessArchive {
 }
 
 /// The months a database of strong Lichess games holds.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessHeld {
     pub min_rating: u32,
@@ -88,7 +88,7 @@ impl GameDbPhase {
 }
 
 /// One database of the profile.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseInfo {
     pub id: String,
@@ -113,7 +113,7 @@ pub struct DatabaseInfo {
     pub lichess_rating: Option<u32>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbStatus {
     pub databases: Vec<DatabaseInfo>,
@@ -122,7 +122,7 @@ pub struct GameDbStatus {
 }
 
 /// An import in progress (or finished), streamed to every window.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbProgress {
     pub phase: GameDbPhase,
@@ -144,7 +144,7 @@ pub struct GameDbProgress {
 
 /// A main line from a position through the game databases: each move the one played most, and
 /// how the games through its first move ended.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbOpeningLine {
     /// Each with the games that played it there.
@@ -155,7 +155,7 @@ pub struct GameDbOpeningLine {
 }
 
 /// A game of a database, as a search lists it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbFoundGame {
     pub database: String,
@@ -164,7 +164,7 @@ pub struct GameDbFoundGame {
 
 /// A position through every game database (Your games aside): how its games ended, its main
 /// lines and its strongest games.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbOpeningReport {
     pub white: u64,
@@ -177,7 +177,7 @@ pub struct GameDbOpeningReport {
 }
 
 /// Games' results from one side: won, drawn and lost; `games` counts those with no result too.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbRecord {
     pub games: u64,
@@ -188,7 +188,7 @@ pub struct GameDbRecord {
 
 /// An opening a player played, by its family's name ("Sicilian Defense"), its ECO code or its
 /// first moves, and how it went.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbOpening {
     pub name: String,
@@ -196,7 +196,7 @@ pub struct GameDbOpening {
 }
 
 /// What a player did with one colour: their results and their openings, the most played first.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbSideReport {
     pub record: GameDbRecord,
@@ -204,7 +204,7 @@ pub struct GameDbSideReport {
 }
 
 /// A player's rating in a month: their last rated game's.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbRating {
     pub year: i32,
@@ -214,7 +214,7 @@ pub struct GameDbRating {
 
 /// One player's games in a database at a glance: as White and as Black, their rating over the
 /// months, and their wins over the strongest opponents.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbPlayerReport {
     pub name: String,
@@ -232,7 +232,7 @@ pub struct GameDbPlayerReport {
 
 /// One edition of an event in a database (`gameDbEvent`): the games under its name that were
 /// played around one game's date, with each player's standing and results.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbEventReport {
     pub name: String,
@@ -249,7 +249,7 @@ pub struct GameDbEventReport {
 }
 
 /// A player's standing in an event.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbEventPlayer {
     pub name: String,
@@ -272,7 +272,7 @@ pub struct GameDbEventPlayer {
 }
 
 /// One of a player's games in an event.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbEventResult {
     pub game: u64,
@@ -286,7 +286,7 @@ pub struct GameDbEventResult {
 }
 
 /// A player's name in a database, with the games it is in.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbName {
     pub name: String,
@@ -294,7 +294,7 @@ pub struct GameDbName {
 }
 
 /// Names in a database that are likely one player's, the most played first.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbNameGroup {
     pub names: Vec<GameDbName>,
@@ -302,7 +302,7 @@ pub struct GameDbNameGroup {
 
 /// Where a line leaves the games of the game databases: its first move no game played from
 /// its position.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbNovelty {
     /// The new move's index in the line; none when every move looked at was played before.
@@ -315,7 +315,7 @@ pub struct GameDbNovelty {
 }
 
 /// A move games played where a line's novelty was played instead.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NoveltyMove {
     pub san: String,
@@ -325,7 +325,7 @@ pub struct NoveltyMove {
 
 /// A position of a repertoire where it is the repertoire's side to move, and the moves it
 /// plays there (`gameDbRepertoire`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RepertoireStep {
     pub fen: String,
@@ -342,7 +342,7 @@ union!(#[doc = "What the databases' games say of a repertoire's move."] GameDbVe
 
 /// A repertoire's position through the databases: the games that went on from it, and its
 /// moves with the most played others.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbRepertoireCheck {
     pub fen: String,
@@ -352,7 +352,7 @@ pub struct GameDbRepertoireCheck {
 }
 
 /// A move from a repertoire's position, with its games and how they ended.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbRepertoireMove {
     pub uci: String,
@@ -371,7 +371,7 @@ pub struct GameDbRepertoireMove {
 
 /// A repertoire through your own games as its side (`gameDbRepertoireGames`): where they left
 /// it, most often first.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbRepertoireGames {
     /// Your games with the repertoire's side.
@@ -382,7 +382,7 @@ pub struct GameDbRepertoireGames {
 }
 
 /// A repertoire made from one player's games with one side (`gameDbRepertoireBuild`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbRepertoireBuilt {
     /// Their games with that side from the standard start.
@@ -397,7 +397,7 @@ pub struct GameDbRepertoireBuilt {
 /// A move your games played where the repertoire has none: yours, where it plays another, or
 /// your opponent's, which it has no answer to. With the games that played it, how they ended
 /// for you and when the last one was played.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbRepertoireGap {
     /// The step it was played from, by its place in the steps asked.
@@ -420,7 +420,7 @@ pub struct GameDbRepertoireGap {
 }
 
 /// A game saved into a database: the database as it is now, and the game's id in it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbSaved {
     pub database: DatabaseInfo,
@@ -429,7 +429,7 @@ pub struct GameDbSaved {
 
 /// Where `gameDbMergeGames` put the games merged: the study and its new chapter, and how many
 /// games it merged and left out.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbMerged {
     pub study: String,
@@ -444,7 +444,7 @@ pub struct GameDbMerged {
 }
 
 /// What an import added.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbImported {
     pub database: DatabaseInfo,
@@ -505,7 +505,7 @@ impl From<kchess_domain::gamedb::patterns::Structure> for GameDbStructure {
 }
 
 /// A search of one database: every filter given must match.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbQuery {
     pub database: String,
@@ -563,7 +563,7 @@ pub struct GameDbQuery {
 }
 
 /// A game as a search lists it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbRow {
     pub id: u64,
@@ -592,7 +592,7 @@ pub struct GameDbRow {
 }
 
 /// One page of a search.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameDbPage {
     pub games: Vec<GameDbRow>,
@@ -602,7 +602,7 @@ pub struct GameDbPage {
 }
 
 /// The endgames of Your games that slipped away (`gameDbYourEndgames`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct YourEndgames {
     /// Whether the endgame tablebases are on this computer: without them nothing is found.
@@ -615,7 +615,7 @@ pub struct YourEndgames {
 
 /// A position of one of your games with five pieces or fewer where your move gave away a win,
 /// or a draw, as the endgame tablebases have it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct YourEndgame {
     /// The game's id in Your games.

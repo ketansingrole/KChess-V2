@@ -18,6 +18,15 @@ pub fn from_name(name: &str) -> Option<Color> {
     }
 }
 
+/// A `Color` as the wire writes it, for its schema (`#[schemars(with = "ColorName")]` beside
+/// `#[serde(with = "by_name")]`): `"white"` or `"black"`.
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ColorName {
+    White,
+    Black,
+}
+
 /// `#[serde(with = "crate::color::by_name")]` for a `Color` field.
 pub mod by_name {
     use serde::{Deserialize, Deserializer, Serializer, de};
@@ -68,11 +77,13 @@ mod tests {
     use super::*;
     use serde::{Deserialize, Serialize};
 
-    #[derive(Serialize, Deserialize, Debug, PartialEq)]
+    #[derive(Serialize, Deserialize, Debug, PartialEq, schemars::JsonSchema)]
     struct Sides {
         #[serde(with = "by_name")]
+        #[schemars(with = "ColorName")]
         turn: Color,
         #[serde(default, with = "option_by_name")]
+        #[schemars(with = "Option<ColorName>")]
         winner: Option<Color>,
     }
 

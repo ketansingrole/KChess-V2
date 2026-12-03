@@ -11,7 +11,7 @@ use crate::types::ReviewRequest;
 const HISTORY: &str = "Invalid game position or move history.";
 
 /// Up to one history page of Lichess game ids.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct GameIds(pub Vec<String>);
 

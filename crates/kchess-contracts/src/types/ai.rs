@@ -26,7 +26,7 @@ union!(#[doc = "What an explanation is about: a played move, a hint, a puzzle's 
 });
 
 /// The ChatGPT connection, and the model and effort every AI feature uses.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AiConnection {
     pub connected: bool,
@@ -54,14 +54,14 @@ impl Default for AiConnection {
 }
 
 /// A model on offer, as the picker shows it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct AiModel {
     pub slug: String,
     pub name: String,
 }
 
 /// The models the account may use, or why they could not be listed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum AiModelList {
     Listed { models: Vec<AiModel> },
@@ -69,7 +69,7 @@ pub enum AiModelList {
 }
 
 /// What `aiExplain` is asked to explain.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AiRequest {
     pub kind: AiKind,
@@ -93,7 +93,7 @@ pub struct AiRequest {
 }
 
 /// An explanation, or why there is none.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum AiExplanation {
     Told { text: String },

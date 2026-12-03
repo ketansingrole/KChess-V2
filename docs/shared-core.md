@@ -298,7 +298,9 @@ older one; nothing tries to make two versions work together.
 
 - Every build computes a **protocol hash**: a hash of the method names and parameters
   (`METHODS`), the event names (`CoreEvent::NAMES`) and the error kinds in `kchess-contracts`,
-  plus the framing version. Clients built from the same release always agree.
+  the framing version, and the [wire schema](#the-wire-schema), the JSON shape of every type
+  those name. Clients built from the same release always agree, and two releases whose JSON
+  differs anywhere never share a core.
 - `hello` carries the client's app, release and protocol hash.
   - Same hash: `welcome`.
   - Different hash, and the client is the only connection: the service closes and the client
@@ -312,6 +314,58 @@ older one; nothing tries to make two versions work together.
       quit it, to open this app."
 - A profile migrated by a newer release cannot be opened by an older core, even alone (as today).
   The older app says "This profile was used by KChess 2026.11.0. Update to 2026.11.0 to open it."
+
+## The wire schema
+
+Every method's arguments and answer and every event's payload cross the socket as JSON, and many
+of their types are `kchess-domain`'s (`kchess-contracts` uses them directly). A change to one of
+those types (a field renamed, an enum's tag changed, a field moved) changes that JSON while every
+test of one build passes, because both sides of that build agree. Only a client and a service
+from different builds read each other wrong, and that happens during an update.
+
+So the shape of everything that crosses is checked in, as JSON Schema:
+`crates/kchess-contracts/wire_schema.json`, made by `kchess_contracts::wire` from `METHODS`
+(each argument and answer) and `CoreEvent` (each payload) with `schemars`, which reads the same
+serde attributes serde does. It holds the types as JSON reads them and, under `written`, those
+written differently (a field left out when empty). Doc comments, titles and default values are
+left out of it, as they change no shape.
+
+- `kchess-contracts/tests/wire_schema.rs` fails when the types make another schema than the file
+  holds. `cargo xtask wire-schema` writes the file again; its diff is the wire change, for review.
+- The protocol hash includes the file, so a shape change also makes a new protocol: a client
+  meeting another build's service takes the version path above rather than misreading it.
+- The calls corpus (`tests/calls_corpus.rs`) still checks values: each method's sample reads
+  back unchanged. The schema covers what samples do not (fields a sample left empty, variants it
+  did not use, events) and every shape a custom `Serialize` or `serialize_with` writes only as
+  far as its `#[schemars(with = "…")]` says.
+- Every type that crosses derives `schemars::JsonSchema` (the methods and events will not compile
+  otherwise). A field with `#[serde(with = "…")]` names the type it is written as with
+  `#[schemars(with = "…")]`; a type with its own `Serialize` implements `JsonSchema` by hand.
+  Two types of one name are told apart with `#[schemars(rename = "…")]` (the test refuses the
+  numbered names schemars would give them).
+
+### Why this, and not separate wire types
+
+Decided 2026-12-03, from how other projects keep a wire format stable:
+
+| Approach | Who | Trade-off |
+| -------- | --- | --------- |
+| Wire types of their own, converted to and from domain types by hand | Zed (`crates/proto`, protobuf, with `buf breaking` in CI and an exact `PROTOCOL_VERSION`); rust-analyzer (`lsp-types`, `to_proto.rs`/`from_proto.rs`) | Domain changes never reach the wire, at the price of a second copy of every type and its conversions. Pays off for a public or cross-release protocol. |
+| Domain types sent directly, no guard | Deno ops (`serde_v8`), Tauri commands, Nushell plugins (semver-checked `Hello`), Servo's `*-traits` crates | Cheapest; safe only where both sides are always one build. |
+| A checked-in description of the types, tested | Sui and Aptos (`serde-reflection` formats, with `insta`); schemars' own snapshots; rust-analyzer's hash of `lsp/ext.rs` in its docs | One file shows every wire change in review; no second copy of the types. |
+| A version in the handshake | LSP `initialize` (capabilities, no version); Docker (API version negotiation); Zed (exact protocol version) | Turns a mismatch into a clear refusal rather than a misread. |
+
+The socket is internal: only clients of the same release connect and there is no compatibility
+promise, and almost every crate depends on `kchess-domain` anyway, so separate wire types would
+double about 470 types and their conversions for no build-time gain and no promise to keep. A
+checked-in schema whose hash is part of the handshake gives both what matters here: every wire
+change is visible in review, and builds whose wire differs never share a core. `serde-reflection`
+was ruled out because it cannot trace `serde_json::Value`, untagged, internally tagged or
+flattened types, all of which cross this socket; `schemars` reads them all.
+
+If a public subset of `METHODS` is ever offered, its types should become wire types of their own
+in `kchess-contracts`, with `From` conversions to the domain's and a version of their own: the
+schema then shows which types that subset reaches.
 
 ## Clients
 

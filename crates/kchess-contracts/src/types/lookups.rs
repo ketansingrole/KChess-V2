@@ -16,7 +16,7 @@ pub use kchess_domain::perf::{SPEEDS, Speed};
 union!(#[doc = "Whether play is rated or casual."] LookupMode { Rated = "rated", Casual = "casual" });
 
 /// Filters of the opening explorer; each database uses the ones it understands.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LookupOptions {
     /// Lichess and player databases.
@@ -34,6 +34,7 @@ pub struct LookupOptions {
         with = "kchess_domain::color::option_by_name",
         skip_serializing_if = "Option::is_none"
     )]
+    #[schemars(with = "Option<kchess_domain::color::ColorName>")]
     pub color: Option<Color>,
     /// Player database: rated, casual or both.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -56,7 +57,7 @@ pub struct LookupOptions {
 }
 
 /// A game the explorer lists as notable for the position.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ExplorerGame {
     pub id: String,
@@ -71,6 +72,7 @@ pub struct ExplorerGame {
         with = "kchess_domain::color::option_by_name",
         skip_serializing_if = "Option::is_none"
     )]
+    #[schemars(with = "Option<kchess_domain::color::ColorName>")]
     pub winner: Option<Color>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub year: Option<i64>,
@@ -82,7 +84,7 @@ pub struct ExplorerGame {
 }
 
 /// One move of a lookup: the database's counts and the SAN checked against the position.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LookupMove {
     pub uci: String,
@@ -106,7 +108,7 @@ pub struct LookupMove {
 }
 
 /// A lookup as the profile keeps it: what `PositionLookup` answers, but where it came from.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedLookup {
     pub kind: PositionLookupKind,
@@ -133,7 +135,7 @@ pub struct SavedLookup {
 
 /// A position lookup: the saved one while it is fresh, or `stale` (with a `message`) when a
 /// refresh failed and the saved one is shown instead.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PositionLookup {
     #[serde(flatten)]
@@ -146,7 +148,7 @@ pub struct PositionLookup {
 
 /// A cloud evaluation: lines from White's point of view, like the local engine's. Lichess's
 /// figures are whole numbers.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CloudEval {
     pub fen: String,
@@ -156,7 +158,7 @@ pub struct CloudEval {
 }
 
 /// One line of a cloud evaluation, at the evaluation's depth.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CloudLine {
     /// 1 for the best line, 2 for the next best…
@@ -173,7 +175,7 @@ pub struct CloudLine {
 }
 
 /// A paragraph, or a section heading, of an opening description.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DescriptionBlock {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -183,7 +185,7 @@ pub struct DescriptionBlock {
 
 /// A line's Wikibooks “Chess Opening Theory” page as plain text (CC BY-SA 4.0): shown with its
 /// title, a link to `url` and the licence.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct OpeningDescription {
     pub title: String,
@@ -194,7 +196,7 @@ pub struct OpeningDescription {
 
 /// One month of a line's popularity: of the Lichess games at the position before its last move,
 /// the share (0–1) that went on with it, and how many games that was.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct PopularityMonth {
     /// `YYYY-MM`.
     pub month: String,
