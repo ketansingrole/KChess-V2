@@ -2,11 +2,13 @@
 //! `check` and in every `gpui` job; `cargo nextest run -p xtask boundaries` runs it alone).
 //!
 //! The app and the CLI talk to the core by `CoreApi` method name, and read its errors and log
-//! levels from `kchess-contracts`. Both can also embed a core, so they depend on `kchess-core`,
-//! and the compiler alone cannot keep the rest of their code from reaching into it. This test
-//! does: only the files that start, configure or host the core name `kchess_core`, and only the
-//! updater and the picture loader make HTTP requests of their own (`reqwest`). Tests (the app's
-//! `e2e`, `tests.rs` files and inline test modules) may name anything.
+//! levels from `kchess-contracts`. The command line can embed a core through `kchess-service`, and
+//! the app's tests and benchmark (`embedded-core`) can, and the compiler alone cannot keep the
+//! rest of their code from reaching into it. This test does: no frontend names `kchess_core`
+//! outside its tests, only the files that start the core name `kchess_service`, the shipped app
+//! builds no core crate at all, and only the updater and the picture loader make HTTP requests
+//! of their own (`reqwest`). Tests (the app's `e2e`, `tests.rs` files and inline test modules)
+//! may name anything.
 //!
 //! It also holds the app's rules of look that span every page (spinners, named selects, corners,
 //! steady clocks), which no test of one page can see.
@@ -46,16 +48,27 @@ const FRONTENDS: [&str; 13] = [
     "apps/cli/src",
 ];
 
-const RULES: [Rule; 2] = [
+const RULES: [Rule; 3] = [
     Rule {
         needle: "kchess_core",
         why: "frontends call the core by `CoreApi` method name and read `CoreError` and `Level` from \
           `kchess_contracts`; only the files that start, configure or host the core name \
           `kchess_core` (tooling/xtask/src/boundaries.rs)",
+        // The app starts its core through `kchess-client` (and, for its tests and benchmark,
+        // `kchess_service::embed`); the command line through `kchess-service`. Neither names it.
+        allowed: &[],
+    },
+    Rule {
+        needle: "kchess_service",
+        why: "the app reaches its core through `kchess_client`; `kchess-service` is only in its \
+          tests and its build with `embedded-core` (the benchmark), so a use elsewhere compiles \
+          in them and breaks the app as it ships (tooling/xtask/src/boundaries.rs)",
         allowed: &[
-            // Starting the core (embedded or through the service) and answering its host requests.
-            // The command line starts it through `kchess-service` and names it nowhere.
+            // The app's core in its own process, behind `embedded-core` (`embed`).
             "apps/gpui/src/core.rs",
+            // The command line serves or embeds the core through it.
+            "apps/cli/src/core.rs",
+            "apps/cli/src/main.rs",
         ],
     },
     Rule {
@@ -327,6 +340,30 @@ fn a_use_outside_the_allowed_files_is_named_with_its_line() {
     );
 }
 
+/// 2026-12-03: the app builds `kchess-service` only in its tests and with `embedded-core`, which
+/// clippy's run turns on (`bench`), so a use outside `core.rs` compiles there and breaks only the
+/// app as it ships.
+#[test]
+fn the_app_names_the_service_only_where_it_starts_the_core() {
+    let rule = &RULES[1];
+    assert_eq!(rule.needle, "kchess_service");
+    let files = [
+        file("apps/gpui/src/core.rs", "kchess_service::embed()\n"),
+        file("apps/cli/src/core.rs", "use kchess_service::Layout;\n"),
+        file("apps/gpui/src/e2e/mod.rs", "kchess_service::embed()\n"),
+        file(
+            "apps/gpui/src/profile.rs",
+            "fn a() {}\nlet l = kchess_service::Layout::current();\n",
+        ),
+    ];
+    let found = offences(rule, &files);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].starts_with("apps/gpui/src/profile.rs:2: names `kchess_service`"),
+        "{found:?}"
+    );
+}
+
 #[test]
 fn the_contracts_types_are_read_from_the_contracts() {
     let files = [file(
@@ -455,7 +492,7 @@ fn a_repository_that_crosses_a_boundary_fails() {
         std::fs::create_dir_all(repo.join(dir).join("pages")).unwrap();
     }
     std::fs::write(
-        repo.join("apps/gpui/src/core.rs"),
+        repo.join("apps/gpui/src/pages/tests.rs"),
         "use kchess_core::Core;\n",
     )
     .unwrap();
@@ -537,8 +574,11 @@ fn a_fenced_block_in_a_doc_comment_is_found() {
 /// scripted core builds none.
 const CORE_CRATES: [&str; 3] = ["kchess-core-base", "kchess-core", "kchess-service"];
 
-/// Each UI crate that builds a core crate through the members it always depends on (not an
-/// optional dependency, a test's, or a build script's), as the path it takes.
+/// Each UI crate, or the app, that builds a core crate through the members it always depends on
+/// (not an optional dependency, a test's, or a build script's), as the path it takes. The app
+/// runs its core in the `kchess-service` beside it: one that linked the core shipped it twice
+/// (2026-12-03: 75,141 of the debug app's 220,542 symbols were the core's, all of them also in
+/// the service), and relinked after every edit to the core.
 fn ui_crates_building_the_core(metadata: &serde_json::Value) -> Vec<String> {
     let packages = metadata["packages"].as_array().cloned().unwrap_or_default();
     let members: std::collections::HashSet<&str> = packages
@@ -562,7 +602,12 @@ fn ui_crates_building_the_core(metadata: &serde_json::Value) -> Vec<String> {
     let mut ui: Vec<&str> = built
         .keys()
         .copied()
-        .filter(|name| crate::members::role(name) == crate::members::Role::Ui)
+        .filter(|name| {
+            matches!(
+                crate::members::role(name),
+                crate::members::Role::Ui | crate::members::Role::App
+            )
+        })
         .collect();
     ui.sort_unstable();
     for start in ui {
@@ -597,7 +642,8 @@ fn the_crates_the_app_is_built_from_never_build_the_core() {
     let found = ui_crates_building_the_core(&metadata);
     assert!(
         found.is_empty(),
-        "a UI crate builds the core; name `kchess-client` instead: {found:?}"
+        "a UI crate or the app builds the core; name `kchess-client` instead (the app's tests \
+         embed one through a dev-dependency, its benchmark through `embedded-core`): {found:?}"
     );
 }
 
@@ -643,6 +689,28 @@ fn a_ui_crate_reaching_the_core_is_named_with_its_path() {
     assert_eq!(
         ui_crates_building_the_core(&metadata),
         ["kchess-app → kchess-client → kchess-core-base"]
+    );
+
+    // The app is held to it too: it embeds a core only through a dev-dependency (its tests) or an
+    // optional one (its benchmark's `embedded-core`), never one it always builds (2026-12-03: it named
+    // `kchess-core` and `kchess-service`, and shipped the core twice).
+    let app = |service: serde_json::Value| {
+        serde_json::json!({ "packages": [
+            package("kchess-gpui", serde_json::json!([
+                normal("kchess-client"),
+                service,
+                { "name": "kchess-core", "kind": "dev", "optional": false },
+            ])),
+            package("kchess-client", serde_json::json!([])),
+            package("kchess-service", serde_json::json!([normal("kchess-core")])),
+            package("kchess-core", serde_json::json!([])),
+        ]})
+    };
+    let optional = serde_json::json!({ "name": "kchess-service", "kind": null, "optional": true });
+    assert!(ui_crates_building_the_core(&app(optional)).is_empty());
+    assert_eq!(
+        ui_crates_building_the_core(&app(normal("kchess-service"))),
+        ["kchess-gpui → kchess-service"]
     );
 }
 
