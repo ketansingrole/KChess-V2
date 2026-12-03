@@ -10,7 +10,7 @@ use crate::training::repetition::{self, Card, DAY_MS};
 
 /// How an attempt went. Each player move of the solution is scored by the first try at it, so a
 /// mistake does not end the scoring: wrong, right, wrong on a 3-move puzzle is 1 found, 2 wrong.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Outcome {
     /// Every player move found, no hint.
@@ -55,7 +55,7 @@ impl Outcome {
 }
 
 /// The facts of a finished attempt.
-#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Verdict {
     pub win: bool,
@@ -110,7 +110,7 @@ pub fn moves(outcome: Outcome, verdict: &Verdict) -> (u32, u32) {
 pub use crate::calendar::day_number;
 
 /// The day streak: consecutive calendar days with a solved puzzle.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DayStreak {
     /// Ending today, or yesterday while today has no solve yet; 0 once a day was missed.

@@ -16,7 +16,7 @@ macro_rules! view_preferences {
         $field:ident $variant:ident: $ty:ty = $key:literal;
     )*) => {
         /// Every view preference, `None` where none is kept (the page's default applies).
-        #[derive(Serialize, Debug, Clone, Default, PartialEq)]
+        #[derive(Serialize, Debug, Clone, Default, PartialEq, schemars::JsonSchema)]
         pub struct ViewPreferences {
             $(
                 $(#[doc = $doc])*
@@ -30,7 +30,7 @@ macro_rules! view_preferences {
         }
 
         /// One view preference set (`Some`) or forgotten (`None`), as `{ key, value }`.
-        #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+        #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
         #[serde(tag = "key", content = "value")]
         pub enum ViewPreference {
             $(
@@ -228,7 +228,7 @@ impl<'de> Deserialize<'de> for ViewPreferences {
 }
 
 /// How the window was left: its normal bounds and its mode.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowState {
     pub x: f32,
@@ -243,21 +243,21 @@ pub struct WindowState {
 
 /// An opening chosen to drill or opened lately: its name and moves, kept by the Openings page and
 /// Practice's repertoire.
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct OpeningChoice {
     pub name: String,
     pub moves: Vec<String>,
 }
 
 /// An opening chosen for puzzles: its theme key and name.
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PuzzleOpening {
     pub key: String,
     pub name: String,
 }
 
 /// A book opened before, and where it was left.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenedBook {
     pub path: String,
@@ -275,7 +275,7 @@ pub struct OpenedBook {
 }
 
 /// The Database page's choices; each is left out until chosen.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(default, rename_all = "camelCase")]
 pub struct DatabasePreferences {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -291,7 +291,7 @@ union!(#[doc = "How the clock alone is laid out."] ClockLayout { Horizontal = "h
 
 /// How far each clock face is turned, in degrees, so a player across the table reads it the
 /// right way up.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Default, schemars::JsonSchema)]
 #[serde(default)]
 pub struct ClockRotation {
     pub top: f64,
@@ -300,7 +300,7 @@ pub struct ClockRotation {
 
 /// The opening explorer's settings. A value no release writes reads as the default, so an old or
 /// damaged preference still loads.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ExplorerPreferences {
     #[serde(deserialize_with = "lenient_kind")]
@@ -313,6 +313,7 @@ pub struct ExplorerPreferences {
         serialize_with = "kchess_domain::color::by_name::serialize",
         deserialize_with = "lenient_color"
     )]
+    #[schemars(with = "kchess_domain::color::ColorName")]
     pub color: Color,
     pub since: String,
     pub follow: bool,
@@ -326,6 +327,7 @@ pub struct ExplorerPreferences {
         serialize_with = "kchess_domain::color::option_by_name::serialize",
         deserialize_with = "lenient_side"
     )]
+    #[schemars(with = "Option<kchess_domain::color::ColorName>")]
     pub db_color: Option<Color>,
     pub min_elo: u32,
 }

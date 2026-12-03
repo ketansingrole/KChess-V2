@@ -8,7 +8,7 @@ use crate::types::{NotificationInput, NotificationLink};
 const NOTIFICATION: &str = "Invalid notification.";
 
 /// A kept notification's id: 1 to 64 letters, digits and `-`.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct NotificationId(pub String);
 

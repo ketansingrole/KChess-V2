@@ -217,6 +217,11 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
   (`kchess-contracts/src/events.rs`). Every method's arguments and answer must read back from
   their JSON unchanged (`kchess-contracts/tests/calls_corpus.rs`, on a sample of a call the
   tests made): after adding a method or changing its shape, run `cargo xtask calls-corpus`.
+  Every type an argument, answer or event holds, `kchess-domain`'s too, is in the wire schema
+  (`kchess-contracts/wire_schema.json`, `docs/shared-core.md`): it derives `schemars::JsonSchema`,
+  and after changing one's JSON (a field, a rename, a tag), run `cargo xtask wire-schema` and
+  commit the file. Its hash is in the protocol fingerprint, so builds whose wire differs never
+  share a core.
 - Frontends call the core with typed calls (`kchess_contracts::calls`, `AppCore::request`). A
   call by name (`call("…")`) is only for the plumbing in `core.rs`; xtask's `boundaries` test
   refuses it elsewhere. An answer is `Value` until a caller reads it as a contract type: give it

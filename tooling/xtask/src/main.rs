@@ -38,6 +38,7 @@ mod sweep;
 mod update_key;
 mod util;
 mod voice;
+mod wire_schema;
 #[cfg(test)]
 mod workflows;
 mod worktrees;
@@ -300,6 +301,15 @@ const COMMANDS: &[Command] = &[
              (kchess-contracts/tests/calls_corpus.json)",
         )],
         run: |_| calls_corpus::write(),
+    },
+    Command {
+        name: "wire-schema",
+        forms: &[(
+            "",
+            "Write again the JSON Schema of what crosses the core service's socket \
+             (kchess-contracts/wire_schema.json)",
+        )],
+        run: |_| wire_schema::write(),
     },
     Command {
         name: "app-icon",

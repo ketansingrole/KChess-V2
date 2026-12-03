@@ -312,14 +312,14 @@ mod tests {
     use serde::Deserialize;
     use serde_json::json;
 
-    #[derive(Deserialize, Debug, PartialEq)]
+    #[derive(Deserialize, Debug, PartialEq, schemars::JsonSchema)]
     #[serde(deny_unknown_fields)]
     struct Inner {
         n: u32,
         s: Option<String>,
     }
 
-    #[derive(Deserialize, Debug, PartialEq)]
+    #[derive(Deserialize, Debug, PartialEq, schemars::JsonSchema)]
     struct Outer {
         list: Vec<Inner>,
     }

@@ -38,7 +38,7 @@ pub struct Host {
 }
 
 /// A clock for one side: minutes and the increment in seconds.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Clock {
     pub minutes: f64,
     pub increment: f64,
@@ -64,7 +64,7 @@ impl Clock {
 }
 
 /// Each side's remaining time in milliseconds.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Times {
     pub white: f64,
     pub black: f64,

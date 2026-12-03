@@ -15,7 +15,9 @@ const MATERIAL: &str = "Write the material as each side's pieces, like R vs B.";
 const PIECES: &str = "Write the pieces as each side's, like Nd5 vs e6.";
 
 /// A database's id, as `gameDbStatus` lists it: 1 to 40 lowercase letters, digits and dashes.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct DatabaseId(pub String);
 
@@ -36,7 +38,9 @@ impl Validate for DatabaseId {
 }
 
 /// A database's name as shown: 1 to 80 characters, trimmed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct DatabaseName(pub String);
 
@@ -57,7 +61,7 @@ impl Validate for DatabaseName {
 
 /// A repertoire's positions with its moves there: up to `MOST_STEPS`, each with 1 to
 /// `MOST_STEP_MOVES` UCI moves.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct RepertoireSteps(pub Vec<crate::types::RepertoireStep>);
 
@@ -87,7 +91,9 @@ impl Validate for RepertoireSteps {
 }
 
 /// A player's name as a game's header gives it: 1 to 200 characters, trimmed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct PlayerName(pub String);
 
@@ -107,7 +113,9 @@ impl Validate for PlayerName {
 }
 
 /// Names of players to merge into another: 1 to 100 of them, each kept once.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct PlayerNames(pub Vec<String>);
 
@@ -138,7 +146,9 @@ impl Validate for PlayerNames {
 }
 
 /// A game of a database, by the id a search listed.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct GameDbGameId(pub u64);
 
@@ -152,7 +162,9 @@ impl Validate for GameDbGameId {
 }
 
 /// Games of a database by the ids a search listed: 1 to 10,000 of them, each kept once.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct GameDbGameIds(pub Vec<u64>);
 
@@ -174,7 +186,9 @@ impl Validate for GameDbGameIds {
 }
 
 /// Where to write a PGN file the user chose: an absolute path ending in `.pgn`.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct PgnSavePath(pub String);
 
@@ -198,7 +212,9 @@ impl Validate for PgnSavePath {
 /// A PGN file chosen to import: an absolute path ending in `.pgn`, `.pgn.zst`, `.zip` or `.7z`
 /// (an archive: the PGN files it holds). The core opens it itself (it may be gigabytes), and checks there that it is a
 /// readable file outside the profile.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct PgnFilePath(pub String);
 
@@ -256,7 +272,7 @@ impl Validate for PgnFilePath {
 }
 
 /// How many of the broadcast games archive's newest months to keep to: 1 to 600 (fifty years).
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct MasterMonths(pub u32);
 
@@ -269,7 +285,7 @@ impl Validate for MasterMonths {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object", rename_all = "camelCase", deny_unknown_fields)]
 struct SentPlayer {
     site: GameSite,
@@ -318,7 +334,7 @@ impl Validate for PlayerGames {
 }
 
 /// A month of Lichess's archive, `YYYY-MM`, from its first (2013-01).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct LichessMonth(pub String);
 
@@ -345,7 +361,7 @@ impl Validate for LichessMonth {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object", rename_all = "camelCase", deny_unknown_fields)]
 struct SentLichess {
     month: Option<String>,
@@ -392,7 +408,7 @@ pub fn player_games(request: &PlayerGames) -> Result<PlayerGames, Refusal> {
     check::<PlayerGames>(value)
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object", rename_all = "camelCase", deny_unknown_fields)]
 struct SentQuery {
     database: String,

@@ -98,15 +98,20 @@ pub fn release() -> String {
     env!("KCHESS_RELEASE").to_string()
 }
 
-/// The protocol fingerprint: the framing, and the methods (with their arguments' and answer's
-/// types), events and error kinds this build speaks. Two builds share a core only when theirs
-/// match. Without the types, a build whose answer changed shape (`clearRepertoireMisses`) shared
-/// a core with one that read the old shape: the call went through and its answer was unreadable.
+/// The protocol fingerprint: the framing, the methods (with their arguments' and answer's types),
+/// events and error kinds this build speaks, and the wire schema, the JSON shape of each of those
+/// types (`kchess_contracts::wire`). Two builds share a core only when theirs match. Without the
+/// types, a build whose answer changed shape (`clearRepertoireMisses`) shared a core with one
+/// that read the old shape: the call went through and its answer was unreadable. Without the
+/// schema, a type that kept its name but renamed a field did the same.
 pub fn protocol() -> String {
-    fingerprint(kchess_contracts::core_api::METHODS)
+    fingerprint(
+        kchess_contracts::core_api::METHODS,
+        kchess_contracts::wire::SCHEMA,
+    )
 }
 
-fn fingerprint(methods: &[kchess_contracts::core_api::Method]) -> String {
+fn fingerprint(methods: &[kchess_contracts::core_api::Method], schema: &str) -> String {
     let mut hash = Sha256::new();
     let mut add = |part: &str| {
         hash.update(part.as_bytes());
@@ -128,6 +133,10 @@ fn fingerprint(methods: &[kchess_contracts::core_api::Method]) -> String {
     }
     for kind in kchess_contracts::ErrorKind::ALL {
         add(kind.as_str());
+    }
+    // As it reads on every system: a Windows checkout may give the file CRLF line endings.
+    for line in schema.lines() {
+        add(line);
     }
     kchess_delta::hex(&hash.finalize()[..8])
 }
@@ -364,12 +373,33 @@ mod tests {
             reads: &[],
             answer,
         };
-        let before = fingerprint(&[method("RepertoireMisses", "RepertoireKey")]);
+        let schema = kchess_contracts::wire::SCHEMA;
+        let before = fingerprint(&[method("RepertoireMisses", "RepertoireKey")], schema);
         assert_ne!(
             before,
-            fingerprint(&[method("ClearedMisses", "RepertoireKey")])
+            fingerprint(&[method("ClearedMisses", "RepertoireKey")], schema)
         );
-        assert_ne!(before, fingerprint(&[method("RepertoireMisses", "String")]));
+        assert_ne!(
+            before,
+            fingerprint(&[method("RepertoireMisses", "String")], schema)
+        );
+    }
+
+    /// A type that keeps its name but changes shape (a field renamed) changes the wire schema,
+    /// and so the protocol: two builds that differ only there do not share a core. The line
+    /// endings a checkout gives the file change nothing.
+    #[test]
+    fn the_protocol_covers_the_wire_schema() {
+        let methods = kchess_contracts::core_api::METHODS;
+        let schema = kchess_contracts::wire::SCHEMA;
+        let renamed = schema.replacen("\"needsReconnect\"", "\"mustReconnect\"", 1);
+        assert_ne!(renamed, schema, "the schema names needsReconnect");
+        assert_ne!(fingerprint(methods, schema), fingerprint(methods, &renamed));
+        assert_eq!(
+            fingerprint(methods, schema),
+            fingerprint(methods, &schema.replace('\n', "\r\n"))
+        );
+        assert_eq!(protocol(), fingerprint(methods, schema));
     }
 
     #[test]

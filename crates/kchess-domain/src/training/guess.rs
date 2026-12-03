@@ -37,7 +37,7 @@ const FLAWS: [(f64, Flaw); 3] = [
 const WENT_WRONG: Flaw = Flaw::Mistake;
 
 /// An engine evaluation from the point of view of the side that moves.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Eval {
     Cp(i32),
@@ -95,7 +95,9 @@ pub struct Evals {
 }
 
 /// How far wrong a move went, by today's engines.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum Flaw {
     Inaccuracy,
@@ -137,7 +139,7 @@ pub fn flaw(best: Eval, after: Eval) -> Option<Flaw> {
 }
 
 /// How good a guess was.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Grade {
     /// The move played, and it holds up (an inaccuracy at worst).
@@ -154,7 +156,7 @@ pub enum Grade {
 }
 
 /// A scored guess.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Judged {
     pub grade: Grade,
@@ -237,7 +239,7 @@ pub fn judge(guess: &str, played: &str, evals: Evals) -> Judged {
 }
 
 /// How close the guesses came over a game.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Closeness {
     /// Nothing guessed yet.
@@ -261,7 +263,7 @@ impl Closeness {
 }
 
 /// The total over a game's guesses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Summary {
     pub points: u32,

@@ -13,7 +13,7 @@ union!(
 );
 
 /// A synced game, seen from its account's side.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessGame {
     pub id: String,
@@ -29,8 +29,10 @@ pub struct LichessGame {
         skip_serializing_if = "Option::is_none",
         with = "kchess_domain::color::option_by_name"
     )]
+    #[schemars(with = "Option<kchess_domain::color::ColorName>")]
     pub winner: Option<Color>,
     #[serde(with = "kchess_domain::color::by_name")]
+    #[schemars(with = "kchess_domain::color::ColorName")]
     pub color: Color,
     pub opponent: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -61,7 +63,7 @@ impl LichessGame {
 }
 
 /// A page of the synced games, filtered.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 pub struct GamePageQuery {
     /// One account's games (a Lichess username or `name@chess.com`).
@@ -78,7 +80,7 @@ pub struct GamePageQuery {
     pub limit: u64,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GamePage {
     pub games: Vec<LichessGame>,
@@ -87,7 +89,9 @@ pub struct GamePage {
 }
 
 /// Win, loss and draw counts.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default, schemars::JsonSchema,
+)]
 #[serde(rename_all = "camelCase")]
 pub struct GameRecord {
     pub total: i64,
@@ -96,7 +100,7 @@ pub struct GameRecord {
     pub draw: i64,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameLibraryOverview {
     /// By account, lower-cased.
@@ -106,7 +110,7 @@ pub struct GameLibraryOverview {
 }
 
 /// A game the account imported to Lichess, as its PGN reads.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UploadedGame {
     pub white: String,
@@ -122,7 +126,7 @@ pub struct UploadedGame {
 }
 
 /// A game uploaded to Lichess, with the address of its page.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportedGame {
     pub id: String,

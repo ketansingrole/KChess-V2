@@ -50,7 +50,7 @@ fn outcome(pos: &VariantPosition, no_moves: bool) -> Option<Option<Color>> {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Info {
     pub fen: String,
@@ -75,7 +75,7 @@ pub struct Info {
     pub pieces: u32,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 pub struct CannotWin {
     pub white: bool,
     pub black: bool,
@@ -173,7 +173,7 @@ pub fn dests(pos: &VariantPosition, mode: DestMode) -> Vec<(Square, Vec<Square>)
 }
 
 /// One legal move, listed the way the voice commands search them.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct LegalMove {
     pub from: String,
     pub to: String,
@@ -242,7 +242,7 @@ pub fn legal_sans(pos: &VariantPosition) -> Vec<String> {
 }
 
 /// A move played: its UCI (castling king-to-rook), its SAN and the result.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct Played {
     pub uci: String,
     pub san: String,
@@ -295,7 +295,7 @@ pub fn typed_uci(pos: &VariantPosition, text: &str) -> Option<String> {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct LineMove {
     pub uci: String,
     pub san: String,
@@ -337,7 +337,7 @@ pub fn line<S: AsRef<str>>(
 /* ── Typed positions (the board editor) ── */
 
 /// A FEN's placement field and side to move.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct BoardSetup {
     pub board: String,
     pub turn: &'static str,
@@ -474,7 +474,7 @@ fn game_problem(game: &Game) -> Option<&'static str> {
 }
 
 /// One game of a PGN document.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct PgnGame {
     /// Its headers, in order, as name and value.
     pub headers: Vec<(String, String)>,
@@ -541,7 +541,7 @@ fn clock_value(text: &str) -> Option<f64> {
 }
 
 /// One move of a game's main line.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct MainlineMove {
     pub san: String,
     pub uci: String,
@@ -556,7 +556,7 @@ pub struct MainlineMove {
 }
 
 /// A game's main line, from its start.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Mainline {
     pub headers: Vec<(String, String)>,

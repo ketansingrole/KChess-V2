@@ -97,7 +97,7 @@ pub fn is_puzzle_history(name: &str) -> bool {
 
 /// One rating category's rating, the last rated one each day: `[year, month (0–11), day,
 /// rating]`, as Lichess sends its rating history.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct RatingSeries {
     pub name: String,
     pub points: Vec<[i64; 4]>,

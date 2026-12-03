@@ -28,7 +28,7 @@ pub fn players(color: Color, engine: &str) -> (&str, &str) {
 /// A player the computer imitates in the opening: while its position is among that player's
 /// games of `database` (a player's downloaded games), the computer plays one of their moves,
 /// drawn as often as they played it, and the engine takes over once it is not.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Sparring {
     pub database: String,
@@ -96,19 +96,21 @@ pub fn pick_from_games(moves: &[(String, u64)], roll: f64) -> Option<String> {
 }
 
 /// The session document and the engine turn's bookkeeping.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct State {
     pub moves: Vec<String>,
     pub ply: usize,
     pub level: String,
     #[serde(with = "crate::color::by_name")]
+    #[schemars(with = "crate::color::ColorName")]
     pub color: Color,
     pub resigned: bool,
     pub setup: Setup,
     pub clock: Option<Clock>,
     pub times: Option<Times>,
     #[serde(with = "crate::color::option_by_name")]
+    #[schemars(with = "Option<crate::color::ColorName>")]
     pub flagged: Option<Color>,
     pub thinking: bool,
     pub epoch: u64,
@@ -122,7 +124,7 @@ pub struct State {
 
 /// What the game keeps beside the state: when the turn began, whether the engine may play, and
 /// whether the game was closed (a closed game ignores every input).
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Runtime {
     pub turn_started: f64,
@@ -142,19 +144,21 @@ impl Runtime {
 }
 
 /// A saved session: every field may be missing when it is read back.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Saved {
     pub moves: Option<Vec<String>>,
     pub ply: Option<usize>,
     pub level: Option<String>,
     #[serde(default, with = "crate::color::option_by_name")]
+    #[schemars(with = "Option<crate::color::ColorName>")]
     pub color: Option<Color>,
     pub resigned: Option<bool>,
     pub setup: Option<Setup>,
     pub clock: Option<Clock>,
     pub times: Option<Times>,
     #[serde(default, with = "crate::color::option_by_name")]
+    #[schemars(with = "Option<crate::color::ColorName>")]
     pub flagged: Option<Color>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sparring: Option<Sparring>,
@@ -196,7 +200,7 @@ impl State {
 }
 
 /// What the game asks its caller to do, in order.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Effect {
     StopEngine,
@@ -215,7 +219,7 @@ pub enum Effect {
 }
 
 /// The options of an engine search.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct SearchOptions {
     /// The start, when it is not the usual one.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -230,7 +234,7 @@ pub struct SearchOptions {
 }
 
 /// An engine search to send; its reply must still match the epoch and move count.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct SearchRequest {
     pub epoch: u64,
     pub count: usize,
@@ -240,7 +244,7 @@ pub struct SearchRequest {
 }
 
 /// Whether the player won, lost or drew.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Kind {
     Win,
@@ -249,7 +253,7 @@ pub enum Kind {
 }
 
 /// The result from the player's side.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Verdict {
     pub kind: Kind,
     pub title: &'static str,

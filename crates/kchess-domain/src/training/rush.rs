@@ -9,7 +9,7 @@ use crate::js;
 /// `[combo at which the bonus is earned, bonus in milliseconds]`
 const COMBO_LEVELS: [(u32, f64); 4] = [(5, 3000.0), (12, 5000.0), (20, 7000.0), (30, 10_000.0)];
 
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Ladder {
     pub from: f64,
@@ -17,7 +17,7 @@ pub struct Ladder {
     pub count: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RushConfig {
     pub mode: String,
@@ -34,7 +34,7 @@ pub struct RushConfig {
     pub ladder: Ladder,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RushState {
     pub score: f64,

@@ -14,7 +14,7 @@ use crate::{position, rules};
 const OPENINGS_JSON: &str = include_str!("../../data/openings.json");
 use crate::rules::INITIAL_FEN as START;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct OpeningName {
     pub eco: String,
     pub name: String,
@@ -27,7 +27,7 @@ struct Line {
     moves: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 struct Data {
     lines: Vec<(String, String, String)>,
 }
@@ -166,7 +166,7 @@ pub fn opening_at<S: AsRef<str>>(
 /// One entry of the openings tree. A family (`King's Gambit`) holds the families
 /// named after it (`King's Gambit Accepted`, labelled `Accepted`) and its variations, which hold
 /// their subvariations. An entry no line is named for exactly has no `eco` or `moves`.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct OpeningNode {
     /// The full name, as `openingAt` gives it.
     pub name: String,
@@ -343,7 +343,7 @@ pub fn opening_key(name: &str) -> String {
 }
 
 /// A move from an opening explorer, as `LookupMove` gives it.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ExplorerMove {
     pub uci: String,
     #[serde(default)]

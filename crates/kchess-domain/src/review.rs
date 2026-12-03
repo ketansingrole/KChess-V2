@@ -351,10 +351,11 @@ impl<'a> Review<'a> {
 }
 
 /// A move's verdict in a game's analysis.
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MoveVerdict {
     #[serde(with = "crate::color::by_name")]
+    #[schemars(with = "crate::color::ColorName")]
     pub color: Color,
     /// White's winning chances after the move, from -1 to 1.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -368,7 +369,7 @@ pub struct MoveVerdict {
 }
 
 /// A reviewed game's verdict on each move, and both sides' figures.
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameAnalysis {
     pub moves: Vec<MoveVerdict>,
@@ -624,7 +625,7 @@ pub fn phase_starts(
 }
 
 /// One side's accuracy in each phase of the game it played moves in.
-#[derive(Serialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct PhaseAccuracy {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opening: Option<f64>,
@@ -635,7 +636,7 @@ pub struct PhaseAccuracy {
 }
 
 /// Both sides' accuracy by phase of the game.
-#[derive(Serialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct ReviewPhases {
     pub white: PhaseAccuracy,
     pub black: PhaseAccuracy,

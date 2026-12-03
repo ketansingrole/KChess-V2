@@ -19,7 +19,7 @@ impl TablebasePhase {
 }
 
 /// The tablebases' download in progress (or finished), streamed to every window.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TablebaseProgress {
     pub phase: TablebasePhase,
@@ -32,7 +32,7 @@ pub struct TablebaseProgress {
 }
 
 /// What the profile holds of the tablebases.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TablebaseStatus {
     /// Every table is on disk.

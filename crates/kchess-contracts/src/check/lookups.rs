@@ -19,7 +19,7 @@ impl Validate for PositionLookupKind {
 }
 
 /// The explorer filters as sent: their strings checked one by one, for their messages.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentFilters {
     speeds: Option<Vec<String>>,
@@ -35,7 +35,7 @@ struct SentFilters {
     variant: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 enum SentSide {
     White,

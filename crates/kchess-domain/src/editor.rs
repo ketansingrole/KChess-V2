@@ -111,7 +111,9 @@ pub fn with_piece(
 }
 
 /// Castling rights, written as X-FEN's `KQkq`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
 pub struct CastlingRights {
     #[serde(rename = "K", default)]
     pub white_short: bool,

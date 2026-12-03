@@ -5,7 +5,7 @@ use super::*;
 union!(#[doc = "Why automatic review is paused."] ReviewPause { Battery = "battery", Engine = "engine", Online = "online", Off = "off" });
 
 /// Review a game: its moves from its position, and the Lichess game it is when it is one.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", expecting = "an object")]
 pub struct ReviewRequest {
     pub fen: String,
@@ -21,7 +21,7 @@ pub struct ReviewRequest {
     pub account: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewCurrent {
     pub key: String,
@@ -32,7 +32,7 @@ pub struct ReviewCurrent {
     pub background: bool,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewFailure {
     pub key: String,
@@ -41,7 +41,7 @@ pub struct ReviewFailure {
 
 /// Whether the core lends engine, review and explorer help now, and why not. Reported on
 /// `online:assistance` whenever it changes, and answered by `assistanceStatus`.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Assistance {
     Allowed,
@@ -55,7 +55,7 @@ pub enum Assistance {
 }
 
 /// Progress of the review queue, sent whenever it changes.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewStatus {
     /// The review being worked on, with how many positions are done.
@@ -76,7 +76,7 @@ pub struct ReviewStatus {
 }
 
 /// The payload of `review:update`: the review as stored, and its summary.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewUpdate {
     pub review: StoredReview,

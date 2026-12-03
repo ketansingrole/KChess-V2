@@ -15,7 +15,7 @@ crate::wire_enum!(#[doc = "Which color the challenger requests."] ChallengeColor
 });
 
 /// What to play online and how: a public seek, or a challenge to `target`.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct OnlineOptions {
     /// Minutes on the clock; ignored for correspondence games (`days`).
@@ -51,7 +51,7 @@ fn is_game_id(text: &str) -> bool {
 }
 
 /// A player as a challenge names them (`PlayerRef`).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerRef {
     pub name: String,
@@ -65,7 +65,7 @@ pub struct PlayerRef {
     pub online: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum TimeControl {
     Clock { limit: Number, increment: Number },
@@ -82,7 +82,7 @@ crate::union!(
 );
 
 /// A pending challenge to or from one of the connected accounts.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ChallengeInfo {
     pub id: String,
@@ -109,7 +109,7 @@ pub struct ChallengeInfo {
 
 /// A challenge event: its type (`challenge`, `challengeCanceled` or `challengeDeclined`) and the
 /// challenge it names.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ChallengeEvent {
     pub kind: String,

@@ -15,13 +15,13 @@ wire_enum!(#[doc = "Reasons Lichess accepts when declining a challenge (it trans
 });
 
 /// A private message went through.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, schemars::JsonSchema)]
 pub struct MessageSent {
     pub sent: bool,
 }
 
 /// Health of the idle event stream that waits for challenges and pairings.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LobbyState {
     pub account: String,
@@ -30,7 +30,7 @@ pub struct LobbyState {
     pub message: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatLine {
     pub user: String,
@@ -40,7 +40,7 @@ pub struct ChatLine {
 
 /// What `startOnline` began: a challenge (its id and address), a public seek, or a
 /// correspondence game.
-#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StartResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -54,7 +54,7 @@ pub struct StartResult {
 }
 
 /// A game a connected account is playing, real-time or correspondence.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct OngoingGame {
     pub game_id: String,
@@ -66,6 +66,7 @@ pub struct OngoingGame {
         with = "kchess_domain::color::option_by_name",
         skip_serializing_if = "Option::is_none"
     )]
+    #[schemars(with = "Option<kchess_domain::color::ColorName>")]
     pub color: Option<Color>,
     pub fen: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -96,7 +97,7 @@ impl OngoingGame {
 
 /// A game link (`createGameLink`): the first two players to open `url` play each other, and the
 /// colour links seat whoever opens them as that colour.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameLinks {
     pub id: String,
@@ -106,7 +107,7 @@ pub struct GameLinks {
 }
 
 /// A bot online on Lichess, with its ratings in the speeds KChess can play it at.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct OnlineBot {
     pub username: String,

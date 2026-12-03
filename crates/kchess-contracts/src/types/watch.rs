@@ -9,7 +9,7 @@ union!(#[doc = "Whether watching Lichess TV or a specific game."] WatchSource { 
 union!(#[doc = "Time section of a broadcast list."] BroadcastSection { Active = "active", Upcoming = "upcoming", Past = "past" });
 
 /// Connection health of the TV/game feed, scoped to its watch session.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WatchState {
     pub session: u64,
@@ -22,7 +22,7 @@ pub struct WatchState {
     pub kind: Option<crate::ErrorKind>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WatchClock {
     pub initial: f64,
@@ -30,7 +30,7 @@ pub struct WatchClock {
 }
 
 /// A game a TV channel showed before the current one, with its result once Lichess has it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TvPastGame {
     pub game_id: String,
@@ -41,6 +41,7 @@ pub struct TvPastGame {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_move: Option<String>,
     #[serde(with = "kchess_domain::color::by_name")]
+    #[schemars(with = "kchess_domain::color::ColorName")]
     pub orientation: Color,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
@@ -49,11 +50,12 @@ pub struct TvPastGame {
         skip_serializing_if = "Option::is_none",
         with = "kchess_domain::color::option_by_name"
     )]
+    #[schemars(with = "Option<kchess_domain::color::ColorName>")]
     pub winner: Option<Color>,
 }
 
 /// One position of a game being watched (TV or a game by id).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WatchFrame {
     /// Which `watch` call it belongs to; frames of an earlier one are stale.
@@ -65,6 +67,7 @@ pub struct WatchFrame {
     pub white: WatchPlayer,
     pub black: WatchPlayer,
     #[serde(with = "kchess_domain::color::by_name")]
+    #[schemars(with = "kchess_domain::color::ColorName")]
     pub orientation: Color,
     /// Board placement plus side to move (pockets of Crazyhouse are dropped).
     pub fen: String,
@@ -91,6 +94,7 @@ pub struct WatchFrame {
         skip_serializing_if = "Option::is_none",
         with = "kchess_domain::color::option_by_name"
     )]
+    #[schemars(with = "Option<kchess_domain::color::ColorName>")]
     pub winner: Option<Color>,
     pub finished: bool,
     /// FEN before the first move, once the move list is known.
@@ -113,7 +117,7 @@ pub struct WatchFrame {
 }
 
 /// One board of a broadcast round, as the live PGN feed last described it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastGame {
     /// The study chapter id.
@@ -138,7 +142,7 @@ pub struct BroadcastGame {
     pub pgn: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastUpdate {
     pub session: u64,
@@ -153,7 +157,7 @@ pub struct BroadcastUpdate {
 }
 
 /// A game to watch: a TV channel (`{ channel }`) or any game by its id (`{ gameId }`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub enum WatchTarget {
     #[serde(rename = "channel")]
     Channel(String),
@@ -161,7 +165,7 @@ pub enum WatchTarget {
     Game(String),
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WatchPlayer {
     pub name: String,
@@ -172,7 +176,7 @@ pub struct WatchPlayer {
 }
 
 /// A Lichess TV channel and who is on it now.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct TvChannel {
     pub key: String,
     pub label: String,
@@ -184,7 +188,7 @@ pub struct TvChannel {
 }
 
 /// A broadcast in a listing, with its current round.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -205,7 +209,7 @@ pub struct BroadcastSummary {
     pub section: BroadcastSection,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastRoundRef {
     pub id: String,
@@ -217,7 +221,7 @@ pub struct BroadcastRoundRef {
 }
 
 /// A broadcast tournament with its rounds.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastTourDetail {
     pub id: String,
@@ -239,7 +243,7 @@ pub struct BroadcastTourDetail {
 }
 
 /// The tournament a broadcast round is in, as a round's link names only the round.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastRoundPlace {
     pub tour_id: String,
@@ -247,7 +251,7 @@ pub struct BroadcastRoundPlace {
 }
 /// A broadcast the player is alerted to: every round of a tournament (`round_id` none) or one
 /// round, told when one starts (`broadcast:round-started`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastAlert {
     pub tour_id: String,
@@ -283,7 +287,7 @@ impl BroadcastAlert {
 }
 
 /// `following:game-started`: a player on the Following list started a game, told once.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FollowedGameStarted {
     /// As the Following list spells it.
@@ -292,7 +296,7 @@ pub struct FollowedGameStarted {
 }
 
 /// `broadcast:round-started`: a round the player was alerted to went live.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastRoundStarted {
     pub tour_id: String,
@@ -306,7 +310,7 @@ pub struct BroadcastRoundStarted {
 pub const FEATURED_CHANNEL: &str = "featured";
 
 /// A player's game in progress, or else the last one they played (`currentGame`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerGame {
     pub game_id: String,
@@ -316,7 +320,7 @@ pub struct PlayerGame {
 
 /// A game in a list of live games: a TV channel's best, the followed players' or a board of the
 /// boards being watched together.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveGame {
     pub id: String,
@@ -334,6 +338,7 @@ pub struct LiveGame {
         skip_serializing_if = "Option::is_none",
         with = "kchess_domain::color::option_by_name"
     )]
+    #[schemars(with = "Option<kchess_domain::color::ColorName>")]
     pub winner: Option<Color>,
     /// The position as far as Lichess has told, once known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -344,7 +349,7 @@ pub struct LiveGame {
 
 /// `watch:games`: the games a games stream (`watchPlayersGames`, `watchGames`) knows now, all of
 /// them each time.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GamesUpdate {
     pub session: u64,
@@ -357,7 +362,7 @@ pub struct GamesUpdate {
 }
 
 /// Someone streaming chess now (`liveStreamers`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveStreamer {
     /// Their Lichess username.
@@ -372,7 +377,7 @@ pub struct LiveStreamer {
 }
 
 /// A simultaneous exhibition on Lichess (`currentSimuls`): one host playing many at once.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Simul {
     pub id: String,

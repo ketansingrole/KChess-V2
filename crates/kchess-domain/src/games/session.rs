@@ -14,33 +14,36 @@ use crate::records::games::GameEnd;
 
 /// The analysis board's: its PGN, the moves to the position shown, and the study chapter it edits
 /// (empty when none).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AnalysisSession {
     pub pgn: String,
     /// UCI moves from the start, separated by spaces.
     pub path: String,
     #[serde(with = "crate::color::by_name")]
+    #[schemars(with = "crate::color::ColorName")]
     pub orientation: Color,
     pub study: String,
     pub chapter: String,
 }
 
 /// Over the board's game.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LocalSession {
     pub setup: Setup,
     pub moves: Vec<String>,
     #[serde(with = "whole")]
+    #[schemars(with = "Option<LocalClock>")]
     pub clock: Option<LocalClock>,
     #[serde(with = "whole")]
+    #[schemars(with = "Option<Times>")]
     pub times: Option<Times>,
     pub result: Option<GameEnd>,
 }
 
 /// The game against the computer.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ComputerSession {
     pub moves: Vec<String>,
@@ -48,14 +51,18 @@ pub struct ComputerSession {
     pub ply: usize,
     pub level: EngineLevel,
     #[serde(with = "crate::color::by_name")]
+    #[schemars(with = "crate::color::ColorName")]
     pub color: Color,
     pub resigned: bool,
     pub setup: Setup,
     #[serde(with = "whole")]
+    #[schemars(with = "Option<Clock>")]
     pub clock: Option<Clock>,
     #[serde(with = "whole")]
+    #[schemars(with = "Option<Times>")]
     pub times: Option<Times>,
     #[serde(with = "crate::color::option_by_name")]
+    #[schemars(with = "Option<crate::color::ColorName>")]
     pub flagged: Option<Color>,
     /// The player the computer imitates in the opening, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -66,14 +73,18 @@ pub struct ComputerSession {
 }
 
 /// One session, of whichever kind: what a page saves and what `session` answers.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum SessionDocument {
     Analysis(AnalysisSession),
     Local(LocalSession),
     Computer(ComputerSession),
     /// A Game history place's identity (the `archive:` kinds).
-    Archive(#[serde(with = "whole")] Identity),
+    Archive(
+        #[serde(with = "whole")]
+        #[schemars(with = "Identity")]
+        Identity,
+    ),
 }
 
 impl SessionDocument {
@@ -114,7 +125,7 @@ impl SessionDocument {
 }
 
 /// The sessions kept, by kind; a kind with none is left out.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct Sessions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub analysis: Option<AnalysisSession>,
@@ -128,6 +139,7 @@ pub struct Sessions {
         skip_serializing_if = "Option::is_none",
         with = "whole"
     )]
+    #[schemars(with = "Option<Identity>")]
     pub archive_computer: Option<Identity>,
     #[serde(
         rename = "archive:board",
@@ -135,6 +147,7 @@ pub struct Sessions {
         skip_serializing_if = "Option::is_none",
         with = "whole"
     )]
+    #[schemars(with = "Option<Identity>")]
     pub archive_board: Option<Identity>,
     #[serde(
         rename = "archive:clock",
@@ -142,6 +155,7 @@ pub struct Sessions {
         skip_serializing_if = "Option::is_none",
         with = "whole"
     )]
+    #[schemars(with = "Option<Identity>")]
     pub archive_clock: Option<Identity>,
 }
 

@@ -162,7 +162,7 @@ impl Variant {
 }
 
 /// Where a game starts: its variant and the position before the first move.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct Setup {
     pub variant: Variant,
     pub fen: String,

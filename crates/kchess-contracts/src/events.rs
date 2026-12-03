@@ -80,6 +80,15 @@ macro_rules! core_events {
                 }
             }
 
+            /// Each event's payload as JSON Schema, in declaration order: the wire schema's
+            /// events (`crate::wire`), its types' schemas left in `generator`.
+            #[doc(hidden)]
+            pub fn payload_schemas(
+                generator: &mut schemars::SchemaGenerator,
+            ) -> Vec<(&'static str, schemars::Schema)> {
+                vec![$(($name, generator.subschema_for::<$payload>()),)*]
+            }
+
             /// The event a name and a payload make; `None` for a name no event has, or for a
             /// payload that is not its event's shape.
             pub fn from_wire(name: &str, payload: Value) -> Option<CoreEvent> {
