@@ -162,6 +162,66 @@ pub fn open(open: Open, window: &mut Window, cx: &mut App) {
     }
 }
 
+/// Open game `game` of the game database `database`, between `white` and `black`, on the
+/// analysis board once the core has read it (the Database page's games, Analysis's opening
+/// report); one that cannot be read is said in a notification.
+pub fn open_database_game(
+    database: String,
+    game: u64,
+    white: String,
+    black: String,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    use gpui_kit::component::WindowExt as _;
+    use gpui_kit::component::notification::Notification;
+    use kchess_contracts::calls;
+    use kchess_contracts::check::{DatabaseId, GameDbGameId};
+
+    use crate::game::played::DatabaseGame;
+
+    let request = cx
+        .global::<kchess_app::core::AppCore>()
+        .request(calls::GameDbGame {
+            database: DatabaseId(database.clone()),
+            game: GameDbGameId(game),
+        });
+    let origin = GameOrigin {
+        white: Some(white),
+        black: Some(black),
+        database: Some(DatabaseGame {
+            database: database.clone(),
+            game,
+        }),
+        ..GameOrigin::default()
+    };
+    window
+        .spawn(cx, async move |cx| {
+            let pgn = request.await;
+            cx.update(|window, cx| match pgn {
+                Ok(pgn) => open(
+                    Open::Pgn {
+                        pgn,
+                        opening: Opening {
+                            origin: Some(origin),
+                            ..Opening::default()
+                        },
+                        unreadable: false,
+                    },
+                    window,
+                    cx,
+                ),
+                Err(cause) => window.push_notification(
+                    Notification::error(kchess_app::loading::failure("database", &cause))
+                        .title("Could not open the game"),
+                    cx,
+                ),
+            })
+            .ok();
+        })
+        .detach();
+}
+
 /// Open a Lichess game of an account's on the analysis board, from that account's side.
 pub fn open_lichess_game(game: LichessGame, window: &mut Window, cx: &mut App) {
     let (white, black) = match game.color {

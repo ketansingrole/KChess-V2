@@ -33,8 +33,6 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_board::analysis::{Open, Opening};
-use kchess_board::game::played::{DatabaseGame, GameOrigin};
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId, PgnSavePath};
 use kchess_contracts::types::{
@@ -1644,6 +1642,12 @@ impl PageView for DatabasePage {
         DatabasePage::new(window, cx)
     }
 
+    fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
+        if let Link::GamesAt(fen) = link {
+            self.show_position(fen, window, cx);
+        }
+    }
+
     fn search_fields(&self) -> Vec<Entity<InputState>> {
         vec![self.player_input.clone()]
     }
@@ -1701,50 +1705,11 @@ fn open_game_by_id(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let request = cx.global::<AppCore>().request(calls::GameDbGame {
-        database: DatabaseId(database.clone()),
-        game: GameDbGameId(game),
-    });
-    let origin = GameOrigin {
-        white: Some(white),
-        black: Some(black),
-        database: Some(DatabaseGame {
-            database: database.clone(),
-            game,
-        }),
-        ..GameOrigin::default()
-    };
-    window
-        .spawn(cx, async move |cx| {
-            let pgn = request.await;
-            cx.update(|window, cx| match pgn {
-                Ok(pgn) => kchess_board::analysis::open(
-                    Open::Pgn {
-                        pgn,
-                        opening: Opening {
-                            origin: Some(origin),
-                            ..Opening::default()
-                        },
-                        unreadable: false,
-                    },
-                    window,
-                    cx,
-                ),
-                Err(cause) => window.push_notification(
-                    Notification::error(loading::failure("database", &cause))
-                        .title("Could not open the game"),
-                    cx,
-                ),
-            })
-            .ok();
-        })
-        .detach();
+    kchess_board::analysis::open_database_game(database, game, white, black, window, cx);
 }
 
 pub fn games_at(fen: String, window: &mut Window, cx: &mut App) {
-    kchess_nav::shell::show::<DatabasePage>(window, cx, move |page, window, cx| {
-        page.show_position(fen, window, cx)
-    });
+    kchess_nav::link::follow(Link::GamesAt(fen), window, cx);
 }
 
 /// The Database page with database `database`'s games of `player` that reach `structure`.
@@ -1799,4 +1764,31 @@ pub(crate) fn install_tcec(window: &mut Window, cx: &mut App) {
         let db = cx.global::<GameDbHandle>().0.clone();
         db.update(cx, |db, cx| db.install_tcec(cx));
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DatabasePage;
+    use gpui_kit::AppContext as _;
+
+    /// Another page's "Games with this position" (the analysis board's) follows a link that
+    /// opens this page on the games that reached the position, without naming this crate.
+    #[gpui_kit::test]
+    fn games_at_a_position_open_here_through_a_link(cx: &mut gpui_kit::TestAppContext) {
+        let (mut app, _script) = kchess_board::testing::Started::scripted(cx);
+        let (page, shell) = app.with_window(|window, cx| {
+            let page = cx.new(|cx| DatabasePage::new(window, cx));
+            let shell = std::rc::Rc::new(kchess_nav::testing::OnlyPage::of(page.clone()));
+            cx.set_global(kchess_nav::shell::Navigator(shell.clone()));
+            (page, shell)
+        });
+        let fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+        app.with_window(|window, cx| super::games_at(fen.into(), window, cx));
+        let shown = app.with_window(|_, cx| page.read(cx).position.clone());
+        assert_eq!(shown.as_deref(), Some(fen));
+        assert_eq!(
+            *shell.opened.borrow(),
+            [format!("Database:GamesAt({fen:?})")]
+        );
+    }
 }
