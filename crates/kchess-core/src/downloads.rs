@@ -1,8 +1,8 @@
 //! Where the core's large downloads come from: the puzzle database, Lichess's game archives,
 //! TCEC's games and the endgame tablebases. Each is its source's address (`sources.rs`), or, with
 //! a test origin (`TestSwitches::lichess_origin`), the stand-in's path for it, which the app's
-//! end-to-end tests and xtask's stand-in Lichess serve over loopback HTTP from another process
-//! (`apps/gpui/src/e2e/fake_lichess.rs`, `tooling/xtask/src/fake_lichess.rs`).
+//! end-to-end tests and `cargo xtask bench` serve over loopback HTTP from another process
+//! (`crates/kchess-standin/src/lichess.rs`).
 //!
 //! They are chosen here, in one place, so a download added later follows the test origin too.
 

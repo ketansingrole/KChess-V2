@@ -1475,11 +1475,12 @@ checksum = "aa"
                 "kchess-practice",
                 "kchess-studies",
                 "kchess-watch",
-                "xtask"
+                "xtask",
+                "kchess-standin"
             ]
         );
         // CI's gpui job runs the app's and its UI crates' (`ui_tests`).
-        assert_eq!(uncovered(false), ["xtask"]);
+        assert_eq!(uncovered(false), ["xtask", "kchess-standin"]);
     }
 
     #[test]

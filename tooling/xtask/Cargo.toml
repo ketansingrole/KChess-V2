@@ -11,7 +11,10 @@ publish.workspace = true
 # What releases and installed apps agree on: versions, notes, asset and install names, the
 # checksums and their signature, and the update patches (`deltas`).
 kchess-delta.workspace = true
-# The benchmark Lichess stand-in's server (`fake_lichess.rs`).
+# The stand-in Lichess the benchmarks sign in to (`bench.rs`), the one the app's end-to-end
+# tests use.
+kchess-standin.workspace = true
+# The workspace binaries the tests run and the build locks the sweep shares.
 kchess-testkit.workspace = true
 # The libvosk file the speech helper loads (`voice`).
 kchess-voice.workspace = true

@@ -21,7 +21,8 @@ pub enum Role {
     /// inside it and tested under the coverage gate like a headless one, but not headless, so the
     /// hack leaves its dependencies out.
     AppLibrary,
-    /// This tooling, checked by running it.
+    /// This tooling and the stand-in Lichess it shares with the app's tests (`kchess-standin`),
+    /// checked by running them.
     Tooling,
     /// The workspace hack (`crates/kchess-hack`): every member depends on it only so their
     /// dependencies build with one feature set; nothing ships its own dependencies.
@@ -50,7 +51,7 @@ pub const APP_SOURCES: [&str; 14] = [
     "crates/kchess-watch/src",
 ];
 
-const ROLES: [(&str, Role); 22] = [
+const ROLES: [(&str, Role); 23] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-app", Role::Ui),
@@ -72,6 +73,7 @@ const ROLES: [(&str, Role); 22] = [
     ("kchess-cli", Role::Program),
     ("kchess-voice", Role::Program),
     ("xtask", Role::Tooling),
+    ("kchess-standin", Role::Tooling),
     ("kchess-hack", Role::Hack),
 ];
 
@@ -136,6 +138,7 @@ mod tests {
         assert_eq!(role("kchess-core"), Role::Library);
         assert!(headless("kchess-core") && headless("kchess-cli"));
         assert!(!headless(APP) && !headless("xtask") && !headless("kchess-hack"));
+        assert!(!headless("kchess-standin"));
         assert!(!headless("kchess-ui") && !headless("kchess-app") && !headless("kchess-board"));
         assert!(!headless("kchess-nav") && !headless("kchess-puzzles"));
         assert!(!headless("kchess-explorer"));
@@ -167,7 +170,8 @@ mod tests {
                 "kchess-practice",
                 "kchess-studies",
                 "kchess-watch",
-                "xtask"
+                "xtask",
+                "kchess-standin"
             ]
         );
         assert_eq!(
