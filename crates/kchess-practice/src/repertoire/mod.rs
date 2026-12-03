@@ -415,7 +415,7 @@ impl Repertoire {
     fn databases(cx: &App) -> Sources {
         use kchess_contracts::types::DatabaseSource;
         let handle = cx.global::<kchess_board::game_db::GameDbHandle>().0.clone();
-        let databases = handle.read(cx).databases();
+        let databases = handle.read(cx).databases(cx);
         let players: Vec<(&str, &str, &str)> = databases
             .iter()
             .filter(|database| database.source == DatabaseSource::Player)

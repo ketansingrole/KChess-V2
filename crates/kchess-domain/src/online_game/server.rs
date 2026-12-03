@@ -1,7 +1,8 @@
 //! What Lichess's board streams send about a game, as the online game reads it. A field of an
-//! unexpected type reads as absent, so one odd field never loses the rest of the event.
+//! unexpected type reads as absent, so one odd field never loses the rest of the event. The core
+//! reads each event once and sends it on typed (`online:event`); an absent field crosses as `null`.
 
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use super::model::ChatRoom;
@@ -15,7 +16,7 @@ fn lenient<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(
 }
 
 /// One event of the game or event stream; a type the game has no use for is `Other`.
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum ServerEvent {
     GameStart {
@@ -40,10 +41,24 @@ impl ServerEvent {
     pub fn read(event: &Value) -> ServerEvent {
         ServerEvent::deserialize(event).unwrap_or_default()
     }
+
+    /// The event as one game's stream reports it: its `id` is that game's, whatever it said.
+    pub fn for_game(mut self, game_id: &str) -> ServerEvent {
+        let id = Some(game_id.to_string());
+        match &mut self {
+            ServerEvent::OpponentGone(event) => event.id = id,
+            ServerEvent::ChatLine(event) => event.id = id,
+            ServerEvent::GameFull(event) => event.id = id,
+            ServerEvent::GameState(event) => event.id = id,
+            ServerEvent::GameStart { .. } | ServerEvent::GameFinish { .. } | ServerEvent::Other => {
+            }
+        }
+        self
+    }
 }
 
 /// The game a `gameStart` or `gameFinish` names.
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct GameRef {
     #[serde(default, deserialize_with = "lenient")]
@@ -81,7 +96,7 @@ impl GameRef {
     }
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 pub struct Opponent {
     #[serde(default, deserialize_with = "lenient")]
     pub id: Option<String>,
@@ -89,19 +104,19 @@ pub struct Opponent {
     pub username: Option<String>,
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 pub struct Status {
     #[serde(default, deserialize_with = "lenient")]
     pub name: Option<String>,
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 pub struct Compat {
     #[serde(default, deserialize_with = "lenient")]
     pub board: Option<bool>,
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct OpponentGone {
     #[serde(default, deserialize_with = "lenient")]
@@ -112,7 +127,7 @@ pub struct OpponentGone {
     pub claim_win_in_seconds: Option<f64>,
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 pub struct ChatLine {
     #[serde(default, deserialize_with = "lenient")]
     pub id: Option<String>,
@@ -125,7 +140,7 @@ pub struct ChatLine {
 }
 
 /// A `gameState`, or the `state` of a `gameFull`.
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct GameState {
     #[serde(default, deserialize_with = "lenient")]
@@ -178,7 +193,7 @@ impl GameState {
 }
 
 /// The first-move timer.
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Expiration {
     #[serde(default, deserialize_with = "lenient")]
@@ -188,7 +203,7 @@ pub struct Expiration {
 }
 
 /// The first event of a game's stream: the game and its state.
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct GameFull {
     #[serde(default, deserialize_with = "lenient")]
@@ -216,7 +231,7 @@ pub struct GameFull {
 }
 
 /// A real-time game's clock, in milliseconds.
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 pub struct Clock {
     #[serde(default, deserialize_with = "lenient")]
     pub initial: Option<f64>,
@@ -224,14 +239,14 @@ pub struct Clock {
     pub increment: Option<f64>,
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 pub struct VariantKey {
     #[serde(default, deserialize_with = "lenient")]
     pub key: Option<String>,
 }
 
 /// A side of a `gameFull`: a Lichess account, or Stockfish at a level.
-#[derive(Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Player {
     #[serde(default, deserialize_with = "lenient")]
@@ -273,6 +288,42 @@ mod tests {
         assert_eq!(state.moves.as_deref(), Some("e2e4"));
         assert_eq!((state.wtime, state.btime), (None, Some(1000.)));
         assert!(!state.draw(true));
+    }
+
+    /// What the core sends on reads back as the event it read: the window sees what the core saw.
+    #[test]
+    fn an_event_crosses_as_text_unchanged() {
+        let events = [
+            json!({ "type": "gameStart", "game": { "gameId": "a", "speed": "blitz",
+                "compat": { "board": true }, "opponent": { "username": "B" } } }),
+            json!({ "type": "gameFinish", "game": { "gameId": "a", "winner": "white" } }),
+            json!({ "type": "gameFull", "id": "a", "rated": true, "initialFen": "startpos",
+                "white": { "name": "W", "rating": 1500 }, "black": { "aiLevel": 3 },
+                "clock": { "initial": 180000, "increment": 2000 },
+                "state": { "moves": "e2e4", "wtime": 1, "status": "started" } }),
+            json!({ "type": "gameState", "moves": "", "wdraw": true,
+                "expiration": { "millisToMove": 30000 } }),
+            json!({ "type": "chatLine", "room": "player", "username": "B", "text": "hi" }),
+            json!({ "type": "opponentGone", "gone": true, "claimWinInSeconds": 10 }),
+            json!({ "type": "challenge" }),
+        ];
+        for raw in events {
+            let event = ServerEvent::read(&raw);
+            let text = serde_json::to_string(&event).unwrap();
+            let back: ServerEvent = serde_json::from_str(&text).unwrap();
+            assert_eq!(back, event, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_game_stream_names_its_game() {
+        let state = ServerEvent::read(&json!({ "type": "gameState", "moves": "e2e4" }));
+        let ServerEvent::GameState(state) = state.for_game("abc") else {
+            panic!("a game state");
+        };
+        assert_eq!(state.id.as_deref(), Some("abc"));
+        let start = ServerEvent::read(&json!({ "type": "gameStart", "game": { "gameId": "x" } }));
+        assert_eq!(start.clone().for_game("abc"), start);
     }
 
     #[test]

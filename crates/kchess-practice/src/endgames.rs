@@ -171,7 +171,7 @@ impl Endgames {
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .any(|database| database.source == DatabaseSource::Own)
     }

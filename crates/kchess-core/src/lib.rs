@@ -31,6 +31,8 @@ pub mod profile_lock;
 pub mod puzzles;
 pub mod record;
 pub mod secrets;
+#[cfg(test)]
+mod source_scan;
 pub mod sources;
 pub mod store;
 pub mod tablebase;

@@ -87,6 +87,8 @@ packaged = ["kchess-host/packaged"]
 [dev-dependencies]
 # The loopback HTTP fixture's request parsing and response heads (`tests/support/lichess_http.rs`).
 kchess-testkit.workspace = true
+# A clock the tests stop and move on (`#[tokio::test(start_paused = true)]`, `time.rs`).
+tokio = { version = "1", features = ["test-util"] }
 
 # A scripted UCI engine for the engine tests (see tests/support/fake_uci.rs).
 [[bin]]

@@ -308,15 +308,6 @@ mod tests {
         assert_eq!(spawn(async { 7 }).await.expect("ran"), 7);
     }
 
-    /// A source's lines up to its test module, whichever line endings its checkout has.
-    fn before_tests(text: &str) -> Vec<&str> {
-        let lines: Vec<&str> = text.lines().collect();
-        let tests = lines
-            .windows(2)
-            .position(|pair| pair[0] == "#[cfg(test)]" && pair[1].starts_with("mod tests"));
-        lines[..tests.unwrap_or(lines.len())].to_vec()
-    }
-
     /// A Windows checkout ends lines with "\r\n": a search for "\n#[cfg(test)]\nmod tests"
     /// never found the test module there, so its tests' spawns counted as the core's
     /// (`the_core_spawns_only_in_its_scope`, Windows CI).
@@ -331,7 +322,11 @@ mod tests {
                 "}",
             ]
             .join(ending);
-            assert_eq!(before_tests(&text), ["fn work() {}"], "{ending:?}");
+            assert_eq!(
+                crate::source_scan::before_tests(&text),
+                ["fn work() {}"],
+                "{ending:?}"
+            );
         }
     }
 
@@ -340,40 +335,11 @@ mod tests {
     /// of its work. Use `tasks::spawn` (or `spawn_on`).
     #[test]
     fn the_core_spawns_only_in_its_scope() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        let mut found = Vec::new();
-        let mut folders = vec![root];
-        while let Some(folder) = folders.pop() {
-            for entry in std::fs::read_dir(&folder).expect("the sources") {
-                let path = entry.expect("an entry").path();
-                if path.is_dir() {
-                    folders.push(path);
-                    continue;
-                }
-                let name = path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .unwrap_or("");
-                if !name.ends_with(".rs")
-                    || matches!(name, "tasks.rs" | "tests.rs" | "test_host.rs")
-                {
-                    continue;
-                }
-                let text = std::fs::read_to_string(&path).expect("a source");
-                for (number, line) in before_tests(&text).iter().enumerate() {
-                    let line = line.trim_start();
-                    if line.starts_with("//") {
-                        continue;
-                    }
-                    if line.contains("tokio::spawn(")
-                        || line.contains("tokio::task::spawn(")
-                        || line.contains("runtime.spawn(")
-                    {
-                        found.push(format!("{}:{}", path.display(), number + 1));
-                    }
-                }
-            }
-        }
+        let found = crate::source_scan::lines_matching(&["tasks.rs"], |line| {
+            line.contains("tokio::spawn(")
+                || line.contains("tokio::task::spawn(")
+                || line.contains("runtime.spawn(")
+        });
         assert!(
             found.is_empty(),
             "spawned outside the core's scope: {found:#?}"

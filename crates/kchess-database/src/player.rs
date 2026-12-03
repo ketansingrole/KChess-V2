@@ -284,7 +284,7 @@ impl PlayerDialog {
     /// A name is typed and no other download or import runs (one at a time).
     fn can_download(&self, cx: &App) -> bool {
         !self.username.read(cx).value().trim().is_empty()
-            && !cx.global::<GameDbHandle>().0.read(cx).busy()
+            && !cx.global::<GameDbHandle>().0.read(cx).busy(cx)
     }
 
     /// Starts the download, once the request is one the core takes, and closes the dialog: its

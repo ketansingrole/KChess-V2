@@ -495,7 +495,7 @@ impl PuzzleRush {
             .global::<crate::puzzle_db::PuzzleDbHandle>()
             .0
             .read(cx)
-            .installed();
+            .installed(cx);
         let choices = h_flex()
             .flex_wrap()
             .gap(px(8.))
@@ -918,7 +918,7 @@ impl PuzzleRush {
                     .global::<crate::puzzle_db::PuzzleDbHandle>()
                     .0
                     .read(cx)
-                    .installed();
+                    .installed(cx);
                 if ready {
                     vec![RushAction::Start]
                 } else {

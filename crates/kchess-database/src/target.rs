@@ -91,7 +91,7 @@ pub fn copy(from: DatabaseInfo, chosen: Chosen, count: u64, window: &mut Window,
     let ask = Ask {
         title: "Copy to a database",
         choices: targets(
-            cx.global::<GameDbHandle>().0.read(cx).databases(),
+            cx.global::<GameDbHandle>().0.read(cx).databases(cx),
             Some(&from.id),
         ),
         kind: "Database",

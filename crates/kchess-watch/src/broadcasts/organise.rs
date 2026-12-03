@@ -406,7 +406,7 @@ impl WatchPage {
         let ask = kchess_database::target::Ask {
             title: "Download games",
             choices: kchess_database::target::targets(
-                cx.global::<GameDbHandle>().0.read(cx).databases(),
+                cx.global::<GameDbHandle>().0.read(cx).databases(cx),
                 None,
             ),
             kind: "Database",

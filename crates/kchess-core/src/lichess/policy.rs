@@ -15,7 +15,8 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use tokio::time::Instant;
 
 use futures_util::{Stream, TryStreamExt};
 use kchess_contracts::types::UsageKind;
@@ -786,6 +787,24 @@ mod tests {
         queue(&mut moved).await;
         cancel.cancel();
         assert!(sync.await.is_err() && other.await.is_err() && moved.await.is_err());
+    }
+
+    /// A background request rate-limited for a minute is let through once the minute is over,
+    /// and not before: on the paused clock the minute passes at once, the same way every run.
+    #[tokio::test(start_paused = true)]
+    async fn a_cooldown_lets_a_request_through_when_it_ends() {
+        let policy = quiet_policy();
+        let cancel = CancellationToken::new();
+        let cooldown = Duration::from_secs(60);
+        *lock(&policy.cooldown_until) = Some(monotonic_ms() + millis(cooldown));
+        let started = Instant::now();
+        let slot = policy.admit(false, &cancel).await.expect("a slot");
+        let waited = started.elapsed();
+        drop(slot);
+        assert!(
+            waited >= cooldown && waited < cooldown + Duration::from_secs(1),
+            "waited {waited:?}"
+        );
     }
 
     fn quiet_policy() -> Arc<Policy> {

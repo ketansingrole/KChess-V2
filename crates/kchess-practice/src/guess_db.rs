@@ -95,7 +95,7 @@ impl DatabaseFinder {
             .global::<GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .map(|info| (info.id.clone(), info.name.clone()))
             .collect();

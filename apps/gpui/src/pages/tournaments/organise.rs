@@ -74,7 +74,7 @@ impl TournamentsPage {
         if actions.is_empty() {
             return None;
         }
-        let downloading = cx.global::<GameDbHandle>().0.read(cx).busy();
+        let downloading = cx.global::<GameDbHandle>().0.read(cx).busy(cx);
         Some(
             h_flex()
                 .gap(px(8.))
@@ -124,7 +124,7 @@ impl TournamentsPage {
         let ask = database::target::Ask {
             title: "Download games",
             choices: database::target::targets(
-                cx.global::<GameDbHandle>().0.read(cx).databases(),
+                cx.global::<GameDbHandle>().0.read(cx).databases(cx),
                 None,
             ),
             kind: "Database",

@@ -812,13 +812,12 @@ impl OnlineState {
 
     pub(crate) fn receive(&mut self, event: &CoreEvent, cx: &mut Context<Self>) {
         match event {
-            CoreEvent::OnlineEvent(payload) => {
-                let event = ServerEvent::read(payload);
-                let started = match &event {
+            CoreEvent::OnlineEvent(event) => {
+                let started = match event {
                     ServerEvent::GameStart { game } => Some(game.clone().unwrap_or_default()),
                     _ => None,
                 };
-                self.transition(|model, ctx| model.event(&event, ctx), None, cx);
+                self.transition(|model, ctx| model.event(event, ctx), None, cx);
                 let Some(game) = started else {
                     return;
                 };

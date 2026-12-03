@@ -295,12 +295,10 @@ pub struct SettingsPage {
     voice_model_error: Option<SharedString>,
     voice_downloading: bool,
     /// The endgame tablebases, a download's progress and what went wrong.
-    tablebases: Option<kchess_contracts::types::TablebaseStatus>,
+    tablebases: Entity<kchess_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
     tablebase_progress: Option<kchess_contracts::types::TablebaseProgress>,
+    /// Why the last download or delete failed, until the next one.
     tablebase_error: Option<SharedString>,
-    /// The reads of `tablebases`, in any order as `size_reads`; an install or a delete makes
-    /// every earlier one out of date. A read from before a delete showed them installed again.
-    tablebase_reads: crate::loading::Epoch,
     /// The reads of `engine`, in any order as `size_reads`. A read from before a new engine
     /// path was chosen showed the engine it replaced.
     engine_reads: crate::loading::Epoch,
@@ -362,6 +360,11 @@ impl SettingsPage {
             gpui_kit::component::input::InputState::new(window, cx)
                 .placeholder("Chess.com username")
         });
+        let tablebases = kchess_app::live::Live::new(
+            kchess_contracts::calls::TablebaseStatus {},
+            "tablebases",
+            cx,
+        );
         let page = cx.entity().downgrade();
         let subscriptions = vec![
             // Whether the tray icon shows decides what closing the window can do.
@@ -372,17 +375,8 @@ impl SettingsPage {
                     page.update(cx, |page, cx| page.engine_changed(cx)).ok();
                 }
             }),
-            crate::core::profile_changes(cx, &[ProfileArea::Tablebases], {
-                let page = page.clone();
-                move |cx| {
-                    page.update(cx, |page, cx| {
-                        if page.section == Section::Storage {
-                            page.refresh_tablebases(cx);
-                        }
-                    })
-                    .ok();
-                }
-            }),
+            // The tablebases as the profile keeps them, whichever window changed them.
+            cx.observe(&tablebases, |_, _, cx| cx.notify()),
             // A tablebase download's progress, whichever window started it.
             cx.subscribe(
                 &cx.global::<crate::core::AppCore>().events.clone(),
@@ -490,7 +484,7 @@ impl SettingsPage {
             cx.observe(
                 &cx.global::<crate::puzzle_db::PuzzleDbHandle>().0.clone(),
                 |this, db, cx| {
-                    if this.section == Section::Storage && !db.read(cx).busy() {
+                    if this.section == Section::Storage && !db.read(cx).busy(cx) {
                         this.refresh_free_space(cx);
                     }
                     cx.notify()
@@ -500,7 +494,7 @@ impl SettingsPage {
             cx.observe(
                 &cx.global::<crate::game_db::GameDbHandle>().0.clone(),
                 |this, db, cx| {
-                    if this.section == Section::Storage && !db.read(cx).busy() {
+                    if this.section == Section::Storage && !db.read(cx).busy(cx) {
                         this.refresh_free_space(cx);
                     }
                     cx.notify()
@@ -589,10 +583,9 @@ impl SettingsPage {
             voice_model: None,
             voice_model_error: None,
             voice_downloading: false,
-            tablebases: None,
+            tablebases,
             tablebase_progress: None,
             tablebase_error: None,
-            tablebase_reads: crate::loading::Epoch::default(),
             lichess_server: None,
             engine_reads: crate::loading::Epoch::default(),
             chesscom_input,
