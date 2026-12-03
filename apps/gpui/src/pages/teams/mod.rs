@@ -308,12 +308,14 @@ impl TeamsPage {
                 palette.error,
                 cx.listener(|this, _, _, cx| this.load_account(cx)),
             )),
-            (None, None) => card.child(widgets::loading_rows(
-                "teams-mine-loading",
-                "Loading…",
-                2,
-                palette,
-            )),
+            // One line, the height of "You’re not in a team yet": two placeholder rows that
+            // turned into it moved Messages and the search up 42px (Windows Stress, 2026-12-03).
+            (None, None) => card.child(
+                widgets::loading("Loading…", palette)
+                    .id("teams-mine-loading")
+                    .test_support()
+                    .role(Role::Status),
+            ),
             (Some((_, teams)), None) if teams.is_empty() => {
                 card.child(widgets::hint("You’re not in a team yet", palette))
             }

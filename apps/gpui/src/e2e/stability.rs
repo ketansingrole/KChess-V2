@@ -663,6 +663,34 @@ fn a_page_holds_still_as_it_first_loads_in_a_narrow_window(cx: &mut gpui_kit::Te
     first_openings_hold_still(cx, SIZES[0]);
 }
 
+/// Teams' messages still loading as Your teams answers, as on a loaded machine: "Your teams"
+/// held two placeholder rows, and turning into "You’re not in a team yet" moved the messages'
+/// placeholder up 42px (Windows Stress, 2026-12-03).
+#[gpui_kit::test]
+fn teams_holds_still_while_its_messages_load(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, _lichess) = showcase(cx);
+    app.cx
+        .simulate_window_resize(app.window, size(px(SIZES[0].0), px(SIZES[0].1)));
+    app.settle();
+    let messages = app.hold_answers::<kchess_contracts::calls::TeamUpdates>();
+    let mut moved = Vec::new();
+    moved_after_first_frame(
+        &mut app,
+        &Opening {
+            page: Page::Teams,
+            tab: None,
+        },
+        &mut moved,
+    );
+    assert_eq!(messages.held(), 1, "the messages are still loading");
+    messages.release();
+    assert!(
+        moved.is_empty(),
+        "moved after their first frame:\n  {}",
+        moved.join("\n  ")
+    );
+}
+
 /// Opens each of `openings` at `sizes.0`, then again after the window changed to `sizes.1`,
 /// and back: each first frame after the change is laid out for the window it opens in.
 fn reopenings_hold_still(
