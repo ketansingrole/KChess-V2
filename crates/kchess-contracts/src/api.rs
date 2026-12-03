@@ -116,32 +116,42 @@ impl Assist {
 
     /// Why the method is refused while help is not lent for `why`.
     pub fn refusal(self, why: Assistance) -> &'static str {
-        let unverified = why == Assistance::Unverified;
-        match (self, unverified) {
-            (Assist::Engine, true) => {
+        match (self, why) {
+            (Assist::Engine, Assistance::Unverified) => {
                 "Engine assistance is unavailable until your Lichess game status is verified."
             }
-            (Assist::Engine, false) => {
-                "Engine assistance is unavailable during a live Lichess game."
+            (Assist::Engine, Assistance::Arena) => {
+                "Engine assistance is unavailable while you play in a Lichess arena."
             }
-            (Assist::Analysis, true) => {
+            (Assist::Engine, _) => "Engine assistance is unavailable during a live Lichess game.",
+            (Assist::Analysis, Assistance::Unverified) => {
                 "Analysis is unavailable until your Lichess game status is verified."
             }
-            (Assist::Analysis, false) => "Analysis is unavailable during a live Lichess game.",
-            (Assist::Review, true) => {
+            (Assist::Analysis, Assistance::Arena) => {
+                "Analysis is unavailable while you play in a Lichess arena."
+            }
+            (Assist::Analysis, _) => "Analysis is unavailable during a live Lichess game.",
+            (Assist::Review, Assistance::Unverified) => {
                 "Review is unavailable until your Lichess game status is verified."
             }
-            (Assist::Review, false) => "Review is unavailable during a live Lichess game.",
-            (Assist::Lookups, true) => {
+            (Assist::Review, Assistance::Arena) => {
+                "Review is unavailable while you play in a Lichess arena."
+            }
+            (Assist::Review, _) => "Review is unavailable during a live Lichess game.",
+            (Assist::Lookups, Assistance::Unverified) => {
                 "Position lookups are unavailable until your Lichess game status is verified."
             }
-            (Assist::Lookups, false) => {
-                "Position lookups are unavailable during a live Lichess game."
+            (Assist::Lookups, Assistance::Arena) => {
+                "Position lookups are unavailable while you play in a Lichess arena."
             }
-            (Assist::Explain, true) => {
+            (Assist::Lookups, _) => "Position lookups are unavailable during a live Lichess game.",
+            (Assist::Explain, Assistance::Unverified) => {
                 "Explanations are unavailable until your Lichess game status is verified."
             }
-            (Assist::Explain, false) => "Explanations are unavailable during a live Lichess game.",
+            (Assist::Explain, Assistance::Arena) => {
+                "Explanations are unavailable while you play in a Lichess arena."
+            }
+            (Assist::Explain, _) => "Explanations are unavailable during a live Lichess game.",
         }
     }
 }

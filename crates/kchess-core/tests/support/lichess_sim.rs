@@ -46,9 +46,6 @@ pub const ORIGIN: &str = "http://lichess.test";
 const HEARTBEAT: Duration = Duration::from_secs(6);
 /// Days a move in a correspondence game.
 const DAYS: u32 = 3;
-/// How long KChess may take to hear of an arena's pairing: Lichess announces it only on the
-/// account's event stream, which may be reconnecting or silent until the core notices (45 s).
-pub const PAIRING_NOTICE: Duration = Duration::from_secs(60);
 /// The least Bob or Alice's phone takes to move in a correspondence game.
 pub const CORRESPONDENCE_PAUSE: Duration = Duration::from_secs(10);
 
@@ -217,8 +214,8 @@ struct Game {
     over: bool,
     /// Over before a move: the challenge was withdrawn just after Bob accepted it.
     aborted: bool,
-    /// The arena that paired it, and when.
-    tournament: Option<(String, Instant)>,
+    /// The arena that paired it.
+    tournament: Option<String>,
     streams: Vec<Open>,
 }
 
@@ -297,7 +294,7 @@ impl Game {
             game["status"] = json!({ "id": 30, "name": "mate" });
             game["winner"] = json!("white");
         }
-        if let Some((arena, _)) = &self.tournament {
+        if let Some(arena) = &self.tournament {
             game["tournamentId"] = json!(arena);
         }
         game
@@ -310,7 +307,7 @@ impl Game {
                 "variant": { "key": "standard" }, "secondsLeft": 259200,
                 "opponent": { "id": "bob", "username": "Bob" },
                 "compat": { "board": true, "bot": false } });
-        if let Some((arena, _)) = &self.tournament {
+        if let Some(arena) = &self.tournament {
             playing["tournamentId"] = json!(arena);
         }
         playing
@@ -345,6 +342,19 @@ impl Arena {
             "nbPlayers": 2, "startsAt": "2026-12-01T18:00:00Z", "isFinished": self.finished,
             "secondsToStart": 0, "berserkable": true, "standing": { "page": 1, "players": [] }
         });
+        // Its start and length, which Lichess sends instead of its end. They are on the wall
+        // clock, which stands still here while the paused one runs: it ends, from now, as it does
+        // on the paused clock and a minute more, so the core's lock outlasts the pairing.
+        if let Some(ends) = self.ends {
+            let wall = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("a clock after 1970");
+            let left = ends.saturating_duration_since(Instant::now()) + Duration::from_secs(60);
+            let minutes = self.length.as_secs() / 60 + 1;
+            let starts = (wall + left).as_millis() as i64 - minutes as i64 * 60_000;
+            detail["minutes"] = json!(minutes);
+            detail["startsAt"] = json!(kchess_domain::calendar::iso_millis(starts));
+        }
         if self.joined {
             let playing = self
                 .games
@@ -474,6 +484,13 @@ impl SimLichess {
         self
     }
 
+    /// Whether the arena still pairs: Alice has not joined yet, or its length has not passed.
+    pub fn arena_pairs(&self) -> bool {
+        self.world().arena.as_ref().is_some_and(|arena| {
+            !arena.finished && arena.ends.is_none_or(|ends| Instant::now() < ends)
+        })
+    }
+
     /// The games the arena paired, in order.
     pub fn arena_games(&self) -> Vec<String> {
         self.world()
@@ -536,18 +553,12 @@ impl SimLichess {
     }
 
     /// The real-time games still on.
-    /// An arena's pairing counts once KChess could have heard of it (`PAIRING_NOTICE`).
     pub fn live_games(&self) -> Vec<String> {
         let world = self.world();
-        let noticed = |game: &Game| {
-            game.tournament
-                .as_ref()
-                .is_none_or(|(_, paired)| paired.elapsed() >= PAIRING_NOTICE)
-        };
         world
             .games
             .iter()
-            .filter(|(_, game)| game.speed == Speed::Rapid && !game.over && noticed(game))
+            .filter(|(_, game)| game.speed == Speed::Rapid && !game.over)
             .map(|(id, _)| id.clone())
             .collect()
     }
@@ -660,7 +671,7 @@ impl SimLichess {
                 }
                 let id = format!("Tg{:06}", world.games.len() + 1);
                 let mut game = Game::new(Speed::Rapid, arena.script.clone());
-                game.tournament = Some((arena.id.clone(), Instant::now()));
+                game.tournament = Some(arena.id.clone());
                 arena.games.push(id.clone());
                 let start = json!({ "type": "gameStart", "game": game.reference(&id) });
                 world.games.insert(id, game);

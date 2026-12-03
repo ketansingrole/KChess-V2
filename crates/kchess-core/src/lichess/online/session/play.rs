@@ -307,11 +307,14 @@ impl OnlineSession {
     }
 
     /// Whether assistance is lent, and why not: a game on the board or one not yet seen to end
-    /// comes first; otherwise a check for a game that has not answered (or failed).
+    /// comes first, then an arena an account is in and not paused; otherwise a check for a game
+    /// that has not answered (or failed).
     pub fn assistance(&self) -> Assistance {
         let st = self.st();
         if st.live.is_some() || !st.protected_game.is_empty() || !st.elsewhere.is_empty() {
             Assistance::LiveGame
+        } else if st.in_arena() {
+            Assistance::Arena
         } else if st.recovery_unverified || st.accounts_unchecked || st.watching_unknown() {
             Assistance::Unverified
         } else {

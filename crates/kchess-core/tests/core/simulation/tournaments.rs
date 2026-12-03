@@ -6,8 +6,9 @@
 //!
 //! After every seed: every game the arena paired reached the board on its own and was played to
 //! its end, each checked as `live` checks a game; a join or a pause that succeeded is what the
-//! core keeps of Alice's place; the finished arena is forgotten once looked up; and help came
-//! back.
+//! core keeps of Alice's place; help was never lent from a join that succeeded until a pause
+//! that did, as Lichess may pair her any moment and its stream can take a minute to say so; the
+//! finished arena is forgotten once looked up; and help came back, looked up or not.
 
 use std::time::Duration;
 
@@ -44,9 +45,9 @@ async fn kept(profile: &Profile) -> Option<bool> {
     )
 }
 
-/// Joins the arena, again after a failure as a person would, until it succeeds or the arena is
-/// over.
-async fn join(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) {
+/// Joins the arena, again after a failure as a person would, until it succeeds (true) or the
+/// arena is over.
+async fn join(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) -> bool {
     loop {
         let args = vec![json!("arena"), json!(ARENA), json!("Alice"), Value::Null];
         let joined = profile.core.call("joinTournament", args).await;
@@ -57,17 +58,17 @@ async fn join(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run)
                 Some(true),
                 "a join that succeeded is not kept: {run:?}"
             );
-            return;
+            return true;
         }
         if sim.arena_finished() {
-            return;
+            return false;
         }
         tokio::time::sleep(Duration::from_millis(1_000 + rng.below(4_000) as u64)).await;
     }
 }
 
-/// Pauses in the arena, again after a failure, until it succeeds or the arena is over.
-async fn pause(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) {
+/// Pauses in the arena, again after a failure, until it succeeds (true) or the arena is over.
+async fn pause(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) -> bool {
     loop {
         let args = vec![json!("arena"), json!(ARENA), json!("Alice")];
         let left = profile.core.call("leaveTournament", args).await;
@@ -78,10 +79,10 @@ async fn pause(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run
                 Some(false),
                 "a pause that succeeded left the place kept: {run:?}"
             );
-            return;
+            return true;
         }
         if sim.arena_finished() {
-            return;
+            return false;
         }
         tokio::time::sleep(Duration::from_millis(1_000 + rng.below(4_000) as u64)).await;
     }
@@ -113,7 +114,8 @@ fn simulate(seed: u64, rng: &mut Rng) {
             .await
             .unwrap();
         run.step(format!("challenges wanted: {challenges_wanted}"));
-        join(&profile, &sim, rng, &mut run).await;
+        // In the arena by the core's account, from a join that succeeded until a pause that did.
+        let mut joined = join(&profile, &sim, rng, &mut run).await;
         let mut played: Vec<String> = Vec::new();
         loop {
             let context = |run: &Run| {
@@ -127,6 +129,16 @@ fn simulate(seed: u64, rng: &mut Rng) {
                     sim.seen().iter().rev().take(10).collect::<Vec<_>>()
                 )
             };
+            // Until it stops pairing: its lock then lasts until it finishes (`finishesAt`).
+            if joined && sim.arena_pairs() {
+                let status = core.call("assistanceStatus", vec![]).await.unwrap();
+                assert_ne!(
+                    status,
+                    json!("allowed"),
+                    "help was lent while in the arena: {}",
+                    context(&run)
+                );
+            }
             let next = sim
                 .arena_games()
                 .into_iter()
@@ -143,10 +155,10 @@ fn simulate(seed: u64, rng: &mut Rng) {
                 run.step(format!("played {id}: {live:?}"));
                 played.push(id);
                 if rng.chance(25) && !sim.arena_finished() {
-                    pause(&profile, &sim, rng, &mut run).await;
+                    joined = !pause(&profile, &sim, rng, &mut run).await;
                     tokio::time::sleep(Duration::from_millis(rng.below(30_000) as u64)).await;
                     if !sim.arena_finished() {
-                        join(&profile, &sim, rng, &mut run).await;
+                        joined = join(&profile, &sim, rng, &mut run).await;
                     }
                 }
                 continue;
@@ -177,23 +189,30 @@ fn simulate(seed: u64, rng: &mut Rng) {
         for id in sim.arena_games() {
             assert!(sim.over(&id), "{id} is still on: {}", context());
         }
-        // Looked up once it is over, the arena is forgotten.
-        settles(
-            || format!("the finished arena is still kept: {}", context()),
-            async || {
-                let args = vec![json!("arena"), json!(ARENA), json!("Alice"), json!(1)];
-                core.call("tournament", args).await.is_ok() && kept(&profile).await == Some(false)
-            },
-        )
-        .await;
+        // Looked up once it is over, the arena is forgotten. Not looked up, its lock ends as it
+        // finishes all the same.
+        if rng.chance(50) {
+            settles(
+                || format!("the finished arena is still kept: {}", context()),
+                async || {
+                    let args = vec![json!("arena"), json!(ARENA), json!("Alice"), json!(1)];
+                    core.call("tournament", args).await.is_ok()
+                        && kept(&profile).await == Some(false)
+                },
+            )
+            .await;
+        }
         assert_help_returns(core, &context).await;
         core.close().await;
     });
 }
 
-/// Seed 25 finds a pairing that never reached the board: its start arrived while the last game
-/// was still ending, the stream that would have said it ended being down
-/// (`OnlineSession::open_queued`).
+/// Each fix fails within the first hundred seeds when taken out: 0 finds help lent while in the
+/// arena between games (`session/arenas.rs`); 5 help locked after the arena ended unseen, its end
+/// never read from Lichess's start and length; 8 the same once the details failed to load after
+/// joining and were never asked again (`Core::learn_end_later`); and 25 a pairing that never
+/// reached the board, its start come while the last game was still ending with the stream that
+/// would have said it ended down (`OnlineSession::open_queued`).
 #[test]
 fn random_arenas_bring_every_pairing_to_the_board() {
     random::check(100, |rng| {

@@ -82,6 +82,14 @@ pub(crate) struct State {
     /// A real-time game of the board's account that started while the board's game was still
     /// on: it opens once that one ends (`OnlineSession::open_queued`).
     pub(crate) queued_game: String,
+    /// When each arena an account is in and not paused ends: help stays locked meanwhile
+    /// (`session/arenas.rs`).
+    pub(crate) arenas: Vec<tokio::time::Instant>,
+    /// The readings of the memberships begun, and the newest taken (`set_arenas`).
+    pub(crate) arenas_read: u64,
+    pub(crate) arenas_applied: u64,
+    /// Ends the lock of the arena that finishes first.
+    pub(crate) arenas_expiry: Option<tokio::task::JoinHandle<()>>,
     /// Games whose start has been announced, so a reconnect does not repeat it.
     pub(crate) announced: Vec<String>,
     pub(crate) lobby_account: String,
@@ -261,6 +269,10 @@ impl State {
             attaching_account: String::new(),
             attaching_game: String::new(),
             queued_game: String::new(),
+            arenas: Vec::new(),
+            arenas_read: 0,
+            arenas_applied: 0,
+            arenas_expiry: None,
             announced: Vec::new(),
             lobby_account: String::new(),
             lobby: None,

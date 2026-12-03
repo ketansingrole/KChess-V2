@@ -50,7 +50,8 @@ position: each reply landed on the turn it was confirmed for, once. `challenges`
 and withdraws challenges and answers Bob's: one given up on is withdrawn on Lichess, an answer
 goes once, a settled challenge leaves the inbox and an accepted game reaches the board.
 `tournaments` joins an arena, pauses in it and comes back: every game it pairs reaches the board
-by itself and is played out, even when its start arrives before the last game's end.
+by itself and is played out, even when its start arrives before the last game's end, and help is
+never lent from a join that succeeded until a pause that did, nor after the arena ends.
 `SEED=<n>` replays a run exactly, `SIM_TRACE=1` prints each run. The core's blocking work (its
 credential store, its files) runs on real threads, so two requests can reach the simulated
 Lichess at one instant in either order: each request, and each thing Lichess does by itself,
