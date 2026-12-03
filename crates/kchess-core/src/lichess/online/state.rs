@@ -79,6 +79,9 @@ pub(crate) struct State {
     pub(crate) attaching_account: String,
     /// The game the current attachment opens, until it has.
     pub(crate) attaching_game: String,
+    /// A real-time game of the board's account that started while the board's game was still
+    /// on: it opens once that one ends (`OnlineSession::open_queued`).
+    pub(crate) queued_game: String,
     /// Games whose start has been announced, so a reconnect does not repeat it.
     pub(crate) announced: Vec<String>,
     pub(crate) lobby_account: String,
@@ -257,6 +260,7 @@ impl State {
             attach_generation: 0,
             attaching_account: String::new(),
             attaching_game: String::new(),
+            queued_game: String::new(),
             announced: Vec::new(),
             lobby_account: String::new(),
             lobby: None,

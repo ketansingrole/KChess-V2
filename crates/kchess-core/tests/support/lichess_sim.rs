@@ -1,14 +1,19 @@
 //! Lichess in memory, for a simulation: the core's transport (`kchess_core::net::Transport`)
 //! answers each request from Alice's games and challenges instead of the network, on tokio's
 //! clock, so a test runs the real core against it on the paused clock in milliseconds and every
-//! run of a seed is the same run.
+//! run of a seed is the same run. Each request, and each thing Lichess does later by itself
+//! (Bob's reply, a pairing), draws from a generator of its own, made from the seed and what it is:
+//! the core's blocking work (its credential store, its files) runs on real threads, so two
+//! requests sent at one instant can reach Lichess in either order, and neither takes the other's
+//! luck.
 //!
 //! Alice plays white in every game; Bob, black, replies by himself after he thinks. In a
 //! correspondence game Alice has a second device too, her phone, which sometimes plays her move
 //! before KChess does, so a reply typed into an earlier notification goes stale. Bob answers
 //! Alice's challenges (accepts, declines or ignores them) and sends her his, which he may
 //! withdraw. As on Lichess, a challenge Alice withdraws after Bob accepted it aborts its game
-//! before either side has moved.
+//! before either side has moved. In an arena, Lichess pairs Alice with Bob a moment after each
+//! game ends, for as long as she is in it, not paused, and the arena runs.
 //!
 //! The seed decides the faults: how long each answer and each of Bob's moves takes, which lines
 //! arrive split across chunks, which streams drop or fall silent and when, and what becomes of
@@ -19,8 +24,10 @@
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::ops::{Deref, DerefMut};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -39,6 +46,9 @@ pub const ORIGIN: &str = "http://lichess.test";
 const HEARTBEAT: Duration = Duration::from_secs(6);
 /// Days a move in a correspondence game.
 const DAYS: u32 = 3;
+/// How long KChess may take to hear of an arena's pairing: Lichess announces it only on the
+/// account's event stream, which may be reconnecting or silent until the core notices (45 s).
+pub const PAIRING_NOTICE: Duration = Duration::from_secs(60);
 /// The least Bob or Alice's phone takes to move in a correspondence game.
 pub const CORRESPONDENCE_PAUSE: Duration = Duration::from_secs(10);
 
@@ -207,6 +217,8 @@ struct Game {
     over: bool,
     /// Over before a move: the challenge was withdrawn just after Bob accepted it.
     aborted: bool,
+    /// The arena that paired it, and when.
+    tournament: Option<(String, Instant)>,
     streams: Vec<Open>,
 }
 
@@ -218,6 +230,7 @@ impl Game {
             played: 0,
             over: false,
             aborted: false,
+            tournament: None,
             streams: Vec::new(),
         }
     }
@@ -284,20 +297,76 @@ impl Game {
             game["status"] = json!({ "id": 30, "name": "mate" });
             game["winner"] = json!("white");
         }
+        if let Some((arena, _)) = &self.tournament {
+            game["tournamentId"] = json!(arena);
+        }
         game
     }
 
     fn playing(&self, id: &str) -> Value {
-        json!({ "gameId": id, "fullId": id, "color": "white", "fen": self.placement(),
-                "isMyTurn": self.played.is_multiple_of(2), "speed": self.speed_name(),
-                "perf": self.speed_name(), "rated": false, "variant": { "key": "standard" },
-                "secondsLeft": 259200, "opponent": { "id": "bob", "username": "Bob" },
-                "compat": { "board": true, "bot": false } })
+        let mut playing = json!({ "gameId": id, "fullId": id, "color": "white",
+                "fen": self.placement(), "isMyTurn": self.played.is_multiple_of(2),
+                "speed": self.speed_name(), "perf": self.speed_name(), "rated": false,
+                "variant": { "key": "standard" }, "secondsLeft": 259200,
+                "opponent": { "id": "bob", "username": "Bob" },
+                "compat": { "board": true, "bot": false } });
+        if let Some((arena, _)) = &self.tournament {
+            playing["tournamentId"] = json!(arena);
+        }
+        playing
+    }
+}
+
+/// Alice's arena. Lichess pairs her with Bob a moment after she joins and after each of its
+/// games ends, while she is in it and not paused, until it ends; a game still on then is played
+/// to its end, and the arena is over after it.
+struct Arena {
+    id: String,
+    script: Vec<&'static str>,
+    /// How long it pairs, from Alice's first join.
+    length: Duration,
+    /// When it stops pairing, once Alice first joined.
+    ends: Option<Instant>,
+    /// Alice is in it, and whether she paused (withdrew): a paused player is not paired.
+    joined: bool,
+    paused: bool,
+    finished: bool,
+    /// The games it paired, in order.
+    games: Vec<String>,
+    /// Each join and withdrawal Lichess did, with when.
+    log: Vec<(&'static str, Instant)>,
+}
+
+impl Arena {
+    fn detail(&self, games: &BTreeMap<String, Game>) -> Value {
+        let mut detail = json!({
+            "id": self.id, "fullName": "Simulated Rapid Arena",
+            "clock": { "limit": 600, "increment": 0 }, "variant": "standard", "rated": false,
+            "nbPlayers": 2, "startsAt": "2026-12-01T18:00:00Z", "isFinished": self.finished,
+            "secondsToStart": 0, "berserkable": true, "standing": { "page": 1, "players": [] }
+        });
+        if self.joined {
+            let playing = self
+                .games
+                .last()
+                .filter(|id| games.get(*id).is_some_and(|game| !game.over));
+            detail["me"] = json!({ "rank": 1, "withdraw": self.paused });
+            if let Some(id) = playing {
+                detail["me"]["gameId"] = json!(id);
+            }
+        }
+        detail
     }
 }
 
 struct World {
+    /// The draws of whoever holds the world (`SimLichess::turn`); the test's own between turns.
     rng: Rng,
+    seed: u64,
+    /// When Lichess started, on the paused clock.
+    epoch: Instant,
+    /// How many requests were answered with each method and path at each instant.
+    asked: BTreeMap<(String, String, Duration), u64>,
     faults: Faults,
     games: BTreeMap<String, Game>,
     challenges: BTreeMap<String, Challenge>,
@@ -312,7 +381,34 @@ struct World {
     answers: Vec<(String, &'static str, bool)>,
     /// The script of each challenge KChess sends, in turn.
     outgoing_scripts: Vec<Vec<&'static str>>,
+    arena: Option<Arena>,
     unknown: BTreeMap<String, usize>,
+}
+
+/// The world while one actor holds it, drawing from its own generator.
+struct Turn<'a> {
+    world: MutexGuard<'a, World>,
+    rng: &'a mut Rng,
+}
+
+impl Deref for Turn<'_> {
+    type Target = World;
+
+    fn deref(&self) -> &World {
+        &self.world
+    }
+}
+
+impl DerefMut for Turn<'_> {
+    fn deref_mut(&mut self) -> &mut World {
+        &mut self.world
+    }
+}
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        std::mem::swap(&mut self.world.rng, self.rng);
+    }
 }
 
 /// Lichess, as far as Alice's games and challenges go.
@@ -329,6 +425,9 @@ impl SimLichess {
         SimLichess {
             world: Arc::new(Mutex::new(World {
                 rng,
+                seed,
+                epoch: Instant::now(),
+                asked: BTreeMap::new(),
                 faults,
                 games: BTreeMap::new(),
                 challenges: BTreeMap::new(),
@@ -339,6 +438,7 @@ impl SimLichess {
                 phone_moves: Vec::new(),
                 answers: Vec::new(),
                 outgoing_scripts: Vec::new(),
+                arena: None,
                 unknown: BTreeMap::new(),
             })),
         }
@@ -356,6 +456,54 @@ impl SimLichess {
     pub fn with_outgoing(self, scripts: Vec<Vec<&'static str>>) -> SimLichess {
         self.world().outgoing_scripts = scripts;
         self
+    }
+
+    /// Arena `id`, whose games play `script`; it pairs for `length` from Alice's first join.
+    pub fn with_arena(self, id: &str, length: Duration, script: Vec<&'static str>) -> SimLichess {
+        self.world().arena = Some(Arena {
+            id: id.to_string(),
+            script,
+            length,
+            ends: None,
+            joined: false,
+            paused: false,
+            finished: false,
+            games: Vec::new(),
+            log: Vec::new(),
+        });
+        self
+    }
+
+    /// The games the arena paired, in order.
+    pub fn arena_games(&self) -> Vec<String> {
+        self.world()
+            .arena
+            .as_ref()
+            .map_or_else(Vec::new, |arena| arena.games.clone())
+    }
+
+    /// Whether the arena is over: it stopped pairing and its last game ended.
+    pub fn arena_finished(&self) -> bool {
+        self.world()
+            .arena
+            .as_ref()
+            .is_some_and(|arena| arena.finished)
+    }
+
+    /// Whether Alice is in the arena, and whether she paused.
+    pub fn arena_place(&self) -> (bool, bool) {
+        self.world()
+            .arena
+            .as_ref()
+            .map_or((false, false), |arena| (arena.joined, arena.paused))
+    }
+
+    /// Each join and withdrawal Lichess did in the arena, with when.
+    pub fn arena_log(&self) -> Vec<(&'static str, Instant)> {
+        self.world()
+            .arena
+            .as_ref()
+            .map_or_else(Vec::new, |arena| arena.log.clone())
     }
 
     pub fn faults(&self) -> Faults {
@@ -388,12 +536,18 @@ impl SimLichess {
     }
 
     /// The real-time games still on.
+    /// An arena's pairing counts once KChess could have heard of it (`PAIRING_NOTICE`).
     pub fn live_games(&self) -> Vec<String> {
         let world = self.world();
+        let noticed = |game: &Game| {
+            game.tournament
+                .as_ref()
+                .is_none_or(|(_, paired)| paired.elapsed() >= PAIRING_NOTICE)
+        };
         world
             .games
             .iter()
-            .filter(|(_, game)| game.speed == Speed::Rapid && !game.over)
+            .filter(|(_, game)| game.speed == Speed::Rapid && !game.over && noticed(game))
             .map(|(id, _)| id.clone())
             .collect()
     }
@@ -464,9 +618,10 @@ impl SimLichess {
         }
         if let Some(after) = withdraw {
             let (this, id) = (self.clone(), id.to_string());
+            let mut own = Rng::new(self.world().rng.next_u64());
             tokio::spawn(async move {
                 tokio::time::sleep(after).await;
-                let mut world = this.world();
+                let mut world = this.turn(&mut own);
                 if world.settle(&id, Standing::Canceled) {
                     let event = world.challenge_event("challengeCanceled", &id);
                     world.broadcast(&event);
@@ -475,15 +630,122 @@ impl SimLichess {
         }
     }
 
-    fn world(&self) -> std::sync::MutexGuard<'_, World> {
+    /// Lichess pairs the arena while it runs: a moment after Alice joins and after each of its
+    /// games ends, while she is in it and not paused. Started at her first join.
+    fn pair_while_open(&self, rng: &mut Rng) {
+        let this = self.clone();
+        let mut own = Rng::new(rng.next_u64());
+        tokio::spawn(async move {
+            loop {
+                let wait = Duration::from_millis(200 + own.below(3_000) as u64);
+                tokio::time::sleep(wait).await;
+                let mut world = this.turn(&mut own);
+                let world = &mut *world;
+                let Some(arena) = world.arena.as_mut() else {
+                    return;
+                };
+                let busy = arena
+                    .games
+                    .last()
+                    .is_some_and(|id| world.games.get(id).is_some_and(|game| !game.over));
+                if arena.ends.is_some_and(|ends| Instant::now() >= ends) {
+                    if !busy {
+                        arena.finished = true;
+                        return;
+                    }
+                    continue;
+                }
+                if !arena.joined || arena.paused || busy {
+                    continue;
+                }
+                let id = format!("Tg{:06}", world.games.len() + 1);
+                let mut game = Game::new(Speed::Rapid, arena.script.clone());
+                game.tournament = Some((arena.id.clone(), Instant::now()));
+                arena.games.push(id.clone());
+                let start = json!({ "type": "gameStart", "game": game.reference(&id) });
+                world.games.insert(id, game);
+                world.broadcast(&start);
+            }
+        });
+    }
+
+    /// `POST /api/tournament/{id}/join` or `/withdraw`: in an arena, withdrawing pauses.
+    fn arena_post(
+        &self,
+        rng: &mut Rng,
+        url: reqwest::Url,
+        id: &str,
+        action: &str,
+    ) -> Result<reqwest::Response, NetError> {
+        let first_join = {
+            let mut world = self.turn(rng);
+            let percent = world.faults.unavailable;
+            if world.rng.chance(percent) {
+                return Ok(json_answer(url, 503, json!({ "error": "unavailable" })));
+            }
+            let lose = world.faults.lose_answer;
+            let lost = world.rng.chance(lose);
+            let Some(arena) = world.arena.as_mut().filter(|arena| arena.id == id) else {
+                return not_found(url);
+            };
+            if arena.finished {
+                return Ok(json_answer(
+                    url,
+                    400,
+                    json!({ "error": "This tournament is over." }),
+                ));
+            }
+            let first_join = match action {
+                "join" => {
+                    arena.joined = true;
+                    arena.paused = false;
+                    arena.log.push(("join", Instant::now()));
+                    let first = arena.ends.is_none();
+                    if first {
+                        arena.ends = Some(Instant::now() + arena.length);
+                    }
+                    first
+                }
+                "withdraw" => {
+                    arena.paused = true;
+                    arena.log.push(("withdraw", Instant::now()));
+                    false
+                }
+                _ => return not_found(url),
+            };
+            if lost {
+                drop(world);
+                if first_join {
+                    self.pair_while_open(rng);
+                }
+                return Err(lost_answer());
+            }
+            first_join
+        };
+        if first_join {
+            self.pair_while_open(rng);
+        }
+        Ok(json_answer(url, 200, json!({ "ok": true })))
+    }
+
+    fn world(&self) -> MutexGuard<'_, World> {
         self.world.lock().unwrap()
+    }
+
+    /// The world for one actor, a request or something Lichess does by itself: what it draws
+    /// comes from `rng`, its own.
+    fn turn<'a>(&'a self, rng: &'a mut Rng) -> Turn<'a> {
+        let mut world = self.world();
+        std::mem::swap(&mut world.rng, rng);
+        Turn { world, rng }
     }
 
     /// Black's reply in game `id` to the move at `ply`, after Bob thinks; then, in a
     /// correspondence game, Alice's phone may play her next move before KChess does.
-    fn reply_later(&self, id: &str, ply: usize) {
+    fn reply_later(&self, rng: &mut Rng, id: &str, ply: usize) {
+        let mut own = Rng::new(rng.next_u64());
         let think = {
-            let mut world = self.world();
+            let mut world = self.turn(&mut own);
             let speed = world.games.get(id).map(|game| game.speed);
             world.pause(speed)
         };
@@ -491,7 +753,7 @@ impl SimLichess {
         tokio::spawn(async move {
             tokio::time::sleep(think).await;
             let phone = {
-                let mut world = this.world();
+                let mut world = this.turn(&mut own);
                 let Some(game) = world.games.get(&id) else {
                     return;
                 };
@@ -505,19 +767,20 @@ impl SimLichess {
                 correspondence && world.rng.chance(chance)
             };
             if phone {
-                this.phone_later(&id, ply + 2);
+                this.phone_later(&mut own, &id, ply + 2);
             }
         });
     }
 
     /// Alice's phone plays her move at `ply` in game `id`, unless KChess played it first.
-    fn phone_later(&self, id: &str, ply: usize) {
-        let wait = self.world().pause(Some(Speed::Correspondence));
+    fn phone_later(&self, rng: &mut Rng, id: &str, ply: usize) {
+        let mut own = Rng::new(rng.next_u64());
+        let wait = self.turn(&mut own).pause(Some(Speed::Correspondence));
         let (this, id) = (self.clone(), id.to_string());
         tokio::spawn(async move {
             tokio::time::sleep(wait).await;
             {
-                let mut world = this.world();
+                let mut world = this.turn(&mut own);
                 let Some(game) = world.games.get(&id) else {
                     return;
                 };
@@ -528,16 +791,17 @@ impl SimLichess {
                 world.play(&id);
             }
             if !this.over(&id) {
-                this.reply_later(&id, ply);
+                this.reply_later(&mut own, &id, ply);
             }
         });
     }
 
     /// Bob answers Alice's challenge `id` after he thinks: he accepts or declines it, or now
     /// and then leaves it unanswered.
-    fn answer_later(&self, id: &str) {
+    fn answer_later(&self, rng: &mut Rng, id: &str) {
+        let mut own = Rng::new(rng.next_u64());
         let (think, accepts) = {
-            let mut world = self.world();
+            let mut world = self.turn(&mut own);
             let think = world.pause(Some(Speed::Rapid)) * 2;
             let chance = world.faults.accept;
             let accepts = world.rng.chance(chance);
@@ -549,7 +813,7 @@ impl SimLichess {
         let (this, id) = (self.clone(), id.to_string());
         tokio::spawn(async move {
             tokio::time::sleep(think).await;
-            let mut world = this.world();
+            let mut world = this.turn(&mut own);
             if accepts {
                 if world.settle(&id, Standing::Accepted) {
                     world.start_game(&id);
@@ -563,6 +827,27 @@ impl SimLichess {
 }
 
 impl World {
+    /// The generator of a request with `method` and `path` now: the same in every run of the
+    /// seed, whichever request of the same instant came first. `counted` tells apart the
+    /// requests answered at one instant with the same method and path; its latency is drawn
+    /// uncounted, as it arrives.
+    fn request_rng(&mut self, method: &str, path: &str, counted: bool) -> Rng {
+        let at = Instant::now() - self.epoch;
+        let nth = if counted {
+            let nth = self
+                .asked
+                .entry((method.to_string(), path.to_string(), at))
+                .or_default();
+            *nth += 1;
+            *nth
+        } else {
+            0
+        };
+        let mut hasher = DefaultHasher::new();
+        (self.seed, method, path, at, nth).hash(&mut hasher);
+        Rng::new(hasher.finish())
+    }
+
     /// How long Bob (or Alice's phone) takes to move in a game of `speed`.
     fn pause(&mut self, speed: Option<Speed>) -> Duration {
         match speed {
@@ -824,13 +1109,14 @@ impl Transport for SimLichess {
                     status: 0,
                 });
                 let most = world.faults.latency.as_millis() as usize;
-                (
-                    world.seen.len() - 1,
-                    Duration::from_millis(world.rng.below(most + 1) as u64),
-                )
+                let latency = world.request_rng(&method, &path, false).below(most + 1);
+                (world.seen.len() - 1, Duration::from_millis(latency as u64))
             };
             tokio::time::sleep(latency).await;
-            let answered = this.answer(url, &method, &path);
+            // Drawn once it is answered: a request the core drops on its way, which can happen at
+            // the instant another goes out or not, takes nobody's draws.
+            let mut rng = this.world().request_rng(&method, &path, true);
+            let answered = this.answer(&mut rng, url, &method, &path);
             if let Ok(response) = &answered {
                 this.world().seen[index].status = response.status().as_u16();
             }
@@ -842,6 +1128,7 @@ impl Transport for SimLichess {
 impl SimLichess {
     fn answer(
         &self,
+        rng: &mut Rng,
         url: reqwest::Url,
         method: &str,
         path: &str,
@@ -849,16 +1136,16 @@ impl SimLichess {
         if method == "GET"
             && let Some(id) = path.strip_prefix("/api/board/game/stream/")
         {
-            return self.game_stream(url, id);
+            return self.game_stream(rng, url, id);
         }
         if method == "GET" && path == "/api/stream/event" {
-            return Ok(self.event_stream(url));
+            return Ok(self.event_stream(rng, url));
         }
         if method == "POST"
             && let Some(rest) = path.strip_prefix("/api/board/game/")
             && let Some((id, uci)) = rest.split_once("/move/")
         {
-            return self.move_of(url, id, uci);
+            return self.move_of(rng, url, id, uci);
         }
         if method == "GET"
             && let Some(id) = path
@@ -874,9 +1161,16 @@ impl SimLichess {
         if method == "POST"
             && let Some(rest) = path.strip_prefix("/api/challenge/")
         {
-            return self.challenge_post(url, rest);
+            return self.challenge_post(rng, url, rest);
         }
-        let mut world = self.world();
+        if method == "POST"
+            && let Some((id, action)) = path
+                .strip_prefix("/api/tournament/")
+                .and_then(|rest| rest.split_once('/'))
+        {
+            return self.arena_post(rng, url, id, action);
+        }
+        let mut world = self.turn(rng);
         let percent = world.faults.unavailable;
         if method == "GET" && world.rng.chance(percent) {
             return Ok(json_answer(url, 503, json!({ "error": "unavailable" })));
@@ -900,6 +1194,18 @@ impl SimLichess {
                 let (inbox, outbox) = (listed(true), listed(false));
                 Ok(json_answer(url, 200, json!({ "in": inbox, "out": outbox })))
             }
+            ("GET", arena_path)
+                if world.arena.as_ref().is_some_and(|arena| {
+                    arena_path.strip_prefix("/api/tournament/") == Some(arena.id.as_str())
+                }) =>
+            {
+                let detail = world
+                    .arena
+                    .as_ref()
+                    .expect("the arena")
+                    .detail(&world.games);
+                Ok(json_answer(url, 200, detail))
+            }
             ("GET", "/api/users/status") => Ok(json_answer(
                 url,
                 200,
@@ -913,8 +1219,13 @@ impl SimLichess {
     }
 
     /// A game's stream: the game in full, then each state; a finished game's closes after it.
-    fn game_stream(&self, url: reqwest::Url, id: &str) -> Result<reqwest::Response, NetError> {
-        let mut world = self.world();
+    fn game_stream(
+        &self,
+        rng: &mut Rng,
+        url: reqwest::Url,
+        id: &str,
+    ) -> Result<reqwest::Response, NetError> {
+        let mut world = self.turn(rng);
         let Some(game) = world.games.get(id) else {
             return not_found(url);
         };
@@ -934,8 +1245,8 @@ impl SimLichess {
 
     /// The account's stream: Lichess replays the games in progress and the open challenges on
     /// every connect.
-    fn event_stream(&self, url: reqwest::Url) -> reqwest::Response {
-        let mut world = self.world();
+    fn event_stream(&self, rng: &mut Rng, url: reqwest::Url) -> reqwest::Response {
+        let mut world = self.turn(rng);
         let mut replayed: Vec<Value> = world
             .games
             .iter()
@@ -960,17 +1271,18 @@ impl SimLichess {
 
     fn move_of(
         &self,
+        rng: &mut Rng,
         url: reqwest::Url,
         id: &str,
         uci: &str,
     ) -> Result<reqwest::Response, NetError> {
         let (ply, fate, over) = {
-            let mut world = self.world();
+            let mut world = self.turn(rng);
             let (ply, fate) = world.receive_move(id, uci);
             (ply, fate, world.games.get(id).is_none_or(|game| game.over))
         };
         if fate.played() && !over {
-            self.reply_later(id, ply);
+            self.reply_later(rng, id, ply);
         }
         match fate {
             MoveFate::Played => Ok(json_answer(url, 200, json!({ "ok": true }))),
@@ -990,8 +1302,13 @@ impl SimLichess {
     }
 
     /// `POST /api/challenge/…`: a challenge to Bob, or an answer to one.
-    fn challenge_post(&self, url: reqwest::Url, rest: &str) -> Result<reqwest::Response, NetError> {
-        let mut world = self.world();
+    fn challenge_post(
+        &self,
+        rng: &mut Rng,
+        url: reqwest::Url,
+        rest: &str,
+    ) -> Result<reqwest::Response, NetError> {
+        let mut world = self.turn(rng);
         let percent = world.faults.unavailable;
         if world.rng.chance(percent) {
             return Ok(json_answer(url, 503, json!({ "error": "unavailable" })));
@@ -1021,7 +1338,7 @@ impl SimLichess {
             world.broadcast(&event);
             let created = world.challenge_json(&id);
             drop(world);
-            self.answer_later(&id);
+            self.answer_later(rng, &id);
             return Ok(json_answer(url, 200, created));
         };
         let (action, wanted, to): (&'static str, bool, Standing) = match action {

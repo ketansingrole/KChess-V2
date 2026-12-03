@@ -416,21 +416,23 @@ fn random_challenges_settle_and_their_games_reach_the_board() {
 }
 
 /// Seeds past the first hundred that each found a failure, replayed every run. Within the first
-/// hundred, seed 3 found an accept answered "Attachment cancelled." though its game opened, 15 a
-/// withdrawal whose lost answer was never sent again, and 47 help lent while a game started from a
-/// challenge just withdrawn.
+/// hundred, seed 2 finds an accept answered "Attachment cancelled." though its game opened, 9 a
+/// withdrawal whose lost answer was never sent again, 47 help lent while a game started from a
+/// challenge abandoned as it was sent, and 61 a withdrawal Lichess no longer knew of left help
+/// locked though it never became a game. Each seed is the first to fail with its fix taken out.
 #[test]
 fn challenge_failures_found_past_the_first_hundred_seeds_stay_fixed() {
     for seed in [
         // A challenge withdrawn while the event stream was down stayed in the inbox: the stream
         // replays only open challenges when it reopens.
-        139,
-        // Bob withdrew a challenge as the player declined it: Lichess's "not found" left it there.
-        1048,
+        1326,
+        // Bob withdrew a challenge as it was answered: Lichess's "not found" left it there.
+        1328,
+        // Help was lent while the game of a challenge being withdrawn was on: its stream ended
+        // with the withdrawal, before Lichess confirmed it.
+        1769,
         // The listing that drops such challenges failed once and was never asked again.
-        1752,
-        // Help was lent while the game of a challenge abandoned as it was sent was on.
-        2100,
+        2266,
     ] {
         // As `random::check` runs seed `seed`.
         let mut rng = Rng::new(seed);
