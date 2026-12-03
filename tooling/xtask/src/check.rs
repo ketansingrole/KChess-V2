@@ -1397,6 +1397,7 @@ checksum = "aa"
             Selection::Packages(vec![
                 "kchess-analysis".to_string(),
                 "kchess-app".to_string(),
+                "kchess-audio".to_string(),
                 "kchess-board".to_string(),
                 "kchess-database".to_string(),
                 "kchess-explorer".to_string(),
@@ -1476,6 +1477,7 @@ checksum = "aa"
                 APP,
                 "kchess-ui",
                 "kchess-app",
+                "kchess-audio",
                 "kchess-board",
                 "kchess-nav",
                 "kchess-explorer",
