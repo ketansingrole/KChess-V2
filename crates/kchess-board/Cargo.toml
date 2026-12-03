@@ -8,8 +8,11 @@ publish.workspace = true
 
 [features]
 # What the app's end-to-end tests read: the sounds played, the board images kept, a session's
-# pending question.
+# pending question; and the pages' test app on a scripted core (`testing::Started::scripted`).
 test-support = ["kchess-app/test-support"]
+# The pages' test app on a real core (`testing::Started::new`): a crate whose tests use it builds
+# the core for them, and runs them again whenever it changes.
+real-core = ["test-support", "kchess-app/real-core"]
 
 [dependencies]
 kchess-app.workspace = true
@@ -63,8 +66,8 @@ windows = { version = "0.62", features = ["Foundation", "Foundation_Collections"
 [dev-dependencies]
 # Headless windows for the tests (`#[gpui_kit::test]`).
 gpui-kit = { version = "=0.12.0", features = ["test-support"] }
-# Default Settings without a core, for the tests (`settings::init_for_tests`).
-kchess-app = { workspace = true, features = ["test-support"] }
+# A real core for the board's own tests (`testing::Started::new`).
+kchess-app = { workspace = true, features = ["real-core"] }
 # Scratch folders for the export tests.
 tempfile = "3"
 # A stand-in Lichess for the puzzle database's download (`puzzle_db.rs`), and the seeded random

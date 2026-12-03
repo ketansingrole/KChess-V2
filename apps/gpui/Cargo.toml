@@ -121,8 +121,9 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 bzip2 = "0.6"
 # The slow calls a frame made, which the end-to-end tests fail on (`slow_calls::drawing`).
 kchess-app = { workspace = true, features = ["test-support"] }
-# The sounds played and the board images kept, which the end-to-end tests read.
-kchess-board = { workspace = true, features = ["test-support"] }
+# The sounds played and the board images kept, which the end-to-end tests read, and the pages'
+# test app on a real core (`online::tests`).
+kchess-board = { workspace = true, features = ["real-core"] }
 # The Puzzles page's board and puzzle, which the end-to-end tests read.
 kchess-puzzles = { workspace = true, features = ["test-support"] }
 # The History page's Lichess list, which the end-to-end tests read.

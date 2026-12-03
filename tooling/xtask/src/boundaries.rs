@@ -530,7 +530,8 @@ fn a_fenced_block_in_a_doc_comment_is_found() {
 /// The core's crates. A UI crate holds its core through `kchess-client`; one that built these
 /// rebuilt after every edit to the core (2026-11-20: ten did, through `kchess-app` naming
 /// `kchess-service`, which ran their builds and tests again for 91 of the core's 221 commits that
-/// month that touched no frontend). Only their tests may, through `test-support`.
+/// month that touched no frontend). Only their tests may, through `real-core`; `test-support`'s
+/// scripted core builds none.
 const CORE_CRATES: [&str; 2] = ["kchess-core", "kchess-service"];
 
 /// Each UI crate that builds a core crate through the members it always depends on (not an
@@ -651,7 +652,8 @@ fn app_sources() -> Vec<(String, String)> {
 /// Each item of a UI crate the app is built from compiled only for that crate's own tests, as
 /// `path:line`: the app's tests build the crate without `cfg(test)`, so such an item is missing
 /// from them. A test module is the only test-only item; anything the app's tests use sits behind
-/// the crate's `test-support` feature as well. History's `search_lichess`, test-only on macOS,
+/// the crate's `test-support` feature as well, or `real-core`, which turns `test-support` on and
+/// adds a real core for the crates' own tests (the app's tests embed theirs). History's `search_lichess`, test-only on macOS,
 /// failed only the macOS build (2026-11-19), and a `cfg(test)` check once went quiet unseen.
 fn test_only_items(files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
@@ -664,7 +666,8 @@ fn test_only_items(files: &[(String, String)]) -> Vec<String> {
             let line = line.trim();
             let test_only = line.starts_with("#[cfg(")
                 && line.contains("test")
-                && !line.contains("feature = \"test-support\"");
+                && !line.contains("feature = \"test-support\"")
+                && !line.contains("feature = \"real-core\"");
             let item = lines[index + 1..]
                 .iter()
                 .map(|next| next.trim())
@@ -699,7 +702,7 @@ fn a_test_only_item_is_found_but_not_a_test_module() {
             "crates/kchess-ui/src/a.rs",
             "#[cfg(test)]\nmod tests {}\n#[cfg(all(test, target_os = \"macos\"))]\n\
              #[allow(unused)]\npub fn shown() {}\n#[cfg(any(test, feature = \"test-support\"))]\n\
-             pub fn kept() {}\n",
+             pub fn kept() {}\n#[cfg(any(test, feature = \"real-core\"))]\npub fn real() {}\n",
         ),
         file("apps/gpui/src/a.rs", "#[cfg(test)]\nfn helper() {}\n"),
     ];

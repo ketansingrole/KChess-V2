@@ -26,13 +26,18 @@ pub mod prefs;
 pub mod quit;
 pub mod reviews;
 pub mod runs;
+#[cfg(any(test, feature = "test-support"))]
+// Test code, which other crates' tests build too.
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+pub mod scripted;
 pub mod settings;
 pub mod slow_calls;
 pub mod studies;
 pub mod timer;
 pub mod writer;
 
-/// A real core for the tests of the crates the app is built from (`test-support`).
+/// What the tests of the crates the app is built from share (`test-support`), and a real core for
+/// those that need one (`real-core`).
 #[cfg(any(test, feature = "test-support"))]
 // Test code, which other crates' tests build too.
 #[allow(clippy::unwrap_used, clippy::expect_used)]
