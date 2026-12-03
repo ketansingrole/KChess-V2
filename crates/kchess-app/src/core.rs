@@ -40,6 +40,13 @@ pub struct CoreBridge {
     /// Ends the bridge's own work in tests (delays, held answers, delayed events) at `close`.
     #[cfg(any(test, feature = "test-support"))]
     closing: tokio_util::sync::CancellationToken,
+    /// Ends the waits for the core's answers at `close` once the core may never give them: it
+    /// did not close in time, or its answers did not arrive in time after it closed.
+    #[cfg(any(test, feature = "test-support"))]
+    abandoned: tokio_util::sync::CancellationToken,
+    /// How long `close` gives the core, and then the answers it sent (`CLOSE_DEADLINE`).
+    #[cfg(any(test, feature = "test-support"))]
+    close_deadline: std::time::Duration,
     /// That work, which `close` waits for: a delay that outlived it woke a GPUI task after the
     /// test's executor was gone, on a core thread, and aborted the test binary.
     #[cfg(any(test, feature = "test-support"))]
@@ -129,6 +136,10 @@ impl CoreBridge {
             jitter: crate::jitter::Jitter::from_switches(),
             #[cfg(any(test, feature = "test-support"))]
             closing: tokio_util::sync::CancellationToken::new(),
+            #[cfg(any(test, feature = "test-support"))]
+            abandoned: tokio_util::sync::CancellationToken::new(),
+            #[cfg(any(test, feature = "test-support"))]
+            close_deadline: CLOSE_DEADLINE,
             #[cfg(any(test, feature = "test-support"))]
             tasks: tokio_util::task::TaskTracker::new(),
             #[cfg(any(test, feature = "test-support"))]
@@ -266,18 +277,22 @@ impl CoreBridge {
 
     /// For tests: `answer`, then the next delay `KCHESS_TEST_JITTER` asks for (`jitter.rs`), and
     /// never before the events the core sent ahead of it: a check's own report, sent before its
-    /// answer, never comes after it. It is handed over on `handed`; `close` ends and waits for it.
+    /// answer, never comes after it. It is handed over on `handed`; `close` ends and waits for it,
+    /// and hands over `stopped` in place of an answer the core may never give.
     #[cfg(any(test, feature = "test-support"))]
-    fn jittered<T: Send + 'static, F: Future<Output = T> + Send + 'static>(
+    fn jittered<T: Send + 'static, F: Future<Output = Result<T, CoreError>> + Send + 'static>(
         &self,
         answer: F,
-        handed: tokio::sync::oneshot::Sender<T>,
+        handed: tokio::sync::oneshot::Sender<Result<T, CoreError>>,
     ) -> impl Future<Output = ()> + Send + 'static + use<T, F> {
         let delay = self.jitter.as_ref().map(|jitter| jitter.answer());
-        let closing = self.closing.clone();
+        let (closing, abandoned) = (self.closing.clone(), self.abandoned.clone());
         let order = Arc::clone(&self.order);
         self.tasks.track_future(async move {
-            let answer = answer.await;
+            let answer = abandoned
+                .run_until_cancelled(answer)
+                .await
+                .unwrap_or_else(|| Err(stopped()));
             let sent = order.get().map(Order::sent);
             if let Some(delay) = delay {
                 closing.run_until_cancelled(tokio::time::sleep(delay)).await;
@@ -438,25 +453,47 @@ impl CoreBridge {
             self.closing.cancel();
             return;
         }
+        #[cfg(any(test, feature = "test-support"))]
+        let deadline = self.close_deadline;
+        #[cfg(not(any(test, feature = "test-support")))]
+        let deadline = CLOSE_DEADLINE;
         let handle = self.handle.clone();
         let closing = self.runtime.spawn(async move { handle.close().await });
-        self.runtime
-            .block_on(async {
-                tokio::time::timeout(std::time::Duration::from_secs(5), async {
-                    let closed = closing.await;
-                    // The bridge's own work in tests ends, before the test's executor goes.
-                    #[cfg(any(test, feature = "test-support"))]
-                    {
-                        self.closing.cancel();
-                        self.tasks.close();
-                        self.tasks.wait().await;
-                    }
-                    closed
-                })
-                .await
-            })
-            .map_err(|_| "The core did not close within 5 s")
-            .warn_on_err();
+        let closed = self
+            .runtime
+            .block_on(async { tokio::time::timeout(deadline, closing).await })
+            .map_err(|_| format!("The core did not close within {} s", deadline.as_secs()))
+            .warn_on_err()
+            .is_some();
+        // The bridge's own work in tests ends, before the test's executor goes, whether or not
+        // the core closed in time: inside the core's deadline, a core that overran it (on
+        // Windows runners that ran the suite several times slower, 2026-12-03) left an answer
+        // delayed by a minute pending once `close` returned
+        // (`a_close_the_core_overran_still_hands_over_every_answer`).
+        self.end_own_work(closed, deadline);
+    }
+
+    /// The app has no work of the bridge's own to end.
+    #[cfg(not(any(test, feature = "test-support")))]
+    fn end_own_work(&self, _closed: bool, _deadline: std::time::Duration) {}
+
+    /// For tests: ends the bridge's delays and waits for them. The answers a closed core sent
+    /// are still on their way, so they are waited for up to `deadline`; those of a core that did
+    /// not close in time may never come, so they are not.
+    #[cfg(any(test, feature = "test-support"))]
+    fn end_own_work(&self, closed: bool, deadline: std::time::Duration) {
+        self.closing.cancel();
+        self.tasks.close();
+        let ended = closed
+            && self
+                .runtime
+                .block_on(async { tokio::time::timeout(deadline, self.tasks.wait()).await })
+                .is_ok();
+        if !ended {
+            // Every wait of the bridge's own is cancellable now, so this one ends at once.
+            self.abandoned.cancel();
+            self.runtime.block_on(self.tasks.wait());
+        }
     }
 }
 
@@ -561,6 +598,9 @@ fn delayed<E: Send + 'static>(
     );
     (delivered, order)
 }
+
+/// How long `close` waits for an embedded core to close.
+const CLOSE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(5);
 
 fn stopped() -> CoreError {
     CoreError::new("The KChess core stopped")
@@ -869,6 +909,36 @@ mod tests {
             }
         }
         assert_eq!(failed, 0, "of 400");
+    }
+
+    /// A close hands over every answer it waited for when the core takes longer than its
+    /// deadline, or never answers at all. The bridge's own cleanup ran inside the core's deadline:
+    /// a core that overran it on a Windows runner running this suite several times slower left
+    /// an answer delayed by a minute, still pending once `close` returned
+    /// (`every_answer_a_close_waited_for_is_ready`, CI on 2026-12-03).
+    #[test]
+    fn a_close_the_core_overran_still_hands_over_every_answer() {
+        use futures::FutureExt as _;
+        let minute = || Some(std::sync::Arc::new(crate::jitter::Jitter::new(60_000, 1)));
+        // The core does not close within its deadline: none.
+        let (_profile, mut bridge, _events) = crate::tests::embedded(None);
+        bridge.jitter = minute();
+        bridge.close_deadline = std::time::Duration::ZERO;
+        let answer = bridge.request(kchess_contracts::calls::Usage {});
+        bridge.close();
+        assert!(bridge.tasks.is_empty());
+        assert!(answer.now_or_never().is_some());
+        // The core closes, and an answer never comes.
+        let (_profile, mut bridge, _events) = crate::tests::embedded(None);
+        bridge.jitter = minute();
+        bridge.close_deadline = std::time::Duration::from_millis(50);
+        let never = bridge.run(
+            std::future::pending::<Result<(), kchess_contracts::CoreError>>(),
+            false,
+        );
+        bridge.close();
+        assert!(bridge.tasks.is_empty());
+        assert!(never.now_or_never().is_some_and(|answer| answer.is_err()));
     }
 
     /// A call is waited on from when it is sent until its answer is taken or the call is dropped,
