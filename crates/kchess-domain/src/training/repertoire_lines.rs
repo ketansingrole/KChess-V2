@@ -1,0 +1,141 @@
+//! A repertoire as lines: one tree from a study's chapters, its lines and their ids in the review
+//! schedule, and how many are due. Practice → Repertoire drills them, and Today's practice on Home
+//! counts the due ones the same way.
+
+use crate::keyed::Keyed;
+use crate::library::{Study, StudyChapter};
+use crate::rules::INITIAL_FEN;
+use crate::training::repetition::{self, Card};
+use crate::tree::TreeNode;
+
+/// Adds another chapter's moves (and comments) from the same position to a tree.
+pub fn merge(into: &mut TreeNode, mut from: TreeNode) {
+    for comment in from.comments.take().unwrap_or_default() {
+        let comments = into.comments.get_or_insert_with(Vec::new);
+        if !comments.contains(&comment) {
+            comments.push(comment);
+        }
+    }
+    for child in std::mem::take(&mut from.children) {
+        match into
+            .children
+            .iter_mut()
+            .find(|entry| entry.uci == child.uci)
+        {
+            Some(same) => merge(same, child),
+            None => into.children.push(child),
+        }
+    }
+}
+
+/// The trees drilled from a study: one per starting position among the chosen chapters.
+pub fn study_roots(chapters: &[StudyChapter]) -> Vec<TreeNode> {
+    let mut roots: Vec<TreeNode> = Vec::new();
+    for chapter in chapters {
+        let Some(tree) = TreeNode::from_pgn(&chapter.pgn) else {
+            continue;
+        };
+        match roots.iter_mut().find(|root| root.fen == tree.fen) {
+            Some(same) => merge(same, tree),
+            None => roots.push(tree),
+        }
+    }
+    roots
+}
+
+/// A path one move longer: its parent's path and the move.
+pub fn child_path(parent: &str, uci: &str) -> String {
+    if parent.is_empty() {
+        uci.to_string()
+    } else {
+        format!("{parent} {uci}")
+    }
+}
+
+/// The paths of a tree's leaves: each one is a line, from the root to its end.
+pub fn leaves(root: &TreeNode) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut stack = vec![(root, String::new())];
+    while let Some((node, path)) = stack.pop() {
+        if node.children.is_empty() {
+            if !path.is_empty() {
+                found.push(path);
+            }
+            continue;
+        }
+        for child in node.children.iter().rev() {
+            stack.push((child, child_path(&path, &child.uci)));
+        }
+    }
+    found
+}
+
+/// A line's name in the schedule.
+pub fn line_id(root: &TreeNode, path: &str) -> String {
+    repetition::line_id(&root.fen, root.fen == INITIAL_FEN, path)
+}
+
+/// How many lines of `study`'s repertoire are due at `now` in its schedule `table`, as the
+/// repertoire counts them drilled from all its chapters.
+pub fn due_in_study(study: &Study, table: &Keyed<Card>, now: f64) -> usize {
+    let roots = study_roots(&study.chapters);
+    let ids: Vec<String> = roots
+        .iter()
+        .flat_map(|root| leaves(root).into_iter().map(|path| line_id(root, &path)))
+        .collect();
+    repetition::summary(ids.iter().map(String::as_str), Some(table), now).due
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chapter(pgn: &str) -> StudyChapter {
+        StudyChapter {
+            id: pgn.into(),
+            name: pgn.into(),
+            pgn: pgn.into(),
+        }
+    }
+
+    #[test]
+    fn chapters_from_one_start_are_one_tree() {
+        let roots = study_roots(&[
+            chapter("1. e4 e5 2. Nf3"),
+            chapter("1. e4 c5"),
+            chapter("1. d4"),
+        ]);
+        assert_eq!(roots.len(), 1);
+        let root = &roots[0];
+        assert_eq!(root.children.len(), 2);
+        let e4 = root
+            .children
+            .iter()
+            .find(|child| child.san == "e4")
+            .unwrap();
+        assert_eq!(e4.children.len(), 2);
+    }
+
+    #[test]
+    fn a_merged_tree_keeps_both_moves() {
+        let mut tree = TreeNode::new(None);
+        tree.add_move("", "e2e4").unwrap();
+        let mut other = TreeNode::new(None);
+        other.add_move("", "c2c4").unwrap();
+        merge(&mut tree, other);
+        assert_eq!(tree.children.len(), 2);
+    }
+
+    #[test]
+    fn each_leaf_is_a_line() {
+        let roots = study_roots(&[
+            chapter("1. e4 e5 2. Nf3"),
+            chapter("1. e4 c5"),
+            chapter("1. d4"),
+        ]);
+        assert_eq!(leaves(&roots[0]), ["e2e4 e7e5 g1f3", "e2e4 c7c5", "d2d4"]);
+        assert!(leaves(&TreeNode::new(None)).is_empty());
+        assert_eq!(child_path("", "e2e4"), "e2e4");
+        assert_eq!(child_path("e2e4", "e7e5"), "e2e4 e7e5");
+    }
+}

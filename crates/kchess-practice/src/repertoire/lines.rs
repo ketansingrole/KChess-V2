@@ -3,31 +3,14 @@
 
 use super::*;
 
+// The lines' rules, shared with Today's practice on Home.
+pub(super) use kchess_domain::training::repertoire_lines::{leaves, line_id, study_roots};
+
 /// Whether `a` and `b` are the same move from `fen`: castling written either way is one move,
 /// and a rook's move from the king's square is never castling.
 pub(super) fn same_move_at(fen: &str, a: &str, b: &str) -> bool {
     kchess_domain::rules::standard_from_fen(fen)
         .is_some_and(|position| kchess_domain::position::same_move(&position, a, b))
-}
-
-/// Adds another chapter's moves (and comments) from the same position to a tree.
-pub(super) fn merge(into: &mut TreeNode, mut from: TreeNode) {
-    for comment in from.comments.take().unwrap_or_default() {
-        let comments = into.comments.get_or_insert_with(Vec::new);
-        if !comments.contains(&comment) {
-            comments.push(comment);
-        }
-    }
-    for child in std::mem::take(&mut from.children) {
-        match into
-            .children
-            .iter_mut()
-            .find(|entry| entry.uci == child.uci)
-        {
-            Some(same) => merge(same, child),
-            None => into.children.push(child),
-        }
-    }
 }
 
 /// How often the moves at and below a node were missed: the trainer steers towards weak lines.
@@ -62,44 +45,6 @@ pub(super) fn pick_weak(
         }
     }
     (!nodes.is_empty()).then_some(0)
-}
-
-/// The trees drilled from a study: one per starting position among the chosen chapters.
-pub(super) fn study_roots(chapters: &[Chapter]) -> Vec<TreeNode> {
-    let mut roots: Vec<TreeNode> = Vec::new();
-    for chapter in chapters {
-        let Some(tree) = TreeNode::from_pgn(&chapter.pgn) else {
-            continue;
-        };
-        match roots.iter_mut().find(|root| root.fen == tree.fen) {
-            Some(same) => merge(same, tree),
-            None => roots.push(tree),
-        }
-    }
-    roots
-}
-
-/// The paths of a tree's leaves: each one is a line, from the root to its end.
-pub(super) fn leaves(root: &TreeNode) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut stack = vec![(root, String::new())];
-    while let Some((node, path)) = stack.pop() {
-        if node.children.is_empty() {
-            if !path.is_empty() {
-                found.push(path);
-            }
-            continue;
-        }
-        for child in node.children.iter().rev() {
-            stack.push((child, child_path(&path, &child.uci)));
-        }
-    }
-    found
-}
-
-/// A line's name in the schedule.
-pub(super) fn line_id(root: &TreeNode, path: &str) -> String {
-    repetition::line_id(&root.fen, root.fen == STANDARD_FEN, path)
 }
 
 /// Whether `path` is `line` or on the way to it.
@@ -137,19 +82,4 @@ pub(super) fn schedule_text(summary: &repetition::Summary, now: f64) -> Option<S
 /// whoever is on move, and the next line follows.
 pub(super) fn to_play(node: &TreeNode, color: Color) -> bool {
     !node.children.is_empty() && kchess_domain::rules::fen_turn(&node.fen) == color
-}
-
-/// How many lines of `study`'s repertoire are due at `now` in its schedule `table`, as the
-/// repertoire counts them drilled from all its chapters.
-pub(crate) fn due_in_study(
-    study: &Study,
-    table: &kchess_domain::keyed::Keyed<repetition::Card>,
-    now: f64,
-) -> usize {
-    let roots = study_roots(&study.chapters);
-    let ids: Vec<String> = roots
-        .iter()
-        .flat_map(|root| leaves(root).into_iter().map(|path| line_id(root, &path)))
-        .collect();
-    repetition::summary(ids.iter().map(String::as_str), Some(table), now).due
 }
