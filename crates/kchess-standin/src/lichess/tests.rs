@@ -21,11 +21,16 @@ const MOVES: [&str; 3] = ["e2e4", "e7e5", "g1f3"];
 /// One request to the stand-in at `base`, signed in as the benchmark's login: the status line
 /// and the body.
 fn request(base: &str, method: &str, path: &str, body: &str) -> (String, String) {
+    let signed = format!("Authorization: Bearer lip_e2e_{BENCH_CODE}\r\n");
+    request_with(base, method, path, body, &signed)
+}
+
+/// One request with the `extra` header lines, which may sign it in or not.
+fn request_with(base: &str, method: &str, path: &str, body: &str, extra: &str) -> (String, String) {
     let mut socket = TcpStream::connect(base.trim_start_matches("http://")).unwrap();
     write!(
         socket,
-        "{method} {path} HTTP/1.1\r\nHost: lichess\r\nAuthorization: Bearer lip_e2e_{BENCH_CODE}\r\n\
-         Content-Length: {}\r\n\r\n{body}",
+        "{method} {path} HTTP/1.1\r\nHost: lichess\r\n{extra}Content-Length: {}\r\n\r\n{body}",
         body.len()
     )
     .unwrap();
@@ -88,6 +93,18 @@ fn each_benchmark_script_signs_bench_in_and_plays_its_part() {
     let token: Value = serde_json::from_str(&token).unwrap();
     assert_eq!(token["access_token"], format!("lip_e2e_{BENCH_CODE}"));
     assert_eq!(get_json(&base, "/api/account")["username"], BENCH_USERNAME);
+    // Its own profile, which the Online page shows.
+    assert_eq!(
+        get_json(&base, "/api/user/bench")["username"],
+        BENCH_USERNAME
+    );
+    assert_eq!(get_json(&base, "/api/user/Bench/rating-history"), json!([]));
+    let (status, profile) = request_with(&base, "GET", "/api/user/Bench", "", "");
+    assert_eq!(status, "HTTP/1.1 200 OK", "read without signing in");
+    assert_eq!(
+        serde_json::from_str::<Value>(&profile).unwrap()["username"],
+        BENCH_USERNAME
+    );
     assert_eq!(
         get_json(&base, "/api/account/playing")["nowPlaying"],
         json!([])
@@ -116,6 +133,14 @@ fn each_benchmark_script_signs_bench_in_and_plays_its_part() {
     let featured = stream_lines(&base, "/api/tv/feed", 1);
     assert_eq!(featured[0]["t"], "featured");
     assert_eq!(featured[0]["d"]["fen"], START_FEN);
+    // The Watch page opens Top rated first, which plays the line too.
+    let best = stream_lines(&base, "/api/tv/best/feed", 1);
+    assert_eq!(best[0]["d"]["id"], TV_FEATURED);
+    assert_eq!(
+        get_json(&base, &format!("/api/game/{TV_FEATURED}/chat")),
+        json!({ "lines": [] })
+    );
+    assert_eq!(best[0]["d"]["fen"], START_FEN);
 }
 
 #[test]

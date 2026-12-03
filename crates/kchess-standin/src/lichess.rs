@@ -860,6 +860,15 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
     if let Some(answered) = own_studies(&session, request.method.as_str(), path, out) {
         return answered;
     }
+    // The account's own profile, as anyone's: the Online page shows it with its rating history.
+    let own = format!("/api/user/{}", session.lock().username.to_lowercase());
+    if request.method == "GET" && path.to_lowercase() == own {
+        let username = session.lock().username.clone();
+        return reply(out, &account(&username));
+    }
+    if request.method == "GET" && path.to_lowercase() == format!("{own}/rating-history") {
+        return reply(out, &json!([]));
+    }
     match (request.method.as_str(), path) {
         ("GET", "/api/account") => {
             let username = session.lock().username.clone();
@@ -1845,6 +1854,20 @@ fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()
     if method == "GET" && path.eq_ignore_ascii_case(&format!("/api/user/{WATCHED_PLAYER}")) {
         return Some(reply(out, &account(WATCHED_PLAYER)));
     }
+    // The benchmark's account, whose profile the Online page reads without signing in.
+    if method == "GET" && path.eq_ignore_ascii_case(&format!("/api/user/{BENCH_USERNAME}")) {
+        return Some(reply(out, &account(BENCH_USERNAME)));
+    }
+    // While the benchmark's TV plays, its game's spectators say nothing.
+    if method == "GET"
+        && path == format!("/api/game/{TV_FEATURED}/chat")
+        && TV_LINE
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
+    {
+        return Some(reply(out, &json!({ "lines": [] })));
+    }
     // A game's spectator stream: its description, then nothing until the app hangs up. Every
     // one is noted, so a test sees a game opened that should not have been.
     if let Some(id) = path.strip_prefix("/api/stream/game/") {
@@ -2217,10 +2240,16 @@ fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
         if channel == "featured" {
             sent(request);
         }
-        let (_, id, _, fen, _) = games.iter().find(|game| game.0 == channel)?;
+        // The benchmark's TV plays its line on every channel, Top rated (`best`, which the Watch
+        // page opens first and the tests leave failing) among them.
         if let Some(line) = *TV_LINE.lock().unwrap_or_else(PoisonError::into_inner) {
+            let id = games
+                .iter()
+                .find(|game| game.0 == channel)
+                .map_or(TV_FEATURED, |game| game.1);
             return Some(tv_line(out, id, players, line));
         }
+        let (_, id, _, fen, _) = games.iter().find(|game| game.0 == channel)?;
         let featured = json!({
             "t": "featured",
             "d": { "id": id, "orientation": "white", "players": players, "fen": fen },
