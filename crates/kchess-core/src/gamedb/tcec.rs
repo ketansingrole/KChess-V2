@@ -30,10 +30,6 @@ pub const ID: &str = "tcec";
 pub const NAME: &str = "TCEC engine games";
 /// Whose games they are and on what terms, as the licence asks to be shown.
 pub const ATTRIBUTION: &str = "TCEC games, tcec-chess.com, CC BY-SA 3.0";
-/// GitHub's answer naming the latest release.
-pub const LATEST: &str = crate::sources::TCEC.url;
-/// Where a release's files are, by tag: `{DOWNLOADS}{tag}/{ASSET}`.
-pub const DOWNLOADS: &str = crate::sources::TCEC_DOWNLOADS;
 /// The release file KChess reads: every game, its comments replaced by book exits.
 pub const ASSET: &str = crate::sources::TCEC_ASSET;
 /// The file of it KChess keeps: the standard-chess competitions.
@@ -121,8 +117,8 @@ fn entry(name: &str) -> bool {
 }
 
 impl GameDbService {
-    /// Brings TCEC's latest release (`latest`: `LATEST`, or a test's; its files under
-    /// `downloads`) into the engine games database, unless it holds that release already. Progress
+    /// Brings TCEC's latest release (`latest`, GitHub's answer naming it, and its files
+    /// under `downloads` by tag, `{downloads}{tag}/{ASSET}`: `Downloads`) into the engine games database, unless it holds that release already. Progress
     /// arrives as `gamedb:progress`; `cancel` stops it and keeps the database as it was.
     pub async fn tcec_install(
         &self,
