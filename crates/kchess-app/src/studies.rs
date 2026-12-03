@@ -440,6 +440,47 @@ impl StudyLibrary {
     }
 }
 
+/// Ask for a name, and send the study command `command` makes of it: the dialog closes once the
+/// library shows the answer, and shows a refusal itself.
+pub fn ask_name(
+    title: &'static str,
+    current: &str,
+    confirm: &'static str,
+    window: &mut gpui_kit::Window,
+    cx: &mut App,
+    command: impl Fn(String) -> StudyCommand + 'static,
+) {
+    use gpui_kit::component::WindowExt as _;
+    let library = cx.global::<StudyHandle>().0.clone();
+    kchess_ui::name_dialog::NameDialog::open(
+        title,
+        current,
+        confirm,
+        window,
+        cx,
+        move |name, dialog, window, cx| {
+            let answer = library.read(cx).command(command(name));
+            let library = library.clone();
+            window
+                .spawn(cx, async move |cx| {
+                    let result = answer.await;
+                    cx.update(|window, cx| match result {
+                        Ok(result) => {
+                            library.update(cx, |library, cx| {
+                                library.apply(&result);
+                                cx.notify();
+                            });
+                            window.close_dialog(cx);
+                        }
+                        Err(cause) => dialog.update(cx, |dialog, cx| dialog.fail(cause, cx)),
+                    })
+                    .ok();
+                })
+                .detach();
+        },
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

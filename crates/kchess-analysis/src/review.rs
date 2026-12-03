@@ -22,7 +22,6 @@ use serde_json::{Number, Value, json};
 use shakmaty::Color;
 
 use super::AnalysisPage;
-use crate::assets::icon;
 use crate::core::AppCore;
 use crate::game::played::{GameOrigin, PlayedGame};
 use crate::game::tree::{moves_of, path_of};
@@ -32,6 +31,7 @@ use crate::widgets;
 use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
 pub use kchess_board::analysis::{Opening, classification_look, glyph_look};
+use kchess_ui::icon;
 
 /// The NAG of a review's judgment: ?! dubious, ? mistake, ?? blunder.
 fn tried_nag(judgment: Judgment) -> i64 {
@@ -142,7 +142,7 @@ struct ReviewMemo {
     /// The main line's paths, with the main line they are of.
     mainline: Option<(String, Rc<HashSet<String>>)>,
     /// How many times the marks were worked out (the tests count them).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     marks_built: usize,
 }
 
@@ -203,8 +203,8 @@ impl AnalysisPage {
     }
 
     /// How many times the review's marks were worked out.
-    #[cfg(test)]
-    pub(crate) fn review_marks_built(&self) -> usize {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn review_marks_built(&self) -> usize {
         self.review.memo.borrow().marks_built
     }
 
@@ -315,7 +315,7 @@ impl AnalysisPage {
         {
             return marks.clone();
         }
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         {
             memo.marks_built += 1;
         }

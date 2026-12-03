@@ -188,7 +188,7 @@ impl AnalysisPage {
                     .ghost()
                     .small()
                     .icon(icon("arrow-up-down"))
-                    .tooltip(crate::menu::flip_label(cx))
+                    .tooltip(kchess_board::flip_label(cx))
                     .accessibility_label("Flip board")
                     .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
             )

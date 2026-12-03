@@ -6,7 +6,7 @@ use gpui_kit::*;
 
 use crate::theme::Palette;
 
-pub(crate) use kchess_nav::page::{PageKey, page_key};
+pub(crate) use kchess_nav::page::PageKey;
 
 /// A page's keys as the list's rows.
 fn rows<A>(keys: &[PageKey<A>]) -> impl Iterator<Item = (&'static str, String)> + '_ {
