@@ -3,7 +3,10 @@
 //! seeds, with what must hold checked after every edit. A failure names its seed:
 //! `SEED=<n> cargo test -p kchess-domain --test random_tree` replays it.
 
-#![allow(clippy::disallowed_types, reason = "tests write their fixtures as JSON")]
+#![allow(
+    clippy::disallowed_types,
+    reason = "tests write their fixtures as JSON"
+)]
 
 use kchess_domain::rules;
 use kchess_domain::trainer::analysis_tree::{moves_of, path_of};

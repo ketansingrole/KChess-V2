@@ -15,7 +15,10 @@ pub type Colors = BTreeMap<String, String>;
 
 /// `kchess_domain::theme`'s answer as [`Colors`]: its rules, shared with the corpus they were
 /// recorded from, read and write a theme as JSON.
-#[expect(clippy::disallowed_types, reason = "the domain's theme rules give colors as JSON")]
+#[expect(
+    clippy::disallowed_types,
+    reason = "the domain's theme rules give colors as JSON"
+)]
 fn resolved(colors: serde_json::Map<String, serde_json::Value>) -> Colors {
     colors
         .into_iter()

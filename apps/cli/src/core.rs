@@ -76,7 +76,10 @@ impl CoreClient {
 
     /// A `CoreApi` method by name: only for `call`, which takes any method; every other command
     /// makes a typed call (`request`).
-    #[expect(clippy::disallowed_types, reason = "`call` takes any method: its arguments and answer are JSON passed through")]
+    #[expect(
+        clippy::disallowed_types,
+        reason = "`call` takes any method: its arguments and answer are JSON passed through"
+    )]
     pub async fn call_by_name(
         &self,
         method: &str,

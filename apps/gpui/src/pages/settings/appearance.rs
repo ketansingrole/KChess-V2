@@ -188,9 +188,11 @@ impl SettingsPage {
                     |s, value| s.frontend.appearance = value,
                     palette,
                 ),
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::Appearance, settings, move |d| {
-                    name_of(&appearances, d.frontend.appearance)
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::Appearance,
+                    settings,
+                    move |d| name_of(&appearances, d.frontend.appearance),
+                )),
                 palette,
             )
             .row(
@@ -212,9 +214,11 @@ impl SettingsPage {
                     |s, value| s.frontend.coordinates = value,
                     palette,
                 ),
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::Coordinates, settings, |d| {
-                    name_of(&COORDINATES, d.frontend.coordinates)
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::Coordinates,
+                    settings,
+                    |d| name_of(&COORDINATES, d.frontend.coordinates),
+                )),
                 palette,
             )
             .row(
@@ -227,9 +231,11 @@ impl SettingsPage {
                     |s, value| s.frontend.piece_animation = value,
                     palette,
                 ),
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::PieceAnimation, settings, |d| {
-                    name_of(&ANIMATIONS, d.frontend.piece_animation)
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::PieceAnimation,
+                    settings,
+                    |d| name_of(&ANIMATIONS, d.frontend.piece_animation),
+                )),
                 palette,
             )
             .row(
@@ -242,35 +248,45 @@ impl SettingsPage {
                     |s, value| s.frontend.figurine_notation = value,
                     palette,
                 ),
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::FigurineNotation, settings, |d| {
-                    name_of(&NOTATIONS, d.frontend.figurine_notation)
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::FigurineNotation,
+                    settings,
+                    |d| name_of(&NOTATIONS, d.frontend.figurine_notation),
+                )),
                 palette,
             )
             .stacked(
                 "Piece set",
                 None,
                 grid(count, pieces),
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::PieceSet, settings, |d| {
-                    looks::piece_sets()
-                        .iter()
-                        .find(|set| set.id == d.frontend.piece_set)
-                        .map(|set| SharedString::from(set.name.clone()))
-                        .unwrap_or_default()
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::PieceSet,
+                    settings,
+                    |d| {
+                        looks::piece_sets()
+                            .iter()
+                            .find(|set| set.id == d.frontend.piece_set)
+                            .map(|set| SharedString::from(set.name.clone()))
+                            .unwrap_or_default()
+                    },
+                )),
                 palette,
             )
             .stacked(
                 "Board theme",
                 None,
                 grid(count, boards),
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::BoardTheme, settings, |d| {
-                    looks::boards()
-                        .iter()
-                        .find(|board| board.id == d.frontend.board_theme)
-                        .map(|board| SharedString::from(board.name.clone()))
-                        .unwrap_or_default()
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::BoardTheme,
+                    settings,
+                    |d| {
+                        looks::boards()
+                            .iter()
+                            .find(|board| board.id == d.frontend.board_theme)
+                            .map(|board| SharedString::from(board.name.clone()))
+                            .unwrap_or_default()
+                    },
+                )),
                 palette,
             )
             .card(palette)
@@ -384,27 +400,33 @@ impl SettingsPage {
                     |s, value| s.frontend.appearance = value,
                     palette,
                 ),
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::Appearance, settings, move |d| {
-                    name_of(&appearances, d.frontend.appearance)
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::Appearance,
+                    settings,
+                    move |d| name_of(&appearances, d.frontend.appearance),
+                )),
                 palette,
             )
             .stacked(
                 "Light mode theme",
                 None,
                 picker(false),
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::LightTheme, settings, move |d| {
-                    theme_name(&d.frontend.light_theme)
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::LightTheme,
+                    settings,
+                    move |d| theme_name(&d.frontend.light_theme),
+                )),
                 palette,
             )
             .stacked(
                 "Dark mode theme",
                 None,
                 picker(true),
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::DarkTheme, settings, move |d| {
-                    dark_name(&d.frontend.dark_theme)
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::DarkTheme,
+                    settings,
+                    move |d| dark_name(&d.frontend.dark_theme),
+                )),
                 palette,
             )
             .stacked("Your own themes", None, own, None, palette)

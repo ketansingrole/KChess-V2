@@ -5,16 +5,16 @@
 use crate::log::ResultExt as _;
 use std::time::{Duration, Instant};
 
+use crate::core::{Answer, AppCore, ClientEvent, CoreEvent, Reads};
+use crate::quit::{BoxedSave, Saved};
+pub use crate::setting_key::SettingKey;
+use crate::writer::{Store, Writer};
 use futures::StreamExt as _;
 use futures::channel::mpsc;
 use gpui_kit::{App, AppContext as _, Entity, EventEmitter, Global, Task, WeakEntity};
 use kchess_contracts::calls::{CustomThemes, DesktopSettings, SaveDesktopSettings};
 use kchess_contracts::types::{AppTheme, CustomThemeReport, Settings};
 use kchess_contracts::{CoreError, Level};
-use crate::core::{Answer, AppCore, ClientEvent, CoreEvent, Reads};
-use crate::quit::{BoxedSave, Saved};
-pub use crate::setting_key::SettingKey;
-use crate::writer::{Store, Writer};
 
 /// How long edits settle before they are saved.
 const SAVE_DELAY: Duration = Duration::from_millis(400);
@@ -413,10 +413,7 @@ impl AppSettings {
                 .collect();
             // Back where it started (a switch turned on and off again): that is a change of
             // its own, which Undo takes back.
-            joined
-                .iter()
-                .any(Change::changes)
-                .then_some(joined)
+            joined.iter().any(Change::changes).then_some(joined)
         });
         let edit = Edit {
             id: self.edits,
@@ -549,11 +546,11 @@ pub fn flush(cx: &mut App) -> BoxedSave {
 
 #[cfg(test)]
 mod tests {
+    use super::SettingKey;
     use super::{AppSettings, EDIT_WINDOW, Save, adopt, changes, defaults, rebased, restored};
     use crate::core::Reads;
     use crate::writer::{Queued, Writer};
     use futures::channel::mpsc;
-    use super::SettingKey;
     use kchess_contracts::types::Settings;
     use std::time::{Duration, Instant};
 

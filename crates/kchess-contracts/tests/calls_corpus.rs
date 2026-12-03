@@ -17,7 +17,10 @@
 //! stays, and a method with none, or one that no longer reads back, takes the smallest call the
 //! suites made. Run it when a method is added or its arguments or answer change shape.
 
-#![allow(clippy::disallowed_types, reason = "tests write their fixtures as JSON")]
+#![allow(
+    clippy::disallowed_types,
+    reason = "tests write their fixtures as JSON"
+)]
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

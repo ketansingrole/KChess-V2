@@ -33,8 +33,12 @@ fn request(played: &str) -> Value {
         ],
     });
     let review = serde_json::from_value(review).expect("a stored review");
-    serde_json::to_value(kchess_domain::coach::review_moment(&review, 0).unwrap().request)
-        .expect("the request as JSON")
+    serde_json::to_value(
+        kchess_domain::coach::review_moment(&review, 0)
+            .unwrap()
+            .request,
+    )
+    .expect("the request as JSON")
 }
 
 /// The form field `name` of an `application/x-www-form-urlencoded` body.

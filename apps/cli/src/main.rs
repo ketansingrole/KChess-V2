@@ -2,7 +2,13 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
-#![cfg_attr(test, allow(clippy::disallowed_types, reason = "tests write their fixtures as JSON"))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
@@ -22,7 +28,6 @@ use kchess_contracts::types::{
 use kchess_domain::variant::Variant;
 use std::path::PathBuf;
 use std::process::ExitCode;
-
 
 use crate::core::{Browser, CoreClient, CoreEvent, Options};
 use crate::wait::{Next, Wait};
@@ -264,7 +269,10 @@ fn method_names() -> Vec<&'static str> {
         .collect()
 }
 
-#[expect(clippy::disallowed_types, reason = "`call` takes any method: its arguments and answer are JSON passed through")]
+#[expect(
+    clippy::disallowed_types,
+    reason = "`call` takes any method: its arguments and answer are JSON passed through"
+)]
 async fn arguments(args: &[String]) -> Result<Vec<serde_json::Value>, String> {
     let text = if args.first().map(String::as_str) == Some("--args-file") {
         let path = args.get(1).ok_or("--args-file requires a path.")?;

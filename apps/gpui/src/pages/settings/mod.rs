@@ -819,18 +819,22 @@ impl SettingsPage {
                     |s, value| s.frontend.promotion = value,
                     palette,
                 ),
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::Promotion, settings, |d| {
-                    name_of(&PROMOTIONS, d.frontend.promotion)
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::Promotion,
+                    settings,
+                    |d| name_of(&PROMOTIONS, d.frontend.promotion),
+                )),
                 palette,
             )
             .stacked(
                 "Computer levels",
                 Some("Approximate engine ratings"),
                 checkboxes,
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::EngineLevels, settings, |d| {
-                    format!("{} levels", d.core.engine_levels.len()).into()
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::EngineLevels,
+                    settings,
+                    |d| format!("{} levels", d.core.engine_levels.len()).into(),
+                )),
                 palette,
             );
         for id in ["opening-names", "blindfold", "zen-mode", "puzzle-next"] {
@@ -862,9 +866,11 @@ impl SettingsPage {
                 widgets::setting_field(
                     Select::new(&self.poll).accessibility_label("Check correspondence games"),
                 ),
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::CorrespondencePoll, settings, |d| {
-                    name_of(&POLL, d.core.correspondence_poll)
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::CorrespondencePoll,
+                    settings,
+                    |d| name_of(&POLL, d.core.correspondence_poll),
+                )),
                 palette,
             )
             .card(palette)
@@ -888,9 +894,11 @@ impl SettingsPage {
                         .disabled(!frontend.sound_enabled)
                         .accessibility_label("Volume"),
                 ),
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::SoundVolume, settings, |d| {
-                    format!("{}%", (d.frontend.sound_volume * 100.).round()).into()
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::SoundVolume,
+                    settings,
+                    |d| format!("{}%", (d.frontend.sound_volume * 100.).round()).into(),
+                )),
                 palette,
             )
             .card(palette)
@@ -976,9 +984,11 @@ impl SettingsPage {
                     },
                     palette,
                 ),
-                Some(defaults::Reset::new(kchess_app::settings::SettingKey::CloseAction, settings, |d| {
-                    name_of(&CLOSES, crate::background::chosen(d.frontend.close_action))
-                })),
+                Some(defaults::Reset::new(
+                    kchess_app::settings::SettingKey::CloseAction,
+                    settings,
+                    |d| name_of(&CLOSES, crate::background::chosen(d.frontend.close_action)),
+                )),
                 palette,
             )
             .switch("show-tray", settings, true, palette);

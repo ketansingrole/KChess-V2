@@ -203,7 +203,10 @@ mod tests {
     #[test]
     fn only_auto_and_the_steps_are_read() {
         assert_eq!(Setting::parse(r#"{"zoom": "auto"}"#), Some(Setting::Auto));
-        assert_eq!(Setting::parse(r#"{"zoom": 125}"#), Some(Setting::Percent(125)));
+        assert_eq!(
+            Setting::parse(r#"{"zoom": 125}"#),
+            Some(Setting::Percent(125))
+        );
         assert_eq!(Setting::parse(r#"{"zoom": 133}"#), Some(Setting::Auto));
         assert_eq!(Setting::parse(r#"{"zoom": "125"}"#), Some(Setting::Auto));
         assert_eq!(Setting::parse(r#"{"zoom": 1.5}"#), Some(Setting::Auto));

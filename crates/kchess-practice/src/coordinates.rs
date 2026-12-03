@@ -576,7 +576,12 @@ impl Drill for Coordinates {
                 ("accuracy", self.tally.accuracy().into()),
                 (
                     "side",
-                    if self.orientation == Color::White { "white" } else { "black" }.into(),
+                    if self.orientation == Color::White {
+                        "white"
+                    } else {
+                        "black"
+                    }
+                    .into(),
                 ),
             ],
         );

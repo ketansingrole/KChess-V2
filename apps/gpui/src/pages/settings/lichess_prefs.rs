@@ -76,7 +76,10 @@ pub(crate) fn adopted(
         && next.promotion != promotion
     {
         next.promotion = promotion;
-        note(SettingKey::Promotion, name_of(&PROMOTIONS, promotion).to_string());
+        note(
+            SettingKey::Promotion,
+            name_of(&PROMOTIONS, promotion).to_string(),
+        );
     }
     let toggles: [Toggle; 5] = [
         (SettingKey::ShowLegalMoves, prefs.destination, |f| {
@@ -87,9 +90,11 @@ pub(crate) fn adopted(
         }),
         (SettingKey::Premove, prefs.premove, |f| &mut f.premove),
         // Lichess's zen has "in games only" (2) besides on (1): KChess's is for games anyway.
-        (SettingKey::Blindfold, prefs.blindfold.map(|on| on != 0), |f| {
-            &mut f.blindfold
-        }),
+        (
+            SettingKey::Blindfold,
+            prefs.blindfold.map(|on| on != 0),
+            |f| &mut f.blindfold,
+        ),
         (SettingKey::ZenMode, prefs.zen.map(|zen| zen != 0), |f| {
             &mut f.zen_mode
         }),

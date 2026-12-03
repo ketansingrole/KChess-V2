@@ -2,7 +2,10 @@
 //! makes it (`CoreHandle::request`). Not part of `check`; it prints the figures:
 //! `cargo test --release -p kchess-service --test call_speed -- --ignored --nocapture`
 
-#![allow(clippy::disallowed_types, reason = "tests write their fixtures as JSON")]
+#![allow(
+    clippy::disallowed_types,
+    reason = "tests write their fixtures as JSON"
+)]
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

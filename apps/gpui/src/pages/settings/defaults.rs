@@ -21,22 +21,41 @@ const OTHERS: [(SettingKey, &str, Section); 15] = [
     (SettingKey::DarkTheme, "Dark mode theme", Section::Themes),
     (SettingKey::BoardTheme, "Board theme", Section::Appearance),
     (SettingKey::PieceSet, "Piece set", Section::Appearance),
-    (SettingKey::PieceAnimation, "Piece animation", Section::Appearance),
-    (SettingKey::Coordinates, "Board coordinates", Section::Appearance),
-    (SettingKey::FigurineNotation, "Piece notation", Section::Appearance),
+    (
+        SettingKey::PieceAnimation,
+        "Piece animation",
+        Section::Appearance,
+    ),
+    (
+        SettingKey::Coordinates,
+        "Board coordinates",
+        Section::Appearance,
+    ),
+    (
+        SettingKey::FigurineNotation,
+        "Piece notation",
+        Section::Appearance,
+    ),
     (SettingKey::SoundVolume, "Volume", Section::Sound),
     (SettingKey::Promotion, "Pawn promotion", Section::Gameplay),
-    (SettingKey::EngineLevels, "Computer levels", Section::Gameplay),
-    (SettingKey::CorrespondencePoll,
+    (
+        SettingKey::EngineLevels,
+        "Computer levels",
+        Section::Gameplay,
+    ),
+    (
+        SettingKey::CorrespondencePoll,
         "Check correspondence games",
         Section::Online,
     ),
     (SettingKey::EnginePath, "Engine", Section::Engine),
-    (SettingKey::CloseAction,
+    (
+        SettingKey::CloseAction,
         "When you close the window",
         Section::Notifications,
     ),
-    (SettingKey::ReviewAuto,
+    (
+        SettingKey::ReviewAuto,
         "Review my games automatically",
         Section::Engine,
     ),
@@ -241,7 +260,10 @@ mod tests {
             toggled.len() + others.len(),
             "a setting named twice"
         );
-        let stored: BTreeSet<&str> = SettingKey::ALL.iter().map(|key| key.stored_name()).collect();
+        let stored: BTreeSet<&str> = SettingKey::ALL
+            .iter()
+            .map(|key| key.stored_name())
+            .collect();
         assert_eq!(all, stored);
         for key in SettingKey::ALL {
             assert!(name(*key).is_some(), "{key:?} has no name");

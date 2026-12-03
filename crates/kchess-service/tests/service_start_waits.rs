@@ -4,8 +4,10 @@
 //! The runtime folder is set for the whole process (`kchess_host::env`), so every test here
 //! shares one, and the one script copied into it.
 
-#![allow(clippy::disallowed_types, reason = "tests write their fixtures as JSON")]
-
+#![allow(
+    clippy::disallowed_types,
+    reason = "tests write their fixtures as JSON"
+)]
 #![cfg(unix)]
 
 use std::os::unix::fs::PermissionsExt;

@@ -6,7 +6,10 @@
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`), but for
 // the few steps a test takes through it, each allowed where it is.
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
-#![allow(clippy::disallowed_types, reason = "a stand-in Lichess answers as Lichess does, in JSON")]
+#![allow(
+    clippy::disallowed_types,
+    reason = "a stand-in Lichess answers as Lichess does, in JSON"
+)]
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;

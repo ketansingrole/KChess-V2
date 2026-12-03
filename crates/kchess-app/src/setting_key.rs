@@ -158,12 +158,18 @@ mod tests {
             .keys()
             .map(String::as_str)
             .collect();
-        let keys: Vec<&str> = SettingKey::ALL.iter().map(|key| key.stored_name()).collect();
+        let keys: Vec<&str> = SettingKey::ALL
+            .iter()
+            .map(|key| key.stored_name())
+            .collect();
         assert_eq!(keys, names);
         for key in SettingKey::ALL {
             assert_eq!(SettingKey::from_stored(key.stored_name()), Some(*key));
         }
-        assert_eq!(SettingKey::SoundEnabled.switch(&defaults), Some(defaults.frontend.sound_enabled));
+        assert_eq!(
+            SettingKey::SoundEnabled.switch(&defaults),
+            Some(defaults.frontend.sound_enabled)
+        );
         assert_eq!(SettingKey::SoundVolume.switch(&defaults), None);
     }
 
