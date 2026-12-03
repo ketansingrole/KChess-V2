@@ -52,24 +52,7 @@ pub fn when_read(
     });
 }
 
-/// The games fetched to open on the analysis board (from Lichess or the explorer): they arrive
-/// in any order, so only the latest asked for opens, and anything put on the board since
-/// supersedes them all. Game A asked for, then game B, opened B and then A over it.
-#[derive(Default)]
-struct Opens(crate::loading::Epoch);
-
-impl Global for Opens {}
-
-/// A game to open is being fetched: one fetched before it no longer opens.
-pub fn start_open(cx: &mut App) -> crate::loading::Turn {
-    cx.default_global::<Opens>().0.start()
-}
-
-/// Nothing was asked to open or put on the board since `turn` was.
-pub fn is_latest_open(turn: crate::loading::Turn, cx: &App) -> bool {
-    cx.try_global::<Opens>()
-        .is_some_and(|opens| opens.0.is_current(turn))
-}
+use kchess_board::analysis::{is_latest_open, start_open};
 
 /// Put something else on the analysis board and show it, asking first while the board holds
 /// moves no study keeps. `load` says whether the board took it.
@@ -78,7 +61,7 @@ pub fn replace(
     cx: &mut App,
     load: impl Fn(&mut AnalysisPage, &mut Window, &mut Context<AnalysisPage>) -> bool + 'static,
 ) {
-    cx.default_global::<Opens>().0.invalidate();
+    kchess_board::analysis::supersede_opens(cx);
     when_read(window, cx, move |analysis, window, cx| {
         replace_read(analysis, window, cx, load)
     });

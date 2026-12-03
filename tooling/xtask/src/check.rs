@@ -1137,7 +1137,7 @@ mod tests {
             assert!(is_packaging(file, &modules), "{file}");
         }
         for file in [
-            "apps/gpui/src/explorer.rs",
+            "crates/kchess-explorer/src/lib.rs",
             "tooling/xtask/src/bench.rs",
             "docs/releasing.md",
             ".github/workflows/fuzz.yml",
@@ -1387,6 +1387,7 @@ checksum = "aa"
                 "kchess-app".to_string(),
                 "kchess-board".to_string(),
                 "kchess-database".to_string(),
+                "kchess-explorer".to_string(),
                 APP.to_string(),
                 "kchess-history".to_string(),
                 "kchess-home".to_string(),
@@ -1465,6 +1466,7 @@ checksum = "aa"
                 "kchess-app",
                 "kchess-board",
                 "kchess-nav",
+                "kchess-explorer",
                 "kchess-puzzles",
                 "kchess-history",
                 "kchess-database",

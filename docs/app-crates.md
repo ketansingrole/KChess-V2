@@ -225,6 +225,12 @@ Each step is one pull request, each green on its own.
    tournaments and the pieces they share (`position_engine`, `ai`, `puzzle_board`, cards and
    `quick_pick`). Measure first: by then an edit in the app should cost well under the 9 s it
    costs today, and a page that keeps changing may be cheaper left in it.
+   Analysis is leaving, so that an edit to it rebuilds and retests only it: first what it used
+   from the app (the live game's pause, the Lichess engines, the setting notice, what pasted text
+   is), then the opening explorer, which Analysis, Openings and the Computer page share, as a
+   crate of its own (`crates/kchess-explorer`). It sits after `kchess-nav`, whose layout it
+   uses, and opens games through `kchess_board::analysis::Open` and Guess the move through a
+   `Link`, so it names no page.
 7. **The app shell**: `apps/gpui` keeps `main`, the window, the menu, the updater, notifications
    and the end-to-end tests.
 
