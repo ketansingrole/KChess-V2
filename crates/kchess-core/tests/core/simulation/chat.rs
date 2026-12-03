@@ -6,7 +6,13 @@
 //! game's stream drops, stalls and comes back, and the player leaves the game and returns. A
 //! correspondence game was talked about before KChess first opened it, and Alice's phone, which
 //! sometimes plays her move first, sometimes says something too; its gallery of spectators talks
-//! whenever it likes, sometimes far more than the 150 lines lila keeps of a room.
+//! whenever it likes, sometimes far more than the 150 lines lila keeps of a room. A Swiss event's,
+//! an arena's (a team battle's too) and a simul's games have a gallery as well, but no players'
+//! chat on lila (`RoundGame.hasChat`): neither Bob nor the gallery says anything there, while the
+//! Board API still lets the player. A bot opponent greets both rooms at the start and thanks them
+//! at the end, and says nothing else. As on lila (`Round.getWatcherChat`), a player sees the
+//! spectators' chat only once the game is over, and a spectators' chat nobody spoke in is read as
+//! empty (lila answers 404).
 //!
 //! After every seed: the panel shows the players' chat exactly as Lichess keeps it, each line once
 //! and in order (the lines said after the game ended, which no stream hears, may be missing from
@@ -33,11 +39,20 @@
 //! `a_chat_reply_ahead_of_the_stream_shows_each_line_once` holds both halves). The gallery's
 //! correspondence seed 143 found the players' lines pushed out of the panel, which kept 300 lines
 //! in all rather than each room its own.
+//! Checked while the game is played, seed 0 of every kind found the spectators' lines shown to the
+//! player during the game, which lila keeps from players for fair play; live seed 2 and
+//! correspondence seed 0 then found them missing at the end, as nothing read the chat once the
+//! game was over; live seed 45 found the empty spectators' chat's 404 taken for a failed read.
+//! Correspondence seed 267 found a line shown twice when a read ran ahead of the stream by more
+//! than one line, and bot seed 264 the bot's greeting shown twice: with no line heard yet in a
+//! room, a read's lines are all ones the stream may still bring.
 
 use futures_util::future::join;
 use kchess_contracts::CoreEvent;
 use kchess_contracts::types::ChatLine;
-use kchess_domain::online_game::model::{ChatEntry, ChatRoom, Ctx, Effect, Model, Op, Reply};
+use kchess_domain::online_game::model::{
+    ChatEntry, ChatRoom, Ctx, Effect, GamePhase, Model, Op, Reply,
+};
 use kchess_testkit::random::{self, Rng};
 use serde_json::json;
 use std::time::Duration;
@@ -81,6 +96,9 @@ struct Panel<'a> {
     /// Each time the panel dropped players' lines it showed while it showed no more than lila
     /// keeps: how many it showed before, and after.
     dropped: Vec<(usize, usize)>,
+    /// How many spectators' lines the panel showed each time it showed any while the game was
+    /// played: Lichess shows a player none until the game is over (`Round.getWatcherChat`).
+    kibitzed: Vec<usize>,
 }
 
 impl<'a> Panel<'a> {
@@ -91,6 +109,7 @@ impl<'a> Panel<'a> {
             read: 0,
             loads: Vec::new(),
             dropped: Vec::new(),
+            kibitzed: Vec::new(),
         }
     }
 
@@ -105,6 +124,10 @@ impl<'a> Panel<'a> {
         let after = self.players();
         if after < before.min(chat::KEPT) {
             self.dropped.push((before, after));
+        }
+        let watching = self.model.chat.len() - after;
+        if self.model.online_phase == GamePhase::Playing && watching > 0 {
+            self.kibitzed.push(watching);
         }
     }
 
@@ -266,16 +289,47 @@ fn shows_all(shown: &[(String, String)], lines: &[(String, String)], said_while_
         .any(|start| lines[start..].starts_with(shown) && start + shown.len() >= said_while_on)
 }
 
-fn simulate(seed: u64, rng: &mut Rng, speed: Speed) {
+/// The game a seed plays.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Kind {
+    /// A real-time game.
+    Live,
+    /// A correspondence game, talked about before KChess opens it, with a gallery.
+    Correspondence,
+    /// A round of a Swiss event: its players have no chat on the web, so Bob says nothing, and
+    /// it draws a gallery.
+    Swiss,
+    /// An arena's pairing: likewise.
+    Arena,
+    /// A simul's board, Bob its host: likewise.
+    Simul,
+    /// A real-time game against Bob as a bot: it greets both rooms and says goodbye in both,
+    /// and a gallery watches.
+    Bot,
+}
+
+fn simulate(seed: u64, rng: &mut Rng, kind: Kind) {
+    let speed = if kind == Kind::Correspondence {
+        Speed::Correspondence
+    } else {
+        Speed::Rapid
+    };
     paused(async {
         let started = Instant::now();
         let mut sim = SimLichess::new(seed)
             .with_game(GAME, speed, SCRIPT.to_vec())
             .with_chat(GAME);
-        if speed == Speed::Correspondence {
+        match kind {
             // A correspondence game is talked about before KChess first opens it, and its
             // spectators talk whenever they like while it is on.
-            sim = sim.with_chat_history(GAME, &HISTORY).with_spectators(GAME);
+            Kind::Correspondence => {
+                sim = sim.with_chat_history(GAME, &HISTORY).with_spectators(GAME)
+            }
+            Kind::Swiss => sim = sim.in_swiss(GAME).with_spectators(GAME),
+            Kind::Arena => sim = sim.in_arena(GAME).with_spectators(GAME),
+            Kind::Simul => sim = sim.in_simul(GAME).with_spectators(GAME),
+            Kind::Bot => sim = sim.against_bot(GAME).with_spectators(GAME),
+            Kind::Live => {}
         }
         let profile = open(&sim);
         let mut panel = Panel::new(&profile);
@@ -328,6 +382,13 @@ fn simulate(seed: u64, rng: &mut Rng, speed: Speed) {
         assert!(
             run.ended_away || shows_all(&panel.shown(ChatRoom::Player), &players, players_on),
             "the players' chat is not Lichess's: {}",
+            context(&panel)
+        );
+        // The panel showed no spectators' line while the game was played.
+        assert!(
+            panel.kibitzed.is_empty(),
+            "the panel showed spectators' lines during the game: {:?}: {}",
+            panel.kibitzed,
             context(&panel)
         );
         // The spectators never pushed the players' lines out of the panel.
@@ -405,7 +466,7 @@ fn simulate(seed: u64, rng: &mut Rng, speed: Speed) {
 fn random_live_chats_show_what_lichess_has() {
     random::check(100, |rng| {
         let seed = rng.next_u64();
-        simulate(seed, rng, Speed::Rapid);
+        simulate(seed, rng, Kind::Live);
     });
 }
 
@@ -413,24 +474,59 @@ fn random_live_chats_show_what_lichess_has() {
 fn random_correspondence_chats_show_what_lichess_has() {
     random::check(50, |rng| {
         let seed = rng.next_u64();
-        simulate(seed, rng, Speed::Correspondence);
+        simulate(seed, rng, Kind::Correspondence);
+    });
+}
+
+#[test]
+fn random_swiss_chats_show_what_lichess_has() {
+    random::check(50, |rng| {
+        let seed = rng.next_u64();
+        simulate(seed, rng, Kind::Swiss);
+    });
+}
+
+#[test]
+fn random_arena_chats_show_what_lichess_has() {
+    random::check(50, |rng| {
+        let seed = rng.next_u64();
+        simulate(seed, rng, Kind::Arena);
+    });
+}
+
+#[test]
+fn random_simul_chats_show_what_lichess_has() {
+    random::check(50, |rng| {
+        let seed = rng.next_u64();
+        simulate(seed, rng, Kind::Simul);
+    });
+}
+
+#[test]
+fn random_bot_chats_show_what_lichess_has() {
+    random::check(50, |rng| {
+        let seed = rng.next_u64();
+        simulate(seed, rng, Kind::Bot);
     });
 }
 
 /// Seeds past those each run tries that found a failure, replayed every run.
 #[test]
 fn chat_failures_found_past_the_first_seeds_stay_fixed() {
-    for (seed, speed) in [
+    for (seed, kind) in [
         // A "Good game" whose answer was lost was reported as not sent, and said twice.
-        (874, Speed::Correspondence),
+        (874, Kind::Correspondence),
         // A line sent again after a lost answer, the chat unread before it, was said twice.
-        (442, Speed::Rapid),
+        (442, Kind::Live),
         // A busy gallery pushed the players' lines out of the panel.
-        (143, Speed::Correspondence),
+        (143, Kind::Correspondence),
+        // A bot's greeting, the first line of a chat nobody had spoken in, showed twice: the
+        // stream brought it after a read already had.
+        (264, Kind::Bot),
     ] {
         // As `random::check` runs seed `seed`.
         let mut rng = Rng::new(seed);
         let derived = rng.next_u64();
-        simulate(derived, &mut rng, speed);
+        simulate(derived, &mut rng, kind);
     }
 }

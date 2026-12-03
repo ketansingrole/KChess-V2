@@ -5,14 +5,17 @@
 use super::*;
 use crate::board::{BoardState, ChessBoard, Previews};
 use kchess_app::loading::Loading;
+use kchess_app::log::ResultExt as _;
 use kchess_contracts::check::{GameId, GameIds, StreamUsers, TvChannelKey, Username};
 use kchess_contracts::types::{
     ChatLine, FEATURED_CHANNEL, GamesUpdate, LiveGame, LiveStreamer, Simul,
 };
+use kchess_domain::watch_chat::{self, WatchChat};
 use std::time::Instant;
 
-/// A watched game's chat is read again at most this often, as its moves arrive.
-const CHAT_EVERY: Duration = Duration::from_secs(15);
+/// How often the watched game's chat is looked at, to read it when it is due
+/// (`kchess_domain::watch_chat`).
+const CHAT_TIMER: Duration = Duration::from_secs(1);
 /// The most boards watched side by side.
 pub(super) const MOST_BOARDS: usize = 12;
 /// The most followed players Lichess streams the games of.
@@ -54,11 +57,12 @@ pub struct Games {
     /// Lichess's simuls: those running, then those taking players.
     pub(super) simuls: Vec<Simul>,
     pub(super) simuls_load: Loading,
-    /// The watched game's spectator chat.
-    pub(super) chat: Vec<ChatLine>,
-    chat_game: Option<String>,
-    chat_at: Option<Instant>,
-    chat_turn: Epoch,
+    /// The watched game's spectator chat, and when to read it again.
+    pub(super) chat: WatchChat<ChatLine>,
+    /// Reads it when due, though no move comes: a player may think for minutes.
+    chat_timer: Option<Task<()>>,
+    /// Where the chat's clock starts.
+    chat_origin: Option<Instant>,
     /// Finding a player's game to watch: only the latest counts.
     player_lookup: Epoch,
 }
@@ -486,49 +490,44 @@ impl WatchPage {
 
     /* ── The watched game's chat ── */
 
-    /// Read the watched game's spectator chat: when the game changes, and again as its moves
-    /// arrive, at most every `CHAT_EVERY` while it goes on.
+    /// The watched game's frame came: read its spectator chat when the game changes, and on a
+    /// timer while it goes on and once it finished (`kchess_domain::watch_chat`).
     pub(super) fn read_chat(&mut self, cx: &mut Context<Self>) {
         let Some(frame) = &self.live.frame else {
             return;
         };
-        let id = frame.game_id.clone();
-        let other = self.games.chat_game.as_deref() != Some(id.as_str());
-        let due = other
-            || (!frame.finished
-                && self
-                    .games
-                    .chat_at
-                    .is_none_or(|at| at.elapsed() >= CHAT_EVERY));
-        if !due {
+        let (id, finished) = (frame.game_id.clone(), frame.finished);
+        let now = self.chat_now(cx);
+        let Some(read) = self.games.chat.frame(&id, finished, now) else {
             return;
-        }
-        if other {
-            self.games.chat.clear();
-        }
-        self.games.chat_game = Some(id.clone());
-        self.games.chat_at = Some(Instant::now());
-        let turn = self.games.chat_turn.start();
-        let read = cx
-            .global::<AppCore>()
-            .request(calls::GameChat { id: GameId(id) });
+        };
+        self.request_chat(read, cx);
+        self.games.chat_timer = Some(kchess_app::timer::every(CHAT_TIMER, cx, |this, cx| {
+            let now = this.chat_now(cx);
+            if let Some(read) = this.games.chat.tick(now) {
+                this.request_chat(read, cx);
+            }
+            this.games.chat.next_due().is_some()
+        }));
+    }
+
+    /// Seconds on the chat's clock: the executor's, which tests drive.
+    fn chat_now(&mut self, cx: &mut Context<Self>) -> f64 {
+        let now = cx.background_executor().now();
+        let origin = *self.games.chat_origin.get_or_insert(now);
+        now.saturating_duration_since(origin).as_secs_f64()
+    }
+
+    fn request_chat(&mut self, read: watch_chat::Read, cx: &mut Context<Self>) {
+        let answer = cx.global::<AppCore>().request(calls::GameChat {
+            id: GameId(read.game.clone()),
+        });
         cx.spawn(async move |this, cx| {
-            let answer = read.await;
+            // The chat is beside the game: a failed read keeps what was shown.
+            let lines = answer.await.warn_on_err();
             this.update(cx, |this, cx| {
-                if !this.games.chat_turn.is_current(turn) {
-                    return;
-                }
-                match answer {
-                    Ok(lines) => {
-                        this.games.chat = lines;
-                        cx.notify();
-                    }
-                    // The chat is beside the game: a failed read keeps what was shown.
-                    Err(cause) => crate::log::write(
-                        kchess_contracts::Level::Warn,
-                        "watch",
-                        &format!("reading the chat failed: {}", cause.message),
-                    ),
+                if this.games.chat.settle(&read, lines) {
+                    cx.notify();
                 }
             })
             .ok();
@@ -537,20 +536,17 @@ impl WatchPage {
     }
 
     pub(super) fn clear_chat(&mut self) {
-        self.games.chat_turn.invalidate();
         self.games.chat.clear();
-        self.games.chat_game = None;
-        self.games.chat_at = None;
+        self.games.chat_timer = None;
     }
 
     /// The watched game's spectator chat, when anyone wrote in it.
     pub(super) fn chat_section(&self, palette: &Palette) -> Option<AnyElement> {
-        if self.games.chat.is_empty() {
+        let lines = self.games.chat.lines();
+        if lines.is_empty() {
             return None;
         }
-        let rows = self
-            .games
-            .chat
+        let rows = lines
             .iter()
             .map(|line| widgets::ChatRow {
                 user: line.user.clone().into(),

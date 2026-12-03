@@ -21,6 +21,8 @@
 //!   team; every team page read back as Lichess has it.
 //! - `simuls`: a simul listed while it takes players and runs, its host's boards watched to
 //!   their ends.
+//! - `tv`: a TV channel watched with the featured game's spectators' chat, as the Watch page
+//!   reads it, through long thinks and the channel moving on.
 
 mod bulk;
 mod challenges;
@@ -30,6 +32,7 @@ mod live;
 mod simuls;
 mod teams;
 mod tournaments;
+mod tv;
 
 use std::collections::BTreeMap;
 use std::future::Future;

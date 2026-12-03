@@ -10,7 +10,7 @@ use super::{
 use crate::lichess::accounts::{Lichess, path_segment};
 use crate::lichess::client::Lane;
 use crate::lichess::decode::{Loose, Millis, Text, read};
-use kchess_contracts::error::{CoreError, Result as CoreResult};
+use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::types::{
     BroadcastGroup, BroadcastInfo, BroadcastPage, BroadcastPlayer, BroadcastPlayerDetail,
     BroadcastPlayerGame, BroadcastSection, BroadcastTeam, ChatLine, ChatRoom, LiveGame,
@@ -712,14 +712,19 @@ struct ChatLineRaw {
     text: String,
 }
 
-/// `gameChat(id)`: the spectators' chat of a game, its last lines.
+/// `gameChat(id)`: the spectators' chat of a game, its last lines. Lichess has none until someone
+/// speaks in it, and answers "not found" (`Api.gameChat`): that is an empty chat.
 pub async fn game_chat(lichess: &Lichess, id: &str) -> CoreResult<Vec<ChatLine>> {
     let path = format!("/api/game/{}/chat", path_segment(id));
-    let raw: ChatRaw = lichess
+    let raw: ChatRaw = match lichess
         .client()
         .get(&path, &lichess.anonymous(UsageKind::Watch))
         .read_json()
-        .await?;
+        .await
+    {
+        Err(cause) if cause.kind == Some(ErrorKind::NotFound) => return Ok(Vec::new()),
+        read => read?,
+    };
     let lines: Vec<ChatLineRaw> = raw
         .lines
         .0
