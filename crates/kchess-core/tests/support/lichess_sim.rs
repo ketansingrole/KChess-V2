@@ -544,6 +544,51 @@ pub struct Battle {
     pub alices: Vec<String>,
     /// The team she joined with, as Lichess keeps it.
     pub joined_with: Option<String>,
+    /// The other players: their team, name and score, which do not change.
+    pub others: Vec<(String, String, u64)>,
+}
+
+/// How many of a team's best players score for it (lila's `nbLeaders`).
+const BATTLE_LEADERS: usize = 5;
+
+/// The title of a battle's player who scored `score`: the best are FMs.
+pub fn battle_title(score: u64) -> Option<&'static str> {
+    (score >= 25).then_some("FM")
+}
+
+/// A team's place in a battle: its rank, id, score, and its leaders (name and score), best first.
+pub type TeamPlace = (u64, String, u64, Vec<(String, u64)>);
+
+impl Battle {
+    /// The teams' standings as lila ranks them: each team scores its leaders' points, and
+    /// shows them (`apiTeamStanding`). Alice scores for the team she joined with.
+    fn standings(&self, alice: u64) -> Vec<TeamPlace> {
+        let mut places: Vec<(String, u64, Vec<(String, u64)>)> = self
+            .teams
+            .iter()
+            .map(|(team, _, _)| {
+                let mut players: Vec<(String, u64)> = self
+                    .others
+                    .iter()
+                    .filter(|(of, _, _)| of == team)
+                    .map(|(_, name, score)| (name.clone(), *score))
+                    .collect();
+                if self.joined_with.as_ref() == Some(team) {
+                    players.push(("Alice".to_string(), alice));
+                }
+                players.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+                players.truncate(BATTLE_LEADERS);
+                let score = players.iter().map(|(_, score)| score).sum();
+                (team.clone(), score, players)
+            })
+            .collect();
+        places.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        places
+            .into_iter()
+            .enumerate()
+            .map(|(at, (team, score, players))| (at as u64 + 1, team, score, players))
+            .collect()
+    }
 }
 
 impl Event {
@@ -570,6 +615,26 @@ impl Event {
             Kind::Arena { .. } => "tournament",
             Kind::Swiss { .. } => "swiss",
         }
+    }
+
+    /// Alice's arena score from the games she finished, as lila counts it: a win 2, a draw 1, a
+    /// loss 0, and double after two wins in a row until she fails to win.
+    fn arena_score(&self, games: &BTreeMap<String, Game>) -> u64 {
+        let (mut score, mut wins) = (0, 0);
+        for game in self.games.iter().filter_map(|id| games.get(id)) {
+            if !game.over {
+                continue;
+            }
+            let fire = if wins >= 2 { 2 } else { 1 };
+            // Alice plays White in every game the event pairs, and a game played out is hers.
+            if !game.aborted {
+                score += 2 * fire;
+                wins += 1;
+            } else {
+                wins = 0;
+            }
+        }
+        score
     }
 
     fn busy(&self, games: &BTreeMap<String, Game>) -> bool {
@@ -762,12 +827,14 @@ impl SimLichess {
         self,
         teams: Vec<(String, String, Option<String>)>,
         alices: Vec<String>,
+        others: Vec<(String, String, u64)>,
     ) -> SimLichess {
         if let Some(event) = self.world().event.as_mut() {
             event.battle = Some(Battle {
                 teams,
                 alices,
                 joined_with: None,
+                others,
             });
         }
         self
@@ -779,6 +846,16 @@ impl SimLichess {
             .event
             .as_ref()
             .and_then(|event| event.battle.clone())
+    }
+
+    /// The team battle's standings now, best first.
+    pub fn battle_standings(&self) -> Vec<TeamPlace> {
+        let world = self.world();
+        world.event.as_ref().map_or_else(Vec::new, |event| {
+            event.battle.as_ref().map_or_else(Vec::new, |battle| {
+                battle.standings(event.arena_score(&world.games))
+            })
+        })
     }
 
     /// The games Alice's next challenges to Bob start once he accepts them, in turn.
@@ -1966,6 +2043,43 @@ impl SimLichess {
                     .expect("the event")
                     .detail(&world.games);
                 Ok(json_answer(url, 200, detail))
+            }
+            // A team battle's teams, best first, with their leaders (lila's `apiTeamStanding`).
+            ("GET", teams)
+                if world.event.as_ref().is_some_and(|event| {
+                    event.battle.is_some() && teams == format!("/api/tournament/{}/teams", event.id)
+                }) =>
+            {
+                let event = world.event.as_ref().expect("the event");
+                let battle = event.battle.as_ref().expect("a battle");
+                let places = battle.standings(event.arena_score(&world.games));
+                let teams: Vec<Value> = places
+                    .into_iter()
+                    .map(|(rank, id, score, players)| {
+                        let players: Vec<Value> = players
+                            .into_iter()
+                            .map(|(name, score)| {
+                                // As lila's light user: a title, a flair and patron colours
+                                // now and then.
+                                let mut user = json!({ "name": name, "id": name.to_lowercase() });
+                                if let Some(title) = battle_title(score) {
+                                    user["title"] = json!(title);
+                                }
+                                if score % 3 == 0 {
+                                    user["flair"] = json!("nature.leaf");
+                                    user["patron"] = json!(true);
+                                }
+                                json!({ "user": user, "score": score })
+                            })
+                            .collect();
+                        json!({ "rank": rank, "id": id, "score": score, "players": players })
+                    })
+                    .collect();
+                Ok(json_answer(
+                    url,
+                    200,
+                    json!({ "id": event.id, "teams": teams }),
+                ))
             }
             // A Swiss event's standing, one player a line.
             ("GET", results)

@@ -11,7 +11,7 @@
 //! core keeps of Alice's place; the finished event is forgotten once looked up; and help came
 //! back, looked up or not. In an arena, help was never lent from a join that succeeded until a
 //! pause that did either, as Lichess may pair her any moment and its stream can take a minute to
-//! say so.
+//! say so. A team battle's standings read as Lichess ranks its teams: rank, score and leaders.
 
 use std::time::Duration;
 
@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use super::{assert_help_returns, board, check_live, open, paused, play_live, settles, tracing};
-use crate::lichess_sim::SimLichess;
+use crate::lichess_sim::{SimLichess, battle_title};
 use crate::signed_in::Profile;
 
 /// Which tournament a run plays.
@@ -244,9 +244,18 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
                     }
                 }
                 alices.sort();
+                // Up to seven other players a team, each with the score they made.
+                let others: Vec<(String, String, u64)> = teams
+                    .iter()
+                    .flat_map(|(team, _, _)| {
+                        (0..rng.below(8))
+                            .map(|n| (team.clone(), format!("{team}-p{n}"), rng.below(30) as u64))
+                            .collect::<Vec<_>>()
+                    })
+                    .collect();
                 SimLichess::new(seed)
                     .with_arena(system.id(), LENGTH, SCHOLAR.to_vec())
-                    .with_battle(teams, alices)
+                    .with_battle(teams, alices, others)
             }
             System::Swiss => {
                 SimLichess::new(seed).with_swiss(system.id(), ROUNDS, INTERVAL, SCHOLAR.to_vec())
@@ -360,9 +369,51 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
             )
             .await;
         }
+        if system == System::TeamBattle {
+            check_battle_standings(&profile, &sim, &context).await;
+        }
         assert_help_returns(core, &context).await;
         core.close().await;
     });
+}
+
+/// Once the battle is over, its teams' standings read as Lichess ranks them: each team's rank,
+/// score and leaders, Alice's score counted for the team she joined with. Read again after a
+/// failure, as the page does.
+async fn check_battle_standings(profile: &Profile, sim: &SimLichess, context: &dyn Fn() -> String) {
+    let want: Vec<Value> = sim
+        .battle_standings()
+        .into_iter()
+        .map(|(rank, id, score, players)| {
+            let players: Vec<Value> = players
+                .into_iter()
+                .map(|(name, score)| match battle_title(score) {
+                    Some(title) => json!({ "name": name, "title": title, "score": score }),
+                    None => json!({ "name": name, "score": score }),
+                })
+                .collect();
+            json!({ "rank": rank, "id": id, "score": score, "players": players })
+        })
+        .collect();
+    let mut failures = Vec::new();
+    for _ in 0..100 {
+        let read = profile
+            .core
+            .call("tournamentTeams", vec![json!(System::TeamBattle.id())])
+            .await;
+        match read {
+            Ok(read) => {
+                assert_eq!(read, json!(want), "the battle's standings: {}", context());
+                return;
+            }
+            Err(cause) => failures.push(cause),
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+    panic!(
+        "the battle's standings never read: {failures:?}, {}",
+        context()
+    );
 }
 
 /// Each fix fails within the first hundred seeds when taken out: 0 finds help lent while in the
@@ -380,7 +431,8 @@ fn random_arenas_bring_every_pairing_to_the_board() {
 }
 
 /// An arena between teams, Alice in one or two of its teams: she joins with one of them, read from
-/// the event's details as Lichess sends them. Seed 0 fails when the teams, `[name, flair]` each,
+/// the event's details as Lichess sends them, and once it is over the teams' standings read as
+/// Lichess ranks them, her points counted for her team. Seed 0 fails when the teams, `[name, flair]` each,
 /// read as no team battle (`RawTeamName`), and when a join sends no team, which Lichess refuses
 /// ("Missing team").
 #[test]
