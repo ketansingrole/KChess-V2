@@ -590,16 +590,9 @@ pub fn cached(board: &Entity<ChessBoard>) -> AnyElement {
     board.clone().cached(style).into_any_element()
 }
 
-/// Whether a page's keys reach it: the page itself has them, or the board on it does (a board
-/// takes the arrows, Enter, Space and Escape and passes every other key on to its page).
-pub fn page_has_keys(page: &FocusHandle, window: &Window, cx: &App) -> bool {
-    page.is_focused(window)
-        || (page.contains_focused(window, cx)
-            && window
-                .context_stack()
-                .last()
-                .is_some_and(|context| context.contains(keyboard::CONTEXT)))
-}
+/// Whether a page's keys reach it (`kchess_ui::keys::page_has_keys`), under the board's name the
+/// pages use.
+pub use kchess_ui::keys::page_has_keys;
 
 /// The strip a board that follows Settings keeps right of and below its squares for coordinates
 /// drawn outside, so what stands beside it (the evaluation bar) can end where the squares end.

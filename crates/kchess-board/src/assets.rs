@@ -1,24 +1,19 @@
-//! What the board draws and plays: its boards, piece sets and sounds (`apps/gpui/assets`, the
-//! app's assets folder), embedded once. The app's asset source serves them with its own icons.
+//! What the board draws: its boards and piece sets (`apps/gpui/assets`, the app's assets folder),
+//! embedded once. The app's asset source serves them with its own icons. The sounds are
+//! `kchess-audio`'s.
 
 use std::borrow::Cow;
 
-/// The boards, pieces and sounds.
+/// The boards and pieces.
 #[derive(rust_embed::RustEmbed)]
 #[folder = "../../apps/gpui/assets"]
 #[include = "boards/*"]
 #[include = "pieces/**/*.svg"]
-#[include = "sounds/*.mp3"]
 struct Files;
 
 /// A board image or piece, by its path (`boards/wood.jpg`).
 pub fn shared(path: &str) -> Option<Cow<'static, [u8]>> {
     Files::get(path).map(|file| file.data)
-}
-
-/// A sound clip by its file name in `sounds/`.
-pub fn sound(name: &str) -> Option<Cow<'static, [u8]>> {
-    shared(&format!("sounds/{name}"))
 }
 
 /// Every embedded file's path.
@@ -28,7 +23,7 @@ pub fn paths() -> impl Iterator<Item = Cow<'static, str>> {
 
 #[cfg(test)]
 mod tests {
-    /// Every path listed is one the board can load, and the boards and sounds are among them.
+    /// Every path listed is one the board can load, and the boards are among them.
     #[test]
     fn every_listed_file_loads() {
         let paths: Vec<_> = super::paths().collect();
@@ -39,6 +34,5 @@ mod tests {
             paths.iter().any(|path| path == "boards/wood.jpg"),
             "{paths:?}"
         );
-        assert!(super::sound("Move.mp3").is_some());
     }
 }

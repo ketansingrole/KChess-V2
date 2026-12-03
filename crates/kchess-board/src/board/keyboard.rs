@@ -6,7 +6,7 @@
 use shakmaty::{Color, File, Piece, Rank, Role, Square};
 
 /// The key context the board's element carries while it has the keys.
-pub(super) const CONTEXT: &str = "ChessBoard";
+pub(super) const CONTEXT: &str = kchess_ui::keys::BOARD_CONTEXT;
 
 /// The promotion picker's pieces, in the order it shows them from the last rank (lila's).
 pub(super) const PROMOTION: [(Role, &str); 4] = [

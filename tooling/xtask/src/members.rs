@@ -34,10 +34,11 @@ pub const APP: &str = "kchess-gpui";
 
 /// The app's sources from the repository root: its own and its UI crates' (`Role::Ui`), which
 /// the app's rules of look (`boundaries`) and its icons (`icons`) are read from.
-pub const APP_SOURCES: [&str; 15] = [
+pub const APP_SOURCES: [&str; 16] = [
     "apps/gpui/src",
     "crates/kchess-ui/src",
     "crates/kchess-app/src",
+    "crates/kchess-audio/src",
     "crates/kchess-board/src",
     "crates/kchess-nav/src",
     "crates/kchess-explorer/src",
@@ -52,10 +53,11 @@ pub const APP_SOURCES: [&str; 15] = [
     "crates/kchess-watch/src",
 ];
 
-const ROLES: [(&str, Role); 24] = [
+const ROLES: [(&str, Role); 25] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-app", Role::Ui),
+    ("kchess-audio", Role::Ui),
     ("kchess-board", Role::Ui),
     ("kchess-nav", Role::Ui),
     ("kchess-explorer", Role::Ui),
@@ -142,6 +144,7 @@ mod tests {
         assert!(!headless(APP) && !headless("xtask") && !headless("kchess-hack"));
         assert!(!headless("kchess-standin"));
         assert!(!headless("kchess-ui") && !headless("kchess-app") && !headless("kchess-board"));
+        assert!(!headless("kchess-audio"));
         assert!(!headless("kchess-nav") && !headless("kchess-puzzles"));
         assert!(!headless("kchess-explorer") && !headless("kchess-analysis"));
         assert!(!headless("kchess-history") && !headless("kchess-home"));
@@ -161,6 +164,7 @@ mod tests {
                 APP,
                 "kchess-ui",
                 "kchess-app",
+                "kchess-audio",
                 "kchess-board",
                 "kchess-nav",
                 "kchess-explorer",
@@ -182,6 +186,7 @@ mod tests {
             [
                 "kchess-ui",
                 "kchess-app",
+                "kchess-audio",
                 "kchess-board",
                 "kchess-nav",
                 "kchess-explorer",

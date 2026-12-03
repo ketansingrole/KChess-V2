@@ -12,6 +12,12 @@ use gpui_kit::*;
 use crate::icon;
 use crate::theme::{Palette, radii, tint};
 
+/// A player line's height, above and below a board (`kchess_board::widgets::player_line`): here,
+/// so the board pages' layout (`kchess_nav::play_layout`) sizes a board without the board.
+pub const PLAYER_LINE: Pixels = px(36.);
+/// The gap between the player lines and the board.
+pub const STACK_GAP: Pixels = px(8.);
+
 /// What a button runs when it is clicked.
 pub type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 /// What opening a card does; shared by its picture and its name.
