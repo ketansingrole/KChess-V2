@@ -1578,6 +1578,9 @@ pub const WATCHED_GAME: &str = "kcPetra1";
 pub const IDLE_PLAYER: &str = "Ivo";
 pub const STREAMER: &str = "Stella";
 pub const STREAMED_GAME: &str = "kcStell1";
+/// A game whose players think and think: its stream says nothing after its description, while
+/// its spectators chat.
+pub const THINKING_GAME: &str = "kcThink1";
 /// The host of the simul running now, playing `SIMUL_GAME` in it; another simul still takes
 /// players.
 pub const SIMUL_HOST: &str = "Simone";
@@ -1633,6 +1636,7 @@ fn watched_game(id: &str, white: &str, black: &str) -> Value {
 fn watched_players(id: &str) -> Option<(&'static str, &'static str)> {
     match id {
         WATCHED_GAME => Some((WATCHED_PLAYER, "Rook")),
+        THINKING_GAME => Some(("Theo", "Rook")),
         STREAMED_GAME => Some((STREAMER, "Bishop")),
         SIMUL_GAME => Some((SIMUL_HOST, "Knight")),
         FOLLOWED_GAME => Some((FOLLOWED_PAIR[0], FOLLOWED_PAIR[1])),
@@ -1684,8 +1688,10 @@ fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()
         });
         return Some(stream(out, vec![description], || true, |_| None));
     }
-    // The watched player's game has a spectator chat.
-    if path == format!("/api/game/{WATCHED_GAME}/chat") {
+    // The watched player's game has a spectator chat, and so has the thinking one.
+    if path == format!("/api/game/{WATCHED_GAME}/chat")
+        || path == format!("/api/game/{THINKING_GAME}/chat")
+    {
         sent(request);
         return Some(reply(
             out,
