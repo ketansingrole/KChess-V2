@@ -307,7 +307,7 @@ impl GameDbApi for Core {
     async fn game_db_master_install(&self, months: Option<MasterMonths>) -> Result<GameDbImported> {
         self.gamedb
             .master_install(
-                &self.master_games_url,
+                &self.downloads.broadcast_games,
                 months.map(|months| months.0),
                 &*self.usage,
             )
@@ -315,27 +315,27 @@ impl GameDbApi for Core {
     }
 
     async fn game_db_tcec_install(&self) -> Result<GameDbImported> {
-        let (latest, downloads) = &self.tcec_urls;
+        let downloads = &self.downloads;
         self.gamedb
-            .tcec_install(latest, downloads, &*self.usage)
+            .tcec_install(&downloads.tcec_latest, &downloads.tcec_files, &*self.usage)
             .await
     }
 
     async fn game_db_lichess_months(&self) -> Result<LichessArchive> {
         self.gamedb
-            .lichess_months(&self.lichess_games_url, &*self.usage)
+            .lichess_months(&self.downloads.lichess_games, &*self.usage)
             .await
     }
 
     async fn game_db_lichess_size(&self, month: LichessMonth) -> Result<Option<u64>> {
         self.gamedb
-            .lichess_size(&self.lichess_games_url, &month.0, &*self.usage)
+            .lichess_size(&self.downloads.lichess_games, &month.0, &*self.usage)
             .await
     }
 
     async fn game_db_lichess_install(&self, request: LichessGames) -> Result<GameDbImported> {
         self.gamedb
-            .lichess_install(&self.lichess_games_url, request, &*self.usage)
+            .lichess_install(&self.downloads.lichess_games, request, &*self.usage)
             .await
     }
 
