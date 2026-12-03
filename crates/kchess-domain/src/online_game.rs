@@ -12,8 +12,8 @@ use crate::js;
 use crate::records::challenge::OnlineOptions;
 use connection::OnlineConnection;
 use model::{
-    Call, ChatEntry, Ctx, GamePhase, Left, Model, Offer, OnlineAction, Op, Outcome, Pending, Reply,
-    Run, View,
+    Call, ChatEntry, ChatHeard, ChatRoom, Ctx, GamePhase, Left, Model, Offer, OnlineAction, Op,
+    Outcome, Pending, Reply, Run, View,
 };
 use server::ServerEvent;
 
@@ -380,11 +380,11 @@ fn settle_action(mut run: Run, action: OnlineAction, ok: bool, current: bool) ->
     run.done()
 }
 
-/// Lichess's players' chat replaces the lines shown, but for those the stream brought after it was
-/// asked for (`heard` lines before): Lichess may have answered before they were said. The
-/// spectators' lines shown are kept.
-fn settle_chat(mut run: Run, id: &str, heard: u64, reply: Reply) -> Outcome {
-    let mut chat = match reply {
+/// Lichess's chat replaces the lines shown, room by room, but for those the stream brought after it
+/// was asked for (`heard` before): Lichess may have answered before they were said. A room the
+/// answer lacks (the spectators' when Lichess could not tell them) keeps the lines shown.
+fn settle_chat(mut run: Run, id: &str, heard: ChatHeard, reply: Reply) -> Outcome {
+    let answer = match reply {
         Reply::Failed => {
             run.warn("[onlineGame] request failed:");
             return run.done();
@@ -393,21 +393,35 @@ fn settle_chat(mut run: Run, id: &str, heard: u64, reply: Reply) -> Outcome {
         _ => Vec::new(),
     };
     if run.m.online_id == id {
-        let since = usize::try_from(run.m.chat_heard.saturating_sub(heard)).unwrap_or(usize::MAX);
-        let players: Vec<&ChatEntry> = run.m.chat.iter().filter(|line| line.players()).collect();
-        let newer = &players[players.len().saturating_sub(since)..];
-        // The answer ends with the newer lines Lichess had when it answered.
-        let had = (0..=newer.len().min(chat.len()))
-            .rev()
-            .find(|&count| {
-                chat[chat.len() - count..]
-                    .iter()
-                    .zip(&newer[..count])
-                    .all(|(answered, heard)| answered == *heard)
-            })
-            .unwrap_or(0);
-        chat.extend(newer[had..].iter().map(|line| (*line).clone()));
-        chat.extend(run.m.chat.iter().filter(|line| !line.players()).cloned());
+        let mut chat = Vec::new();
+        for room in [ChatRoom::Player, ChatRoom::Spectator] {
+            let shown: Vec<&ChatEntry> =
+                run.m.chat.iter().filter(|line| line.room == room).collect();
+            let mut lines: Vec<ChatEntry> = answer
+                .iter()
+                .filter(|line| line.room == room)
+                .cloned()
+                .collect();
+            if room == ChatRoom::Spectator && lines.is_empty() {
+                chat.extend(shown.into_iter().cloned());
+                continue;
+            }
+            let since = run.m.chat_heard.of(room).saturating_sub(heard.of(room));
+            let since = usize::try_from(since).unwrap_or(usize::MAX);
+            let newer = &shown[shown.len().saturating_sub(since)..];
+            // The answer ends with the newer lines Lichess had when it answered.
+            let had = (0..=newer.len().min(lines.len()))
+                .rev()
+                .find(|&count| {
+                    lines[lines.len() - count..]
+                        .iter()
+                        .zip(&newer[..count])
+                        .all(|(answered, heard)| answered == *heard)
+                })
+                .unwrap_or(0);
+            lines.extend(newer[had..].iter().map(|line| (*line).clone()));
+            chat.extend(lines);
+        }
         run.m.chat = chat;
     }
     run.done()
@@ -608,6 +622,31 @@ mod tests {
                 line("Bob", "good luck")
             ]
         );
+    }
+
+    /// Lichess never sends again the spectators' lines a dropped stream missed: a chat read brings
+    /// them, and keeps those heard after it was asked for, each once.
+    #[test]
+    fn a_chat_reply_brings_the_spectators_lines_the_stream_missed() {
+        let said = |text: &str| {
+            ServerEvent::read(&json!({
+                "type": "chatLine", "room": "spectator", "username": "Carol", "text": text,
+            }))
+            .for_game("AbCd1234")
+        };
+        let line = |text: &str| ChatEntry {
+            user: Some("Carol".into()),
+            text: Some(text.into()),
+            room: ChatRoom::Spectator,
+        };
+        let mut model = playing();
+        model.event(&said("first"), &ctx(0.0));
+        // "missed" was said while the stream was down.
+        let begun = model.begin(Op::Chat("AbCd1234".into()), &ctx(1.0));
+        model.event(&said("after"), &ctx(2.0));
+        let reply = Reply::Chat(vec![line("first"), line("missed")]);
+        model.settle(&begun.pending.unwrap(), reply, &ctx(3.0));
+        assert_eq!(model.chat, [line("first"), line("missed"), line("after")]);
     }
 
     /// A move whose reply failed after the game ended turned the result into "The move could not

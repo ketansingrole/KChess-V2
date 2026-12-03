@@ -499,21 +499,40 @@ impl OnlineSession {
         Ok(u32::try_from(moves.split_whitespace().count()).unwrap_or(u32::MAX))
     }
 
-    /// The private chat between the two players so far (the last 200 lines). The board reads it
-    /// whenever the game's stream starts, and nothing asks again: it is read again while Lichess
-    /// does not answer, for a while.
+    /// The game's chat so far: the players' room (the last 200 lines), then the spectators'. The
+    /// board reads it whenever the game's stream starts, as Lichess never sends again what the
+    /// stream missed, and nothing asks again: each room is read again while Lichess does not
+    /// answer, for a while. The spectators' room is a courtesy: when it can't be read, the
+    /// players' lines come alone, and the board keeps the spectators' lines it shows.
     pub async fn chat(&self, id: &str) -> CoreResult<Vec<ChatLine>> {
         let (auth, _) = self.chat_login(id, "reading the chat").await?;
-        let all = read_again(|| self.players_chat(id, &auth)).await?;
+        // Both rooms at once, so neither read waits for the other to start.
+        let (players, spectators) = futures_util::future::join(
+            read_again(|| self.players_chat(id, &auth)),
+            read_again(|| crate::lichess::watch::game_chat(&self.inner.lichess, id)),
+        )
+        .await;
+        let all = players?;
         let start = all.len().saturating_sub(200);
-        Ok(all[start..]
+        let mut lines: Vec<ChatLine> = all[start..]
             .iter()
             .map(|line| ChatLine {
                 user: kchess_domain::js::slice_utf16(&line.user, 40).to_string(),
                 text: kchess_domain::js::slice_utf16(&line.text, 400).to_string(),
                 room: kchess_contracts::types::ChatRoom::Player,
             })
-            .collect())
+            .collect();
+        match spectators {
+            Ok(spectators) => lines.extend(spectators),
+            Err(cause) => self.log(
+                Level::Warn,
+                format!(
+                    "Could not read the spectators' chat: {id} {}",
+                    cause.message
+                ),
+            ),
+        }
+        Ok(lines)
     }
 
     /// Every line of game `id`'s players' chat, as `auth` reads it.

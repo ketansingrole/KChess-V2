@@ -383,8 +383,9 @@ core_api! {
             id: GameId,
             action: crate::types::OnlineAction
         ) -> ();
-        /// The private player chat of the game on the board, or of the one that last ended there
-        /// (needs the setting on).
+        /// The chat of the game on the board, or of the one that last ended there (needs the
+        /// setting on): the players' room, then the spectators', which is left out when Lichess
+        /// can't tell it.
         OnlineChat = "onlineChat" fn online_chat(id: GameId) -> Vec<ChatLine>;
         /// Say a line in a room of that game's chat. One whose answer was lost is read back from
         /// the chat, never sent again.

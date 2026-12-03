@@ -281,9 +281,7 @@ impl Run<'_> {
             return;
         }
         let room = event.room.unwrap_or(ChatRoom::Player);
-        if room == ChatRoom::Player {
-            self.m.chat_heard += 1;
-        }
+        self.m.chat_heard.add(room);
         self.m.chat.push(ChatEntry {
             user: event.username.clone(),
             text: event.text.clone(),

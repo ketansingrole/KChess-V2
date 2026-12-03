@@ -1864,6 +1864,9 @@ async fn sends_and_reads_the_player_chat_of_the_live_game() {
             200,
             json!([{ "user": "Bob", "text": "You too" }, { "bogus": 1 }]).to_string(),
         )),
+        ("GET", "/api/game/AbCd1234/chat") => {
+            Some(Reply::Json(200, json!({ "lines": [] }).to_string()))
+        }
         _ => None,
     })
     .await;
@@ -1927,6 +1930,41 @@ async fn a_chat_line_whose_answer_failed_is_read_back() {
     }
 }
 
+/// A game's chat brings both rooms, as Lichess never sends again what a dropped stream missed. When
+/// Lichess refuses the spectators' room, the players' lines still come.
+#[tokio::test]
+async fn a_chat_read_brings_both_rooms_and_the_players_without_the_spectators() {
+    for spectators in [200, 404] {
+        let (_host, _fixture, online) =
+            playing(move |seen| match (seen.method.as_str(), seen.path()) {
+                ("GET", "/api/board/game/AbCd1234/chat") => Some(Reply::Json(
+                    200,
+                    json!([{ "user": "Bob", "text": "Good luck" }]).to_string(),
+                )),
+                ("GET", "/api/game/AbCd1234/chat") => Some(Reply::Json(
+                    spectators,
+                    json!({ "lines": [{ "user": "Carol", "text": "Following" }] }).to_string(),
+                )),
+                _ => None,
+            })
+            .await;
+        let lines: Vec<(String, String, &str)> = online
+            .chat("AbCd1234")
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|line| (line.user, line.text, line.room.as_str()))
+            .collect();
+        let mut expected = vec![("Bob".to_string(), "Good luck".to_string(), "player")];
+        if spectators == 200 {
+            expected.push(("Carol".to_string(), "Following".to_string(), "spectator"));
+        }
+        assert_eq!(lines, expected, "spectators answered {spectators}");
+        online.cancel();
+        online.close();
+    }
+}
+
 /// A game's chat stays open once the game is over, as on Lichess: a "Good game" sent then was
 /// refused ("Reconnect to this game before chatting"), and so was the read of the chat when the
 /// game's stream came back to show it over. Only that game's.
@@ -1953,6 +1991,7 @@ async fn the_chat_of_the_game_that_just_ended_stays_open() {
             200,
             json!([{ "user": "Bob", "text": "Good game" }]).to_string(),
         ),
+        ("GET", "/api/game/Live1234/chat") => Reply::Json(200, json!({ "lines": [] }).to_string()),
         (_, "/api/account/playing") => Reply::Json(200, json!({ "nowPlaying": [] }).to_string()),
         _ => Reply::Hang,
     })

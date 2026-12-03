@@ -28,6 +28,7 @@ async fn a_live_games_calls_reach_lichess_until_it_is_left() {
             200,
             json!([{ "user": "Bob", "text": "You too" }]).to_string(),
         ),
+        ("GET", "/api/game/AbCd1234/chat") => Reply::Json(200, json!({ "lines": [] }).to_string()),
         ("POST", _) => Reply::Json(200, json!({ "ok": true }).to_string()),
         _ => Reply::Hang,
     })

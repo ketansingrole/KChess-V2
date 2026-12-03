@@ -9,8 +9,8 @@
 //!
 //! After every seed: the panel shows the players' chat exactly as Lichess has it, each line once
 //! and in order (the lines said after the game ended, which no stream hears, may be missing from
-//! its end), and the spectators' lines it heard each once in Lichess's order; and the
-//! spectators' chat a watcher reads is Lichess's; nothing the player said reached Lichess twice.
+//! its end), and the spectators' chat likewise; and the spectators' chat a watcher reads is
+//! Lichess's; nothing the player said reached Lichess twice.
 //! Once the game is over the player says "Good game", and it reaches Lichess, or the core says
 //! it may have.
 //!
@@ -22,7 +22,9 @@
 //! (`a_chat_reply_keeps_the_lines_heard_after_it_was_asked_for`) holds it. The correspondence
 //! seeds 0, 15 and 0 find the first three too; its seed 874 found a "Good game" whose answer was
 //! lost reported as not sent, and said twice once sent again (seeds 24 and 442 then found the
-//! same when the chat could not be read first).
+//! same when the chat could not be read first). Once the spectators' room had to match too, live
+//! seed 1 and correspondence seed 0 found its lines said while the stream was down missing: only
+//! the players' room was read back.
 
 use futures_util::future::join;
 use kchess_contracts::CoreEvent;
@@ -279,7 +281,11 @@ fn simulate(seed: u64, rng: &mut Rng, speed: Speed) {
             loop {
                 panel.follow().await;
                 let shown = panel.shown(ChatRoom::Player);
-                if shows_all(&shown, &players, players_on) || since.elapsed() > super::SETTLE {
+                let watched = panel.shown(ChatRoom::Spectator);
+                if shows_all(&shown, &players, players_on)
+                    && shows_all(&watched, &spectators, spectators_on)
+                    || since.elapsed() > super::SETTLE
+                {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(250)).await;
@@ -318,15 +324,15 @@ fn simulate(seed: u64, rng: &mut Rng, speed: Speed) {
                 context(&panel)
             );
         }
-        // The spectators' lines come only on the stream: those said while it was down are not
-        // read again, and those heard keep Lichess's order.
-        let mut heard = spectators.iter();
+        // The spectators' chat too, those said while the stream was down included.
         assert!(
-            panel
-                .shown(ChatRoom::Spectator)
-                .iter()
-                .all(|line| heard.any(|said| said == line)),
-            "the spectators' lines are not Lichess's: {}",
+            run.ended_away
+                || shows_all(
+                    &panel.shown(ChatRoom::Spectator),
+                    &spectators,
+                    spectators_on
+                ),
+            "the spectators' chat is not Lichess's: {}",
             context(&panel)
         );
         // A watcher reads the spectators' chat as Lichess has it, asking again while Lichess is
