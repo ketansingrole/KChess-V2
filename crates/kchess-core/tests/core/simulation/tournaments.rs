@@ -1,9 +1,11 @@
-//! A tournament, start to finish, an arena (sometimes a team battle) or a Swiss event: the player
+//! A tournament, start to finish, an arena (a team battle, or one for a team's members, now and
+//! then) or a Swiss event: the player
 //! joins it, plays each game Lichess pairs them into, and between games now and then pauses
 //! (withdraws) and comes back. An arena pairs Alice a moment after each game ends, so the next
 //! game's start can reach KChess while the last one is still ending on the board; a Swiss event
 //! pairs her once a round, each round a while after the last one's game ended, and a round she is
-//! out of goes on without her. A Swiss event is its team's: outside it, she joins the team first.
+//! out of goes on without her. A Swiss event is its team's, and an arena may be for a team's
+//! members: outside the team, she joins it first.
 //! The app keeps Alice's event stream open as it does: for challenges when they are wanted, and
 //! otherwise only because she joined.
 //!
@@ -32,13 +34,15 @@ enum System {
     Swiss,
     /// An arena between teams: Alice joins with one of hers.
     TeamBattle,
+    /// An arena only a team's members join.
+    TeamArena,
 }
 
 impl System {
     /// Its name in the core's calls.
     fn name(self) -> &'static str {
         match self {
-            System::Arena | System::TeamBattle => "arena",
+            System::Arena | System::TeamBattle | System::TeamArena => "arena",
             System::Swiss => "swiss",
         }
     }
@@ -48,6 +52,7 @@ impl System {
             System::Arena => "Arena123",
             System::Swiss => "Swiss123",
             System::TeamBattle => "Battle12",
+            System::TeamArena => "TeamAren",
         }
     }
 
@@ -61,8 +66,8 @@ impl System {
 const LENGTH: Duration = Duration::from_secs(4 * 60);
 /// The Swiss event's rounds, and the rest before each.
 const ROUNDS: usize = 5;
-/// The team the Swiss event belongs to.
-const SWISS_TEAM: &str = "swiss-club";
+/// The team a Swiss event belongs to, or a team arena takes players from.
+const EVENT_TEAM: &str = "club";
 const INTERVAL: Duration = Duration::from_secs(20);
 /// The Scholar's mate: seven plies, white mates.
 const SCHOLAR: [&str; 7] = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
@@ -157,6 +162,9 @@ async fn join(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run)
     } else {
         None
     };
+    if system == System::TeamArena {
+        team_verdict(profile, sim, rng, run).await;
+    }
     loop {
         let mut args = vec![
             json!(system.name()),
@@ -173,7 +181,7 @@ async fn join(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run)
         if joined.is_err() && sim.event_finished() {
             return false;
         }
-        // Not in a Swiss event's team, she joins the team first, as KChess's refusal says.
+        // Not in the event's team, she joins the team first, as KChess's refusal says.
         if let Err(cause) = &joined
             && cause.kind == Some(kchess_contracts::ErrorKind::Refused)
             && let Some(team) = sim.event_team()
@@ -275,6 +283,64 @@ impl Run {
     }
 }
 
+/// The event's team, which Alice is in or not: open to anyone (with a password, now and then), or
+/// one whose leaders let her in a while after she asks.
+fn event_team(rng: &mut Rng) -> Team {
+    let open = rng.chance(50);
+    let mut members = vec![("Carol".to_string(), 0)];
+    if rng.chance(50) {
+        members.push(("Alice".to_string(), 0));
+    }
+    Team {
+        id: EVENT_TEAM.into(),
+        name: "Club".into(),
+        open,
+        password: (open && rng.chance(50)).then(|| "rook".to_string()),
+        leaders: vec!["Carol".into()],
+        members,
+        requests: Vec::new(),
+        public_members: true,
+        arenas: Vec::new(),
+        swiss: Vec::new(),
+        accepts_after: (!open).then(|| 10_000 + rng.below(120_000) as i64),
+    }
+}
+
+/// Before joining an arena for a team's members, Alice reads whether she may (its verdicts, which
+/// the app's Join follows); told she may not, she joins the team and reads it again until it says
+/// she may. It never says she may when Lichess would refuse her.
+async fn team_verdict(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) {
+    let mut joined_team = false;
+    for _ in 0..200 {
+        let args = vec![
+            json!("arena"),
+            json!(System::TeamArena.id()),
+            json!("Alice"),
+            json!(1),
+        ];
+        if let Ok(detail) = profile.core.call("tournament", args).await {
+            let accepted = &detail["verdicts"]["accepted"];
+            run.step(format!("verdicts: {}", detail["verdicts"]));
+            if accepted == &json!(true) {
+                assert!(
+                    sim.in_team(EVENT_TEAM, "Alice") || sim.event_joined(),
+                    "told she may join though not in the team: {run:?}"
+                );
+                return;
+            }
+            if !joined_team && accepted == &json!(false) {
+                join_team(profile, sim, rng, run, EVENT_TEAM).await;
+                joined_team = true;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(1_000 + rng.below(4_000) as u64)).await;
+    }
+    panic!(
+        "never told she may join: {run:?}, faults {:?}",
+        sim.faults()
+    );
+}
+
 fn simulate(seed: u64, rng: &mut Rng, system: System) {
     paused(async {
         let started = Instant::now();
@@ -312,32 +378,14 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
                     .with_arena(system.id(), LENGTH, SCHOLAR.to_vec())
                     .with_battle(teams, alices, others)
             }
-            System::Swiss => {
-                // The team it belongs to, which Alice is in or not: open to anyone (with a
-                // password, now and then), or one whose leaders let her in a while after she asks.
-                let open = rng.chance(50);
-                let mut members = vec![("Carol".to_string(), 0)];
-                if rng.chance(50) {
-                    members.push(("Alice".to_string(), 0));
-                }
-                let team = Team {
-                    id: SWISS_TEAM.into(),
-                    name: "Swiss Club".into(),
-                    open,
-                    password: (open && rng.chance(50)).then(|| "rook".to_string()),
-                    leaders: vec!["Carol".into()],
-                    members,
-                    requests: Vec::new(),
-                    public_members: true,
-                    arenas: Vec::new(),
-                    swiss: Vec::new(),
-                    accepts_after: (!open).then(|| 10_000 + rng.below(120_000) as i64),
-                };
-                SimLichess::new(seed)
-                    .with_swiss(system.id(), ROUNDS, INTERVAL, SCHOLAR.to_vec())
-                    .with_teams(vec![team])
-                    .with_event_team(SWISS_TEAM)
-            }
+            System::Swiss => SimLichess::new(seed)
+                .with_swiss(system.id(), ROUNDS, INTERVAL, SCHOLAR.to_vec())
+                .with_teams(vec![event_team(rng)])
+                .with_event_team(EVENT_TEAM),
+            System::TeamArena => SimLichess::new(seed)
+                .with_arena(system.id(), LENGTH, SCHOLAR.to_vec())
+                .with_teams(vec![event_team(rng)])
+                .with_event_team(EVENT_TEAM),
         };
         let profile = open(&sim);
         let core = &profile.core;
@@ -525,6 +573,16 @@ fn random_team_battles_bring_every_pairing_to_the_board() {
 /// to anyone (with its password, now and then) or letting her in a while after she asks. Seed 0
 /// fails when a finished Swiss event is not forgotten once looked up (`Core::tournament` forgot
 /// only an arena's).
+/// An arena only a team's members join, Alice in the team or not: she reads whether she may join,
+/// and joins the team first when she may not.
+#[test]
+fn random_team_arenas_bring_every_pairing_to_the_board() {
+    random::check(100, |rng| {
+        let seed = rng.next_u64();
+        simulate(seed, rng, System::TeamArena);
+    });
+}
+
 #[test]
 fn random_swiss_events_bring_every_pairing_to_the_board() {
     random::check(100, |rng| {

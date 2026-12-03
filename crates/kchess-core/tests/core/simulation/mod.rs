@@ -10,8 +10,9 @@
 //!   played, in a game that comes back to the same position.
 //! - `challenges`: challenges sent, withdrawn and abandoned; challenges received, accepted,
 //!   declined and withdrawn by Bob; and the games they start.
-//! - `tournaments`: an arena, a team battle or a Swiss event (its team joined first when Alice
-//!   is not in it) joined, paused and joined again, each pairing played on the board.
+//! - `tournaments`: an arena, a team battle, a team's arena or a Swiss event (its team joined
+//!   first when Alice is not in it) joined, paused and joined again, each pairing played on the
+//!   board.
 //! - `bulk`: a bulk pairing between Alice and Bob, scheduled, sometimes cancelled, its games
 //!   played on the board.
 //! - `teams`: Bob joins an open team and asks to join Alice's, which she reviews; she messages her

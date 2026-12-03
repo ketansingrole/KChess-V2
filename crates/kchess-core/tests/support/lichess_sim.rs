@@ -538,7 +538,8 @@ struct Event {
     log: Vec<(&'static str, Instant)>,
     /// An arena that is a team battle: its teams, with Alice's team in it once she joined.
     battle: Option<Battle>,
-    /// The team a Swiss event belongs to (`teams`): only its members join it.
+    /// The team a Swiss event belongs to, or an arena's only players are from (`teams`): only
+    /// its members join it.
     team: Option<String>,
 }
 
@@ -652,14 +653,20 @@ impl Event {
             .is_some_and(|id| games.get(id).is_some_and(|game| !game.over))
     }
 
-    fn detail(&self, games: &BTreeMap<String, Game>) -> Value {
+    /// Its details as Alice reads them; `member` says whether she is in its team.
+    fn detail(&self, games: &BTreeMap<String, Game>, member: bool) -> Value {
         match self.kind {
-            Kind::Arena { length } => self.arena_detail(games, length),
+            Kind::Arena { length } => self.arena_detail(games, length, member),
             Kind::Swiss { rounds, interval } => self.swiss_detail(rounds, interval),
         }
     }
 
-    fn arena_detail(&self, games: &BTreeMap<String, Game>, length: Duration) -> Value {
+    fn arena_detail(
+        &self,
+        games: &BTreeMap<String, Game>,
+        length: Duration,
+        member: bool,
+    ) -> Value {
         let mut detail = json!({
             "id": self.id, "fullName": "Simulated Rapid Arena",
             "clock": { "limit": 600, "increment": 0 }, "variant": "standard", "rated": false,
@@ -678,6 +685,20 @@ impl Event {
             let starts = (wall + left).as_millis() as i64 - minutes as i64 * 60_000;
             detail["minutes"] = json!(minutes);
             detail["startsAt"] = json!(kchess_domain::calendar::iso_millis(starts));
+        }
+        // An arena for a team's members: whether Alice may join, as lila's verdicts say. Joined
+        // before, she comes back as she pleases (`verify.rejoin`).
+        if let Some(team) = &self.team {
+            let accepted = member || self.joined;
+            let verdict = if accepted {
+                "ok".to_string()
+            } else {
+                format!("You are not in the team {team}")
+            };
+            detail["verdicts"] = json!({
+                "list": [{ "condition": format!("Must be in team {team}"), "verdict": verdict }],
+                "accepted": accepted,
+            });
         }
         // As lila writes it: each team's name and flair, and the teams Alice may join with.
         if let Some(battle) = &self.battle {
@@ -911,6 +932,14 @@ impl SimLichess {
             event.team = Some(team.to_string());
         }
         self
+    }
+
+    /// Whether Alice joined the event, ever.
+    pub fn event_joined(&self) -> bool {
+        self.world()
+            .event
+            .as_ref()
+            .is_some_and(|event| event.joined)
     }
 
     /// The team the event belongs to.
@@ -1351,10 +1380,21 @@ impl SimLichess {
                 return not_found(url);
             };
             // A Swiss event takes only its team's members, a player coming back too (lila's
-            // `SwissApi.join`); withdrawing needs no team.
+            // `SwissApi.join`); an arena for a team's members takes them, or a player who joined
+            // before (`TournamentApi.join`'s verdicts). Withdrawing needs no team.
             if action == "join" && outside {
-                let error = json!({ "error": "You are not in the team of this tournament" });
-                return Ok(json_answer(url, 400, error));
+                match event.kind {
+                    Kind::Swiss { .. } => {
+                        let error =
+                            json!({ "error": "You are not in the team of this tournament" });
+                        return Ok(json_answer(url, 400, error));
+                    }
+                    Kind::Arena { .. } if !event.joined => {
+                        let error = json!({ "error": "Tournament restrictions" });
+                        return Ok(json_answer(url, 400, error));
+                    }
+                    Kind::Arena { .. } => {}
+                }
             }
             if event.finished {
                 return Ok(json_answer(
@@ -2160,11 +2200,16 @@ impl SimLichess {
                     event_path == format!("/api/{}/{}", event.path(), event.id)
                 }) =>
             {
-                let detail = world
-                    .event
-                    .as_ref()
-                    .expect("the event")
-                    .detail(&world.games);
+                let now = world.wall_ms();
+                world.teams.tick(now);
+                let event = world.event.as_ref().expect("the event");
+                let member = event.team.as_ref().is_some_and(|team| {
+                    world
+                        .teams
+                        .team(team)
+                        .is_some_and(|team| team.is_member("Alice"))
+                });
+                let detail = event.detail(&world.games, member);
                 Ok(json_answer(url, 200, detail))
             }
             // A team battle's teams, best first, with their leaders (lila's `apiTeamStanding`).
