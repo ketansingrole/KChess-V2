@@ -11,7 +11,9 @@ use super::*;
 use crate::types::StudySyncRequest;
 
 /// A Lichess study's id, or empty for a new study (or a study's first chapter).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct StudyId(pub String);
 
@@ -25,7 +27,9 @@ impl Validate for StudyId {
 }
 
 /// A chapter's name, trimmed: 1 to 100 characters.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct ChapterName(pub String);
 
@@ -56,7 +60,9 @@ pub fn move_list(moves: &[String]) -> Result<(), Refusal> {
 }
 
 /// A line of UCI moves.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct Moves(pub Vec<String>);
 
@@ -72,7 +78,7 @@ const STUDY_SYNC: &str = "Invalid study synchronization.";
 const STUDY_TEXT: &str = "The study is empty or too large to upload.";
 
 /// The upload as sent: every field checked for its own message.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object", rename_all = "camelCase")]
 struct SentSync {
     account: Option<String>,

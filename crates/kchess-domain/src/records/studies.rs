@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::tree::summarize_pgn;
 
 /// What a study's card shows.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct StudySummary {
     /// The position at the end of the main line.
     pub fen: String,

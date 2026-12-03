@@ -10,7 +10,7 @@ use super::rush::RushConfig;
 
 const TRAINING_JSON: &str = include_str!("../../data/training.json");
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Data {
     pub rush_configs: BTreeMap<String, RushConfig>,

@@ -14,7 +14,7 @@ use crate::rules;
 
 const LESSONS_JSON: &str = include_str!("../../data/lessons.json");
 
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Course {
     pub id: String,
@@ -24,7 +24,7 @@ pub struct Course {
     pub chapters: Vec<Chapter>,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Chapter {
     pub id: String,
@@ -32,7 +32,7 @@ pub struct Chapter {
     pub steps: Vec<Step>,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Step {
     pub fen: String,
@@ -43,7 +43,7 @@ pub struct Step {
 }
 
 /// An arrow (`dest`) or a circled square on the board.
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Shape {
     pub orig: String,
@@ -52,7 +52,7 @@ pub struct Shape {
     pub brush: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Task {
     /// Nothing to play.
@@ -72,7 +72,7 @@ pub enum Task {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Goal {
     /// Checkmate.
@@ -88,7 +88,7 @@ pub enum Goal {
     Confine,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct Data {
     pub courses: Vec<Course>,
 }
@@ -100,7 +100,7 @@ pub fn data() -> &'static Data {
 }
 
 /// Why a step ended, or what the side to move waits for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Reason {
     /// Read steps end at once.
@@ -130,7 +130,7 @@ pub enum Reason {
     Lost,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
     pub over: bool,
@@ -505,7 +505,7 @@ fn confined(pos: &Chess, region: &[Square]) -> bool {
 }
 
 /// The answer `lessonMove` gives a move you try.
-#[derive(Debug, Serialize, PartialEq)]
+#[derive(Debug, Serialize, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Verdict {
     pub accepted: bool,

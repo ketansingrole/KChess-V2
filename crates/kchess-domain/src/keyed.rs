@@ -54,6 +54,24 @@ impl<V> Keyed<V> {
     }
 }
 
+/// Its schema: an object whose every value is a `V`.
+impl<V: schemars::JsonSchema> schemars::JsonSchema for Keyed<V> {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        format!("Keyed_{}", V::schema_name()).into()
+    }
+
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": "object",
+            "additionalProperties": generator.subschema_for::<V>(),
+        })
+    }
+
+    fn inline_schema() -> bool {
+        true
+    }
+}
+
 impl<V: Serialize> Serialize for Keyed<V> {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeMap;

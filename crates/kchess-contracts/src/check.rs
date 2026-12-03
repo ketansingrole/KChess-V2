@@ -191,8 +191,9 @@ pub fn picked<T: DeserializeOwned>(value: Value, options: &[&str], msg: Msg) -> 
 }
 
 /// A whole number from `MIN` to `MAX`: any other is refused with the range.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
+#[schemars(inline)]
 pub struct Bounded<const MIN: u64, const MAX: u64>(pub u64);
 
 impl<const MIN: u64, const MAX: u64> Validate for Bounded<MIN, MAX> {
@@ -258,7 +259,9 @@ pub fn analysis_position(text: &str, variant: Option<&str>) -> Result<(), Refusa
 
 /// A FEN as sent, read as text ("Invalid position." otherwise); what it must be is the method's
 /// to check, as it may depend on another argument (a variant's position).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct Fen(pub String);
 
@@ -269,7 +272,9 @@ impl Validate for Fen {
 }
 
 /// A standard chess position the engine can analyse.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct Position(pub String);
 
@@ -286,7 +291,9 @@ impl Validate for Position {
 const USERNAME: &str = "Enter a valid Lichess username.";
 
 /// A Lichess username, trimmed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct Username(pub String);
 
@@ -305,7 +312,9 @@ pub fn username(text: &str) -> Result<String, Refusal> {
 }
 
 /// A connected account, or empty for none; a name is trimmed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct OptionalAccount(pub String);
 
@@ -322,7 +331,9 @@ impl Validate for OptionalAccount {
 /* ── Ids ── */
 
 /// The id of a Lichess study, chapter, broadcast or round.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct LichessId(pub String);
 
@@ -343,7 +354,9 @@ pub fn uci(text: &str) -> Result<(), Refusal> {
 }
 
 /// A move in UCI notation (`e2e4`, `e7e8q`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct Uci(pub String);
 
@@ -358,7 +371,9 @@ impl Validate for Uci {
 const GAME_ID: &str = "Invalid game id.";
 
 /// A game's id: a Lichess game, or a Chess.com one as KChess keeps it (`cc-l…`, `cc-d…`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct GameId(pub String);
 
@@ -371,7 +386,9 @@ impl Validate for GameId {
 }
 
 /// A game or study as PGN text: 1 to 500,000 characters, not all blank. As sent.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct PgnText(pub String);
 
@@ -385,7 +402,9 @@ impl Validate for PgnText {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct ReviewKey(pub String);
 
@@ -401,7 +420,9 @@ impl Validate for ReviewKey {
 /* ── Library ids ── */
 
 /// The id of a library entry (a played game, a drill): 1 to 80 characters.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct LibraryId(pub String);
 

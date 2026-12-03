@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::{position, rules};
 
 /// One drill (`ENDGAME_DRILLS`), from `data/training.json`.
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EndgameDrill {
     pub id: String,
@@ -21,7 +21,7 @@ pub struct EndgameDrill {
 
 /// Where a drill stands: whether it is over and won, what to tell the player, and the turn and FEN
 /// after the moves.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
     pub over: bool,

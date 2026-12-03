@@ -30,7 +30,7 @@ crate::union!(
 
 /// One report on a connection. `session` is the connection's epoch: a report from an older
 /// session than the board follows is stale.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct OnlineConnection {
     /// A whole number as the core counts it; the board's own report while it checks for a game

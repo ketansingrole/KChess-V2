@@ -8,13 +8,13 @@ use crate::js;
 use crate::rules;
 use crate::variant::Variant;
 
-#[derive(Debug, Serialize, Clone, PartialEq)]
+#[derive(Debug, Serialize, Clone, PartialEq, schemars::JsonSchema)]
 pub struct ReplayedMove {
     pub uci: String,
     pub san: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct Replay {
     pub played: Vec<ReplayedMove>,
     /// The position after the last legal move.
@@ -91,7 +91,7 @@ fn count_line<S: AsRef<str>>(pos: &mut VariantPosition, moves: &[S]) -> usize {
     moves.len()
 }
 
-#[derive(Debug, Serialize, Clone, PartialEq)]
+#[derive(Debug, Serialize, Clone, PartialEq, schemars::JsonSchema)]
 pub struct ReplayedPosition {
     pub fen: String,
     pub turn: &'static str,

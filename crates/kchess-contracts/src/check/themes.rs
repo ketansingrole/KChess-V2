@@ -12,7 +12,7 @@ const HEX: &str = "Colors must be hex, like #1a2b3c.";
 const NAME: &str = "A theme needs a \"name\".";
 
 /// The file as read: every field checked for its own message.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentTheme {
     id: String,
@@ -21,7 +21,7 @@ struct SentTheme {
     dark: Option<SentPalette>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object", rename_all = "camelCase")]
 struct SentPalette {
     bg: String,

@@ -10,8 +10,7 @@ macro_rules! union {
     }) => {
         #[derive(
             ::serde::Serialize, ::serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq,
-            PartialOrd, Ord, Hash,
-        )]
+            PartialOrd, Ord, Hash, schemars::JsonSchema)]
         // After the derive, so a `#[serde(…)]` among them is the derive's.
         $(#[$meta])*
         pub enum $name {

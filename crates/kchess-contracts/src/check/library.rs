@@ -20,9 +20,13 @@ use kchess_domain::tactics::MISSED_TACTICS;
 /* ── Single values ── */
 
 /// A side of the board, as `"white"` or `"black"`.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
-pub struct Side(#[serde(with = "kchess_domain::color::by_name")] pub Color);
+pub struct Side(
+    #[serde(with = "kchess_domain::color::by_name")]
+    #[schemars(with = "kchess_domain::color::ColorName")]
+    pub Color,
+);
 
 impl Validate for Side {
     fn validate(value: Value) -> Result<Self, Refusal> {
@@ -46,7 +50,7 @@ impl Validate for SessionKind {
 }
 
 /// A page's unfinished session as sent: any object, which the core reads by its kind.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct SessionObject(pub Value);
 
@@ -66,7 +70,7 @@ impl Validate for SessionObject {
 
 /// The session a save replaces, as the frontend last read or saved it (`session`, null when the
 /// profile had none): the core refuses a save over a session changed elsewhere since.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct SessionBase {
     pub session: Option<SessionObject>,
 }
@@ -93,7 +97,7 @@ impl Validate for SessionBase {
 }
 
 /// A played game to save: an object, whose fields the core checks.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct ArchivedGame(pub Value);
 
@@ -114,7 +118,9 @@ impl Validate for ArchivedGame {
 }
 
 /// A repertoire's key (`studyId:color`): 1 to 200 characters.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct RepertoireKey(pub String);
 
@@ -128,7 +134,9 @@ impl Validate for RepertoireKey {
 }
 
 /// A repertoire line: its UCI moves, as the spaced-repetition schedule names lines.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct RepertoireLine(pub String);
 
@@ -143,7 +151,7 @@ impl Validate for RepertoireLine {
 }
 
 /// A repertoire's missed positions to put back (Undo): how often each was missed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct MissCounts(pub Keyed<f64>);
 
@@ -199,7 +207,7 @@ fn study_pgn(pgn: &str, path: &str) -> Result<(), Refusal> {
 }
 
 /// A study's or a chapter's name to give: 1 to 120 characters, trimmed, as a chapter keeps it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct StudyName(pub String);
 
@@ -216,7 +224,7 @@ impl Validate for StudyName {
 /// A study chapter's PGN, as large as a chapter may be (`MAX_DOCUMENT`): what a save is based
 /// on. It was a game's `PgnText`, capped at 500,000 characters, so every save of a larger chapter
 /// was refused, and the editor tried it again for ever.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct ChapterPgn(pub String);
 
@@ -253,7 +261,7 @@ fn chapters(list: &[ChapterInput]) -> Result<(), Refusal> {
 
 /// The commands whose answers the recorded suites hold, by their `op`: an unknown one lists
 /// these (the commands added since are told apart before them).
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Clone, Copy, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", expecting = "a study command")]
 enum StudyOp {
     Save,
@@ -270,7 +278,7 @@ enum StudyOp {
     Duplicate,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", expecting = "an object")]
 struct SentSave {
     name: String,
@@ -279,7 +287,7 @@ struct SentSave {
     chapter_id: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentSaveChapters {
     name: String,
@@ -287,14 +295,14 @@ struct SentSaveChapters {
     id: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentNamed {
     id: String,
     name: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", expecting = "an object")]
 struct SentRenameChapter {
     id: String,
@@ -302,14 +310,14 @@ struct SentRenameChapter {
     name: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", expecting = "an object")]
 struct SentChapter {
     id: String,
     chapter_id: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentRestoreChapter {
     id: String,
@@ -317,7 +325,7 @@ struct SentRestoreChapter {
     index: u32,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", expecting = "an object")]
 struct SentMoveChapter {
     id: String,
@@ -325,7 +333,7 @@ struct SentMoveChapter {
     index: u32,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", expecting = "an object")]
 struct SentMarkCloud {
     id: String,
@@ -336,7 +344,7 @@ struct SentMarkCloud {
     chapters: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentOffline {
     account: String,
@@ -346,7 +354,7 @@ struct SentOffline {
     modified: Option<f64>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentStudy {
     id: String,

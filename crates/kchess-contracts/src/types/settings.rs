@@ -34,7 +34,7 @@ wire_enum!(#[doc = "Which games are reviewed automatically."] ReviewAuto, REVIEW
 });
 
 /// Colors of one light or dark variant of an app theme, as `#rgb` / `#rrggbb`. Optional ones are derived from the rest.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ThemePalette {
     /// Page background.
@@ -67,7 +67,7 @@ pub struct ThemePalette {
 }
 
 /// A color theme for the whole app. A theme with only one variant uses it in both light and dark mode.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AppTheme {
     pub id: String,
@@ -81,7 +81,7 @@ pub struct AppTheme {
     pub custom: Option<bool>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CustomThemeReport {
     pub themes: Vec<AppTheme>,
@@ -92,7 +92,7 @@ pub struct CustomThemeReport {
 }
 
 /// Preferences consumed by headless services.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CoreSettings {
     pub engine_path: String,
@@ -115,7 +115,7 @@ pub struct CoreSettings {
 }
 
 /// Presentation and desktop host preferences, preserved separately from the core API.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FrontendPreferences {
     pub appearance: Appearance,
@@ -200,7 +200,7 @@ pub struct FrontendPreferences {
 }
 
 /// Every setting: the core's preferences and the desktop's.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     #[serde(flatten)]

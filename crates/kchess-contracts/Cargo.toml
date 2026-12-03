@@ -9,6 +9,8 @@ publish.workspace = true
 [dependencies]
 kchess-domain.workspace = true
 serde.workspace = true
+# The wire schema (`kchess-contracts/tests/wire_schema.rs`).
+schemars.workspace = true
 serde_json.workspace = true
 kchess-hack = { version = "0.1", path = "../kchess-hack" }
 

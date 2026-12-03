@@ -18,7 +18,7 @@ const OFFLINE_TEXT: &str = "You’re offline. Choose Downloaded to use puzzles o
 const REJECTED_TEXT: &str = "Lichess did not accept the result: reconnect your account.";
 
 /// What the player chose to train: the account, theme, difficulty, colour and mode.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Selection {
     pub account: String,
@@ -29,7 +29,7 @@ pub struct Selection {
 }
 
 /// The session's attempts by outcome (`puzzle_progress::Outcome`), and its player moves.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Tally {
     pub solved: f64,
@@ -59,7 +59,7 @@ impl Tally {
 }
 
 /// How Lichess took the last result sent.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     pub win: bool,
@@ -86,7 +86,7 @@ crate::union!(
 );
 
 /// What the page shows of the session.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct State {
     pub phase: Phase,
@@ -109,7 +109,7 @@ pub struct State {
 
 /// Replaying the puzzles of a theme failed on Lichess: those left, and the choice they were
 /// asked for.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Replay {
     pub days: u32,
@@ -126,7 +126,7 @@ pub struct Replay {
     base: Selection,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 struct Attempt {
     key: u64,
@@ -151,7 +151,7 @@ struct Attempt {
 }
 
 /// A wrong first try: the index in the solution of the move it replaced, and the move played.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 struct WrongMove {
     index: usize,
@@ -159,7 +159,7 @@ struct WrongMove {
 }
 
 /// What the board knew at the first verdict.
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 struct VerdictFacts {
     win: bool,
@@ -177,7 +177,7 @@ fn counts_for_rating(mode: &str, hinted: bool) -> bool {
 const MAX_TRIES: usize = 32;
 
 /// What the session keeps private: replies are matched against these counters.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 struct Internal {
     load_gen: u64,
@@ -199,7 +199,7 @@ crate::union!(
 );
 
 /// Carried by a host call and handed back with its reply.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Resume {
     stage: Stage,
@@ -238,7 +238,7 @@ pub enum Request {
 }
 
 /// The failed puzzles asked for.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct ReplayQuery {
     pub account: String,
     pub days: u32,
@@ -246,7 +246,7 @@ pub struct ReplayQuery {
 }
 
 /// The downloaded puzzles asked for.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalQuery {
     pub theme: String,
@@ -256,7 +256,7 @@ pub struct LocalQuery {
 }
 
 /// The Lichess puzzle asked for; no colour for either.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Draw {
     pub account: String,
     pub angle: String,
@@ -266,7 +266,7 @@ pub struct Draw {
 }
 
 /// A puzzle's result as Lichess takes it.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Solve {
     pub account: String,
     pub angle: String,
@@ -287,7 +287,7 @@ pub struct Step {
 }
 
 /// The puzzle training session.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct PuzzleSession {
     state: State,
     internal: Internal,
@@ -304,7 +304,7 @@ struct Session<'a> {
 }
 
 /// What the board knew at the verdict.
-#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Detail {
     #[serde(default)]

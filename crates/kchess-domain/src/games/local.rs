@@ -14,7 +14,7 @@ use crate::records::games::GameEnd;
 pub const EVENT: &str = "Over the board (KChess)";
 
 /// Both sides' clocks, as a session keeps them.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct LocalClock {
     pub white: Clock,
     pub black: Clock,
@@ -38,7 +38,7 @@ impl LocalClock {
 }
 
 /// The session document and its pause flag.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct State {
     pub setup: Setup,
@@ -50,14 +50,14 @@ pub struct State {
 }
 
 /// What the game keeps beside the state: when the turn began.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Runtime {
     pub turn_started: f64,
 }
 
 /// A saved session: every field may be missing when it is read back.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Saved {
     pub setup: Option<Setup>,

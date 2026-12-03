@@ -10,7 +10,7 @@ use crate::variant::Variant;
 use crate::{js, position, rules};
 
 /// One puzzle, whichever source it came from.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Puzzle {
     pub id: String,
@@ -22,6 +22,7 @@ pub struct Puzzle {
     /// UCI moves, alternating player, opponent, … and ending with the player's move.
     pub solution: Vec<String>,
     #[serde(with = "crate::js::number")]
+    #[schemars(with = "f64")]
     pub rating: f64,
     pub themes: Vec<String>,
     #[serde(
@@ -29,6 +30,7 @@ pub struct Puzzle {
         skip_serializing_if = "Option::is_none",
         with = "crate::js::number::option"
     )]
+    #[schemars(with = "Option<f64>")]
     pub plays: Option<f64>,
     /// Lichess game the position came from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -40,7 +42,9 @@ pub struct Puzzle {
 }
 
 /// How a solve stands: still being played, solved, failed, or given up with its solution shown.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum PuzzleStatus {
     #[default]
@@ -58,7 +62,7 @@ impl PuzzleStatus {
 }
 
 /// Where a solve stands. `index` is the solution move the player must make next.
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleState {
     pub fen: String,
@@ -79,7 +83,7 @@ fn position_of(state: &PuzzleState) -> Option<VariantPosition> {
 }
 
 /// The state after the player's move, whether it was right, and the opponent's reply.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerMove {
     pub state: PuzzleState,

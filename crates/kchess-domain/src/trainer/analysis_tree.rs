@@ -66,7 +66,7 @@ pub fn with_comment_text(comment: &str, text: &str) -> String {
 }
 
 /// A move's annotation glyph ("!?") and its name.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Glyph {
     pub nag: f64,
     pub glyph: &'static str,
@@ -220,14 +220,14 @@ pub struct MoveInput<'a> {
 
 /// A legal move's place in the tree: the child's path and, unless the move was already tried,
 /// the node to append.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AddedMove {
     pub child_path: String,
     pub child: Option<NewNode>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct NewNode {
     pub uci: String,
     pub san: String,
@@ -265,7 +265,7 @@ pub fn line_end(path: &str, chain: &[String]) -> String {
 }
 
 /// The node to delete: its parent's path and its move (none at the root).
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DeletePlan {
     pub parent_path: String,

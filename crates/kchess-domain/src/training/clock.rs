@@ -8,7 +8,7 @@ use super::pad2;
 use crate::js;
 
 /// A value per side.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct Sides<T> {
     pub white: T,
     pub black: T,
@@ -32,7 +32,7 @@ impl<T: Copy> Sides<T> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ClockState {
     pub times: Sides<f64>,
@@ -44,7 +44,7 @@ pub struct ClockState {
 }
 
 /// The server's times for both sides.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SetData {
     pub white: f64,

@@ -5,21 +5,21 @@ use super::*;
 union!(#[doc = "Lifecycle stage of a tournament."] TournamentStatus { Created = "created", Started = "started", Finished = "finished" });
 
 /// A tournament's clock: seconds and seconds per move.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct TournamentClock {
     pub limit: Number,
     pub increment: Number,
 }
 
 /// The team a Swiss event belongs to.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct TournamentTeam {
     pub id: String,
     pub name: String,
 }
 
 /// An arena or Swiss tournament in a list.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TournamentSummary {
     pub id: String,
@@ -59,7 +59,7 @@ pub struct TournamentSummary {
 }
 
 /// The tournaments of the timeline, and notes about what could not be read.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TournamentList {
     pub arenas: Vec<TournamentSummary>,
@@ -72,7 +72,7 @@ pub struct TournamentList {
 }
 
 /// One row of a leaderboard.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TournamentStanding {
     pub rank: Number,
@@ -97,7 +97,7 @@ pub struct TournamentStanding {
 }
 
 /// One player of a team battle's team, with what they scored for it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct TeamPlayer {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -107,7 +107,7 @@ pub struct TeamPlayer {
 }
 
 /// One team of a team battle's standings, with its top players.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct TeamStanding {
     pub rank: Number,
     pub id: String,
@@ -116,7 +116,7 @@ pub struct TeamStanding {
 }
 
 /// A team battle's teams and how many of each team's leaders score.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TeamBattle {
     pub teams: Vec<TournamentTeam>,
@@ -128,7 +128,7 @@ pub struct TeamBattle {
 }
 
 /// An arena a player played, with their place in it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayedTournament {
     pub tournament: TournamentSummary,
@@ -140,7 +140,7 @@ pub struct PlayedTournament {
 }
 
 /// A player of an arena's featured game or of a game in progress.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TournamentPlayer {
     pub name: String,
@@ -151,7 +151,7 @@ pub struct TournamentPlayer {
 }
 
 /// A game between two tournament players, with their current ranks.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct TournamentGame {
     pub id: String,
     pub white: TournamentPlayer,
@@ -159,19 +159,20 @@ pub struct TournamentGame {
 }
 
 /// Seconds left on each clock.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct TournamentClocks {
     pub white: Number,
     pub black: Number,
 }
 
 /// The top game being played now in an arena.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TournamentFeatured {
     pub id: String,
     pub fen: String,
     #[serde(with = "kchess_domain::color::by_name")]
+    #[schemars(with = "kchess_domain::color::ColorName")]
     pub orientation: Color,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_move: Option<String>,
@@ -181,7 +182,7 @@ pub struct TournamentFeatured {
     pub clocks: Option<TournamentClocks>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TournamentPodium {
     pub name: String,
@@ -195,7 +196,7 @@ pub struct TournamentPodium {
 }
 
 /// An arena's totals once it has finished.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TournamentStats {
     pub games: Number,
@@ -207,7 +208,7 @@ pub struct TournamentStats {
 }
 
 /// What an arena's detail adds: the games being played and, once it has finished, its results.
-#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TournamentExtras {
     /// The top game being played now.
@@ -224,7 +225,7 @@ pub struct TournamentExtras {
 }
 
 /// The account's entry in a tournament.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TournamentMe {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -235,21 +236,21 @@ pub struct TournamentMe {
 }
 
 /// One entry condition and whether the account meets it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct TournamentCondition {
     pub condition: String,
     pub verdict: String,
 }
 
 /// Entry conditions and whether the account meets them.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct TournamentVerdicts {
     pub accepted: bool,
     pub list: Vec<TournamentCondition>,
 }
 
 /// One tournament, with the leaderboard, the games being played and (when finished) its results.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TournamentDetail {
     #[serde(flatten)]
@@ -285,7 +286,7 @@ pub struct TournamentDetail {
 }
 
 /// An arena to create on Lichess.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NewArena {
     /// Empty for a random Grandmaster name.
@@ -311,7 +312,7 @@ pub struct NewArena {
 }
 
 /// A Swiss event to create on Lichess for a team, or the new settings of one.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NewSwiss {
     /// Empty for a random Grandmaster name.
@@ -339,7 +340,7 @@ pub struct NewSwiss {
 }
 
 /// A tournament joined from KChess, kept until it ends so its account's event stream stays open.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct JoinedTournament {
     pub system: TournamentSystem,
     pub id: String,
@@ -348,6 +349,7 @@ pub struct JoinedTournament {
     pub name: String,
     /// When it ends (or a day after joining a Swiss), in milliseconds since the epoch.
     #[serde(with = "js_number")]
+    #[schemars(with = "f64")]
     pub until: f64,
 }
 
@@ -359,7 +361,7 @@ impl JoinedTournament {
 }
 
 /// A game of a bulk pairing: its id and its players' names.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct BulkGame {
     pub id: String,
     pub white: String,
@@ -368,7 +370,7 @@ pub struct BulkGame {
 
 /// Games Lichess creates at once between pairs of players (`/api/bulk-pairing`), scheduled by
 /// the account that made them. Times are milliseconds since the Unix epoch.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BulkPairing {
     pub id: String,
@@ -390,21 +392,21 @@ pub struct BulkPairing {
     pub scheduled_at: i64,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, schemars::JsonSchema)]
 pub struct BulkClock {
     pub limit: u32,
     pub increment: u32,
 }
 
 /// Two players to pair: the first takes White.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct BulkPair {
     pub white: String,
     pub black: String,
 }
 
 /// An extra rule of a bulk pairing's games, as Lichess names it.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, schemars::JsonSchema)]
 pub enum BulkRule {
     #[serde(rename = "noAbort")]
     NoAbort,
@@ -441,7 +443,7 @@ impl BulkRule {
 
 /// A bulk pairing to schedule. Every player is an account connected here: Lichess takes each
 /// player's own login, and KChess holds only those of its accounts.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NewBulkPairing {
     pub pairs: Vec<BulkPair>,

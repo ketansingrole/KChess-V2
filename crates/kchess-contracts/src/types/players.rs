@@ -28,7 +28,7 @@ wire_enum!(#[doc = "What a connected account can do about a player on Lichess."]
 
 /// A Lichess user as its profile (`profile`) and the many-players lookup (`profiles`) report
 /// them: what KChess reads of it. Lichess leaves out what a user has not got.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessUser {
     #[serde(default)]
@@ -84,7 +84,7 @@ impl LichessUser {
 }
 
 /// A user's record in one rating category (or their Storm and Streak bests).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UserPerf {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -105,7 +105,7 @@ pub struct UserPerf {
 }
 
 /// A user's lifetime games.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct UserCount {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub all: Option<i64>,
@@ -118,35 +118,36 @@ pub struct UserCount {
 }
 
 /// Time spent playing, in seconds: it grows with every finished game.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct PlayTime {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub total: Option<i64>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct UserBio {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bio: Option<String>,
 }
 
 /// An account's puzzle results over a period, as Lichess reports them.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct PuzzleDashboard {
     #[serde(default)]
     pub global: PuzzleResults,
     /// By theme key, in Lichess's order.
     #[serde(default, with = "ordered_map")]
+    #[schemars(with = "Vec<(String, PuzzleTheme)>")]
     pub themes: Vec<(String, PuzzleTheme)>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct PuzzleTheme {
     #[serde(default)]
     pub results: PuzzleResults,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleResults {
     /// Puzzles played.
@@ -163,7 +164,7 @@ pub struct PuzzleResults {
 }
 
 /// Anyone's Storm results: the high scores and the days played lately.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct StormDashboard {
     #[serde(default)]
     pub high: StormHighs,
@@ -171,7 +172,7 @@ pub struct StormDashboard {
     pub days: Vec<StormDay>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StormHighs {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -185,7 +186,7 @@ pub struct StormHighs {
 }
 
 /// One day's Storm runs.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct StormDay {
     /// The day, `YYYY/MM/DD`.
     #[serde(rename = "_id", default)]
@@ -241,7 +242,7 @@ pub mod ordered_map {
 }
 
 /// A game in a player's record: the opponent and when.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PerfResult {
     pub opponent: String,
@@ -251,7 +252,7 @@ pub struct PerfResult {
 }
 
 /// Lichess's game counts for one speed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PerfCount {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -276,7 +277,7 @@ pub struct PerfCount {
 }
 
 /// A rating and the game it came from.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PerfMark {
     pub rating: f64,
@@ -284,7 +285,7 @@ pub struct PerfMark {
     pub game_id: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PerfStreak {
     pub current: i64,
@@ -292,7 +293,7 @@ pub struct PerfStreak {
 }
 
 /// One player's record in one rating category, as Lichess's perf page shows it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PerfStats {
     pub perf: PerfType,
@@ -322,7 +323,7 @@ pub struct PerfStats {
     pub loss_streak: PerfStreak,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CrosstableMatchup {
     pub users: BTreeMap<String, f64>,
@@ -330,7 +331,7 @@ pub struct CrosstableMatchup {
 }
 
 /// Two players' lifetime score against each other (and in their current match, if any).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Crosstable {
     /// Lower-cased username → points (wins plus half-points for draws).
@@ -341,7 +342,7 @@ pub struct Crosstable {
 }
 
 /// Whether a connected account follows or blocks a player on Lichess.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessRelation {
     pub following: bool,
@@ -349,7 +350,7 @@ pub struct LichessRelation {
 }
 
 /// One place on a Lichess leaderboard.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LeaderboardEntry {
     pub username: String,
@@ -363,7 +364,7 @@ pub struct LeaderboardEntry {
 }
 
 /// One rating category's top ten, from Lichess's overview of every leaderboard (`GET /api/player`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TopList {
     pub perf: PerfType,
@@ -371,7 +372,7 @@ pub struct TopList {
 }
 
 /// A private note the account wrote about a player, seen by the account alone.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerNote {
     pub text: String,
@@ -381,7 +382,7 @@ pub struct PlayerNote {
 
 /// A player on FIDE's rating lists, as Lichess shows them. FIDE leaves out what a player has
 /// not got: a title, a birth year, a rating in a time control.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FidePlayer {
     /// Their FIDE id.
@@ -406,7 +407,7 @@ pub struct FidePlayer {
 }
 
 /// A FIDE rating from one month's list on.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FideRatingPoint {
     pub year: u16,
@@ -417,7 +418,7 @@ pub struct FideRatingPoint {
 
 /// A FIDE player's rating history in each time control, oldest first. A rating holds until the
 /// next point: of months in a row at one rating only the first and last are listed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FideRatingHistory {
     pub standard: Vec<FideRatingPoint>,
@@ -426,7 +427,7 @@ pub struct FideRatingHistory {
 }
 
 /// A player whose name starts with what was typed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerSuggestion {
     pub username: String,
@@ -454,7 +455,7 @@ union!(
 );
 
 /// One line of a player's activity or of a timeline, ready to show.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityItem {
     pub kind: ActivityKind,
@@ -471,14 +472,14 @@ pub struct ActivityItem {
 }
 
 /// A rating before and after a day's games or puzzles.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
 pub struct RatingChange {
     pub before: f64,
     pub after: f64,
 }
 
 /// A day of a player's Lichess activity, newest first.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityDay {
     /// Start of the day, epoch milliseconds.
@@ -487,7 +488,7 @@ pub struct ActivityDay {
 }
 
 /// One line of the Following list's timeline (what its players did), newest first.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TimelineEntry {
     /// Start of the day, epoch milliseconds.
@@ -498,7 +499,7 @@ pub struct TimelineEntry {
 }
 
 /// A followed player's Lichess ratings, of the categories they have one in.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FollowedRatings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -512,7 +513,7 @@ pub struct FollowedRatings {
 }
 
 /// A player one of the connected accounts follows on Lichess.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FollowedUser {
     pub username: String,
@@ -527,7 +528,7 @@ pub struct FollowedUser {
     pub dismissed: bool,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FollowingProblem {
     pub account: String,
@@ -536,7 +537,7 @@ pub struct FollowingProblem {
     pub needs_reconnect: bool,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FollowingReport {
     pub users: Vec<FollowedUser>,
@@ -545,7 +546,7 @@ pub struct FollowingReport {
 
 /// Lichess's view of one user's connection. `signal` runs 1 (poor, lag > 500 ms) to 4 (great,
 /// lag < 150 ms).
-#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UserPresence {
     pub online: bool,
@@ -557,7 +558,7 @@ pub struct UserPresence {
     pub playing_id: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PresenceReport {
     /// Lower-cased username → status; users Lichess did not report are absent.

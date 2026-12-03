@@ -48,7 +48,9 @@ fn narrow(n: u64) -> u32 {
 /* ── Lichess puzzles ── */
 
 /// A puzzle's id, as a lichess.org/training link names it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct PuzzleId(pub String);
 
@@ -62,7 +64,9 @@ impl Validate for PuzzleId {
 }
 
 /// A puzzle theme's or opening's key, as Lichess names them (`fork`, `mix`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct PuzzleAngle(pub String);
 
@@ -75,7 +79,9 @@ impl Validate for PuzzleAngle {
 }
 
 /// A Lichess puzzle race's id, as a lichess.org/racer link names it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct RacerId(pub String);
 
@@ -89,7 +95,7 @@ impl Validate for RacerId {
 }
 
 /// How many days of results to show: 1 to 365.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct Days(pub u32);
 
@@ -100,7 +106,7 @@ impl Validate for Days {
 }
 
 /// How many recent puzzle results to show: 1 to 200.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct ActivityMax(pub u32);
 
@@ -110,7 +116,7 @@ impl Validate for ActivityMax {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentPuzzleRequest {
     account: String,
@@ -152,7 +158,7 @@ impl Validate for PuzzleRequest {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentPuzzleSolve {
     account: String,
@@ -186,7 +192,7 @@ impl Validate for PuzzleSolveRequest {
 
 /* ── The puzzle database and the attempt log ── */
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object", rename_all = "camelCase")]
 struct SentLocalQuery {
     theme: Option<String>,
@@ -219,7 +225,7 @@ impl Validate for LocalPuzzleQuery {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentLadderQuery {
     from: u64,
@@ -246,7 +252,7 @@ impl Validate for LocalLadderQuery {
 }
 
 /// A puzzle as the trainer shows it, as the attempt log keeps it.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object", rename_all = "camelCase")]
 struct SentAttemptPuzzle {
     id: String,
@@ -259,14 +265,14 @@ struct SentAttemptPuzzle {
     game_id: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentWrongMove {
     index: u64,
     uci: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentAttempt {
     puzzle: SentAttemptPuzzle,
@@ -361,7 +367,7 @@ impl Validate for PuzzleAttemptInput {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentProgressQuery {
     today: String,
@@ -390,6 +396,8 @@ impl Validate for RunKind {
 }
 
 /// One value of a run's detail: a string, number or flag.
+#[derive(schemars::JsonSchema)]
+#[schemars(untagged)]
 enum DetailValue {
     Flag(bool),
     Number(f64),
@@ -424,7 +432,7 @@ impl<'de> Deserialize<'de> for DetailValue {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentRun {
     kind: String,
@@ -481,7 +489,7 @@ impl Validate for RunInput {
 /* ── The voice log ── */
 
 /// A logged phrase's id.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct VoiceId(pub i64);
 
@@ -492,7 +500,7 @@ impl Validate for VoiceId {
 }
 
 /// How many logged phrases to list: 1 to 5000.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct VoiceLimit(pub u32);
 
@@ -502,14 +510,14 @@ impl Validate for VoiceLimit {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentWord {
     word: String,
     conf: f64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object", rename_all = "camelCase")]
 struct SentVoiceAttempt {
     source: String,
@@ -576,7 +584,7 @@ impl Validate for VoiceAttemptInput {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentVoiceUpdate {
     outcome: Option<String>,

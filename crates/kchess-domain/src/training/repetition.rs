@@ -33,7 +33,7 @@ pub type RepertoireSchedule = Keyed<Keyed<Card>>;
 pub type RepertoireMisses = Keyed<Keyed<serde_json::Number>>;
 
 /// One line's place in the schedule.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Card {
     /// Days until the next review after a right answer; 0 after a lapse.
