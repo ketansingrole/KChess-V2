@@ -55,7 +55,12 @@ fn follow_assistance(cx: &mut App) -> (Subscription, Task<()>) {
     let reports = Reports::default();
     let tell = |assistance: Assistance, cx: &mut App| {
         crate::live_game::handle(cx).update(cx, |live, cx| {
-            live.set(assistance == Assistance::Allowed, false, cx)
+            let pause = match assistance {
+                Assistance::Allowed => None,
+                Assistance::LiveGame => Some(crate::live_game::Pause::LiveGame),
+                Assistance::Unverified => Some(crate::live_game::Pause::Unverified),
+            };
+            live.set(pause, false, cx)
         });
     };
     let resume = core.request(calls::ResumeOnline {});

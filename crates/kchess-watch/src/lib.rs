@@ -1631,8 +1631,13 @@ mod tests {
         };
         let live = |app: &mut kchess_board::testing::Started, allowed: bool, busy: bool| {
             app.with_window(|_, cx| {
-                kchess_board::live_game::handle(cx)
-                    .update(cx, |live, cx| live.set(allowed, busy, cx))
+                kchess_board::live_game::handle(cx).update(cx, |live, cx| {
+                    live.set(
+                        (!allowed).then_some(kchess_board::live_game::Pause::LiveGame),
+                        busy,
+                        cx,
+                    )
+                })
             })
         };
         assert_eq!(read(&mut app), (true, true, false), "no live game");
