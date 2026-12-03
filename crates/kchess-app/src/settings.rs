@@ -817,7 +817,7 @@ mod tests {
         change(&mut this, start, |s| s.frontend.zen_mode = true);
         let back = change(&mut this, start, |s| s.frontend.zen_mode = false);
         assert_eq!(back.changes[0].switched_on(), Some(false));
-        assert_eq!(back.changes[0].before.frontend.zen_mode, true);
+        assert!(back.changes[0].before.frontend.zen_mode);
     }
 
     #[test]
