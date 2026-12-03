@@ -34,7 +34,6 @@ packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-h
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }
-kchess-core-store = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

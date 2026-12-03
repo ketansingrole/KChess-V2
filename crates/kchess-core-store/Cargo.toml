@@ -29,9 +29,6 @@ kchess-hack = { version = "0.1", path = "../kchess-hack" }
 [features]
 # Set by `cargo xtask package` through `kchess-core/packaged`: the development overrides are ignored.
 packaged = ["kchess-core-base/packaged"]
-# The store's helpers for the tests of the services built on it (`store::in_memory`,
-# `usage::UsageLog`).
-test-support = []
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }

@@ -611,9 +611,9 @@ pub struct StoreContext<'a> {
     pub cache: &'a StoreCache,
 }
 
-/// Runs `work` over a fresh, migrated database in memory (the services' tests reach it through
-/// `test-support`).
-#[cfg(any(test, feature = "test-support"))]
+/// Tests: runs `work` over a fresh, migrated database in memory. Built always, as `test_host` is:
+/// behind a feature, the services' tests built the store and every crate above it a second time.
+#[doc(hidden)]
 #[allow(
     clippy::expect_used,
     reason = "tests only: a database in memory that fails to open fails the test"

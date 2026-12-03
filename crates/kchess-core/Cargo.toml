@@ -78,7 +78,6 @@ rustix = { version = "1", features = ["fs", "process"] }
 packaged = ["kchess-host/packaged", "kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-core-lichess/packaged", "kchess-core-gamedb/packaged", "kchess-core-engine/packaged"]
 
 [dev-dependencies]
-kchess-core-store = { workspace = true, features = ["test-support"] }
 # The loopback HTTP fixture's request parsing and response heads (`tests/support/lichess_http.rs`).
 kchess-testkit.workspace = true
 # A clock the tests stop and move on (`#[tokio::test(start_paused = true)]`, `time.rs`).
