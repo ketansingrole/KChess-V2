@@ -30,7 +30,8 @@ crates/
   kchess-ui/             The app's design system over GPUI Kit: theme, motion, the line chart
                          (`docs/app-crates.md`: splitting the app into crates)
   kchess-app/            The app's services: the core as the app holds it, Settings, view
-                         preferences, the log, a page's loading, quitting
+                         preferences, the log, a page's loading, quitting, the setting notice
+                         with Undo, the accounts' Lichess engines
   kchess-board/          The board and what every board page shares: game sessions, notation,
                          sounds, voice and the microphone, what pages know of the live game,
                          the puzzle board and database, exporting games, finding players
