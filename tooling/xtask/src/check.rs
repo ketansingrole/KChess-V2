@@ -29,10 +29,11 @@ fn format() -> Result {
 
 /// Every target, with the app's frame benchmarks (`bench`) too: nothing else builds them, and
 /// they once stopped compiling unnoticed when the pages they drive changed. Then the app as it
-/// ships: the first run unifies the tests' features (`test-support`) into every UI crate, so the
-/// UI crates as they ship were never linted, and `kchess-app`'s shipped code once failed clippy
-/// unseen on `main`. After the first run it takes 5 s with the UI crates to check, 2–3 s after
-/// a one-file edit in `kchess-app` (this Mac, 2026-12-03).
+/// ships, without `embedded-core` or the tests' features. The first run unifies `bench`, which
+/// turns `embedded-core` on, and the tests' `test-support` into every UI crate, so the app as it
+/// ships was otherwise built only by packaging and never linted: `kchess-app`'s shipped code once
+/// failed clippy unseen on `main`. After the first run it takes 5 s with the UI crates to check,
+/// 2–3 s after a one-file edit in `kchess-app` (this Mac, 2026-12-03).
 fn clippy_workspace() -> Result {
     run(
         "cargo",
