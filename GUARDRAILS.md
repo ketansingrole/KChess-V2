@@ -58,6 +58,11 @@ thing and to a plain list that says what it should hold, and the two compared af
 refused commands included. `store::studies`'s `random_commands_leave_the_library_its_model_expects`
 is the pattern.
 
+A page's own behaviour (what it shows while a read is out, which answer wins when two race, how
+it reads a failure) is tested in its crate over a scripted core (`kchess_board::testing::Started::
+scripted`, `docs/app-crates.md`): the test makes the order of answers and events, so a race a
+loaded runner hits now and then fails on every run, here first.
+
 The app's end-to-end tests (`apps/gpui/src/e2e`) run the whole app headless over a fresh profile
 with the scripted engine: `cargo test -p kchess-gpui e2e::`, or one area with `e2e::computer`.
 They run with the app's unit tests in `cargo xtask check`, and in CI's `gpui` job on macOS,

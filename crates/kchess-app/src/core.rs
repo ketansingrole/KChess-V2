@@ -47,6 +47,10 @@ pub struct CoreBridge {
     /// Where the delayed events stand (`deliver`), which answers wait on.
     #[cfg(any(test, feature = "test-support"))]
     order: Arc<std::sync::OnceLock<Order<ClientEvent>>>,
+    /// The test's scripted core, which answers every call in place of a core
+    /// (`crate::scripted`).
+    #[cfg(any(test, feature = "test-support"))]
+    script: Option<crate::scripted::Script>,
 }
 
 /// The method whose answers are held back, and the signal that releases them.
@@ -129,6 +133,24 @@ impl CoreBridge {
             tasks: tokio_util::task::TaskTracker::new(),
             #[cfg(any(test, feature = "test-support"))]
             order: Arc::default(),
+            #[cfg(any(test, feature = "test-support"))]
+            script: None,
+        }
+    }
+
+    /// A bridge to no core, whose calls `script` answers on the caller's executor
+    /// (`crate::scripted::start`). Its runtime starts no thread.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn scripted(script: crate::scripted::Script) -> CoreBridge {
+        #[allow(clippy::expect_used, reason = "tests only: a runtime with no thread")]
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .expect("a runtime with no thread");
+        CoreBridge {
+            script: Some(script),
+            jitter: None,
+            ..CoreBridge::new(runtime, CoreHandle::detached())
         }
     }
 
@@ -170,6 +192,10 @@ impl CoreBridge {
 
     /// This app's connection on the core: `origin` of its own writes in `profile:changed`.
     pub fn connection(&self) -> u64 {
+        #[cfg(any(test, feature = "test-support"))]
+        if self.script.is_some() {
+            return crate::scripted::CONNECTION;
+        }
         self.handle.connection()
     }
 
@@ -273,13 +299,20 @@ impl CoreBridge {
     where
         C::Answer: Send,
     {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(script) = &self.script {
+            return futures::future::Either::Left(self.scripted_answer(script, call));
+        }
         let waiting = Waiting::start(&self.waiting);
         let answer = self.held_back::<C, _>(self.handle.request(call));
         let answer = self.run(answer, true);
-        async move {
+        let answer = async move {
             let _waiting = waiting;
             answer.await
-        }
+        };
+        #[cfg(any(test, feature = "test-support"))]
+        let answer = futures::future::Either::Right(answer);
+        answer
     }
 
     /// The calls this app has sent the core and not yet had answered, and the core's events it
@@ -303,8 +336,32 @@ impl CoreBridge {
     where
         C::Answer: Send,
     {
-        let answer = self.held_back::<C, _>(self.handle.request(call));
-        self.spawn(answer)
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(script) = &self.script {
+            return futures::future::Either::Left(self.scripted_answer(script, call));
+        }
+        let answer = self.spawn(self.held_back::<C, _>(self.handle.request(call)));
+        #[cfg(any(test, feature = "test-support"))]
+        let answer = futures::future::Either::Right(answer);
+        answer
+    }
+
+    /// `script`'s answer to `call`, counted in `waiting` until taken.
+    #[cfg(any(test, feature = "test-support"))]
+    fn scripted_answer<C: CoreCall + Send + 'static>(
+        &self,
+        script: &crate::scripted::Script,
+        call: C,
+    ) -> impl Future<Output = Result<C::Answer, CoreError>> + Send + 'static + use<C>
+    where
+        C::Answer: Send,
+    {
+        let waiting = Waiting::start(&self.waiting);
+        let answer = script.request(call);
+        async move {
+            let _waiting = waiting;
+            answer.await
+        }
     }
 
     /// `answer`, held back while a test holds the answers to `C` (`CoreBridge::hold`).
@@ -347,6 +404,10 @@ impl CoreBridge {
     {
         crate::slow_calls::call("a core call waited for (AppCore::request_now)");
         let answer = self.request(call);
+        #[cfg(any(test, feature = "test-support"))]
+        if self.script.is_some() {
+            return futures::executor::block_on(answer);
+        }
         self.runtime.block_on(answer)
     }
 
@@ -356,7 +417,15 @@ impl CoreBridge {
         id: u64,
         reply: HostReply,
     ) -> impl Future<Output = Result<(), CoreError>> + use<> {
-        self.spawn(self.handle.reply(id, reply))
+        #[cfg(any(test, feature = "test-support"))]
+        if self.script.is_some() {
+            drop((id, reply));
+            return futures::future::Either::Left(std::future::ready(Ok(())));
+        }
+        let answer = self.spawn(self.handle.reply(id, reply));
+        #[cfg(any(test, feature = "test-support"))]
+        let answer = futures::future::Either::Right(answer);
+        answer
     }
 
     /// Done with the core: an embedded one cancels its work and releases the profile, waiting at
@@ -364,6 +433,11 @@ impl CoreBridge {
     #[track_caller]
     pub fn close(&self) {
         crate::slow_calls::call("the core closing (AppCore::close)");
+        #[cfg(any(test, feature = "test-support"))]
+        if self.script.is_some() {
+            self.closing.cancel();
+            return;
+        }
         let handle = self.handle.clone();
         let closing = self.runtime.spawn(async move { handle.close().await });
         self.runtime

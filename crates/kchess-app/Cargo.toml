@@ -7,9 +7,13 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-# What the app's end-to-end tests check with: the slow calls a frame made (`slow_calls::drawing`);
-# and a real core for the tests of the crates the app is built from (`tests::start_core`).
-test-support = ["dep:kchess-core", "dep:kchess-service", "dep:kchess-testkit", "dep:tempfile", "dep:tokio-util"]
+# What the app's end-to-end tests check with: the slow calls a frame made (`slow_calls::drawing`),
+# the seeded delays (`jitter.rs`), the log as a test reads it, and a scripted core that answers
+# in the test's place (`scripted.rs`), which builds no core.
+test-support = ["dep:kchess-testkit", "dep:tempfile", "dep:tokio-util"]
+# A real core for the tests of the crates the app is built from (`tests::start_core`): its
+# tests then build the core, and run again whenever it changes.
+real-core = ["test-support", "dep:kchess-core", "dep:kchess-service"]
 
 [dependencies]
 kchess-contracts.workspace = true
