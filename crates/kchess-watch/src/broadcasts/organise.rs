@@ -403,9 +403,9 @@ impl WatchPage {
             }
             BroadcastScope::Tour => (tour.id.clone(), tour.name.clone()),
         };
-        let ask = kchess_database::target::Ask {
+        let ask = kchess_board::database_target::Ask {
             title: "Download games",
-            choices: kchess_database::target::targets(
+            choices: kchess_board::database_target::targets(
                 cx.global::<GameDbHandle>().0.read(cx).databases(cx),
                 None,
             ),
@@ -415,7 +415,7 @@ impl WatchPage {
             confirm: "Download".to_string(),
             glyph: "download",
         };
-        kchess_database::target::open(ask, window, cx, move |into, name, _, cx| {
+        kchess_board::database_target::open(ask, window, cx, move |into, name, _, cx| {
             let db = cx.global::<GameDbHandle>().0.clone();
             db.update(cx, |db, cx| {
                 db.install_broadcast(scope, id.clone(), into.clone(), name.clone(), cx)

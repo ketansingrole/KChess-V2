@@ -631,6 +631,88 @@ fn a_ui_crate_reaching_the_core_is_named_with_its_path() {
     );
 }
 
+/* A page crate links into another page through `kchess_nav::link`, never by naming its crate. */
+
+/// The crates that each hold one or more of the app's pages.
+const PAGE_CRATES: [&str; 8] = [
+    "kchess-database",
+    "kchess-history",
+    "kchess-home",
+    "kchess-local",
+    "kchess-practice",
+    "kchess-puzzles",
+    "kchess-studies",
+    "kchess-watch",
+];
+
+/// The page crates one may depend on, with why. Home lists Today's practice, which Practice works
+/// out (`kchess_practice::today`) from its repertoire lines and drills.
+const PAGE_CRATE_DEPENDENCIES: [(&str, &str); 1] = [("kchess-home", "kchess-practice")];
+
+/// Each page crate that depends on another, outside `PAGE_CRATE_DEPENDENCIES`, as `from → to`.
+/// Opening another page goes through `kchess_nav::link::Link`, and what two pages draw alike sits
+/// in `kchess-board` (`game_rows`, `database_target`): naming another page's crate rebuilt the
+/// page after every edit to the other and kept them from building side by side (2026-12-03:
+/// Home named History, Puzzles and Practice; Database, Studies and Practice named one each; Watch
+/// named Database).
+fn page_crates_naming_another(metadata: &serde_json::Value) -> Vec<String> {
+    let mut found = Vec::new();
+    for package in metadata["packages"].as_array().into_iter().flatten() {
+        let Some(name) = package["name"].as_str() else {
+            continue;
+        };
+        if !PAGE_CRATES.contains(&name) {
+            continue;
+        }
+        for dependency in package["dependencies"].as_array().into_iter().flatten() {
+            let Some(used) = dependency["name"].as_str() else {
+                continue;
+            };
+            let allowed = PAGE_CRATE_DEPENDENCIES.contains(&(name, used));
+            if dependency["kind"].is_null() && PAGE_CRATES.contains(&used) && !allowed {
+                found.push(format!("{name} → {used}"));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+#[test]
+fn no_page_crate_names_another() {
+    let text = crate::util::output(
+        "cargo",
+        &["metadata", "--no-deps", "--format-version", "1", "--locked"],
+    )
+    .expect("cargo metadata");
+    let metadata = serde_json::from_str(&text).expect("its JSON");
+    let found = page_crates_naming_another(&metadata);
+    assert!(
+        found.is_empty(),
+        "a page crate names another; follow a `kchess_nav::link::Link` instead: {found:?}"
+    );
+}
+
+#[test]
+fn a_page_crate_naming_another_is_found_but_not_an_allowed_one() {
+    let dependency =
+        |name: &str, kind: Option<&str>| serde_json::json!({ "name": name, "kind": kind });
+    let metadata = serde_json::json!({ "packages": [
+        { "name": "kchess-watch", "dependencies": [
+            dependency("kchess-database", None),
+            dependency("kchess-board", None),
+            // A test's: never in the page's own build.
+            dependency("kchess-history", Some("dev")),
+        ]},
+        { "name": "kchess-home", "dependencies": [dependency("kchess-practice", None)] },
+        { "name": "kchess-gpui", "dependencies": [dependency("kchess-watch", None)] },
+    ]});
+    assert_eq!(
+        page_crates_naming_another(&metadata),
+        ["kchess-watch → kchess-database"]
+    );
+}
+
 /* The app's look: rules that hold across every page, which no test of one page can see. */
 
 /// The app's shipped sources, as (path from the repository root, text before its test module).

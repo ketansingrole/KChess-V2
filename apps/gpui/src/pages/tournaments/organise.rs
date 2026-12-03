@@ -16,7 +16,6 @@ use super::{Action, TournamentsPage};
 use crate::assets::icon;
 use crate::core::AppCore;
 use crate::game_db::GameDbHandle;
-use crate::pages::database;
 use crate::theme::Palette;
 use crate::widgets::{self, Choice};
 
@@ -121,9 +120,9 @@ impl TournamentsPage {
             return;
         };
         let (system, id) = (detail.summary.system, detail.summary.id.clone());
-        let ask = database::target::Ask {
+        let ask = kchess_board::database_target::Ask {
             title: "Download games",
-            choices: database::target::targets(
+            choices: kchess_board::database_target::targets(
                 cx.global::<GameDbHandle>().0.read(cx).databases(cx),
                 None,
             ),
@@ -134,7 +133,7 @@ impl TournamentsPage {
             glyph: "download",
         };
         // The picker closes itself before handing over the choice.
-        database::target::open(ask, window, cx, move |into, name, _, cx| {
+        kchess_board::database_target::open(ask, window, cx, move |into, name, _, cx| {
             let db = cx.global::<GameDbHandle>().0.clone();
             db.update(cx, |db, cx| {
                 db.install_tournament(system, id.clone(), into.clone(), name.clone(), cx)
