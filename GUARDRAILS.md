@@ -49,8 +49,14 @@ notifications that go stale while the phone plays, in a game that comes back to 
 position: each reply landed on the turn it was confirmed for, once. `challenges` sends, abandons
 and withdraws challenges and answers Bob's: one given up on is withdrawn on Lichess, an answer
 goes once, a settled challenge leaves the inbox and an accepted game reaches the board.
-`SEED=<n>` replays a run exactly, `SIM_TRACE=1` prints each run. A change to
-online play, streams or the request policy adds the fault or the step it is about there.
+`tournaments` joins an arena, pauses in it and comes back: every game it pairs reaches the board
+by itself and is played out, even when its start arrives before the last game's end.
+`SEED=<n>` replays a run exactly, `SIM_TRACE=1` prints each run. The core's blocking work (its
+credential store, its files) runs on real threads, so two requests can reach the simulated
+Lichess at one instant in either order: each request, and each thing Lichess does by itself,
+draws from a generator of its own, made from the seed and what it is, never from a shared one.
+A change to online play, streams or the request policy adds the fault or the step it is about
+there.
 
 A store or other state that many commands change is tested against a model of it: random
 commands (`kchess_testkit::random`, whose failures name their `SEED`), each applied to the real

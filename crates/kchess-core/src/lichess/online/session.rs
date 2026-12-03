@@ -540,6 +540,12 @@ impl OnlineSession {
             match started {
                 super::state::Started::OnBoard => {}
                 super::state::Started::ListedOnly => {
+                    // Opened once the board's game ends: an arena pairs the next game as soon
+                    // as the last one ends, and with the stream down meanwhile its start can
+                    // arrive before that end does (2026-12-03, `simulation::tournaments`).
+                    if !correspondence {
+                        self.st().queued_game = game_id.clone();
+                    }
                     // A real-time game beside the board's locks assistance until it ends, as
                     // one the Board API cannot play does: the board's ending would lend it.
                     self.started_elsewhere(&game_id, correspondence);
@@ -574,6 +580,7 @@ impl OnlineSession {
                 }
             }
             self.refresh_assistance();
+            self.open_queued();
         }
         self.emit(CoreEvent::OnlineEvent(read));
     }
