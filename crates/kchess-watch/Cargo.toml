@@ -13,8 +13,6 @@ test-support = ["kchess-board/test-support"]
 [dependencies]
 kchess-app.workspace = true
 kchess-board.workspace = true
-# The database picker for a broadcast's download (`kchess_database::target`).
-kchess-database.workspace = true
 kchess-contracts.workspace = true
 # Lichess pictures build their HTTP client there (`kchess_host::http`).
 kchess-host.workspace = true

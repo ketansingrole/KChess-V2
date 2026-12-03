@@ -766,6 +766,12 @@ impl PageView for PuzzlesPage {
         PuzzlesPage::new(window, cx)
     }
 
+    fn follow(&mut self, link: kchess_nav::link::Link, _: &mut Window, cx: &mut Context<Self>) {
+        if let kchess_nav::link::Link::ReviewPuzzles(puzzles) = link {
+            self.review(puzzles, cx);
+        }
+    }
+
     fn shown(this: &Entity<Self>, _again: bool, window: &mut Window, cx: &mut App) {
         this.update(cx, |puzzles, cx| puzzles.shown(window, cx));
     }
@@ -827,7 +833,7 @@ pub fn open_puzzle(id: String, window: &mut Window, cx: &mut App) {
 
 /// Play the missed puzzles due, one after another, on Puzzles → Train.
 pub fn review_missed(puzzles: Vec<Puzzle>, window: &mut Window, cx: &mut App) {
-    kchess_nav::shell::show::<PuzzlesPage>(window, cx, move |page, _, cx| page.review(puzzles, cx));
+    kchess_nav::link::follow(kchess_nav::link::Link::ReviewPuzzles(puzzles), window, cx);
 }
 
 /// A Lichess puzzle race's results, over the Puzzles page.

@@ -21,7 +21,7 @@ mod manage;
 mod merge;
 mod player;
 mod report;
-pub mod target;
+use kchess_board::database_target as target;
 mod tidy;
 
 use gpui_kit::base::TestSupportExt as _;
@@ -42,6 +42,7 @@ use kchess_contracts::types::{
     GameDbSide, GameDbSort, GameDbStructure, Speed,
 };
 use kchess_domain::gamedb::patterns::{Material, Placement};
+use kchess_nav::link::Link;
 use kchess_nav::page::{ActionInfo, Page, PageAction, PageView};
 use kchess_nav::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
 use kchess_ui::icon;
@@ -919,7 +920,13 @@ impl DatabasePage {
         cx.spawn_in(window, async move |_, cx| {
             let pgn = request.await;
             cx.update(|window, cx| match pgn {
-                Ok(pgn) => kchess_practice::guess_moves(&pgn, Some(side), window, cx),
+                Ok(pgn) => {
+                    let link = Link::GuessMoves {
+                        pgn,
+                        side: Some(side),
+                    };
+                    kchess_nav::link::follow(link, window, cx)
+                }
                 Err(cause) => window.push_notification(
                     Notification::error(loading::failure("database", &cause))
                         .title("Could not open the game"),

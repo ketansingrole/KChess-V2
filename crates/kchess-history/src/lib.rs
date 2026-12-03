@@ -27,6 +27,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::Username;
 use kchess_contracts::types::{HistoryKind, LichessGame, PlayedGame, Reply};
 use kchess_domain::variant::Variant;
+use kchess_nav::link::Link;
 use kchess_nav::page::PageView;
 use serde_json::json;
 use shakmaty::Color;
@@ -42,8 +43,11 @@ pub mod lichess;
 mod list;
 use crate::theme::Palette;
 use crate::widgets::Pressable as _;
-use crate::widgets::{KeyboardFocus as _, Look, Pill};
+use crate::widgets::{KeyboardFocus as _, Pill};
 use kchess_board::analysis::Opening;
+use kchess_board::game_rows::{
+    BADGE_WIDTH, badge, move_count, opening_name, opening_names_shown, opponent,
+};
 use list::*;
 
 const PAGE_SIZE: usize = 20;
@@ -85,21 +89,6 @@ fn filter_of(outcome: &str) -> Option<Filter> {
     })
 }
 
-/// Whether openings are named (Settings → Gameplay → _Show opening names_).
-pub fn opening_names_shown(cx: &App) -> bool {
-    crate::settings::frontend(cx).show_opening_name
-}
-
-/// A played game's opening, with its ECO code ("C20 King's Pawn Game"); none for a variant or a
-/// line no opening names.
-pub fn opening_name(game: &PlayedGame) -> Option<String> {
-    if game.setup.variant != Variant::Standard {
-        return None;
-    }
-    let opening = crate::game::opening_at(&game.setup, &game.moves, game.moves.len())?;
-    Some(format!("{} {}", opening.eco, opening.name))
-}
-
 fn played_game(id: &str, cx: &App) -> Option<PlayedGame> {
     cx.global::<PlayedHandle>()
         .0
@@ -108,38 +97,6 @@ fn played_game(id: &str, cx: &App) -> Option<PlayedGame> {
         .iter()
         .find(|game| game.id == id)
         .cloned()
-}
-
-/// The label, look and winning side of an outcome.
-fn badge_of(outcome: &str) -> (&'static str, Look, Option<Color>) {
-    match outcome {
-        "win" => ("Win", Look::Success, None),
-        "loss" => ("Loss", Look::Error, None),
-        "draw" => ("Draw", Look::NeutralSubtle, None),
-        "white" => ("White won", Look::NeutralSubtle, Some(Color::White)),
-        "black" => ("Black won", Look::NeutralSubtle, Some(Color::Black)),
-        "unfinished" => ("Unfinished", Look::NeutralSoft, None),
-        "ongoing" => ("In progress", Look::Info, None),
-        _ => ("Clock", Look::NeutralSoft, None),
-    }
-}
-
-/// The width of a column of result badges: "In progress", the longest, fits.
-pub const BADGE_WIDTH: Pixels = px(96.);
-
-/// A game's result as a badge, at least `width` wide: never narrower than its label.
-pub fn badge(outcome: &str, width: Option<Pixels>, palette: &Palette) -> impl IntoElement {
-    let (label, look, side) = badge_of(outcome);
-    widgets::badge(label, look, palette)
-        .when_some(width, |badge, width| badge.min_w(width))
-        .justify_center()
-        .children(side.map(widgets::side_dot))
-}
-
-/// Full moves, a lone white move counting as one.
-pub fn move_count(plies: usize) -> String {
-    let moves = plies.div_ceil(2);
-    format!("{moves} {}", if moves == 1 { "move" } else { "moves" })
 }
 
 /// "300+3" as "5+3", each side of a split clock; "-" (no clock) as "∞".
@@ -162,15 +119,6 @@ fn time_label(control: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join(" / ")
-}
-
-/// Who the game was against: the engine for computer games, both names at the board.
-pub fn opponent(game: &PlayedGame) -> String {
-    match game.player_side() {
-        Some(Color::White) => game.black.as_str().to_string(),
-        Some(Color::Black) => game.white.as_str().to_string(),
-        None => format!("{} vs {}", game.white.as_str(), game.black.as_str()),
-    }
 }
 
 /// The line under the opponent: why the game ended, or the clock's summary.
@@ -899,6 +847,16 @@ impl PageView for HistoryPage {
         HistoryPage::new(window, cx)
     }
 
+    fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
+        match link {
+            Link::PlayedGame(id) => self.show_game(&id, window, cx),
+            Link::LichessGames => self.show_lichess(cx),
+            Link::LichessAccount(account) => self.show_lichess_account(account, window, cx),
+            Link::LichessGame(game) => self.show_lichess_game(*game, window, cx),
+            _ => {}
+        }
+    }
+
     fn can_step(&self, direction: kchess_nav::swipe::Direction, cx: &App) -> bool {
         if direction < 0 {
             return self.open.is_some() || self.lichess.open.is_some();
@@ -974,30 +932,22 @@ impl PageView for HistoryPage {
 
 /// Game history's Lichess tab showing one account's games.
 pub fn open_account(account: &str, window: &mut Window, cx: &mut App) {
-    let account = account.to_string();
-    kchess_nav::shell::show::<HistoryPage>(window, cx, move |history, window, cx| {
-        history.show_lichess_account(account, window, cx)
-    });
+    kchess_nav::link::follow(Link::LichessAccount(account.to_string()), window, cx);
 }
 
 /// Game history's Lichess tab.
 pub fn open_lichess(window: &mut Window, cx: &mut App) {
-    kchess_nav::shell::show::<HistoryPage>(window, cx, |history, _, cx| history.show_lichess(cx));
+    kchess_nav::link::follow(Link::LichessGames, window, cx);
 }
 
 /// Open a synced Lichess game in Game history.
 pub fn open_lichess_game(game: LichessGame, window: &mut Window, cx: &mut App) {
-    kchess_nav::shell::show::<HistoryPage>(window, cx, move |history, window, cx| {
-        history.show_lichess_game(game, window, cx)
-    });
+    kchess_nav::link::follow(Link::LichessGame(Box::new(game)), window, cx);
 }
 
 /// Open a played game in Game history (Home's recent games).
 pub fn open_game(id: &str, window: &mut Window, cx: &mut App) {
-    let id = id.to_string();
-    kchess_nav::shell::show::<HistoryPage>(window, cx, move |history, window, cx| {
-        history.show_game(&id, window, cx)
-    });
+    kchess_nav::link::follow(Link::PlayedGame(id.to_string()), window, cx);
 }
 
 #[cfg(test)]
@@ -1050,7 +1000,21 @@ mod tests {
         app.with_window(|window, cx| super::open_lichess_game(game, window, cx));
         let asked = app.with_window(|_, cx| !page.read(cx).lichess.opening.is_current(before));
         assert_eq!((source(&mut app), asked), (super::Source::Lichess, true));
-        assert_eq!(*shell.opened.borrow(), ["History"; 4]);
+        let followed: Vec<String> = shell
+            .opened
+            .borrow()
+            .iter()
+            .map(|link| link.split('(').next().unwrap_or_default().to_string())
+            .collect();
+        assert_eq!(
+            followed,
+            [
+                "History:LichessGames",
+                "History:PlayedGame",
+                "History:LichessAccount",
+                "History:LichessGame"
+            ]
+        );
         let places = app.with_window(|_, cx| super::HistoryPage::places(cx).len());
         assert_eq!(places, 1);
     }
