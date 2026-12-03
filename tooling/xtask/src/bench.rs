@@ -207,18 +207,134 @@ fn regressions(options: &Options, results: &[Value], ratio: f64) -> Vec<String> 
     found
 }
 
-/// One run of one scenario, on a profile of its own. The `lichess-*` scenarios sign in to a
-/// stand-in Lichess (`fake_lichess`), through the core's test origin.
+/// The line a scenario's Lichess game and TV feed play, one move every
+/// `kchess_standin::lichess::LINE_MOVE_EVERY`: 24 plies of the Ruy Lopez, as the app's own
+/// benchmarks step through, each with the position it reaches.
+const LINE: [(&str, &str); 24] = [
+    (
+        "e2e4",
+        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+    ),
+    (
+        "e7e5",
+        "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+    ),
+    (
+        "g1f3",
+        "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+    ),
+    (
+        "b8c6",
+        "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+    ),
+    (
+        "f1b5",
+        "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+    ),
+    (
+        "a7a6",
+        "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4",
+    ),
+    (
+        "b5a4",
+        "r1bqkbnr/1ppp1ppp/p1n5/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 1 4",
+    ),
+    (
+        "g8f6",
+        "r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 5",
+    ),
+    (
+        "e1g1",
+        "r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 3 5",
+    ),
+    (
+        "f8e7",
+        "r1bqk2r/1pppbppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 4 6",
+    ),
+    (
+        "f1e1",
+        "r1bqk2r/1pppbppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQR1K1 b kq - 5 6",
+    ),
+    (
+        "b7b5",
+        "r1bqk2r/2ppbppp/p1n2n2/1p2p3/B3P3/5N2/PPPP1PPP/RNBQR1K1 w kq - 0 7",
+    ),
+    (
+        "a4b3",
+        "r1bqk2r/2ppbppp/p1n2n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQR1K1 b kq - 1 7",
+    ),
+    (
+        "d7d6",
+        "r1bqk2r/2p1bppp/p1np1n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQR1K1 w kq - 0 8",
+    ),
+    (
+        "c2c3",
+        "r1bqk2r/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 b kq - 0 8",
+    ),
+    (
+        "e8g8",
+        "r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9",
+    ),
+    (
+        "h2h3",
+        "r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9",
+    ),
+    (
+        "c6a5",
+        "r1bq1rk1/2p1bppp/p2p1n2/np2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 w - - 1 10",
+    ),
+    (
+        "b3c2",
+        "r1bq1rk1/2p1bppp/p2p1n2/np2p3/4P3/2P2N1P/PPBP1PP1/RNBQR1K1 b - - 2 10",
+    ),
+    (
+        "c7c5",
+        "r1bq1rk1/4bppp/p2p1n2/npp1p3/4P3/2P2N1P/PPBP1PP1/RNBQR1K1 w - - 0 11",
+    ),
+    (
+        "d2d4",
+        "r1bq1rk1/4bppp/p2p1n2/npp1p3/3PP3/2P2N1P/PPB2PP1/RNBQR1K1 b - - 0 11",
+    ),
+    (
+        "d8c7",
+        "r1b2rk1/2q1bppp/p2p1n2/npp1p3/3PP3/2P2N1P/PPB2PP1/RNBQR1K1 w - - 1 12",
+    ),
+    (
+        "b1d2",
+        "r1b2rk1/2q1bppp/p2p1n2/npp1p3/3PP3/2P2N1P/PPBN1PP1/R1BQR1K1 b - - 2 12",
+    ),
+    (
+        "c5d4",
+        "r1b2rk1/2q1bppp/p2p1n2/np2p3/3pP3/2P2N1P/PPBN1PP1/R1BQR1K1 w - - 0 13",
+    ),
+];
+
+/// What a scenario plays on the stand-in Lichess, or `None` if it does not use Lichess.
+fn lichess_script(scenario: &str) -> Option<kchess_standin::lichess::Script> {
+    use kchess_standin::lichess::Script;
+    match scenario {
+        "lichess-idle" | "pages-tour" => Some(Script::Idle),
+        "lichess-game" => Some(Script::Game),
+        "lichess-tv" => Some(Script::Tv),
+        _ => None,
+    }
+}
+
+/// One run of one scenario, on a profile of its own. The `lichess-*` scenarios and `pages-tour`
+/// sign in to the stand-in Lichess the app's end-to-end tests use (`kchess_standin::lichess`),
+/// through the core's test origin.
 fn measure(binary: &Path, scenario: &str, seconds: u64, engine: &Path) -> Result<Value> {
     let profile = tempfile::tempdir().map_err(|e| format!("No temporary profile: {e}"))?;
     let out = profile.path().join("bench.json");
-    let lichess = crate::fake_lichess::FakeLichess::start(scenario)?;
+    let lichess =
+        lichess_script(scenario).map(|script| kchess_standin::lichess::bench(script, &LINE));
+    let unanswered = kchess_standin::lichess::unknown();
     let app = |bench: &str| {
         let mut command = Command::new(binary);
-        if let Some(lichess) = &lichess {
+        if let Some(base) = &lichess {
             command
                 .env("KCHESS_STORE_DEBUG", "1")
-                .env("KCHESS_TEST_LICHESS_BASE", &lichess.base);
+                .env("KCHESS_TEST_LICHESS_BASE", base);
         }
         command
             .env("KCHESS_USER_DATA_DIR", profile.path().join("profile"))
@@ -241,9 +357,11 @@ fn measure(binary: &Path, scenario: &str, seconds: u64, engine: &Path) -> Result
         .stderr(Stdio::null())
         .status()
         .map_err(|e| format!("Could not start {}: {e}", binary.display()))?;
-    if let Some(lichess) = &lichess {
-        for path in lichess.unknown() {
-            say(&format!("  Lichess stand-in has no answer for {path}"));
+    if lichess.is_some() {
+        for path in kchess_standin::lichess::unknown() {
+            if !unanswered.contains(&path) {
+                say(&format!("  Lichess stand-in has no answer for {path}"));
+            }
         }
     }
     let text = std::fs::read_to_string(&out).map_err(|e| {

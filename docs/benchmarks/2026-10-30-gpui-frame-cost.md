@@ -83,11 +83,11 @@ Reverted:
 
 ## Signed in to Lichess, and every page opened
 
-Added after the record above: `cargo xtask bench` now runs a stand-in Lichess on 127.0.0.1
-(`tooling/xtask/src/fake_lichess.rs`) that the app signs in to through its own OAuth flow, in a
-first launch, before the measured one. `pages-tour` opens every sidebar page and Settings in
-turn: each page once ("first", the page is made), then again and again ("again"). Before is
-`main` with this bench, after is `62c707e`; median of 3 × 20 s.
+Added after the record above: `cargo xtask bench` now runs a stand-in Lichess on 127.0.0.1 (since
+2026-12-03 the one the end-to-end tests use, `crates/kchess-standin/src/lichess.rs`) that the app
+signs in to through its own OAuth flow, in a first launch, before the measured one. `pages-tour`
+opens every sidebar page and Settings in turn: each page once ("first", the page is made), then
+again and again ("again"). Before is `main` with this bench, after is `62c707e`; median of 3 × 20 s.
 
 | Scenario | Figure | Before | After | Change |
 | -------- | ------ | -----: | ----: | -----: |
