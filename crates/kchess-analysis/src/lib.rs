@@ -2,6 +2,24 @@
 //! board, Stockfish's lines and arrows for the position shown, Lichess's cloud evaluation, and the
 //! session the profile keeps (`sessions.analysis`), so it opens as it was left.
 
+// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+
+// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_hack as _;
+
+// The app's services, the design system, the board and the shell, under the names this page's
+// modules use.
+use kchess_app::{
+    accounts, core, lichess_engines, loading, log, prefs, quit, reviews, setting_notice, settings,
+    studies, timer,
+};
+use kchess_board::{
+    ai, board, engine_view, export, game, game_db, notation, position_engine, sound, voice, widgets,
+};
+use kchess_nav::{part, play_layout};
+use kchess_ui::{name_dialog, theme};
+
 mod computer_practice;
 mod edits;
 mod engine;
@@ -14,21 +32,22 @@ mod page;
 mod practice;
 mod review;
 mod study;
+pub mod study_bar;
 mod tree_view;
 mod view;
 
 use crate::game::surface::TakesKeys as _;
 use crate::game::tree::TreePgn as _;
 use crate::prefs::ViewPreference;
-use crate::shortcuts::{PageKey, page_key};
 use engine::prefs_lines;
 use kchess_contracts::calls;
 use kchess_contracts::types::AnalysisUpdate;
+use kchess_nav::page::{PageKey, page_key};
 use tree_view::TreeView;
 
 /// What the analysis board's own keys do.
 #[derive(Clone, Copy)]
-pub(crate) enum AnalysisKey {
+pub enum AnalysisKey {
     Engine,
     Threat,
     Best,
@@ -38,7 +57,7 @@ pub(crate) enum AnalysisKey {
 }
 
 /// The analysis board's own keys, which the shortcuts list shows.
-pub(crate) const KEYS: &[PageKey<AnalysisKey>] = &[
+pub const KEYS: &[PageKey<AnalysisKey>] = &[
     PageKey {
         action: AnalysisKey::Engine,
         keys: &["l"],
@@ -77,7 +96,7 @@ pub(crate) const KEYS: &[PageKey<AnalysisKey>] = &[
     },
 ];
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub use load::board;
 pub use load::{init, new_board, open_linked, open_study, open_synced, replace};
 pub use review::Opening;
@@ -108,11 +127,9 @@ use serde_json::{Value, json};
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Color, Position as _, Square};
 
-use crate::assets::icon;
 use crate::board::{Arrow, Badge, BoardEvent, BoardState, ChessBoard};
 use crate::core::{AppCore, ClientEvent, CoreEvent};
 use crate::engine_view::EVAL_BAR;
-use crate::explorer::{ExplorerEvent, PositionExplorer};
 use crate::export::Exporter;
 use crate::game::STANDARD_FEN;
 use crate::game::played::{DatabaseGame, PlayedGame};
@@ -124,20 +141,21 @@ use crate::game::tree::{
 };
 use crate::game::view::Way;
 use crate::game_db::GameDbHandle;
-use crate::pages::study_bar::{STUDY_BAR, StudyBar};
 use crate::part::Part;
 use crate::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, panel_style};
 use crate::quit::BoxedSave;
 use crate::reviews::ReviewHandle;
 use crate::settings::{SettingsChanged, SettingsHandle};
 use crate::studies::StudyHandle;
+use crate::study_bar::{STUDY_BAR, StudyBar};
 use crate::theme::{Palette, radii, tint};
-use crate::widgets;
 use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
 use kchess_board::live_game::{Pause, check_again_button};
 use kchess_contracts::types::{AnalysisSession, SessionDocument, SessionKind, Sessions};
 use kchess_domain::variant::{Setup, Variant};
+use kchess_explorer::{ExplorerEvent, PositionExplorer};
+use kchess_ui::icon;
 
 /// Why the board left its study: another window changed the chapter it was saving to.
 const STALE_COPY: &str = "This study was changed in another KChess window. Your board is kept as an unsaved copy; save it under a new name or reopen the study.";
@@ -461,7 +479,7 @@ impl AnalysisPage {
                 .placeholder("What's the idea here?")
         });
         let explorer =
-            cx.new(|cx| PositionExplorer::new(crate::explorer::Layout::List, window, cx));
+            cx.new(|cx| PositionExplorer::new(kchess_explorer::Layout::List, window, cx));
         let subscriptions = vec![
             cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| {
                 let ExplorerEvent::Play(uci) = event;
@@ -649,14 +667,14 @@ impl AnalysisPage {
         self.root.node_at(&self.path)
     }
 
-    #[cfg(test)]
-    pub(crate) fn board_badge(&self, cx: &App) -> Option<Badge> {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn board_badge(&self, cx: &App) -> Option<Badge> {
         self.board.read(cx).state().badge.clone()
     }
 
     /// Answer a drill in practice, as solving or missing it on the board does.
-    #[cfg(test)]
-    pub(crate) fn answer_drill(
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn answer_drill(
         &mut self,
         item: &kchess_contracts::types::Drill,
         clean: bool,
@@ -666,24 +684,24 @@ impl AnalysisPage {
     }
 
     /// The positions in practice, as this page last read them.
-    #[cfg(test)]
-    pub(crate) fn drills(&self) -> &[kchess_contracts::types::Drill] {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn drills(&self) -> &[kchess_contracts::types::Drill] {
         &self.review.mistakes
     }
 
-    #[cfg(test)]
-    pub(crate) fn shown_fen(&self) -> String {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn shown_fen(&self) -> String {
         self.node().fen.clone()
     }
 
-    #[cfg(test)]
-    pub(crate) fn engine_text(&self, cx: &App) -> String {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn engine_text(&self, cx: &App) -> String {
         self.engine_status(cx)
     }
 
     /// The review shown, once it covers the whole main line and is finished, with its summary.
-    #[cfg(test)]
-    pub(crate) fn finished_review(
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn finished_review(
         &self,
         cx: &App,
     ) -> Option<(
@@ -718,7 +736,7 @@ impl AnalysisPage {
     }
 
     /// The game's variant when Fairy-Stockfish analyses and reviews it.
-    pub(super) fn fairy_variant(&self) -> Option<Variant> {
+    pub(crate) fn fairy_variant(&self) -> Option<Variant> {
         (!self.standard_rules()).then(|| self.root.variant())
     }
 
@@ -757,32 +775,32 @@ impl AnalysisPage {
         self.engine_changed(cx);
     }
 
-    #[cfg(test)]
-    pub(crate) fn threat_shown(&self) -> Option<String> {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn threat_shown(&self) -> Option<String> {
         self.threat_position()
     }
 
     /// The delayed save of the open study's chapter, run now.
-    #[cfg(test)]
-    pub(crate) fn autosave_for_test(&mut self, cx: &mut Context<Self>) {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn autosave_for_test(&mut self, cx: &mut Context<Self>) {
         self.persist_study(cx);
     }
 
     /// A move on the board, as a click would make it.
-    #[cfg(test)]
-    pub(crate) fn play_for_test(&mut self, uci: &str, cx: &mut Context<Self>) -> bool {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn play_for_test(&mut self, uci: &str, cx: &mut Context<Self>) -> bool {
         self.play(uci, cx)
     }
 
     /// `text` said clearly, with voice on: as the recognizer's phrase reaches the board.
-    #[cfg(test)]
-    pub(crate) fn hear_for_test(&mut self, text: &str, cx: &mut Context<Self>) {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn hear_for_test(&mut self, text: &str, cx: &mut Context<Self>) {
         let heard = self.voice.control.hear_clearly(text);
         self.voice_heard(&heard, cx);
     }
 
-    #[cfg(test)]
-    pub(crate) fn orientation_for_test(&self) -> Color {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn orientation_for_test(&self) -> Color {
         self.orientation
     }
 
@@ -862,7 +880,7 @@ impl AnalysisPage {
         self.go_to(&path_of(&moves), cx);
     }
 
-    pub(crate) fn forward(&mut self, cx: &mut Context<Self>) {
+    pub fn forward(&mut self, cx: &mut Context<Self>) {
         if let Some(child) = self.node().children.first() {
             let next = child_path(&self.path, &child.uci);
             self.go_to(&next, cx);
@@ -902,7 +920,7 @@ impl AnalysisPage {
         cx.notify();
     }
 
-    pub(crate) fn go_to_start(&mut self, cx: &mut Context<Self>) {
+    pub fn go_to_start(&mut self, cx: &mut Context<Self>) {
         self.go_to("", cx);
     }
 
@@ -1004,7 +1022,7 @@ impl AnalysisPage {
     }
 
     /// The bar over the board: the study open, or Save as study.
-    pub(crate) fn study_bar(&self) -> Entity<StudyBar> {
+    pub fn study_bar(&self) -> Entity<StudyBar> {
         self.study_bar.clone()
     }
 
@@ -1436,7 +1454,7 @@ impl AnalysisPage {
         cx.notify();
     }
 
-    pub(crate) fn toggle_engine(&mut self, cx: &mut Context<Self>) {
+    pub fn toggle_engine(&mut self, cx: &mut Context<Self>) {
         let on = !Self::engine_on(cx);
         crate::prefs::set(cx, ViewPreference::AnalysisEngine(Some(on)));
         self.engine_changed(cx);
@@ -1566,3 +1584,6 @@ impl AnalysisPage {
         cx.notify();
     }
 }
+
+#[cfg(test)]
+mod tests;

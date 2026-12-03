@@ -43,6 +43,8 @@ crates/
   kchess-explorer/       The opening explorer and tablebases, shown by Analysis, Openings and the
                          Computer page
   kchess-home/           The Home page
+  kchess-analysis/       The Analysis page: the analysis board, its engine, reviews, studies,
+                         practice and the study bar
   kchess-history/        The History page
   kchess-database/       The Database page: a game database's games, searched and opened
   kchess-local/          The Over the board page and its chess clock

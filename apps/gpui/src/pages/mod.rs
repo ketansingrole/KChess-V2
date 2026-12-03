@@ -1,7 +1,7 @@
 //! The app's pages, one per sidebar entry: each describes itself once as a `PageView`
 //! (`kchess_nav::page`), and the registry below lists them in the sidebar's order.
 
-pub mod analysis;
+pub use kchess_analysis as analysis;
 pub mod books;
 pub mod computer;
 pub use kchess_database as database;
@@ -18,7 +18,6 @@ pub use kchess_practice as practice;
 pub use kchess_puzzles as puzzles;
 pub mod settings;
 pub use kchess_studies as studies;
-pub mod study_bar;
 pub mod teams;
 pub mod tournaments;
 pub use kchess_watch as watch;

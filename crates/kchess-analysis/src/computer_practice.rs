@@ -21,10 +21,10 @@ use shakmaty::{Color, Square};
 
 use super::AnalysisPage;
 use super::review::classification_look;
-use crate::assets::icon;
 use crate::board::Badge;
 use crate::core::AppCore;
 use crate::theme::Palette;
+use kchess_ui::icon;
 
 pub struct ComputerPractice {
     practice: Practice,
@@ -70,7 +70,7 @@ impl AnalysisPage {
 
     /// The position shown can be practised: chess or Chess960, a game still going on, the
     /// engine ready and allowed.
-    pub(crate) fn can_practise_computer(&self, cx: &App) -> bool {
+    pub fn can_practise_computer(&self, cx: &App) -> bool {
         self.standard_rules()
             && self.engine_ready()
             && Self::assistance_allowed(cx)
@@ -515,15 +515,15 @@ impl AnalysisPage {
             .into_any_element()
     }
 
-    #[cfg(test)]
-    pub(crate) fn computer_practice_for_test(&self) -> Option<(Vec<String>, Option<Rating>)> {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn computer_practice_for_test(&self) -> Option<(Vec<String>, Option<Rating>)> {
         let practice = &self.computer.as_ref()?.practice;
         let rating = practice.last_move().and_then(|(_, rating)| rating);
         Some((practice.moves().to_vec(), rating))
     }
 
-    #[cfg(test)]
-    pub(crate) fn computer_busy_for_test(&self) -> bool {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn computer_busy_for_test(&self) -> bool {
         self.computer
             .as_ref()
             .is_some_and(|computer| computer.practice.busy())

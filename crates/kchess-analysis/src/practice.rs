@@ -15,11 +15,11 @@ use shakmaty::{Color, Square};
 
 use super::AnalysisPage;
 use super::review::{classification_look, eval_chart};
-use crate::assets::icon;
 use crate::core::AppCore;
 use crate::game::tree::path_of;
 use crate::theme::{Palette, judgment_color, radii};
 use crate::widgets;
+use kchess_ui::icon;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Status {
