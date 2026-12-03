@@ -36,7 +36,8 @@ crates/
                          with Undo, the accounts' Lichess engines
   kchess-board/          The board and what every board page shares: game sessions, notation,
                          sounds, voice and the microphone, what pages know of the live game,
-                         the puzzle board and database, exporting games, finding players
+                         the puzzle board and database, exporting games, finding players,
+                         what pasted text is
   kchess-nav/            Pages as the shell drives them: what a page declares, opening one from
                          another, the board pages' layout
   kchess-home/           The Home page
