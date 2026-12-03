@@ -108,15 +108,15 @@ impl AnalysisPage {
             return;
         }
         // A Lichess game or study link is read as Paste and Quick Pick read it.
-        match kchess_board::pasted::classify(&text) {
-            Some(kchess_board::pasted::Pasted::Game(link)) => {
+        match kchess_domain::pasted::classify(&text) {
+            Some(kchess_domain::pasted::Pasted::Game(link)) => {
                 return self.import_game(link, window, cx);
             }
-            Some(kchess_board::pasted::Pasted::StudyChapter { study, chapter }) => {
+            Some(kchess_domain::pasted::Pasted::StudyChapter { study, chapter }) => {
                 return self.import_study(study, chapter, window, cx);
             }
             // Opened from the synced games, where a missing one is said with Sync.
-            Some(kchess_board::pasted::Pasted::ChesscomGame(id)) => {
+            Some(kchess_domain::pasted::Pasted::ChesscomGame(id)) => {
                 self.importing = None;
                 window.close_dialog(cx);
                 window.defer(cx, move |window, cx| crate::open_synced(&id, window, cx));

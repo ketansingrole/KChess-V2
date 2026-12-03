@@ -23,6 +23,7 @@ pub mod links;
 pub mod material;
 pub mod misc;
 pub mod online_game;
+pub mod pasted;
 pub mod perf;
 pub mod pgn;
 pub mod position;
