@@ -54,7 +54,7 @@ fn the_list_is_every_table_of_up_to_five_pieces_with_its_checksum() {
     }));
     let kqvk = &files.iter().find(|file| file.name == "KQvK.rtbz").unwrap();
     assert_eq!(
-        kqvk.url(ORIGIN),
+        kqvk.url(crate::sources::SYZYGY.url),
         "https://tablebase.lichess.ovh/tables/standard/3-4-5-dtz/KQvK.rtbz"
     );
     // Each fixture is the file the list names.

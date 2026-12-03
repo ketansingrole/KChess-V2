@@ -40,4 +40,5 @@ pub mod training;
 pub mod tree;
 pub mod variant;
 pub mod voice;
+pub mod watch_chat;
 mod wire;

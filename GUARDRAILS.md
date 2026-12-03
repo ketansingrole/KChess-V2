@@ -64,14 +64,21 @@ succeeded makes no game, and every game it makes reaches the board and is played
 `teams` has Bob join an open team and ask to join Alice's, which she answers, and Alice message her
 team: each answer and message is given once, what KChess says of it is what Lichess holds, and every
 team page reads back as Lichess has it.
-`chat` plays a real-time or correspondence game whose players and spectators talk, Alice too, as
-the app's online game shows it: the panel ends with both rooms exactly as Lichess keeps them
-(150 lines each), through dropped streams and failed reads, a correspondence game's earlier chat,
-its phone's lines and a gallery talking far past that included, and never loses the players'
-lines on the way; no line reaches Lichess twice, and a "Good game" after the end reaches it.
+`chat` plays a real-time, correspondence, Swiss, arena, simul or bot game whose players and
+spectators talk, Alice too, as the app's online game shows it, with lila's chat rules (no players'
+chat on the web in an event's game, the spectators' room streamed only to bots, an empty one
+"not found"): the panel shows no spectators' line until the game is over, then ends with both
+rooms exactly as Lichess keeps them (150 lines each), through dropped streams and failed reads, a
+correspondence game's earlier chat, its phone's lines and a gallery talking far past that
+included, and never loses the players' lines on the way; no line reaches Lichess twice, and a
+"Good game" after the end reaches it.
 `simuls` lists a simul while it takes players and runs, and watches its host's boards through
 dropped, failed and silent streams: each watch shows only its game's positions, in order, keeps
 up with it and ends on its last one.
+`tv` watches a TV channel featuring one game after another, each with a gallery talking, as the
+Watch page shows its chat: the chat shown is always the shown game's, what Lichess keeps of it no
+older than when it was asked for, and it is asked for again every 15 seconds though no move
+comes, through long thinks and dropped feeds.
 `SEED=<n>` replays a run exactly, `SIM_TRACE=1` prints each run. The core's blocking work (its
 credential store, its files) runs on real threads, so two requests can reach the simulated
 Lichess at one instant in either order: each request, and each thing Lichess does by itself,
@@ -117,7 +124,7 @@ push of another branch runs nothing. Skip it only on purpose: `KCHESS_SKIP_PRE_P
 Code reaches `main` through a pull request, whose CI (below) tests it before it lands; run
 `check-fast` before opening it. GitHub's rulesets
 refuse direct pushes to `main`: a pull request merges once CI's `ci-passed` check is green. The
-check is `cargo fmt --check`, clippy over every target with
+check is `cargo fmt --check`, clippy over every target and over the app as it ships (its UI crates without the tests' features) with
 warnings denied (and `unwrap`/`expect` denied in libraries and shipped binaries), the notices
 check, the workspace hack (`crates/kchess-hack`: one feature set for every dependency, whichever
 packages a command selects; after a dependency change run `cargo xtask hack`, with

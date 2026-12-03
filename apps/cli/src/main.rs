@@ -869,15 +869,10 @@ fn explore_request(
         };
     }
     let kind = named.unwrap_or_else(|| {
-        let mut fields = fen.split(' ');
-        let pieces = fields
-            .next()
-            .unwrap_or_default()
-            .chars()
-            .filter(char::is_ascii_alphabetic)
-            .count();
-        let castling = fields.nth(1).is_some_and(|rights| rights != "-");
-        if pieces <= 7 && !castling {
+        use kchess_domain::position::{LICHESS_TABLEBASE_PIECES, tablebase_covers};
+        let covered = kchess_domain::rules::standard_from_fen(&fen)
+            .is_some_and(|pos| tablebase_covers(&pos, LICHESS_TABLEBASE_PIECES));
+        if covered {
             PositionLookupKind::Tablebase
         } else {
             PositionLookupKind::Masters

@@ -441,13 +441,14 @@ fn settle_chat(mut run: Run, id: &str, heard: &ChatHeard, reply: Reply) -> Outco
                 })
                 .unwrap_or((0, lines.len()));
             // With no line heard since it was asked for, the lines past the last one the stream
-            // brought are on their way.
-            let end = match run.m.chat_heard.last(room).filter(|_| newer.is_empty()) {
-                Some(last) => lines
+            // brought are on their way; with none heard in this game yet, any of them may be.
+            let end = match (newer.is_empty(), run.m.chat_heard.last(room)) {
+                (true, Some(last)) => lines
                     .iter()
                     .rposition(|line| line == last)
                     .map_or(end, |at| at + 1),
-                None => end,
+                (true, None) => 0,
+                (false, _) => end,
             };
             ahead.extend(lines[end..].iter().cloned());
             lines.extend(newer[had..].iter().map(|line| (*line).clone()));
@@ -623,6 +624,26 @@ mod tests {
         );
     }
 
+    /// Lichess shows a player the spectators' room once the game is over: the chat is read again
+    /// then, once, the core giving that room too.
+    #[test]
+    fn a_game_that_ends_reads_its_chat_again() {
+        let mut model = playing();
+        let over = ServerEvent::read(&json!({
+            "type": "gameState", "moves": "e2e4", "status": "resign", "winner": "black",
+        }))
+        .for_game("AbCd1234");
+        let loads = |outcome: Outcome| {
+            outcome
+                .effects
+                .into_iter()
+                .filter(|effect| matches!(effect, Effect::LoadChat { id } if id == "AbCd1234"))
+                .count()
+        };
+        assert_eq!(loads(model.event(&over, &ctx(0.0))), 1);
+        assert_eq!(loads(model.event(&over, &ctx(1.0))), 0, "once over");
+    }
+
     /// A chat read's answer may predate lines the stream brought after it was asked for: they
     /// were wiped from the panel. Those the answer already has are not shown twice.
     #[test]
@@ -718,6 +739,31 @@ mod tests {
                 "heard meanwhile: {heard_meanwhile}"
             );
         }
+    }
+
+    /// Before the stream brought any line of a game, a read's answer may hold lines it has yet to
+    /// bring: a bot's greeting, said as the game began, showed twice. The answer's older lines,
+    /// said before the stream connected, never come, and hold nothing up.
+    #[test]
+    fn a_first_chat_reply_shows_each_line_the_stream_brings_once() {
+        let said = |text: &str| {
+            ServerEvent::read(&json!({
+                "type": "chatLine", "room": "player", "username": "Bob", "text": text,
+            }))
+            .for_game("AbCd1234")
+        };
+        let line = |text: &str| ChatEntry {
+            user: Some("Bob".into()),
+            text: Some(text.into()),
+            room: ChatRoom::Player,
+        };
+        let mut model = playing();
+        let begun = model.begin(Op::Chat("AbCd1234".into()), &ctx(0.0));
+        let reply = Reply::Chat(vec![line("earlier"), line("hello")]);
+        model.settle(&begun.pending.unwrap(), reply, &ctx(1.0));
+        model.event(&said("hello"), &ctx(2.0));
+        model.event(&said("next"), &ctx(3.0));
+        assert_eq!(model.chat, [line("earlier"), line("hello"), line("next")]);
     }
 
     /// The chat kept 300 lines in all: over a busy correspondence game the spectators' lines

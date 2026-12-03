@@ -32,8 +32,6 @@ use kchess_contracts::types::{
     LichessHeld, UsageKind,
 };
 
-/// The archive: `list.txt`, `sha256sums.txt` and the months beside them.
-pub const ARCHIVE: &str = crate::sources::LICHESS_STANDARD.url;
 const PREFIX: &str = "lichess_db_standard_rated_";
 /// The most one month may bring: the largest was some 33 GB (2026).
 const MAX_MONTH: u64 = 128 * 1024 * 1024 * 1024;
@@ -184,7 +182,8 @@ const WORDING: download::Wording = download::Wording {
 };
 
 impl GameDbService {
-    /// The archive's months (`archive`: `ARCHIVE`, or a test's), newest first, with a digest
+    /// The archive's months (`archive`, `Downloads::lichess_games`: `list.txt`,
+    /// `sha256sums.txt` and the months beside them), newest first, with a digest
     /// each, and the months each database of strong Lichess games holds.
     pub async fn lichess_months(&self, archive: &str, meter: &dyn Meter) -> Result<LichessArchive> {
         let client = download::client(&*self.inner.host, Some(SILENCE))?;

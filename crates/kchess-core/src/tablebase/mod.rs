@@ -39,8 +39,6 @@ use kchess_contracts::error::{CoreError, Result};
 
 /// Every table of up to five pieces: `<name> <bytes> <sha256>` a line.
 pub const FILES: &str = include_str!("files.txt");
-/// Lichess's mirror of the tables, each under `3-4-5-wdl/` or `3-4-5-dtz/`.
-pub const ORIGIN: &str = crate::sources::SYZYGY.url;
 /// The most pieces the tables cover.
 pub const PIECES: u32 = 5;
 /// The files downloaded at once.
@@ -444,7 +442,7 @@ impl Tablebases {
             .ok()?
             .into_position(CastlingMode::Standard)
             .ok()?;
-        if pos.board().occupied().count() > PIECES as usize || pos.castles().any() {
+        if !kchess_domain::position::tablebase_covers(&pos, PIECES as usize) {
             return None;
         }
         let fen = fen.to_string();
@@ -524,7 +522,7 @@ pub(crate) fn outcome(
     tables: &Tablebase<Chess>,
     pos: &Chess,
 ) -> std::result::Result<Option<i8>, SyzygyError> {
-    if pos.board().occupied().count() > PIECES as usize || pos.castles().any() {
+    if !kchess_domain::position::tablebase_covers(pos, PIECES as usize) {
         return Ok(None);
     }
     let wdl = match judged(tables, pos) {
