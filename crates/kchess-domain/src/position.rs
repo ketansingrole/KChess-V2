@@ -426,6 +426,16 @@ pub fn fen_problem(fen: &str) -> Option<FenProblem> {
     Some(FenProblem::Illegal)
 }
 
+/// The most pieces Lichess's tablebase covers.
+pub const LICHESS_TABLEBASE_PIECES: usize = 7;
+
+/// Whether a tablebase of positions with up to `pieces` pieces covers `pos`: no more pieces than
+/// that, and no castling rights, which no tablebase holds. Lichess's tablebase, the tables on this
+/// computer and the command line's `explore` all ask it here.
+pub fn tablebase_covers(pos: &impl Position, pieces: usize) -> bool {
+    pos.board().occupied().count() <= pieces && !pos.castles().any()
+}
+
 /* ── PGN games ── */
 
 /// The FEN a game is set up from: its `FEN` header, unless it is empty (`[FEN ""]`, which some
@@ -600,6 +610,26 @@ pub fn pgn_mainline(text: &str, limit: usize) -> Option<Mainline> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A tablebase covers a position with no more pieces than its tables hold and no castling
+    /// rights, in every variant's position alike.
+    #[test]
+    fn a_tablebase_covers_few_pieces_without_castling() {
+        let standard = |fen: &str| rules::standard_from_fen(fen).expect(fen);
+        let seven = standard("k7/8/8/8/8/8/PPPPP3/K7 w - - 0 1");
+        assert!(tablebase_covers(&seven, LICHESS_TABLEBASE_PIECES));
+        assert!(!tablebase_covers(&seven, 5));
+        let eight = standard("k7/8/8/8/8/8/PPPPPP2/K7 w - - 0 1");
+        assert!(!tablebase_covers(&eight, LICHESS_TABLEBASE_PIECES));
+        let castling = standard("4k3/8/8/8/8/8/8/R3K3 w Q - 0 1");
+        assert!(!tablebase_covers(&castling, LICHESS_TABLEBASE_PIECES));
+        let atomic = rules::setup_start(
+            crate::variant::Variant::Atomic,
+            "4k3/8/8/8/8/8/8/R3K3 w - - 0 1",
+        )
+        .expect("an atomic position");
+        assert!(tablebase_covers(&atomic, 3));
+    }
 
     /// A typed move is read as UCI when it looks like one, and as SAN otherwise, in the
     /// position given; anything illegal there is none.
