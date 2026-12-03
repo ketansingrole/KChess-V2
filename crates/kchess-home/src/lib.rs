@@ -35,6 +35,7 @@ use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
 use kchess_domain::games::Host;
 use kchess_domain::games::computer::ComputerGame;
+use kchess_nav::link::Link;
 use kchess_nav::page::Page;
 use kchess_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, side_padding};
 use kchess_practice::today::Today;
@@ -314,17 +315,21 @@ impl HomePage {
                     self.last_opening
                         .as_ref()
                         .and_then(|(_, name)| name.clone())
-                        .filter(|_| kchess_history::opening_names_shown(cx))
+                        .filter(|_| kchess_board::game_rows::opening_names_shown(cx))
                 });
                 (
-                    Some((kchess_history::opponent(game), None)),
+                    Some((kchess_board::game_rows::opponent(game), None)),
                     Some(
                         v_flex()
                             .gap(px(6.))
                             .child(
                                 h_flex()
                                     .gap(px(8.))
-                                    .child(kchess_history::badge(game.outcome(), None, palette))
+                                    .child(kchess_board::game_rows::badge(
+                                        game.outcome(),
+                                        None,
+                                        palette,
+                                    ))
                                     .child(short_date(game.started_at)),
                             )
                             .children(opening.map(|opening| {
@@ -364,7 +369,7 @@ impl HomePage {
             .rounded(theme::radii::BOX)
             .pressable_ring(palette)
             .on_click(move |_, window, cx| match &board_game {
-                Some(id) => kchess_history::open_game(id, window, cx),
+                Some(id) => kchess_nav::link::follow(Link::PlayedGame(id.clone()), window, cx),
                 None => kchess_nav::shell::open(Page::Computer, window, cx),
             })
             .children(board);
@@ -385,7 +390,9 @@ impl HomePage {
             Button::new("home-review")
                 .outline()
                 .label("Review")
-                .on_click(move |_, window, cx| kchess_history::open_game(&id, window, cx))
+                .on_click(move |_, window, cx| {
+                    kchess_nav::link::follow(Link::PlayedGame(id.clone()), window, cx)
+                })
         });
         let has_about = title.is_some();
         let about = v_flex()
@@ -470,7 +477,7 @@ impl HomePage {
                 .as_ref()
                 .is_none_or(|(seen, _)| *seen != key)
             {
-                self.last_opening = Some((key, kchess_history::opening_name(game)));
+                self.last_opening = Some((key, kchess_board::game_rows::opening_name(game)));
             }
         }
         let session = self.continue_game.as_ref().map(|(_, session)| session);
@@ -517,7 +524,7 @@ impl HomePage {
         match action {
             Action::Review => {
                 if let Some(id) = self.reviewable(cx) {
-                    kchess_history::open_game(&id, window, cx);
+                    kchess_nav::link::follow(Link::PlayedGame(id.clone()), window, cx);
                 }
             }
         }
@@ -845,7 +852,14 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
             format!("{} · {side}", due.name),
             plural(due.due, "line", "lines"),
             Box::new(move |window, cx| {
-                kchess_practice::repertoire::review_study(study.clone(), color, window, cx)
+                kchess_nav::link::follow(
+                    Link::ReviewStudy {
+                        study: study.clone(),
+                        color,
+                    },
+                    window,
+                    cx,
+                )
             }),
         )
     });
@@ -854,9 +868,7 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
             "home-due-mistakes".into(),
             "Your mistakes".into(),
             plural(today.mistakes, "position", "positions"),
-            Box::new(|window, cx| {
-                kchess_practice::open_tab(kchess_practice::Tab::Mistakes, window, cx)
-            }),
+            Box::new(|window, cx| kchess_nav::link::follow(Link::Mistakes, window, cx)),
         )
     });
     let endgames = (today.endgames > 0).then(|| {
@@ -864,7 +876,7 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
             "home-due-endgames".into(),
             "Missed endgames".into(),
             plural(today.endgames, "endgame", "endgames"),
-            Box::new(kchess_practice::missed_endgames),
+            Box::new(|window, cx| kchess_nav::link::follow(Link::MissedEndgames, window, cx)),
         )
     });
     let puzzles = (!today.puzzles.is_empty()).then(|| {
@@ -873,7 +885,9 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
             "home-due-puzzles".into(),
             "Missed puzzles".into(),
             plural(due.len(), "puzzle", "puzzles"),
-            Box::new(move |window, cx| kchess_puzzles::review_missed(due.clone(), window, cx)),
+            Box::new(move |window, cx| {
+                kchess_nav::link::follow(Link::ReviewPuzzles(due.clone()), window, cx)
+            }),
         )
     });
     widgets::card(palette)
@@ -933,15 +947,17 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
                         .text_size(px(13.))
                         .cursor_pointer()
                         .pressable(palette)
-                        .on_click(move |_, window, cx| kchess_history::open_game(&id, window, cx))
+                        .on_click(move |_, window, cx| {
+                            kchess_nav::link::follow(Link::PlayedGame(id.clone()), window, cx)
+                        })
                         .child(
                             div()
                                 .id(("home-game-outcome", index))
                                 .test_support()
                                 .flex_none()
-                                .child(kchess_history::badge(
+                                .child(kchess_board::game_rows::badge(
                                     game.outcome(),
-                                    Some(kchess_history::BADGE_WIDTH),
+                                    Some(kchess_board::game_rows::BADGE_WIDTH),
                                     palette,
                                 )),
                         )
@@ -951,7 +967,7 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
                                 .min_w_0()
                                 .truncate()
                                 .font_weight(FontWeight::MEDIUM)
-                                .child(kchess_history::opponent(&game)),
+                                .child(kchess_board::game_rows::opponent(&game)),
                         )
                         .child(
                             div()
@@ -959,7 +975,8 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
                                 .text_right()
                                 .text_color(palette.text_muted)
                                 .child({
-                                    let count = kchess_history::move_count(game.moves.len());
+                                    let count =
+                                        kchess_board::game_rows::move_count(game.moves.len());
                                     match variant_of(&game) {
                                         Some(variant) => format!("{variant} · {count}"),
                                         None => count,
@@ -1096,7 +1113,7 @@ mod tests {
             page.update(cx, |page, cx| page.act(super::Action::Review, window, cx));
             shell
         });
-        assert_eq!(*shell.opened.borrow(), ["History"]);
+        assert_eq!(*shell.opened.borrow(), [r#"History:PlayedGame("g")"#]);
     }
 
     /// The activity is the account chosen to play online's, else the first Chess.com player's.
