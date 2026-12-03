@@ -235,7 +235,7 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
 - `tests/rules_corpus.rs` (kchess-domain) pins every rules method to answers recorded from the
   former TypeScript suites; rewrite it (`KCHESS_WRITE_CORPUS=1`) only for an intended behaviour
   change.
-- `UciController` (`crates/kchess-core/src/engine/uci.rs`) owns UCI deadlines and pipes; acquire
+- `UciController` (`crates/kchess-core-engine/src/engine/uci.rs`) owns UCI deadlines and pipes; acquire
   the shared engine scheduler (`EngineContext::lease`, `engine/mod.rs`) before configuring search
   threads and release it on every path. Cancellation must reach the search, not merely discard
   its result. Infinite analysis has no runtime deadline, but startup/readiness/stop remain bounded.
@@ -245,7 +245,7 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
 - The Rust puzzle service (`crates/kchess-core/src/puzzles`) is the only owner of `puzzles.db`.
   Failed or cancelled replacements retain the previous transaction and metadata; migrations are
   append-only.
-- The core's library (`crates/kchess-core/src/store/library.rs`) owns studies, played games,
+- The core's library (`crates/kchess-core-store/src/store/library.rs`) owns studies, played games,
   mistake drills, unfinished sessions, joined tournaments and repertoire notes as bounded,
   versioned documents with semantic move validation. PGN edits must preserve headers, results,
   variations, comments and NAGs.

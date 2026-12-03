@@ -163,7 +163,7 @@ impl Analysis {
 
     /// `startAnalysis`, run by this computer's engine or, with `remote`, by an engine
     /// registered on Lichess.
-    pub(crate) async fn start_analysis_with_settings(
+    pub async fn start_analysis_with_settings(
         &self,
         request: AnalysisRequest,
         configured: impl Future<Output = Result<String>>,

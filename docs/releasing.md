@@ -116,7 +116,7 @@ creating/pushing a tag or publishing a release.
   publishing; macOS ZIPs are required for the update feed.
 - Every download the build pins (appimagetool and the AppImage runtime it embeds, libvosk,
   Fairy-Stockfish's source) is pinned by version and SHA-256 in `tooling/xtask/src/pinned.rs`,
-  the shipped Stockfish in `crates/kchess-core/src/engine/managed/shipped.rs`; a build
+  the shipped Stockfish in `crates/kchess-core-engine/src/engine/managed/shipped.rs`; a build
   downloads each once into `target/`, refetches a cached copy that does not match and refuses
   a download that does not. The weekly Pins workflow (`cargo xtask pins --check`) opens one
   issue when any has a newer release; move a pin in a pull request so CI builds and tests it.

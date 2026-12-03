@@ -1,7 +1,7 @@
 //! A game database's chess rules: a game's main line stored as one byte a move, the key that
 //! finds a position whatever the move order that reached it, a move packed into 16 bits, the
 //! names a search matches, and what of a PGN game a database keeps. The core's game database
-//! (`crates/kchess-core/src/gamedb`) stores what these make; nothing here touches a file.
+//! (`crates/kchess-core-gamedb/src/gamedb`) stores what these make; nothing here touches a file.
 //!
 //! Both encodings outlive the release that wrote them, so neither may depend on anything a
 //! shakmaty upgrade could change: a move's byte is its index among the position's legal moves in

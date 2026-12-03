@@ -624,7 +624,7 @@ fn home_lists_todays_practice_and_opens_it(cx: &mut gpui_kit::TestAppContext) {
 /// The fixture tablebases (KQ vs K and KR vs K) in `profile`, where the core finds them.
 pub(super) fn with_tablebases(profile: &std::path::Path) {
     let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../crates/kchess-core/src/tablebase/fixtures");
+        .join("../../crates/kchess-core-store/src/tablebase/fixtures");
     let folder = profile.join("tablebases");
     std::fs::create_dir_all(&folder).expect("the folder");
     for name in ["KQvK.rtbw", "KQvK.rtbz", "KRvK.rtbw", "KRvK.rtbz"] {
