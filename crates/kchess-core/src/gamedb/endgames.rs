@@ -7,10 +7,9 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use rusqlite::Connection;
-use shakmaty::fen::Fen;
 use shakmaty::san::SanPlus;
 use shakmaty::variant::VariantPosition;
-use shakmaty::{Chess, Color, EnPassantMode, Move, Position as _, Role};
+use shakmaty::{Chess, Color, Position as _};
 use shakmaty_syzygy::Tablebase;
 
 use super::search;

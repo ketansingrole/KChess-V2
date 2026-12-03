@@ -3,10 +3,9 @@
 //! document in `kchess.db`. The decoders and semantic validation are `kchess_domain`'s.
 
 use kchess_contracts::types::{
-    BroadcastAlert, BroadcastRoundStarted, BroadcastTourDetail, ClearedMisses, Drill,
-    InsightsQuery, JoinedTournament, Judgment, Keyed, MissedTactic, MistakeGame, MistakesAdded,
-    PlayedGame, RepertoireMisses, RepertoireSchedule, SessionDocument, SessionKind, StoredReview,
-    StudyCommand, StudyCommandResult, TournamentSystem,
+    BroadcastAlert, ClearedMisses, Drill, InsightsQuery, JoinedTournament, Judgment, Keyed,
+    MissedTactic, MistakeGame, MistakesAdded, PlayedGame, RepertoireMisses, RepertoireSchedule,
+    SessionDocument, SessionKind, StoredReview, StudyCommand, StudyCommandResult, TournamentSystem,
 };
 use kchess_domain::color::Color;
 use rusqlite::{Connection, OptionalExtension, params};
