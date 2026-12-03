@@ -350,7 +350,7 @@ Decided 2026-12-03, from how other projects keep a wire format stable:
 
 | Approach | Who | Trade-off |
 | -------- | --- | --------- |
-| Wire types of their own, converted to and from domain types by hand | Zed (`crates/proto`, protobuf, with `buf breaking` in CI and an exact `PROTOCOL_VERSION`); rust-analyzer (`lsp-types`, `to_proto.rs`/`from_proto.rs`) | Domain changes never reach the wire, at the price of a second copy of every type and its conversions. Pays off for a public or cross-release protocol. |
+| Wire types of their own, converted to and from domain types by hand | Zed (its `proto` crate, protobuf, with `buf breaking` in CI and an exact `PROTOCOL_VERSION`); rust-analyzer (`lsp-types`, `to_proto.rs`/`from_proto.rs`) | Domain changes never reach the wire, at the price of a second copy of every type and its conversions. Pays off for a public or cross-release protocol. |
 | Domain types sent directly, no guard | Deno ops (`serde_v8`), Tauri commands, Nushell plugins (semver-checked `Hello`), Servo's `*-traits` crates | Cheapest; safe only where both sides are always one build. |
 | A checked-in description of the types, tested | Sui and Aptos (`serde-reflection` formats, with `insta`); schemars' own snapshots; rust-analyzer's hash of `lsp/ext.rs` in its docs | One file shows every wire change in review; no second copy of the types. |
 | A version in the handshake | LSP `initialize` (capabilities, no version); Docker (API version negotiation); Zed (exact protocol version) | Turns a mismatch into a clear refusal rather than a misread. |
