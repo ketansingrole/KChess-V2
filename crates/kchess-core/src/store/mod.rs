@@ -1247,7 +1247,12 @@ mod tests {
                                 .any(|name| SERVICES.contains(&name.as_str()))
                         {
                             let line = code[..at].matches('\n').count() + 1;
-                            found.push(format!("{}:{line}", file.display()));
+                            // `/` on every platform, so a finding reads the same on Windows.
+                            let file: Vec<_> = file
+                                .components()
+                                .map(|part| part.as_os_str().to_string_lossy())
+                                .collect();
+                            found.push(format!("{}:{line}", file.join("/")));
                         }
                     }
                 }
