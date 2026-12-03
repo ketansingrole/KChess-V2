@@ -1,0 +1,440 @@
+//! Challenges both ways, a few to a seed, and the games they start.
+//!
+//! - Alice challenges Bob (`startOnline`). Now and then the player gives up on it: they cancel
+//!   (`cancelOnline`) while Bob thinks, or the call is dropped before it answers, as a closed
+//!   window drops it. Bob accepts, declines or leaves it unanswered.
+//! - Bob challenges Alice, to a real-time or a correspondence game, and sometimes withdraws it.
+//!   The player waits for it in the inbox (`challenges`) and accepts or declines it.
+//!
+//! After every seed: a challenge the player gave up on is withdrawn on Lichess, unless Bob
+//! answered first; one they kept and Bob accepted comes to the board; each answer went to Lichess
+//! at most once a call; a challenge the player answered, or Bob withdrew, leaves the inbox; an
+//! accepted real-time game is played to its end as in `live`; and help stays locked while a
+//! real-time game is on.
+
+use std::time::Duration;
+
+use kchess_testkit::random::{self, Rng};
+use serde_json::{Value, json};
+use tokio::time::Instant;
+
+use super::{
+    assert_help_locked, board, check_live, open, paused, play_live, resume, settles, tracing,
+};
+use crate::lichess_sim::{SimLichess, Speed, Standing};
+use crate::signed_in::Profile;
+
+/// The Scholar's mate: seven plies, white mates.
+const SCHOLAR: [&str; 7] = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
+/// Challenges a seed makes, both ways.
+const EPISODES: usize = 4;
+
+/// What the player did in one seed, printed when a check fails.
+#[derive(Debug, Default)]
+struct Run {
+    /// Each step, in order.
+    steps: Vec<String>,
+    /// How often the player asked for each answer to each challenge.
+    asked: Vec<(String, &'static str)>,
+}
+
+impl Run {
+    fn step(&mut self, step: String) {
+        self.steps.push(step);
+    }
+
+    fn asked(&self, id: &str, action: &str) -> usize {
+        self.asked
+            .iter()
+            .filter(|(asked, what)| asked == id && *what == action)
+            .count()
+    }
+}
+
+/// The player's inbox as the core lists it.
+async fn inbox(profile: &Profile) -> Vec<Value> {
+    profile
+        .core
+        .call("challenges", vec![])
+        .await
+        .ok()
+        .and_then(|listed| listed.as_array().cloned())
+        .unwrap_or_default()
+}
+
+fn listed(inbox: &[Value], id: &str) -> bool {
+    inbox.iter().any(|challenge| challenge["id"] == json!(id))
+}
+
+/// Plays real-time game `id` to its end once the board shows it, and checks it as `live` does.
+async fn play_out(profile: &Profile, sim: &SimLichess, id: &str, rng: &mut Rng, run: &mut Run) {
+    let live = play_live(profile, sim, id, &SCHOLAR, rng).await;
+    check_live(profile, sim, id, &SCHOLAR, &live).await;
+    run.step(format!("played {id}: {live:?}"));
+}
+
+/// Alice challenges Bob, and the player maybe gives up on it.
+async fn challenge_bob(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) {
+    let core = &profile.core;
+    let seek = json!({ "minutes": 10, "increment": 0, "color": "white", "rated": false,
+                       "target": "bob" });
+    let before: Vec<String> = sim.challenges().into_iter().map(|c| c.id).collect();
+    let call = core.call("startOnline", vec![seek]);
+    // Now and then a window closes while the challenge is being sent: the call is dropped.
+    let patience = if rng.chance(20) {
+        Duration::from_millis(rng.below(3_000) as u64)
+    } else {
+        Duration::MAX
+    };
+    let (started, abandon) = match tokio::time::timeout(patience, call).await {
+        Ok(outcome) => (outcome.map_err(|cause| cause.message), false),
+        Err(_) => (Err("abandoned".to_string()), true),
+    };
+    tokio::time::sleep(Duration::from_millis(rng.below(4_000) as u64)).await;
+    // The challenge the call named; an abandoned or failed one may have been created all the
+    // same, even after a later episode began (the end checks those).
+    let created = match &started {
+        Ok(answer) => answer["id"].as_str().map(str::to_string),
+        Err(_) => sim
+            .challenges()
+            .into_iter()
+            .find(|challenge| !challenge.incoming && !before.contains(&challenge.id))
+            .map(|challenge| challenge.id),
+    };
+    let started = started.map(|_| ());
+    let gave_up = abandon || (started.is_ok() && rng.chance(40));
+    if gave_up && !abandon {
+        core.call("cancelOnline", vec![]).await.unwrap();
+    }
+    run.step(format!(
+        "challenged Bob: {started:?}, created {created:?}, gave up {gave_up} (abandoned \
+         {abandon})"
+    ));
+    let Some(id) = created else {
+        return;
+    };
+    let context = |run: &Run| {
+        format!(
+            "{id}: faults {:?}, run {run:?}, Lichess was last asked {:?}, the core logged last \
+             {:?}",
+            sim.faults(),
+            sim.seen().iter().rev().take(12).collect::<Vec<_>>(),
+            profile
+                .host
+                .logs
+                .lock()
+                .unwrap()
+                .iter()
+                .rev()
+                .take(8)
+                .cloned()
+                .collect::<Vec<_>>()
+        )
+    };
+    if gave_up {
+        // Withdrawn on Lichess, unless Bob answered first.
+        settles(
+            || format!("a challenge given up on stayed open: {}", context(run)),
+            async || {
+                sim.challenge(&id)
+                    .is_some_and(|c| c.standing != Standing::Open)
+            },
+        )
+        .await;
+        if sim.challenge(&id).map(|c| c.standing) == Some(Standing::Accepted) {
+            // Bob's game started anyway: it is played, so help stays locked until it ends.
+            assert_help_locked(core, sim, &|| context(run)).await;
+            let started = Instant::now();
+            if resume(profile, sim, &id, started).await {
+                play_out(profile, sim, &id, rng, run).await;
+            }
+        }
+        return;
+    }
+    if started.is_err() {
+        return;
+    }
+    // Kept: once Bob accepts, the game comes to the board.
+    let since = Instant::now();
+    while sim.challenge(&id).map(|c| c.standing) == Some(Standing::Open)
+        && since.elapsed() < Duration::from_secs(30)
+    {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    match sim.challenge(&id).map(|c| c.standing) {
+        Some(Standing::Accepted) => {
+            settles(
+                || {
+                    format!(
+                        "an accepted challenge's game never reached the board: {}",
+                        context(run)
+                    )
+                },
+                async || board(profile, &id).1 == "started",
+            )
+            .await;
+            play_out(profile, sim, &id, rng, run).await;
+        }
+        Some(Standing::Open) => {
+            // Bob left it: the player withdraws it.
+            core.call("cancelOnline", vec![]).await.unwrap();
+            settles(
+                || format!("a cancelled challenge stayed open: {}", context(run)),
+                async || {
+                    sim.challenge(&id)
+                        .is_some_and(|c| c.standing != Standing::Open)
+                },
+            )
+            .await;
+        }
+        _ => {}
+    }
+}
+
+/// Bob challenges Alice; the player answers from the inbox.
+async fn bob_challenges(
+    profile: &Profile,
+    sim: &SimLichess,
+    episode: usize,
+    rng: &mut Rng,
+    run: &mut Run,
+) {
+    let core = &profile.core;
+    let id = format!("Bob{episode:05}");
+    let speed = if rng.chance(30) {
+        Speed::Correspondence
+    } else {
+        Speed::Rapid
+    };
+    let withdraw = rng
+        .chance(30)
+        .then(|| Duration::from_millis(rng.below(20_000) as u64));
+    sim.bob_challenges(&id, speed, SCHOLAR.to_vec(), withdraw);
+    let context = |run: &Run| {
+        format!(
+            "{id}: faults {:?}, run {run:?}, Lichess was last asked {:?}, the core logged last \
+             {:?}",
+            sim.faults(),
+            sim.seen().iter().rev().take(12).collect::<Vec<_>>(),
+            profile
+                .host
+                .logs
+                .lock()
+                .unwrap()
+                .iter()
+                .rev()
+                .take(8)
+                .cloned()
+                .collect::<Vec<_>>()
+        )
+    };
+    // It reaches the inbox, unless Bob withdraws it first.
+    settles(
+        || format!("a challenge never reached the inbox: {}", context(run)),
+        async || {
+            sim.challenge(&id).map(|c| c.standing) != Some(Standing::Open)
+                || listed(&inbox(profile).await, &id)
+        },
+    )
+    .await;
+    if !listed(&inbox(profile).await, &id) {
+        run.step(format!("{id} withdrawn before it was seen"));
+    } else {
+        tokio::time::sleep(Duration::from_millis(rng.below(10_000) as u64)).await;
+        let accept = rng.chance(60);
+        let (method, action, args) = if accept {
+            ("acceptChallenge", "accept", vec![json!(id)])
+        } else {
+            (
+                "declineChallenge",
+                "decline",
+                vec![json!(id), json!("generic")],
+            )
+        };
+        run.asked.push((id.clone(), action));
+        let answered = core.call(method, args).await;
+        run.step(format!("{action} {id} ({speed:?}): {answered:?}"));
+        let standing = sim.challenge(&id).map(|c| c.standing);
+        if answered.is_ok() {
+            let wanted = if accept {
+                Standing::Accepted
+            } else {
+                Standing::Declined
+            };
+            assert_eq!(standing, Some(wanted), "{}", context(run));
+        } else {
+            // Refused: Lichess did not do it, and the call tells why.
+            assert!(
+                !sim.answers(&id)
+                    .iter()
+                    .any(|(what, done)| *what == action && *done),
+                "{action} done on Lichess though the call failed: {}",
+                context(run)
+            );
+        }
+        if accept && standing == Some(Standing::Accepted) && speed == Speed::Rapid {
+            settles(
+                || format!("an accepted game never reached the board: {}", context(run)),
+                async || board(profile, &id).1 == "started",
+            )
+            .await;
+            play_out(profile, sim, &id, rng, run).await;
+        }
+        if accept && standing == Some(Standing::Accepted) && speed == Speed::Correspondence {
+            settles(
+                || {
+                    format!(
+                        "an accepted correspondence game is not listed: {}",
+                        context(run)
+                    )
+                },
+                async || {
+                    let games = core.call("ongoingGames", vec![]).await.unwrap_or_default();
+                    games
+                        .as_array()
+                        .is_some_and(|games| games.iter().any(|game| game["gameId"] == json!(id)))
+                },
+            )
+            .await;
+        }
+    }
+    // An answered or withdrawn challenge leaves the inbox.
+    settles(
+        || format!("a settled challenge stayed in the inbox: {}", context(run)),
+        async || {
+            sim.challenge(&id).map(|c| c.standing) == Some(Standing::Open)
+                || !listed(&inbox(profile).await, &id)
+        },
+    )
+    .await;
+    if sim.challenge(&id).map(|c| c.standing) == Some(Standing::Open) {
+        // Neither answered nor withdrawn: Bob takes it back so the next episode starts clear.
+        run.step(format!("{id} still open"));
+    }
+}
+
+fn simulate(seed: u64, rng: &mut Rng) {
+    paused(async {
+        let started = Instant::now();
+        let sim = SimLichess::new(seed).with_outgoing(vec![SCHOLAR.to_vec(); EPISODES]);
+        let profile = open(&sim);
+        let mut run = Run::default();
+        // The app checks for a game on start, and the Online page keeps Alice's event stream
+        // open while she takes challenges.
+        settles(
+            || "the first check never answered".to_string(),
+            async || profile.core.call("resumeOnline", vec![]).await == Ok(Value::Null),
+        )
+        .await;
+        profile
+            .core
+            .call("stayConnected", vec![json!("Alice")])
+            .await
+            .unwrap();
+        for episode in 0..EPISODES {
+            if rng.chance(50) {
+                challenge_bob(&profile, &sim, rng, &mut run).await;
+            } else {
+                bob_challenges(&profile, &sim, episode, rng, &mut run).await;
+            }
+        }
+        let context = || format!("faults {:?}, run {run:?}", sim.faults());
+        if tracing() {
+            eprintln!(
+                "{} requests, at {:?}, unanswered {:?}, challenges {:?}, {}",
+                sim.seen().len(),
+                Instant::now() - started,
+                sim.unknown(),
+                sim.challenges(),
+                context()
+            );
+        }
+        // Each answer went to Lichess at most once a call.
+        for challenge in sim.challenges() {
+            for action in ["accept", "decline"] {
+                let sent = sim
+                    .answers(&challenge.id)
+                    .iter()
+                    .filter(|(what, _)| *what == action)
+                    .count();
+                let asked = run.asked(&challenge.id, action);
+                assert!(
+                    sent <= asked,
+                    "{action} {} sent {sent} times for {asked} asked: {}",
+                    challenge.id,
+                    context()
+                );
+            }
+        }
+        assert!(sim.live_games().is_empty(), "{}", context());
+        // No challenge of Alice's is left open: each was answered, kept until Bob answered, or
+        // withdrawn, an abandoned one too.
+        settles(
+            || format!("a challenge of Alice's stayed open: {}", context()),
+            async || {
+                sim.challenges()
+                    .iter()
+                    .all(|challenge| challenge.incoming || challenge.standing != Standing::Open)
+            },
+        )
+        .await;
+        // The app reads the ongoing games again whenever the core says they changed: that check
+        // is what settles a withdrawal Lichess never confirmed.
+        let mut heard = 0;
+        settles(
+            || {
+                format!(
+                    "help still locked after the games ended: {}; Lichess was last asked {:?}",
+                    context(),
+                    sim.seen().iter().rev().take(10).collect::<Vec<_>>()
+                )
+            },
+            async || {
+                let changed = profile
+                    .events()
+                    .iter()
+                    .filter(|(name, _)| name == "online:ongoing-changed")
+                    .count();
+                if changed > heard {
+                    heard = changed;
+                    profile.core.call("ongoingGames", vec![]).await.ok();
+                }
+                profile.core.call("assistanceStatus", vec![]).await.unwrap() == json!("allowed")
+            },
+        )
+        .await;
+        profile.core.close().await;
+    });
+}
+
+#[test]
+fn random_challenges_settle_and_their_games_reach_the_board() {
+    random::check(100, |rng| {
+        let seed = rng.next_u64();
+        simulate(seed, rng);
+    });
+}
+
+/// Seeds past the first hundred that each found a failure, replayed every run. Within the first
+/// hundred, seed 3 found an accept answered "Attachment cancelled." though its game opened, 15 a
+/// withdrawal whose lost answer was never sent again, and 47 help lent while a game started from a
+/// challenge just withdrawn.
+#[test]
+fn challenge_failures_found_past_the_first_hundred_seeds_stay_fixed() {
+    for seed in [
+        // A challenge withdrawn while the event stream was down stayed in the inbox: the stream
+        // replays only open challenges when it reopens.
+        139,
+        // Bob withdrew a challenge as the player declined it: Lichess's "not found" left it there.
+        1048,
+        // The listing that drops such challenges failed once and was never asked again.
+        1752,
+        // Help was lent while the game of a challenge abandoned as it was sent was on.
+        2100,
+    ] {
+        // As `random::check` runs seed `seed`.
+        let mut rng = Rng::new(seed);
+        let derived = rng.next_u64();
+        simulate(derived, &mut rng);
+    }
+}

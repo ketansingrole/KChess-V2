@@ -111,6 +111,7 @@ impl OnlineSession {
             account: account.clone(),
             game_id: String::new(),
             refused: None,
+            challenges: Some(auth.clone()),
         };
         let this = self.clone();
         let (for_account, cancel_for_emit) = (account.clone(), cancel.clone());

@@ -77,6 +77,8 @@ pub(crate) struct State {
     /// `RequestScope` generation of attachments: a newer attachment supersedes an older one.
     pub(crate) attach_generation: u64,
     pub(crate) attaching_account: String,
+    /// The game the current attachment opens, until it has.
+    pub(crate) attaching_game: String,
     /// Games whose start has been announced, so a reconnect does not repeat it.
     pub(crate) announced: Vec<String>,
     pub(crate) lobby_account: String,
@@ -254,6 +256,7 @@ impl State {
             resume_attempt: 0,
             attach_generation: 0,
             attaching_account: String::new(),
+            attaching_game: String::new(),
             announced: Vec::new(),
             lobby_account: String::new(),
             lobby: None,
