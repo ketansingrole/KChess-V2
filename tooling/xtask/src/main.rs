@@ -18,7 +18,6 @@ mod dependencies;
 mod electron_step;
 mod engines;
 mod fairy;
-mod fake_lichess;
 mod gpui_lints;
 mod hack;
 mod icons;
