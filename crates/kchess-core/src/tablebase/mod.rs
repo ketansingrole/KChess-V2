@@ -34,8 +34,10 @@ use tokio_util::sync::CancellationToken;
 use crate::download;
 use crate::host::{Host, Level};
 use crate::tasks::lock;
-use crate::usage::Meter;
 use kchess_contracts::error::{CoreError, Result};
+use kchess_core_base::meter::Meter;
+
+pub mod slips;
 
 /// Every table of up to five pieces: `<name> <bytes> <sha256>` a line.
 pub const FILES: &str = include_str!("files.txt");

@@ -1124,4 +1124,78 @@ mod tests {
             Err("The database is closed.".to_string())
         );
     }
+
+    /// The modules of this crate that stand above the store: the services, and the core that
+    /// holds them. The store (and the tablebases it reads Insights' endgames with) names none of
+    /// them, so the services can leave this crate for crates of their own above it.
+    const SERVICES: [&str; 12] = [
+        "ai",
+        "chesscom",
+        "core",
+        "engine",
+        "facade",
+        "gamedb",
+        "leftovers",
+        "lichess",
+        "puzzles",
+        "themes",
+        "usage",
+        "voice",
+    ];
+
+    /// Each line of the sources under `folder` (`src/`), up to their test module and outside
+    /// comments, that names one of `SERVICES`, as `path:line`.
+    fn naming_a_service(folder: &str) -> Vec<String> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut found = Vec::new();
+        let mut folders = vec![root.join(folder)];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(&folder).expect("the sources") {
+                let path = entry.expect("an entry").path();
+                if path.is_dir() {
+                    folders.push(path);
+                    continue;
+                }
+                let name = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("");
+                if !name.ends_with(".rs") || name == "tests.rs" {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).expect("a source");
+                let shipped = text
+                    .replace("\r\n", "\n")
+                    .split("\n#[cfg(test)]\nmod tests")
+                    .next()
+                    .unwrap_or_default()
+                    .to_string();
+                for (number, line) in shipped.lines().enumerate() {
+                    let line = line.trim_start();
+                    let names = SERVICES.iter().any(|service| {
+                        line.match_indices(&format!("crate::{service}"))
+                            .any(|(at, used)| {
+                                !line[at + used.len()..]
+                                    .starts_with(|c: char| c == '_' || c.is_alphanumeric())
+                            })
+                    });
+                    if !line.starts_with("//") && names {
+                        let path = path.strip_prefix(&root).unwrap_or(&path);
+                        found.push(format!("{}:{}", path.display(), number + 1));
+                    }
+                }
+            }
+        }
+        found.sort();
+        found
+    }
+
+    /// 2026-12-03: the store named Lichess's study and alert code and Your endgames' scan, and
+    /// those named the store, so `gamedb`, `lichess`, `puzzles`, `store`, `tablebase` and `usage`
+    /// were one cycle of 49,771 lines that no service could leave as a crate of its own.
+    #[test]
+    fn the_store_and_the_tablebases_name_no_service() {
+        assert_eq!(naming_a_service("store"), Vec::<String>::new());
+        assert_eq!(naming_a_service("tablebase"), Vec::<String>::new());
+    }
 }
