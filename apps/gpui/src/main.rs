@@ -24,7 +24,6 @@ mod gallery;
 #[cfg(test)]
 mod gpui_patches;
 mod interface_zoom;
-mod lichess_engines;
 mod links;
 mod menu;
 mod notifications;
@@ -48,8 +47,8 @@ use kchess_contracts::Level;
 use kchess_ui::{chart, dates, motion, name_dialog, quick_pick};
 // The app's services (`crates/kchess-app`), under the names the app's modules use.
 use kchess_app::{
-    accounts, loading, log, network, played, prefs, quit, reviews, settings, slow_calls, studies,
-    timer,
+    accounts, lichess_engines, loading, log, network, played, prefs, quit, reviews, settings,
+    slow_calls, studies, timer,
 };
 // The board and the games on it (`crates/kchess-board`).
 use kchess_board::{

@@ -742,7 +742,7 @@ fn an_engine_setting_changed_in_its_popover_can_be_undone(cx: &mut gpui_kit::Tes
     let at = switch(&mut app).bounds().center();
     app.click_point(at);
     app.wait_for_view_preference(crate::prefs::ViewPreference::AnalysisInfinite(Some(true)));
-    app.click(crate::setting_notice::UNDO);
+    app.click(kchess_app::setting_notice::UNDO);
     app.wait_for_view_preference(crate::prefs::ViewPreference::AnalysisInfinite(Some(false)));
     // A press on the notice is outside the popover, which closes.
     app.click_label("Engine settings");
