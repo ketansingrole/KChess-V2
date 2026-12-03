@@ -62,6 +62,19 @@ fn sync_all(window: &mut Window, cx: &mut App) {
     crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.sync(None, window, cx));
 }
 
+#[cfg(test)]
+thread_local! {
+    /// `FriendsPage::profile_reads`.
+    static PROFILE_READS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The reads started so far, which numbers them.
+    static READS_STARTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn note(line: String) {
+    PROFILE_READS.with_borrow_mut(|reads| reads.push(line));
+}
+
 pub struct FriendsPage {
     input: Entity<InputState>,
     /// Lichess players whose names start with what is typed, listed under the field.
@@ -92,10 +105,6 @@ pub struct FriendsPage {
     versus_reads: Epoch,
     /// How many players were followed at the last look.
     followed: usize,
-    /// Why each profile read started, in order: a test that counts the reads names the one it
-    /// did not expect.
-    #[cfg(test)]
-    profile_reads: Vec<&'static str>,
     importer: Option<Entity<ImportDialog>>,
     /// What the players on the list did lately (`TimelineEntry`s), once read.
     timeline: Option<Vec<TimelineEntry>>,
@@ -189,8 +198,6 @@ impl FriendsPage {
             versus: BTreeMap::new(),
             versus_reads: Epoch::default(),
             followed: 0,
-            #[cfg(test)]
-            profile_reads: Vec::new(),
             importer: None,
             timeline: None,
             timeline_loading: Loading::default(),
@@ -208,10 +215,11 @@ impl FriendsPage {
         self.load_profiles("the test", cx);
     }
 
-    /// Why each profile read so far started.
+    /// What every Following page on this thread did with profiles, in order: why each read
+    /// started, each request it sent and its end, by page.
     #[cfg(test)]
-    pub(crate) fn profile_reads(&self) -> &[&'static str] {
-        &self.profile_reads
+    pub(crate) fn profile_reads() -> Vec<String> {
+        PROFILE_READS.with_borrow(Clone::clone)
     }
 
     /// The spinner beside the list shows.
@@ -294,7 +302,15 @@ impl FriendsPage {
         cx: &mut Context<Self>,
     ) {
         #[cfg(test)]
-        self.profile_reads.push(cause);
+        let read = {
+            let read = format!(
+                "page {} read {}",
+                cx.entity_id(),
+                READS_STARTED.replace(READS_STARTED.get() + 1)
+            );
+            note(format!("{read}: {cause}"));
+            read
+        };
         let names: Vec<String> = Self::friends(cx)
             .into_iter()
             .map(|friend| friend.username)
@@ -316,6 +332,8 @@ impl FriendsPage {
         self.profiles_work = Some(cx.spawn(async move |this, cx| {
             let mut fresh = HashSet::new();
             for name in &names {
+                #[cfg(test)]
+                note(format!("{read}: asks for the saved profile of {name}"));
                 if let Some(saved) = core
                     .request(calls::CachedProfile {
                         username: Username(name.clone()),
@@ -343,6 +361,8 @@ impl FriendsPage {
                 .cloned()
                 .collect();
             for chunk in stale.chunks(PROFILES_CHUNK) {
+                #[cfg(test)]
+                note(format!("{read}: asks Lichess for {chunk:?}"));
                 if let Some(users) = core
                     .request(calls::Profiles {
                         usernames: FriendList(chunk.to_vec()),
@@ -359,6 +379,8 @@ impl FriendsPage {
                     .ok();
                 }
             }
+            #[cfg(test)]
+            note(format!("{read}: ends"));
             this.update(cx, |this, cx| {
                 this.loading = false;
                 crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));

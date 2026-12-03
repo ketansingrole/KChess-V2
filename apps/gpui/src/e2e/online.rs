@@ -722,13 +722,11 @@ fn the_spinner_shows_until_the_latest_profile_read_ends(cx: &mut gpui_kit::TestA
     // Each wait reports more reads than the one asked for apart from none at all: Linux CI
     // waited 30 s for the second read once (run 46692453413) and could not say which it was.
     app.wait_for_app("the first read to ask Lichess", |_| first.held() >= 1);
-    let reads = app
-        .cx
-        .update(|cx| page(cx).read(cx).profile_reads().to_vec());
+    let reads = FriendsPage::profile_reads();
     assert_eq!(
         first.held(),
         1,
-        "reads asking Lichess for profiles; the reads started, in order: {reads:?}"
+        "reads asking Lichess for profiles; the profile reads: {reads:#?}"
     );
     first.stop_holding();
     let second = app.hold_answers::<CachedProfile>();
@@ -737,14 +735,12 @@ fn the_spinner_shows_until_the_latest_profile_read_ends(cx: &mut gpui_kit::TestA
     app.wait_for_app("the second read to ask for a saved profile", |_| {
         second.held() >= 1
     });
-    // A read the test did not start says what started it.
-    let reads = app
-        .cx
-        .update(|cx| page(cx).read(cx).profile_reads().to_vec());
+    // Every page's reads, and what each sent: one the test did not start says what did.
+    let reads = FriendsPage::profile_reads();
     assert_eq!(
         second.held(),
         1,
-        "reads asking for a saved profile; the reads started, in order: {reads:?}"
+        "reads asking for a saved profile; the profile reads: {reads:#?}"
     );
     second.stop_holding();
     first.release();
