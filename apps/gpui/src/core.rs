@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui_kit::{App, AppContext as _, Global};
-use kchess_contracts::{Capability, HostAsk, HostReply, HostRequest, Level};
 use kchess_client::{ConnectError, CoreHandle, Embed, Hello, Layout, Mode};
+use kchess_contracts::{Capability, HostAsk, HostReply, HostRequest, Level};
 use kchess_host::config::{Config, TestSwitches};
 
 pub use kchess_app::core::*;
@@ -216,7 +216,11 @@ mod tests {
     /// core to do so. A build without `embedded-core` says the service is missing instead.
     #[test]
     fn a_build_that_embeds_no_core_says_the_service_is_missing() {
-        let service = || Ok(Mode::Service { binary: PathBuf::from("kchess-service") });
+        let service = || {
+            Ok(Mode::Service {
+                binary: PathBuf::from("kchess-service"),
+            })
+        };
         assert!(matches!(mode(service(), false), Ok(Mode::Service { .. })));
         assert!(matches!(mode(service(), true), Ok(Mode::Service { .. })));
         assert!(matches!(mode(Ok(Mode::Embedded), true), Ok(Mode::Embedded)));
