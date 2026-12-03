@@ -42,7 +42,7 @@ const MAX_BODY: usize = 64 * 1024 * 1024;
 
 /// The Chess.com sync of one core.
 pub struct Chesscom {
-    http: reqwest::Client,
+    http: crate::net::Http,
     base: String,
     database: Arc<Database>,
     host: Arc<dyn Host>,
@@ -172,14 +172,19 @@ impl Chesscom {
         host: Arc<dyn Host>,
         origin: Option<String>,
         lifetime: CancellationToken,
-    ) -> Chesscom {
-        let http = kchess_host::http::client()
-            .user_agent(format!("{} (game sync)", crate::USER_AGENT))
-            .connect_timeout(Duration::from_secs(15))
-            .timeout(REQUEST_TIMEOUT)
-            .build()
-            .unwrap_or_default();
-        Chesscom {
+    ) -> kchess_contracts::error::Result<Chesscom> {
+        let http = crate::net::Http::build(
+            kchess_host::http::client()
+                .user_agent(format!("{} (game sync)", crate::USER_AGENT))
+                .connect_timeout(Duration::from_secs(15)),
+            Some(REQUEST_TIMEOUT),
+            None,
+            host.transport(),
+        )
+        .map_err(|cause| {
+            kchess_contracts::error::CoreError::new(format!("Could not start HTTP: {cause}"))
+        })?;
+        Ok(Chesscom {
             http,
             base: origin.unwrap_or_else(|| BASE_URL.to_string()),
             database,
@@ -189,7 +194,7 @@ impl Chesscom {
             syncs: crate::tasks::SingleFlight::default(),
             epochs: Mutex::new(HashMap::new()),
             removals: watch::Sender::new(()),
-        }
+        })
     }
 
     /// Cancels the requests in flight; called when the core closes.
@@ -274,7 +279,7 @@ impl Chesscom {
     }
 
     /// Sends a request and reads its answer, bounded. A 429's `Retry-After` is carried in `etag`.
-    async fn read(request: reqwest::RequestBuilder) -> Result<Answer> {
+    async fn read(request: crate::net::Builder) -> Result<Answer> {
         let mut response = request.send().await.map_err(|_| unreachable())?;
         let status = response.status();
         let header = |name| {

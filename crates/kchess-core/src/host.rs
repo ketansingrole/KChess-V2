@@ -17,4 +17,9 @@ pub trait Host: Send + Sync + 'static {
         let _ = connection;
         self.emit(event);
     }
+    /// What sends the core's requests in place of the network (`crate::net`): a simulation's.
+    /// `None`, the network.
+    fn transport(&self) -> Option<std::sync::Arc<dyn crate::net::Transport>> {
+        None
+    }
 }

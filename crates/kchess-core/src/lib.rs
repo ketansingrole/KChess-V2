@@ -24,6 +24,7 @@ pub mod ids;
 pub mod leftovers;
 pub mod lichess;
 pub mod loopback;
+pub mod net;
 mod panics;
 pub mod power;
 mod process;

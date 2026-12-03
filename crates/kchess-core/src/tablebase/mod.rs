@@ -347,7 +347,7 @@ impl Tablebases {
             total,
             message: None,
         });
-        let client = download::client(Some(SILENCE))?;
+        let client = download::client(&*self.inner.host, Some(SILENCE))?;
         let mut fetches = futures_util::stream::iter(missing)
             .map(|file| self.fetch(&client, file, token, &tell))
             .buffer_unordered(PARALLEL);
@@ -365,7 +365,7 @@ impl Tablebases {
     /// Downloads `file`, keeps it only when it matches its size and SHA-256.
     async fn fetch(
         &self,
-        client: &reqwest::Client,
+        client: &crate::net::Http,
         file: TableFile,
         token: &CancellationToken,
         tell: &(impl Fn(u64) + Sync),
@@ -382,7 +382,7 @@ impl Tablebases {
 
     async fn write(
         &self,
-        client: &reqwest::Client,
+        client: &crate::net::Http,
         file: &TableFile,
         part: &Path,
         token: &CancellationToken,

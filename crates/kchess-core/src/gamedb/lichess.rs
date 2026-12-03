@@ -187,7 +187,7 @@ impl GameDbService {
     /// The archive's months (`archive`: `ARCHIVE`, or a test's), newest first, with a digest
     /// each, and the months each database of strong Lichess games holds.
     pub async fn lichess_months(&self, archive: &str, meter: &dyn Meter) -> Result<LichessArchive> {
-        let client = download::client(Some(SILENCE))?;
+        let client = download::client(&*self.inner.host, Some(SILENCE))?;
         let cancel = CancellationToken::new();
         let usage = download::Usage {
             meter,
@@ -225,7 +225,7 @@ impl GameDbService {
         month: &str,
         meter: &dyn Meter,
     ) -> Result<Option<u64>> {
-        let client = download::client(Some(SILENCE))?;
+        let client = download::client(&*self.inner.host, Some(SILENCE))?;
         let url = format!("{archive}{}", file_of(month));
         let sent = client.head(&url).timeout(SIZE_TIMEOUT).send().await;
         meter.count("", UsageKind::Database, 1, 0);
@@ -272,7 +272,7 @@ impl GameDbService {
     ) -> Result<import::Count> {
         let inner = &self.inner;
         let name = name(request.min_rating);
-        let client = download::client(Some(SILENCE))?;
+        let client = download::client(&*self.inner.host, Some(SILENCE))?;
         let usage = download::Usage {
             meter,
             kind: UsageKind::Database,

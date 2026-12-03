@@ -5,6 +5,7 @@
 //! The ID token comes straight from the token endpoint over TLS, so its claims are checked and
 //! its signature is not (OpenID Connect Core 3.1.3.7).
 
+use crate::net::NetError;
 use std::time::Duration;
 
 use base64::Engine as _;
@@ -250,12 +251,12 @@ impl Stream {
 
 /// A request's status and whole body, within `ANSWER_TIMEOUT`.
 async fn answered_in_time(
-    sent: impl std::future::Future<Output = reqwest::Result<reqwest::Response>>,
+    sent: impl std::future::Future<Output = std::result::Result<reqwest::Response, NetError>>,
 ) -> std::result::Result<(u16, String), Refusal> {
     let read = async {
         let response = sent.await?;
         let status = response.status().as_u16();
-        Ok::<_, reqwest::Error>((status, response.text().await?))
+        Ok::<_, NetError>((status, response.text().await?))
     };
     tokio::time::timeout(ANSWER_TIMEOUT, read)
         .await
@@ -265,7 +266,7 @@ async fn answered_in_time(
 
 /// The HTTP side of ChatGPT plan usage.
 pub struct Ai {
-    client: reqwest::Client,
+    client: crate::net::Http,
     auth: String,
     api: String,
     lifetime: CancellationToken,
@@ -285,8 +286,16 @@ pub struct Ai {
 impl Ai {
     /// `origin` replaces OpenAI's addresses under test.
     pub fn new(origin: Option<String>, lifetime: CancellationToken) -> Result<Ai> {
-        let client = http_client_builder()
-            .build()
+        Ai::with_transport(origin, lifetime, None)
+    }
+
+    /// `new`, sending through `transport` when there is one (`crate::net`).
+    pub fn with_transport(
+        origin: Option<String>,
+        lifetime: CancellationToken,
+        transport: Option<std::sync::Arc<dyn crate::net::Transport>>,
+    ) -> Result<Ai> {
+        let client = crate::net::Http::build(http_client_builder(), None, None, transport)
             .map_err(|cause| CoreError::new(format!("Could not start HTTP: {cause}")))?;
         Ok(Ai {
             client,
@@ -368,7 +377,7 @@ impl Ai {
     /// the call, and the sign-in refresh lock it holds, forever, so every later AI call waited.
     async fn answered(
         &self,
-        sent: impl std::future::Future<Output = reqwest::Result<reqwest::Response>>,
+        sent: impl std::future::Future<Output = std::result::Result<reqwest::Response, NetError>>,
     ) -> std::result::Result<(u16, String), Refusal> {
         tokio::select! {
             answer = answered_in_time(sent) => answer,
