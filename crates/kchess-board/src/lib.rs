@@ -30,6 +30,7 @@ pub mod game_image;
 pub mod live_game;
 pub mod microphone;
 pub mod notation;
+pub mod pasted;
 pub mod picture;
 pub mod player_search;
 pub mod position_engine;
