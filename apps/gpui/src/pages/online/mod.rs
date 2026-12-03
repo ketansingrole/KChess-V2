@@ -9,6 +9,7 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_nav::link::Link;
 
 use crate::assets::icon;
 use crate::board::{BoardEvent, ChessBoard};
@@ -969,6 +970,12 @@ impl PageView for OnlinePage {
         OnlinePage::new(window, cx)
     }
 
+    fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
+        if let Link::Challenge(id) = link {
+            open_challenge(&id, window, cx);
+        }
+    }
+
     fn shown(this: &Entity<Self>, again: bool, window: &mut Window, cx: &mut App) {
         if !again {
             this.update(cx, |online, cx| online.shown(cx));
@@ -1028,10 +1035,14 @@ pub fn play(minutes: f64, increment: f64, rated: bool, window: &mut Window, cx: 
 /// on Play on Lichess, where it is accepted or declined as any other. Without an account the page
 /// asks to connect one.
 pub fn show_challenge(id: &str, window: &mut Window, cx: &mut App) {
+    kchess_nav::link::follow(Link::Challenge(id.to_string()), window, cx);
+}
+
+/// Read the challenge `id` as the active account and add it to the page's challenges.
+fn open_challenge(id: &str, window: &mut Window, cx: &mut App) {
     use kchess_contracts::calls;
     use kchess_contracts::check::{GameId, Username};
     use kchess_contracts::types::Reply;
-    crate::shell::open(Page::Online, window, cx);
     let Some(account) = crate::accounts::handle(cx)
         .read(cx)
         .active(cx)

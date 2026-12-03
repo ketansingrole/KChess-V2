@@ -716,8 +716,8 @@ impl AnalysisPage {
                             .underline()
                             .cursor_pointer()
                             .on_click(|_, window, cx| {
-                                crate::shell::open_settings(
-                                    crate::pages::settings::Section::Engine,
+                                kchess_nav::shell::open_settings(
+                                    kchess_nav::sections::Section::Engine,
                                     window,
                                     cx,
                                 )
