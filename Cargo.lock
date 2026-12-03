@@ -4691,6 +4691,10 @@ dependencies = [
  "getrandom 0.4.3",
  "kchess-contracts",
  "kchess-core-base",
+ "kchess-core-engine",
+ "kchess-core-gamedb",
+ "kchess-core-lichess",
+ "kchess-core-store",
  "kchess-delta",
  "kchess-domain",
  "kchess-hack",
@@ -4741,6 +4745,109 @@ dependencies = [
  "uuid",
  "windows-sys 0.61.2",
  "zip",
+]
+
+[[package]]
+name = "kchess-core-engine"
+version = "2026.11.11"
+dependencies = [
+ "bytes",
+ "flate2",
+ "futures-util",
+ "getrandom 0.4.3",
+ "kchess-contracts",
+ "kchess-core-base",
+ "kchess-core-lichess",
+ "kchess-core-store",
+ "kchess-delta",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-host",
+ "reqwest",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tar",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "zip",
+]
+
+[[package]]
+name = "kchess-core-gamedb"
+version = "2026.11.11"
+dependencies = [
+ "bytes",
+ "bzip2",
+ "getrandom 0.4.3",
+ "kchess-contracts",
+ "kchess-core-base",
+ "kchess-core-store",
+ "kchess-delta",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-host",
+ "kchess-testkit",
+ "reqwest",
+ "rusqlite",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "sevenz-rust2",
+ "sha2 0.11.1",
+ "shakmaty",
+ "shakmaty-syzygy",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "zip",
+]
+
+[[package]]
+name = "kchess-core-lichess"
+version = "2026.11.11"
+dependencies = [
+ "base64 0.23.1",
+ "futures-util",
+ "getrandom 0.4.3",
+ "kchess-contracts",
+ "kchess-core-base",
+ "kchess-core-store",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-host",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "kchess-core-store"
+version = "2026.11.11"
+dependencies = [
+ "futures-util",
+ "kchess-contracts",
+ "kchess-core-base",
+ "kchess-delta",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-testkit",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "shakmaty",
+ "shakmaty-syzygy",
+ "tempfile",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]

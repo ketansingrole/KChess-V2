@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 
@@ -198,19 +198,20 @@ use kchess_contracts::types::UsageKind;
 
 pub use kchess_core_base::meter::{Meter, Unmetered};
 
-/// Tests: every count, as `{ account, category, requests, bytes }`.
-#[cfg(test)]
+/// Tests: every count, as `{ account, category, requests, bytes }` (the services' tests reach it
+/// through `test-support`).
+#[cfg(any(test, feature = "test-support"))]
 #[derive(Default)]
-pub(crate) struct UsageLog(Mutex<Vec<Value>>);
+pub struct UsageLog(Mutex<Vec<Value>>);
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 impl UsageLog {
-    pub(crate) fn counted(&self) -> Vec<Value> {
+    pub fn counted(&self) -> Vec<Value> {
         lock(&self.0).clone()
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 impl Meter for UsageLog {
     fn count(&self, account: &str, kind: UsageKind, requests: u64, bytes: u64) {
         lock(&self.0).push(

@@ -1,6 +1,6 @@
 name: Pins
 # Every download the build pins by version and SHA-256 (tooling/xtask/src/pinned.rs, and the
-# shipped Stockfish in crates/kchess-core/src/engine/managed/shipped.rs). Weekly and on demand,
+# shipped Stockfish in crates/kchess-core-engine/src/engine/managed/shipped.rs). Weekly and on demand,
 # never in ci.yml, so a new upstream release cannot turn a pull request red. When one is behind,
 # this opens (or updates) one issue naming the release and the file to change; the pin then moves
 # in a reviewed pull request that CI builds and tests. The run fails only when the check itself

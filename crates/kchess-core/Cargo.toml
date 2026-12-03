@@ -12,6 +12,11 @@ publish.workspace = true
 kchess-contracts.workspace = true
 # What every area stands on: tasks, clocks, network, downloads, host, secrets.
 kchess-core-base.workspace = true
+# The services in crates of their own (`kchess-core-*`), named here under their old paths.
+kchess-core-store.workspace = true
+kchess-core-lichess.workspace = true
+kchess-core-gamedb.workspace = true
+kchess-core-engine.workspace = true
 kchess-domain.workspace = true
 # A game database's positions (`gamedb::explore`), and random legal games for the compression
 # benchmark (`examples/http_compression.rs`).
@@ -70,9 +75,10 @@ rustix = { version = "1", features = ["fs", "process"] }
 [features]
 # Set by `cargo xtask package` for every shipped build: the development overrides (test switch,
 # engine and helper paths, update feed) are ignored (`kchess-host`).
-packaged = ["kchess-host/packaged", "kchess-core-base/packaged"]
+packaged = ["kchess-host/packaged", "kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-core-lichess/packaged", "kchess-core-gamedb/packaged", "kchess-core-engine/packaged"]
 
 [dev-dependencies]
+kchess-core-store = { workspace = true, features = ["test-support"] }
 # The loopback HTTP fixture's request parsing and response heads (`tests/support/lichess_http.rs`).
 kchess-testkit.workspace = true
 # A clock the tests stop and move on (`#[tokio::test(start_paused = true)]`, `time.rs`).

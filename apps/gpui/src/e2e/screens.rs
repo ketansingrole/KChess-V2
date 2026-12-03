@@ -2136,7 +2136,7 @@ fn your_endgames() {
     std::fs::create_dir_all(&out).expect("the screenshot folder");
     super::environment();
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../crates/kchess-core/src/tablebase/fixtures");
+        .join("../../crates/kchess-core-store/src/tablebase/fixtures");
     // Your games: each its start, its moves and with which side you played it.
     let games: [(&str, &[&str], &str); 4] = [
         (

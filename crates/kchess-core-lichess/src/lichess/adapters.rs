@@ -426,4 +426,36 @@ mod tests {
         assert_eq!(accounts[0].last_synced_at, None);
         database.close_async().await;
     }
+
+    /// Moved from the store's tests: it is Lichess's cache that a logout must leave empty.
+    #[tokio::test]
+    async fn a_cache_write_queued_before_logout_does_not_restore_the_account_cache() {
+        use crate::lichess::accounts::LichessStore;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let dir = tempfile::tempdir().expect("temp dir");
+        let database = Arc::new(Database::new(
+            Config::new(dir.path().to_path_buf()),
+            TestHost::quiet(),
+        ));
+        let store = DbLichessStore::new(Arc::clone(&database));
+        let permit = database.hold_execution().await.expect("hold lane");
+        let signed_in = AtomicBool::new(true);
+        let current = || signed_in.load(Ordering::SeqCst);
+        let profile = json!({ "username": "Alice" });
+        let write = store.write_api_cache("alice:profile", &profile, &current);
+        tokio::pin!(write);
+        assert!(futures_util::poll!(&mut write).is_pending());
+        signed_in.store(false, Ordering::SeqCst);
+        drop(permit);
+        write.await.expect("stale writes are skipped");
+        assert!(
+            store
+                .read_api_cache("alice:profile")
+                .await
+                .expect("cache")
+                .is_none()
+        );
+        database.close_async().await;
+    }
 }

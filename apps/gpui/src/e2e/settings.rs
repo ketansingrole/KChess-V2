@@ -682,7 +682,7 @@ fn storage_cleans_up_what_earlier_versions_left(cx: &mut gpui_kit::TestAppContex
 #[gpui_kit::test]
 fn storage_resumes_or_deletes_the_endgame_tablebases(cx: &mut gpui_kit::TestAppContext) {
     let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../crates/kchess-core/src/tablebase/fixtures");
+        .join("../../crates/kchess-core-store/src/tablebase/fixtures");
     let mut app = Harness::start_with(cx, |profile| {
         let folder = profile.join("tablebases");
         std::fs::create_dir_all(&folder).expect("the folder");
