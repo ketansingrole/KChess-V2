@@ -17,13 +17,30 @@
 //! - A merge queue run (`mergify/merge-queue/*`, a draft Mergify opened): Mergify has already
 //!   dequeued the pull requests it tested and closed the draft, so running it again would decide
 //!   nothing. Each of them that Mergify dequeued for failed checks during this run is queued again
-//!   (`@mergifyio queue`), twice at most for a pull request, and never one labelled `hold`.
+//!   (`@mergifyio queue`), twice at most for a pull request, and never one labelled `hold`. The
+//!   run can end before Mergify has dequeued them (#603 on 2026-12-02: its check still said
+//!   "Running merge queue checks" when this command read it, and "Dequeued — checks failed" 20
+//!   seconds later), so it looks again while Mergify's check is still in progress, for five minutes
+//!   at most.
 //! - A run from a fork is left: its `ci.yml` is the fork's own.
+
+use std::time::{Duration, Instant};
 
 use crate::util::{Result, output, repository, say};
 
 /// Asks GitHub through `gh` with these arguments; the tests answer it themselves.
 type Gh<'a> = &'a dyn Fn(&[&str]) -> Result<String>;
+
+/// Waits before Mergify's check is read again; false, without waiting, once the deadline has
+/// passed. The tests answer it themselves.
+type Wait<'a> = &'a dyn Fn() -> bool;
+
+/// How long the batch's pull requests wait together for Mergify to decide. Mergify dequeued #603
+/// 20 seconds after its run ended; the workflow's job stops at 15 minutes.
+const PATIENCE: Duration = Duration::from_secs(5 * 60);
+
+/// How long to wait before reading Mergify's check again.
+const LOOK_AGAIN: Duration = Duration::from_secs(15);
 
 /// What GitHub writes on a job it found no runner for.
 const NOT_ACQUIRED: &str = "was not acquired by Runner";
@@ -66,7 +83,15 @@ pub fn run(args: &[String]) -> Result {
         ));
     }
     let gh = |args: &[&str]| output("gh", args);
-    say(&retry(&repository(), id, attempt, &gh)?);
+    let deadline = Instant::now() + PATIENCE;
+    let wait = || {
+        if Instant::now() + LOOK_AGAIN > deadline {
+            return false;
+        }
+        std::thread::sleep(LOOK_AGAIN);
+        true
+    };
+    say(&retry(&repository(), id, attempt, &gh, &wait)?);
     Ok(())
 }
 
@@ -105,7 +130,7 @@ enum Decision {
 
 /// Tries run `id`, which ended its `attempt`th attempt, again when only its runners failed it, and
 /// says what it did.
-fn retry(repo: &str, id: &str, attempt: &str, gh: Gh) -> Result<String> {
+fn retry(repo: &str, id: &str, attempt: &str, gh: Gh, wait: Wait) -> Result<String> {
     let answer = gh(&[
         "api",
         &format!("repos/{repo}/actions/runs/{id}"),
@@ -161,7 +186,7 @@ fn retry(repo: &str, id: &str, attempt: &str, gh: Gh) -> Result<String> {
                 "{named} failed only for want of a runner: its failed jobs run again."
             ))
         }
-        Decision::Requeue => requeue(repo, &named, &run, gh),
+        Decision::Requeue => requeue(repo, &named, &run, gh, wait),
     }
 }
 
@@ -278,7 +303,7 @@ fn batch_pull_requests(body: &str) -> Vec<u64> {
 }
 
 /// Queues again each pull request of the batch that `run` tested.
-fn requeue(repo: &str, named: &str, run: &Run, gh: Gh) -> Result<String> {
+fn requeue(repo: &str, named: &str, run: &Run, gh: Gh, wait: Wait) -> Result<String> {
     let owner = repo.split('/').next().unwrap_or_default();
     // `-f` on a GET puts the fields in the query, encoded: a branch name may hold `&`.
     let body = gh(&[
@@ -301,15 +326,16 @@ fn requeue(repo: &str, named: &str, run: &Run, gh: Gh) -> Result<String> {
     }
     let mut said = vec![format!("{named} failed only for want of a runner.")];
     for number in numbers {
-        said.push(requeue_one(repo, number, &run.created, gh)?);
+        said.push(requeue_one(repo, number, &run.created, gh, wait)?);
     }
     Ok(said.join("\n"))
 }
 
 /// Queues pull request `number` again when it is open and unheld, Mergify dequeued it for failed
 /// checks after `since` (the queue run's start), and it was queued again for runners fewer than
-/// twice; says what it did.
-fn requeue_one(repo: &str, number: u64, since: &str, gh: Gh) -> Result<String> {
+/// twice; says what it did. While Mergify's check is in progress it has not decided yet: it is read
+/// again until it completes or `wait` gives up.
+fn requeue_one(repo: &str, number: u64, since: &str, gh: Gh, wait: Wait) -> Result<String> {
     let pull = gh(&[
         "api",
         &format!("repos/{repo}/pulls/{number}"),
@@ -325,18 +351,32 @@ fn requeue_one(repo: &str, number: u64, since: &str, gh: Gh) -> Result<String> {
     if held == "true" {
         return Ok(format!("#{number} is held (`hold`)."));
     }
-    let check = gh(&[
-        "api",
-        &format!("repos/{repo}/commits/{sha}/check-runs?check_name=Mergify%20Merge%20Queue"),
-        "--jq",
-        r#".check_runs[0] | [.output.title // "", .completed_at // ""] | @tsv"#,
-    ])?;
-    let (title, completed) = check
-        .trim_end()
-        .split_once('\t')
-        .unwrap_or((check.trim(), ""));
+    let (title, completed) = loop {
+        let check = gh(&[
+            "api",
+            &format!("repos/{repo}/commits/{sha}/check-runs?check_name=Mergify%20Merge%20Queue"),
+            "--jq",
+            r#".check_runs[0] | [.status // "", .output.title // "", .completed_at // ""] | @tsv"#,
+        ])?;
+        let [status, title, completed] =
+            check.trim_end_matches('\n').split('\t').collect::<Vec<_>>()[..]
+        else {
+            return Err(format!(
+                "GitHub described #{number}'s Mergify check as {check:?}."
+            ));
+        };
+        // `queued` or `in_progress`; no check at all has no status.
+        if matches!(status, "" | "completed") {
+            break (title.to_string(), completed.to_string());
+        }
+        if !wait() {
+            return Ok(format!(
+                "#{number}: Mergify had not decided in time ({title:?}); queue it by hand if it is dequeued."
+            ));
+        }
+    };
     // Both are GitHub's UTC times (`2026-12-01T22:07:34Z`), which sort as text.
-    if !title.starts_with(DEQUEUED_FOR_CHECKS) || completed < since {
+    if !title.starts_with(DEQUEUED_FOR_CHECKS) || completed.as_str() < since {
         return Ok(format!(
             "#{number} was not dequeued by this run (Mergify: {title:?} at {completed:?})."
         ));
@@ -370,7 +410,7 @@ fn requeue_one(repo: &str, number: u64, since: &str, gh: Gh) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
 
     const REPO: &str = "owner/repo";
 
@@ -578,14 +618,18 @@ mod tests {
     }
 
     /// A fake GitHub: run 9 as `run` (tab-separated) with `jobs`, every annotation saying no runner;
-    /// pull request 7 open at `head` and held when `held`, its Mergify check `check` (title, tab,
-    /// time), `sent` queue comments already; a draft of Mergify's naming #7. Writes are recorded.
+    /// pull request 7 open at `head` and held when `held`, its Mergify check `check` (status, title
+    /// and time, tab-separated; one per look, the last one again after), `sent` queue comments
+    /// already; a draft of Mergify's naming #7. Writes are recorded; the deadline lets `patience`
+    /// waits pass.
     struct Fake<'a> {
         run: String,
         jobs: &'a str,
         head: &'a str,
         held: bool,
-        check: &'a str,
+        check: &'a [&'a str],
+        looked: Cell<usize>,
+        patience: usize,
         sent: usize,
         draft_by: &'a str,
         writes: RefCell<Vec<String>>,
@@ -624,7 +668,8 @@ mod tests {
             } else if path.ends_with("/pulls/7") {
                 format!("open\t{}\t{}\n", self.head, self.held)
             } else if path.contains("/check-runs?check_name=") {
-                format!("{}\n", self.check)
+                let look = self.looked.replace(self.looked.get() + 1);
+                format!("{}\n", self.check[look.min(self.check.len() - 1)])
             } else if path.contains("/issues/7/comments") {
                 "1\n".repeat(self.sent)
             } else {
@@ -650,7 +695,9 @@ mod tests {
             jobs,
             head: "abc123",
             held: false,
-            check: "Dequeued — checks failed\t2026-12-01T22:22:40Z",
+            check: &[DEQUEUED],
+            looked: Cell::new(0),
+            patience: 3,
             sent: 0,
             draft_by: MERGIFY,
             writes: RefCell::new(Vec::new()),
@@ -658,9 +705,19 @@ mod tests {
     }
 
     fn retried(fake: &Fake) -> Vec<String> {
-        retry(REPO, "9", "1", &|args| fake.gh(args)).unwrap();
+        let waited = Cell::new(0);
+        let wait = || {
+            waited.set(waited.get() + 1);
+            waited.get() <= fake.patience
+        };
+        retry(REPO, "9", "1", &|args| fake.gh(args), &wait).unwrap();
         fake.writes.take()
     }
+
+    /// Mergify's check on #603 when run 46960890064 read it (2026-12-02 20:13:41), and 20 seconds
+    /// later.
+    const RUNNING: &str = "in_progress\tRunning merge queue checks\t";
+    const DEQUEUED: &str = "completed\tDequeued — checks failed\t2026-12-01T22:22:40Z";
 
     const RERUN: &str = "run rerun 9 --failed --repo owner/repo";
     const QUEUED: &str = "api repos/owner/repo/issues/7/comments -f body=@mergifyio queue --silent";
@@ -720,20 +777,46 @@ mod tests {
     #[test]
     fn requeues() {
         let queue = || a_run("pull_request", "mergify/merge-queue/12cd2e4e55", "1");
-        // (what, held, Mergify's check, comments sent already, the draft's author, queued again?)
-        let cases = [
+        // (what, held, Mergify's check at each look, comments sent already, the draft's author,
+        // queued again?)
+        type Case = (
+            &'static str,
+            bool,
+            &'static [&'static str],
+            usize,
+            &'static str,
+            bool,
+        );
+        let cases: [Case; 12] = [
+            ("dequeued by this run", false, &[DEQUEUED], 0, MERGIFY, true),
             (
-                "dequeued by this run",
+                "dequeued by this run after it ended (#603)",
                 false,
-                "Dequeued — checks failed\t2026-12-01T22:22:40Z",
+                &[RUNNING, DEQUEUED],
                 0,
                 MERGIFY,
                 true,
             ),
             (
+                "dequeued by this run, with the deadline's last look",
+                false,
+                &[RUNNING, RUNNING, RUNNING, DEQUEUED],
+                0,
+                MERGIFY,
+                true,
+            ),
+            (
+                "Mergify still deciding at the deadline",
+                false,
+                &[RUNNING, RUNNING, RUNNING, RUNNING, DEQUEUED],
+                0,
+                MERGIFY,
+                false,
+            ),
+            (
                 "queued again once before",
                 false,
-                "Dequeued — checks failed\t2026-12-01T22:22:40Z",
+                &[DEQUEUED],
                 1,
                 MERGIFY,
                 true,
@@ -741,23 +824,16 @@ mod tests {
             (
                 "queued again twice already",
                 false,
-                "Dequeued — checks failed\t2026-12-01T22:22:40Z",
+                &[DEQUEUED],
                 2,
                 MERGIFY,
                 false,
             ),
-            (
-                "held",
-                true,
-                "Dequeued — checks failed\t2026-12-01T22:22:40Z",
-                0,
-                MERGIFY,
-                false,
-            ),
+            ("held", true, &[DEQUEUED], 0, MERGIFY, false),
             (
                 "dequeued before this run began",
                 false,
-                "Dequeued — checks failed\t2026-12-01T21:00:00Z",
+                &["completed\tDequeued — checks failed\t2026-12-01T21:00:00Z"],
                 0,
                 MERGIFY,
                 false,
@@ -765,7 +841,7 @@ mod tests {
             (
                 "dequeued for a conflict",
                 false,
-                "Dequeued — conflict with base branch\t2026-12-01T22:22:40Z",
+                &["completed\tDequeued — conflict with base branch\t2026-12-01T22:22:40Z"],
                 0,
                 MERGIFY,
                 false,
@@ -773,16 +849,16 @@ mod tests {
             (
                 "still in the queue",
                 false,
-                "Embarked in merge queue\t2026-12-01T22:22:40Z",
+                &["completed\tEmbarked in merge queue\t2026-12-01T22:22:40Z"],
                 0,
                 MERGIFY,
                 false,
             ),
-            ("no check of Mergify's", false, "\t", 0, MERGIFY, false),
+            ("no check of Mergify's", false, &["\t\t"], 0, MERGIFY, false),
             (
                 "a draft Mergify did not open",
                 false,
-                "Dequeued — checks failed\t2026-12-01T22:22:40Z",
+                &[DEQUEUED],
                 0,
                 "someone",
                 false,
@@ -810,7 +886,7 @@ mod tests {
             }
             Ok("closed\tabc123\tfalse\n".to_string())
         };
-        requeue_one(REPO, 7, "2026-12-01T22:07:00Z", &gh).unwrap();
+        requeue_one(REPO, 7, "2026-12-01T22:07:00Z", &gh, &|| true).unwrap();
         assert!(posted.borrow().is_empty());
     }
 
