@@ -660,16 +660,13 @@ const PAGE_CRATES: [&str; 8] = [
     "kchess-watch",
 ];
 
-/// The page crates one may depend on, with why. Home lists Today's practice, which Practice works
-/// out (`kchess_practice::today`) from its repertoire lines and drills.
-const PAGE_CRATE_DEPENDENCIES: [(&str, &str); 1] = [("kchess-home", "kchess-practice")];
-
-/// Each page crate that depends on another, outside `PAGE_CRATE_DEPENDENCIES`, as `from → to`.
+/// Each page crate that depends on another, as `from → to`.
 /// Opening another page goes through `kchess_nav::link::Link`, and what two pages draw alike sits
 /// in `kchess-board` (`game_rows`, `database_target`): naming another page's crate rebuilt the
 /// page after every edit to the other and kept them from building side by side (2026-12-03:
 /// Home named History, Puzzles and Practice; Database, Studies and Practice named one each; Watch
-/// named Database).
+/// named Database). What two pages work out alike is a rule in `kchess-domain`: Home's Today's
+/// practice counts the repertoires' due lines with `training::repertoire_lines`, as Practice does.
 fn page_crates_naming_another(metadata: &serde_json::Value) -> Vec<String> {
     let mut found = Vec::new();
     for package in metadata["packages"].as_array().into_iter().flatten() {
@@ -683,8 +680,7 @@ fn page_crates_naming_another(metadata: &serde_json::Value) -> Vec<String> {
             let Some(used) = dependency["name"].as_str() else {
                 continue;
             };
-            let allowed = PAGE_CRATE_DEPENDENCIES.contains(&(name, used));
-            if dependency["kind"].is_null() && PAGE_CRATES.contains(&used) && !allowed {
+            if dependency["kind"].is_null() && PAGE_CRATES.contains(&used) {
                 found.push(format!("{name} → {used}"));
             }
         }
@@ -709,7 +705,7 @@ fn no_page_crate_names_another() {
 }
 
 #[test]
-fn a_page_crate_naming_another_is_found_but_not_an_allowed_one() {
+fn a_page_crate_naming_another_is_found_but_not_a_tests() {
     let dependency =
         |name: &str, kind: Option<&str>| serde_json::json!({ "name": name, "kind": kind });
     let metadata = serde_json::json!({ "packages": [
@@ -724,7 +720,10 @@ fn a_page_crate_naming_another_is_found_but_not_an_allowed_one() {
     ]});
     assert_eq!(
         page_crates_naming_another(&metadata),
-        ["kchess-watch → kchess-database"]
+        [
+            "kchess-home → kchess-practice",
+            "kchess-watch → kchess-database"
+        ]
     );
 }
 

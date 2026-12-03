@@ -35,7 +35,6 @@ use shakmaty::Color;
 use super::run;
 use crate::board::{Arrow, BoardEvent, BoardState, ChessBoard};
 use crate::core::AppCore;
-use crate::game::STANDARD_FEN;
 use crate::game::tree::{TreeNode, child_path, comment_text};
 use crate::settings::{SettingsChanged, SettingsHandle};
 use crate::studies::StudyHandle;
@@ -53,7 +52,6 @@ use kchess_ui::icon;
 
 pub mod check;
 mod lines;
-pub(crate) use lines::due_in_study;
 pub mod your_games;
 use lines::*;
 
@@ -1946,9 +1944,10 @@ pub fn train_opening(
 #[cfg(test)]
 mod tests {
     use super::{
-        Chapter, Keyed, TreeNode, due_in, leads_to, leaves, merge, pick_weak, same_move_at,
-        schedule_text, study_roots, to_play, weakness,
+        Chapter, Keyed, TreeNode, due_in, leads_to, pick_weak, same_move_at, schedule_text,
+        study_roots, to_play, weakness,
     };
+    use kchess_domain::training::repertoire_lines::merge;
     use kchess_domain::training::repetition::Summary;
     use shakmaty::Color;
 
@@ -1994,24 +1993,6 @@ mod tests {
     }
 
     #[test]
-    fn chapters_from_one_start_are_one_tree() {
-        let roots = study_roots(&[
-            chapter("1. e4 e5 2. Nf3"),
-            chapter("1. e4 c5"),
-            chapter("1. d4"),
-        ]);
-        assert_eq!(roots.len(), 1);
-        let root = &roots[0];
-        assert_eq!(root.children.len(), 2);
-        let e4 = root
-            .children
-            .iter()
-            .find(|child| child.san == "e4")
-            .unwrap();
-        assert_eq!(e4.children.len(), 2);
-    }
-
-    #[test]
     fn missed_lines_come_up_more_often() {
         let mut tree = TreeNode::new(None);
         let e4 = tree.add_move("", "e2e4").unwrap();
@@ -2031,17 +2012,10 @@ mod tests {
     }
 
     #[test]
-    fn each_leaf_is_a_line() {
-        let roots = study_roots(&[
-            chapter("1. e4 e5 2. Nf3"),
-            chapter("1. e4 c5"),
-            chapter("1. d4"),
-        ]);
-        assert_eq!(leaves(&roots[0]), ["e2e4 e7e5 g1f3", "e2e4 c7c5", "d2d4"]);
+    fn a_path_leads_to_the_lines_through_it() {
         assert!(leads_to("e2e4", "e2e4 e7e5"));
         assert!(leads_to("e2e4 e7e5", "e2e4 e7e5"));
         assert!(!leads_to("e2e4 e7e6", "e2e4 e7e5 g1f3"));
-        assert!(leaves(&TreeNode::new(None)).is_empty());
     }
 
     #[test]
