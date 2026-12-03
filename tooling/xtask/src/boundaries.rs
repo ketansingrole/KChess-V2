@@ -810,7 +810,10 @@ fn a_page_crate_naming_another_is_found_but_not_a_tests() {
 /// one that depended on the board was one more crate built after it, one after another, before
 /// any page could start (docs/app-crates.md, "Beside the board").
 const BESIDE_THE_BOARD: [(&str, &str); 2] = [
-    ("kchess-nav", "the shell and the board pages' layout; a page's board is the page's"),
+    (
+        "kchess-nav",
+        "the shell and the board pages' layout; a page's board is the page's",
+    ),
     ("kchess-audio", "sounds and voice; the board plays them"),
 ];
 
