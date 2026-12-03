@@ -15,7 +15,7 @@ use kchess_contracts::error::CoreError;
 pub const ABORTED: &str = "This operation was aborted";
 
 /// The error of work stopped because its caller cancelled it.
-pub(crate) fn aborted() -> CoreError {
+pub fn aborted() -> CoreError {
     CoreError::aborted(ABORTED)
 }
 
@@ -46,10 +46,10 @@ where
 
 /// `work` panicked; the panic hook has logged where.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Panicked;
+pub struct Panicked;
 
 /// Runs `work`, turning a panic inside it into `Err(Panicked)`.
-pub(crate) async fn caught<T>(work: impl Future<Output = T>) -> Result<T, Panicked> {
+pub async fn caught<T>(work: impl Future<Output = T>) -> Result<T, Panicked> {
     AssertUnwindSafe(work)
         .catch_unwind()
         .await
@@ -61,7 +61,7 @@ pub(crate) async fn caught<T>(work: impl Future<Output = T>) -> Result<T, Panick
 /// reported as a failure (`caught`) and the core keeps serving, so a lock that every later request
 /// shares (the Lichess counters, an engine's pipes, the online state) must not fail them all.
 /// Every holder leaves its data whole between statements, so what a panic leaves is usable.
-pub(crate) fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -70,7 +70,7 @@ pub(crate) fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, 
 /// Runs its closure when dropped: bookkeeping a call adds before an `.await` and must undo after
 /// it, on every path. A call whose future is dropped (a socket client cancels it or disconnects,
 /// which aborts its task) never reaches the code after the `.await`.
-pub(crate) struct OnDrop<F: FnOnce()>(Option<F>);
+pub struct OnDrop<F: FnOnce()>(Option<F>);
 
 impl<F: FnOnce()> Drop for OnDrop<F> {
     fn drop(&mut self) {
@@ -81,7 +81,7 @@ impl<F: FnOnce()> Drop for OnDrop<F> {
 }
 
 /// `undo` runs when the returned guard is dropped.
-pub(crate) fn on_drop<F: FnOnce()>(undo: F) -> OnDrop<F> {
+pub fn on_drop<F: FnOnce()>(undo: F) -> OnDrop<F> {
     OnDrop(Some(undo))
 }
 
@@ -183,7 +183,7 @@ where
 }
 
 /// Detached work in its scope (`spawn`): `on_panic` runs if `work` panics.
-pub(crate) fn spawn_guarded(
+pub fn spawn_guarded(
     work: impl Future<Output = ()> + Send + 'static,
     on_panic: impl FnOnce() + Send + 'static,
 ) -> tokio::task::JoinHandle<()> {
@@ -200,7 +200,7 @@ type Answer<T> = tokio::sync::watch::Receiver<Option<T>>;
 /// Runs by key, one at a time: a run asked for while one of its key is going joins it and
 /// answers with its result. A forgotten key starts afresh on the next run, while the run going
 /// still answers those waiting on it.
-pub(crate) struct SingleFlight<T> {
+pub struct SingleFlight<T> {
     runs: std::sync::Mutex<std::collections::HashMap<String, (u64, Answer<T>)>>,
     next: std::sync::atomic::AtomicU64,
 }
@@ -217,7 +217,7 @@ impl<T> Default for SingleFlight<T> {
 impl<T: Clone> SingleFlight<T> {
     /// `run`'s result, or that of the run of `key` already going; `cancelled` when that one was
     /// dropped before it answered.
-    pub(crate) async fn run(
+    pub async fn run(
         &self,
         key: &str,
         run: impl Future<Output = T>,
@@ -265,12 +265,12 @@ impl<T: Clone> SingleFlight<T> {
     }
 
     /// Later runs of `key` start afresh.
-    pub(crate) fn forget(&self, key: &str) {
+    pub fn forget(&self, key: &str) {
         lock(&self.runs).remove(key);
     }
 
     /// The keys running now.
-    pub(crate) fn running(&self) -> Vec<String> {
+    pub fn running(&self) -> Vec<String> {
         lock(&self.runs).keys().cloned().collect()
     }
 }
