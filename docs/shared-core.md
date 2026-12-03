@@ -217,7 +217,7 @@ profile. Every window sees the same data, so a write in one window must reach th
   documents, so the core stays the source of truth. A window with its own edits still to save
   keeps them and shows the library once they are saved.
 - Concurrent edits: `studyCommand` takes an optional `basedOn`, the chapter's PGN as the window's
-  board last read or wrote it. The library (`apps/gpui/src/studies.rs`) keeps it per chapter and send it with every chapter save; a library refresh does not move it, so a board
+  board last read or wrote it. The library (`crates/kchess-app/src/studies.rs`) keeps it per chapter and sends it with every chapter save; a library refresh does not move it, so a board
   still showing older moves stays protected. A save whose chapter has changed since is refused
   ("This study was changed in another KChess window. Reload it to see the latest version.")
   instead of overwriting the other window's, and is not retried: reopening the study adopts the

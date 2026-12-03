@@ -44,6 +44,10 @@ crates/
   kchess-puzzles/        The Puzzles page: training, the daily puzzle, Puzzle Rush, stats, history
   kchess-studies/        The Studies page
   kchess-watch/          The Watch page: Lichess TV, followed players' games, broadcasts
+  kchess-background/      What keeps KChess running without its window: the menu bar or tray icon
+                         and its menu, and opening at login
+  kchess-recognise/      A picture of a chess diagram to its position, on this computer alone
+  kchess-books/          A chess book's pages: a PDF opened and each page drawn, on this computer
   kchess-testkit/        The loopback HTTP/1.1 server the tests' and xtask's stand-ins answer through
   kchess-hack/           The workspace hack (`cargo hakari`): one feature set for every dependency
 tooling/xtask/           `cargo xtask`: checks, the pre-push hook, release versions, packaging
