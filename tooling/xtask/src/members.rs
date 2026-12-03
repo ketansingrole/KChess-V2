@@ -33,13 +33,14 @@ pub const APP: &str = "kchess-gpui";
 
 /// The app's sources from the repository root: its own and its UI crates' (`Role::Ui`), which
 /// the app's rules of look (`boundaries`) and its icons (`icons`) are read from.
-pub const APP_SOURCES: [&str; 14] = [
+pub const APP_SOURCES: [&str; 15] = [
     "apps/gpui/src",
     "crates/kchess-ui/src",
     "crates/kchess-app/src",
     "crates/kchess-board/src",
     "crates/kchess-nav/src",
     "crates/kchess-explorer/src",
+    "crates/kchess-analysis/src",
     "crates/kchess-puzzles/src",
     "crates/kchess-history/src",
     "crates/kchess-database/src",
@@ -50,13 +51,14 @@ pub const APP_SOURCES: [&str; 14] = [
     "crates/kchess-watch/src",
 ];
 
-const ROLES: [(&str, Role); 22] = [
+const ROLES: [(&str, Role); 23] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-app", Role::Ui),
     ("kchess-board", Role::Ui),
     ("kchess-nav", Role::Ui),
     ("kchess-explorer", Role::Ui),
+    ("kchess-analysis", Role::Ui),
     ("kchess-puzzles", Role::Ui),
     ("kchess-history", Role::Ui),
     ("kchess-database", Role::Ui),
@@ -138,7 +140,7 @@ mod tests {
         assert!(!headless(APP) && !headless("xtask") && !headless("kchess-hack"));
         assert!(!headless("kchess-ui") && !headless("kchess-app") && !headless("kchess-board"));
         assert!(!headless("kchess-nav") && !headless("kchess-puzzles"));
-        assert!(!headless("kchess-explorer"));
+        assert!(!headless("kchess-explorer") && !headless("kchess-analysis"));
         assert!(!headless("kchess-history") && !headless("kchess-home"));
         assert!(!headless("kchess-database"));
         assert!(!headless("kchess-local") && !headless("kchess-practice"));
@@ -159,6 +161,7 @@ mod tests {
                 "kchess-board",
                 "kchess-nav",
                 "kchess-explorer",
+                "kchess-analysis",
                 "kchess-puzzles",
                 "kchess-history",
                 "kchess-database",
@@ -178,6 +181,7 @@ mod tests {
                 "kchess-board",
                 "kchess-nav",
                 "kchess-explorer",
+                "kchess-analysis",
                 "kchess-puzzles",
                 "kchess-history",
                 "kchess-database",

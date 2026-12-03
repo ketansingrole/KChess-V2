@@ -9,7 +9,7 @@ use kchess_contracts::check::{Bounded, Position};
 use kchess_contracts::types::{AnalysisReason, AnalysisRequest, EngineLine, LichessEngineChoice};
 
 impl AnalysisPage {
-    pub(crate) fn engine_on(cx: &App) -> bool {
+    pub fn engine_on(cx: &App) -> bool {
         crate::prefs::get(cx).analysis_engine.unwrap_or(true)
     }
 
@@ -34,7 +34,7 @@ impl AnalysisPage {
     }
 
     /// The engine can analyse, as the core last said.
-    pub(super) fn engine_ready(&self) -> bool {
+    pub(crate) fn engine_ready(&self) -> bool {
         self.engine_ready == Some(true)
     }
 
@@ -201,14 +201,14 @@ impl AnalysisPage {
     }
 
     /// The client id of the search the board last sent, and whether the engine is searching.
-    #[cfg(test)]
-    pub(crate) fn engine_search(&self) -> (Option<u64>, bool) {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn engine_search(&self) -> (Option<u64>, bool) {
         (self.search.started(), self.search.busy)
     }
 
     /// The position the board's search is for, and its context.
-    #[cfg(test)]
-    pub(crate) fn engine_target(&self) -> (String, String) {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn engine_target(&self) -> (String, String) {
         (self.engine_fen(), self.engine_context())
     }
 

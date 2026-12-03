@@ -15,14 +15,14 @@ use super::{AnalysisPage, Opening};
 use crate::core::AppCore;
 use crate::game::played::GameOrigin;
 use crate::game::session::SessionSaver;
-use crate::pages::Page;
 use kchess_nav::link::Link;
+use kchess_nav::page::Page;
 use kchess_nav::sections::Section;
 
 /// The analysis board, made now if it has not been shown (so analysis kept from an earlier run
 /// counts).
 pub fn board(window: &mut Window, cx: &mut App) -> Option<Entity<AnalysisPage>> {
-    crate::shell::made::<AnalysisPage>(window, cx)
+    kchess_nav::shell::made::<AnalysisPage>(window, cx)
 }
 
 /// Run `then` with the analysis board once it has read the session it opens with (made now if
@@ -43,7 +43,7 @@ pub fn when_read(
             move |_, window, cx| {
                 let analysis = cx.entity();
                 window.defer(cx, move |window, cx| {
-                    crate::shell::keeping_keys_since(asked, window, cx, |window, cx| {
+                    kchess_nav::shell::keeping_keys_since(asked, window, cx, |window, cx| {
                         then(analysis, window, cx)
                     })
                 });
@@ -82,7 +82,7 @@ pub fn replace_read(
               window: &mut Window,
               cx: &mut App| {
             if analysis.update(cx, |analysis, cx| load(analysis, window, cx)) {
-                crate::shell::open(Page::Analysis, window, cx);
+                kchess_nav::shell::open(Page::Analysis, window, cx);
             }
         }
     };
@@ -119,7 +119,7 @@ pub fn practise_game(
     when_read(window, cx, move |analysis, window, cx| {
         if analysis.read(cx).mainline_key() == game.key {
             analysis.update(cx, |analysis, cx| analysis.practise_game(&game, items, cx));
-            crate::shell::open(Page::Analysis, window, cx);
+            kchess_nav::shell::open(Page::Analysis, window, cx);
             return;
         }
         replace_read(analysis, window, cx, move |analysis, _, cx| {
@@ -303,7 +303,7 @@ fn show_fetched(pgn: String, opening: Opening, window: &mut Window, cx: &mut App
         window.push_notification("The analysis board cannot open this game", cx);
         return;
     }
-    crate::pages::analysis::replace(window, cx, move |analysis, _, cx| {
+    crate::replace(window, cx, move |analysis, _, cx| {
         analysis.open_pgn(&pgn, opening.clone(), cx)
     });
 }
@@ -368,7 +368,7 @@ fn not_synced(window: &mut Window, cx: &mut App) {
 fn open_library_study(id: String, window: &mut Window, cx: &mut App) {
     when_read(window, cx, move |analysis, window, cx| {
         if analysis.read(cx).study_id() == id {
-            crate::shell::open(Page::Analysis, window, cx);
+            kchess_nav::shell::open(Page::Analysis, window, cx);
             return;
         }
         replace_read(
@@ -402,7 +402,7 @@ fn open_study_line(
         };
         if shown {
             analysis.update(cx, |analysis, cx| analysis.show_line(&moves, cx));
-            crate::shell::open(Page::Analysis, window, cx);
+            kchess_nav::shell::open(Page::Analysis, window, cx);
             return;
         }
         replace_read(

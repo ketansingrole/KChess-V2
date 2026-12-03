@@ -11,8 +11,8 @@ use gpui_kit::*;
 use kchess_domain::training::clock::format_clock;
 
 use super::AnalysisPage;
-use crate::assets::icon;
 use kchess_domain::trainer::analysis_tree;
+use kchess_ui::icon;
 
 use crate::game::tree::{comment_text, move_number};
 use crate::theme::{Palette, radii, tint};

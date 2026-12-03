@@ -14,9 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 
-use super::Page;
-use super::analysis::AnalysisPage;
-use crate::assets::icon;
+use crate::AnalysisPage;
 use crate::game::played::DatabaseGame;
 use crate::game_db::GameDbHandle;
 use crate::name_dialog::NameDialog;
@@ -26,6 +24,8 @@ use crate::widgets::Choice;
 use crate::widgets::time_ago;
 use kchess_contracts::types::{DatabaseSource, Study, StudyChapter, StudyCommand};
 use kchess_games::now_ms;
+use kchess_nav::page::Page;
+use kchess_ui::icon;
 
 /// The bar's height and its gap to the board, which the board's size leaves room for.
 pub const STUDY_BAR: Pixels = px(48.);
@@ -35,7 +35,7 @@ const RESULTS: [&str; 4] = ["*", "1-0", "0-1", "1/2-1/2"];
 
 /// The study bar's menus and button, as Quick Pick offers them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum StudyAction {
+pub enum StudyAction {
     SaveAsStudy,
     /// Save the board's game in a game database.
     SaveToDatabase,
@@ -305,7 +305,7 @@ impl StudyBar {
 
     /// Show another chapter once the board's edits are saved: a save another window's change
     /// refused keeps them on the board as an unsaved copy instead of losing them.
-    pub(crate) fn select_chapter(&mut self, chapter: String, cx: &mut Context<Self>) {
+    pub fn select_chapter(&mut self, chapter: String, cx: &mut Context<Self>) {
         let Some(analysis) = self.analysis.upgrade() else {
             return;
         };
@@ -426,7 +426,7 @@ impl StudyBar {
             .chapter(&chapter)
             .map(|entry| entry.name.clone())
             .unwrap_or_default();
-        kchess_studies::ask_name(
+        crate::studies::ask_name(
             "Rename chapter",
             &current,
             "Save",
@@ -440,7 +440,7 @@ impl StudyBar {
         );
     }
 
-    pub(crate) fn duplicate_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn duplicate_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((study, chapter)) = self.open(cx) else {
             return;
         };
@@ -950,7 +950,7 @@ fn restore(
 /// Saves the board's game in the database `into`, or a new one named `name`, in the place of
 /// game `replacing` when given; the board's game is then that database's game, while the board
 /// still holds it.
-pub(crate) fn save_game(
+pub fn save_game(
     analysis: &Entity<AnalysisPage>,
     into: Option<String>,
     name: Option<String>,
@@ -1220,7 +1220,7 @@ impl Render for StudyBar {
                             .icon(icon("library-big"))
                             .label("All studies")
                             .on_click(|_, window, cx| {
-                                crate::shell::open(Page::Studies, window, cx)
+                                kchess_nav::shell::open(Page::Studies, window, cx)
                             }),
                     )
                     .child(menu),

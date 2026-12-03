@@ -649,7 +649,8 @@ fn a_ui_crate_reaching_the_core_is_named_with_its_path() {
 /* A page crate links into another page through `kchess_nav::link`, never by naming its crate. */
 
 /// The crates that each hold one or more of the app's pages.
-const PAGE_CRATES: [&str; 8] = [
+const PAGE_CRATES: [&str; 9] = [
+    "kchess-analysis",
     "kchess-database",
     "kchess-history",
     "kchess-home",
