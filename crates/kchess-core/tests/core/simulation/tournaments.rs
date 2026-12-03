@@ -1,11 +1,10 @@
 //! A tournament, start to finish, an arena (a team battle, or one for a team's members, now and
-//! then) or a Swiss event: the player
-//! joins it, plays each game Lichess pairs them into, and between games now and then pauses
-//! (withdraws) and comes back. An arena pairs Alice a moment after each game ends, so the next
-//! game's start can reach KChess while the last one is still ending on the board; a Swiss event
-//! pairs her once a round, each round a while after the last one's game ended, and a round she is
-//! out of goes on without her. A Swiss event is its team's, and an arena may be for a team's
-//! members: outside the team, she joins it first.
+//! then) or a Swiss event: the player joins it, plays each game Lichess pairs them into, and
+//! between games now and then pauses (withdraws) and comes back. An arena pairs Alice a moment
+//! after each game ends, so the next game's start can reach KChess while the last one is still
+//! ending on the board; a Swiss event pairs her once a round, each round a while after the last
+//! one's game ended, and a round she is out of goes on without her. A Swiss event is its team's,
+//! and an arena may be for a team's members: outside the team, she joins it first.
 //! The app keeps Alice's event stream open as it does: for challenges when they are wanted, and
 //! otherwise only because she joined.
 //!
