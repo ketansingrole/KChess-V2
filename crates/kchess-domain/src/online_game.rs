@@ -12,7 +12,8 @@ use crate::js;
 use crate::records::challenge::OnlineOptions;
 use connection::OnlineConnection;
 use model::{
-    Call, Ctx, GamePhase, Left, Model, Offer, OnlineAction, Op, Outcome, Pending, Reply, Run, View,
+    Call, ChatEntry, Ctx, GamePhase, Left, Model, Offer, OnlineAction, Op, Outcome, Pending, Reply,
+    Run, View,
 };
 use server::ServerEvent;
 
@@ -112,7 +113,7 @@ impl Model {
                 let current = same_request(&run, *generation, id, *epoch);
                 settle_action(run, *action, ok, current)
             }
-            Pending::Chat { id } => settle_chat(run, id, reply),
+            Pending::Chat { id, heard } => settle_chat(run, id, *heard, reply),
         }
     }
 }
@@ -235,7 +236,10 @@ fn chat(run: Run, id: String) -> Outcome {
     if !run.ctx.chat_enabled {
         return run.done();
     }
-    let pending = Pending::Chat { id: id.clone() };
+    let pending = Pending::Chat {
+        id: id.clone(),
+        heard: run.m.chat_heard,
+    };
     run.call(Call::OnlineChat { id }, pending)
 }
 
@@ -376,7 +380,10 @@ fn settle_action(mut run: Run, action: OnlineAction, ok: bool, current: bool) ->
     run.done()
 }
 
-fn settle_chat(mut run: Run, id: &str, reply: Reply) -> Outcome {
+/// Lichess's players' chat replaces the lines shown, but for those the stream brought after it was
+/// asked for (`heard` lines before): Lichess may have answered before they were said. The
+/// spectators' lines shown are kept.
+fn settle_chat(mut run: Run, id: &str, heard: u64, reply: Reply) -> Outcome {
     let mut chat = match reply {
         Reply::Failed => {
             run.warn("[onlineGame] request failed:");
@@ -386,6 +393,20 @@ fn settle_chat(mut run: Run, id: &str, reply: Reply) -> Outcome {
         _ => Vec::new(),
     };
     if run.m.online_id == id {
+        let since = usize::try_from(run.m.chat_heard.saturating_sub(heard)).unwrap_or(usize::MAX);
+        let players: Vec<&ChatEntry> = run.m.chat.iter().filter(|line| line.players()).collect();
+        let newer = &players[players.len().saturating_sub(since)..];
+        // The answer ends with the newer lines Lichess had when it answered.
+        let had = (0..=newer.len().min(chat.len()))
+            .rev()
+            .find(|&count| {
+                chat[chat.len() - count..]
+                    .iter()
+                    .zip(&newer[..count])
+                    .all(|(answered, heard)| answered == *heard)
+            })
+            .unwrap_or(0);
+        chat.extend(newer[had..].iter().map(|line| (*line).clone()));
         chat.extend(run.m.chat.iter().filter(|line| !line.players()).cloned());
         run.m.chat = chat;
     }
@@ -527,6 +548,64 @@ mod tests {
             [
                 line("new", ChatRoom::Player),
                 line("watching", ChatRoom::Spectator)
+            ]
+        );
+    }
+
+    /// Lichess sends no chat again when a game's stream comes back: the lines said while it was
+    /// down were missing from the panel, whose chat was read only on the game's first `gameFull`.
+    #[test]
+    fn every_full_game_reads_the_chat_again() {
+        let mut model = Model::idle();
+        let full = ServerEvent::read(&json!({
+            "type": "gameFull", "id": "AbCd1234", "speed": "rapid",
+            "white": { "id": "alice", "name": "Alice" }, "black": { "id": "bob", "name": "Bob" },
+            "state": { "type": "gameState", "moves": "", "status": "started" },
+        }));
+        let loads = |outcome: Outcome| {
+            outcome
+                .effects
+                .into_iter()
+                .filter(|effect| matches!(effect, Effect::LoadChat { id } if id == "AbCd1234"))
+                .count()
+        };
+        assert_eq!(loads(model.event(&full, &ctx(0.0))), 1);
+        assert_eq!(
+            loads(model.event(&full, &ctx(1.0))),
+            1,
+            "after the stream came back"
+        );
+    }
+
+    /// A chat read's answer may predate lines the stream brought after it was asked for: they
+    /// were wiped from the panel. Those the answer already has are not shown twice.
+    #[test]
+    fn a_chat_reply_keeps_the_lines_heard_after_it_was_asked_for() {
+        let said = |user: &str, text: &str| {
+            ServerEvent::read(&json!({
+                "type": "chatLine", "room": "player", "username": user, "text": text,
+            }))
+            .for_game("AbCd1234")
+        };
+        let line = |user: &str, text: &str| ChatEntry {
+            user: Some(user.into()),
+            text: Some(text.into()),
+            room: ChatRoom::Player,
+        };
+        let mut model = playing();
+        model.event(&said("Bob", "hi"), &ctx(0.0));
+        let begun = model.begin(Op::Chat("AbCd1234".into()), &ctx(1.0));
+        model.event(&said("Alice", "hello"), &ctx(2.0));
+        model.event(&said("Bob", "good luck"), &ctx(3.0));
+        // Lichess answered once it had "hello", before "good luck".
+        let reply = Reply::Chat(vec![line("Bob", "hi"), line("Alice", "hello")]);
+        model.settle(&begun.pending.unwrap(), reply, &ctx(4.0));
+        assert_eq!(
+            model.chat,
+            [
+                line("Bob", "hi"),
+                line("Alice", "hello"),
+                line("Bob", "good luck")
             ]
         );
     }

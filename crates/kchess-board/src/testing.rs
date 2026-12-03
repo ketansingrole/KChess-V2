@@ -59,6 +59,7 @@ fn follow_assistance(cx: &mut App) -> (Subscription, Task<()>) {
                 Assistance::Allowed => None,
                 Assistance::LiveGame => Some(crate::live_game::Pause::LiveGame),
                 Assistance::Unverified => Some(crate::live_game::Pause::Unverified),
+                Assistance::Arena => Some(crate::live_game::Pause::Arena),
             };
             live.set(pause, false, cx)
         });

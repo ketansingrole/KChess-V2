@@ -17,6 +17,7 @@ pub mod policy;
 pub mod puzzles;
 pub mod reviews;
 pub mod services;
+pub(crate) mod settle;
 pub mod social;
 pub mod stream;
 pub mod studies;

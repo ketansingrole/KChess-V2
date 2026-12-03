@@ -105,6 +105,10 @@ pub struct Model {
     pub first_move_by: Option<f64>,
     pub berserked: bool,
     pub chat: Vec<ChatEntry>,
+    /// How many players' lines the stream has brought, ever: a chat load keeps those heard after
+    /// it was asked for, which Lichess's answer may lack.
+    #[serde(skip)]
+    pub chat_heard: u64,
     pub last_game: Option<FinishedGame>,
     pub state_epoch: f64,
     pub shown_game: String,
@@ -236,6 +240,9 @@ pub enum Pending {
     },
     Chat {
         id: String,
+        /// The players' lines heard when it was asked for (`Model::chat_heard`).
+        #[serde(skip)]
+        heard: u64,
     },
 }
 
@@ -531,6 +538,7 @@ impl Model {
             first_move_by: None,
             berserked: false,
             chat: Vec::new(),
+            chat_heard: 0,
             last_game: None,
             state_epoch: -1.0,
             shown_game: String::new(),

@@ -46,6 +46,22 @@ fn covered(st: &State) -> Option<String> {
 }
 
 impl State {
+    /// Whether every watched account but the one another stream covers has a watcher that
+    /// opened: each replayed its account's games as it opened, as a check of the account finds
+    /// them, so an account a recovery left unchecked (`accounts_unchecked`) is known. 2026-12-03:
+    /// help stayed locked after the board's game for as long as no later check of every account
+    /// answered, and the app asks for one only when the games change (`simulation::bulk`).
+    pub(crate) fn others_watched(&self) -> bool {
+        let covered = covered(self);
+        !self.watched.is_empty()
+            && self
+                .watched
+                .iter()
+                .map(|account| account.to_lowercase())
+                .filter(|key| Some(key) != covered.as_ref())
+                .all(|key| self.watch_established.contains(&key))
+    }
+
     /// An account no stream follows: Lichess refused its watcher, or the watcher ended without
     /// ever opening.
     pub(crate) fn watching_unknown(&self) -> bool {

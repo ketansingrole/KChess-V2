@@ -191,6 +191,7 @@ fn pending(token: &Value) -> Result<Pending, String> {
         },
         "chat" => Pending::Chat {
             id: text(token.get("id")),
+            heard: 0,
         },
         other => return Err(unknown(other)),
     })

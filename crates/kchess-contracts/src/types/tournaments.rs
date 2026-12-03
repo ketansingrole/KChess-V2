@@ -122,6 +122,9 @@ pub struct TeamBattle {
     pub teams: Vec<TournamentTeam>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nb_leaders: Option<Number>,
+    /// The battle's teams the signed-in account is in: those it may join with.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub join_with: Vec<String>,
 }
 
 /// An arena a player played, with their place in it.

@@ -244,6 +244,7 @@ mod tests {
             r#""unverified""#,
         );
         crosses_as(CoreEvent::Assistance(Assistance::LiveGame), r#""liveGame""#);
+        crosses_as(CoreEvent::Assistance(Assistance::Arena), r#""arena""#);
         crosses_as(CoreEvent::OnlineError("Gone".into()), r#""Gone""#);
         crosses_as(
             CoreEvent::AlertsOwner(AlertOwner { connection: None }),

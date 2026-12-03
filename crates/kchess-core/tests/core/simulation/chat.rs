@@ -1,0 +1,324 @@
+//! A game's chat, real-time or by correspondence, while the game is played as in `live`: the
+//! player says something now and then, says it again after a failed send, and the app's online
+//! game (`kchess_domain::online_game`) shows the chat from the events the core sends, loading it
+//! from Lichess whenever it asks to (`Effect::LoadChat`), as the app's driver does. Bob answers
+//! some of the player's lines and speaks after some moves, and a spectator talks too, while the
+//! game's stream drops, stalls and comes back, and the player leaves the game and returns.
+//!
+//! After every seed: the panel shows the players' chat exactly as Lichess has it, each line once
+//! and in order (the lines said after the game ended, which no stream hears, may be missing from
+//! its end), and the spectators' lines it heard each once in Lichess's order; and the
+//! spectators' chat a watcher reads is Lichess's. Once the game is over the player says "Good
+//! game", and it reaches Lichess.
+//!
+//! The live seeds found: the panel missed the lines said while the stream was down, as the chat
+//! was read only on the game's first `gameFull` (seed 0); a read's answer wiped lines the stream
+//! brought after it was asked for (seed 272); a read Lichess failed was never asked again (seed
+//! 76); and once the game ended its chat was neither read nor sent to, so a "Good game" failed
+//! (seed 0). The correspondence seeds 0, 15 and 0 find the first, third and fourth.
+
+use futures_util::future::join;
+use kchess_contracts::CoreEvent;
+use kchess_contracts::types::ChatLine;
+use kchess_domain::online_game::model::{ChatEntry, ChatRoom, Ctx, Effect, Model, Op, Reply};
+use kchess_testkit::random::{self, Rng};
+use serde_json::json;
+use std::time::Duration;
+use tokio::time::Instant;
+
+use super::{check_live, open, paused, play_live, resume, settles, tracing};
+use crate::lichess_sim::{SimLichess, Speed, chat};
+use crate::signed_in::Profile;
+
+const GAME: &str = "Chat1234";
+/// Légal's mate: thirteen plies, white mates.
+const SCRIPT: [&str; 13] = [
+    "e2e4", "e7e5", "g1f3", "d7d6", "f1c4", "c8g4", "b1c3", "g7g6", "f3e5", "g4d1", "c4f7", "e8e7",
+    "c3d5",
+];
+
+/// What the app knows of the game at each moment: the player's account, chat shown.
+fn ctx() -> Ctx {
+    Ctx {
+        now: 0.0,
+        active_account: "alice".into(),
+        chat_enabled: true,
+    }
+}
+
+/// The app's online game, fed the core's events as the app feeds them.
+struct Panel<'a> {
+    profile: &'a Profile,
+    model: Model,
+    /// How many of the core's events it has read.
+    read: usize,
+    /// Each load of the chat: its failure, if it failed.
+    loads: Vec<Option<String>>,
+}
+
+impl<'a> Panel<'a> {
+    fn new(profile: &'a Profile) -> Panel<'a> {
+        Panel {
+            profile,
+            model: Model::idle(),
+            read: 0,
+            loads: Vec::new(),
+        }
+    }
+
+    /// Reads the events the core sent since the last read: the chats they ask to load.
+    fn hear(&mut self) -> Vec<String> {
+        let events = self.profile.events();
+        let mut loads = Vec::new();
+        for (name, payload) in &events[self.read..] {
+            let outcome = match CoreEvent::from_wire(name, payload.clone()) {
+                Some(CoreEvent::OnlineEvent(event)) => self.model.event(&event, &ctx()),
+                Some(CoreEvent::OnlineState(report)) => self.model.connection(&report, &ctx()),
+                _ => continue,
+            };
+            for effect in outcome.effects {
+                if let Effect::LoadChat { id } = effect {
+                    loads.push(id);
+                }
+            }
+        }
+        self.read = events.len();
+        loads
+    }
+
+    /// Loads game `id`'s chat as the app's driver does: the events that arrived while the answer
+    /// was on its way land first. Returns the loads those events asked for.
+    async fn load(&mut self, id: String) -> Vec<String> {
+        let begun = self.model.begin(Op::Chat(id.clone()), &ctx());
+        let Some(pending) = begun.pending else {
+            return Vec::new();
+        };
+        let answer = self
+            .profile
+            .core
+            .call("onlineChat", vec![json!(id)])
+            .await
+            .map(|lines| serde_json::from_value::<Vec<ChatLine>>(lines).expect("chat lines"));
+        let more = self.hear();
+        self.loads
+            .push(answer.as_ref().err().map(|cause| cause.message.clone()));
+        let reply = match answer {
+            Ok(lines) => Reply::Chat(
+                lines
+                    .into_iter()
+                    .map(|line| ChatEntry {
+                        user: Some(line.user),
+                        text: Some(line.text),
+                        room: line.room,
+                    })
+                    .collect(),
+            ),
+            Err(_) => Reply::Failed,
+        };
+        self.model.settle(&pending, reply, &ctx());
+        more
+    }
+
+    /// Reads the core's events, and loads every chat they ask for.
+    async fn follow(&mut self) {
+        let mut queue = self.hear();
+        while let Some(id) = queue.pop() {
+            let more = self.load(id).await;
+            queue.extend(more);
+        }
+    }
+
+    /// The lines the panel shows in `room`: who said each, and what.
+    fn shown(&self, room: ChatRoom) -> Vec<(String, String)> {
+        self.model
+            .chat
+            .iter()
+            .filter(|line| line.room == room)
+            .map(|line| {
+                (
+                    line.user.clone().unwrap_or_default(),
+                    line.text.clone().unwrap_or_default(),
+                )
+            })
+            .collect()
+    }
+}
+
+/// What the player said: each line with whether its send failed.
+#[derive(Debug, Default)]
+struct Said {
+    sends: Vec<(String, &'static str, bool)>,
+    /// The "Good game" said once the game was over: the last send's failure, if it failed.
+    after: Option<Option<String>>,
+}
+
+/// What the player says once the game is over.
+const GOOD_GAME: &str = "Good game";
+
+/// The player talks while the game is on: a new line now and then, in either room, and the same
+/// line again after a send that failed. The panel follows the core's events meanwhile.
+async fn talk(panel: &mut Panel<'_>, sim: &SimLichess, rng: &mut Rng) -> Said {
+    let mut said = Said::default();
+    let mut retry: Option<(String, &'static str)> = None;
+    let mut count = 0;
+    while !sim.over(GAME) {
+        panel.follow().await;
+        if rng.chance(20) {
+            let (text, room) = retry.take().unwrap_or_else(|| {
+                count += 1;
+                let room = if rng.chance(20) {
+                    chat::SPECTATOR
+                } else {
+                    chat::PLAYER
+                };
+                (format!("Alice {count}"), room)
+            });
+            let sent = panel
+                .profile
+                .core
+                .call("sendChat", vec![json!(GAME), json!(room), json!(text)])
+                .await;
+            if sent.is_err() && rng.chance(50) {
+                retry = Some((text.clone(), room));
+            }
+            said.sends.push((text, room, sent.is_err()));
+        }
+        tokio::time::sleep(Duration::from_millis(100 + rng.below(2_000) as u64)).await;
+    }
+    // Once the game is over, a "Good game", as the panel's presets offer, until one is sent.
+    if rng.chance(50) {
+        for _ in 0..5 {
+            let sent = panel
+                .profile
+                .core
+                .call(
+                    "sendChat",
+                    vec![json!(GAME), json!(chat::PLAYER), json!(GOOD_GAME)],
+                )
+                .await;
+            said.after = Some(sent.as_ref().err().map(|cause| cause.message.clone()));
+            if sent.is_ok() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(1_000 + rng.below(5_000) as u64)).await;
+        }
+    }
+    said
+}
+
+/// The panel shows Lichess's chat in `room`: `shown` is Lichess's `lines`, but for lines said
+/// once the game ended (`said_while_on` and on), which may be missing from its end.
+fn shows_all(shown: &[(String, String)], lines: &[(String, String)], said_while_on: usize) -> bool {
+    shown.len() >= said_while_on && shown.len() <= lines.len() && lines.starts_with(shown)
+}
+
+fn simulate(seed: u64, rng: &mut Rng, speed: Speed) {
+    paused(async {
+        let started = Instant::now();
+        let sim = SimLichess::new(seed)
+            .with_game(GAME, speed, SCRIPT.to_vec())
+            .with_chat(GAME);
+        let profile = open(&sim);
+        let mut panel = Panel::new(&profile);
+        assert!(
+            resume(&profile, &sim, GAME, started).await,
+            "the game was on"
+        );
+        let (mut play_rng, mut talk_rng) = (Rng::new(rng.next_u64()), Rng::new(rng.next_u64()));
+        let (run, said) = join(
+            play_live(&profile, &sim, GAME, &SCRIPT, &mut play_rng),
+            talk(&mut panel, &sim, &mut talk_rng),
+        )
+        .await;
+        check_live(&profile, &sim, GAME, &SCRIPT, &run).await;
+        let (players, players_on) = sim.chat(GAME, chat::PLAYER);
+        let (spectators, spectators_on) = sim.chat(GAME, chat::SPECTATOR);
+        let context = |panel: &Panel| {
+            format!(
+                "the panel shows players {:?} and spectators {:?}; Lichess has players \
+                 {players:?} ({players_on} while on) and spectators {spectators:?} \
+                 ({spectators_on} while on); loads {:?}; dropped {:?}; said {said:?}; \
+                 faults {:?}; run {run:?}",
+                panel.shown(ChatRoom::Player),
+                panel.shown(ChatRoom::Spectator),
+                panel.loads,
+                sim.chat_dropped(GAME),
+                sim.faults(),
+            )
+        };
+        if tracing() {
+            eprintln!("{} at {:?}", context(&panel), Instant::now() - started);
+        }
+        // The game's last events reach the panel, and the loads they ask for land.
+        let since = Instant::now();
+        loop {
+            panel.follow().await;
+            let shown = panel.shown(ChatRoom::Player);
+            if shows_all(&shown, &players, players_on) || since.elapsed() > super::SETTLE {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+        assert!(
+            shows_all(&panel.shown(ChatRoom::Player), &players, players_on),
+            "the players' chat is not Lichess's: {}",
+            context(&panel)
+        );
+        // The game's chat stays open once it is over: a "Good game" reaches Lichess.
+        if let Some(failed) = &said.after {
+            assert!(
+                failed.is_none() && players.contains(&("Alice".to_string(), GOOD_GAME.to_string())),
+                "the \"Good game\" after the game failed: {}",
+                context(&panel)
+            );
+        }
+        // The spectators' lines come only on the stream: those said while it was down are not
+        // read again, and those heard keep Lichess's order.
+        let mut heard = spectators.iter();
+        assert!(
+            panel
+                .shown(ChatRoom::Spectator)
+                .iter()
+                .all(|line| heard.any(|said| said == line)),
+            "the spectators' lines are not Lichess's: {}",
+            context(&panel)
+        );
+        // A watcher reads the spectators' chat as Lichess has it, asking again while Lichess is
+        // unavailable.
+        let watched = std::cell::RefCell::new(None);
+        settles(
+            || format!("the spectators' chat read {:?}", watched.borrow()),
+            async || {
+                let read = profile.core.call("gameChat", vec![json!(GAME)]).await;
+                let lines: Option<Vec<(String, String)>> = read.ok().map(|lines| {
+                    serde_json::from_value::<Vec<ChatLine>>(lines)
+                        .expect("chat lines")
+                        .into_iter()
+                        .map(|line| (line.user, line.text))
+                        .collect()
+                });
+                let same = lines.as_ref() == Some(&spectators);
+                *watched.borrow_mut() = lines;
+                same
+            },
+        )
+        .await;
+        profile.core.close().await;
+    });
+}
+
+#[test]
+fn random_live_chats_show_what_lichess_has() {
+    random::check(100, |rng| {
+        let seed = rng.next_u64();
+        simulate(seed, rng, Speed::Rapid);
+    });
+}
+
+#[test]
+fn random_correspondence_chats_show_what_lichess_has() {
+    random::check(50, |rng| {
+        let seed = rng.next_u64();
+        simulate(seed, rng, Speed::Correspondence);
+    });
+}
