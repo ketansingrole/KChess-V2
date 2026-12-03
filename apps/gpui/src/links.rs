@@ -11,7 +11,7 @@ use crate::game::BroadcastLink;
 // What pasted text is (`crates/kchess-board`).
 use crate::pages::analysis::Opening;
 use crate::pages::{ActionInfo, PageCommand};
-pub use kchess_board::pasted::{Pasted, classify};
+pub use kchess_domain::pasted::{Pasted, classify};
 
 fn command(
     info: ActionInfo,
