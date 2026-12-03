@@ -403,8 +403,10 @@ impl PositionLookups {
             return Err(CoreError::new("That position is not legal."));
         }
         if kind == Kind::Tablebase {
-            let (pieces, castling) = material(variant, fen);
-            if pieces > 7 || castling {
+            let covered = kchess_domain::rules::setup_start(variant, fen).is_some_and(|pos| {
+                position::tablebase_covers(&pos, position::LICHESS_TABLEBASE_PIECES)
+            });
+            if !covered {
                 return Err(CoreError::new(
                     "Tablebases cover positions with up to seven pieces and no castling rights.",
                 ));
@@ -873,18 +875,6 @@ fn is_legal_position(variant: Variant, fen: &str) -> bool {
     } else {
         kchess_domain::rules::setup_start(variant, fen).is_some()
     }
-}
-
-/// The piece count and whether any castling right remains, for the tablebase limits.
-fn material(variant: Variant, fen: &str) -> (usize, bool) {
-    let Some(replay) = replay::replay_setup::<&str>(variant, fen, &[]) else {
-        return (usize::MAX, true);
-    };
-    let mut fields = replay.fen.split(' ');
-    let board = fields.next().unwrap_or("");
-    let pieces = board.chars().filter(|c| c.is_ascii_alphabetic()).count();
-    let castling = fields.nth(1).is_some_and(|rights| rights != "-");
-    (pieces, castling)
 }
 
 /// The SAN of a legal move from `fen`, or None when it is not legal there.

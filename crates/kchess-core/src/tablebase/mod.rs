@@ -442,7 +442,7 @@ impl Tablebases {
             .ok()?
             .into_position(CastlingMode::Standard)
             .ok()?;
-        if pos.board().occupied().count() > PIECES as usize || pos.castles().any() {
+        if !kchess_domain::position::tablebase_covers(&pos, PIECES as usize) {
             return None;
         }
         let fen = fen.to_string();
@@ -522,7 +522,7 @@ pub(crate) fn outcome(
     tables: &Tablebase<Chess>,
     pos: &Chess,
 ) -> std::result::Result<Option<i8>, SyzygyError> {
-    if pos.board().occupied().count() > PIECES as usize || pos.castles().any() {
+    if !kchess_domain::position::tablebase_covers(pos, PIECES as usize) {
         return Ok(None);
     }
     let wdl = match judged(tables, pos) {
