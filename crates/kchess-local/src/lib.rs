@@ -14,6 +14,7 @@ use kchess_board::{board, export, game, notation, sound, voice, widgets};
 use kchess_ui::{dates, theme};
 
 use kchess_domain::training::clock::format_clock;
+use kchess_nav::link::Link;
 use kchess_nav::page::PageView;
 use kchess_nav::page::{PageKey, page_key};
 use std::time::Instant;
@@ -895,6 +896,15 @@ impl PageView for LocalPage {
         LocalPage::new(window, cx)
     }
 
+    fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
+        // A position that cannot be played only opens the page.
+        if let Link::PlayFriendFrom(setup) = link
+            && crate::game::playable(&setup)
+        {
+            self.start_from(setup, window, cx);
+        }
+    }
+
     fn zen(&self, _: &App) -> bool {
         true
     }
@@ -940,11 +950,5 @@ impl PageView for LocalPage {
 /// A game over the board from a setup's position. A position that cannot be played only opens
 /// the page.
 pub fn play_from(setup: Setup, window: &mut Window, cx: &mut App) {
-    if !crate::game::playable(&setup) {
-        kchess_nav::shell::open(kchess_nav::page::Page::Local, window, cx);
-        return;
-    }
-    kchess_nav::shell::show::<LocalPage>(window, cx, move |page, window, cx| {
-        page.start_from(setup, window, cx)
-    });
+    kchess_nav::link::follow(Link::PlayFriendFrom(setup), window, cx);
 }

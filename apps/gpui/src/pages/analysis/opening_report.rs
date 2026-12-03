@@ -171,7 +171,14 @@ impl OpeningReport {
             .pressable(palette)
             .on_click(move |_, window, cx| {
                 window.close_dialog(cx);
-                crate::pages::database::open_game(database.clone(), &row, window, cx);
+                kchess_board::analysis::open_database_game(
+                    database.clone(),
+                    row.id,
+                    row.white.clone(),
+                    row.black.clone(),
+                    window,
+                    cx,
+                );
             })
             .child(div().flex_1().min_w_0().truncate().child(format!(
                 "{} – {}",

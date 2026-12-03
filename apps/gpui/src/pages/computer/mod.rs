@@ -13,6 +13,7 @@ use kchess_contracts::types::{
 use kchess_domain::games::archive::Snapshot;
 use kchess_domain::training::clock::format_clock;
 use kchess_domain::variant::{Setup, Variant};
+use kchess_nav::link::Link;
 use std::time::Instant;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -1228,6 +1229,16 @@ impl PageView for ComputerPage {
         ComputerPage::new(window, cx)
     }
 
+    fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
+        // A position that cannot be played only opens the page.
+        if let Link::PlayComputerFrom(setup) = link
+            && crate::game::playable(&setup)
+        {
+            let color = kchess_domain::rules::fen_turn(&setup.fen);
+            self.start_from(setup, color, window, cx);
+        }
+    }
+
     fn zen(&self, _: &App) -> bool {
         true
     }
@@ -1266,12 +1277,5 @@ pub fn play_level(level: &str, color: &'static str, window: &mut Window, cx: &mu
 /// Play Stockfish (Fairy-Stockfish in another variant) from a setup's position, as the side to
 /// move. A position that cannot be played only opens the page.
 pub fn play_from(setup: Setup, window: &mut Window, cx: &mut App) {
-    let color = kchess_domain::rules::fen_turn(&setup.fen);
-    if !crate::game::playable(&setup) {
-        crate::shell::open(crate::pages::Page::Computer, window, cx);
-        return;
-    }
-    crate::shell::show::<ComputerPage>(window, cx, move |page, window, cx| {
-        page.start_from(setup, color, window, cx)
-    });
+    kchess_nav::link::follow(Link::PlayComputerFrom(setup), window, cx);
 }

@@ -16,6 +16,8 @@ use crate::core::AppCore;
 use crate::game::played::GameOrigin;
 use crate::game::session::SessionSaver;
 use crate::pages::Page;
+use kchess_nav::link::Link;
+use kchess_nav::sections::Section;
 
 /// The analysis board, made now if it has not been shown (so analysis kept from an earlier run
 /// counts).
@@ -303,7 +305,7 @@ fn open_fetched(
                 Ok(pgn) => show_fetched(pgn, opening, window, cx),
                 Err(Unfetched::Message(message)) => window.push_notification(message, cx),
                 Err(Unfetched::Challenge(id)) => {
-                    crate::pages::online::show_challenge(&id, window, cx)
+                    kchess_nav::link::follow(Link::Challenge(id), window, cx)
                 }
             })
             .ok();
@@ -368,9 +370,7 @@ fn not_synced(window: &mut Window, cx: &mut App) {
             note,
             "chesscom-link-add",
             "Add player",
-            |window, cx| {
-                crate::shell::open_settings(crate::pages::settings::Section::Accounts, window, cx)
-            },
+            |window, cx| kchess_nav::shell::open_settings(Section::Accounts, window, cx),
         )
     } else {
         crate::widgets::action_notification(note, "chesscom-link-sync", "Sync", |window, cx| {

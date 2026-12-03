@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::prefs::ViewPreference;
+use kchess_nav::link::{Link, follow};
 
 impl AnalysisPage {
     /// The tool under the engine, one at a time.
@@ -305,12 +306,7 @@ impl AnalysisPage {
                             PopupMenuItem::new("Edit this position")
                                 .icon(icon("pencil-ruler"))
                                 .on_click(leave(|setup, orientation, window, cx| {
-                                    crate::pages::editor::edit_position(
-                                        setup,
-                                        orientation,
-                                        window,
-                                        cx,
-                                    )
+                                    follow(Link::EditPosition { setup, orientation }, window, cx)
                                 })),
                         )
                         .when(searchable, |menu| {
@@ -318,7 +314,7 @@ impl AnalysisPage {
                                 PopupMenuItem::new("Games with this position")
                                     .icon(icon("database"))
                                     .on_click(play(|setup, window, cx| {
-                                        crate::pages::database::games_at(setup.fen, window, cx)
+                                        follow(Link::GamesAt(setup.fen), window, cx)
                                     })),
                             )
                         })
@@ -345,13 +341,17 @@ impl AnalysisPage {
                             PopupMenuItem::new("Play Stockfish from here")
                                 .icon(icon("cpu"))
                                 .disabled(over)
-                                .on_click(play(crate::pages::computer::play_from)),
+                                .on_click(play(|setup, window, cx| {
+                                    follow(Link::PlayComputerFrom(setup), window, cx)
+                                })),
                         )
                         .item(
                             PopupMenuItem::new("Play a friend from here")
                                 .icon(icon("users"))
                                 .disabled(over)
-                                .on_click(play(crate::pages::local::play_from)),
+                                .on_click(play(|setup, window, cx| {
+                                    follow(Link::PlayFriendFrom(setup), window, cx)
+                                })),
                         )
                         .separator()
                         .item(

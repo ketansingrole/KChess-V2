@@ -5,6 +5,7 @@
 
 use gpui_kit::{App, Window};
 use kchess_contracts::types::{LichessGame, Puzzle};
+use kchess_domain::variant::Setup;
 use shakmaty::Color;
 
 use crate::page::Page;
@@ -32,6 +33,18 @@ pub enum Link {
     GuessMoves { pgn: String, side: Option<Color> },
     /// The missed puzzles that are due again, on Puzzles.
     ReviewPuzzles(Vec<Puzzle>),
+    /// The board editor on a setup's position, facing `orientation`.
+    EditPosition { setup: Setup, orientation: Color },
+    /// The Database page listing the games that reached a FEN's position.
+    GamesAt(String),
+    /// A game against Stockfish (Fairy-Stockfish in another variant) from a setup's position,
+    /// as the side to move; a position that cannot be played only opens the page.
+    PlayComputerFrom(Setup),
+    /// A game over the board from a setup's position; one that cannot be played only opens the
+    /// page.
+    PlayFriendFrom(Setup),
+    /// A Lichess challenge by its id, on Play on Lichess, to accept or decline.
+    Challenge(String),
 }
 
 impl Link {
@@ -48,6 +61,11 @@ impl Link {
             | Link::ReviewStudy { .. }
             | Link::GuessMoves { .. } => Page::Practice,
             Link::ReviewPuzzles(_) => Page::Puzzles,
+            Link::EditPosition { .. } => Page::Editor,
+            Link::GamesAt(_) => Page::Database,
+            Link::PlayComputerFrom(_) => Page::Computer,
+            Link::PlayFriendFrom(_) => Page::Local,
+            Link::Challenge(_) => Page::Online,
         }
     }
 }
@@ -56,5 +74,39 @@ impl Link {
 pub fn follow(link: Link, window: &mut Window, cx: &mut App) {
     if let Some(shell) = crate::shell::current_shell(cx) {
         shell.follow(link, window, cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Link;
+    use crate::page::Page;
+    use kchess_domain::variant::{Setup, Variant};
+    use shakmaty::Color;
+
+    /// Each link opens the page that shows it: the analysis board's links into the editor, the
+    /// Database page, the Computer page, Over the board and Play on Lichess.
+    #[test]
+    fn each_link_names_the_page_that_shows_it() {
+        let setup = Setup {
+            variant: Variant::Standard,
+            fen: "8/8/8/8/8/8/8/K6k w - - 0 1".into(),
+        };
+        for (link, page) in [
+            (
+                Link::EditPosition {
+                    setup: setup.clone(),
+                    orientation: Color::Black,
+                },
+                Page::Editor,
+            ),
+            (Link::GamesAt(setup.fen.clone()), Page::Database),
+            (Link::PlayComputerFrom(setup.clone()), Page::Computer),
+            (Link::PlayFriendFrom(setup), Page::Local),
+            (Link::Challenge("abcdEFGH".into()), Page::Online),
+            (Link::Mistakes, Page::Practice),
+        ] {
+            assert_eq!(link.page(), page, "{link:?}");
+        }
     }
 }

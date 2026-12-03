@@ -16,6 +16,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_nav::link::Link;
 use serde_json::json;
 use shakmaty::{ByColor, ByRole, Color, Piece, RemainingChecks, Role};
 
@@ -1266,6 +1267,12 @@ impl PageView for EditorPage {
         EditorPage::new(window, cx)
     }
 
+    fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
+        if let Link::EditPosition { setup, orientation } = link {
+            self.set_position(setup.variant, &setup.fen, orientation, window, cx);
+        }
+    }
+
     fn actions(&self, _: &App) -> Vec<Action> {
         let mut actions = vec![
             Action::StartPosition,
@@ -1291,12 +1298,7 @@ pub fn edit_position(
     window: &mut Window,
     cx: &mut App,
 ) {
-    if let Some(editor) = crate::shell::made::<EditorPage>(window, cx) {
-        editor.update(cx, |editor, cx| {
-            editor.set_position(setup.variant, &setup.fen, orientation, window, cx)
-        });
-    }
-    crate::shell::open(crate::pages::Page::Editor, window, cx);
+    kchess_nav::link::follow(Link::EditPosition { setup, orientation }, window, cx);
 }
 
 /// The board editor on a position read from a picture, to check before analysing or playing it.
