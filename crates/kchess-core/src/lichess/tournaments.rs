@@ -977,6 +977,16 @@ fn arena_detail_summary(id: &str, detail: &RawArenaDetail) -> Option<TournamentS
         TournamentStatus::Started
     };
     let (playable, problem) = compatibility(&clock, &variant_key);
+    let starts_at = detail.starts_at.0.as_deref().map_or(0, parse_date);
+    // Lichess sends an arena's start and length, not its end. Without it, a joined arena was
+    // kept a day, and help stayed locked that long once it ended unseen (2026-12-03).
+    let finishes_at = detail
+        .minutes
+        .0
+        .as_ref()
+        .and_then(Number::as_f64)
+        .filter(|minutes| starts_at > 0 && *minutes > 0.0)
+        .map(|minutes| starts_at + (minutes * 60_000.0) as i64);
     Some(TournamentSummary {
         id: id.to_string(),
         system: TournamentSystem::Arena,
@@ -995,8 +1005,8 @@ fn arena_detail_summary(id: &str, detail: &RawArenaDetail) -> Option<TournamentS
             .0
             .clone()
             .unwrap_or_else(|| Number::from(0)),
-        starts_at: detail.starts_at.0.as_deref().map_or(0, parse_date),
-        finishes_at: None,
+        starts_at,
+        finishes_at,
         team: None,
         playable,
         problem,

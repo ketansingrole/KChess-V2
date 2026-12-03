@@ -265,9 +265,10 @@ Lichess stream. These are shared:
 - Fair play holds across connections: while a live human game is in progress, no connection gets
   engine analysis, review or explorer data, whichever window or tool asks. The core already owns
   this rule and must check it for every connection, not only the window that is playing. Until
-  Lichess confirms no game is in progress, help stays locked too; `online:assistance` reports each
-  change of the lock (and `assistanceStatus` reads it), so a window follows the core's lock rather
-  than guessing it, and asks Lichess again (`resumeOnline`) after a check that failed.
+  Lichess confirms no game is in progress, help stays locked too, and so it does while an account is
+  in an arena and not paused (`arena`), as Lichess may pair it any moment; `online:assistance`
+  reports each change of the lock (and `assistanceStatus` reads it), so a window follows the core's
+  lock rather than guessing it, and asks Lichess again (`resumeOnline`) after a check that failed.
 
 ### Alerts
 

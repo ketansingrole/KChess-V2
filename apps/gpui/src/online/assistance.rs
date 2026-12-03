@@ -12,6 +12,8 @@ pub enum Pause {
     Unverified,
     /// A live game is being played, looked for, or not yet seen to end.
     LiveGame,
+    /// An account is in a Lichess arena and not paused: a game may start any moment.
+    Arena,
 }
 
 impl Pause {
@@ -20,6 +22,7 @@ impl Pause {
             Pause::Checking => "Checking Lichess for a game in progress…",
             Pause::Unverified => "Couldn't check Lichess for a game in progress",
             Pause::LiveGame => "Paused during your Lichess game",
+            Pause::Arena => "Paused while you're in a Lichess arena",
         }
     }
 }
@@ -54,6 +57,10 @@ impl OnlineState {
             && self.assistance == Assistance::Unverified
         {
             Pause::Unverified
+        } else if matches!(self.phase, Phase::Idle | Phase::Finished)
+            && self.assistance == Assistance::Arena
+        {
+            Pause::Arena
         } else {
             Pause::LiveGame
         })

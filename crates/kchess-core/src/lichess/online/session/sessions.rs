@@ -48,6 +48,7 @@ impl OnlineSession {
             st.attach_generation += 1;
             st.attaching_account.clear();
             st.attaching_game.clear();
+            st.queued_game.clear();
             let leaving_correspondence = st
                 .live
                 .as_ref()

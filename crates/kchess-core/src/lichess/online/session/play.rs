@@ -5,6 +5,8 @@ use kchess_domain::online_game::server::ServerEvent;
 use kchess_domain::perf::Speed;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
+
+use crate::host::Level;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::time::Instant;
 
@@ -196,6 +198,7 @@ impl OnlineSession {
                 }
             }
             self.refresh_assistance();
+            self.open_queued();
         }
         self.emit(CoreEvent::OnlineEvent(event));
     }
@@ -220,6 +223,34 @@ impl OnlineSession {
         if self.st().started_elsewhere(id) {
             self.refresh_assistance();
         }
+    }
+
+    /// The board's game ended: a real-time game of its account that started meanwhile
+    /// (`State::queued_game`) comes to the board now, unless it finished first.
+    pub(super) fn open_queued(&self) {
+        let (account, id) = {
+            let mut st = self.st();
+            let id = std::mem::take(&mut st.queued_game);
+            let finished = st.finished.iter().any(|done| *done == id);
+            if id.is_empty() || finished || st.live.is_some() {
+                return;
+            }
+            (st.current_account.clone(), id)
+        };
+        let this = self.clone();
+        crate::tasks::spawn(async move {
+            if let Err(cause) = this.attach(&account, &id).await {
+                if !cause.aborted {
+                    this.log(
+                        Level::Warn,
+                        format!("Could not open game: {account} {id} {}", cause.message),
+                    );
+                    this.report(&cause, None);
+                }
+                // Not on the board: a check finds whether it is still played.
+                this.ongoing_changed();
+            }
+        });
     }
 
     /// A game Lichess says finished: one played elsewhere no longer locks assistance.
@@ -276,12 +307,18 @@ impl OnlineSession {
     }
 
     /// Whether assistance is lent, and why not: a game on the board or one not yet seen to end
-    /// comes first; otherwise a check for a game that has not answered (or failed).
+    /// comes first, then an arena an account is in and not paused; otherwise a check for a game
+    /// that has not answered (or failed).
     pub fn assistance(&self) -> Assistance {
         let st = self.st();
         if st.live.is_some() || !st.protected_game.is_empty() || !st.elsewhere.is_empty() {
             Assistance::LiveGame
-        } else if st.recovery_unverified || st.accounts_unchecked || st.watching_unknown() {
+        } else if st.in_arena() {
+            Assistance::Arena
+        } else if st.recovery_unverified
+            || (st.accounts_unchecked && !st.others_watched())
+            || st.watching_unknown()
+        {
             Assistance::Unverified
         } else {
             Assistance::Allowed

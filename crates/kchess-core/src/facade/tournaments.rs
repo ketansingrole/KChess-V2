@@ -14,7 +14,10 @@ use kchess_contracts::types::{
 
 use crate::core::Core;
 use crate::host::Level;
+use crate::lichess::online::OnlineSession;
+use crate::lichess::online::session::{RETRY, RETRY_FOR, worth_retrying};
 use crate::lichess::tournaments;
+use crate::store::Database;
 use crate::store::library;
 use crate::time::now_ms;
 use kchess_contracts::error::Result;
@@ -65,6 +68,98 @@ impl MembershipChanges {
 }
 
 impl Core {
+    /// Hands the arenas the accounts are in now to the online session, which locks help while
+    /// there is one (`lichess/online/session/arenas.rs`). Called after every change to the
+    /// memberships, and as the core starts.
+    pub(crate) async fn sync_arenas(&self) -> Result<()> {
+        arenas_now(&self.database, self.services.online()).await
+    }
+
+    /// `sync_arenas` in the background, for what cannot wait for it: its failure is logged.
+    pub(crate) fn sync_arenas_later(&self) {
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let (database, online) = (Arc::clone(&self.database), self.services.online().clone());
+        let host = Arc::clone(&self.host);
+        crate::tasks::spawn_on(&runtime, async move {
+            if let Err(cause) = arenas_now(&database, &online).await {
+                host.log(
+                    Level::Warn,
+                    "tournaments",
+                    &format!("The joined arenas could not be read: {}", cause.message),
+                );
+            }
+        });
+    }
+
+    /// The joined event's details could not be read: they are asked again while the failure is
+    /// one for now (`RETRY`), and its end, once known, replaces the day it was kept for. Kept a
+    /// day, an arena that ended unseen locked help that long (2026-12-03, `simulation::tournaments`).
+    fn learn_end_later(&self, entry: JoinedTournament) {
+        let (system, id, account) = (entry.system, entry.id.clone(), entry.account.clone());
+        let seen = self.memberships.seen(system, &id, &account);
+        let lichess = Arc::clone(self.services.lichess());
+        let (database, memberships) = (Arc::clone(&self.database), Arc::clone(&self.memberships));
+        let (online, host) = (self.services.online().clone(), Arc::clone(&self.host));
+        crate::tasks::spawn(async move {
+            let (mut failures, mut waited) = (0, std::time::Duration::ZERO);
+            let detail = loop {
+                let wait = RETRY.after(failures);
+                tokio::time::sleep(wait).await;
+                (failures, waited) = (failures + 1, waited + wait);
+                match tournaments::tournament(&lichess, system, &id, &account, 1).await {
+                    Ok(detail) => break detail,
+                    Err(cause) if worth_retrying(&cause) && waited < RETRY_FOR => {}
+                    Err(_) => return,
+                }
+            };
+            let Some(until) = detail.summary.finishes_at else {
+                return;
+            };
+            let entry = JoinedTournament {
+                name: detail.summary.name,
+                until: until as f64,
+                ..entry
+            };
+            let written = database
+                .write_async(move |ctx| {
+                    // A leave, a join again or a sign-out meanwhile is newer: it stays as it is.
+                    if !memberships.unchanged(system, &entry.id, &entry.account, seen) {
+                        return Ok(());
+                    }
+                    let now = now_ms() as f64;
+                    let still = library::joined_tournaments(ctx.host, ctx.db, now)?
+                        .iter()
+                        .any(|kept| {
+                            kept.system == system
+                                && kept.id == entry.id
+                                && kept.joined_by(&entry.account)
+                        });
+                    if still {
+                        library::remember_tournament(ctx.host, ctx.db, &entry, now)?;
+                    }
+                    Ok(())
+                })
+                .await;
+            if let Err(cause) = async {
+                written?;
+                arenas_now(&database, &online).await
+            }
+            .await
+            {
+                host.log(
+                    Level::Warn,
+                    "tournaments",
+                    &format!(
+                        "The joined event's end could not be kept: {}",
+                        cause.message
+                    ),
+                );
+            }
+        });
+    }
+
     /// Forgets one account's membership of a tournament, or every account's without one; with
     /// `unchanged_since`, only when its memberships did not change after that count was read.
     /// A `Change` counts as one (a leave, the event finished): a join under way then keeps
@@ -97,8 +192,25 @@ impl Core {
                 }
                 Ok(())
             })
-            .await
+            .await?;
+        self.sync_arenas().await
     }
+}
+
+/// The arenas the accounts are in now, handed to `online` (`Core::sync_arenas`).
+async fn arenas_now(database: &Arc<Database>, online: &OnlineSession) -> Result<()> {
+    let read = online.arenas_reading();
+    let now = now_ms() as f64;
+    let joined = database
+        .read_async(move |ctx| library::joined_tournaments(ctx.host, ctx.db, now))
+        .await?;
+    let arenas = joined
+        .into_iter()
+        .filter(|entry| entry.system == TournamentSystem::Arena)
+        .map(|entry| entry.until)
+        .collect();
+    online.set_arenas(read, arenas);
+    Ok(())
 }
 
 /// Whether a forget is a change a join under way must yield to (`forget_tournament`).
@@ -152,26 +264,27 @@ impl TournamentsApi for Core {
         };
         let (detail, signed) =
             tournaments::tournament_signed(lichess, system, &id.0, &account.0, page).await?;
-        if system == TournamentSystem::Arena {
-            // An arena that is over is over for every account.
-            if detail.summary.status == TournamentStatus::Finished {
-                self.forget_tournament(system, &id.0, None, None, Forget::Change)
-                    .await?;
-            } else if was_kept
-                // An anonymous answer (the login unreadable) has no place for anyone.
-                && signed
-                && detail.me.as_ref().is_none_or(|me| me.withdraw)
-            {
-                // `me` is the looked-up account's place only: another account's stays.
-                self.forget_tournament(
-                    system,
-                    &id.0,
-                    Some(&account.0),
-                    Some(changes),
-                    Forget::Lookup,
-                )
+        // An event that is over is over for every account. A finished Swiss event's was kept
+        // for good (2026-12-03, `simulation::tournaments`), its account's stream open for it.
+        if detail.summary.status == TournamentStatus::Finished {
+            self.forget_tournament(system, &id.0, None, None, Forget::Change)
                 .await?;
-            }
+        } else if system == TournamentSystem::Arena
+            && was_kept
+            // An anonymous answer (the login unreadable) has no place for anyone.
+            && signed
+            && detail.me.as_ref().is_none_or(|me| me.withdraw)
+        {
+            // `me` is the looked-up account's place only: another account's stays. A Swiss
+            // event's detail says nothing of the account's place.
+            self.forget_tournament(
+                system,
+                &id.0,
+                Some(&account.0),
+                Some(changes),
+                Forget::Lookup,
+            )
+            .await?;
         }
         Ok(detail)
     }
@@ -210,26 +323,31 @@ impl TournamentsApi for Core {
             name: id.clone(),
             until: (now + 86_400_000i64) as f64,
         };
-        match tournaments::tournament(lichess, system, &id, &name, 1).await {
+        let unknown_end = match tournaments::tournament(lichess, system, &id, &name, 1).await {
             Ok(detail) => {
                 entry.name = detail.summary.name;
                 if let Some(finishes_at) = detail.summary.finishes_at {
                     entry.until = finishes_at as f64;
                 }
+                false
             }
-            Err(cause) => self.host.log(
-                Level::Warn,
-                "tournaments",
-                &format!(
-                    "Joined tournament details are unavailable: id={id} {}",
-                    cause.message
-                ),
-            ),
-        }
+            Err(cause) => {
+                self.host.log(
+                    Level::Warn,
+                    "tournaments",
+                    &format!(
+                        "Joined tournament details are unavailable: id={id} {}",
+                        cause.message
+                    ),
+                );
+                worth_retrying(&cause)
+            }
+        };
         if !current() {
             return Ok(result);
         }
         let memberships = Arc::clone(&self.memberships);
+        let kept = entry.clone();
         self.database
             .write_async(move |ctx| {
                 if !memberships.unchanged(system, &entry.id, &entry.account, changes) {
@@ -240,6 +358,10 @@ impl TournamentsApi for Core {
                 Ok(())
             })
             .await?;
+        self.sync_arenas().await?;
+        if unknown_end {
+            self.learn_end_later(kept);
+        }
         Ok(result)
     }
 

@@ -625,6 +625,8 @@ impl Core {
             self.reviews.setup_reviews(Arc::new(self.review_bridge()));
             // Serving engines registered on Lichess carries on where it was left.
             self.resume_serving();
+            // Help stays locked while an account is in an arena it joined before.
+            self.sync_arenas_later();
             // The game database service owns it: closing the core stops it and waits for it.
             self.gamedb.keep_own(Arc::clone(&self.database));
             // On the tracker, so closing the core waits for it to stop.

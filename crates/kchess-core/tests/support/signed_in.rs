@@ -71,6 +71,17 @@ impl Profile {
     pub fn events(&self) -> Vec<(String, Value)> {
         self.host.events.lock().unwrap().clone()
     }
+
+    /// Connects `name` too, with `login` stored as its login, before the core first looks.
+    pub fn connect(&self, name: &str, login: &str) {
+        self.core
+            .database_for_tests()
+            .write(|c| {
+                games::add_account(c.db, name, true)?;
+                games::import_token_ciphertext(c.db, Some(name), login)
+            })
+            .unwrap();
+    }
 }
 
 /// Opens the core against the Lichess at `base` with `Alice` connected.
