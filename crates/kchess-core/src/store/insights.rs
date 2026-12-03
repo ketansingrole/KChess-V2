@@ -20,8 +20,8 @@ use shakmaty_syzygy::Tablebase;
 use std::sync::Arc;
 
 use super::sql::Sql as _;
-use crate::gamedb::endgames;
 use crate::host::{Host, Level};
+use crate::tablebase::slips;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{
     AccuracyReport, BandRecord, Blunders, BlundersByTime, ByColor, ClockAt, EndgameRecord,
@@ -546,7 +546,7 @@ impl Replays {
         let Some(tables) = tables else {
             return Ok(());
         };
-        let scanned = endgames::scan(start, &moves, you, tables)?;
+        let scanned = slips::scan(start, &moves, you, tables)?;
         let Some((decided, material)) = scanned.reached else {
             return Ok(());
         };

@@ -17,6 +17,7 @@ use kchess_contracts::types::{
     BroadcastAlert, BroadcastRoundRef, BroadcastRoundStarted, BroadcastTourDetail, ProfileArea,
     ProfileChange,
 };
+use rusqlite::Connection;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -40,8 +41,8 @@ pub const LATER: Duration = Duration::from_secs(15 * 60);
 /// The first wait after Lichess could not be reached; each failure doubles it, up to `LATER * 2`.
 pub const RETRY: Duration = Duration::from_secs(60);
 
-/// The most alerts kept.
-pub const MAX_ALERTS: usize = 100;
+/// The most alerts kept, as the store keeps them.
+pub const MAX_ALERTS: usize = library::MAX_BROADCAST_ALERTS;
 
 /// What a look at a tournament found for one alert.
 #[derive(Debug, PartialEq)]
@@ -347,9 +348,7 @@ async fn run(watching: Watching, signals: Signals) {
                     failures.remove(tour);
                     let at = now_ms();
                     let looked = database
-                        .write_async(move |ctx| {
-                            library::look_at_broadcast(ctx.host, ctx.db, &detail, at)
-                        })
+                        .write_async(move |ctx| look_at_broadcast(ctx.host, ctx.db, &detail, at))
                         .await;
                     match looked {
                         Ok(seen) => {
@@ -408,4 +407,49 @@ async fn run(watching: Watching, signals: Signals) {
             } => {}
         }
     }
+}
+
+/// What a look at a tournament changed: the rounds to announce, whether the alerts changed, and
+/// when to look again.
+pub struct Seen {
+    pub started: Vec<BroadcastRoundStarted>,
+    pub changed: bool,
+    pub next: Duration,
+}
+
+/// The tournament `detail` as Lichess has it at `now` (ms), applied to its alerts: a round that
+/// went live is told once, and an alert with nothing left to wait for ends.
+pub fn look_at_broadcast(
+    host: &dyn Host,
+    db: &Connection,
+    detail: &BroadcastTourDetail,
+    now: i64,
+) -> Result<Seen> {
+    let before = library::broadcast_alerts(host, db)?;
+    let mut after = Vec::with_capacity(before.len());
+    let mut started: Vec<BroadcastRoundStarted> = Vec::new();
+    let mut next = LATER;
+    for alert in &before {
+        if alert.tour_id != detail.id {
+            after.push(alert.clone());
+            continue;
+        }
+        let look = look(alert, detail, now);
+        for round in look.started {
+            if !started.iter().any(|told| told.round_id == round.round_id) {
+                started.push(round);
+            }
+        }
+        next = next.min(look.next);
+        after.extend(look.alert);
+    }
+    let changed = after != before;
+    if changed {
+        library::write_broadcast_alerts(db, &after)?;
+    }
+    Ok(Seen {
+        started,
+        changed,
+        next,
+    })
 }
