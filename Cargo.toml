@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/kchess-domain", "crates/kchess-core-base", "crates/kchess-core", "crates/kchess-games", "crates/kchess-contracts", "crates/kchess-hack", "crates/kchess-voice", "crates/kchess-client", "crates/kchess-service", "crates/kchess-delta", "crates/kchess-host", "crates/kchess-testkit", "crates/kchess-ui", "crates/kchess-app", "crates/kchess-board", "crates/kchess-nav", "crates/kchess-explorer", "crates/kchess-puzzles", "crates/kchess-history", "crates/kchess-database", "crates/kchess-home", "crates/kchess-local", "crates/kchess-practice", "crates/kchess-studies", "crates/kchess-watch", "crates/kchess-background", "crates/kchess-recognise", "crates/kchess-books", "apps/gpui", "apps/cli", "tooling/xtask"]
+members = ["crates/kchess-domain", "crates/kchess-core-base", "crates/kchess-core", "crates/kchess-games", "crates/kchess-contracts", "crates/kchess-hack", "crates/kchess-voice", "crates/kchess-client", "crates/kchess-service", "crates/kchess-delta", "crates/kchess-host", "crates/kchess-testkit", "crates/kchess-ui", "crates/kchess-app", "crates/kchess-board", "crates/kchess-nav", "crates/kchess-explorer", "crates/kchess-analysis", "crates/kchess-puzzles", "crates/kchess-history", "crates/kchess-database", "crates/kchess-home", "crates/kchess-local", "crates/kchess-practice", "crates/kchess-studies", "crates/kchess-watch", "crates/kchess-background", "crates/kchess-recognise", "crates/kchess-books", "apps/gpui", "apps/cli", "tooling/xtask"]
 # cargo-fuzz targets build on their own nightly (fuzz/rust-toolchain.toml); vendored crates keep
 # their own manifests and lints.
 exclude = ["fuzz", "vendor/gpui-pre", "vendor/gpui-pre-apple", "vendor/gpui-pre-macos", "vendor/gpui-pre-windows"]
@@ -79,6 +79,7 @@ kchess-app = { path = "crates/kchess-app" }
 kchess-board = { path = "crates/kchess-board" }
 kchess-nav = { path = "crates/kchess-nav" }
 kchess-explorer = { path = "crates/kchess-explorer" }
+kchess-analysis = { path = "crates/kchess-analysis" }
 kchess-puzzles = { path = "crates/kchess-puzzles" }
 kchess-history = { path = "crates/kchess-history" }
 kchess-database = { path = "crates/kchess-database" }

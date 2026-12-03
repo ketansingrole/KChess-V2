@@ -8,7 +8,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, LichessId, StudyId};
 
 impl AnalysisPage {
-    pub(crate) fn open_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.import_error = None;
         self.import
             .update(cx, |text, cx| text.set_value("", window, cx));
@@ -93,12 +93,7 @@ impl AnalysisPage {
 
     /// Import `text` as the import dialog would, from a file dropped on the window: the dialog
     /// closes once the board has it, or stays open with the text and why it was refused.
-    pub(crate) fn import_text(
-        &mut self,
-        text: String,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub fn import_text(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
         self.open_import(window, cx);
         self.import
             .update(cx, |field, cx| field.set_value(text, window, cx));
@@ -124,9 +119,7 @@ impl AnalysisPage {
             Some(kchess_board::pasted::Pasted::ChesscomGame(id)) => {
                 self.importing = None;
                 window.close_dialog(cx);
-                window.defer(cx, move |window, cx| {
-                    crate::pages::analysis::open_synced(&id, window, cx)
-                });
+                window.defer(cx, move |window, cx| crate::open_synced(&id, window, cx));
                 return;
             }
             _ => {}

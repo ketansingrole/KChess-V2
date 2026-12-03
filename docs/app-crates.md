@@ -231,6 +231,11 @@ Each step is one pull request, each green on its own.
    crate of its own (`crates/kchess-explorer`). It sits after `kchess-nav`, whose layout it
    uses, and opens games through `kchess_board::analysis::Open` and Guess the move through a
    `Link`, so it names no page.
+   Then Analysis itself (`crates/kchess-analysis`), with its study bar, once its links into the
+   editor, the Database page, the Computer page, Over the board and Play on Lichess were `Link`s,
+   and asking a study's name had moved to `kchess_app::studies`. The app names it as
+   `pages::analysis`, so its links and end-to-end tests did not change; what those tests read
+   of the page is behind its `test-support` feature.
 7. **The app shell**: `apps/gpui` keeps `main`, the window, the menu, the updater, notifications
    and the end-to-end tests.
 
