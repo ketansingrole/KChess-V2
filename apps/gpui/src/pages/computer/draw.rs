@@ -56,18 +56,15 @@ impl ComputerPage {
                 .into_any_element();
         }
         // The computer waits for a check for a Lichess game that failed: say so, not nothing.
-        let pause = cx
-            .global::<crate::online::OnlineHandle>()
-            .0
-            .read(cx)
-            .pause();
-        if pause == Some(crate::online::Pause::Unverified) && !self.game.over() {
+        use kchess_board::live_game::{Pause, check_again_button};
+        let pause = kchess_board::live_game::handle(cx).read(cx).pause();
+        if pause == Some(Pause::Unverified) && !self.game.over() {
             return widgets::StatusBanner::new(
                 Tone::Alert,
                 icon("triangle-alert"),
-                crate::online::Pause::Unverified.text().into(),
+                Pause::Unverified.text().into(),
             )
-            .extra(crate::online::check_again_button("assistance-check-again").into_any_element())
+            .extra(check_again_button("assistance-check-again").into_any_element())
             .into_any_element();
         }
         if let Some(result) = self.game.result() {
