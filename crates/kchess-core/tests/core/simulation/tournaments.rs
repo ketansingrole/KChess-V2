@@ -1,8 +1,9 @@
 //! A tournament, start to finish, an arena (sometimes a team battle) or a Swiss event: the player
 //! joins it, plays each game Lichess pairs them into, and between games now and then pauses
-//! (withdraws) and comes back. An arena pairs Alice a moment after each game ends, so the next game's start can reach KChess
-//! while the last one is still ending on the board; a Swiss event pairs her once a round, each
-//! round a while after the last one's game ended, and a round she is out of goes on without her.
+//! (withdraws) and comes back. An arena pairs Alice a moment after each game ends, so the next
+//! game's start can reach KChess while the last one is still ending on the board; a Swiss event
+//! pairs her once a round, each round a while after the last one's game ended, and a round she is
+//! out of goes on without her. A Swiss event is its team's: outside it, she joins the team first.
 //! The app keeps Alice's event stream open as it does: for challenges when they are wanted, and
 //! otherwise only because she joined.
 //!
@@ -20,6 +21,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use super::{assert_help_returns, board, check_live, open, paused, play_live, settles, tracing};
+use crate::lichess_sim::teams::Team;
 use crate::lichess_sim::{SimLichess, battle_title};
 use crate::signed_in::Profile;
 
@@ -59,6 +61,8 @@ impl System {
 const LENGTH: Duration = Duration::from_secs(4 * 60);
 /// The Swiss event's rounds, and the rest before each.
 const ROUNDS: usize = 5;
+/// The team the Swiss event belongs to.
+const SWISS_TEAM: &str = "swiss-club";
 const INTERVAL: Duration = Duration::from_secs(20);
 /// The Scholar's mate: seven plies, white mates.
 const SCHOLAR: [&str; 7] = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
@@ -169,6 +173,16 @@ async fn join(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run)
         if joined.is_err() && sim.event_finished() {
             return false;
         }
+        // Not in a Swiss event's team, she joins the team first, as KChess's refusal says.
+        if let Err(cause) = &joined
+            && cause.kind == Some(kchess_contracts::ErrorKind::Refused)
+            && let Some(team) = sim.event_team()
+            && !sim.in_team(&team, "Alice")
+        {
+            run.step(format!("told: {}", cause.message));
+            join_team(profile, sim, rng, run, &team).await;
+            continue;
+        }
         if let Err(cause) = &joined {
             assert_ne!(
                 cause.kind,
@@ -190,6 +204,47 @@ async fn join(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run)
         }
         tokio::time::sleep(Duration::from_millis(1_000 + rng.below(4_000) as u64)).await;
     }
+}
+
+/// Joins team `team` as Alice, again after a failure, with a word for its leaders when they
+/// review who joins and its password when it has one; then waits until she is in, as the team's
+/// page shows, while its leaders take their time.
+async fn join_team(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run, team: &str) {
+    let about = sim.teams().team(team).cloned().expect("the event's team");
+    let message =
+        (!about.open).then_some("I would like to play in the club's Swiss events, please.");
+    for _ in 0..200 {
+        let args = vec![
+            json!("Alice"),
+            json!(team),
+            json!(message),
+            json!(about.password),
+        ];
+        let joined = profile.core.call("joinTeam", args).await;
+        run.step(format!("join team: {joined:?}"));
+        match joined {
+            Ok(Value::Bool(true)) => break,
+            Err(cause) if cause.kind == Some(kchess_contracts::ErrorKind::Refused) => {
+                panic!("the team turned Alice away: {run:?}")
+            }
+            _ => tokio::time::sleep(Duration::from_millis(1_000 + rng.below(4_000) as u64)).await,
+        }
+    }
+    for _ in 0..200 {
+        let read = profile
+            .core
+            .call("team", vec![json!(team), json!("Alice")])
+            .await;
+        if read
+            .as_ref()
+            .is_ok_and(|read| read["joined"] == json!(true))
+        {
+            run.step("in the team".to_string());
+            return;
+        }
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
+    panic!("never let into the team: {run:?}, teams {:?}", sim.teams());
 }
 
 /// Pauses in the event, again after a failure, until it succeeds (true) or the event is over.
@@ -258,7 +313,30 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
                     .with_battle(teams, alices, others)
             }
             System::Swiss => {
-                SimLichess::new(seed).with_swiss(system.id(), ROUNDS, INTERVAL, SCHOLAR.to_vec())
+                // The team it belongs to, which Alice is in or not: open to anyone (with a
+                // password, now and then), or one whose leaders let her in a while after she asks.
+                let open = rng.chance(50);
+                let mut members = vec![("Carol".to_string(), 0)];
+                if rng.chance(50) {
+                    members.push(("Alice".to_string(), 0));
+                }
+                let team = Team {
+                    id: SWISS_TEAM.into(),
+                    name: "Swiss Club".into(),
+                    open,
+                    password: (open && rng.chance(50)).then(|| "rook".to_string()),
+                    leaders: vec!["Carol".into()],
+                    members,
+                    requests: Vec::new(),
+                    public_members: true,
+                    arenas: Vec::new(),
+                    swiss: Vec::new(),
+                    accepts_after: (!open).then(|| 10_000 + rng.below(120_000) as i64),
+                };
+                SimLichess::new(seed)
+                    .with_swiss(system.id(), ROUNDS, INTERVAL, SCHOLAR.to_vec())
+                    .with_teams(vec![team])
+                    .with_event_team(SWISS_TEAM)
             }
         };
         let profile = open(&sim);
@@ -443,8 +521,10 @@ fn random_team_battles_bring_every_pairing_to_the_board() {
     });
 }
 
-/// Seed 0 fails when a finished Swiss event is not forgotten once looked up (`Core::tournament`
-/// forgot only an arena's).
+/// A Swiss event of a team Alice is in or not: Lichess turns her away until she joins it, open
+/// to anyone (with its password, now and then) or letting her in a while after she asks. Seed 0
+/// fails when a finished Swiss event is not forgotten once looked up (`Core::tournament` forgot
+/// only an arena's).
 #[test]
 fn random_swiss_events_bring_every_pairing_to_the_board() {
     random::check(100, |rng| {

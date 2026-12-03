@@ -132,6 +132,7 @@ fn teams(rng: &mut Rng, now: i64) -> Vec<Team> {
             public_members: rng.chance(50),
             arenas: events(rng, arena, "A"),
             swiss: events(rng, swiss, "S"),
+            accepts_after: None,
         },
         Team {
             id: OPEN.into(),
@@ -144,6 +145,7 @@ fn teams(rng: &mut Rng, now: i64) -> Vec<Team> {
             public_members: rng.chance(50),
             arenas: Vec::new(),
             swiss: Vec::new(),
+            accepts_after: None,
         },
     ]
 }

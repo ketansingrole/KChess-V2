@@ -538,6 +538,8 @@ struct Event {
     log: Vec<(&'static str, Instant)>,
     /// An arena that is a team battle: its teams, with Alice's team in it once she joined.
     battle: Option<Battle>,
+    /// The team a Swiss event belongs to (`teams`): only its members join it.
+    team: Option<String>,
 }
 
 /// A team battle: its teams (id, name and flair), and which of them Alice is in.
@@ -612,6 +614,7 @@ impl Event {
             games: Vec::new(),
             log: Vec::new(),
             battle: None,
+            team: None,
         }
     }
 
@@ -900,6 +903,33 @@ impl SimLichess {
     ) -> SimLichess {
         self.world().event = Some(Event::new(id, Kind::Swiss { rounds, interval }, script));
         self
+    }
+
+    /// Makes the event team `team`'s, one of `with_teams`: a first join needs its membership.
+    pub fn with_event_team(self, team: &str) -> SimLichess {
+        if let Some(event) = self.world().event.as_mut() {
+            event.team = Some(team.to_string());
+        }
+        self
+    }
+
+    /// The team the event belongs to.
+    pub fn event_team(&self) -> Option<String> {
+        self.world()
+            .event
+            .as_ref()
+            .and_then(|event| event.team.clone())
+    }
+
+    /// Whether `user` is in team `team` now.
+    pub fn in_team(&self, team: &str, user: &str) -> bool {
+        let mut world = self.world();
+        let now = world.wall_ms();
+        world.teams.tick(now);
+        world
+            .teams
+            .team(team)
+            .is_some_and(|team| team.is_member(user))
     }
 
     /// Whether the event still pairs: Alice has not joined yet, or it has more to pair.
@@ -1300,6 +1330,19 @@ impl SimLichess {
             }
             let lose = world.faults.lose_answer;
             let lost = world.rng.chance(lose);
+            let now = world.wall_ms();
+            world.teams.tick(now);
+            let in_team = |team: &str| {
+                world
+                    .teams
+                    .team(team)
+                    .is_some_and(|team| team.is_member("Alice"))
+            };
+            let outside = world
+                .event
+                .as_ref()
+                .and_then(|event| event.team.as_deref())
+                .is_some_and(|team| !in_team(team));
             let Some(event) = world
                 .event
                 .as_mut()
@@ -1307,6 +1350,12 @@ impl SimLichess {
             else {
                 return not_found(url);
             };
+            // A Swiss event takes only its team's members, a player coming back too (lila's
+            // `SwissApi.join`); withdrawing needs no team.
+            if action == "join" && outside {
+                let error = json!({ "error": "You are not in the team of this tournament" });
+                return Ok(json_answer(url, 400, error));
+            }
             if event.finished {
                 return Ok(json_answer(
                     url,
@@ -1552,6 +1601,7 @@ impl SimLichess {
             .map(|_| char::from(b'a' + world.rng.below(26) as u8))
             .collect();
         let now = world.wall_ms();
+        world.teams.tick(now);
         let answered = world.teams.answer(user, method, &url, body, now, id);
         if lost {
             return Err(lost_answer());

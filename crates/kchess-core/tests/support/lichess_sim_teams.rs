@@ -55,6 +55,8 @@ pub struct Team {
     /// Its arenas and Swiss events, as Lichess lists them.
     pub arenas: Vec<Value>,
     pub swiss: Vec<Value>,
+    /// How long its leaders, who are not KChess's players, take to let in who asked.
+    pub accepts_after: Option<i64>,
 }
 
 impl Team {
@@ -135,6 +137,23 @@ fn field(text: &str, key: &str) -> Option<String> {
 impl Teams {
     pub fn team(&self, id: &str) -> Option<&Team> {
         self.teams.iter().find(|team| team.id == id)
+    }
+
+    /// What the leaders who are not KChess's players did by `now`: they let in each request older
+    /// than their `accepts_after`.
+    pub fn tick(&mut self, now: i64) {
+        for team in &mut self.teams {
+            let Some(after) = team.accepts_after else {
+                continue;
+            };
+            let (due, waiting): (Vec<Request>, Vec<Request>) = std::mem::take(&mut team.requests)
+                .into_iter()
+                .partition(|request| !request.declined && request.date + after <= now);
+            team.requests = waiting;
+            for request in due {
+                team.members.push((request.user, request.date + after));
+            }
+        }
     }
 
     fn team_mut(&mut self, id: &str) -> Option<&mut Team> {
