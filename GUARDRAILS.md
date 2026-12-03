@@ -48,7 +48,9 @@ the game was on and the board came to show Lichess's game. `correspondence` repl
 notifications that go stale while the phone plays, in a game that comes back to the same
 position: each reply landed on the turn it was confirmed for, once. `challenges` sends, abandons
 and withdraws challenges and answers Bob's: one given up on is withdrawn on Lichess, an answer
-goes once, a settled challenge leaves the inbox and an accepted game reaches the board.
+goes once, a settled challenge leaves the inbox and an accepted game reaches the board; by
+correspondence, both ways, Alice's challenge waits on Lichess until Bob answers or she withdraws it,
+and each accepted game is opened from her games and played out.
 `tournaments` joins an arena, a team battle (with one of Alice's teams in it, its teams' standings
 read once it ends, as a Swiss event's are), an arena for a team's members (its verdict says she may join only when Lichess
 would take her) or a Swiss event (joining its team first when Lichess turns her away), pauses in

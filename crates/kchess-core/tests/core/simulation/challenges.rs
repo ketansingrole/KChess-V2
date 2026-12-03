@@ -5,12 +5,18 @@
 //!   window drops it. Bob accepts, declines or leaves it unanswered.
 //! - Bob challenges Alice, to a real-time or a correspondence game, and sometimes withdraws it.
 //!   The player waits for it in the inbox (`challenges`) and accepts or declines it.
+//! - In `random_correspondence_challenges_are_played_out`, every challenge is to a correspondence
+//!   game: Alice's is made at once and waits on Lichess, among the player's challenges even when
+//!   the call was dropped, until Bob answers it or the player withdraws it (`cancelChallenge`);
+//!   each accepted game is opened from the account's games and played out.
 //!
 //! After every seed: a challenge the player gave up on is withdrawn on Lichess, unless Bob
 //! answered first; one they kept and Bob accepted comes to the board; each answer went to Lichess
 //! at most once a call; a challenge the player answered, or Bob withdrew, leaves the inbox; an
 //! accepted real-time game is played to its end as in `live`; and help stays locked while a
-//! real-time game is on.
+//! real-time game is on. By correspondence: Alice's challenge is listed until it is settled, a
+//! withdrawal that succeeds leaves it withdrawn on Lichess (or answered by Bob first), and every
+//! accepted game is listed and played to its end.
 
 use std::time::Duration;
 
@@ -28,6 +34,16 @@ use crate::signed_in::Profile;
 const SCHOLAR: [&str; 7] = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
 /// Challenges a seed makes, both ways.
 const EPISODES: usize = 4;
+
+/// The games a seed's challenges are for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Games {
+    /// Alice's real-time; Bob's real-time or by correspondence, his correspondence games only
+    /// listed once accepted.
+    Mixed,
+    /// Correspondence both ways, each accepted game played out.
+    Correspondence,
+}
 
 /// What the player did in one seed, printed when a check fails.
 #[derive(Debug, Default)]
@@ -74,7 +90,16 @@ async fn play_out(profile: &Profile, sim: &SimLichess, id: &str, rng: &mut Rng, 
 }
 
 /// Alice challenges Bob, and the player maybe gives up on it.
-async fn challenge_bob(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) {
+async fn challenge_bob(
+    profile: &Profile,
+    sim: &SimLichess,
+    games: Games,
+    rng: &mut Rng,
+    run: &mut Run,
+) {
+    if games == Games::Correspondence {
+        return correspond_with_bob(profile, sim, rng, run).await;
+    }
     let core = &profile.core;
     let seek = json!({ "minutes": 10, "increment": 0, "color": "white", "rated": false,
                        "target": "bob" });
@@ -191,17 +216,169 @@ async fn challenge_bob(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: 
     }
 }
 
+/// The context of a failed check about challenge `id`.
+fn context(profile: &Profile, sim: &SimLichess, id: &str, run: &Run) -> String {
+    format!(
+        "{id}: faults {:?}, run {run:?}, Lichess was last asked {:?}, the core logged last {:?}",
+        sim.faults(),
+        sim.seen().iter().rev().take(12).collect::<Vec<_>>(),
+        profile
+            .host
+            .logs
+            .lock()
+            .unwrap()
+            .iter()
+            .rev()
+            .take(8)
+            .cloned()
+            .collect::<Vec<_>>()
+    )
+}
+
+/// Opens correspondence game `id` once the account's games list it, and plays it out.
+async fn play_correspondence(
+    profile: &Profile,
+    sim: &SimLichess,
+    id: &str,
+    rng: &mut Rng,
+    run: &mut Run,
+) {
+    let core = &profile.core;
+    settles(
+        || {
+            format!(
+                "an accepted correspondence game is not listed: {}",
+                context(profile, sim, id, run)
+            )
+        },
+        async || {
+            let games = core.call("ongoingGames", vec![]).await.unwrap_or_default();
+            games
+                .as_array()
+                .is_some_and(|games| games.iter().any(|game| game["gameId"] == json!(id)))
+        },
+    )
+    .await;
+    if resume(profile, sim, id, Instant::now()).await {
+        play_out(profile, sim, id, rng, run).await;
+    }
+}
+
+/// The player withdraws their challenge `id` from their challenges, again while it stays open
+/// there: once a withdrawal succeeds, Lichess holds it withdrawn, or answered by Bob first.
+async fn withdraw(profile: &Profile, sim: &SimLichess, id: &str, run: &mut Run) {
+    let since = Instant::now();
+    while sim.challenge(id).map(|c| c.standing) == Some(Standing::Open) {
+        assert!(
+            since.elapsed() < super::SETTLE,
+            "a challenge could not be withdrawn: {}",
+            context(profile, sim, id, run)
+        );
+        if listed(&inbox(profile).await, id) {
+            let withdrawn = profile.core.call("cancelChallenge", vec![json!(id)]).await;
+            run.step(format!("withdrew {id}: {withdrawn:?}"));
+            if withdrawn.is_ok() {
+                assert_ne!(
+                    sim.challenge(id).map(|c| c.standing),
+                    Some(Standing::Open),
+                    "withdrawn, but open on Lichess: {}",
+                    context(profile, sim, id, run)
+                );
+            }
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+}
+
+/// Alice challenges Bob to a correspondence game: it is made at once and waits for Bob on
+/// Lichess, in the player's challenges, even when the call was dropped. The player maybe
+/// withdraws it; one Bob accepts is played out.
+async fn correspond_with_bob(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) {
+    let seek = json!({ "minutes": 10, "increment": 0, "days": 3, "color": "white",
+                       "rated": false, "target": "bob" });
+    let before: Vec<String> = sim.challenges().into_iter().map(|c| c.id).collect();
+    let call = profile.core.call("startOnline", vec![seek]);
+    let patience = if rng.chance(20) {
+        Duration::from_millis(rng.below(3_000) as u64)
+    } else {
+        Duration::MAX
+    };
+    let started = match tokio::time::timeout(patience, call).await {
+        Ok(outcome) => outcome.map_err(|cause| cause.message),
+        Err(_) => Err("abandoned".to_string()),
+    };
+    // Lichess may have made it all the same when the call failed or was dropped.
+    tokio::time::sleep(Duration::from_millis(rng.below(4_000) as u64)).await;
+    let created = sim
+        .challenges()
+        .into_iter()
+        .find(|challenge| !challenge.incoming && !before.contains(&challenge.id))
+        .map(|challenge| challenge.id);
+    if let Ok(answer) = &started {
+        assert_eq!(
+            answer["id"].as_str(),
+            created.as_deref(),
+            "startOnline named another challenge: {run:?}"
+        );
+    }
+    let gave_up = rng.chance(40);
+    run.step(format!(
+        "challenged Bob by correspondence: {started:?}, created {created:?}, gives up {gave_up}"
+    ));
+    let Some(id) = created else {
+        return;
+    };
+    // It shows among the player's challenges until Bob answers it.
+    settles(
+        || {
+            format!(
+                "a correspondence challenge is not listed: {}",
+                context(profile, sim, &id, run)
+            )
+        },
+        async || {
+            sim.challenge(&id).map(|c| c.standing) != Some(Standing::Open)
+                || listed(&inbox(profile).await, &id)
+        },
+    )
+    .await;
+    if !gave_up {
+        let since = Instant::now();
+        while sim.challenge(&id).map(|c| c.standing) == Some(Standing::Open)
+            && since.elapsed() < Duration::from_secs(30)
+        {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+    }
+    // Given up on, or left unanswered by Bob: the player withdraws it.
+    withdraw(profile, sim, &id, run).await;
+    settles(
+        || {
+            format!(
+                "a settled correspondence challenge stayed listed: {}",
+                context(profile, sim, &id, run)
+            )
+        },
+        async || !listed(&inbox(profile).await, &id),
+    )
+    .await;
+    if sim.challenge(&id).map(|c| c.standing) == Some(Standing::Accepted) && !sim.aborted(&id) {
+        play_correspondence(profile, sim, &id, rng, run).await;
+    }
+}
+
 /// Bob challenges Alice; the player answers from the inbox.
 async fn bob_challenges(
     profile: &Profile,
     sim: &SimLichess,
     episode: usize,
+    games: Games,
     rng: &mut Rng,
     run: &mut Run,
 ) {
     let core = &profile.core;
     let id = format!("Bob{episode:05}");
-    let speed = if rng.chance(30) {
+    let speed = if games == Games::Correspondence || rng.chance(30) {
         Speed::Correspondence
     } else {
         Speed::Rapid
@@ -280,7 +457,9 @@ async fn bob_challenges(
             .await;
             play_out(profile, sim, &id, rng, run).await;
         }
-        if accept && standing == Some(Standing::Accepted) && speed == Speed::Correspondence {
+        if accept && standing == Some(Standing::Accepted) && games == Games::Correspondence {
+            play_correspondence(profile, sim, &id, rng, run).await;
+        } else if accept && standing == Some(Standing::Accepted) && speed == Speed::Correspondence {
             settles(
                 || {
                     format!(
@@ -313,7 +492,7 @@ async fn bob_challenges(
     }
 }
 
-fn simulate(seed: u64, rng: &mut Rng) {
+fn simulate(seed: u64, rng: &mut Rng, games: Games) {
     paused(async {
         let started = Instant::now();
         let sim = SimLichess::new(seed).with_outgoing(vec![SCHOLAR.to_vec(); EPISODES]);
@@ -333,9 +512,9 @@ fn simulate(seed: u64, rng: &mut Rng) {
             .unwrap();
         for episode in 0..EPISODES {
             if rng.chance(50) {
-                challenge_bob(&profile, &sim, rng, &mut run).await;
+                challenge_bob(&profile, &sim, games, rng, &mut run).await;
             } else {
-                bob_challenges(&profile, &sim, episode, rng, &mut run).await;
+                bob_challenges(&profile, &sim, episode, games, rng, &mut run).await;
             }
         }
         let context = || format!("faults {:?}, run {run:?}", sim.faults());
@@ -411,7 +590,15 @@ fn simulate(seed: u64, rng: &mut Rng) {
 fn random_challenges_settle_and_their_games_reach_the_board() {
     random::check(100, |rng| {
         let seed = rng.next_u64();
-        simulate(seed, rng);
+        simulate(seed, rng, Games::Mixed);
+    });
+}
+
+#[test]
+fn random_correspondence_challenges_are_played_out() {
+    random::check(50, |rng| {
+        let seed = rng.next_u64();
+        simulate(seed, rng, Games::Correspondence);
     });
 }
 
@@ -437,6 +624,6 @@ fn challenge_failures_found_past_the_first_hundred_seeds_stay_fixed() {
         // As `random::check` runs seed `seed`.
         let mut rng = Rng::new(seed);
         let derived = rng.next_u64();
-        simulate(derived, &mut rng);
+        simulate(derived, &mut rng, Games::Mixed);
     }
 }

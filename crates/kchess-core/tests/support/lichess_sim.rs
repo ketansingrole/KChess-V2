@@ -2311,7 +2311,7 @@ impl SimLichess {
         if method == "POST"
             && let Some(rest) = path.strip_prefix("/api/challenge/")
         {
-            return self.challenge_post(rng, url, rest);
+            return self.challenge_post(rng, url, rest, body);
         }
         for piece in ["tournament", "swiss"] {
             if method == "POST"
@@ -2674,6 +2674,7 @@ impl SimLichess {
         rng: &mut Rng,
         url: reqwest::Url,
         rest: &str,
+        body: &str,
     ) -> Result<reqwest::Response, NetError> {
         let mut world = self.turn(rng);
         let percent = world.faults.unavailable;
@@ -2691,12 +2692,18 @@ impl SimLichess {
             }
             let id = format!("Ch{:06}", world.challenges.len() + 1);
             let script = world.outgoing_scripts.remove(0);
+            // Days a move make it a correspondence challenge; else it has a clock.
+            let speed = if teams::field(body, "days").is_some() {
+                Speed::Correspondence
+            } else {
+                Speed::Rapid
+            };
             world.challenges.insert(
                 id.clone(),
                 Challenge {
                     id: id.clone(),
                     incoming: false,
-                    speed: Speed::Rapid,
+                    speed,
                     standing: Standing::Open,
                     script,
                 },

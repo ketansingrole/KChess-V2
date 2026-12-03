@@ -11,7 +11,7 @@
 //! - `chat`: a game's chat, real-time or by correspondence, as the app's online game shows it
 //!   while the game is played, its stream dropping and coming back.
 //! - `challenges`: challenges sent, withdrawn and abandoned; challenges received, accepted,
-//!   declined and withdrawn by Bob; and the games they start.
+//!   declined and withdrawn by Bob; and the games they start, correspondence ones too.
 //! - `tournaments`: an arena, a team battle, a team's arena or a Swiss event (its team joined
 //!   first when Alice is not in it) joined, paused and joined again, each pairing played on the
 //!   board.
