@@ -155,6 +155,30 @@ fn board(cx: &App) -> Option<Rc<dyn AnalysisBoard>> {
         .map(|Analysis(board)| board.clone())
 }
 
+/// The games fetched to open on the analysis board (from Lichess, a database or the explorer):
+/// they arrive in any order, so only the latest asked for opens, and anything put on the board
+/// since supersedes them all. Game A asked for, then game B, opened B and then A over it.
+#[derive(Default)]
+struct Opens(kchess_app::loading::Epoch);
+
+impl Global for Opens {}
+
+/// A game to open is being fetched: one fetched before it no longer opens.
+pub fn start_open(cx: &mut App) -> kchess_app::loading::Turn {
+    cx.default_global::<Opens>().0.start()
+}
+
+/// Nothing was asked to open or put on the board since `turn` was.
+pub fn is_latest_open(turn: kchess_app::loading::Turn, cx: &App) -> bool {
+    cx.try_global::<Opens>()
+        .is_some_and(|opens| opens.0.is_current(turn))
+}
+
+/// Something else was put on the board: no game fetched before now opens.
+pub fn supersede_opens(cx: &mut App) {
+    cx.default_global::<Opens>().0.invalidate();
+}
+
 /// Open `open` on the analysis board.
 pub fn open(open: Open, window: &mut Window, cx: &mut App) {
     if let Some(board) = board(cx) {
