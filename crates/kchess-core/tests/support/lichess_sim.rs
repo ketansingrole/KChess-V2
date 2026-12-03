@@ -45,6 +45,9 @@ use shakmaty::{Chess, Position};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::time::Instant;
 
+#[path = "lichess_sim_teams.rs"]
+pub mod teams;
+
 /// Where the simulated Lichess is; nothing listens there.
 pub const ORIGIN: &str = "http://lichess.test";
 /// How often an open stream sends a keep-alive blank line, as Lichess does.
@@ -556,14 +559,17 @@ pub fn battle_title(score: u64) -> Option<&'static str> {
     (score >= 25).then_some("FM")
 }
 
-/// A team's place in a battle: its rank, id, score, and its leaders (name and score), best first.
-pub type TeamPlace = (u64, String, u64, Vec<(String, u64)>);
+/// A team's leaders, each name and score, best first.
+pub type Leaders = Vec<(String, u64)>;
+
+/// A team's place in a battle: its rank, id, score, and its leaders.
+pub type TeamPlace = (u64, String, u64, Leaders);
 
 impl Battle {
     /// The teams' standings as lila ranks them: each team scores its leaders' points, and
     /// shows them (`apiTeamStanding`). Alice scores for the team she joined with.
     fn standings(&self, alice: u64) -> Vec<TeamPlace> {
-        let mut places: Vec<(String, u64, Vec<(String, u64)>)> = self
+        let mut places: Vec<(String, u64, Leaders)> = self
             .teams
             .iter()
             .map(|(team, _, _)| {
@@ -744,6 +750,7 @@ struct World {
     /// The bulk pairings Alice scheduled, cancelled ones too.
     bulks: Vec<Bulk>,
     simul: Option<Simul>,
+    teams: teams::Teams,
     /// The wall clock at `epoch`, in milliseconds: it runs with the paused one here.
     wall_epoch: i64,
     unknown: BTreeMap<String, usize>,
@@ -805,6 +812,7 @@ impl SimLichess {
                 event: None,
                 bulks: Vec::new(),
                 simul: None,
+                teams: teams::Teams::default(),
                 wall_epoch: std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .expect("a clock after 1970")
@@ -859,6 +867,17 @@ impl SimLichess {
     }
 
     /// The games Alice's next challenges to Bob start once he accepts them, in turn.
+    /// Lichess's teams, before anyone acts.
+    pub fn with_teams(self, teams: Vec<teams::Team>) -> SimLichess {
+        self.world().teams.teams = teams;
+        self
+    }
+
+    /// The teams as Lichess has them now.
+    pub fn teams(&self) -> teams::Teams {
+        self.world().teams.clone()
+    }
+
     pub fn with_outgoing(self, scripts: Vec<Vec<&'static str>>) -> SimLichess {
         self.world().outgoing_scripts = scripts;
         self
@@ -1512,6 +1531,46 @@ impl SimLichess {
         self.world.lock().unwrap()
     }
 
+    /// A team route (`teams`): unavailable now and then, and a write's answer lost after it
+    /// was done.
+    fn team_answer(
+        &self,
+        rng: &mut Rng,
+        url: reqwest::Url,
+        user: Option<&str>,
+        method: &str,
+        body: &str,
+    ) -> Result<reqwest::Response, NetError> {
+        let mut world = self.turn(rng);
+        let percent = world.faults.unavailable;
+        if world.rng.chance(percent) {
+            return Ok(json_answer(url, 503, json!({ "error": "unavailable" })));
+        }
+        let lose = world.faults.lose_answer;
+        let lost = method == "POST" && world.rng.chance(lose);
+        let id: String = (0..8)
+            .map(|_| char::from(b'a' + world.rng.below(26) as u8))
+            .collect();
+        let now = world.wall_ms();
+        let answered = world.teams.answer(user, method, &url, body, now, id);
+        if lost {
+            return Err(lost_answer());
+        }
+        Ok(match answered {
+            teams::Body::Json(status, value) => json_answer(url, status, value),
+            teams::Body::Lines(lines) => {
+                let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
+                answer(
+                    url,
+                    200,
+                    &[("content-type", "application/x-ndjson")],
+                    stream::iter([Ok(Bytes::from(text))]),
+                )
+                .unwrap()
+            }
+        })
+    }
+
     /// The world for one actor, a request or something Lichess does by itself: what it draws
     /// comes from `rng`, its own.
     fn turn<'a>(&'a self, rng: &'a mut Rng) -> Turn<'a> {
@@ -1917,6 +1976,16 @@ impl Transport for SimLichess {
             let url = request.url().clone();
             let method = request.method().as_str().to_string();
             let path = url.path().to_string();
+            // Who asks: the login's player, as Lichess knows them by their token.
+            let user = request
+                .headers()
+                .get("Authorization")
+                .and_then(|value| value.to_str().ok())
+                .and_then(|value| match value {
+                    "Bearer lip_alice" => Some("Alice"),
+                    "Bearer lip_bob" => Some("Bob"),
+                    _ => None,
+                });
             let body = request
                 .body()
                 .and_then(|body| body.as_bytes())
@@ -1938,7 +2007,11 @@ impl Transport for SimLichess {
             // Drawn once it is answered: a request the core drops on its way, which can happen at
             // the instant another goes out or not, takes nobody's draws.
             let mut rng = this.world().request_rng(&method, &path, true);
-            let answered = this.answer(&mut rng, url, &method, &path, &body);
+            let answered = if teams::Teams::routes(&path) {
+                this.team_answer(&mut rng, url, user, &method, &body)
+            } else {
+                this.answer(&mut rng, url, &method, &path, &body)
+            };
             if let Ok(response) = &answered {
                 this.world().seen[index].status = response.status().as_u16();
             }

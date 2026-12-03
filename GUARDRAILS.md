@@ -57,6 +57,9 @@ join that succeeded until a pause that did, nor after the arena ends.
 `bulk` schedules a bulk pairing between Alice and Bob, both connected, and sometimes cancels it:
 Lichess holds only the pairing meant, even when scheduling's answer was lost, a cancel that
 succeeded makes no game, and every game it makes reaches the board and is played out.
+`teams` has Bob join an open team and ask to join Alice's, which she answers, and Alice message her
+team: each answer and message is given once, what KChess says of it is what Lichess holds, and every
+team page reads back as Lichess has it.
 `simuls` lists a simul while it takes players and runs, and watches its host's boards through
 dropped, failed and silent streams: each watch shows only its game's positions, in order, keeps
 up with it and ends on its last one.

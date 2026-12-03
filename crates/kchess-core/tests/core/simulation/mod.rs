@@ -14,6 +14,8 @@
 //!   each pairing played on the board.
 //! - `bulk`: a bulk pairing between Alice and Bob, scheduled, sometimes cancelled, its games
 //!   played on the board.
+//! - `teams`: Bob joins an open team and asks to join Alice's, which she reviews; she messages her
+//!   team; every team page read back as Lichess has it.
 //! - `simuls`: a simul listed while it takes players and runs, its host's boards watched to
 //!   their ends.
 
@@ -22,6 +24,7 @@ mod challenges;
 mod correspondence;
 mod live;
 mod simuls;
+mod teams;
 mod tournaments;
 
 use std::collections::BTreeMap;
