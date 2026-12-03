@@ -23,12 +23,14 @@ impl AnalysisPage {
     }
 
     pub(super) fn assistance_allowed(cx: &App) -> bool {
-        cx.global::<OnlineHandle>().0.read(cx).assistance_allowed()
+        kchess_board::live_game::handle(cx)
+            .read(cx)
+            .assistance_allowed()
     }
 
     /// Why engine help is held back, if it is.
-    pub(super) fn pause(cx: &App) -> Option<crate::online::Pause> {
-        cx.global::<OnlineHandle>().0.read(cx).pause()
+    pub(super) fn pause(cx: &App) -> Option<Pause> {
+        kchess_board::live_game::handle(cx).read(cx).pause()
     }
 
     /// The engine can analyse, as the core last said.
@@ -638,9 +640,8 @@ impl AnalysisPage {
                 busy: engine_on && self.search.busy,
                 status: status.into(),
                 failed: self.search.error.is_some(),
-                after_status: (Self::pause(cx) == Some(crate::online::Pause::Unverified)).then(
-                    || crate::online::check_again_button("engine-check-again").into_any_element(),
-                ),
+                after_status: (Self::pause(cx) == Some(Pause::Unverified))
+                    .then(|| check_again_button("engine-check-again").into_any_element()),
                 actions: Some(settings_button.into_any_element()),
             },
             palette,
