@@ -16,6 +16,7 @@ use crate::lichess::online::requests::{Emitter, StreamRequest, game_body};
 use crate::lichess::online::state::{
     Handle, Lane, OnlineOptions, OnlineSession, SEEK_REJECTED, StartResult, js_number,
 };
+use kchess_domain::online_game::server::ServerEvent;
 use kchess_domain::records::time_control::{can_board_seek, can_direct_challenge, perf_for};
 
 impl OnlineSession {
@@ -300,7 +301,9 @@ impl OnlineSession {
             form: Some(form),
         };
         let emit_self = self.clone();
-        let emit: Emitter = Arc::new(move |event| emit_self.emit(CoreEvent::OnlineEvent(event)));
+        let emit: Emitter = Arc::new(move |event| {
+            emit_self.emit(CoreEvent::OnlineEvent(ServerEvent::read(&event)))
+        });
         let mut options_listen = self.listen_options(Lane::Seek, false, None, None);
         options_listen.refused = Some(SEEK_REJECTED);
         let listen_self = self.clone();

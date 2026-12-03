@@ -1,10 +1,12 @@
 //! Everything the core reports without being asked: one `CoreEvent` per kind, crossing as its
 //! name and its JSON payload (`docs/shared-core.md`, "Frames"). Each line names the type its
-//! payload holds; only `online:event`, Lichess's own event as it arrived, stays JSON.
+//! payload holds.
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+
+use kchess_domain::online_game::server::ServerEvent;
 
 use crate::types::*;
 
@@ -19,17 +21,8 @@ pub trait EventPayload: Serialize + DeserializeOwned {
     }
 }
 
-impl EventPayload for Value {
-    fn into_json(self) -> serde_json::Result<Value> {
-        Ok(self)
-    }
-
-    fn from_json(payload: Value) -> serde_json::Result<Self> {
-        Ok(payload)
-    }
-}
-
 impl EventPayload for () {}
+impl EventPayload for ServerEvent {}
 impl EventPayload for String {}
 impl EventPayload for OnlineConnection {}
 impl EventPayload for Assistance {}
@@ -101,8 +94,8 @@ macro_rules! core_events {
 
 core_events! {
     OnlineState = "online:state" (OnlineConnection),
-    /// Lichess's own stream event, read by the online game (`ServerEvent::read`).
-    OnlineEvent = "online:event" (Value),
+    /// A Lichess stream event the core read, as the online game reads it.
+    OnlineEvent = "online:event" (ServerEvent),
     OnlineError = "online:error" (String),
     /// The engine, review and explorer help the core lends, whenever it changes.
     Assistance = "online:assistance" (Assistance),
@@ -169,7 +162,7 @@ impl CoreEvent {
 
 #[cfg(test)]
 mod tests {
-    use super::CoreEvent;
+    use super::{CoreEvent, ServerEvent};
     use crate::types::*;
     use kchess_domain::color::Color;
     use serde_json::json;
@@ -231,11 +224,16 @@ mod tests {
     }
 
     #[test]
-    fn lichess_s_own_event_stays_json() {
-        let raw = json!({ "type": "gameStart", "game": { "id": "abcdefgh", "extra": [1] } });
-        let event = CoreEvent::from_wire("online:event", raw.clone()).unwrap();
-        assert_eq!(event, CoreEvent::OnlineEvent(raw.clone()));
-        assert_eq!(event.into_payload().unwrap(), raw);
+    fn a_lichess_event_crosses_as_the_type_the_core_read() {
+        let event =
+            ServerEvent::read(&json!({ "type": "gameStart", "game": { "gameId": "abcdefgh" } }));
+        let payload = CoreEvent::OnlineEvent(event.clone())
+            .into_payload()
+            .unwrap();
+        assert_eq!(
+            CoreEvent::from_wire("online:event", payload),
+            Some(CoreEvent::OnlineEvent(event))
+        );
     }
 
     #[test]
