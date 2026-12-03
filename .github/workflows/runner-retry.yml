@@ -4,6 +4,8 @@ name: Runner retry
 # merge queue batch's pull requests again (`cargo xtask runner-retry`, which says why and when). A
 # run with any other failure stays failed. 2026-12-01: GitHub ran short of macOS runners for eight
 # hours, and 22 merge queue runs dequeued their pull requests for jobs that never started.
+# A merge queue run can end before Mergify dequeues its pull requests: it waits for Mergify's check
+# for five minutes at most, within the job's 15.
 #
 # It runs main's copy of this workflow and of xtask, never the pull request's code, and reads only
 # the run's id and attempt from the event. No concurrency group: GitHub keeps one pending run of a
