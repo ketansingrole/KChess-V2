@@ -10,7 +10,7 @@ use gpui_kit::*;
 use kchess_domain::variant::Setup;
 use shakmaty::{Color, Position as _};
 
-use crate::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout};
+use kchess_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout};
 use crate::widgets::{self, Side};
 use kchess_app::settings;
 use kchess_board::board::{self, ChessBoard};

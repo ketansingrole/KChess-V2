@@ -15,7 +15,6 @@ test-support = []
 kchess-host.workspace = true
 kchess-app.workspace = true
 kchess-contracts.workspace = true
-kchess-board.workspace = true
 kchess-domain.workspace = true
 kchess-ui.workspace = true
 # Pinned with the app's (apps/gpui/Cargo.toml).

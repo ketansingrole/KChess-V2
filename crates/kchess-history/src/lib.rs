@@ -35,12 +35,13 @@ use shakmaty::Color;
 use crate::played::{PlayedGames, PlayedHandle};
 use kchess_nav::page::Page;
 use kchess_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, side_padding};
-use kchess_nav::replay::GameReplay;
+use replay::GameReplay;
 use kchess_ui::icon;
 
 mod account_games;
 pub mod lichess;
 mod list;
+mod replay;
 use crate::theme::Palette;
 use crate::widgets::Pressable as _;
 use crate::widgets::{KeyboardFocus as _, Pill};
