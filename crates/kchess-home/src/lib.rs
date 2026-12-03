@@ -1083,7 +1083,7 @@ mod tests {
             "setup": { "variant": "standard", "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" },
         }))
         .expect("a played game");
-        let mut app = kchess_board::testing::Started::new(cx);
+        let (mut app, _script) = kchess_board::testing::Started::scripted(cx);
         let shell = app.with_window(|window, cx| {
             let library = kchess_contracts::types::Library {
                 games: vec![game],
@@ -1124,7 +1124,7 @@ mod tests {
     #[gpui_kit::test]
     fn the_activity_follows_the_account_shown(cx: &mut gpui_kit::TestAppContext) {
         use gpui_kit::AppContext as _;
-        let mut app = kchess_board::testing::Started::new(cx);
+        let (mut app, _script) = kchess_board::testing::Started::scripted(cx);
         let page = app.with_window(|window, cx| {
             crate::played::init(&Default::default(), cx);
             cx.new(|cx| super::HomePage::new(window, cx))
