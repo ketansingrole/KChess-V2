@@ -34,8 +34,6 @@ pub const ID: &str = "master";
 pub const NAME: &str = "Broadcast games";
 /// Whose games they are and on what terms, as the licence asks to be shown.
 pub const ATTRIBUTION: &str = "Lichess broadcast games, database.lichess.org, CC BY-SA 4.0";
-/// The archive: `list.txt`, `sha256sums.txt` and the months beside them.
-pub const ARCHIVE: &str = crate::sources::LICHESS_BROADCAST.url;
 
 /// How long a download may go without a byte before it fails.
 pub(super) const SILENCE: Duration = Duration::from_secs(60);
@@ -238,7 +236,7 @@ pub(super) struct Expected<'a> {
 
 impl GameDbService {
     /// Brings the months of the broadcast games the database lacks from the archive at `archive`
-    /// (`ARCHIVE`, or a test's), the newest `keep` months of it when given. Progress arrives as
+    /// (`Downloads::broadcast_games`: `list.txt`, `sha256sums.txt` and the months beside them), the newest `keep` months of it when given. Progress arrives as
     /// `gamedb:progress`; `cancel` stops it, keeping the months already in.
     pub async fn master_install(
         &self,
