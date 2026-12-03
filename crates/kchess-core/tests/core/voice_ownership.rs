@@ -113,6 +113,12 @@ async fn another_clients_audio_finish_and_stop_leave_the_owner_listening() {
     core.call_as(b, "voiceAccept", vec![json!(SILENCE)])
         .await
         .expect("B is still listening");
+    // The owner's finish ends its utterance; the helper's final result is empty.
+    let finished = core
+        .call_as(b, "voiceFinish", vec![])
+        .await
+        .expect("B finishes");
+    assert_eq!(finished["result"]["text"], "", "{finished}");
     core.close().await;
 }
 
