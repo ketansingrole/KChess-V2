@@ -5,6 +5,8 @@ use kchess_domain::online_game::server::ServerEvent;
 use kchess_domain::perf::Speed;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
+
+use crate::host::Level;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::time::Instant;
 
@@ -17,7 +19,8 @@ use crate::lichess::accounts::path_segment;
 use crate::lichess::challenges::is_game_id;
 use crate::lichess::client::{Auth, Lane as RequestLane};
 use crate::lichess::decode::{List, Loose, each};
-use kchess_contracts::error::{CoreError, Result as CoreResult};
+use crate::lichess::settle::{outcome_unknown, read_again, settle};
+use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 
 use crate::lichess::online::requests::{Emitter, Listen, StreamRequest};
 use crate::lichess::online::state::{
@@ -196,6 +199,7 @@ impl OnlineSession {
                 }
             }
             self.refresh_assistance();
+            self.open_queued();
         }
         self.emit(CoreEvent::OnlineEvent(event));
     }
@@ -220,6 +224,34 @@ impl OnlineSession {
         if self.st().started_elsewhere(id) {
             self.refresh_assistance();
         }
+    }
+
+    /// The board's game ended: a real-time game of its account that started meanwhile
+    /// (`State::queued_game`) comes to the board now, unless it finished first.
+    pub(super) fn open_queued(&self) {
+        let (account, id) = {
+            let mut st = self.st();
+            let id = std::mem::take(&mut st.queued_game);
+            let finished = st.finished.iter().any(|done| *done == id);
+            if id.is_empty() || finished || st.live.is_some() {
+                return;
+            }
+            (st.current_account.clone(), id)
+        };
+        let this = self.clone();
+        crate::tasks::spawn(async move {
+            if let Err(cause) = this.attach(&account, &id).await {
+                if !cause.aborted {
+                    this.log(
+                        Level::Warn,
+                        format!("Could not open game: {account} {id} {}", cause.message),
+                    );
+                    this.report(&cause, None);
+                }
+                // Not on the board: a check finds whether it is still played.
+                this.ongoing_changed();
+            }
+        });
     }
 
     /// A game Lichess says finished: one played elsewhere no longer locks assistance.
@@ -276,12 +308,18 @@ impl OnlineSession {
     }
 
     /// Whether assistance is lent, and why not: a game on the board or one not yet seen to end
-    /// comes first; otherwise a check for a game that has not answered (or failed).
+    /// comes first, then an arena an account is in and not paused; otherwise a check for a game
+    /// that has not answered (or failed).
     pub fn assistance(&self) -> Assistance {
         let st = self.st();
         if st.live.is_some() || !st.protected_game.is_empty() || !st.elsewhere.is_empty() {
             Assistance::LiveGame
-        } else if st.recovery_unverified || st.accounts_unchecked || st.watching_unknown() {
+        } else if st.in_arena() {
+            Assistance::Arena
+        } else if st.recovery_unverified
+            || (st.accounts_unchecked && !st.others_watched())
+            || st.watching_unknown()
+        {
             Assistance::Unverified
         } else {
             Assistance::Allowed
@@ -303,6 +341,33 @@ impl OnlineSession {
             .lichess
             .signed_in(&account, UsageKind::Play)
             .await
+    }
+
+    /// The login of the game on the board for its chat, or of the game that last ended there: its
+    /// chat stays open once it is over.
+    async fn chat_login(&self, id: &str, what: &str) -> CoreResult<(Auth, String)> {
+        let ended = {
+            let st = self.st();
+            st.ended
+                .as_ref()
+                .filter(|(ended, _)| ended == id && !st.is_live(id))
+                .map(|(_, account)| account.clone())
+        };
+        match ended {
+            Some(account) => {
+                let auth = self
+                    .inner
+                    .lichess
+                    .signed_in(&account, UsageKind::Play)
+                    .await?;
+                Ok((auth, account))
+            }
+            None => {
+                let auth = self.live_login(id, what).await?;
+                let account = self.st().current_account.clone();
+                Ok((auth, account))
+            }
+        }
     }
 
     /// Sends a game action (a move, a resignation…) as `auth`, ahead of background requests.
@@ -434,42 +499,122 @@ impl OnlineSession {
         Ok(u32::try_from(moves.split_whitespace().count()).unwrap_or(u32::MAX))
     }
 
-    /// The private chat between the two players so far (the last 200 lines).
+    /// The game's chat so far: the players' room (the last 200 lines), then the spectators'. The
+    /// board reads it whenever the game's stream starts, as Lichess never sends again what the
+    /// stream missed, and nothing asks again: each room is read again while Lichess does not
+    /// answer, for a while. The spectators' room is a courtesy: when it can't be read, the
+    /// players' lines come alone, and the board keeps the spectators' lines it shows.
     pub async fn chat(&self, id: &str) -> CoreResult<Vec<ChatLine>> {
-        let auth = self.live_login(id, "reading the chat").await?;
-        let path = format!("/api/board/game/{}/chat", path_segment(id));
-        let lines: Loose<Vec<Loose<ChatRaw>>> = self
-            .inner
-            .lichess
-            .client()
-            .get(&path, &auth)
-            .read_json()
-            .await?;
-        let all = lines.0.unwrap_or_default();
+        let (auth, _) = self.chat_login(id, "reading the chat").await?;
+        // Both rooms at once, so neither read waits for the other to start.
+        let (players, spectators) = futures_util::future::join(
+            read_again(|| self.players_chat(id, &auth)),
+            read_again(|| crate::lichess::watch::game_chat(&self.inner.lichess, id)),
+        )
+        .await;
+        let all = players?;
         let start = all.len().saturating_sub(200);
-        Ok(all[start..]
+        let mut lines: Vec<ChatLine> = all[start..]
             .iter()
-            .filter_map(|line| line.0.as_ref())
             .map(|line| ChatLine {
                 user: kchess_domain::js::slice_utf16(&line.user, 40).to_string(),
                 text: kchess_domain::js::slice_utf16(&line.text, 400).to_string(),
                 room: kchess_contracts::types::ChatRoom::Player,
             })
+            .collect();
+        match spectators {
+            Ok(spectators) => lines.extend(spectators),
+            Err(cause) => self.log(
+                Level::Warn,
+                format!(
+                    "Could not read the spectators' chat: {id} {}",
+                    cause.message
+                ),
+            ),
+        }
+        Ok(lines)
+    }
+
+    /// Every line of game `id`'s players' chat, as `auth` reads it.
+    async fn players_chat(&self, id: &str, auth: &Auth) -> CoreResult<Vec<ChatRaw>> {
+        let path = format!("/api/board/game/{}/chat", path_segment(id));
+        let lines: Loose<Vec<Loose<ChatRaw>>> = self
+            .inner
+            .lichess
+            .client()
+            .get(&path, auth)
+            .read_json()
+            .await?;
+        Ok(lines
+            .0
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|line| line.0)
             .collect())
     }
 
-    /// Send a chat line to a room of the live game.
+    /// How many times `account` has said `text` in `room` of game `id`.
+    async fn times_said(
+        &self,
+        id: &str,
+        room: &str,
+        auth: &Auth,
+        account: &str,
+        text: &str,
+    ) -> CoreResult<usize> {
+        let lines: Vec<(String, String)> =
+            if room == kchess_contracts::types::ChatRoom::Player.as_str() {
+                let lines = self.players_chat(id, auth).await?;
+                lines
+                    .into_iter()
+                    .map(|line| (line.user, line.text))
+                    .collect()
+            } else {
+                let lines = crate::lichess::watch::game_chat(&self.inner.lichess, id).await?;
+                lines
+                    .into_iter()
+                    .map(|line| (line.user, line.text))
+                    .collect()
+            };
+        Ok(lines
+            .iter()
+            .filter(|(user, said)| user.eq_ignore_ascii_case(account) && said == text)
+            .count())
+    }
+
+    /// Send a chat line to a room of the live game. A send whose answer was lost or late, or that
+    /// Lichess failed while answering, may have been said: the chat is read to tell, as sending it
+    /// again would say it twice.
     pub async fn send_chat(&self, id: &str, room: &str, text: &str) -> CoreResult<()> {
-        let auth = self.live_login(id, "chatting").await?;
+        let (auth, account) = self.chat_login(id, "chatting").await?;
         let path = format!("/api/board/game/{}/chat", path_segment(id));
-        self.inner
+        // How often it was said before, to tell a send that went through from an earlier line.
+        let before = self.times_said(id, room, &auth, &account, text).await.ok();
+        let sent = self
+            .inner
             .lichess
             .client()
             .post(&path, &auth)
             .form(&[("room", room), ("text", text)])
             .read_json::<IgnoredAny>()
-            .await?;
-        Ok(())
+            .await;
+        let unsure = "Lichess may have sent your message. Look at the chat before sending it \
+                      again.";
+        match (sent, before) {
+            (Ok(_), _) => Ok(()),
+            (Err(cause), Some(before)) if outcome_unknown(&cause) => {
+                settle(cause, unsure, || async {
+                    let now = self.times_said(id, room, &auth, &account, text).await?;
+                    Ok((now > before).then_some(()))
+                })
+                .await
+            }
+            // The chat could not be read first, so it cannot tell.
+            (Err(cause), None) if outcome_unknown(&cause) => {
+                Err(CoreError::new(unsure).with_kind(ErrorKind::Unavailable))
+            }
+            (Err(cause), _) => Err(cause),
+        }
     }
 
     /// Lichess's online/playing/signal flags for some users, plus how long the request took. Works

@@ -383,8 +383,12 @@ core_api! {
             id: GameId,
             action: crate::types::OnlineAction
         ) -> ();
-        /// The private player chat of the game being played (needs the setting on).
+        /// The chat of the game on the board, or of the one that last ended there (needs the
+        /// setting on): the players' room, then the spectators', which is left out when Lichess
+        /// can't tell it.
         OnlineChat = "onlineChat" fn online_chat(id: GameId) -> Vec<ChatLine>;
+        /// Say a line in a room of that game's chat. One whose answer was lost is read back from
+        /// the chat, never sent again.
         SendChat = "sendChat" fn send_chat(id: GameId, room: ChatRoom, text: ChatText) -> ();
         /// Online/playing/signal of the given users, for the game in progress.
         Presence = "presence" fn presence(usernames: PresenceUsers) -> PresenceReport;
@@ -648,13 +652,15 @@ core_api! {
             account: OptionalAccount;
             page: Option<StandingPage>
         ) -> TournamentDetail;
-        /// Answers `true` once joined.
+        /// Answers `true` once joined. A team battle is joined with one of its teams the account
+        /// is in (`team`), unless it joined before.
         #[writes(Tournaments)]
         JoinTournament = "joinTournament" fn join_tournament(
             system: TournamentSystem,
             id: TournamentId,
             account: Username;
-            password: Option<TournamentPassword>
+            password: Option<TournamentPassword>,
+            team: Option<TeamId>
         ) -> Reply<bool>;
         /// Answers `true` once left.
         #[writes(Tournaments)]

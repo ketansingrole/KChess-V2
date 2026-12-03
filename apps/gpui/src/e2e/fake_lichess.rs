@@ -2409,7 +2409,12 @@ fn battle() -> Value {
         "secondsToStart": 3600,
         "createdBy": "tester",
         "startsAt": "2030-01-01T18:00:00Z",
-        "teamBattle": { "teams": { "kc-club": "KChess Club", "kc-rivals": "Rivals" }, "nbLeaders": 5 },
+        // As Lichess sends it: each team `[name, flair]`, and the account's own battle teams.
+        "teamBattle": {
+            "teams": { "kc-club": ["KChess Club", null], "kc-rivals": ["Rivals", "nature.leaf"] },
+            "nbLeaders": 5,
+            "joinWith": ["kc-club", "kc-rivals"],
+        },
         "standing": { "page": 1, "players": [] },
     })
 }

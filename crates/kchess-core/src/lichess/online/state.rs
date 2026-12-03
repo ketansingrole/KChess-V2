@@ -50,6 +50,9 @@ pub(crate) struct State {
     /// The game on the board, while its stream lasts. It stays while a real-time seek streams
     /// from a correspondence game: the seek holds `game_controller`, the game stays playable.
     pub(crate) live: Option<LiveGame>,
+    /// The game that last ended on the board, with its account: its chat stays open once it is
+    /// over, as on Lichess.
+    pub(crate) ended: Option<(String, String)>,
     /// A move is being sent: another, from any window, is refused until it is answered.
     pub(crate) move_in_flight: bool,
     pub(crate) protected_game: String,
@@ -67,7 +70,8 @@ pub(crate) struct State {
     pub(crate) recovery_unverified: bool,
     /// A recovery put a game on the board before every account was checked: another may be in a
     /// game of its own, so help stays locked once the board's ends, until a check of every
-    /// account answers (`ongoing`, or a recovery that finds no game).
+    /// account answers (`ongoing`, or a recovery that finds no game), or every other account's
+    /// watcher has opened (`State::others_watched`).
     pub(crate) accounts_unchecked: bool,
     pub(crate) current_account: String,
     /// The challenge sent and not yet answered, cancelled with the session.
@@ -79,6 +83,17 @@ pub(crate) struct State {
     pub(crate) attaching_account: String,
     /// The game the current attachment opens, until it has.
     pub(crate) attaching_game: String,
+    /// A real-time game of the board's account that started while the board's game was still
+    /// on: it opens once that one ends (`OnlineSession::open_queued`).
+    pub(crate) queued_game: String,
+    /// When each arena an account is in and not paused ends: help stays locked meanwhile
+    /// (`session/arenas.rs`).
+    pub(crate) arenas: Vec<tokio::time::Instant>,
+    /// The readings of the memberships begun, and the newest taken (`set_arenas`).
+    pub(crate) arenas_read: u64,
+    pub(crate) arenas_applied: u64,
+    /// Ends the lock of the arena that finishes first.
+    pub(crate) arenas_expiry: Option<tokio::task::JoinHandle<()>>,
     /// Games whose start has been announced, so a reconnect does not repeat it.
     pub(crate) announced: Vec<String>,
     pub(crate) lobby_account: String,
@@ -139,6 +154,7 @@ impl State {
     pub(crate) fn end_live(&mut self, id: &str) {
         if self.is_live(id) {
             self.live = None;
+            self.ended = Some((id.to_string(), self.current_account.clone()));
         }
     }
 
@@ -242,6 +258,7 @@ impl State {
             game_controller: None,
             next_handle: 0,
             live: None,
+            ended: None,
             move_in_flight: false,
             protected_game: String::new(),
             protected_account: String::new(),
@@ -257,6 +274,11 @@ impl State {
             attach_generation: 0,
             attaching_account: String::new(),
             attaching_game: String::new(),
+            queued_game: String::new(),
+            arenas: Vec::new(),
+            arenas_read: 0,
+            arenas_applied: 0,
+            arenas_expiry: None,
             announced: Vec::new(),
             lobby_account: String::new(),
             lobby: None,

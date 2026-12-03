@@ -145,6 +145,10 @@ fn each_pause_says_why() {
         "Couldn't check Lichess for a game in progress"
     );
     assert_eq!(Pause::LiveGame.text(), "Paused during your Lichess game");
+    assert_eq!(
+        Pause::Arena.text(),
+        "Paused while you're in a Lichess arena"
+    );
 }
 
 /// Engine help needs both: no game of the account's on the board, and the core lending it. A
@@ -168,6 +172,7 @@ fn engine_help_follows_both_the_board_and_the_core(cx: &mut gpui_kit::TestAppCon
         Assistance::Allowed,
         Assistance::Unverified,
         Assistance::LiveGame,
+        Assistance::Arena,
     ];
     let seen = app.with_window(|_, cx| {
         online.update(cx, |state, _| {
@@ -196,6 +201,7 @@ fn engine_help_follows_both_the_board_and_the_core(cx: &mut gpui_kit::TestAppCon
         (Phase::Idle | Phase::Finished, Assistance::Allowed) => (true, None),
         (Phase::Checking, _) => (false, Some(Pause::Checking)),
         (Phase::Idle | Phase::Finished, Assistance::Unverified) => (false, Some(Pause::Unverified)),
+        (Phase::Idle | Phase::Finished, Assistance::Arena) => (false, Some(Pause::Arena)),
         _ => (false, Some(Pause::LiveGame)),
     };
     for (phase, assistance, allowed, pause) in seen {

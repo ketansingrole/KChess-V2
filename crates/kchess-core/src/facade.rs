@@ -114,6 +114,10 @@ impl CoreApi for Core {
                 }
             });
         }
+        // A membership changed (an import, another window's join): help follows the arenas.
+        if areas.contains(&ProfileArea::Tournaments) {
+            self.sync_arenas_later();
+        }
         self.host.emit(CoreEvent::ProfileChanged(ProfileChange {
             areas: areas.to_vec(),
             origin: crate::connection::current_or_app(),
@@ -221,7 +225,8 @@ impl Core {
             .write_async(move |ctx| {
                 store::library::forget_tournaments_of(ctx.host, ctx.db, &accounts)
             })
-            .await
+            .await?;
+        self.sync_arenas().await
     }
 
     /// Settings changed: store them, and stop what the new settings change.

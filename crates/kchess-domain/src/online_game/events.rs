@@ -280,10 +280,12 @@ impl Run<'_> {
         if !self.ctx.chat_enabled {
             return;
         }
+        let room = event.room.unwrap_or(ChatRoom::Player);
+        self.m.chat_heard.add(room);
         self.m.chat.push(ChatEntry {
             user: event.username.clone(),
             text: event.text.clone(),
-            room: event.room.unwrap_or(ChatRoom::Player),
+            room,
         });
         let excess = self.m.chat.len().saturating_sub(CHAT_KEPT);
         self.m.chat.drain(..excess);
@@ -399,8 +401,10 @@ impl Run<'_> {
         if self.m.shown_game != id {
             self.reset_game();
             self.m.shown_game = id.clone();
-            self.effect(Effect::LoadChat { id: id.clone() });
         }
+        // A game's stream starts with its `gameFull`, the first time or again after it dropped,
+        // and Lichess never sends again the lines said meanwhile: the chat is read again.
+        self.effect(Effect::LoadChat { id: id.clone() });
         self.m.online_id = id;
         let clock = event.clock.clone().unwrap_or_default();
         self.m.online_clock_config = clock.initial.map(|initial| ClockConfig {

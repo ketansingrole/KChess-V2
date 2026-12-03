@@ -36,6 +36,10 @@ impl OnlineState {
             && self.assistance == Assistance::Unverified
         {
             Pause::Unverified
+        } else if matches!(self.phase, Phase::Idle | Phase::Finished)
+            && self.assistance == Assistance::Arena
+        {
+            Pause::Arena
         } else {
             Pause::LiveGame
         })
