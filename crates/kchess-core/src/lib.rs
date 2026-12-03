@@ -11,6 +11,7 @@ pub use kchess_contracts::USER_AGENT;
 pub mod ai;
 pub mod chesscom;
 pub mod core;
+pub mod downloads;
 pub mod engine;
 pub mod facade;
 pub mod gamedb;

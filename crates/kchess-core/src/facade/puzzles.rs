@@ -72,7 +72,7 @@ impl PuzzlesApi for Core {
     }
 
     async fn puzzle_db_install(&self) -> Result<PuzzleDbStatus> {
-        self.puzzles.install(self.puzzle_db_url.clone()).await
+        self.puzzles.install(self.downloads.puzzles.clone()).await
     }
 
     async fn puzzle_db_cancel(&self) -> Result<()> {

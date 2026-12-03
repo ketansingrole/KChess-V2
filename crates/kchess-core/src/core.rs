@@ -94,18 +94,9 @@ pub struct Core {
     pub(crate) tablebases: crate::tablebase::Tablebases,
     /// Network accounting counters, batched before they reach the database.
     pub(crate) usage: Arc<UsageBatch>,
-    /// Where `puzzleDbInstall` downloads the puzzle database from: Lichess's, or the test
-    /// origin's `/database` in its place.
-    pub(crate) puzzle_db_url: String,
-    /// Where `gameDbMasterInstall` finds the broadcast games archive: Lichess's, or the test
-    /// origin's `/database/broadcast/` in its place.
-    pub(crate) master_games_url: String,
-    /// Where the `gameDbLichess*` methods find Lichess's monthly rated games: Lichess's, or the
-    /// test origin's `/database/standard/` in its place.
-    pub(crate) lichess_games_url: String,
-    /// Where `gameDbTcecInstall` asks for TCEC's latest release, and finds its files: GitHub's,
-    /// or the test origin's `/tcec/latest` and `/tcec/download/` in their place.
-    pub(crate) tcec_urls: (String, String),
+    /// Where the puzzle database, the game archives and TCEC's games are downloaded from: their
+    /// sources, or the test origin's stand-ins (`downloads.rs`).
+    pub(crate) downloads: crate::downloads::Downloads,
     /// Managed engine installs and deletes in progress, by request id.
     installs: Mutex<HashMap<u64, CancellationToken>>,
     /// Counts the changes to each tournament's memberships, each made in the write that makes
@@ -227,40 +218,12 @@ impl Core {
             Arc::clone(&host),
             config.data_dir.clone(),
         );
-        let puzzle_db_url = test.lichess_origin.as_deref().map_or_else(
-            || crate::facade::PUZZLE_DB_URL.to_string(),
-            |origin| format!("{origin}/database/lichess_db_puzzle.csv.zst"),
-        );
-        let master_games_url = test.lichess_origin.as_deref().map_or_else(
-            || crate::gamedb::master::ARCHIVE.to_string(),
-            |origin| format!("{origin}/database/broadcast/"),
-        );
-        let lichess_games_url = test.lichess_origin.as_deref().map_or_else(
-            || crate::gamedb::lichess::ARCHIVE.to_string(),
-            |origin| format!("{origin}/database/standard/"),
-        );
-        let tcec_urls = test.lichess_origin.as_deref().map_or_else(
-            || {
-                (
-                    crate::gamedb::tcec::LATEST.to_string(),
-                    crate::gamedb::tcec::DOWNLOADS.to_string(),
-                )
-            },
-            |origin| {
-                (
-                    format!("{origin}/tcec/latest"),
-                    format!("{origin}/tcec/download/"),
-                )
-            },
-        );
+        let downloads = crate::downloads::Downloads::new(test.lichess_origin.as_deref());
         let tablebases = crate::tablebase::Tablebases::new(
             Arc::clone(&host),
             usage.clone(),
             crate::tablebase::folder(&config.data_dir),
-            test.lichess_origin.as_deref().map_or_else(
-                || crate::tablebase::ORIGIN.to_string(),
-                |origin| format!("{origin}/tablebase/tables/standard"),
-            ),
+            downloads.tablebases.clone(),
             crate::tablebase::parse_files(crate::tablebase::FILES)?,
         );
         reviews.use_tablebases(tablebases.clone());
@@ -330,10 +293,7 @@ impl Core {
             chesscom,
             services,
             usage,
-            puzzle_db_url,
-            master_games_url,
-            lichess_games_url,
-            tcec_urls,
+            downloads,
             installs: Mutex::new(HashMap::new()),
             memberships: Arc::default(),
             busy,
