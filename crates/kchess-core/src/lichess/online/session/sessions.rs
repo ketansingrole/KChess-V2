@@ -102,7 +102,7 @@ impl OnlineSession {
             // The ended session's own challenge, by its id: a session started meanwhile (its
             // challenge has another id) still has it withdrawn, or it could be accepted.
             let this = self.clone();
-            tokio::spawn(async move {
+            crate::tasks::spawn(async move {
                 match this.login(&account).await {
                     Ok(Some(auth)) => this.cancel_challenge(&id, &auth).await,
                     Ok(None) => {}
@@ -620,10 +620,13 @@ impl OnlineSession {
         if !crate::tasks::lock(&self.inner.listing_challenges).insert(account.to_string()) {
             return;
         }
+        // Before the request goes: what the stream says from now on is newer than this listing.
+        self.inner.challenges.listing_started(account);
         let this = self.clone();
         let account = account.to_string();
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             let _listed = crate::tasks::on_drop(|| {
+                this.inner.challenges.listing_ended(&account);
                 crate::tasks::lock(&this.inner.listing_challenges).remove(&account);
             });
             this.sync_challenges(&account, &auth).await;

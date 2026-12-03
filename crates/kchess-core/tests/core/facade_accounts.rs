@@ -68,7 +68,10 @@ async fn signing_out_or_removing_an_account_forgets_the_tournaments_it_joined() 
     let changes: Vec<Value> = profile
         .events()
         .into_iter()
-        .filter(|(name, _)| name == "profile:changed")
+        // The calls' own reports: the sign-in the profile was opened with is the store's.
+        .filter(|(name, payload)| {
+            name == "profile:changed" && payload["origin"] != json!(kchess_core::connection::NOBODY)
+        })
         .map(|(_, payload)| payload["areas"].clone())
         .collect();
     assert_eq!(changes, vec![json!(["accounts"]); 3], "{changes:?}");

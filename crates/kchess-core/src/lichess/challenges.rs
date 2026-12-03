@@ -7,6 +7,7 @@
 //! challenge at all. The variant mapping comes from `kchess_domain`.
 
 use kchess_contracts::CoreEvent;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
@@ -36,6 +37,10 @@ pub struct ChallengeInbox {
     /// Challenges opened by their link. Lichess's listing leaves them out, so a listing keeps
     /// them until they are answered, withdrawn or expire. Locked after `entries`, never before.
     shown: Mutex<Vec<String>>,
+    /// For each account whose listing is under way (lowercase), the challenges changed since it
+    /// was asked for: the event stream's word, or an answer given here, is newer than the
+    /// listing's. Locked after `entries`, never before.
+    heard: Mutex<HashMap<String, Vec<String>>>,
     host: Arc<dyn Host>,
     now: Arc<dyn Fn() -> i64 + Send + Sync>,
 }
@@ -48,6 +53,7 @@ impl ChallengeInbox {
         ChallengeInbox {
             entries: Mutex::new(Vec::new()),
             shown: Mutex::new(Vec::new()),
+            heard: Mutex::new(HashMap::new()),
             host,
             now,
         }
@@ -96,6 +102,7 @@ impl ChallengeInbox {
             lock(&self.shown).retain(|id| *id != event.info.id);
             false
         };
+        self.heard(&event.info.id);
         self.emit(&entries);
         fresh.then_some(event.info)
     }
@@ -121,8 +128,15 @@ impl ChallengeInbox {
                 }
             }
         }
-        let listed_ids: Vec<String> = read.iter().map(|info| info.id.clone()).collect();
         let mut entries = lock(&self.entries);
+        // What the stream said, or an answer given here, after the listing was asked for stands:
+        // a challenge received meanwhile is not dropped, nor one withdrawn or answered brought back.
+        let heard = lock(&self.heard)
+            .get(&account.to_lowercase())
+            .cloned()
+            .unwrap_or_default();
+        read.retain(|info| !heard.contains(&info.id));
+        let listed_ids: Vec<String> = read.iter().map(|info| info.id.clone()).collect();
         let before = entries.clone();
         let mut fresh = Vec::new();
         for mut info in read {
@@ -144,6 +158,7 @@ impl ChallengeInbox {
             !info.account.eq_ignore_ascii_case(account)
                 || listed_ids.contains(&info.id)
                 || shown.contains(&info.id)
+                || heard.contains(&info.id)
         });
         shown.retain(|id| entries.iter().any(|info| info.id == *id));
         drop(shown);
@@ -211,8 +226,30 @@ impl ChallengeInbox {
         let before = entries.len();
         entries.retain(|info| info.id != id);
         lock(&self.shown).retain(|shown| shown != id);
+        self.heard(id);
         if entries.len() != before {
             self.emit(&entries);
+        }
+    }
+
+    /// `account`'s listing was asked for: from now until `listing_ended`, the challenges the
+    /// stream changes or that are answered here keep that state when the listing applies.
+    pub fn listing_started(&self, account: &str) {
+        lock(&self.heard).insert(account.to_lowercase(), Vec::new());
+    }
+
+    /// `account`'s listing applied, failed or was cancelled.
+    pub fn listing_ended(&self, account: &str) {
+        lock(&self.heard).remove(&account.to_lowercase());
+    }
+
+    /// `id` changed now: newer than every listing under way. Ids are Lichess's, unique across
+    /// accounts, so each listing records it.
+    fn heard(&self, id: &str) {
+        for ids in lock(&self.heard).values_mut() {
+            if !ids.iter().any(|known| known == id) {
+                ids.push(id.to_string());
+            }
         }
     }
 
@@ -417,5 +454,39 @@ mod tests {
             .sync("Alice", &json!({ "in": [], "out": [] }))
             .unwrap();
         assert!(inbox.get("Link1234").is_none());
+    }
+
+    /// A listing asked for before the stream brought a challenge, and applied after, removed it
+    /// and the app with it (`e2e::background::an_earlier_inbox_read_does_not_hide_a_new_challenge`,
+    /// Linux merge queue, 2026-12-02); one listing a challenge withdrawn or answered meanwhile
+    /// brought it back. What changed after the listing was asked for stands.
+    #[test]
+    fn a_listing_keeps_what_changed_after_it_was_asked_for() {
+        let host = TestHost::new();
+        let inbox = ChallengeInbox::new(Arc::clone(&host) as Arc<dyn Host>, Arc::new(|| 1_000));
+        let raw = |id: &str| challenge(json!({ "id": id }))["challenge"].clone();
+        inbox.ingest("Alice", &challenge(json!({ "id": "Gone1234" })));
+        inbox.ingest("Alice", &challenge(json!({ "id": "Took1234" })));
+        inbox.listing_started("Alice");
+        // Lichess listed these two before the stream withdrew one and the player accepted the
+        // other, and before the stream brought a new one.
+        let listed = json!({ "in": [raw("Gone1234"), raw("Took1234")], "out": [] });
+        inbox.ingest("Alice", &challenge(json!({ "id": "Late1234" })));
+        inbox.ingest(
+            "Alice",
+            &json!({ "type": "challengeCanceled", "challenge": raw("Gone1234") }),
+        );
+        inbox.remove("Took1234");
+        assert!(inbox.sync("Alice", &listed).unwrap().is_empty());
+        inbox.listing_ended("Alice");
+        let ids: Vec<String> = inbox.list().into_iter().map(|info| info.id).collect();
+        assert_eq!(ids, ["Late1234"]);
+        // The next listing is newer than all of it: one without the challenge removes it.
+        inbox.listing_started("Alice");
+        inbox
+            .sync("Alice", &json!({ "in": [], "out": [] }))
+            .unwrap();
+        inbox.listing_ended("Alice");
+        assert!(inbox.list().is_empty());
     }
 }

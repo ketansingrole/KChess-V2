@@ -186,7 +186,8 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
   before it resumes, so its `update` returns `Err`, which is expected and is the one result that may
   go unread (`.ok()`). Every other failure is returned or logged: `kchess_app::log::ResultExt`
   (`.log_err()`, `.warn_on_err()`) logs it with its file and line, never `let _ =`. A page loads
-  from the core through `kchess_app::loading::Loading` (`load`, or `start` and `settle`): the
+  from the core through `kchess_app::loading::Loading` (`load`, or `start` and `settle`), or,
+  for what it shows from the profile, `kchess_app::live::Live` (GUARDRAILS.md): the
   latest request's answer alone counts, and a failure it shows is logged too; a failure shown
   outside one goes through `loading::failure`.
 - A kit button is at least `.small()` (24 px): `.xsmall()` is 20 px, too small a target, and
@@ -211,7 +212,9 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
   (`kchess_contracts::check::Validate`), its answer, its assistance gate and the profile areas it
   writes. That makes its typed call, its row in `METHODS` and its method on the area's trait,
   which the core implements in `crates/kchess-core/src/facade/`. Events are `CoreEvent` variants
-  (`kchess-contracts/src/events.rs`).
+  (`kchess-contracts/src/events.rs`). Every method's arguments and answer must read back from
+  their JSON unchanged (`kchess-contracts/tests/calls_corpus.rs`, on a sample of a call the
+  tests made): after adding a method or changing its shape, run `cargo xtask calls-corpus`.
 - Frontends call the core with typed calls (`kchess_contracts::calls`, `AppCore::request`). A
   call by name (`call("…")`) is only for the plumbing in `core.rs`; xtask's `boundaries` test
   refuses it elsewhere. An answer is `Value` until a caller reads it as a contract type: give it

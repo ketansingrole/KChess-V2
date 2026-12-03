@@ -348,3 +348,42 @@ async fn the_embedding_frontend_and_each_window_move_the_alert_owner() {
     );
     core.close().await;
 }
+
+/// `humanMove` through the core searches the rating's depth over several lines of the configured
+/// engine and plays one of them.
+#[tokio::test]
+async fn a_human_move_searches_the_ratings_lines_of_the_configured_engine() {
+    let dir = profile();
+    let host = TestHost::new();
+    let core = core(&host, dir.path());
+    let script = support::engine_copy(dir.path(), "human");
+    with_engine(&core, &script).await;
+    let answer = tokio::time::timeout(
+        WAIT,
+        core.call(
+            "humanMove",
+            vec![
+                json!(["e2e4", "e7e5"]),
+                json!(1500),
+                json!({ "movetime": 50 }),
+            ],
+        ),
+    )
+    .await
+    .expect("the move comes")
+    .expect("a move");
+    let played = answer.as_str().expect("a move in UCI");
+    assert!(
+        ["e2e4", "d2d4", "g1f3", "a2a3", "f2f3"].contains(&played),
+        "{played}"
+    );
+    let depth = kchess_domain::games::human::depth(1500);
+    let go = format!("go depth {depth} movetime 50");
+    let log = support::copy_log(&script);
+    support::wait_until(WAIT, "the search's command", || {
+        let lines = std::fs::read_to_string(&log).unwrap_or_default();
+        lines.lines().any(|line| line == go).then_some(())
+    })
+    .await;
+    core.close().await;
+}

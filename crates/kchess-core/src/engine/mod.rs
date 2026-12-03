@@ -96,7 +96,7 @@ pub(crate) fn stop_engines(
 /// a Tokio runtime nothing is scheduled.
 pub(crate) fn after(ms: u64, action: impl FnOnce() + Send + 'static) -> Option<AbortHandle> {
     let runtime = tokio::runtime::Handle::try_current().ok()?;
-    let task = runtime.spawn(async move {
+    let task = crate::tasks::spawn_on(&runtime, async move {
         tokio::time::sleep(Duration::from_millis(ms)).await;
         action();
     });

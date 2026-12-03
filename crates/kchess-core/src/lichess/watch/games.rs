@@ -86,7 +86,7 @@ impl GameStreams {
     pub fn follow_players(&self, names: Vec<String>) -> u64 {
         let (session, token, games) = self.begin(None);
         let this = self.clone();
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             let followed = this.players_stream(session, &token, &games, &names);
             this.finish(session, &token, "Players' games failed", followed)
                 .await;
@@ -113,11 +113,11 @@ impl GameStreams {
                 Arc::clone(&games),
                 Arc::clone(&boards),
             );
-            tokio::spawn(async move {
+            crate::tasks::spawn(async move {
                 this.read_boards(session, &token, &games, &boards).await;
             });
         }
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             let followed = this.boards_stream(session, &token, &games, &boards);
             this.finish(session, &token, "Boards failed", followed)
                 .await;

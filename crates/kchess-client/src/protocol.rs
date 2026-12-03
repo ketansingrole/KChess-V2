@@ -361,6 +361,7 @@ mod tests {
             }])),
             assist: None,
             writes: &[],
+            reads: &[],
             answer,
         };
         let before = fingerprint(&[method("RepertoireMisses", "RepertoireKey")]);
