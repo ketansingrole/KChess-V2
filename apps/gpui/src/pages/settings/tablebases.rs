@@ -6,7 +6,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
 use kchess_contracts::calls;
-use kchess_contracts::types::{TablebasePhase, TablebaseProgress};
+use kchess_contracts::types::{TablebasePhase, TablebaseProgress, TablebaseStatus};
 
 use super::{Section, SettingsPage};
 use crate::assets::icon;
@@ -15,28 +15,16 @@ use crate::log::ResultExt as _;
 use crate::widgets::{self, DownloadRow, format_bytes};
 
 impl SettingsPage {
-    /// What the profile holds of the tablebases (`tablebaseStatus`).
+    /// Read what the profile holds of the tablebases again (Storage was shown): the failure of
+    /// the last download or delete is no longer shown.
     pub(super) fn refresh_tablebases(&mut self, cx: &mut Context<Self>) {
-        let read = self.tablebase_reads.start();
-        let status = cx.global::<AppCore>().request(calls::TablebaseStatus {});
-        cx.spawn(async move |this, cx| {
-            let status = status.await;
-            this.update(cx, |this, cx| {
-                if !this.tablebase_reads.is_current(read) {
-                    return;
-                }
-                match status {
-                    Ok(status) => this.tablebases = Some(status),
-                    Err(cause) => {
-                        this.tablebase_error =
-                            Some(kchess_app::loading::failure("tablebases", &cause).into())
-                    }
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
+        self.tablebase_error = None;
+        self.tablebases.update(cx, |status, cx| status.refresh(cx));
+    }
+
+    /// What the profile holds of the tablebases (`tablebaseStatus`), as last read.
+    pub(super) fn tablebase_status<'a>(&self, cx: &'a App) -> Option<&'a TablebaseStatus> {
+        self.tablebases.read(cx).value()
     }
 
     /// A download's progress, from this window or another.
@@ -47,8 +35,11 @@ impl SettingsPage {
     ) {
         if progress.phase.is_terminal() {
             self.tablebase_progress = None;
+            self.tablebases.update(cx, |status, cx| {
+                status.edit(|status| status.busy = false, cx);
+                status.refresh(cx);
+            });
             if self.section == Section::Storage {
-                self.refresh_tablebases(cx);
                 self.refresh_free_space(cx);
             }
         } else {
@@ -59,8 +50,7 @@ impl SettingsPage {
 
     fn download_tablebases_with_room(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let takes = self
-            .tablebases
-            .as_ref()
+            .tablebase_status(cx)
             .map(|status| status.total_bytes.saturating_sub(status.bytes));
         let this = cx.entity().downgrade();
         crate::room::with_room(takes, "Download anyway", window, cx, move |_, cx| {
@@ -70,16 +60,17 @@ impl SettingsPage {
     }
 
     fn download_tablebases(&mut self, cx: &mut Context<Self>) {
-        let Some(status) = &self.tablebases else {
+        let Some(status) = self.tablebase_status(cx) else {
             return;
         };
-        self.tablebase_error = None;
-        self.tablebase_progress = Some(TablebaseProgress {
+        let progress = TablebaseProgress {
             phase: TablebasePhase::Downloading,
             received: status.bytes,
             total: status.total_bytes,
             message: None,
-        });
+        };
+        self.tablebase_error = None;
+        self.tablebase_progress = Some(progress);
         cx.notify();
         let install = cx.global::<AppCore>().request(calls::TablebaseInstall {});
         cx.spawn(async move |this, cx| {
@@ -87,11 +78,11 @@ impl SettingsPage {
             this.update(cx, |this, cx| {
                 this.tablebase_progress = None;
                 match installed {
-                    Ok(status) => this.tablebases_changed(status),
+                    Ok(status) => this.tablebases_changed(status, cx),
                     Err(cause) => {
                         this.tablebase_error =
                             Some(kchess_app::loading::failure("tablebases", &cause).into());
-                        this.refresh_tablebases(cx);
+                        this.tablebases.update(cx, |status, cx| status.refresh(cx));
                     }
                 }
                 this.refresh_free_space(cx);
@@ -131,7 +122,7 @@ impl SettingsPage {
             let deleted = delete.await;
             this.update(cx, |this, cx| {
                 match deleted {
-                    Ok(status) => this.tablebases_changed(status),
+                    Ok(status) => this.tablebases_changed(status, cx),
                     Err(cause) => {
                         this.tablebase_error =
                             Some(kchess_app::loading::failure("tablebases", &cause).into())
@@ -146,14 +137,14 @@ impl SettingsPage {
     }
 
     /// What an install or a delete left: newer than every read asked before it.
-    fn tablebases_changed(&mut self, status: kchess_contracts::types::TablebaseStatus) {
-        self.tablebase_reads.invalidate();
-        self.tablebases = Some(status);
+    fn tablebases_changed(&mut self, status: TablebaseStatus, cx: &mut Context<Self>) {
+        self.tablebases
+            .update(cx, |live, cx| live.adopt(status, cx));
     }
 
     /// The bytes the tablebases take on disk.
-    pub(super) fn tablebase_bytes(&self) -> u64 {
-        self.tablebases.as_ref().map_or(0, |status| status.bytes)
+    pub(super) fn tablebase_bytes(&self, cx: &App) -> u64 {
+        self.tablebase_status(cx).map_or(0, |status| status.bytes)
     }
 
     /// The tablebases' row: what is on disk, or how far the download has come.
@@ -165,9 +156,14 @@ impl SettingsPage {
                 "Endgame tablebases",
                 detail,
             )
-            .error("storage-tablebases-error", self.tablebase_error.clone())
+            .error(
+                "storage-tablebases-error",
+                self.tablebase_error
+                    .clone()
+                    .or_else(|| self.tablebases.read(cx).error().cloned()),
+            )
         };
-        let Some(status) = &self.tablebases else {
+        let Some(status) = self.tablebase_status(cx).cloned() else {
             return row("Checking…".into());
         };
         let busy = self.tablebase_progress.is_some() || status.busy;

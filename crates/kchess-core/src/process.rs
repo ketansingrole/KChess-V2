@@ -21,7 +21,7 @@ pub(crate) fn spawn(command: &mut Command) -> std::io::Result<Child> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
-    let started = std::time::Instant::now();
+    let started = tokio::time::Instant::now();
     let mut delay = Duration::from_millis(5);
     loop {
         match command.spawn() {
@@ -67,7 +67,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_missing_executable_is_an_error_at_once() {
-        let started = std::time::Instant::now();
+        let started = tokio::time::Instant::now();
         let missing = spawn(&mut Command::new("/nonexistent/kchess-engine"));
         assert_eq!(missing.unwrap_err().kind(), std::io::ErrorKind::NotFound);
         assert!(started.elapsed() < BUSY_FOR);

@@ -1081,6 +1081,7 @@ core_api! {
     /// player, event, year and rating. Every read that shows games or moves is help a live game
     /// withholds, as the opening explorer is.
     trait GameDbApi {
+        #[reads(GameDb)]
         GameDbStatus = "gameDbStatus" fn game_db_status() -> crate::types::GameDbStatus;
         /// Reads the PGN file at `path` into the database `into`, or into a new one named `name`
         /// (the file's name when absent). Progress arrives as `gamedb:progress`; a failed or

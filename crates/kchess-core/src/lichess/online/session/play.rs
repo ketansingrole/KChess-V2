@@ -6,12 +6,12 @@ use kchess_domain::perf::Speed;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use tokio::time::Instant;
 
 use kchess_contracts::types::{Assistance, OnlinePhase, UsageKind};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
-use serde_json::{Number, Value, json};
+use serde_json::{Number, Value};
 
 use crate::lichess::accounts::path_segment;
 use crate::lichess::challenges::is_game_id;
@@ -167,7 +167,8 @@ impl OnlineSession {
 
     fn on_game_event(&self, game_id: &str, finished: &AtomicBool, event: Value) {
         // Lichess closes the game stream when the game ends; don't reconnect then.
-        let status = match ServerEvent::read(&event) {
+        let event = ServerEvent::read(&event).for_game(game_id);
+        let status = match &event {
             ServerEvent::GameFull(full) => {
                 let correspondence = full.speed.as_deref() == Some(Speed::Correspondence.as_str());
                 let mut st = self.st();
@@ -175,9 +176,9 @@ impl OnlineSession {
                 if let Some(game) = st.live.as_mut().filter(|game| game.id == game_id) {
                     game.correspondence = correspondence;
                 }
-                full.state.and_then(|state| state.status)
+                full.state.as_ref().and_then(|state| state.status.clone())
             }
-            ServerEvent::GameState(state) => state.status,
+            ServerEvent::GameState(state) => state.status.clone(),
             _ => None,
         };
         let over = status.is_some_and(|status| {
@@ -195,9 +196,7 @@ impl OnlineSession {
             }
             self.refresh_assistance();
         }
-        let mut payload = event;
-        payload["id"] = json!(game_id);
-        self.emit(CoreEvent::OnlineEvent(payload));
+        self.emit(CoreEvent::OnlineEvent(event));
     }
 
     /// Sets the hook run before each state is reported, given whether a live game is in progress

@@ -8,7 +8,8 @@
 use kchess_domain::variant::Variant;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use tokio::time::Instant;
 
 use kchess_contracts::check::EXPLORER_RATINGS;
 use kchess_contracts::types::{

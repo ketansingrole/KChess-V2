@@ -17,24 +17,24 @@ use kchess_contracts::check::{
 };
 use kchess_contracts::types::{
     BroadcastScope, DatabaseInfo, GameDbImported, GameDbPhase, GameDbProgress, GameDbQuery,
-    GameDbSaved, GameDbStatus, LichessGames, PlayerGames, ProfileArea, TournamentSystem,
+    GameDbSaved, GameDbStatus, LichessGames, PlayerGames, TournamentSystem,
 };
 
 use crate::core::{AppCore, ClientEvent, CoreEvent};
 use crate::theme::Palette;
 use crate::widgets;
+use kchess_app::live::Live;
 use kchess_ui::icon;
 
 pub struct GameDb {
-    pub status: GameDbStatus,
+    /// The databases as the profile keeps them, read again whenever they change.
+    status: Entity<Live<calls::GameDbStatus>>,
     progress: Option<GameDbProgress>,
+    /// Why the last import, download or delete failed, until the next one.
     error: Option<String>,
-    /// Status reads: an import or a failure shown since a read started makes it out of date when
-    /// it lands, and neither its status nor its clearing counts.
-    reads: crate::loading::Epoch,
     /// Cancel was asked of the import under way: its refusal is no failure to show.
     cancelling: bool,
-    _events: Subscription,
+    _subscriptions: Vec<Subscription>,
 }
 
 /// The broadcast games' database, as the core names it.
@@ -118,84 +118,74 @@ impl Global for GameDbHandle {}
 
 pub fn init(cx: &mut App) {
     let events = cx.global::<AppCore>().events.clone();
+    let status = Live::new(calls::GameDbStatus {}, "game-db", cx);
     let db = cx.new(|cx: &mut Context<GameDb>| GameDb {
-        status: GameDbStatus::default(),
+        status: status.clone(),
         progress: None,
         error: None,
-        reads: crate::loading::Epoch::default(),
         cancelling: false,
-        _events: cx.subscribe(&events, |this, _, event: &ClientEvent, cx| {
-            if let ClientEvent::Event(CoreEvent::GameDbProgress(progress)) = event {
-                // An import that ended is no longer running, whatever an earlier read said.
-                if progress.phase.is_terminal() {
-                    this.status.busy = false;
-                    this.reads.invalidate();
+        _subscriptions: vec![
+            cx.observe(&status, |_, _, cx| cx.notify()),
+            cx.subscribe(&events, |this, _, event: &ClientEvent, cx| {
+                if let ClientEvent::Event(CoreEvent::GameDbProgress(progress)) = event {
+                    this.progressed(progress, cx);
                 }
-                this.progress = Some(progress.clone());
-                // The event and the import's answer come apart, in either order: a read the
-                // answer started is overtaken here, so one that starts now lists the database.
-                if progress.phase == GameDbPhase::Done {
-                    this.refresh(cx);
-                }
-                cx.notify();
-            }
-        }),
+            }),
+        ],
     });
-    cx.set_global(GameDbHandle(db.clone()));
-    db.update(cx, |db, cx| db.refresh(cx));
-    // Another window or the command line imported, renamed or deleted one: the list follows.
-    crate::core::on_profile_change(cx, &[ProfileArea::GameDb], move |cx| {
-        db.update(cx, |db, cx| db.refresh(cx));
-    });
+    cx.set_global(GameDbHandle(db));
 }
 
 impl GameDb {
-    pub fn databases(&self) -> &[DatabaseInfo] {
-        &self.status.databases
+    /// The databases, as last read; none until the first read answers.
+    pub fn databases<'a>(&self, cx: &'a App) -> &'a [DatabaseInfo] {
+        self.status
+            .read(cx)
+            .value()
+            .map_or(&[], |status| &status.databases)
     }
 
-    /// What went wrong with the last import, download or read, as the import card shows it.
-    pub fn error(&self) -> Option<&str> {
-        self.error.as_deref()
+    /// What went wrong with the last import, download or delete, or else the last read, as the
+    /// import card shows it.
+    pub fn error(&self, cx: &App) -> Option<SharedString> {
+        self.error
+            .clone()
+            .map(Into::into)
+            .or_else(|| self.status.read(cx).error().cloned())
     }
 
-    /// Read the list again: a read that works clears the failure an earlier one showed. A read
-    /// that an import or a failure overtook changes nothing.
+    /// An import's progress, whichever window started it.
+    fn progressed(&mut self, progress: &GameDbProgress, cx: &mut Context<Self>) {
+        // An import that ended is no longer running, whatever an earlier read said; one that
+        // worked lists its database. The event and the import's answer come apart, in either
+        // order, so either one reads the list again.
+        if progress.phase.is_terminal() {
+            let done = progress.phase == GameDbPhase::Done;
+            self.status.update(cx, |status, cx| {
+                status.edit(|status| status.busy = false, cx);
+                if done {
+                    status.refresh(cx);
+                }
+            });
+        }
+        self.progress = Some(progress.clone());
+        cx.notify();
+    }
+
+    /// Read the list again (a page was shown): the failure of the last import, download or
+    /// delete is no longer shown.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        self.read_status(true, cx);
+        self.error = None;
+        self.status.update(cx, |status, cx| status.refresh(cx));
+        cx.notify();
     }
 
-    /// Read the list again; `clear`: a read that works clears the failure shown.
-    fn read_status(&mut self, clear: bool, cx: &mut Context<Self>) {
-        let status = cx.global::<AppCore>().request(calls::GameDbStatus {});
-        // Each read is a turn of its own: the core answers them in any order, and one asked
-        // before another window's change could come after the read the change started.
-        let asked = self.reads.start();
-        cx.spawn(async move |this, cx| {
-            let status = status.await;
-            this.update(cx, |this, cx| {
-                if !this.reads.is_current(asked) {
-                    return;
-                }
-                match status {
-                    Ok(status) => {
-                        this.status = status;
-                        if clear {
-                            this.error = None;
-                        }
-                    }
-                    Err(cause) => this.failed(&cause),
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
+    /// Shows the list as an edit left it.
+    fn adopt(&mut self, status: GameDbStatus, cx: &mut Context<Self>) {
+        self.status.update(cx, |live, cx| live.adopt(status, cx));
     }
 
-    /// Shows a failure, which a status read already under way leaves on screen.
     fn failed(&mut self, cause: &kchess_contracts::CoreError) {
-        self.reads.invalidate();
         self.error = Some(crate::loading::failure("game-db", cause));
     }
 
@@ -406,7 +396,6 @@ impl GameDb {
         then: impl FnOnce(T, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
-        self.reads.invalidate();
         self.error = None;
         self.cancelling = false;
         self.progress = Some(GameDbProgress {
@@ -434,7 +423,7 @@ impl GameDb {
                     Err(_) if this.cancelling => this.refresh(cx),
                     Err(cause) => {
                         this.failed(&cause);
-                        this.read_status(false, cx);
+                        this.status.update(cx, |status, cx| status.refresh(cx));
                     }
                 }
                 cx.notify();
@@ -446,7 +435,6 @@ impl GameDb {
 
     /// Deletes database `id`; the list follows the core's answer.
     pub fn delete(&mut self, id: String, cx: &mut Context<Self>) {
-        self.reads.invalidate();
         self.error = None;
         let delete = cx.global::<AppCore>().request(calls::GameDbDelete {
             database: DatabaseId(id),
@@ -455,7 +443,7 @@ impl GameDb {
             let result = delete.await;
             this.update(cx, |this, cx| {
                 match result {
-                    Ok(status) => this.status = status,
+                    Ok(status) => this.adopt(status, cx),
                     Err(cause) => this.failed(&cause),
                 }
                 cx.notify();
@@ -473,18 +461,13 @@ impl GameDb {
         name: String,
         cx: &mut Context<Self>,
     ) -> Task<Result<(), kchess_contracts::CoreError>> {
-        self.reads.invalidate();
         let rename = cx.global::<AppCore>().request(calls::GameDbRename {
             database: DatabaseId(id),
             name: DatabaseName(name),
         });
         cx.spawn(async move |this, cx| {
             let status = rename.await?;
-            this.update(cx, |this, cx| {
-                this.status = status;
-                cx.notify();
-            })
-            .ok();
+            this.update(cx, |this, cx| this.adopt(status, cx)).ok();
             Ok(())
         })
     }
@@ -500,8 +483,11 @@ impl GameDb {
     }
 
     /// Whether an import runs: its progress then shows, with Cancel.
-    pub fn busy(&self) -> bool {
-        self.status.busy
+    pub fn busy(&self, cx: &App) -> bool {
+        self.status
+            .read(cx)
+            .value()
+            .is_some_and(|status| status.busy)
             || self
                 .progress
                 .as_ref()
@@ -584,7 +570,7 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
             .text_color(palette.text_muted)
             .child(text)
     };
-    let body: AnyElement = if this.busy() {
+    let body: AnyElement = if this.busy(cx) {
         let progress = this.progress.clone();
         let (share, text) = match &progress {
             Some(progress) if progress.phase == GameDbPhase::Downloading => (
@@ -671,7 +657,7 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
     v_flex()
         .gap(px(4.))
         .child(body)
-        .children(this.error.clone().map(|error| {
+        .children(this.error(cx).map(|error| {
             div()
                 .text_size(px(12.))
                 .text_color(palette.error)

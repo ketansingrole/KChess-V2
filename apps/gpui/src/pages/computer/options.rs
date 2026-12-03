@@ -465,7 +465,7 @@ fn opponents(cx: &App) -> (Vec<Sparring>, Vec<SharedString>) {
         .global::<GameDbHandle>()
         .0
         .read(cx)
-        .databases()
+        .databases(cx)
         .iter()
         .filter(|info| info.source == DatabaseSource::Player)
         .filter_map(|info| {

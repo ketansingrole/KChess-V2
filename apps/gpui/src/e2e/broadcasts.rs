@@ -165,7 +165,7 @@ fn download_round_makes_a_database_of_its_games(cx: &mut gpui_kit::TestAppContex
         cx.global::<crate::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .any(|database| database.name == "KChess Open Round 2" && database.games == 1)
     });

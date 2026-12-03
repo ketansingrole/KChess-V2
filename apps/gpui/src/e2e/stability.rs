@@ -623,7 +623,7 @@ fn showcase(cx: &mut gpui_kit::TestAppContext) -> (Harness, super::fake_lichess:
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .any(|database| database.source == kchess_contracts::types::DatabaseSource::Own)
     });

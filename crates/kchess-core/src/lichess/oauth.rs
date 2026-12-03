@@ -577,7 +577,7 @@ mod tests {
             let mut answer = Vec::new();
             let _ = socket.read_to_end(&mut answer).await;
         });
-        let started = std::time::Instant::now();
+        let started = tokio::time::Instant::now();
         let code = wait_for_callback(
             &listener,
             "ST",

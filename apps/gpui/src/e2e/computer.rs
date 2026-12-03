@@ -616,7 +616,7 @@ fn a_downloaded_player_plays_their_own_openings(cx: &mut gpui_kit::TestAppContex
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .any(|info| info.source == kchess_contracts::types::DatabaseSource::Player)
     });

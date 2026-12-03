@@ -49,7 +49,7 @@ impl AnalysisPage {
             .global::<GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .filter(|info| info.source != DatabaseSource::Own)
             .map(|info| (info.id.clone(), info.games, info.updated_at))

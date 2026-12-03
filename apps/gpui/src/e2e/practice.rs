@@ -650,7 +650,7 @@ fn an_insights_endgame_opens_the_positions_it_let_go(cx: &mut gpui_kit::TestAppC
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .any(|database| database.source == kchess_contracts::types::DatabaseSource::Own)
     });
@@ -766,7 +766,7 @@ fn your_endgames_replay_what_your_games_let_slip(cx: &mut gpui_kit::TestAppConte
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .any(|database| database.source == kchess_contracts::types::DatabaseSource::Own)
     });
@@ -825,7 +825,7 @@ fn your_endgames_lead_to_the_tablebases(cx: &mut gpui_kit::TestAppContext) {
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .any(|database| database.source == kchess_contracts::types::DatabaseSource::Own)
     });

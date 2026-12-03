@@ -720,7 +720,7 @@ impl StudyBar {
         let game = analysis.read(cx).database_game()?.clone();
         let db = cx.global::<GameDbHandle>().0.read(cx);
         let info = db
-            .databases()
+            .databases(cx)
             .iter()
             .find(|info| info.id == game.database && info.source != DatabaseSource::Own)?;
         Some((game, info.name.clone()))
@@ -738,7 +738,7 @@ impl StudyBar {
         let ask = database::target::Ask {
             title: "Save to a database",
             choices: database::target::targets(
-                cx.global::<GameDbHandle>().0.read(cx).databases(),
+                cx.global::<GameDbHandle>().0.read(cx).databases(cx),
                 None,
             ),
             kind: "Database",

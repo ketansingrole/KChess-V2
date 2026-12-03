@@ -528,12 +528,15 @@ impl OnlineSession {
                     self.begin_game(&game_id, auth);
                 }
             }
-            self.announce(&game_id, event);
+            self.announce(&game_id, read);
             return;
         }
-        if let ServerEvent::GameFinish { game } = read {
+        if let ServerEvent::GameFinish { game } = &read {
             self.ongoing_changed();
-            let game_id = game.and_then(|game| game.game_id).unwrap_or_default();
+            let game_id = game
+                .as_ref()
+                .and_then(|game| game.game_id.clone())
+                .unwrap_or_default();
             self.finished_elsewhere(&game_id);
             {
                 let mut st = self.st();
@@ -549,7 +552,7 @@ impl OnlineSession {
             }
             self.refresh_assistance();
         }
-        self.emit(CoreEvent::OnlineEvent(event));
+        self.emit(CoreEvent::OnlineEvent(read));
     }
 
     fn on_challenge(&self, account: &str, event: &Value) {
@@ -567,7 +570,7 @@ impl OnlineSession {
     }
 
     /// A game's start reaches the window once, however often the stream reconnects.
-    fn announce(&self, game_id: &str, event: Value) {
+    fn announce(&self, game_id: &str, event: ServerEvent) {
         {
             let mut st = self.st();
             if st.announced.iter().any(|known| known == game_id) {

@@ -218,7 +218,7 @@ async fn serve(
             wait(BLOCKED_WAIT, serving).await;
             continue;
         }
-        let asked = std::time::Instant::now();
+        let asked = tokio::time::Instant::now();
         match parts.host.acquire(secret, serving).await {
             Ok(None) => {
                 if let Some(left) = MIN_POLL.checked_sub(asked.elapsed()) {

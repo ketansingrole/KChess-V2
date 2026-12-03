@@ -171,12 +171,12 @@ impl SettingsPage {
     fn measured(&self, cx: &App) -> Measured {
         let databases = {
             let db = cx.global::<crate::game_db::GameDbHandle>().0.read(cx);
-            crate::pages::database::total_bytes(db.databases())
+            crate::pages::database::total_bytes(db.databases(cx))
         };
         let puzzles = {
             let db = cx.global::<crate::puzzle_db::PuzzleDbHandle>().0.read(cx);
-            if db.installed() {
-                db.status.bytes.max(0) as u64
+            if db.installed(cx) {
+                db.status(cx).bytes.max(0) as u64
             } else {
                 0
             }
@@ -200,7 +200,7 @@ impl SettingsPage {
             own,
             speech,
             engine,
-            tablebases: self.tablebase_bytes(),
+            tablebases: self.tablebase_bytes(cx),
             leftovers: self.leftover_bytes.unwrap_or(0),
         }
     }
@@ -288,7 +288,7 @@ impl SettingsPage {
             .global::<crate::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .len();
         if databases > 0 {
             kept.push((
@@ -319,7 +319,7 @@ impl SettingsPage {
         }
         let tablebases = self.tablebase_row(cx);
         let downloading = self.tablebase_progress.is_some()
-            || self.tablebases.as_ref().is_some_and(|status| status.busy);
+            || self.tablebase_status(cx).is_some_and(|status| status.busy);
         if measured.tablebases > 0 && !downloading {
             kept.push((measured.tablebases, (Kind::Tablebases, tablebases)));
         } else {
@@ -423,7 +423,7 @@ impl SettingsPage {
     /// The game databases' row: how many and their size, with Manage.
     fn databases_row(&self, cx: &App) -> DownloadRow {
         let db = cx.global::<crate::game_db::GameDbHandle>().0.read(cx);
-        let count = db.databases().len();
+        let count = db.databases(cx).len();
         let row = |detail: String| {
             DownloadRow::new(
                 "storage-databases",
@@ -442,7 +442,7 @@ impl SettingsPage {
                     .on_click(|_, window, cx| crate::shell::open(Page::Database, window, cx)),
             );
         }
-        let bytes = crate::pages::database::total_bytes(db.databases());
+        let bytes = crate::pages::database::total_bytes(db.databases(cx));
         row(format!(
             "{} · {}",
             widgets::format_counted(count as f64, "database", "databases"),

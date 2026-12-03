@@ -26,6 +26,15 @@ change that touches timing, ordering or threads, and on a test CI found flaky. A
 there prints its `SEED`; `SEED=<n> KCHESS_TEST_JITTER=20` gives it the same delays again. It
 cannot show what only Windows or Linux does.
 
+The core measures every deadline, timeout and wait on Tokio's clock (`tokio::time::Instant`,
+`sleep`, `timeout`), never `std::time::Instant`, and a test of the core's sources refuses the latter
+(`time::tests`). A core test of a retry, a backoff or a cooldown stops that clock
+(`#[tokio::test(start_paused = true)]`): the wait passes at once and the same way every run, where a
+real one costs its length and passes or fails with the machine's load
+(`lichess::policy`'s `a_cooldown_lets_a_request_through_when_it_ends` waits out a minute). It
+holds only for work that waits on nothing but the clock: a test that talks to a loopback server
+runs on the real clock, since a paused one moves on while the socket is waited for.
+
 A store or other state that many commands change is tested against a model of it: random
 commands (`kchess_testkit::random`, whose failures name their `SEED`), each applied to the real
 thing and to a plain list that says what it should hold, and the two compared after every one,

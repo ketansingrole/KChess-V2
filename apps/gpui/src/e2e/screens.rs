@@ -1798,7 +1798,7 @@ fn repertoire_your_games() {
             cx.global::<kchess_board::game_db::GameDbHandle>()
                 .0
                 .read(cx)
-                .databases()
+                .databases(cx)
                 .iter()
                 .any(|database| database.source == DatabaseSource::Own)
         }) {
@@ -1907,7 +1907,7 @@ fn repertoire_from_games() {
             cx.global::<kchess_board::game_db::GameDbHandle>()
                 .0
                 .read(cx)
-                .databases()
+                .databases(cx)
                 .iter()
                 .any(|database| database.source == DatabaseSource::Own)
         }) {
@@ -2195,7 +2195,7 @@ fn your_endgames() {
             cx.global::<kchess_board::game_db::GameDbHandle>()
                 .0
                 .read(cx)
-                .databases()
+                .databases(cx)
                 .iter()
                 .any(|database| database.source == DatabaseSource::Own && database.games == 4)
         }) {

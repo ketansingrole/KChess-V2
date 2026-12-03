@@ -349,7 +349,7 @@ impl PuzzlesPage {
             ),
             // A database just downloaded has puzzles for a session waiting on it.
             cx.observe(&puzzle_db, |this, db, cx| {
-                if db.read(cx).installed() && this.session.phase() == Phase::NoDatabase {
+                if db.read(cx).installed(cx) && this.session.phase() == Phase::NoDatabase {
                     this.load_next(cx);
                 }
                 cx.notify();

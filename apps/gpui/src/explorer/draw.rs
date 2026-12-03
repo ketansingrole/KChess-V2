@@ -246,7 +246,7 @@ impl PositionExplorer {
         let handle = cx.global::<GameDbHandle>().0.clone();
         let (count, importing) = {
             let db = handle.read(cx);
-            (db.databases().len(), db.busy())
+            (db.databases(cx).len(), db.busy(cx))
         };
         let sides = [None, Some(Color::White), Some(Color::Black)];
         let chosen = sides
