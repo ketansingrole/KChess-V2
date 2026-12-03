@@ -257,7 +257,7 @@ fn decode(sound: Sound) -> Option<SamplesBuffer> {
             ));
         }
     };
-    let bytes = crate::assets::sound(file)?;
+    let bytes = crate::clip(file)?;
     let decoder = match Decoder::new(Cursor::new(bytes)) {
         Ok(decoder) => decoder,
         Err(cause) => {

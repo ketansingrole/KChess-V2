@@ -23,12 +23,12 @@ use super::HistoryPage;
 use crate::core::AppCore;
 use crate::game::played::GameOrigin;
 use crate::game::tree::TreeNode;
+use crate::replay::GameReplay;
 use crate::theme::Palette;
 use crate::widgets::{self, Choice, Pill};
 use kchess_board::analysis::Opening;
 use kchess_board::game_rows::{RowDetail, game_row, result_of};
 use kchess_nav::page::Page;
-use kchess_nav::replay::GameReplay;
 use kchess_ui::icon;
 
 const RESULTS: [(&str, &str); 4] = [

@@ -1,6 +1,21 @@
 //! The keys bound to an action, as the app shows them: "⌘ K" on macOS, "Ctrl K" elsewhere.
 
-use gpui_kit::{Action, App, KeyBinding, Modifiers};
+use gpui_kit::{Action, App, FocusHandle, KeyBinding, Modifiers, Window};
+
+/// The key context a board's element (`kchess_board::board`) carries while it has the keys.
+pub const BOARD_CONTEXT: &str = "ChessBoard";
+
+/// Whether a page's keys reach it: the page itself has them, or the board on it does (a board
+/// takes the arrows, Enter, Space and Escape and passes every other key on to its page). Here
+/// rather than with the board, so the shell (`kchess_nav::page`) asks it without the board.
+pub fn page_has_keys(page: &FocusHandle, window: &Window, cx: &App) -> bool {
+    page.is_focused(window)
+        || (page.contains_focused(window, cx)
+            && window
+                .context_stack()
+                .last()
+                .is_some_and(|context| context.contains(BOARD_CONTEXT)))
+}
 
 /// The keys bound to `action`, as the shortcuts list, Quick Pick and tooltips show them: "⌘ K" on
 /// macOS, "Ctrl K" elsewhere. The first binding made for it outside any context wins (`init`

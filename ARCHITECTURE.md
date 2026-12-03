@@ -43,11 +43,13 @@ crates/
   kchess-app/            The app's services: the core as the app holds it, Settings, view
                          preferences, the log, a page's loading, quitting, the setting notice
                          with Undo, the accounts' Lichess engines
+  kchess-audio/          Move and game sounds, and voice through the microphone (beside the
+                         board: on kchess-ui and kchess-app alone)
   kchess-board/          The board and what every board page shares: game sessions, notation,
-                         sounds, voice and the microphone, what pages know of the live game,
-                         the puzzle board and database, exporting games, finding players
+                         what pages know of the live game, the puzzle board and database,
+                         exporting games, finding players
   kchess-nav/            Pages as the shell drives them: what a page declares, opening one from
-                         another, the board pages' layout
+                         another, the board pages' layout (beside the board, which it never names)
   kchess-explorer/       The opening explorer and tablebases, shown by Analysis, Openings and the
                          Computer page
   kchess-home/           The Home page
