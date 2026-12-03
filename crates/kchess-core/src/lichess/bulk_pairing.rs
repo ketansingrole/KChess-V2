@@ -2,11 +2,16 @@
 //! scheduled by an organiser. Lichess takes each player's own login, so the players are the
 //! accounts connected here; and starting a game's clocks (`/api/challenge/{id}/start-clocks`)
 //! takes both of its players' logins.
+//!
+//! Scheduling is never sent twice: an answer lost on the way, or a failure Lichess may have acted
+//! on, is settled by reading the account's pairings for the one it made. 2026-12-03: it said
+//! "Couldn't reach Lichess" of games Lichess had scheduled, and scheduling them again made each
+//! game twice (`simulation::bulk`).
 
 use serde::Deserialize;
 
 use super::accounts::{Lichess, Reply, path_segment};
-use super::client::TextLimit;
+use super::client::{Auth, TextLimit};
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::types::{BulkClock, BulkGame, BulkPairing, NewBulkPairing, UsageKind};
 
@@ -61,6 +66,42 @@ struct RawBulks {
 
 fn bulk_path(id: &str) -> String {
     format!("/api/bulk-pairing/{}", path_segment(id))
+}
+
+/// How far apart this machine's clock and Lichess's may be, for the pairing a lost answer made.
+const CLOCK_SKEW_MS: i64 = 5 * 60_000;
+/// How long the account's pairings are read again, while they fail, to settle a lost answer.
+const SETTLE_FOR: std::time::Duration = std::time::Duration::from_secs(30);
+const SETTLE_RETRY: super::stream::Backoff = super::stream::Backoff {
+    first: std::time::Duration::from_secs(1),
+    most: std::time::Duration::from_secs(8),
+};
+
+/// Whether Lichess may have acted on a request that failed: its answer was lost or late, or
+/// Lichess failed while answering it.
+fn outcome_unknown(cause: &CoreError) -> bool {
+    !cause.aborted
+        && matches!(
+            cause.kind,
+            Some(ErrorKind::Offline | ErrorKind::TimedOut | ErrorKind::Unavailable)
+        )
+}
+
+/// Whether `bulk` is the pairing `pairing` made, sent at `sent_at` on this machine's clock: the
+/// same games in the same order, at the time it asked for, scheduled since it was sent.
+fn made_by(bulk: &RawBulk, pairing: &NewBulkPairing, sent_at: i64) -> bool {
+    let same_games = bulk.games.len() == pairing.pairs.len()
+        && bulk.games.iter().zip(&pairing.pairs).all(|(game, pair)| {
+            game.white.eq_ignore_ascii_case(&pair.white)
+                && game.black.eq_ignore_ascii_case(&pair.black)
+        });
+    let since = sent_at - CLOCK_SKEW_MS;
+    same_games
+        && bulk.clock == pairing.clock
+        && bulk.scheduled_at >= since
+        && pairing
+            .pair_at
+            .map_or(bulk.pair_at >= since, |at| bulk.pair_at == at)
 }
 
 /// A player of a pairing named as a connected account is not one.
@@ -155,15 +196,67 @@ impl Lichess {
             form.push(("rules", rules.join(",")));
         }
         self.as_account(account, UsageKind::Tournament, |auth| async move {
-            let raw: RawBulk = self
+            let sent_at = crate::time::now_ms();
+            let sent = self
                 .client()
                 .post("/api/bulk-pairing", &auth)
                 .form(&form)
-                .read_json()
-                .await?;
-            Ok(BulkPairing::from(raw))
+                .read_json::<RawBulk>()
+                .await;
+            match sent {
+                Ok(raw) => Ok(BulkPairing::from(raw)),
+                Err(cause) if outcome_unknown(&cause) => {
+                    self.settle_schedule(&auth, pairing, sent_at, cause).await
+                }
+                Err(cause) => Err(cause),
+            }
         })
         .await
+    }
+
+    /// The pairing a schedule whose outcome is unknown made, read from the account's pairings;
+    /// `cause` when it made none, and an error saying so when the pairings cannot be read.
+    async fn settle_schedule(
+        &self,
+        auth: &Auth,
+        pairing: &NewBulkPairing,
+        sent_at: i64,
+        cause: CoreError,
+    ) -> CoreResult<BulkPairing> {
+        let (mut failures, mut waited) = (0, std::time::Duration::ZERO);
+        loop {
+            let listed = self
+                .client()
+                .get("/api/bulk-pairing", auth)
+                .read_json::<RawBulks>()
+                .await;
+            match listed {
+                Ok(listed) => {
+                    return match listed
+                        .bulks
+                        .into_iter()
+                        .find(|bulk| made_by(bulk, pairing, sent_at))
+                    {
+                        Some(made) => Ok(BulkPairing::from(made)),
+                        None => Err(cause),
+                    };
+                }
+                Err(read)
+                    if !(outcome_unknown(&read) || read.kind == Some(ErrorKind::RateLimited))
+                        || waited >= SETTLE_FOR =>
+                {
+                    return Err(CoreError::new(
+                        "Lichess may have scheduled these games. Check the list before \
+                         scheduling them again.",
+                    )
+                    .with_kind(ErrorKind::Unavailable));
+                }
+                Err(_) => {}
+            }
+            let wait = SETTLE_RETRY.after(failures);
+            tokio::time::sleep(wait).await;
+            (failures, waited) = (failures + 1, waited + wait);
+        }
     }
 
     /// Cancels a bulk pairing whose games are not yet created.

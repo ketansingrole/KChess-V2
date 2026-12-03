@@ -315,7 +315,10 @@ impl OnlineSession {
             Assistance::LiveGame
         } else if st.in_arena() {
             Assistance::Arena
-        } else if st.recovery_unverified || st.accounts_unchecked || st.watching_unknown() {
+        } else if st.recovery_unverified
+            || (st.accounts_unchecked && !st.others_watched())
+            || st.watching_unknown()
+        {
             Assistance::Unverified
         } else {
             Assistance::Allowed

@@ -12,7 +12,10 @@
 //!   declined and withdrawn by Bob; and the games they start.
 //! - `tournaments`: an arena or a Swiss event joined, paused and joined again, each pairing
 //!   played on the board.
+//! - `bulk`: a bulk pairing between Alice and Bob, scheduled, sometimes cancelled, its games
+//!   played on the board.
 
+mod bulk;
 mod challenges;
 mod correspondence;
 mod live;

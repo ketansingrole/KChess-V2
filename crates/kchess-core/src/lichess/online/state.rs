@@ -67,7 +67,8 @@ pub(crate) struct State {
     pub(crate) recovery_unverified: bool,
     /// A recovery put a game on the board before every account was checked: another may be in a
     /// game of its own, so help stays locked once the board's ends, until a check of every
-    /// account answers (`ongoing`, or a recovery that finds no game).
+    /// account answers (`ongoing`, or a recovery that finds no game), or every other account's
+    /// watcher has opened (`State::others_watched`).
     pub(crate) accounts_unchecked: bool,
     pub(crate) current_account: String,
     /// The challenge sent and not yet answered, cancelled with the session.

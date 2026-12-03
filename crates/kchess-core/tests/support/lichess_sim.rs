@@ -14,7 +14,9 @@
 //! withdraw. As on Lichess, a challenge Alice withdraws after Bob accepted it aborts its game
 //! before either side has moved. In an arena, Lichess pairs Alice with Bob a moment after each
 //! game ends, for as long as she is in it, not paused, and the arena runs; in a Swiss event, once
-//! a round, each round starting a while after the last one's game ended.
+//! a round, each round starting a while after the last one's game ended. A bulk pairing Alice
+//! schedules between her and Bob, with each player's login, makes its games when its time comes,
+//! unless she cancelled it first.
 //!
 //! The seed decides the faults: how long each answer and each of Bob's moves takes, which lines
 //! arrive split across chunks, which streams drop or fall silent and when, and what becomes of
@@ -47,6 +49,8 @@ pub const ORIGIN: &str = "http://lichess.test";
 const HEARTBEAT: Duration = Duration::from_secs(6);
 /// Days a move in a correspondence game.
 const DAYS: u32 = 3;
+/// The moves of a bulk pairing's games: the Scholar's mate, white mates.
+pub const BULK_SCRIPT: [&str; 7] = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
 /// The least Bob or Alice's phone takes to move in a correspondence game.
 pub const CORRESPONDENCE_PAUSE: Duration = Duration::from_secs(10);
 
@@ -65,7 +69,8 @@ pub struct Faults {
     pub drop_stream: u32,
     /// A stream falls silent after one of its lines, keep-alives too, and stays open.
     pub stall_stream: u32,
-    /// A move is played, or a challenge withdrawn, but its answer never arrives.
+    /// A move is played, or a challenge withdrawn or a bulk pairing scheduled, but its answer
+    /// never arrives.
     pub lose_answer: u32,
     /// A move is played but answered 502.
     pub fail_answer: u32,
@@ -330,6 +335,44 @@ enum Kind {
     Swiss { rounds: usize, interval: Duration },
 }
 
+/// A bulk pairing as Lichess keeps it: its games' ids are drawn as it is scheduled, and the games
+/// are made at `pair_at` (on the wall clock, in milliseconds) unless it was cancelled first.
+#[derive(Clone, Debug)]
+pub struct Bulk {
+    pub id: String,
+    /// White's and Black's names, a game each.
+    pub players: Vec<(String, String)>,
+    pub games: Vec<String>,
+    pub pair_at: i64,
+    pub start_clocks_at: Option<i64>,
+    pub scheduled_at: i64,
+    pub paired_at: Option<i64>,
+    pub cancelled: bool,
+    /// Whether its clocks were started by hand.
+    pub clocks_started: bool,
+}
+
+impl Bulk {
+    fn json(&self) -> Value {
+        let games: Vec<Value> = self
+            .players
+            .iter()
+            .zip(&self.games)
+            .map(|((white, black), id)| json!({ "id": id, "white": white, "black": black }))
+            .collect();
+        let mut bulk = json!({ "id": self.id, "games": games, "variant": "standard",
+                               "clock": { "limit": 600, "increment": 0 }, "rated": false,
+                               "pairAt": self.pair_at, "scheduledAt": self.scheduled_at });
+        if let Some(at) = self.paired_at {
+            bulk["pairedAt"] = json!(at);
+        }
+        if let Some(at) = self.start_clocks_at {
+            bulk["startClocksAt"] = json!(at);
+        }
+        bulk
+    }
+}
+
 /// Alice's tournament, an arena or a Swiss event. A game still on as it stops pairing is played to
 /// its end, and the event is over after it.
 struct Event {
@@ -470,6 +513,10 @@ struct World {
     /// The script of each challenge KChess sends, in turn.
     outgoing_scripts: Vec<Vec<&'static str>>,
     event: Option<Event>,
+    /// The bulk pairings Alice scheduled, cancelled ones too.
+    bulks: Vec<Bulk>,
+    /// The wall clock at `epoch`, in milliseconds: it runs with the paused one here.
+    wall_epoch: i64,
     unknown: BTreeMap<String, usize>,
 }
 
@@ -527,6 +574,11 @@ impl SimLichess {
                 answers: Vec::new(),
                 outgoing_scripts: Vec::new(),
                 event: None,
+                bulks: Vec::new(),
+                wall_epoch: std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .expect("a clock after 1970")
+                    .as_millis() as i64,
                 unknown: BTreeMap::new(),
             })),
         }
@@ -606,6 +658,16 @@ impl SimLichess {
             .event
             .as_ref()
             .map_or_else(Vec::new, |event| event.log.clone())
+    }
+
+    /// Lichess's wall clock now, in milliseconds: it runs with the paused clock.
+    pub fn wall_ms(&self) -> i64 {
+        self.world().wall_ms()
+    }
+
+    /// The bulk pairings Alice scheduled, cancelled ones too.
+    pub fn bulks(&self) -> Vec<Bulk> {
+        self.world().bulks.clone()
     }
 
     pub fn faults(&self) -> Faults {
@@ -855,6 +917,167 @@ impl SimLichess {
         Ok(json_answer(url, 200, json!({ "ok": true })))
     }
 
+    /// `POST /api/bulk-pairing`: each game's players are logins, `white:black`. Lichess refuses a
+    /// pairing with an unpaired one of Alice's that has a player of it and pairs at the same time.
+    fn bulk_create(
+        &self,
+        rng: &mut Rng,
+        url: reqwest::Url,
+        body: &str,
+    ) -> Result<reqwest::Response, NetError> {
+        let form: BTreeMap<String, String> = reqwest::Url::parse(&format!("{ORIGIN}/?{body}"))
+            .expect("a form")
+            .query_pairs()
+            .into_owned()
+            .collect();
+        let name = |login: &str| match login {
+            "lip_alice" => Some("Alice".to_string()),
+            "lip_bob" => Some("Bob".to_string()),
+            _ => None,
+        };
+        let mut players = Vec::new();
+        for pair in form
+            .get("players")
+            .map(String::as_str)
+            .unwrap_or("")
+            .split(',')
+        {
+            let named = pair
+                .split_once(':')
+                .and_then(|(white, black)| Some((name(white)?, name(black)?)));
+            let Some(named) = named else {
+                return Ok(json_answer(url, 400, json!({ "error": "Invalid players" })));
+            };
+            players.push(named);
+        }
+        let millis = |key: &str| form.get(key).and_then(|at| at.parse::<i64>().ok());
+        let (pair_at, start_clocks_at) = (millis("pairAt"), millis("startClocksAt"));
+        let (bulk, lost) = {
+            let mut world = self.turn(rng);
+            let percent = world.faults.unavailable;
+            if world.rng.chance(percent) {
+                return Ok(json_answer(url, 503, json!({ "error": "unavailable" })));
+            }
+            let lose = world.faults.lose_answer;
+            let lost = world.rng.chance(lose);
+            let now = world.wall_ms();
+            let pair_at = pair_at.unwrap_or(now);
+            let shares = |bulk: &Bulk| {
+                bulk.players.iter().any(|(white, black)| {
+                    players
+                        .iter()
+                        .any(|(w, b)| [w, b].contains(&white) || [w, b].contains(&black))
+                })
+            };
+            let collides = world.bulks.iter().any(|bulk| {
+                !bulk.cancelled
+                    && bulk.paired_at.is_none()
+                    && bulk.pair_at == pair_at
+                    && shares(bulk)
+            });
+            if collides {
+                let error = "A bulk containing the same players is scheduled at the same time";
+                return Ok(json_answer(url, 400, json!({ "error": error })));
+            }
+            let number = world.bulks.len() + 1;
+            let games = (0..players.len())
+                .map(|game| format!("Bk{number:03}{game:03}"))
+                .collect();
+            let bulk = Bulk {
+                id: format!("Bulk{number:04}"),
+                players,
+                games,
+                pair_at,
+                start_clocks_at,
+                scheduled_at: now,
+                paired_at: None,
+                cancelled: false,
+                clocks_started: false,
+            };
+            world.bulks.push(bulk.clone());
+            (bulk, lost)
+        };
+        self.pair_bulk_later(rng, &bulk);
+        if lost {
+            return Err(lost_answer());
+        }
+        Ok(json_answer(url, 200, bulk.json()))
+    }
+
+    /// Makes the games of `bulk` once its time comes, on Lichess's next look at the scheduled
+    /// pairings (every second), unless it was cancelled first.
+    fn pair_bulk_later(&self, rng: &mut Rng, bulk: &Bulk) {
+        let this = self.clone();
+        let mut own = Rng::new(rng.next_u64());
+        let (id, pair_at) = (bulk.id.clone(), bulk.pair_at);
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                let mut world = this.turn(&mut own);
+                if world.wall_ms() < pair_at {
+                    continue;
+                }
+                let now = world.wall_ms();
+                let Some(bulk) = world.bulks.iter_mut().find(|bulk| bulk.id == id) else {
+                    return;
+                };
+                if bulk.cancelled {
+                    return;
+                }
+                bulk.paired_at = Some(now);
+                let ids = bulk.games.clone();
+                for id in ids {
+                    let game = Game::new(Speed::Rapid, BULK_SCRIPT.to_vec());
+                    let start = json!({ "type": "gameStart", "game": game.reference(&id) });
+                    world.games.insert(id, game);
+                    world.broadcast(&start);
+                }
+                return;
+            }
+        });
+    }
+
+    /// `DELETE /api/bulk-pairing/{id}`, which Lichess does only before its games are made, and
+    /// `POST /api/bulk-pairing/{id}/start-clocks`.
+    fn bulk_change(
+        &self,
+        rng: &mut Rng,
+        url: reqwest::Url,
+        method: &str,
+        rest: &str,
+    ) -> Result<reqwest::Response, NetError> {
+        let mut world = self.turn(rng);
+        let percent = world.faults.unavailable;
+        if world.rng.chance(percent) {
+            return Ok(json_answer(url, 503, json!({ "error": "unavailable" })));
+        }
+        let lose = world.faults.lose_answer;
+        let lost = world.rng.chance(lose);
+        let (id, start) = match (method, rest.strip_suffix("/start-clocks")) {
+            ("POST", Some(id)) => (id, true),
+            ("DELETE", None) => (rest, false),
+            _ => return not_found(url),
+        };
+        let Some(bulk) = world
+            .bulks
+            .iter_mut()
+            .find(|bulk| bulk.id == id && !bulk.cancelled)
+        else {
+            return not_found(url);
+        };
+        if start {
+            bulk.clocks_started = true;
+        } else if bulk.paired_at.is_some() {
+            return not_found(url);
+        } else {
+            bulk.cancelled = true;
+        }
+        if lost {
+            return Err(lost_answer());
+        }
+        Ok(json_answer(url, 200, json!({ "ok": true })))
+    }
+
     fn world(&self) -> MutexGuard<'_, World> {
         self.world.lock().unwrap()
     }
@@ -954,6 +1177,10 @@ impl SimLichess {
 }
 
 impl World {
+    fn wall_ms(&self) -> i64 {
+        self.wall_epoch + (Instant::now() - self.epoch).as_millis() as i64
+    }
+
     /// The generator of a request with `method` and `path` now: the same in every run of the
     /// seed, whichever request of the same instant came first. `counted` tells apart the
     /// requests answered at one instant with the same method and path; its latency is drawn
@@ -1227,6 +1454,11 @@ impl Transport for SimLichess {
             let url = request.url().clone();
             let method = request.method().as_str().to_string();
             let path = url.path().to_string();
+            let body = request
+                .body()
+                .and_then(|body| body.as_bytes())
+                .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+                .unwrap_or_default();
             let (index, latency) = {
                 let mut world = this.world();
                 world.seen.push(Seen {
@@ -1243,7 +1475,7 @@ impl Transport for SimLichess {
             // Drawn once it is answered: a request the core drops on its way, which can happen at
             // the instant another goes out or not, takes nobody's draws.
             let mut rng = this.world().request_rng(&method, &path, true);
-            let answered = this.answer(&mut rng, url, &method, &path);
+            let answered = this.answer(&mut rng, url, &method, &path, &body);
             if let Ok(response) = &answered {
                 this.world().seen[index].status = response.status().as_u16();
             }
@@ -1259,6 +1491,7 @@ impl SimLichess {
         url: reqwest::Url,
         method: &str,
         path: &str,
+        body: &str,
     ) -> Result<reqwest::Response, NetError> {
         if method == "GET"
             && let Some(id) = path.strip_prefix("/api/board/game/stream/")
@@ -1298,6 +1531,14 @@ impl SimLichess {
             {
                 return self.event_post(rng, url, piece, id, action);
             }
+        }
+        if path == "/api/bulk-pairing" && method == "POST" {
+            return self.bulk_create(rng, url, body);
+        }
+        if let Some(rest) = path.strip_prefix("/api/bulk-pairing/")
+            && (method == "DELETE" || method == "POST")
+        {
+            return self.bulk_change(rng, url, method, rest);
         }
         let mut world = self.turn(rng);
         let percent = world.faults.unavailable;
@@ -1357,6 +1598,22 @@ impl SimLichess {
                     stream::iter([Ok(Bytes::from(text))]),
                 )
                 .unwrap())
+            }
+            ("GET", "/api/bulk-pairing") => {
+                let bulks: Vec<Value> = world
+                    .bulks
+                    .iter()
+                    .filter(|bulk| !bulk.cancelled)
+                    .map(Bulk::json)
+                    .collect();
+                Ok(json_answer(url, 200, json!({ "bulks": bulks })))
+            }
+            ("GET", bulk_path) if bulk_path.starts_with("/api/bulk-pairing/") => {
+                let id = &bulk_path["/api/bulk-pairing/".len()..];
+                match world.bulks.iter().find(|b| b.id == id && !b.cancelled) {
+                    Some(bulk) => Ok(json_answer(url, 200, bulk.json())),
+                    None => not_found(url),
+                }
             }
             ("GET", "/api/users/status") => Ok(json_answer(
                 url,
