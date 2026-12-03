@@ -4815,6 +4815,7 @@ dependencies = [
  "kchess-app",
  "kchess-background",
  "kchess-board",
+ "kchess-client",
  "kchess-contracts",
  "kchess-core",
  "kchess-database",

@@ -28,7 +28,10 @@ fn format() -> Result {
 }
 
 /// Every target, with the app's frame benchmarks (`bench`) too: nothing else builds them, and
-/// they once stopped compiling unnoticed when the pages they drive changed.
+/// they once stopped compiling unnoticed when the pages they drive changed. Then the app as it
+/// ships, without `embedded-core`: `bench` turns that on and the app's tests embed a core
+/// through their dev-dependency, so only packaging built it otherwise, which a pull request
+/// runs only when it touches packaging.
 fn clippy_workspace() -> Result {
     run(
         "cargo",
@@ -43,6 +46,10 @@ fn clippy_workspace() -> Result {
             "-D",
             "warnings",
         ],
+    )?;
+    run(
+        "cargo",
+        &["check", "-p", APP, "--bin", "KChess", "--locked"],
     )
 }
 
