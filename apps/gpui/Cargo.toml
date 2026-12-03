@@ -162,11 +162,10 @@ tempfile = "3"
 # The diagrams of the books the Books tests write, decoded to put in a PDF (already in Cargo.lock
 # through GPUI).
 image = { version = "0.25", default-features = false, features = ["png"] }
-# The stand-in Lichess and Chess.com the end-to-end tests talk to (`src/e2e/fake_*.rs`).
+# The stand-in Lichess the end-to-end tests talk to (`kchess_standin::lichess`), and the
+# loopback server the stand-in Chess.com answers through (`src/e2e/fake_chesscom.rs`).
+kchess-standin.workspace = true
 kchess-testkit.workspace = true
-# The broadcast games archive the stand-in Lichess serves, packed as Lichess packs it; the core's
-# version, already in Cargo.lock.
-ruzstd = "0.9"
 # Release keys that sign the updater tests' checksums (`src/updates/tests.rs`).
 ring = "0.17"
 # A profile document the core cannot read, written beside the running core (`src/e2e`); the

@@ -4852,6 +4852,7 @@ dependencies = [
  "kchess-practice",
  "kchess-puzzles",
  "kchess-service",
+ "kchess-standin",
  "kchess-studies",
  "kchess-testkit",
  "kchess-ui",
@@ -4866,7 +4867,6 @@ dependencies = [
  "rusqlite",
  "rust-embed",
  "rustix",
- "ruzstd",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -5109,6 +5109,20 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "kchess-standin"
+version = "2026.11.11"
+dependencies = [
+ "jiff",
+ "kchess-delta",
+ "kchess-hack",
+ "kchess-testkit",
+ "ruzstd",
+ "serde_json",
+ "sha2 0.11.1",
+ "zip",
 ]
 
 [[package]]
@@ -10709,6 +10723,7 @@ dependencies = [
  "image",
  "kchess-delta",
  "kchess-hack",
+ "kchess-standin",
  "kchess-testkit",
  "kchess-voice",
  "lzma-rust2",
