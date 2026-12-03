@@ -394,7 +394,7 @@ impl PuzzleService {
         let cancelled = || CoreError::aborted(crate::download::ABORTED);
         // A server that stops sending ends the download instead of holding the puzzle database's
         // "downloading" state until the user cancels.
-        let client = crate::download::client(Some(DOWNLOAD_SILENCE))?;
+        let client = crate::download::client(&*self.inner.host, Some(DOWNLOAD_SILENCE))?;
         let limits = crate::download::Limits {
             max_bytes: MAX_DOWNLOAD,
             deadline: None,

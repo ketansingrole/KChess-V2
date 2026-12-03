@@ -275,7 +275,7 @@ impl Core {
                 stops: game_stops,
                 busy: Arc::clone(&busy),
             },
-        );
+        )?;
         let voice = Arc::new(VoiceRecognizer::new(
             Arc::clone(&host),
             config.voice_helper_path.clone(),
@@ -294,8 +294,9 @@ impl Core {
             Arc::clone(&host),
             test.chesscom_origin,
             CancellationToken::new(),
-        );
+        )?;
         let data_dir = config.data_dir.clone();
+        let transport = host.transport();
         Ok(Core {
             data_dir,
             connections,
@@ -321,9 +322,10 @@ impl Core {
             reviews,
             provider,
             provider_edits: Arc::new(AsyncMutex::new(())),
-            ai: Arc::new(crate::ai::Ai::new(
+            ai: Arc::new(crate::ai::Ai::with_transport(
                 test.openai_origin,
                 CancellationToken::new(),
+                transport,
             )?),
             chesscom,
             services,

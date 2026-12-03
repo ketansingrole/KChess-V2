@@ -67,7 +67,8 @@ fn profile(fixture: &Fixture) -> Profile {
         host,
         Some(fixture.base.clone()),
         CancellationToken::new(),
-    );
+    )
+    .unwrap();
     Profile {
         _dir: dir,
         database,

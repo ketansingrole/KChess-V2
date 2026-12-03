@@ -212,7 +212,7 @@ struct Accounting {
 pub struct Policy {
     host: Arc<dyn Host>,
     meter: Arc<dyn Meter>,
-    http: reqwest::Client,
+    http: crate::net::Http,
     lifetime: CancellationToken,
     timeout: Duration,
     lanes: Mutex<Lanes>,
@@ -276,7 +276,7 @@ impl Policy {
     pub fn new(
         host: Arc<dyn Host>,
         meter: Arc<dyn Meter>,
-        http: reqwest::Client,
+        http: impl Into<crate::net::Http>,
         lifetime: CancellationToken,
     ) -> Arc<Policy> {
         Policy::with_timeout(host, meter, http, lifetime, REQUEST_TIMEOUT)
@@ -286,14 +286,14 @@ impl Policy {
     pub fn with_timeout(
         host: Arc<dyn Host>,
         meter: Arc<dyn Meter>,
-        http: reqwest::Client,
+        http: impl Into<crate::net::Http>,
         lifetime: CancellationToken,
         timeout: Duration,
     ) -> Arc<Policy> {
         Policy::build(
             host,
             meter,
-            http,
+            http.into(),
             lifetime,
             timeout,
             false,
@@ -305,7 +305,7 @@ impl Policy {
     /// cooldown fails at once with how long is left, by `now`.
     pub fn for_lookups(
         host: Arc<dyn Host>,
-        http: reqwest::Client,
+        http: impl Into<crate::net::Http>,
         lifetime: CancellationToken,
         timeout: Duration,
         now: Clock,
@@ -314,7 +314,7 @@ impl Policy {
         Policy::build(
             host,
             Arc::new(Unmetered),
-            http,
+            http.into(),
             lifetime,
             timeout,
             true,
@@ -325,7 +325,7 @@ impl Policy {
     fn build(
         host: Arc<dyn Host>,
         meter: Arc<dyn Meter>,
-        http: reqwest::Client,
+        http: crate::net::Http,
         lifetime: CancellationToken,
         timeout: Duration,
         lookups: bool,
@@ -353,7 +353,7 @@ impl Policy {
         self.timeout
     }
 
-    pub fn http(&self) -> &reqwest::Client {
+    pub fn http(&self) -> &crate::net::Http {
         &self.http
     }
 
@@ -484,10 +484,10 @@ impl Policy {
             _ = cancel.cancelled() => return Err(aborted()),
             answer = tokio::time::timeout(deadline, fut) => match answer {
                 Ok(Ok(response)) => response,
-                Ok(Err(mut cause)) => {
+                Ok(Err(cause)) => {
                     // The cause is for the log: it names the address, which says nothing to a player.
                     // Never its query, which can hold a player's login (`start-clocks`).
-                    without_query(&mut cause);
+                    let cause = cause.without_query();
                     // Its sources too: reqwest's own text is the same for a refused, reset or
                     // timed-out connection, and only the OS error beneath says which it was.
                     self.host.log(Level::Warn, "request-policy", &format!("Lichess request failed: {}", with_sources(&cause)));
@@ -673,13 +673,6 @@ fn rate_limited(left: Duration) -> CoreError {
 }
 
 /// `cause` followed by each error beneath it, as `a: b: c`.
-/// Takes the query off the address a failed request names.
-fn without_query(cause: &mut reqwest::Error) {
-    if let Some(url) = cause.url_mut() {
-        url.set_query(None);
-    }
-}
-
 fn with_sources(cause: &dyn std::error::Error) -> String {
     let mut text = cause.to_string();
     let mut source = cause.source();
@@ -742,7 +735,9 @@ mod tests {
             .send()
             .await
             .expect_err("nothing listens there");
-        without_query(&mut cause);
+        if let Some(url) = cause.url_mut() {
+            url.set_query(None);
+        }
         let text = with_sources(&cause);
         assert!(!text.contains("lip_secret"), "{text}");
         assert!(text.contains("/start-clocks"), "{text}");

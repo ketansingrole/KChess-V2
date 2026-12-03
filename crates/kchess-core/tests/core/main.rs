@@ -5,6 +5,8 @@
 
 #[path = "../support/lichess_http.rs"]
 mod fixtures;
+#[path = "../support/lichess_sim.rs"]
+mod lichess_sim;
 #[path = "../support/signed_in.rs"]
 mod signed_in;
 #[path = "../support/mod.rs"]
@@ -87,6 +89,7 @@ mod lichess_watch_games;
 mod lichess_watch_tv;
 mod profile_lock;
 mod review_admission;
+mod simulation;
 mod store_accounts;
 mod store_games;
 mod store_import;

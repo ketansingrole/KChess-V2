@@ -4,6 +4,7 @@
 use kchess_contracts::{CoreEvent, HostAsk, HostReply, HostRequest};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
+use kchess_core::net::Transport;
 use kchess_core::store::games;
 use kchess_core::{Config, Core, Host, Level, TestSwitches};
 use serde_json::{Value, json};
@@ -16,9 +17,15 @@ pub struct SignedIn {
     core: OnceLock<Weak<Core>>,
     pub logs: Mutex<Vec<String>>,
     pub events: Mutex<Vec<(String, Value)>>,
+    /// The network the core sends through: `None` for the real one.
+    transport: Option<Arc<dyn Transport>>,
 }
 
 impl Host for SignedIn {
+    fn transport(&self) -> Option<Arc<dyn Transport>> {
+        self.transport.clone()
+    }
+
     fn log(&self, _: Level, scope: &str, message: &str) {
         self.logs
             .lock()
@@ -83,9 +90,25 @@ pub async fn open_with_chesscom(base: &str) -> Profile {
     })
 }
 
+/// Opens the core with `Alice` connected to the Lichess `transport` answers for, at `origin`.
+pub fn open_simulated(origin: &str, transport: Arc<dyn Transport>) -> Profile {
+    let switches = TestSwitches {
+        lichess_origin: Some(origin.to_string()),
+        ..TestSwitches::default()
+    };
+    open_on(switches, Some(transport))
+}
+
 fn open_switched(switches: TestSwitches) -> Profile {
+    open_on(switches, None)
+}
+
+fn open_on(switches: TestSwitches, transport: Option<Arc<dyn Transport>>) -> Profile {
     let dir = tempfile::tempdir().unwrap();
-    let host = Arc::new(SignedIn::default());
+    let host = Arc::new(SignedIn {
+        transport,
+        ..SignedIn::default()
+    });
     let config = Config {
         test: Some(switches),
         ..Config::new(dir.path().to_path_buf())

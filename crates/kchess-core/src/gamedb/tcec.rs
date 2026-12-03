@@ -147,7 +147,7 @@ impl GameDbService {
     ) -> Result<import::Count> {
         let inner = &self.inner;
         let cancel = &running.cancel;
-        let client = download::client(Some(SILENCE))?;
+        let client = download::client(&*self.inner.host, Some(SILENCE))?;
         let usage = download::Usage {
             meter,
             kind: UsageKind::Database,
@@ -207,7 +207,7 @@ impl GameDbService {
 
 /// GitHub's answer about the latest release, as text.
 async fn release_text(
-    client: &reqwest::Client,
+    client: &crate::net::Http,
     url: &str,
     cancel: &CancellationToken,
     usage: download::Usage<'_>,

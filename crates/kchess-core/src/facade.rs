@@ -71,6 +71,9 @@ impl Host for GatedHost {
             self.inner.emit_to(connection, event);
         }
     }
+    fn transport(&self) -> Option<Arc<dyn crate::net::Transport>> {
+        self.inner.transport()
+    }
 }
 
 impl CoreApi for Core {
