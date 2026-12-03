@@ -49,6 +49,8 @@ use tokio::time::Instant;
 pub mod chat;
 #[path = "lichess_sim_teams.rs"]
 pub mod teams;
+#[path = "lichess_sim_tv.rs"]
+pub mod tv;
 
 /// Where the simulated Lichess is; nothing listens there.
 pub const ORIGIN: &str = "http://lichess.test";
@@ -239,6 +241,11 @@ struct Game {
     aborted: bool,
     /// The event that paired it: an arena's id, or a Swiss event's.
     tournament: Option<(Kind, String)>,
+    /// One of a simul's boards.
+    simul: bool,
+    /// Bob is a bot, as lichess-bot runs one: it greets both rooms when the game starts and
+    /// says goodbye in both once it ends, and says nothing else.
+    bot: bool,
     streams: Vec<Open>,
     chat: chat::Chat,
 }
@@ -252,9 +259,23 @@ impl Game {
             over: false,
             aborted: false,
             tournament: None,
+            simul: false,
+            bot: false,
             streams: Vec::new(),
             chat: chat::Chat::default(),
         }
+    }
+
+    /// Whether its players have a chat on the web: not in an event's game, whose page shows the
+    /// event's chat instead (lila's `hasChat`). The Board API reads and writes it all the same,
+    /// so Bob, on the web, says nothing there and never reads what Alice says.
+    fn players_talk(&self) -> bool {
+        self.tournament.is_none() && !self.simul
+    }
+
+    /// Whether Bob chats along: a person, where the players' chat is on the web.
+    fn bob_chats(&self) -> bool {
+        self.players_talk() && !self.bot
     }
 
     /// The board's placement after the moves played, as Lichess lists it (`fen`).
@@ -302,6 +323,9 @@ impl Game {
             "initialFen": "startpos",
             "state": self.state(),
         });
+        if self.bot {
+            full["black"]["title"] = json!("BOT");
+        }
         match self.speed {
             Speed::Rapid => full["clock"] = json!({ "initial": 600000, "increment": 0 }),
             Speed::Correspondence => full["daysPerTurn"] = json!(DAYS),
@@ -323,6 +347,9 @@ impl Game {
             Some((Kind::Arena { .. }, id)) => game["tournamentId"] = json!(id),
             Some((Kind::Swiss { .. }, id)) => game["swissId"] = json!(id),
             None => {}
+        }
+        if self.simul {
+            game["source"] = json!("simul");
         }
         game
     }
@@ -842,6 +869,9 @@ struct World {
     bulks: Vec<Bulk>,
     simul: Option<Simul>,
     teams: teams::Teams,
+    /// A TV channel, and its feeds open.
+    tv: Option<tv::Tv>,
+    tv_feeds: Vec<Open>,
     /// The wall clock at `epoch`, in milliseconds: it runs with the paused one here.
     wall_epoch: i64,
     unknown: BTreeMap<String, usize>,
@@ -904,6 +934,8 @@ impl SimLichess {
                 bulks: Vec::new(),
                 simul: None,
                 teams: teams::Teams::default(),
+                tv: None,
+                tv_feeds: Vec::new(),
                 wall_epoch: std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .expect("a clock after 1970")
@@ -977,6 +1009,47 @@ impl SimLichess {
         self
     }
 
+    /// Game `id` is a round of a Swiss event.
+    pub fn in_swiss(self, id: &str) -> SimLichess {
+        let kind = Kind::Swiss {
+            rounds: 1,
+            interval: Duration::ZERO,
+        };
+        self.in_event(id, kind, "Swiss001")
+    }
+
+    /// Game `id` is an arena's pairing.
+    pub fn in_arena(self, id: &str) -> SimLichess {
+        let kind = Kind::Arena {
+            length: Duration::from_secs(3_600),
+        };
+        self.in_event(id, kind, "Arena001")
+    }
+
+    /// Bob is a bot in game `id`.
+    pub fn against_bot(self, id: &str) -> SimLichess {
+        if let Some(game) = self.world().games.get_mut(id) {
+            game.bot = true;
+        }
+        self
+    }
+
+    /// Game `id` is one of a simul's boards, Bob its host.
+    pub fn in_simul(self, id: &str) -> SimLichess {
+        if let Some(game) = self.world().games.get_mut(id) {
+            game.simul = true;
+        }
+        self
+    }
+
+    /// Game `id` was paired by event `event`, of `kind`.
+    fn in_event(self, id: &str, kind: Kind, event: &str) -> SimLichess {
+        if let Some(game) = self.world().games.get_mut(id) {
+            game.tournament = Some((kind, event.to_string()));
+        }
+        self
+    }
+
     /// Game `id` has a gallery: spectators who talk among themselves while it is on, whenever they
     /// like rather than after a move, as they do over a correspondence game's days. Now and then
     /// one says a few lines in a row, or the same line again, which flood control drops; one game
@@ -1016,6 +1089,122 @@ impl SimLichess {
             }
         });
         self
+    }
+
+    /// TV channel `channel`, featuring a game of each of `scripts` in turn, played to its end by
+    /// others: most moves come after a few seconds, one in four after a think of half a minute to
+    /// a minute and a half. The channel moves on a while after each game ends. Its gallery talks
+    /// in each game's spectators' room while it is on, and until the channel moves on.
+    pub fn with_tv(self, channel: &str, scripts: Vec<Vec<&'static str>>) -> SimLichess {
+        let games = scripts
+            .into_iter()
+            .enumerate()
+            .map(|(at, script)| tv::TvGame::new(&format!("Tv{at:06}"), positions(&script), script))
+            .collect();
+        self.world().tv = Some(tv::Tv {
+            channel: channel.to_string(),
+            games,
+            at: 0,
+            done: false,
+        });
+        let mut own = Rng::new(self.world().rng.next_u64());
+        let mut gallery = Rng::new(self.world().rng.next_u64());
+        let this = self.clone();
+        tokio::spawn(async move {
+            let count = this.world().tv.as_ref().map_or(0, |tv| tv.games.len());
+            for at in 0..count {
+                if at > 0 {
+                    let mut world = this.turn(&mut own);
+                    let featured = {
+                        let tv = world.tv.as_mut().expect("the channel");
+                        tv.at = at;
+                        tv.featured().featured()
+                    };
+                    world.tell_tv(&featured);
+                }
+                loop {
+                    let think = {
+                        let world = this.turn(&mut own);
+                        if world.tv.as_ref().expect("the channel").featured().over() {
+                            break;
+                        }
+                        let rng = &mut *world.rng;
+                        if rng.chance(25) {
+                            30_000 + rng.below(60_000)
+                        } else {
+                            1_000 + rng.below(7_000)
+                        }
+                    };
+                    tokio::time::sleep(Duration::from_millis(think as u64)).await;
+                    let mut world = this.turn(&mut own);
+                    let moved = {
+                        let tv = world.tv.as_mut().expect("the channel");
+                        let game = &mut tv.games[at];
+                        game.played += 1;
+                        if game.over() {
+                            game.chat.end();
+                        }
+                        game.moved()
+                    };
+                    world.tell_tv(&moved);
+                }
+                let rest = 5_000 + own.below(15_000);
+                tokio::time::sleep(Duration::from_millis(rest as u64)).await;
+            }
+            if let Some(tv) = this.world().tv.as_mut() {
+                tv.done = true;
+            }
+        });
+        let this = self.clone();
+        tokio::spawn(async move {
+            const GALLERY: [&str; 3] = ["Carol", "Dave", "Erin"];
+            let busy = gallery.chance(25);
+            let mut count = 0;
+            loop {
+                let gap = if busy { 300 } else { 10_000 };
+                tokio::time::sleep(Duration::from_millis(gallery.below(gap) as u64)).await;
+                let mut world = this.turn(&mut gallery);
+                let rng = &mut *world.rng;
+                let user = GALLERY[rng.below(GALLERY.len())];
+                let lines = if rng.chance(20) { 1 + rng.below(3) } else { 1 };
+                let again: Vec<bool> = (0..lines).map(|_| rng.chance(10)).collect();
+                let Some(tv) = world.tv.as_mut().filter(|tv| !tv.done) else {
+                    return;
+                };
+                let game = &mut tv.games[tv.at];
+                for again in again {
+                    count += 1;
+                    let text = format!("{user} on {}, {count}", game.id);
+                    game.chat.say(chat::SPECTATOR, user, &text);
+                    if again {
+                        game.chat.say(chat::SPECTATOR, user, &text);
+                    }
+                }
+            }
+        });
+        self
+    }
+
+    /// Whether the TV channel showed all its games.
+    pub fn tv_done(&self) -> bool {
+        self.world().tv.as_ref().is_none_or(|tv| tv.done)
+    }
+
+    /// The TV game featured.
+    pub fn tv_featured(&self) -> Option<String> {
+        let world = self.world();
+        world.tv.as_ref().map(|tv| tv.featured().id.clone())
+    }
+
+    /// Every line said in TV game `id`'s spectators' room so far, including those lila no longer
+    /// keeps: who said each, and what.
+    pub fn tv_chat(&self, id: &str) -> Vec<(String, String)> {
+        let world = self.world();
+        world
+            .tv
+            .as_ref()
+            .and_then(|tv| tv.game(id))
+            .map_or_else(Vec::new, |game| game.chat.room(chat::SPECTATOR))
     }
 
     /// Lines said in game `id` before KChess first opens it: each its room, who said it, and
@@ -2024,13 +2213,28 @@ impl World {
         let kept = self.write(streams, &line);
         let game = self.games.get_mut(id).expect("the game");
         game.streams = if over { Vec::new() } else { kept };
+        let (bot, chatty, bob_chats, ply) =
+            (game.bot, game.chat.chatty, game.bob_chats(), game.played);
         if over {
             game.chat.end();
             let finish = json!({ "type": "gameFinish", "game": game.reference(id) });
             self.broadcast(&finish);
-        } else if game.chat.chatty {
-            let ply = game.played;
-            if self.rng.chance(25) {
+            if bot && chatty {
+                for room in [chat::PLAYER, chat::SPECTATOR] {
+                    self.say(id, room, "Bob", "Good game, thanks for playing!");
+                }
+            }
+        } else if chatty {
+            if bot && ply == 1 {
+                self.say(id, chat::PLAYER, "Bob", "Hi! I'm Bob, a bot. Good luck!");
+                self.say(
+                    id,
+                    chat::SPECTATOR,
+                    "Bob",
+                    "Hi! I'm Bob, a bot. Enjoy the game!",
+                );
+            }
+            if bob_chats && self.rng.chance(25) {
                 self.say(id, chat::PLAYER, "Bob", &format!("Bob after ply {ply}"));
             }
             if self.rng.chance(25) {
@@ -2039,8 +2243,9 @@ impl World {
         }
     }
 
-    /// `user` says `text` in `room` of game `id`, and its streams hear it: false when flood
-    /// control dropped it.
+    /// `user` says `text` in `room` of game `id`, and its streams hear a players' line: false when
+    /// flood control dropped it. Lila sends the spectators' room only to a bot's stream
+    /// (`GameStateStream`), and Alice plays with a Board account.
     fn say(&mut self, id: &str, room: &'static str, user: &str, text: &str) -> bool {
         let Some(game) = self.games.get_mut(id) else {
             return false;
@@ -2048,6 +2253,9 @@ impl World {
         let Some(line) = game.chat.say(room, user, text) else {
             return false;
         };
+        if room != chat::PLAYER {
+            return true;
+        }
         let streams = std::mem::take(&mut game.streams);
         let kept = self.write(streams, &line);
         if let Some(game) = self.games.get_mut(id) {
@@ -2132,6 +2340,12 @@ impl World {
     }
 
     /// Every event stream hears `line`.
+    /// Writes `line` to the TV channel's feeds.
+    fn tell_tv(&mut self, line: &Value) {
+        let feeds = std::mem::take(&mut self.tv_feeds);
+        self.tv_feeds = self.write(feeds, line);
+    }
+
     fn broadcast(&mut self, line: &Value) {
         let streams = std::mem::take(&mut self.event_streams);
         self.event_streams = self.write(streams, line);
@@ -2337,6 +2551,14 @@ impl SimLichess {
             && let Some(id) = path.strip_prefix("/api/stream/game/")
         {
             return self.watch_stream(rng, url, id);
+        }
+        if method == "GET"
+            && let Some(channel) = (path == "/api/tv/feed").then_some("best").or_else(|| {
+                path.strip_prefix("/api/tv/")
+                    .and_then(|rest| rest.strip_suffix("/feed"))
+            })
+        {
+            return self.tv_feed(rng, url, channel);
         }
         if method == "GET" && path == "/api/stream/event" {
             return Ok(self.event_stream(rng, url));
@@ -2600,6 +2822,29 @@ impl SimLichess {
         Ok(ndjson_answer(url, receiver))
     }
 
+    /// A TV channel's feed: the game featured, then each move, and the next game featured once
+    /// the channel moves on.
+    fn tv_feed(
+        &self,
+        rng: &mut Rng,
+        url: reqwest::Url,
+        channel: &str,
+    ) -> Result<reqwest::Response, NetError> {
+        let mut world = self.turn(rng);
+        let percent = world.faults.unavailable;
+        if world.rng.chance(percent) {
+            return Ok(json_answer(url, 503, json!({ "error": "unavailable" })));
+        }
+        let featured = match world.tv.as_ref() {
+            Some(tv) if tv.channel == channel || channel == "best" => tv.featured().featured(),
+            _ => return not_found(url),
+        };
+        let (stream, receiver) = Open::quiet();
+        let streams = world.write(vec![stream], &featured);
+        world.tv_feeds.extend(streams);
+        Ok(ndjson_answer(url, receiver))
+    }
+
     /// The account's stream: Lichess replays the games in progress and the open challenges on
     /// every connect.
     fn event_stream(&self, rng: &mut Rng, url: reqwest::Url) -> reqwest::Response {
@@ -2676,12 +2921,27 @@ impl SimLichess {
             if world.rng.chance(percent) {
                 return Ok(json_answer(url, 503, json!({ "error": "unavailable" })));
             }
+            let tv_chat = world
+                .tv
+                .as_ref()
+                .and_then(|tv| tv.game(id))
+                .filter(|_| method == "GET" && read == chat::SPECTATOR)
+                .map(|game| &game.chat);
+            if let Some(chat) = tv_chat {
+                return if chat.room(chat::SPECTATOR).is_empty() {
+                    not_found(url)
+                } else {
+                    Ok(json_answer(url, 200, chat.spectators_json()))
+                };
+            }
             let Some(game) = world.games.get(id) else {
                 return not_found(url);
             };
             if method == "GET" {
                 let lines = match read {
                     chat::PLAYER => game.chat.players_json(),
+                    // Lila has no spectators' chat until someone speaks in it (`Api.gameChat`).
+                    _ if game.chat.room(chat::SPECTATOR).is_empty() => return not_found(url),
                     _ => game.chat.spectators_json(),
                 };
                 return Ok(json_answer(url, 200, lines));
@@ -2725,7 +2985,11 @@ impl SimLichess {
         tokio::spawn(async move {
             tokio::time::sleep(wait).await;
             let mut world = this.turn(&mut own);
-            if world.games.get(&id).is_some_and(|game| !game.over) {
+            if world
+                .games
+                .get(&id)
+                .is_some_and(|game| !game.over && game.bob_chats())
+            {
                 world.say(&id, chat::PLAYER, "Bob", &format!("Bob to {text}"));
             }
         });

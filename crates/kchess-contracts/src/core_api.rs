@@ -384,8 +384,8 @@ core_api! {
             action: crate::types::OnlineAction
         ) -> ();
         /// The chat of the game on the board, or of the one that last ended there (needs the
-        /// setting on): the players' room, then the spectators', which is left out when Lichess
-        /// can't tell it.
+        /// setting on): the players' room, then, once the game is over, the spectators' (Lichess
+        /// shows players theirs only then), which is left out when Lichess can't tell it.
         OnlineChat = "onlineChat" fn online_chat(id: GameId) -> Vec<ChatLine>;
         /// Say a line in a room of that game's chat. One whose answer was lost is read back from
         /// the chat, never sent again.
@@ -529,7 +529,7 @@ core_api! {
         StopWatching = "stopWatching" fn stop_watching(; session: Option<WatchSession>) -> ();
         /// A player's game in progress, or else the last one they played.
         CurrentGame = "currentGame" fn current_game(username: Username) -> PlayerGame;
-        /// The spectators' chat of a game.
+        /// The spectators' chat of a game: none when nobody spoke in it.
         GameChat = "gameChat" fn game_chat(id: GameId) -> Vec<ChatLine>;
         /// A TV channel's best games in progress.
         TvChannelGames = "tvChannelGames" fn tv_channel_games(

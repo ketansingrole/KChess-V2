@@ -109,6 +109,19 @@ async fn a_games_spectator_chat_reads_its_lines() {
     assert!(chat.iter().all(|line| line.room == ChatRoom::Spectator));
 }
 
+/// Lichess has no spectators' chat until someone speaks in it, and answers "not found": the chat
+/// read as a failure to a watcher, and settled no chat line sent there.
+#[tokio::test]
+async fn a_spectators_chat_nobody_spoke_in_is_empty() {
+    let fixture =
+        serve(|_: &Request| Reply::Json(404, json!({ "error": "Not found" }).to_string())).await;
+    let host = Arc::new(Recording::default());
+    let chat = game_chat(&service(&fixture.base, &host), "abcdEFGH")
+        .await
+        .unwrap();
+    assert!(chat.is_empty());
+}
+
 #[tokio::test]
 async fn a_tv_channels_games_show_where_their_moves_have_reached() {
     let fixture = serve(|seen: &Request| match seen.path() {
