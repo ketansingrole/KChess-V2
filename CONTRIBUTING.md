@@ -15,6 +15,7 @@ Then:
 
 ```bash
 cargo xtask install-hooks
+cargo build -p kchess-service
 KCHESS_USER_DATA_DIR=/tmp/kchess-dev cargo run -p kchess-gpui
 ```
 

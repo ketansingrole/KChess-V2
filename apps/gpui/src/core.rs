@@ -5,9 +5,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui_kit::{App, AppContext as _, Global};
+use kchess_client::{ConnectError, CoreHandle, Embed, Hello, Layout, Mode};
 use kchess_contracts::{Capability, HostAsk, HostReply, HostRequest, Level};
-use kchess_core::TestSwitches;
-use kchess_service::{ConnectError, CoreHandle, Hello, Layout, Mode};
+use kchess_host::config::{Config, TestSwitches};
 
 pub use kchess_app::core::*;
 
@@ -27,7 +27,7 @@ fn refusal(error: &ConnectError) -> String {
     let ConnectError::Refused { clients, .. } = error else {
         return error.to_string();
     };
-    let ours = kchess_service::protocol::release();
+    let ours = kchess_client::protocol::release();
     let Some(other) = clients.first() else {
         return error.to_string();
     };
@@ -48,10 +48,56 @@ fn refusal(error: &ConnectError) -> String {
     }
 }
 
+/// The core in this process (`KCHESS_CORE_MODE=embedded`): the end-to-end tests, and with
+/// `embedded-core` the frame benchmark, which runs a copy of the binary with no service beside it.
+#[cfg(any(test, feature = "embedded-core"))]
+fn embed() -> Embed {
+    kchess_service::embed()
+}
+
+/// A shipped app links none of the core: it runs in the `kchess-service` beside the app
+/// (docs/shared-core.md, "Size"). `mode` never chooses a core in this process for it.
+#[cfg(not(any(test, feature = "embedded-core")))]
+fn embed() -> Embed {
+    Arc::new(|_| Err(no_service()))
+}
+
+/// Whether this build can serve the core in its own process (`embed`).
+const EMBEDS: bool = cfg!(any(test, feature = "embedded-core"));
+
+/// Where the core runs, as `layout` chooses it, for a build that can (`embeds`) or cannot serve
+/// one in its own process. One that cannot says the service is missing, rather than run a core of
+/// its own that the command line and other windows cannot share; or, when a service is beside it
+/// (`service_beside`) and a development run asked for a core in this process
+/// (`KCHESS_CORE_MODE=embedded`), that this build has none.
+fn mode(layout: Result<Mode, String>, service_beside: bool, embeds: bool) -> Result<Mode, String> {
+    match layout? {
+        Mode::Embedded if !embeds && service_beside => Err(NOT_EMBEDDED.into()),
+        Mode::Embedded if !embeds => Err(no_service()),
+        mode => Ok(mode),
+    }
+}
+
+/// What a development run that asked for a core in this process reads from a build without one.
+const NOT_EMBEDDED: &str = "`KCHESS_CORE_MODE=embedded` needs a build with \
+                            `--features embedded-core`; this one runs its core in the service.";
+
+/// What the person reads when the core service is missing beside the app.
+fn no_service() -> String {
+    if kchess_host::dev_overrides() {
+        "The KChess core service is missing beside the app. Start the app with `cargo xtask app`, \
+         or build the service with the same profile (`cargo build -p kchess-service`, with \
+         `--release` for a release build)."
+            .into()
+    } else {
+        "The KChess core service is missing beside the app. Install KChess again.".into()
+    }
+}
+
 /// Opens the profile's core in `mode`; a shared one that stops is started again, and its
 /// users start again what they had started there on `ClientEvent::Reconnected`.
 fn open(
-    config: kchess_core::Config,
+    config: Config,
     mode: Mode,
 ) -> Result<
     (
@@ -61,15 +107,15 @@ fn open(
     String,
 > {
     let runtime =
-        kchess_service::core_runtime().map_err(|e| format!("The core could not start: {e}"))?;
-    let options = kchess_service::Options {
+        kchess_client::core_runtime().map_err(|e| format!("The core could not start: {e}"))?;
+    let options = kchess_client::Options {
         config,
         hello: Hello {
             kind: "gpui".into(),
             capabilities: vec![Capability::Browser, Capability::Focus],
         },
         mode,
-        embed: kchess_service::embed(),
+        embed: embed(),
         reconnect: true,
         log: Arc::new(crate::log::write),
         answer: None,
@@ -86,7 +132,11 @@ pub fn start(data_dir: PathBuf, cx: &mut App) -> Result<(), String> {
     // Tokens are sealed by the core, so this app is never asked to seal or open one.
     let config = layout.config(&data_dir, true);
     let test = config.test.clone().map(Arc::new);
-    let mode = layout.mode(false)?;
+    let mode = mode(
+        layout.mode(false),
+        layout.service_binary().is_some(),
+        EMBEDS,
+    )?;
     // A core in this process logs every panic in it already; the service logs only its own.
     if matches!(mode, Mode::Service { .. }) {
         kchess_app::crashes::report_panics();
@@ -168,4 +218,59 @@ fn answer_host(ask: HostAsk, cx: &mut App) {
             }
         })
         .detach();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 2026-12-03: with no service beside it the app ran a core of its own, so it linked the whole
+    /// core to do so. A build without `embedded-core` says the service is missing instead.
+    #[test]
+    fn a_build_that_embeds_no_core_says_the_service_is_missing() {
+        let service = || {
+            Ok(Mode::Service {
+                binary: PathBuf::from("kchess-service"),
+            })
+        };
+        assert!(matches!(
+            mode(service(), true, false),
+            Ok(Mode::Service { .. })
+        ));
+        assert!(matches!(
+            mode(service(), true, true),
+            Ok(Mode::Service { .. })
+        ));
+        assert!(matches!(
+            mode(Ok(Mode::Embedded), false, true),
+            Ok(Mode::Embedded)
+        ));
+        assert_eq!(
+            mode(Ok(Mode::Embedded), false, false).err(),
+            Some(no_service())
+        );
+        assert_eq!(
+            mode(
+                Err("The KChess core service is missing".into()),
+                false,
+                false
+            )
+            .err(),
+            Some("The KChess core service is missing".into())
+        );
+    }
+
+    /// A development run that asks for a core in this process (`KCHESS_CORE_MODE=embedded`) from
+    /// a build without one is told so, not that the service beside it is missing.
+    #[test]
+    fn asking_a_build_without_one_for_a_core_in_this_process_says_so() {
+        assert_eq!(
+            mode(Ok(Mode::Embedded), true, false).err().as_deref(),
+            Some(NOT_EMBEDDED)
+        );
+        assert!(matches!(
+            mode(Ok(Mode::Embedded), true, true),
+            Ok(Mode::Embedded)
+        ));
+    }
 }
