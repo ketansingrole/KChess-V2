@@ -201,49 +201,52 @@ impl HistoryPage {
     }
 
     pub(super) fn render_bookmarks(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
-        let rows = self.bookmarks.games.as_ref().map(|games| {
-            games
-                .iter()
-                .enumerate()
-                .map(|(index, game)| {
-                    let (chosen, removed) = (game.clone(), game.clone());
-                    let busy = self.bookmarking.contains(&game.id);
-                    h_flex()
-                        .gap(px(4.))
-                        .child(div().flex_1().min_w_0().child(lichess::game_row(
-                            ("history-bookmark", index),
-                            game,
-                            None,
-                            lichess::RowDetail::NoReview,
-                            move |window, cx| {
-                                kchess_board::analysis::open_lichess_game(
-                                    chosen.clone(),
-                                    window,
-                                    cx,
-                                )
-                            },
-                            palette,
-                        )))
-                        .child(
-                            Button::new(("history-unbookmark", index))
-                                .ghost()
-                                .small()
-                                .icon(icon("x"))
-                                .accessibility_label(format!(
-                                    "Remove the bookmark of the game against {}",
-                                    game.opponent
-                                ))
-                                .tooltip("Remove bookmark")
-                                .loading(busy)
-                                .disabled(busy)
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.set_bookmark(removed.clone(), false, window, cx)
-                                })),
-                        )
-                        .into_any_element()
-                })
-                .collect()
-        });
+        let rows =
+            self.bookmarks.games.as_ref().map(|games| {
+                games
+                    .iter()
+                    .enumerate()
+                    .map(|(index, game)| {
+                        let (chosen, removed) = (game.clone(), game.clone());
+                        let busy = self.bookmarking.contains(&game.id);
+                        h_flex()
+                            .gap(px(4.))
+                            .child(div().flex_1().min_w_0().child(
+                                kchess_board::game_rows::game_row(
+                                    ("history-bookmark", index),
+                                    game,
+                                    None,
+                                    kchess_board::game_rows::RowDetail::NoReview,
+                                    move |window, cx| {
+                                        kchess_board::analysis::open_lichess_game(
+                                            chosen.clone(),
+                                            window,
+                                            cx,
+                                        )
+                                    },
+                                    palette,
+                                ),
+                            ))
+                            .child(
+                                Button::new(("history-unbookmark", index))
+                                    .ghost()
+                                    .small()
+                                    .icon(icon("x"))
+                                    .accessibility_label(format!(
+                                        "Remove the bookmark of the game against {}",
+                                        game.opponent
+                                    ))
+                                    .tooltip("Remove bookmark")
+                                    .loading(busy)
+                                    .disabled(busy)
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.set_bookmark(removed.clone(), false, window, cx)
+                                    })),
+                            )
+                            .into_any_element()
+                    })
+                    .collect()
+            });
         self.account_card(
             "bookmarks",
             &self.bookmarks.loading,

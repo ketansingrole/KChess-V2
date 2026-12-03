@@ -1,20 +1,21 @@
 //! Choose where games go: a database already on this computer or a study in the library, or a
 //! new one named here. Copying games from the Database page and saving the analysis board's game
-//! ask it for a database, merging games (`merge`) for a study.
+//! ask it for a database, merging games (the Database page's `merge`) for a study, and Watch
+//! for the database a broadcast's games go to.
 
+use crate::game_db::{Chosen, GameDbHandle};
+use crate::widgets;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_board::game_db::{Chosen, GameDbHandle};
-use kchess_board::widgets;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource, Study};
 use kchess_domain::library::MAX_CHAPTERS;
 
-use crate::theme::Palette;
 use crate::widgets::Choice;
+use kchess_ui::theme::Palette;
 
 /// The target that makes a new database or study.
 const NEW: &str = "";
@@ -105,7 +106,7 @@ pub fn copy(from: DatabaseInfo, chosen: Chosen, count: u64, window: &mut Window,
     };
     open(ask, window, cx, move |into, name, window, cx| {
         let (from, chosen) = (from.id.clone(), chosen.clone());
-        kchess_board::game_db::with_room(None, "Copy anyway", window, cx, move |_, cx| {
+        crate::game_db::with_room(None, "Copy anyway", window, cx, move |_, cx| {
             let db = cx.global::<GameDbHandle>().0.clone();
             db.update(cx, |db, cx| {
                 db.copy_games(from.clone(), chosen.clone(), into.clone(), name.clone(), cx)

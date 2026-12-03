@@ -274,7 +274,7 @@ impl StudiesPage {
 
     /// Practice → Repertoire on this study.
     fn drill(id: String, window: &mut Window, cx: &mut App) {
-        kchess_practice::repertoire::train_study(id, window, cx);
+        kchess_nav::link::follow(kchess_nav::link::Link::TrainStudy(id), window, cx);
     }
 
     /// Send a command and show its answer; a failure is a notification.
@@ -1073,7 +1073,10 @@ mod tests {
         });
         assert_eq!(tab, "lichess");
         app.with_window(|window, cx| super::StudiesPage::drill("s1".into(), window, cx));
-        assert_eq!(*shell.opened.borrow(), ["Studies", "Practice"]);
+        assert_eq!(
+            *shell.opened.borrow(),
+            ["Studies", r#"Practice:TrainStudy("s1")"#]
+        );
     }
     use gpui_kit::{Bounds, point, px, size};
     use std::cmp::Ordering;

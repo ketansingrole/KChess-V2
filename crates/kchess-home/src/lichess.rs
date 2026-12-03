@@ -22,7 +22,8 @@ use crate::rating_history::RatingHistory;
 use crate::theme::{Palette, radii};
 use crate::widgets;
 use crate::widgets::Pressable as _;
-use kchess_history::lichess::{RowDetail, game_row};
+use kchess_board::game_rows::{RowDetail, game_row};
+use kchess_nav::link::Link;
 use kchess_ui::icon;
 
 /// Synced games shown.
@@ -540,10 +541,14 @@ impl Render for LichessActivity {
                     .when(!self.recent.is_empty(), |header| {
                         header.child(crate::view_all("home-lichess-all").on_click(
                             move |_, window, cx| match &all_source {
-                                Source::Lichess => kchess_history::open_lichess(window, cx),
-                                Source::Chesscom(_) => {
-                                    kchess_history::open_account(&all_account, window, cx)
+                                Source::Lichess => {
+                                    kchess_nav::link::follow(Link::LichessGames, window, cx)
                                 }
+                                Source::Chesscom(_) => kchess_nav::link::follow(
+                                    Link::LichessAccount(all_account.clone()),
+                                    window,
+                                    cx,
+                                ),
                             },
                         ))
                     }),
@@ -587,7 +592,11 @@ impl Render for LichessActivity {
                             None,
                             RowDetail::Brief,
                             move |window, cx| {
-                                kchess_history::open_lichess_game(chosen.clone(), window, cx)
+                                kchess_nav::link::follow(
+                                    Link::LichessGame(Box::new(chosen.clone())),
+                                    window,
+                                    cx,
+                                )
                             },
                             &palette,
                         )

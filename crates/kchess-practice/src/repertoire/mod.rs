@@ -1902,14 +1902,23 @@ impl Render for Repertoire {
 
 /// Practice → Repertoire on a study.
 pub fn train_study(id: String, window: &mut Window, cx: &mut App) {
-    crate::prefs::set(cx, ViewPreference::RepertoireStudy(Some(id)));
-    super::open_tab(super::Tab::Openings, window, cx);
+    kchess_nav::link::follow(kchess_nav::link::Link::TrainStudy(id), window, cx);
 }
 
 /// Practice → Repertoire on a study's lines for `color`, every chapter, where its due lines
 /// come first (Home's Today's practice).
 pub fn review_study(id: String, color: Color, window: &mut Window, cx: &mut App) {
+    let link = kchess_nav::link::Link::ReviewStudy { study: id, color };
+    kchess_nav::link::follow(link, window, cx);
+}
+
+/// The repertoire the Openings tab drills next: study `id`'s, or with `color` its lines for that
+/// side from every chapter, where its due lines come first.
+pub(crate) fn choose_study(id: String, color: Option<Color>, cx: &mut App) {
     crate::prefs::set(cx, ViewPreference::RepertoireStudy(Some(id)));
+    let Some(color) = color else {
+        return;
+    };
     crate::prefs::set(
         cx,
         ViewPreference::RepertoireColor(Some(kchess_domain::color::name(color).to_string())),
@@ -1918,7 +1927,6 @@ pub fn review_study(id: String, color: Color, window: &mut Window, cx: &mut App)
         cx,
         ViewPreference::RepertoireChapter(Some(ALL_CHAPTERS.to_string())),
     );
-    super::open_tab(super::Tab::Openings, window, cx);
 }
 
 /// Practice → Repertoire on an opening.

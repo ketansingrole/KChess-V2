@@ -16,7 +16,6 @@ kchess-board.workspace = true
 kchess-contracts.workspace = true
 kchess-domain.workspace = true
 kchess-games.workspace = true
-kchess-history.workspace = true
 kchess-nav.workspace = true
 kchess-ui.workspace = true
 # Pinned with the app's (apps/gpui/Cargo.toml).

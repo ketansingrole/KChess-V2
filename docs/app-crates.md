@@ -250,5 +250,10 @@ Each step is one pull request, each green on its own.
   (`test-support`), not the app's end-to-end harness, which a crate cannot reach.
   A test of how other pages open a page sets `kchess_nav::testing::OnlyPage`, a shell holding only
   that page.
+- A page opens another by following a `kchess_nav::link::Link` (`kchess_nav::link::follow`), which
+  the page it names answers in `PageView::follow`, never by calling into the other page's crate.
+  What two pages draw alike (a played game's row, the database picker) lives in `kchess-board`.
+  xtask's `no_page_crate_names_another` refuses a page crate depending on another, outside its
+  short list with reasons: each such dependency rebuilt the page after every edit to the other.
 - xtask's checks that name a file by its path (`boundaries.rs`) name its new one: a check that
   cannot find its file fails, as the clocks' did when Puzzle Rush moved.

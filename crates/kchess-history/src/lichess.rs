@@ -3,7 +3,6 @@
 //! move by move or to review on the analysis board.
 
 use crate::loading::{Epoch, Loading};
-use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
@@ -24,10 +23,10 @@ use super::HistoryPage;
 use crate::core::AppCore;
 use crate::game::played::GameOrigin;
 use crate::game::tree::TreeNode;
-use crate::theme::{Palette, radii};
-use crate::widgets::Pressable as _;
-use crate::widgets::{self, Choice, KeyboardFocus as _, Pill};
+use crate::theme::Palette;
+use crate::widgets::{self, Choice, Pill};
 use kchess_board::analysis::Opening;
+use kchess_board::game_rows::{RowDetail, game_row, result_of};
 use kchess_nav::page::Page;
 use kchess_nav::replay::GameReplay;
 use kchess_ui::icon;
@@ -68,15 +67,6 @@ pub struct LichessTab {
     /// The game being opened: a read answered after another game opened, or after the game
     /// closed, is dropped.
     pub opening: Epoch,
-}
-
-/// The game from the account's side.
-fn result_of(game: &LichessGame) -> &'static str {
-    match game.winner {
-        None => "draw",
-        Some(winner) if winner == game.color => "win",
-        Some(_) => "loss",
-    }
 }
 
 /// The PGN's setup and main line, for the replay, in the variant its header names.
@@ -510,7 +500,7 @@ impl HistoryPage {
                                 cx.listener(|this, _, window, cx| this.step_lichess(1, window, cx)),
                             ),
                     )
-                    .child(super::badge(outcome, None, palette))
+                    .child(kchess_board::game_rows::badge(outcome, None, palette))
                     .child(
                         h_flex()
                             .gap(px(4.))
@@ -792,185 +782,6 @@ impl HistoryPage {
             )
             .into_any_element()
     }
-}
-
-/// How much a game row says (`detailed`, with or without accuracy).
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum RowDetail {
-    /// Result, opponent, mode and date.
-    Brief,
-    /// Also the opening and rating, the rating change, and the review's accuracy and worst
-    /// mistakes (`side`).
-    Full,
-    /// `Full` without the review.
-    NoReview,
-}
-
-/// A game from its account's side, in as much detail as asked for.
-pub fn game_row(
-    id: impl Into<ElementId>,
-    game: &LichessGame,
-    side: Option<ReviewSide>,
-    detail: RowDetail,
-    select: impl Fn(&mut Window, &mut App) + 'static,
-    palette: &Palette,
-) -> AnyElement {
-    let detailed = detail != RowDetail::Brief;
-    let outcome = result_of(game);
-    let opponent = game.opponent.clone();
-    let mut sub = game.opening.clone().unwrap_or_else(|| game.account.clone());
-    if let Some(rating) = game.opponent_rating {
-        sub.push_str(&format!(" · {rating}"));
-    }
-    let speed = kchess_domain::perf::Speed::label_of(&game.speed).to_string();
-    let diff = game.rating_diff.filter(|diff| *diff != 0);
-    let accuracy = match &side {
-        Some(side) => side
-            .accuracy
-            .as_ref()
-            .and_then(Number::as_f64)
-            .map_or_else(|| "Reviewed".to_string(), |accuracy| format!("{accuracy}%")),
-        None => "—".into(),
-    };
-    let worst = side
-        .as_ref()
-        .and_then(|side| crate::reviews::judgment_counts(side).into_iter().next());
-    let muted = palette.text_muted;
-    let line = |text: String| {
-        div()
-            .text_size(px(12.))
-            .text_color(muted)
-            .truncate()
-            .child(text)
-    };
-    h_flex()
-        .id(id)
-        .test_support()
-        .role(Role::Button)
-        .keyboard_focus(palette.primary)
-        .aria_label(format!("Game against {opponent}"))
-        .px(px(12.))
-        .py(px(if detailed { 12. } else { 8. }))
-        .gap(px(12.))
-        .rounded(radii::BOX)
-        .text_size(px(13.))
-        .cursor_pointer()
-        .pressable(palette)
-        .on_click(move |_, window, cx| select(window, cx))
-        .child(
-            div()
-                .w(px(if detailed { 64. } else { 52. }))
-                .flex_none()
-                .child(super::badge(outcome, Some(px(52.)), palette)),
-        )
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .child(
-                    h_flex()
-                        .min_w_0()
-                        .items_baseline()
-                        .gap(px(6.))
-                        .child(
-                            div()
-                                .font_weight(FontWeight::MEDIUM)
-                                .truncate()
-                                .child(opponent),
-                        )
-                        // A brief row keeps the opponent's rating on the name's line.
-                        .when(!detailed, |name| {
-                            name.children(game.opponent_rating.map(|rating| {
-                                div()
-                                    .flex_none()
-                                    .text_size(px(12.))
-                                    .text_color(muted)
-                                    .child(format!("{rating}"))
-                            }))
-                        }),
-                )
-                .when(detailed, |column| column.child(line(sub))),
-        )
-        .when(!detailed, |row| {
-            row.child(
-                div()
-                    .w(px(36.))
-                    .flex_none()
-                    .text_right()
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(match diff {
-                        Some(diff) if diff > 0 => palette.win,
-                        Some(_) => palette.loss,
-                        None => muted,
-                    })
-                    .child(match diff {
-                        Some(diff) if diff > 0 => format!("+{diff}"),
-                        Some(diff) => format!("−{}", diff.abs()),
-                        None => String::new(),
-                    }),
-            )
-        })
-        .child(
-            // One line each, never wrapped: "Correspondence" broke in two and doubled the row.
-            v_flex()
-                .w(px(if detailed { 112. } else { 56. }))
-                .flex_none()
-                .when(!detailed, |column| column.text_color(muted))
-                .child(div().truncate().child(speed))
-                .when(detailed, |column| {
-                    column.child(line(if game.rated {
-                        "Rated".into()
-                    } else {
-                        "Casual".into()
-                    }))
-                }),
-        )
-        .when(detailed, |row| {
-            row.child(
-                div()
-                    .w(px(60.))
-                    .text_color(match diff {
-                        Some(diff) if diff > 0 => palette.win,
-                        Some(_) => palette.loss,
-                        None => muted,
-                    })
-                    .child(match diff {
-                        Some(diff) if diff > 0 => format!("+{diff}"),
-                        Some(diff) => format!("{diff}"),
-                        None => "—".into(),
-                    }),
-            )
-        })
-        .when(detail == RowDetail::Full, |row| {
-            row.child(
-                v_flex()
-                    .w(px(110.))
-                    .child(
-                        div()
-                            .when(side.is_none(), |text| text.text_color(muted))
-                            .child(accuracy),
-                    )
-                    .children(worst.map(|(judgment, text)| {
-                        let (_, _, color) =
-                            kchess_board::analysis::classification_look(judgment, palette.dark);
-                        div().text_size(px(12.)).text_color(color).child(text)
-                    })),
-            )
-        })
-        .child(
-            div()
-                .w(px(if detailed { 100. } else { 52. }))
-                .flex_none()
-                .when(!detailed, |date| date.text_right())
-                .text_color(muted)
-                .child(if detailed {
-                    crate::game::game_date(game.created_at as f64)
-                } else {
-                    crate::game::short_game_date(game.created_at as f64)
-                }),
-        )
-        .into_any_element()
 }
 
 /// Review a synced game on the analysis board, opened at the move being looked at.
