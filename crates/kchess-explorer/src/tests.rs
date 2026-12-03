@@ -1,6 +1,7 @@
-use super::{Layout, PositionExplorer, Prefs, category, speed_label, toggled};
-use crate::e2e::Harness;
+use super::{Layout, PositionExplorer, Prefs, category, toggled};
+use crate::widgets::speed_label;
 use gpui_kit::AppContext as _;
+use kchess_board::testing::Started;
 use kchess_contracts::types::{PositionLookupKind, Speed};
 use shakmaty::Color;
 
@@ -10,7 +11,7 @@ use shakmaty::Color;
 fn a_lookup_for_another_database_does_not_land_on_the_player_tab(
     cx: &mut gpui_kit::TestAppContext,
 ) {
-    let mut app = Harness::start(cx);
+    let (mut app, _script) = Started::scripted(cx);
     let (busy, stale) = app.with_window(|window, cx| {
         let explorer = cx.new(|cx| PositionExplorer::new(Layout::List, window, cx));
         explorer.update(cx, |explorer, cx| {
@@ -44,14 +45,8 @@ fn a_refusal_while_help_was_held_back_is_looked_up_again(cx: &mut gpui_kit::Test
             cx,
         );
     }
-    let mut app = Harness::start(cx);
-    // Help starts unverified until the core answers what it lends, which a loaded machine
-    // answered after the window opened: the test read it too soon.
-    app.wait_for("engine help to be lent", |_, cx| {
-        kchess_board::live_game::handle(cx)
-            .read(cx)
-            .assistance_allowed()
-    });
+    let (mut app, _script) = Started::scripted(cx);
+    app.wait_for_engine_help();
     // Refused as help was lent meanwhile: no change of help is left to answer it.
     let (explorer, asked) = app.with_window(|window, cx| {
         let explorer = cx.new(|cx| PositionExplorer::new(Layout::List, window, cx));
@@ -79,7 +74,17 @@ fn a_refusal_while_help_was_held_back_is_looked_up_again(cx: &mut gpui_kit::Test
 }
 
 use crate::game::is_username;
+use kchess_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
+use kchess_contracts::calls;
+use kchess_contracts::types::ExplorerGame;
+use kchess_nav::link::Link;
+use kchess_nav::page::Page;
+use kchess_nav::sections::Section;
+use kchess_nav::shell::{Navigator, Shell};
+use kchess_nav::swipe::Direction;
 use serde_json::json;
+use std::cell::RefCell;
+use std::rc::Rc;
 
 #[test]
 fn options_leave_out_what_is_not_set() {
@@ -192,4 +197,143 @@ fn filters_toggle_and_names_are_checked() {
     assert!(is_username("DrNykterstein"));
     assert!(!is_username("a"));
     assert!(!is_username("no spaces"));
+}
+
+/// What the explorer asked of the other pages: the games put on the analysis board, by their
+/// PGN, and the links followed.
+#[derive(Default)]
+struct Asked {
+    opened: RefCell<Vec<String>>,
+    followed: RefCell<Vec<Link>>,
+}
+
+struct Board(Rc<Asked>);
+
+impl AnalysisBoard for Board {
+    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
+        if let Open::Pgn {
+            pgn, unreadable, ..
+        } = open
+        {
+            assert!(unreadable, "an unreadable game says so");
+            self.0.opened.borrow_mut().push(pgn);
+        }
+    }
+
+    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
+        None
+    }
+
+    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
+        None
+    }
+}
+
+struct Pages(Rc<Asked>);
+
+impl Shell for Pages {
+    fn open(&self, _: Page, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {}
+
+    fn current(&self, _: &gpui_kit::App) -> Option<Page> {
+        None
+    }
+
+    fn view(&self, _: Page, _: &gpui_kit::App) -> Option<gpui_kit::AnyView> {
+        None
+    }
+
+    fn made(
+        &self,
+        _: Page,
+        _: &mut gpui_kit::Window,
+        _: &mut gpui_kit::App,
+    ) -> Option<gpui_kit::AnyView> {
+        None
+    }
+
+    fn go(&self, _: Direction, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {}
+
+    fn choose_section(&self, _: Section, _: Option<&'static str>, _: &mut gpui_kit::App) {}
+
+    fn follow(&self, link: Link, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
+        self.0.followed.borrow_mut().push(link);
+    }
+}
+
+fn listed(id: &str, winner: Option<Color>) -> ExplorerGame {
+    ExplorerGame {
+        id: id.into(),
+        white: "White".into(),
+        black: "Black".into(),
+        winner,
+        ..ExplorerGame::default()
+    }
+}
+
+/// The explorer as the pages hold it, with the analysis board and the shell recording what it
+/// asked of them.
+fn explorer_with_pages(app: &mut Started) -> (gpui_kit::Entity<PositionExplorer>, Rc<Asked>) {
+    let asked = Rc::new(Asked::default());
+    let explorer = app.with_window(|window, cx| {
+        cx.set_global(Analysis(Rc::new(Board(asked.clone()))));
+        cx.set_global(Navigator(Rc::new(Pages(asked.clone()))));
+        cx.new(|cx| PositionExplorer::new(Layout::List, window, cx))
+    });
+    (explorer, asked)
+}
+
+/// Two listed games opened one after the other open only the later, whichever PGN arrives
+/// first: game A asked for, then game B, opened B and then A over it.
+#[gpui_kit::test]
+fn only_the_game_opened_last_reaches_the_analysis_board(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, script) = Started::scripted(cx);
+    script.on::<calls::ExportGame>(|call| Ok(format!("[Site \"{}\"] *", call.id.0)));
+    let (explorer, asked) = explorer_with_pages(&mut app);
+    let held = script.hold::<calls::ExportGame>();
+    app.with_window(|window, cx| {
+        explorer.update(cx, |explorer, cx| {
+            explorer.open_game(listed("gameA", None), window, cx);
+            explorer.open_game(listed("gameB", None), window, cx);
+        })
+    });
+    app.cx().run_until_parked();
+    held.release_one(1);
+    app.cx().run_until_parked();
+    held.release_one(0);
+    app.cx().run_until_parked();
+    assert_eq!(*asked.opened.borrow(), ["[Site \"gameB\"] *"]);
+}
+
+/// Guessing a listed game's moves follows a link to Guess the move, as the side that won and
+/// as White after a draw, without naming Practice.
+#[gpui_kit::test]
+fn guessing_a_game_follows_a_link_as_the_winner(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, script) = Started::scripted(cx);
+    script.on::<calls::ExportGame>(|call| Ok(call.id.0));
+    let (explorer, asked) = explorer_with_pages(&mut app);
+    app.with_window(|window, cx| {
+        explorer.update(cx, |explorer, cx| {
+            explorer.guess_game(listed("won", Some(Color::Black)), window, cx);
+        })
+    });
+    app.cx().run_until_parked();
+    app.with_window(|window, cx| {
+        explorer.update(cx, |explorer, cx| {
+            explorer.guess_game(listed("drawn", None), window, cx);
+        })
+    });
+    app.cx().run_until_parked();
+    assert_eq!(
+        *asked.followed.borrow(),
+        [
+            Link::GuessMoves {
+                pgn: "won".into(),
+                side: Some(Color::Black),
+            },
+            Link::GuessMoves {
+                pgn: "drawn".into(),
+                side: Some(Color::White),
+            },
+        ]
+    );
 }

@@ -40,6 +40,8 @@ crates/
                          what pasted text is
   kchess-nav/            Pages as the shell drives them: what a page declares, opening one from
                          another, the board pages' layout
+  kchess-explorer/       The opening explorer and tablebases, shown by Analysis, Openings and the
+                         Computer page
   kchess-home/           The Home page
   kchess-history/        The History page
   kchess-database/       The Database page: a game database's games, searched and opened
