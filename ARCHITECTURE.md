@@ -79,5 +79,6 @@ in layers over the store (`store`), which names none of them, nor do the tableba
 (`store::tests::the_store_and_the_tablebases_name_no_service`). Until 2026-12-03 the store,
 Lichess, the game databases, the puzzles, the tablebases and the usage counters were one cycle of
 49,771 lines, so no service could leave for a crate of its own. None has yet: an edit in the core
-rebuilt the service and the app in 1.9 s (a comment) to 2.8 s (a string) on an M-series Mac in a
-debug build, so a split has little to win until that grows. Measure it again first.
+rebuilt the service, and the app that no longer links the core, in 1.9 s (a comment) to 2.8 s (a
+string) in a debug build (Apple M5, 10 cores, 2026-12-03), so a split has little to win until
+that grows. Measure it again first.
