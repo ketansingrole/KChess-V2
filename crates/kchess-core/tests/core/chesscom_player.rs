@@ -32,7 +32,8 @@ fn lookup(fixture: &Fixture) -> Lookup {
         host,
         Some(fixture.base.clone()),
         CancellationToken::new(),
-    );
+    )
+    .unwrap();
     Lookup {
         _dir: dir,
         database,

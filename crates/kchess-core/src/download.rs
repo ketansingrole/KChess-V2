@@ -32,17 +32,14 @@ pub use crate::tasks::ABORTED;
 
 /// The HTTP client of a download. It asks for the body as published (no gzip on top), so the
 /// length is the progress total, digests are of the published file and a body can resume.
-/// `silence`, when given, ends a download whose server stops sending for that long.
-pub fn client(silence: Option<Duration>) -> Result<reqwest::Client> {
-    let mut builder = kchess_host::http::client()
+/// `silence`, when given, ends a download whose server stops sending for that long. It sends
+/// through `host`'s transport when there is one (`crate::net`).
+pub fn client(host: &dyn crate::host::Host, silence: Option<Duration>) -> Result<crate::net::Http> {
+    let builder = kchess_host::http::client()
         .user_agent(crate::USER_AGENT)
         .connect_timeout(CONNECT_TIMEOUT)
         .no_gzip();
-    if let Some(silence) = silence {
-        builder = builder.read_timeout(silence);
-    }
-    builder
-        .build()
+    crate::net::Http::build(builder, None, silence, host.transport())
         .map_err(|cause| CoreError::wrap("Could not start the download", cause))
 }
 
@@ -59,7 +56,7 @@ pub struct Limits {
 /// How one download words its failures for the person who asked for it.
 pub struct Wording {
     /// A request that failed or timed out.
-    pub network: fn(&reqwest::Error) -> String,
+    pub network: fn(&crate::net::NetError) -> String,
     /// An answer other than success, by its status code.
     pub status: fn(u16) -> String,
     /// A body larger than `Limits::max_bytes`.
@@ -68,7 +65,7 @@ pub struct Wording {
 
 /// A request that failed or timed out, in `wording`'s words: an `Offline` (or `TimedOut`) error,
 /// so a caller can tell the person to check the connection only when the connection failed.
-fn network_error(wording: &Wording, cause: &reqwest::Error) -> CoreError {
+fn network_error(wording: &Wording, cause: &crate::net::NetError) -> CoreError {
     let kind = if cause.is_timeout() {
         ErrorKind::TimedOut
     } else {
@@ -99,8 +96,8 @@ pub struct Body<'a> {
 /// Sends the request `request` builds (again after a transient failure) and checks the answer:
 /// a success, not announced larger than the limit. Cancelling `cancel` ends the wait at once.
 pub async fn open<'a>(
-    client: &reqwest::Client,
-    request: impl Fn() -> reqwest::RequestBuilder,
+    client: &crate::net::Http,
+    request: impl Fn() -> crate::net::Builder,
     limits: Limits,
     cancel: &'a CancellationToken,
     usage: Usage<'a>,
@@ -162,7 +159,7 @@ impl Body<'_> {
             () = self.cancel.cancelled() => return Err(crate::tasks::aborted()),
             chunk = self.body.chunk() => chunk,
         };
-        let chunk = chunk.map_err(|cause| network_error(self.wording, &cause))?;
+        let chunk = chunk.map_err(|cause| network_error(self.wording, &cause.into()))?;
         if let Some(chunk) = &chunk {
             self.received += chunk.len() as u64;
             if self.received > self.limits.max_bytes {
@@ -212,10 +209,10 @@ const MAX_RETRY_AFTER: Duration = Duration::from_secs(10);
 /// future (a cancelled install) stops it between or during attempts. `attempts` counts the
 /// requests sent.
 async fn send_retrying(
-    request: impl Fn() -> reqwest::RequestBuilder,
+    request: impl Fn() -> crate::net::Builder,
     deadline: Option<Instant>,
     attempts: &mut u64,
-) -> reqwest::Result<reqwest::Response> {
+) -> std::result::Result<reqwest::Response, crate::net::NetError> {
     let mut waits = SEND_WAITS.iter();
     loop {
         let mut builder = request();
@@ -239,7 +236,9 @@ async fn send_retrying(
 }
 
 /// How long a transient failure asks to be waited out at least; `None` when it is final.
-fn retry_wait(outcome: &reqwest::Result<reqwest::Response>) -> Option<Duration> {
+fn retry_wait(
+    outcome: &std::result::Result<reqwest::Response, crate::net::NetError>,
+) -> Option<Duration> {
     match outcome {
         Err(error) => (error.is_request() && !error.is_timeout()).then_some(Duration::ZERO),
         Ok(response) => match response.status() {
@@ -277,7 +276,7 @@ const RESUME_WAITS: [Duration; 3] = [Duration::from_millis(1); 3];
 
 /// A download body read chunk by chunk, resumed after a dropped connection.
 pub struct Resumable {
-    client: reqwest::Client,
+    client: crate::net::Http,
     url: reqwest::Url,
     response: reqwest::Response,
     /// The file's length and validator, when resuming is possible.
@@ -291,7 +290,7 @@ impl Resumable {
     /// Read `response`, the answer to a plain GET of `response.url()` by `client`. `deadline`
     /// bounds the resumed requests as a request timeout bounds the first.
     pub fn new(
-        client: &reqwest::Client,
+        client: &crate::net::Http,
         response: reqwest::Response,
         deadline: Option<Instant>,
     ) -> Resumable {
@@ -497,7 +496,8 @@ mod tests {
     }
 
     async fn read_all(fixture: &Fixture) -> (reqwest::Result<Vec<u8>>, usize) {
-        let client = kchess_host::http::client().no_proxy().build().unwrap();
+        let client =
+            crate::net::Http::direct(kchess_host::http::client().no_proxy().build().unwrap());
         let response = client.get(&fixture.url).send().await.unwrap();
         let mut body = Resumable::new(&client, response, None);
         let mut bytes = Vec::new();
@@ -593,7 +593,7 @@ mod tests {
     /// Sends to `url` through `send_retrying`; the final status (or `None` for an error), and how
     /// many requests it counted.
     async fn send(
-        client: &reqwest::Client,
+        client: &crate::net::Http,
         url: &str,
         deadline: Option<Instant>,
     ) -> (Option<u16>, u64) {
@@ -605,8 +605,8 @@ mod tests {
         )
     }
 
-    fn client() -> reqwest::Client {
-        kchess_host::http::client().no_proxy().build().unwrap()
+    fn client() -> crate::net::Http {
+        crate::net::Http::direct(kchess_host::http::client().no_proxy().build().unwrap())
     }
 
     fn later() -> Option<Instant> {
@@ -672,11 +672,13 @@ mod tests {
     #[tokio::test]
     async fn a_timeout_or_a_bad_request_is_not_sent_again() {
         let (url, connections) = answering(vec![HANG]).await;
-        let impatient = kchess_host::http::client()
-            .no_proxy()
-            .timeout(Duration::from_millis(100))
-            .build()
-            .unwrap();
+        let impatient = crate::net::Http::direct(
+            kchess_host::http::client()
+                .no_proxy()
+                .timeout(Duration::from_millis(100))
+                .build()
+                .unwrap(),
+        );
         assert_eq!(send(&impatient, &url, None).await, (None, 1));
         assert_eq!(*connections.lock().unwrap(), 1);
         assert_eq!(send(&client(), "not a url", None).await, (None, 1));
@@ -821,7 +823,7 @@ mod tests {
 
     /// Opens `url` with `max_bytes` as the limit, counting into `host`.
     async fn open_limited<'a>(
-        client: &reqwest::Client,
+        client: &crate::net::Http,
         url: &str,
         max_bytes: u64,
         cancel: &'a CancellationToken,
@@ -844,7 +846,12 @@ mod tests {
             b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_vec(),
         )
         .await;
-        super::client(None).unwrap().get(&url).send().await.unwrap();
+        super::client(&*crate::test_host::TestHost::quiet(), None)
+            .unwrap()
+            .get(&url)
+            .send()
+            .await
+            .unwrap();
         let user_agent = format!("user-agent: {}", crate::USER_AGENT.to_lowercase());
         assert!(heads.lock().unwrap()[0].contains(&user_agent));
     }

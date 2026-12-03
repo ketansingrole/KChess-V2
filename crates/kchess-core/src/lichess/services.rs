@@ -49,12 +49,18 @@ impl Services {
         lifetime: CancellationToken,
         origin: Option<String>,
         live: LiveGame,
-    ) -> Services {
+    ) -> kchess_contracts::error::Result<Services> {
         let LiveGame {
             stops: game_stops,
             busy,
         } = live;
-        let http = http_client_builder().build().unwrap_or_default();
+        // A client that cannot start leaves the core unopened: one built without the host's
+        // builder lacks its TLS provider, and one without the host's transport sends a
+        // simulation's requests to the network.
+        let http = crate::net::Http::build(http_client_builder(), None, None, host.transport())
+            .map_err(|cause| {
+                kchess_contracts::error::CoreError::new(format!("Could not start HTTP: {cause}"))
+            })?;
         let meter: Arc<dyn crate::usage::Meter> = usage.clone();
         let policy = Policy::new(
             Arc::clone(&host),
@@ -113,7 +119,7 @@ impl Services {
             Arc::clone(&database),
             tokens,
         )));
-        Services {
+        Ok(Services {
             lichess,
             online,
             spectator,
@@ -122,7 +128,7 @@ impl Services {
             engine_host: EngineHost::new(engine_host),
             usage,
             lifetime,
-        }
+        })
     }
 
     /// The Lichess service, for the review queue's analysis fetch.

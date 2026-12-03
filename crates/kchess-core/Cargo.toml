@@ -28,6 +28,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"
 # streams opt out (`no_gzip`, `policy::is_live_stream`).
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "json", "form", "http2", "gzip"] }
 futures-util = "0.3"
+# The answers a simulated network makes (`net::answer`), as reqwest reads them (already in
+# Cargo.lock through reqwest).
+http = "1"
 # The chunks `download::Resumable` hands on, as reqwest reads them (already in Cargo.lock).
 bytes = "1"
 # Pure-Rust zstd decoder for the puzzle database (no C library to build).

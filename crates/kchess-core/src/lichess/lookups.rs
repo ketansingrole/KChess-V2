@@ -272,7 +272,7 @@ type Pending = watch::Receiver<Option<Result<PositionLookup, CoreError>>>;
 /// recovery when a refresh fails, and the master game PGNs.
 pub struct PositionLookups {
     /// Wikibooks' client, which carries no Lichess login.
-    http: reqwest::Client,
+    http: crate::net::Http,
     wikibooks: String,
     /// The explorer and the tablebase, each with its own policy: a 429 from one pauses only it.
     explorer: LichessClient,
@@ -313,13 +313,14 @@ impl PositionLookups {
     /// (`LOOKUP_TIMEOUT`).
     pub fn new(
         host: Arc<dyn Host>,
-        http: reqwest::Client,
+        http: impl Into<crate::net::Http>,
         endpoints: Endpoints,
         cache: Arc<dyn LookupCache>,
         now: Clock,
         lifetime: CancellationToken,
         timeout: Duration,
     ) -> PositionLookups {
+        let http: crate::net::Http = http.into();
         let client = |base: &str| {
             let policy = Policy::for_lookups(
                 Arc::clone(&host),

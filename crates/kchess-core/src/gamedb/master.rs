@@ -156,7 +156,7 @@ impl Drop for Partial {
 
 /// One of an archive's index files (`list.txt`, `sha256sums.txt`), as text.
 pub(super) async fn fetch_text(
-    client: &reqwest::Client,
+    client: &crate::net::Http,
     url: &str,
     cancel: &CancellationToken,
     usage: download::Usage<'_>,
@@ -176,7 +176,7 @@ pub(super) async fn fetch_text(
 
 /// Downloads `month` from `url` into `path`, reporting its bytes, and checks its digest.
 pub(super) async fn fetch_file(
-    client: &reqwest::Client,
+    client: &crate::net::Http,
     url: &str,
     path: &std::path::Path,
     expected: &Expected<'_>,
@@ -262,7 +262,7 @@ impl GameDbService {
     ) -> Result<import::Count> {
         let inner = &self.inner;
         let cancel = &running.cancel;
-        let client = download::client(Some(SILENCE))?;
+        let client = download::client(&*self.inner.host, Some(SILENCE))?;
         let usage = download::Usage {
             meter,
             kind: UsageKind::Database,

@@ -350,7 +350,7 @@ async fn install(
     }
     let dir = location.dir.clone();
     let cancel = &location.cancel;
-    let client = download::client(None)
+    let client = download::client(host, None)
         .map_err(|_| CoreError::new("Could not start the Stockfish download."))?;
 
     let release = fetch_release(
@@ -560,7 +560,7 @@ fn usage(meter: &dyn Meter) -> download::Usage<'_> {
 
 async fn fetch_release(
     meter: &dyn Meter,
-    client: &reqwest::Client,
+    client: &crate::net::Http,
     url: &str,
     token: Option<&str>,
     cancel: &CancellationToken,
@@ -609,7 +609,7 @@ async fn fetch_release(
 /// Streams the download into `archive`, hashing as it goes: its digest and the bytes kept.
 async fn download_archive(
     meter: &dyn Meter,
-    client: &reqwest::Client,
+    client: &crate::net::Http,
     url: &str,
     archive: &Path,
     cancel: &CancellationToken,

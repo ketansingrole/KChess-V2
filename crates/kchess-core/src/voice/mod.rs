@@ -578,7 +578,7 @@ impl VoiceModelCache {
     /// Downloads the zip. The preparation has no caller to cancel it (callers share it and may
     /// leave), so only its deadline and the core closing end it.
     async fn download(&self, url: &str, zip: &Path) -> Result<u64> {
-        let client = download::client(None)?;
+        let client = download::client(&*self.inner.host, None)?;
         let limits = download::Limits {
             max_bytes: MAX_DOWNLOAD_BYTES,
             deadline: Some(tokio::time::Instant::now() + DOWNLOAD_TIMEOUT),
@@ -747,7 +747,7 @@ const WORDING: download::Wording = download::Wording {
 
 /// The message of a failed request, with its causes beneath it. The server's own response text
 /// is never included.
-fn error_text(cause: &reqwest::Error) -> String {
+fn error_text(cause: &crate::net::NetError) -> String {
     let mut text = if cause.is_timeout() {
         "Voice model download timed out.".to_string()
     } else {
