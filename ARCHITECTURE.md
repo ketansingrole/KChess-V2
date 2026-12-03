@@ -73,3 +73,11 @@ pins their answers through its own name-to-function table (`tests/corpus/`).
 The app holds positions as FEN strings answered by the rules, keeps view preferences in the core
 (`viewPreferences`) so a page opens as it was left, and owns only presentation: drawing, input,
 sounds, notifications and the microphone.
+
+Inside the core, what its services stand on is `crates/kchess-core-base`, and the services stand
+in layers over the store (`store`), which names none of them, nor do the tablebases it reads
+(`store::tests::the_store_and_the_tablebases_name_no_service`). Until 2026-12-03 the store,
+Lichess, the game databases, the puzzles, the tablebases and the usage counters were one cycle of
+49,771 lines, so no service could leave for a crate of its own. None has yet: an edit in the core
+rebuilt the service and the app in 1.9 s (a comment) to 2.8 s (a string) on an M-series Mac in a
+debug build, so a split has little to win until that grows. Measure it again first.
