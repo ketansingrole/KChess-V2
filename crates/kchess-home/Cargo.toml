@@ -18,8 +18,6 @@ kchess-domain.workspace = true
 # The clock what is due is read against.
 kchess-games.workspace = true
 kchess-nav.workspace = true
-# Today's practice: what each practice has due, and where it opens.
-kchess-practice.workspace = true
 kchess-ui.workspace = true
 # Pinned with the app's (apps/gpui/Cargo.toml).
 gpui-kit = "=0.12.0"

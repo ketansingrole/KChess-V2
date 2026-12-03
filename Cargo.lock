@@ -4973,7 +4973,6 @@ dependencies = [
  "kchess-games",
  "kchess-hack",
  "kchess-nav",
- "kchess-practice",
  "kchess-ui",
  "serde_json",
  "shakmaty",
