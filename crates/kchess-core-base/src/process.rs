@@ -15,7 +15,7 @@ const BUSY_FOR: Duration = Duration::from_secs(1);
 /// writing (a fresh copy or download) holds that descriptor until it execs, and `execve` fails
 /// with `ETXTBSY` meanwhile. The window is brief, so a busy spawn is retried for up to
 /// `BUSY_FOR`; callers are synchronous, so the waits block (only ever on this error).
-pub(crate) fn spawn(command: &mut Command) -> std::io::Result<Child> {
+pub fn spawn(command: &mut Command) -> std::io::Result<Child> {
     #[cfg(windows)]
     {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;

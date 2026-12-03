@@ -1,0 +1,34 @@
+//! What the KChess core's services stand on: its task scope and clocks, the network and its
+//! downloads, the host it reports to, its connections, archives, processes and secrets. Apart from
+//! the core (`kchess-core`) so that its areas can build on it as crates of their own, and an edit
+//! to one area does not rebuild what every area shares.
+
+// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+
+// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_hack as _;
+
+pub mod archive;
+pub mod capabilities;
+pub mod connection;
+pub mod disk;
+pub mod download;
+pub mod host;
+pub mod ids;
+pub mod loopback;
+pub mod meter;
+pub mod net;
+pub mod panics;
+pub mod power;
+pub mod process;
+pub mod profile_lock;
+pub mod record;
+pub mod secrets;
+#[cfg(test)]
+mod source_scan;
+pub mod sources;
+pub mod tasks;
+pub mod test_host;
+pub mod time;
+pub mod zst;

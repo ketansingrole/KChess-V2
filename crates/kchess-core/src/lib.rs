@@ -9,42 +9,28 @@ use kchess_hack as _;
 pub use kchess_contracts::USER_AGENT;
 
 pub mod ai;
-pub mod archive;
-pub mod capabilities;
 pub mod chesscom;
-pub mod connection;
 pub mod core;
-pub mod disk;
-pub mod download;
 pub mod engine;
 pub mod facade;
 pub mod gamedb;
-pub mod host;
-pub mod ids;
 pub mod leftovers;
 pub mod lichess;
-pub mod loopback;
-pub mod net;
-mod panics;
-pub mod power;
-mod process;
-pub mod profile_lock;
 pub mod puzzles;
-pub mod record;
-pub mod secrets;
-#[cfg(test)]
-mod source_scan;
-pub mod sources;
 pub mod store;
 pub mod tablebase;
-pub mod tasks;
-#[doc(hidden)]
-pub mod test_host;
 pub mod themes;
-pub mod time;
 pub mod usage;
 pub mod voice;
-mod zst;
+
+// What every area of the core stands on (`kchess-core-base`), under the names it always had.
+#[doc(hidden)]
+pub use kchess_core_base::test_host;
+pub use kchess_core_base::{
+    archive, capabilities, connection, disk, download, host, ids, loopback, net, power,
+    profile_lock, record, secrets, sources, tasks, time,
+};
+pub(crate) use kchess_core_base::{panics, process, zst};
 
 pub use crate::core::Core;
 pub use host::{Config, Host, Level, TestSwitches, TestVoiceModel};
