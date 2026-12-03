@@ -17,7 +17,7 @@ use crate::player_search::{self, NameGroup, NameMatches};
 use crate::theme::{Palette, radii};
 use crate::widgets;
 use crate::widgets::{KeyboardFocus as _, Pressable as _};
-use kchess_history::lichess::{RowDetail, game_row};
+use kchess_board::game_rows::{RowDetail, game_row};
 use kchess_ui::icon;
 
 /// A game picked to guess through, as the side to guess.

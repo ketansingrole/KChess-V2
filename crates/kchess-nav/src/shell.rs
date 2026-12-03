@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use gpui_kit::*;
 
+use crate::link::Link;
 use crate::page::{Page, PageView};
 use crate::sections::Section;
 use crate::swipe::Direction;
@@ -26,6 +27,14 @@ pub trait Shell {
     fn go(&self, direction: Direction, window: &mut Window, cx: &mut App);
     /// Show Settings' `section`, with its `row` (as `section_rows` names it) scrolled to and lit.
     fn choose_section(&self, section: Section, row: Option<&'static str>, cx: &mut App);
+    /// Open the page `link` names, then have it show what `link` asks (`PageView::follow`).
+    fn follow(&self, link: Link, window: &mut Window, cx: &mut App) {
+        let page = link.page();
+        self.open(page, window, cx);
+        if let Some(view) = self.view(page, cx) {
+            crate::page::follow(page, view, link, window, cx);
+        }
+    }
 }
 
 /// The window's shell (`cx.set_global(Navigator(Rc::new(…)))`).
@@ -33,6 +42,10 @@ pub trait Shell {
 pub struct Navigator(pub Rc<dyn Shell>);
 
 impl Global for Navigator {}
+
+pub(crate) fn current_shell(cx: &App) -> Option<Rc<dyn Shell>> {
+    shell(cx)
+}
 
 fn shell(cx: &App) -> Option<Rc<dyn Shell>> {
     cx.try_global::<Navigator>()

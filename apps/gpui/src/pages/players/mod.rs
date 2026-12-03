@@ -36,12 +36,12 @@ use kchess_domain::perf::{Perf, Speed};
 
 use crate::assets::icon;
 use crate::core::AppCore;
-use crate::pages::history::lichess::{RowDetail, game_row};
 use crate::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
 use crate::player_search::{self, NameGroup, NameMatches};
 use crate::rating_history::{Retry, has_points};
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, Choice, Look};
+use kchess_board::game_rows::{RowDetail, game_row};
 use message::MessageDialog;
 use rating_speeds::RatingSpeeds;
 

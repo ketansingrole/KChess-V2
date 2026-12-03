@@ -16,8 +16,6 @@ kchess-board.workspace = true
 kchess-contracts.workspace = true
 kchess-domain.workspace = true
 kchess-nav.workspace = true
-# Guess the move through a game, on Practice.
-kchess-practice.workspace = true
 kchess-ui.workspace = true
 # Pinned with the app's (apps/gpui/Cargo.toml).
 gpui-kit = "=0.12.0"

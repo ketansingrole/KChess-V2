@@ -872,7 +872,7 @@ fn home_fits_every_result_badge_in_its_column(cx: &mut gpui_kit::TestAppContext)
         let column = app.find(("home-game-outcome", index)).bounds();
         assert_eq!(
             column.size.width,
-            crate::pages::history::BADGE_WIDTH,
+            kchess_board::game_rows::BADGE_WIDTH,
             "the badge outgrew its column"
         );
     }
