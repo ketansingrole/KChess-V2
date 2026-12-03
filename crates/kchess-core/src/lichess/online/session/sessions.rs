@@ -660,6 +660,10 @@ impl OnlineSession {
                 let wait = super::RETRY.after(failures);
                 tokio::time::sleep(wait).await;
                 (failures, waited) = (failures + 1, waited + wait);
+                // The listing asked again tells what Lichess holds from now: what the stream
+                // said before it is older (a challenge the stream replayed as open, then
+                // withdrawn with its answer lost, stayed in the inbox for good).
+                this.inner.challenges.listing_started(&account);
             }
         });
     }

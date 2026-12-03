@@ -8,7 +8,9 @@
 //! - In `random_correspondence_challenges_are_played_out`, every challenge is to a correspondence
 //!   game: Alice's is made at once and waits on Lichess, among the player's challenges even when
 //!   the call was dropped, until Bob answers it or the player withdraws it (`cancelChallenge`);
-//!   each accepted game is opened from the account's games and played out.
+//!   each accepted game is opened from the account's games and played out. Its seed 522 found a
+//!   withdrawn challenge left in the list for good: a listing asked again after a failure was
+//!   taken as older than what the stream had said before it was asked.
 //!
 //! After every seed: a challenge the player gave up on is withdrawn on Lichess, unless Bob
 //! answered first; one they kept and Bob accepted comes to the board; each answer went to Lichess
@@ -626,4 +628,15 @@ fn challenge_failures_found_past_the_first_hundred_seeds_stay_fixed() {
         let derived = rng.next_u64();
         simulate(derived, &mut rng, Games::Mixed);
     }
+}
+
+/// A correspondence seed past the first fifty that found a failure, replayed every run: a
+/// withdrawal whose answer was lost left the challenge in the list for good, as the listing asked
+/// again after a failure counted as older than the stream's replay before it.
+#[test]
+fn correspondence_challenge_failures_stay_fixed() {
+    // As `random::check` runs seed 522.
+    let mut rng = Rng::new(522);
+    let derived = rng.next_u64();
+    simulate(derived, &mut rng, Games::Correspondence);
 }

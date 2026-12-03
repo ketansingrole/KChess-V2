@@ -348,8 +348,18 @@ async fn check_live(
         );
     }
     // A move Lichess refused was a later try of the player's whose first was played: never a
-    // copy the core sent of a single try. An aborted game refuses the moves sent after it ended.
-    for sent in sent.iter().filter(|_| !sim.aborted(id)) {
+    // copy the core sent of a single try. An aborted game refuses the moves sent after it ended,
+    // and a correspondence game the move Alice's phone played first.
+    let phone = sim.phone_moves();
+    let phoned = |uci: &str| {
+        phone
+            .iter()
+            .any(|(game, ply, _)| game == id && script.get(*ply) == Some(&uci))
+    };
+    for sent in sent
+        .iter()
+        .filter(|sent| !sim.aborted(id) && !phoned(&sent.uci))
+    {
         if sent.fate == MoveFate::Refused {
             let tries = run.tries.get(sent.uci.as_str()).copied().unwrap_or(0);
             assert!(
