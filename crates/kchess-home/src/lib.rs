@@ -35,10 +35,10 @@ use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
 use kchess_domain::games::Host;
 use kchess_domain::games::computer::ComputerGame;
+use kchess_domain::training::today::{Due, Today};
 use kchess_nav::link::Link;
 use kchess_nav::page::Page;
 use kchess_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, side_padding};
-use kchess_practice::today::Today;
 use kchess_ui::icon;
 
 pub mod lichess;
@@ -582,7 +582,22 @@ impl HomePage {
             };
             let now = kchess_games::now_ms();
             let today = cx
-                .background_spawn(async move { Today::at(&library, &missed, &puzzles, now) })
+                .background_spawn(async move {
+                    let due = Due {
+                        studies: &library.studies,
+                        schedule: &library.repertoire_schedule,
+                        mistakes: &library.mistakes,
+                        endgames: missed
+                            .iter()
+                            .map(|card| (card.variant.as_str(), &card.card))
+                            .collect(),
+                        puzzles: puzzles
+                            .iter()
+                            .map(|card| (&card.puzzle, &card.card))
+                            .collect(),
+                    };
+                    Today::at(&due, now)
+                })
                 .await;
             this.update(cx, |this, cx| {
                 if this.today_read.is_current(turn) {
