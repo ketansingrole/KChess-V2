@@ -541,6 +541,19 @@ struct Event {
     /// The team a Swiss event belongs to, or an arena's only players are from (`teams`): only
     /// its members join it.
     team: Option<String>,
+    /// A Swiss event's other players: name, points, tie-break, rating and title, which do not
+    /// change.
+    field: Vec<SwissPlayer>,
+}
+
+/// A player of a Swiss event other than Alice and Bob.
+#[derive(Clone, Debug)]
+pub struct SwissPlayer {
+    pub name: String,
+    pub points: f64,
+    pub tie_break: f64,
+    pub rating: u32,
+    pub title: Option<String>,
 }
 
 /// A team battle: its teams (id, name and flair), and which of them Alice is in.
@@ -616,6 +629,7 @@ impl Event {
             log: Vec::new(),
             battle: None,
             team: None,
+            field: Vec::new(),
         }
     }
 
@@ -721,6 +735,55 @@ impl Event {
             }
         }
         detail
+    }
+
+    /// A Swiss event's results, the best first, as lila's `playerResult` writes them: a point a
+    /// win, Alice's from the games she won, Bob's none; ranked by points, then tie-break
+    /// (Sonneborn-Berger: Alice's wins are over Bob, who has none, so hers is 0), then name.
+    fn swiss_results(&self, games: &BTreeMap<String, Game>) -> Vec<Value> {
+        let won = self
+            .games
+            .iter()
+            .filter_map(|id| games.get(id))
+            .filter(|game| game.over && !game.aborted)
+            .count() as f64;
+        let mut players = self.field.clone();
+        players.push(SwissPlayer {
+            name: "Alice".into(),
+            points: won,
+            tie_break: 0.0,
+            rating: 1500,
+            title: None,
+        });
+        players.push(SwissPlayer {
+            name: "Bob".into(),
+            points: 0.0,
+            tie_break: 0.0,
+            rating: 1500,
+            title: None,
+        });
+        players.sort_by(|a, b| {
+            b.points
+                .total_cmp(&a.points)
+                .then(b.tie_break.total_cmp(&a.tie_break))
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        players
+            .into_iter()
+            .enumerate()
+            .map(|(at, player)| {
+                let mut line = json!({ "rank": at + 1, "points": player.points,
+                                       "tieBreak": player.tie_break, "rating": player.rating,
+                                       "username": player.name });
+                if let Some(title) = &player.title {
+                    line["title"] = json!(title);
+                }
+                if player.name == "Alice" && self.paused {
+                    line["absent"] = json!(true);
+                }
+                line
+            })
+            .collect()
     }
 
     fn swiss_detail(&self, rounds: usize, interval: Duration) -> Value {
@@ -932,6 +995,23 @@ impl SimLichess {
             event.team = Some(team.to_string());
         }
         self
+    }
+
+    /// A Swiss event's other players.
+    pub fn with_swiss_field(self, field: Vec<SwissPlayer>) -> SimLichess {
+        if let Some(event) = self.world().event.as_mut() {
+            event.field = field;
+        }
+        self
+    }
+
+    /// A Swiss event's results now, the best first.
+    pub fn swiss_results(&self) -> Vec<Value> {
+        let world = self.world();
+        world
+            .event
+            .as_ref()
+            .map_or_else(Vec::new, |event| event.swiss_results(&world.games))
     }
 
     /// Whether Alice joined the event, ever.
@@ -2256,12 +2336,16 @@ impl SimLichess {
                     .as_ref()
                     .is_some_and(|event| results == format!("/api/swiss/{}/results", event.id)) =>
             {
-                let lines = [
-                    json!({ "rank": 1, "points": 1, "tieBreak": 0, "rating": 1500, "username": "Alice" }),
-                    json!({ "rank": 2, "points": 0, "tieBreak": 0, "rating": 1500, "username": "Bob" }),
-                ];
+                let event = world.event.as_ref().expect("the event");
+                let nb = url
+                    .query_pairs()
+                    .find(|(key, _)| key == "nb")
+                    .and_then(|(_, nb)| nb.parse().ok())
+                    .unwrap_or(usize::MAX);
+                let lines = event.swiss_results(&world.games);
                 let text = lines
                     .iter()
+                    .take(nb)
                     .map(|line| format!("{line}\n"))
                     .collect::<String>();
                 Ok(answer(

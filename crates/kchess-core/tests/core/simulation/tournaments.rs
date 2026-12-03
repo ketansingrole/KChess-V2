@@ -13,7 +13,8 @@
 //! core keeps of Alice's place; the finished event is forgotten once looked up; and help came
 //! back, looked up or not. In an arena, help was never lent from a join that succeeded until a
 //! pause that did either, as Lichess may pair her any moment and its stream can take a minute to
-//! say so. A team battle's standings read as Lichess ranks its teams: rank, score and leaders.
+//! say so. A team battle's standings read as Lichess ranks its teams (rank, score and leaders),
+//! and a Swiss event's as it ranks its players (rank, points, rating and title).
 
 use std::time::Duration;
 
@@ -23,7 +24,7 @@ use tokio::time::Instant;
 
 use super::{assert_help_returns, board, check_live, open, paused, play_live, settles, tracing};
 use crate::lichess_sim::teams::Team;
-use crate::lichess_sim::{SimLichess, battle_title};
+use crate::lichess_sim::{SimLichess, SwissPlayer, battle_title};
 use crate::signed_in::Profile;
 
 /// Which tournament a run plays.
@@ -377,10 +378,23 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
                     .with_arena(system.id(), LENGTH, SCHOLAR.to_vec())
                     .with_battle(teams, alices, others)
             }
-            System::Swiss => SimLichess::new(seed)
-                .with_swiss(system.id(), ROUNDS, INTERVAL, SCHOLAR.to_vec())
-                .with_teams(vec![event_team(rng)])
-                .with_event_team(EVENT_TEAM),
+            System::Swiss => {
+                // Up to six others, in half points and quarter tie-breaks, some titled.
+                let field: Vec<SwissPlayer> = (0..rng.below(7))
+                    .map(|n| SwissPlayer {
+                        name: format!("Player{n}"),
+                        points: rng.below(2 * ROUNDS + 1) as f64 / 2.0,
+                        tie_break: rng.below(80) as f64 / 4.0,
+                        rating: 1200 + rng.below(1200) as u32,
+                        title: rng.chance(20).then(|| "IM".to_string()),
+                    })
+                    .collect();
+                SimLichess::new(seed)
+                    .with_swiss(system.id(), ROUNDS, INTERVAL, SCHOLAR.to_vec())
+                    .with_teams(vec![event_team(rng)])
+                    .with_event_team(EVENT_TEAM)
+                    .with_swiss_field(field)
+            }
             System::TeamArena => SimLichess::new(seed)
                 .with_arena(system.id(), LENGTH, SCHOLAR.to_vec())
                 .with_teams(vec![event_team(rng)])
@@ -497,9 +511,53 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
         if system == System::TeamBattle {
             check_battle_standings(&profile, &sim, &context).await;
         }
+        if system == System::Swiss {
+            check_swiss_standings(&profile, &sim, &context).await;
+        }
         assert_help_returns(core, &context).await;
         core.close().await;
     });
+}
+
+/// Once the Swiss event is over, its standings read as Lichess ranks its players: each one's rank,
+/// name, title, rating and points, Alice's a point for each game she won. Read again after a
+/// failure, as the page does.
+async fn check_swiss_standings(profile: &Profile, sim: &SimLichess, context: &dyn Fn() -> String) {
+    let want: Vec<Value> = sim
+        .swiss_results()
+        .into_iter()
+        .map(|line| {
+            let mut row = json!({ "rank": line["rank"], "name": line["username"],
+                                  "rating": line["rating"], "score": line["points"] });
+            if let Some(title) = line.get("title") {
+                row["title"] = title.clone();
+            }
+            row
+        })
+        .collect();
+    let mut failures = Vec::new();
+    for _ in 0..100 {
+        let args = vec![
+            json!("swiss"),
+            json!(System::Swiss.id()),
+            json!("Alice"),
+            json!(1),
+        ];
+        match profile.core.call("tournament", args).await {
+            Ok(read) => {
+                assert_eq!(
+                    read["standing"],
+                    json!(want),
+                    "the standings: {}",
+                    context()
+                );
+                return;
+            }
+            Err(cause) => failures.push(cause),
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+    panic!("the standings never read: {failures:?}, {}", context());
 }
 
 /// Once the battle is over, its teams' standings read as Lichess ranks them: each team's rank,
