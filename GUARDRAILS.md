@@ -56,6 +56,9 @@ join that succeeded until a pause that did, nor after the arena ends.
 `bulk` schedules a bulk pairing between Alice and Bob, both connected, and sometimes cancels it:
 Lichess holds only the pairing meant, even when scheduling's answer was lost, a cancel that
 succeeded makes no game, and every game it makes reaches the board and is played out.
+`simuls` lists a simul while it takes players and runs, and watches its host's boards through
+dropped, failed and silent streams: each watch shows only its game's positions, in order, keeps
+up with it and ends on its last one.
 `SEED=<n>` replays a run exactly, `SIM_TRACE=1` prints each run. The core's blocking work (its
 credential store, its files) runs on real threads, so two requests can reach the simulated
 Lichess at one instant in either order: each request, and each thing Lichess does by itself,

@@ -16,7 +16,9 @@
 //! game ends, for as long as she is in it, not paused, and the arena runs; in a Swiss event, once
 //! a round, each round starting a while after the last one's game ended. A bulk pairing Alice
 //! schedules between her and Bob, with each player's login, makes its games when its time comes,
-//! unless she cancelled it first.
+//! unless she cancelled it first. A simul takes players for a while, then its host plays every
+//! board in turn, the opponents replying by themselves; anyone can watch a board's game on its
+//! stream, which Lichess closes once that game ends.
 //!
 //! The seed decides the faults: how long each answer and each of Bob's moves takes, which lines
 //! arrive split across chunks, which streams drop or fall silent and when, and what becomes of
@@ -183,8 +185,18 @@ struct Open {
 
 impl Open {
     fn new() -> (Open, UnboundedReceiver<Chunk>) {
+        Open::with_keepalive(true)
+    }
+
+    /// A stream that sends only its lines, as a watched game's does: it is silent while a
+    /// player thinks.
+    fn quiet() -> (Open, UnboundedReceiver<Chunk>) {
+        Open::with_keepalive(false)
+    }
+
+    fn with_keepalive(keepalive: bool) -> (Open, UnboundedReceiver<Chunk>) {
         let (sender, receiver) = unbounded_channel();
-        let silent = Arc::new(AtomicBool::new(false));
+        let silent = Arc::new(AtomicBool::new(!keepalive));
         let (beating, quiet) = (sender.downgrade(), Arc::clone(&silent));
         tokio::spawn(async move {
             loop {
@@ -373,6 +385,135 @@ impl Bulk {
     }
 }
 
+/// One board of a simul: the host plays white.
+struct Board {
+    id: String,
+    opponent: String,
+    script: Vec<&'static str>,
+    played: usize,
+    over: bool,
+    /// Who watches it.
+    streams: Vec<Open>,
+}
+
+impl Board {
+    /// The position after `ply` moves, as a watch reports it: placement and side to move.
+    fn position(&self, ply: usize) -> String {
+        positions(&self.script)[ply].clone()
+    }
+
+    /// Who won, once it is over: the one who made the last move, which mates.
+    fn winner(&self) -> Option<&'static str> {
+        let white_moved_last = !self.played.is_multiple_of(2);
+        self.over
+            .then_some(if white_moved_last { "white" } else { "black" })
+    }
+
+    /// The description a watcher gets first, and again as the game ends.
+    fn description(&self, host: &str) -> Value {
+        let (status, id) = if self.over {
+            ("mate", 30)
+        } else {
+            ("started", 20)
+        };
+        let mut game = json!({
+            "id": self.id, "variant": { "key": "standard", "name": "Standard" },
+            "speed": "rapid", "perf": "rapid", "rated": false, "source": "simul",
+            "initialFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "fen": full_fen(&self.script[..self.played]), "turns": self.played,
+            "player": if self.played.is_multiple_of(2) { "white" } else { "black" },
+            "status": { "id": id, "name": status },
+            "players": {
+                "white": { "user": { "name": host, "id": host.to_lowercase() }, "rating": 2400 },
+                "black": { "user": { "name": self.opponent, "id": self.opponent.to_lowercase() },
+                           "rating": 1500 }
+            }
+        });
+        if self.played > 0 {
+            game["lastMove"] = json!(self.script[self.played - 1]);
+        }
+        if let Some(winner) = self.winner() {
+            game["winner"] = json!(winner);
+        }
+        game
+    }
+}
+
+/// The positions of `script`, from the start: placement and side to move.
+fn positions(script: &[&str]) -> Vec<String> {
+    let mut position = Chess::default();
+    let mut all = vec![format!("{} w", position.board())];
+    for uci in script {
+        let played = UciMove::from_ascii(uci.as_bytes())
+            .ok()
+            .and_then(|uci| uci.to_move(&position).ok())
+            .expect("the script is legal");
+        position.play_unchecked(played);
+        let side = if position.turn() == shakmaty::Color::White {
+            "w"
+        } else {
+            "b"
+        };
+        all.push(format!("{} {side}", position.board()));
+    }
+    all
+}
+
+/// The full FEN after `moves`.
+fn full_fen(moves: &[&str]) -> String {
+    let mut position = Chess::default();
+    for uci in moves {
+        let played = UciMove::from_ascii(uci.as_bytes())
+            .ok()
+            .and_then(|uci| uci.to_move(&position).ok())
+            .expect("the script is legal");
+        position.play_unchecked(played);
+    }
+    shakmaty::fen::Fen::from_position(&position, shakmaty::EnPassantMode::Legal).to_string()
+}
+
+/// A simul: it takes players until `starts`, then its host plays every board in turn until each
+/// is over.
+struct Simul {
+    id: String,
+    host: String,
+    starts: Instant,
+    started: bool,
+    finished: bool,
+    applicants: usize,
+    boards: Vec<Board>,
+    /// The board the host is at.
+    focus: usize,
+}
+
+impl Simul {
+    fn json(&self) -> Value {
+        let mut host = json!({ "id": self.host.to_lowercase(), "name": self.host,
+                               "rating": 2400, "title": "FM" });
+        if self.started && !self.finished {
+            host["gameId"] = json!(self.boards[self.focus].id);
+        }
+        json!({ "id": self.id, "host": host, "name": self.host,
+                "fullName": format!("{} simul", self.host),
+                "variants": [{ "key": "standard", "icon": "#", "name": "Standard" }],
+                "isCreated": !self.started, "isRunning": self.started && !self.finished,
+                "isFinished": self.finished, "text": "",
+                "nbApplicants": if self.started { 0 } else { self.applicants },
+                "nbPairings": if self.started { self.boards.len() } else { 0 } })
+    }
+}
+
+/// What a watcher of a simul's board can check: the board's id, every position it went
+/// through, how far it got and whether it is over.
+#[derive(Clone, Debug)]
+pub struct SimulBoard {
+    pub id: String,
+    pub positions: Vec<String>,
+    pub played: usize,
+    pub over: bool,
+    pub winner: Option<&'static str>,
+}
+
 /// Alice's tournament, an arena or a Swiss event. A game still on as it stops pairing is played to
 /// its end, and the event is over after it.
 struct Event {
@@ -515,6 +656,7 @@ struct World {
     event: Option<Event>,
     /// The bulk pairings Alice scheduled, cancelled ones too.
     bulks: Vec<Bulk>,
+    simul: Option<Simul>,
     /// The wall clock at `epoch`, in milliseconds: it runs with the paused one here.
     wall_epoch: i64,
     unknown: BTreeMap<String, usize>,
@@ -575,6 +717,7 @@ impl SimLichess {
                 outgoing_scripts: Vec::new(),
                 event: None,
                 bulks: Vec::new(),
+                simul: None,
                 wall_epoch: std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .expect("a clock after 1970")
@@ -663,6 +806,145 @@ impl SimLichess {
     /// Lichess's wall clock now, in milliseconds: it runs with the paused clock.
     pub fn wall_ms(&self) -> i64 {
         self.world().wall_ms()
+    }
+
+    /// A simul by `host` that takes players for `taking`, then plays one board per script, the
+    /// host white. Its first board is the one the host sits at first.
+    pub fn with_simul(
+        self,
+        id: &str,
+        host: &str,
+        taking: Duration,
+        scripts: Vec<Vec<&'static str>>,
+    ) -> SimLichess {
+        let boards = scripts
+            .into_iter()
+            .enumerate()
+            .map(|(n, script)| Board {
+                id: format!("Sm{n:06}"),
+                opponent: format!("Player{n}"),
+                script,
+                played: 0,
+                over: false,
+                streams: Vec::new(),
+            })
+            .collect();
+        let starts = Instant::now() + taking;
+        self.world().simul = Some(Simul {
+            id: id.to_string(),
+            host: host.to_string(),
+            starts,
+            started: false,
+            finished: false,
+            applicants: 0,
+            boards,
+            focus: 0,
+        });
+        let mut own = self.world().request_rng("SIMUL", id, false);
+        self.run_simul(&mut own);
+        self
+    }
+
+    /// Whether a stream ever fell silent while open, as a fault (`stall_stream`).
+    pub fn stream_fell_silent(&self) -> bool {
+        !self.world().silent.is_empty()
+    }
+
+    /// The simul's boards as they stand.
+    pub fn simul_boards(&self) -> Vec<SimulBoard> {
+        let world = self.world();
+        let Some(simul) = &world.simul else {
+            return Vec::new();
+        };
+        simul
+            .boards
+            .iter()
+            .map(|board| SimulBoard {
+                id: board.id.clone(),
+                positions: positions(&board.script),
+                played: board.played,
+                over: board.over,
+                winner: board.winner(),
+            })
+            .collect()
+    }
+
+    /// Whether the simul started, and whether it finished; and how many applied while it took
+    /// players.
+    pub fn simul_state(&self) -> (bool, bool, usize) {
+        let world = self.world();
+        let simul = world.simul.as_ref().expect("a simul");
+        (simul.started, simul.finished, simul.applicants)
+    }
+
+    /// The simul runs: players apply until it starts, then its host moves on the board he sits
+    /// at, if it is his turn there, and goes on to the next board still on; each opponent
+    /// replies a while after.
+    fn run_simul(&self, rng: &mut Rng) {
+        let this = self.clone();
+        let mut own = Rng::new(rng.next_u64());
+        tokio::spawn(async move {
+            loop {
+                let wait = 1_000 + own.below(3_000) as u64;
+                tokio::time::sleep(Duration::from_millis(wait)).await;
+                let mut world = this.turn(&mut own);
+                let world = &mut *world;
+                let Some(simul) = world.simul.as_mut() else {
+                    return;
+                };
+                if !simul.started {
+                    if Instant::now() < simul.starts {
+                        if world.rng.chance(40) {
+                            simul.applicants += 1;
+                        }
+                        continue;
+                    }
+                    simul.started = true;
+                }
+                let at = simul.focus;
+                let host = simul.host.clone();
+                let board = &simul.boards[at];
+                let reply =
+                    (!board.over && board.played.is_multiple_of(2)).then(|| board.id.clone());
+                // On to the next board still on (this one, when it is the last).
+                let count = simul.boards.len();
+                if let Some(next) = (1..=count)
+                    .map(|step| (at + step) % count)
+                    .find(|n| !simul.boards[*n].over)
+                {
+                    simul.focus = next;
+                }
+                if let Some(id) = reply {
+                    world.simul_move(&id, &host);
+                    let still_on = world
+                        .simul
+                        .as_ref()
+                        .and_then(|simul| simul.boards.iter().find(|board| board.id == id))
+                        .is_some_and(|board| !board.over);
+                    if still_on {
+                        // Mostly quick, now and then long: a minute and more.
+                        let most = if world.rng.chance(20) { 90_000 } else { 8_000 };
+                        let think = Duration::from_millis(1_000 + world.rng.below(most) as u64);
+                        let mut opponent = Rng::new(world.rng.next_u64());
+                        let (sim, id, host) = (this.clone(), id.clone(), host.clone());
+                        tokio::spawn(async move {
+                            tokio::time::sleep(think).await;
+                            let mut world = sim.turn(&mut opponent);
+                            world.simul_move(&id, &host);
+                        });
+                    }
+                }
+                let simul = world.simul.as_mut().expect("the simul");
+                if simul.boards.iter().all(|board| board.over) {
+                    simul.finished = true;
+                    return;
+                }
+                if simul.boards[simul.focus].over {
+                    let on = simul.boards.iter().position(|board| !board.over);
+                    simul.focus = on.unwrap_or(simul.focus);
+                }
+            }
+        });
     }
 
     /// The bulk pairings Alice scheduled, cancelled ones too.
@@ -1177,6 +1459,39 @@ impl SimLichess {
 }
 
 impl World {
+    /// The next move of simul board `id`, sent to its watchers; the game's end is described to
+    /// them again and closes their streams.
+    fn simul_move(&mut self, id: &str, host: &str) {
+        let Some(simul) = self.simul.as_mut() else {
+            return;
+        };
+        let Some(at) = simul.boards.iter().position(|board| board.id == id) else {
+            return;
+        };
+        let board = &mut simul.boards[at];
+        if board.over || board.played == board.script.len() {
+            return;
+        }
+        board.played += 1;
+        board.over = board.played == board.script.len();
+        let uci = board.script[board.played - 1];
+        let mut line = json!({ "fen": board.position(board.played), "lm": uci,
+                               "wc": 600, "bc": 600 });
+        if board.over {
+            line = board.description(host);
+        }
+        let over = board.over;
+        let streams = std::mem::take(&mut board.streams);
+        let kept = self.write(streams, &line);
+        let board = &mut self.simul.as_mut().expect("the simul").boards[at];
+        if over {
+            // Lichess closes a game's stream once it is over.
+            drop(kept);
+        } else {
+            board.streams = kept;
+        }
+    }
+
     fn wall_ms(&self) -> i64 {
         self.wall_epoch + (Instant::now() - self.epoch).as_millis() as i64
     }
@@ -1498,6 +1813,11 @@ impl SimLichess {
         {
             return self.game_stream(rng, url, id);
         }
+        if method == "GET"
+            && let Some(id) = path.strip_prefix("/api/stream/game/")
+        {
+            return self.watch_stream(rng, url, id);
+        }
         if method == "GET" && path == "/api/stream/event" {
             return Ok(self.event_stream(rng, url));
         }
@@ -1599,6 +1919,23 @@ impl SimLichess {
                 )
                 .unwrap())
             }
+            ("GET", "/api/simul") => {
+                let mut lists: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
+                for key in ["pending", "created", "started", "finished"] {
+                    lists.insert(key, Vec::new());
+                }
+                if let Some(simul) = &world.simul {
+                    let key = if simul.finished {
+                        "finished"
+                    } else if simul.started {
+                        "started"
+                    } else {
+                        "created"
+                    };
+                    lists.get_mut(key).expect("a list").push(simul.json());
+                }
+                Ok(json_answer(url, 200, json!(lists)))
+            }
             ("GET", "/api/bulk-pairing") => {
                 let bulks: Vec<Value> = world
                     .bulks
@@ -1646,6 +1983,38 @@ impl SimLichess {
                 .games
                 .get_mut(id)
                 .expect("the game")
+                .streams
+                .extend(streams);
+        }
+        Ok(ndjson_answer(url, receiver))
+    }
+
+    /// A game's stream for anyone watching it, a simul's board here: its description, then each
+    /// move as it is played; a finished game's ends after its description.
+    fn watch_stream(
+        &self,
+        rng: &mut Rng,
+        url: reqwest::Url,
+        id: &str,
+    ) -> Result<reqwest::Response, NetError> {
+        let mut world = self.turn(rng);
+        let percent = world.faults.unavailable;
+        if world.rng.chance(percent) {
+            return Ok(json_answer(url, 503, json!({ "error": "unavailable" })));
+        }
+        let Some(simul) = world.simul.as_ref() else {
+            return not_found(url);
+        };
+        let host = simul.host.clone();
+        let Some(at) = simul.boards.iter().position(|board| board.id == id) else {
+            return not_found(url);
+        };
+        let board = &simul.boards[at];
+        let (description, over) = (board.description(&host), board.over);
+        let (stream, receiver) = Open::quiet();
+        let streams = world.write(vec![stream], &description);
+        if !over {
+            world.simul.as_mut().expect("the simul").boards[at]
                 .streams
                 .extend(streams);
         }

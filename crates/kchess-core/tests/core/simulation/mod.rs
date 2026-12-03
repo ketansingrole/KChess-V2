@@ -14,11 +14,14 @@
 //!   played on the board.
 //! - `bulk`: a bulk pairing between Alice and Bob, scheduled, sometimes cancelled, its games
 //!   played on the board.
+//! - `simuls`: a simul listed while it takes players and runs, its host's boards watched to
+//!   their ends.
 
 mod bulk;
 mod challenges;
 mod correspondence;
 mod live;
+mod simuls;
 mod tournaments;
 
 use std::collections::BTreeMap;
