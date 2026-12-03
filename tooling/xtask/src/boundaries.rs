@@ -5,9 +5,10 @@
 //! levels from `kchess-contracts`. The command line can embed a core through `kchess-service`, and
 //! the app's tests and benchmark can (`embedded-core`), and the compiler alone cannot keep the
 //! rest of their code from reaching into it. This test does: no frontend names `kchess_core`
-//! outside its tests, the shipped app builds no core crate at all, and only the
-//! updater and the picture loader make HTTP requests of their own (`reqwest`). Tests (the app's
-//! `e2e`, `tests.rs` files and inline test modules) may name anything.
+//! outside its tests, only the files that start the core name `kchess_service`, the shipped app
+//! builds no core crate at all, and only the updater and the picture loader make HTTP requests
+//! of their own (`reqwest`). Tests (the app's `e2e`, `tests.rs` files and inline test modules)
+//! may name anything.
 //!
 //! It also holds the app's rules of look that span every page (spinners, named selects, corners,
 //! steady clocks), which no test of one page can see.
@@ -47,7 +48,7 @@ const FRONTENDS: [&str; 13] = [
     "apps/cli/src",
 ];
 
-const RULES: [Rule; 2] = [
+const RULES: [Rule; 3] = [
     Rule {
         needle: "kchess_core",
         why: "frontends call the core by `CoreApi` method name and read `CoreError` and `Level` from \
@@ -56,6 +57,20 @@ const RULES: [Rule; 2] = [
         // The app starts its core through `kchess-client` (and, for its tests and benchmark,
         // `kchess_service::embed`); the command line through `kchess-service`. Neither names it.
         allowed: &[],
+    },
+    Rule {
+        needle: "kchess_service",
+        why: "the app reaches its core through `kchess_client`; `kchess-service` is only in its \
+          build with `embedded-core` (its tests and benchmark), and every check but packaging \
+          builds it so, so a use elsewhere breaks only the shipped app \
+          (tooling/xtask/src/boundaries.rs)",
+        allowed: &[
+            // The app's core in its own process, behind `embedded-core` (`embed`).
+            "apps/gpui/src/core.rs",
+            // The command line serves or embeds the core through it.
+            "apps/cli/src/core.rs",
+            "apps/cli/src/main.rs",
+        ],
     },
     Rule {
         needle: "reqwest",
@@ -323,6 +338,30 @@ fn a_use_outside_the_allowed_files_is_named_with_its_line() {
     assert_eq!(
         offences(&RULE, &files),
         ["apps/gpui/src/page.rs:2: names `kchess_core`: a reason"]
+    );
+}
+
+/// 2026-12-03: the app builds `kchess-service` only with `embedded-core`, which every check but
+/// packaging turns on, so a use outside `core.rs` would compile in them and break only the
+/// shipped build.
+#[test]
+fn the_app_names_the_service_only_where_it_starts_the_core() {
+    let rule = &RULES[1];
+    assert_eq!(rule.needle, "kchess_service");
+    let files = [
+        file("apps/gpui/src/core.rs", "kchess_service::embed()\n"),
+        file("apps/cli/src/core.rs", "use kchess_service::Layout;\n"),
+        file("apps/gpui/src/e2e/mod.rs", "kchess_service::embed()\n"),
+        file(
+            "apps/gpui/src/profile.rs",
+            "fn a() {}\nlet l = kchess_service::Layout::current();\n",
+        ),
+    ];
+    let found = offences(rule, &files);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].starts_with("apps/gpui/src/profile.rs:2: names `kchess_service`"),
+        "{found:?}"
     );
 }
 

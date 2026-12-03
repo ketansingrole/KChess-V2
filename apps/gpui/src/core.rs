@@ -230,10 +230,4 @@ mod tests {
             Some("The KChess core service is missing".into())
         );
     }
-
-    /// The end-to-end tests serve their core in this process.
-    #[test]
-    fn the_tests_embed_their_core() {
-        assert!(EMBEDS);
-    }
 }
