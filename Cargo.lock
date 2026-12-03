@@ -4534,6 +4534,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "kchess-analysis"
+version = "2026.11.11"
+dependencies = [
+ "futures",
+ "gpui-kit",
+ "kchess-app",
+ "kchess-board",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-explorer",
+ "kchess-games",
+ "kchess-hack",
+ "kchess-nav",
+ "kchess-ui",
+ "serde_json",
+ "shakmaty",
+]
+
+[[package]]
 name = "kchess-app"
 version = "2026.11.11"
 dependencies = [
@@ -4812,6 +4831,7 @@ dependencies = [
  "gpui-pre-apple",
  "image",
  "jiff",
+ "kchess-analysis",
  "kchess-app",
  "kchess-background",
  "kchess-board",

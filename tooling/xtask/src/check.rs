@@ -1384,6 +1384,7 @@ checksum = "aa"
         assert_eq!(
             select(&scopes, &packages),
             Selection::Packages(vec![
+                "kchess-analysis".to_string(),
                 "kchess-app".to_string(),
                 "kchess-board".to_string(),
                 "kchess-database".to_string(),
@@ -1467,6 +1468,7 @@ checksum = "aa"
                 "kchess-board",
                 "kchess-nav",
                 "kchess-explorer",
+                "kchess-analysis",
                 "kchess-puzzles",
                 "kchess-history",
                 "kchess-database",
