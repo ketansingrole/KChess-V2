@@ -3,19 +3,26 @@
 //! game (`kchess_domain::online_game`) shows the chat from the events the core sends, loading it
 //! from Lichess whenever it asks to (`Effect::LoadChat`), as the app's driver does. Bob answers
 //! some of the player's lines and speaks after some moves, and a spectator talks too, while the
-//! game's stream drops, stalls and comes back, and the player leaves the game and returns.
+//! game's stream drops, stalls and comes back, and the player leaves the game and returns. A
+//! correspondence game was talked about before KChess first opened it, and Alice's phone, which
+//! sometimes plays her move first, sometimes says something too.
 //!
 //! After every seed: the panel shows the players' chat exactly as Lichess has it, each line once
 //! and in order (the lines said after the game ended, which no stream hears, may be missing from
 //! its end), and the spectators' lines it heard each once in Lichess's order; and the
-//! spectators' chat a watcher reads is Lichess's. Once the game is over the player says "Good
-//! game", and it reaches Lichess.
+//! spectators' chat a watcher reads is Lichess's; nothing the player said reached Lichess twice.
+//! Once the game is over the player says "Good game", and it reaches Lichess, or the core says
+//! it may have.
 //!
 //! The live seeds found: the panel missed the lines said while the stream was down, as the chat
-//! was read only on the game's first `gameFull` (seed 0); a read's answer wiped lines the stream
-//! brought after it was asked for (seed 272); a read Lichess failed was never asked again (seed
-//! 76); and once the game ended its chat was neither read nor sent to, so a "Good game" failed
-//! (seed 0). The correspondence seeds 0, 15 and 0 find the first, third and fourth.
+//! was read only on the game's first `gameFull` (seed 0); a read Lichess failed was never asked
+//! again (seed 19); and once the game ended its chat was neither read nor sent to, so a "Good
+//! game" failed (seed 0). A read's answer also wiped the lines the stream brought after it was
+//! asked for: no seed finds that once a player who left is exempt, so the online game's own test
+//! (`a_chat_reply_keeps_the_lines_heard_after_it_was_asked_for`) holds it. The correspondence
+//! seeds 0, 15 and 0 find the first three too; its seed 874 found a "Good game" whose answer was
+//! lost reported as not sent, and said twice once sent again (seeds 24 and 442 then found the
+//! same when the chat could not be read first).
 
 use futures_util::future::join;
 use kchess_contracts::CoreEvent;
@@ -35,6 +42,13 @@ const GAME: &str = "Chat1234";
 const SCRIPT: [&str; 13] = [
     "e2e4", "e7e5", "g1f3", "d7d6", "f1c4", "c8g4", "b1c3", "g7g6", "f3e5", "g4d1", "c4f7", "e8e7",
     "c3d5",
+];
+
+/// What was said in the correspondence game before KChess first opened it.
+const HISTORY: [(&str, &str, &str); 3] = [
+    (chat::PLAYER, "Bob", "Good luck"),
+    (chat::PLAYER, "Alice", "You too"),
+    (chat::SPECTATOR, "Carol", "Following this one"),
 ];
 
 /// What the app knows of the game at each moment: the player's account, chat shown.
@@ -155,6 +169,11 @@ struct Said {
 /// What the player says once the game is over.
 const GOOD_GAME: &str = "Good game";
 
+/// A send Lichess may have done: the player looks at the chat rather than send it again.
+fn unsure(cause: &kchess_contracts::CoreError) -> bool {
+    cause.message.starts_with("Lichess may have sent")
+}
+
 /// The player talks while the game is on: a new line now and then, in either room, and the same
 /// line again after a send that failed. The panel follows the core's events meanwhile.
 async fn talk(panel: &mut Panel<'_>, sim: &SimLichess, rng: &mut Rng) -> Said {
@@ -178,7 +197,7 @@ async fn talk(panel: &mut Panel<'_>, sim: &SimLichess, rng: &mut Rng) -> Said {
                 .core
                 .call("sendChat", vec![json!(GAME), json!(room), json!(text)])
                 .await;
-            if sent.is_err() && rng.chance(50) {
+            if sent.as_ref().is_err_and(|cause| !unsure(cause)) && rng.chance(50) {
                 retry = Some((text.clone(), room));
             }
             said.sends.push((text, room, sent.is_err()));
@@ -197,7 +216,7 @@ async fn talk(panel: &mut Panel<'_>, sim: &SimLichess, rng: &mut Rng) -> Said {
                 )
                 .await;
             said.after = Some(sent.as_ref().err().map(|cause| cause.message.clone()));
-            if sent.is_ok() {
+            if sent.as_ref().is_ok() || sent.as_ref().is_err_and(unsure) {
                 break;
             }
             tokio::time::sleep(Duration::from_millis(1_000 + rng.below(5_000) as u64)).await;
@@ -215,9 +234,13 @@ fn shows_all(shown: &[(String, String)], lines: &[(String, String)], said_while_
 fn simulate(seed: u64, rng: &mut Rng, speed: Speed) {
     paused(async {
         let started = Instant::now();
-        let sim = SimLichess::new(seed)
+        let mut sim = SimLichess::new(seed)
             .with_game(GAME, speed, SCRIPT.to_vec())
             .with_chat(GAME);
+        if speed == Speed::Correspondence {
+            // A correspondence game is talked about before KChess first opens it.
+            sim = sim.with_chat_history(GAME, &HISTORY);
+        }
         let profile = open(&sim);
         let mut panel = Panel::new(&profile);
         assert!(
@@ -249,25 +272,48 @@ fn simulate(seed: u64, rng: &mut Rng, speed: Speed) {
         if tracing() {
             eprintln!("{} at {:?}", context(&panel), Instant::now() - started);
         }
-        // The game's last events reach the panel, and the loads they ask for land.
+        // The game's last events reach the panel, and the loads they ask for land; unless the
+        // player had left the game when it ended, so the board never heard, nor the panel.
         let since = Instant::now();
-        loop {
-            panel.follow().await;
-            let shown = panel.shown(ChatRoom::Player);
-            if shows_all(&shown, &players, players_on) || since.elapsed() > super::SETTLE {
-                break;
+        if !run.ended_away {
+            loop {
+                panel.follow().await;
+                let shown = panel.shown(ChatRoom::Player);
+                if shows_all(&shown, &players, players_on) || since.elapsed() > super::SETTLE {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(250)).await;
             }
-            tokio::time::sleep(Duration::from_millis(250)).await;
         }
         assert!(
-            shows_all(&panel.shown(ChatRoom::Player), &players, players_on),
+            run.ended_away || shows_all(&panel.shown(ChatRoom::Player), &players, players_on),
             "the players' chat is not Lichess's: {}",
             context(&panel)
         );
-        // The game's chat stays open once it is over: a "Good game" reaches Lichess.
-        if let Some(failed) = &said.after {
+        // Nothing the player said reached Lichess twice: a send whose answer was lost was read
+        // back from the chat, not sent again.
+        for line in players.iter().chain(&spectators) {
+            let times = players
+                .iter()
+                .chain(&spectators)
+                .filter(|said| *said == line)
+                .count();
             assert!(
-                failed.is_none() && players.contains(&("Alice".to_string(), GOOD_GAME.to_string())),
+                line.0 != "Alice" || times == 1,
+                "{line:?} reached Lichess {times} times: {}",
+                context(&panel)
+            );
+        }
+        // The game's chat stays open once it is over: a "Good game" reaches Lichess. A game left
+        // before it ended is no longer the board's to chat in.
+        if let Some(failed) = said.after.as_ref().filter(|_| !run.ended_away) {
+            let unsure = failed
+                .as_deref()
+                .is_some_and(|failed| failed.starts_with("Lichess may have sent"));
+            assert!(
+                unsure
+                    || failed.is_none()
+                        && players.contains(&("Alice".to_string(), GOOD_GAME.to_string())),
                 "the \"Good game\" after the game failed: {}",
                 context(&panel)
             );
@@ -321,4 +367,20 @@ fn random_correspondence_chats_show_what_lichess_has() {
         let seed = rng.next_u64();
         simulate(seed, rng, Speed::Correspondence);
     });
+}
+
+/// Seeds past those each run tries that found a failure, replayed every run.
+#[test]
+fn chat_failures_found_past_the_first_seeds_stay_fixed() {
+    for (seed, speed) in [
+        // A "Good game" whose answer was lost was reported as not sent, and said twice.
+        (874, Speed::Correspondence),
+        // A line sent again after a lost answer, the chat unread before it, was said twice.
+        (442, Speed::Rapid),
+    ] {
+        // As `random::check` runs seed `seed`.
+        let mut rng = Rng::new(seed);
+        let derived = rng.next_u64();
+        simulate(derived, &mut rng, speed);
+    }
 }

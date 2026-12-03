@@ -1885,6 +1885,48 @@ async fn sends_and_reads_the_player_chat_of_the_live_game() {
     online.close();
 }
 
+/// A chat line Lichess said though its answer failed was reported as not sent, and the player
+/// who sent it again said it twice: the chat is read to tell. One Lichess did not say still fails
+/// with its cause, so it may be sent again.
+#[tokio::test]
+async fn a_chat_line_whose_answer_failed_is_read_back() {
+    for said in [true, false] {
+        let posted = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen_post = Arc::clone(&posted);
+        let (_host, _fixture, online) =
+            playing(move |seen| match (seen.method.as_str(), seen.path()) {
+                ("POST", "/api/board/game/AbCd1234/chat") => {
+                    seen_post.store(said, std::sync::atomic::Ordering::SeqCst);
+                    Some(Reply::Json(
+                        503,
+                        json!({ "error": "unavailable" }).to_string(),
+                    ))
+                }
+                ("GET", "/api/board/game/AbCd1234/chat") => {
+                    let mut lines = vec![json!({ "user": "Alice", "text": "Good luck" })];
+                    if seen_post.load(std::sync::atomic::Ordering::SeqCst) {
+                        lines.push(json!({ "user": "Alice", "text": "Good luck" }));
+                    }
+                    Some(Reply::Json(200, json!(lines).to_string()))
+                }
+                _ => None,
+            })
+            .await;
+        let sent = online.send_chat("AbCd1234", "player", "Good luck").await;
+        if said {
+            sent.unwrap();
+        } else {
+            assert_eq!(
+                sent.unwrap_err().kind,
+                Some(kchess_contracts::ErrorKind::Unavailable)
+            );
+        }
+        drop(posted);
+        online.cancel();
+        online.close();
+    }
+}
+
 /// A game's chat stays open once the game is over, as on Lichess: a "Good game" sent then was
 /// refused ("Reconnect to this game before chatting"), and so was the read of the chat when the
 /// game's stream came back to show it over. Only that game's.

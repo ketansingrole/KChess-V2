@@ -66,8 +66,9 @@ team: each answer and message is given once, what KChess says of it is what Lich
 team page reads back as Lichess has it.
 `chat` plays a real-time or correspondence game whose players and spectators talk, Alice too, as
 the app's online game shows it: the panel ends with the players' chat exactly as Lichess has it,
-through dropped streams and failed reads, the spectators' lines it heard in Lichess's order, and a
-"Good game" after the end reaches Lichess.
+through dropped streams and failed reads, a correspondence game's earlier chat and its phone's
+lines included, the spectators' lines it heard in Lichess's order; no line reaches Lichess twice,
+and a "Good game" after the end reaches it.
 `simuls` lists a simul while it takes players and runs, and watches its host's boards through
 dropped, failed and silent streams: each watch shows only its game's positions, in order, keeps
 up with it and ends on its last one.

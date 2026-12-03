@@ -56,7 +56,12 @@ async fn a_live_games_calls_reach_lichess_until_it_is_left() {
         ),
     ] {
         core.call(method, args).await.expect(method);
-        assert_eq!(fixture.to(path).len(), 1, "{method}");
+        // Sent once; a chat line is read back from the chat only when its answer is lost.
+        let posted = fixture
+            .to(path)
+            .into_iter()
+            .filter(|seen| seen.method == "POST");
+        assert_eq!(posted.count(), 1, "{method}");
     }
     let chat = core.call("onlineChat", vec![game.clone()]).await.unwrap();
     assert_eq!(chat[0]["text"], json!("You too"));

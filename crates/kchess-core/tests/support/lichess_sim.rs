@@ -977,6 +977,18 @@ impl SimLichess {
         self
     }
 
+    /// Lines said in game `id` before KChess first opens it: each its room, who said it, and
+    /// what.
+    pub fn with_chat_history(self, id: &str, lines: &[(&'static str, &str, &str)]) -> SimLichess {
+        {
+            let mut world = self.world();
+            for (room, user, text) in lines {
+                world.say(id, room, user, text);
+            }
+        }
+        self
+    }
+
     /// Game `id`'s chat in `room` (`chat::PLAYER` or `chat::SPECTATOR`): who said each line and
     /// what, in order, with how many of them were said before the game ended.
     pub fn chat(&self, id: &str, room: &str) -> (Vec<(String, String)>, usize) {
@@ -1837,6 +1849,16 @@ impl SimLichess {
                 }
                 world.phone_moves.push((id.clone(), ply, Instant::now()));
                 world.play(&id);
+                // Alice says something from her phone now and then, where KChess hears it only
+                // on the game's stream, or by reading the chat.
+                let on = world
+                    .games
+                    .get(&id)
+                    .is_some_and(|game| game.chat.chatty && !game.over);
+                if on && world.rng.chance(40) {
+                    let text = format!("Alice's phone at ply {ply}");
+                    world.say(&id, chat::PLAYER, "Alice", &text);
+                }
             }
             if !this.over(&id) {
                 this.reply_later(&mut own, &id, ply);

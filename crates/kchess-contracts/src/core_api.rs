@@ -386,6 +386,8 @@ core_api! {
         /// The private player chat of the game on the board, or of the one that last ended there
         /// (needs the setting on).
         OnlineChat = "onlineChat" fn online_chat(id: GameId) -> Vec<ChatLine>;
+        /// Say a line in a room of that game's chat. One whose answer was lost is read back from
+        /// the chat, never sent again.
         SendChat = "sendChat" fn send_chat(id: GameId, room: ChatRoom, text: ChatText) -> ();
         /// Online/playing/signal of the given users, for the game in progress.
         Presence = "presence" fn presence(usernames: PresenceUsers) -> PresenceReport;
