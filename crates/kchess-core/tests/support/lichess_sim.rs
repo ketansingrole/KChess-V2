@@ -13,7 +13,8 @@
 //! Alice's challenges (accepts, declines or ignores them) and sends her his, which he may
 //! withdraw. As on Lichess, a challenge Alice withdraws after Bob accepted it aborts its game
 //! before either side has moved. In an arena, Lichess pairs Alice with Bob a moment after each
-//! game ends, for as long as she is in it, not paused, and the arena runs.
+//! game ends, for as long as she is in it, not paused, and the arena runs; in a Swiss event, once
+//! a round, each round starting a while after the last one's game ended.
 //!
 //! The seed decides the faults: how long each answer and each of Bob's moves takes, which lines
 //! arrive split across chunks, which streams drop or fall silent and when, and what becomes of
@@ -214,8 +215,8 @@ struct Game {
     over: bool,
     /// Over before a move: the challenge was withdrawn just after Bob accepted it.
     aborted: bool,
-    /// The arena that paired it.
-    tournament: Option<String>,
+    /// The event that paired it: an arena's id, or a Swiss event's.
+    tournament: Option<(Kind, String)>,
     streams: Vec<Open>,
 }
 
@@ -294,8 +295,10 @@ impl Game {
             game["status"] = json!({ "id": 30, "name": "mate" });
             game["winner"] = json!("white");
         }
-        if let Some(arena) = &self.tournament {
-            game["tournamentId"] = json!(arena);
+        match &self.tournament {
+            Some((Kind::Arena { .. }, id)) => game["tournamentId"] = json!(id),
+            Some((Kind::Swiss { .. }, id)) => game["swissId"] = json!(id),
+            None => {}
         }
         game
     }
@@ -307,23 +310,37 @@ impl Game {
                 "variant": { "key": "standard" }, "secondsLeft": 259200,
                 "opponent": { "id": "bob", "username": "Bob" },
                 "compat": { "board": true, "bot": false } });
-        if let Some(arena) = &self.tournament {
-            playing["tournamentId"] = json!(arena);
+        match &self.tournament {
+            Some((Kind::Arena { .. }, id)) => playing["tournamentId"] = json!(id),
+            Some((Kind::Swiss { .. }, id)) => playing["swissId"] = json!(id),
+            None => {}
         }
         playing
     }
 }
 
-/// Alice's arena. Lichess pairs her with Bob a moment after she joins and after each of its
-/// games ends, while she is in it and not paused, until it ends; a game still on then is played
-/// to its end, and the arena is over after it.
-struct Arena {
+/// How an event pairs.
+#[derive(Clone, Copy, Debug)]
+enum Kind {
+    /// An arena: it pairs Alice a moment after she joins and after each of her games ends, while
+    /// she is in it and not paused, for `length` from her first join.
+    Arena { length: Duration },
+    /// A Swiss event of `rounds` rounds: each starts `interval` after the last one's game ended
+    /// (after Alice's first join for the first), and pairs her if she is in it and not withdrawn.
+    Swiss { rounds: usize, interval: Duration },
+}
+
+/// Alice's tournament, an arena or a Swiss event. A game still on as it stops pairing is played to
+/// its end, and the event is over after it.
+struct Event {
     id: String,
+    kind: Kind,
     script: Vec<&'static str>,
-    /// How long it pairs, from Alice's first join.
-    length: Duration,
-    /// When it stops pairing, once Alice first joined.
+    /// An arena's end of pairing, once Alice first joined.
     ends: Option<Instant>,
+    /// A Swiss event's rounds started, and when the last one's game ended (or she first joined).
+    round: usize,
+    rested_from: Option<Instant>,
     /// Alice is in it, and whether she paused (withdrew): a paused player is not paired.
     joined: bool,
     paused: bool,
@@ -334,8 +351,45 @@ struct Arena {
     log: Vec<(&'static str, Instant)>,
 }
 
-impl Arena {
+impl Event {
+    fn new(id: &str, kind: Kind, script: Vec<&'static str>) -> Event {
+        Event {
+            id: id.to_string(),
+            kind,
+            script,
+            ends: None,
+            round: 0,
+            rested_from: None,
+            joined: false,
+            paused: false,
+            finished: false,
+            games: Vec::new(),
+            log: Vec::new(),
+        }
+    }
+
+    /// Its endpoints' path piece: `tournament` for an arena, `swiss` for a Swiss event.
+    fn path(&self) -> &'static str {
+        match self.kind {
+            Kind::Arena { .. } => "tournament",
+            Kind::Swiss { .. } => "swiss",
+        }
+    }
+
+    fn busy(&self, games: &BTreeMap<String, Game>) -> bool {
+        self.games
+            .last()
+            .is_some_and(|id| games.get(id).is_some_and(|game| !game.over))
+    }
+
     fn detail(&self, games: &BTreeMap<String, Game>) -> Value {
+        match self.kind {
+            Kind::Arena { length } => self.arena_detail(games, length),
+            Kind::Swiss { rounds, interval } => self.swiss_detail(rounds, interval),
+        }
+    }
+
+    fn arena_detail(&self, games: &BTreeMap<String, Game>, length: Duration) -> Value {
         let mut detail = json!({
             "id": self.id, "fullName": "Simulated Rapid Arena",
             "clock": { "limit": 600, "increment": 0 }, "variant": "standard", "rated": false,
@@ -350,7 +404,7 @@ impl Arena {
                 .duration_since(std::time::UNIX_EPOCH)
                 .expect("a clock after 1970");
             let left = ends.saturating_duration_since(Instant::now()) + Duration::from_secs(60);
-            let minutes = self.length.as_secs() / 60 + 1;
+            let minutes = length.as_secs() / 60 + 1;
             let starts = (wall + left).as_millis() as i64 - minutes as i64 * 60_000;
             detail["minutes"] = json!(minutes);
             detail["startsAt"] = json!(kchess_domain::calendar::iso_millis(starts));
@@ -364,6 +418,30 @@ impl Arena {
             if let Some(id) = playing {
                 detail["me"]["gameId"] = json!(id);
             }
+        }
+        detail
+    }
+
+    fn swiss_detail(&self, rounds: usize, interval: Duration) -> Value {
+        let status = if self.finished {
+            "finished"
+        } else if self.round > 0 {
+            "started"
+        } else {
+            "created"
+        };
+        let mut detail = json!({
+            "id": self.id, "name": "Simulated Rapid Swiss", "status": status,
+            "variant": "standard", "rated": false, "clock": { "limit": 600, "increment": 0 },
+            "round": self.round, "nbRounds": rounds, "nbPlayers": 2,
+            "startsAt": "2026-12-01T18:00:00Z"
+        });
+        if let Some(from) = self
+            .rested_from
+            .filter(|_| !self.finished && self.round < rounds)
+        {
+            let left = (from + interval).saturating_duration_since(Instant::now());
+            detail["nextRound"] = json!({ "in": left.as_secs() });
         }
         detail
     }
@@ -391,7 +469,7 @@ struct World {
     answers: Vec<(String, &'static str, bool)>,
     /// The script of each challenge KChess sends, in turn.
     outgoing_scripts: Vec<Vec<&'static str>>,
-    arena: Option<Arena>,
+    event: Option<Event>,
     unknown: BTreeMap<String, usize>,
 }
 
@@ -448,7 +526,7 @@ impl SimLichess {
                 phone_moves: Vec::new(),
                 answers: Vec::new(),
                 outgoing_scripts: Vec::new(),
-                arena: None,
+                event: None,
                 unknown: BTreeMap::new(),
             })),
         }
@@ -470,57 +548,64 @@ impl SimLichess {
 
     /// Arena `id`, whose games play `script`; it pairs for `length` from Alice's first join.
     pub fn with_arena(self, id: &str, length: Duration, script: Vec<&'static str>) -> SimLichess {
-        self.world().arena = Some(Arena {
-            id: id.to_string(),
-            script,
-            length,
-            ends: None,
-            joined: false,
-            paused: false,
-            finished: false,
-            games: Vec::new(),
-            log: Vec::new(),
-        });
+        self.world().event = Some(Event::new(id, Kind::Arena { length }, script));
         self
     }
 
-    /// Whether the arena still pairs: Alice has not joined yet, or its length has not passed.
-    pub fn arena_pairs(&self) -> bool {
-        self.world().arena.as_ref().is_some_and(|arena| {
-            !arena.finished && arena.ends.is_none_or(|ends| Instant::now() < ends)
+    /// Swiss event `id` of `rounds` rounds, whose games play `script`; each round starts
+    /// `interval` after the last one's game ended, the first after Alice first joins.
+    pub fn with_swiss(
+        self,
+        id: &str,
+        rounds: usize,
+        interval: Duration,
+        script: Vec<&'static str>,
+    ) -> SimLichess {
+        self.world().event = Some(Event::new(id, Kind::Swiss { rounds, interval }, script));
+        self
+    }
+
+    /// Whether the event still pairs: Alice has not joined yet, or it has more to pair.
+    pub fn event_pairs(&self) -> bool {
+        self.world().event.as_ref().is_some_and(|event| {
+            !event.finished
+                && match event.kind {
+                    Kind::Arena { .. } => event.ends.is_none_or(|ends| Instant::now() < ends),
+                    Kind::Swiss { rounds, .. } => event.round < rounds,
+                }
         })
     }
 
-    /// The games the arena paired, in order.
-    pub fn arena_games(&self) -> Vec<String> {
+    /// The games the event paired, in order.
+    pub fn event_games(&self) -> Vec<String> {
         self.world()
-            .arena
+            .event
             .as_ref()
-            .map_or_else(Vec::new, |arena| arena.games.clone())
+            .map_or_else(Vec::new, |event| event.games.clone())
     }
 
-    /// Whether the arena is over: it stopped pairing and its last game ended.
-    pub fn arena_finished(&self) -> bool {
+    /// Whether the event is over: it stopped pairing and its last game ended.
+    pub fn event_finished(&self) -> bool {
         self.world()
-            .arena
+            .event
             .as_ref()
-            .is_some_and(|arena| arena.finished)
+            .is_some_and(|event| event.finished)
     }
 
-    /// Whether Alice is in the arena, and whether she paused.
-    pub fn arena_place(&self) -> (bool, bool) {
+    /// Whether Alice is in the event, and whether she paused.
+    pub fn event_place(&self) -> (bool, bool) {
         self.world()
-            .arena
+            .event
             .as_ref()
-            .map_or((false, false), |arena| (arena.joined, arena.paused))
+            .map_or((false, false), |event| (event.joined, event.paused))
     }
 
-    /// Each join and withdrawal Lichess did in the arena, with when.
-    pub fn arena_log(&self) -> Vec<(&'static str, Instant)> {
+    /// Each join and withdrawal Lichess did in the event, with when.
+    pub fn event_log(&self) -> Vec<(&'static str, Instant)> {
         self.world()
-            .arena
+            .event
             .as_ref()
-            .map_or_else(Vec::new, |arena| arena.log.clone())
+            .map_or_else(Vec::new, |event| event.log.clone())
     }
 
     pub fn faults(&self) -> Faults {
@@ -641,38 +726,63 @@ impl SimLichess {
         }
     }
 
-    /// Lichess pairs the arena while it runs: a moment after Alice joins and after each of its
-    /// games ends, while she is in it and not paused. Started at her first join.
+    /// Lichess pairs the event while it runs, as its kind does (`Kind`). Started at Alice's
+    /// first join.
     fn pair_while_open(&self, rng: &mut Rng) {
         let this = self.clone();
         let mut own = Rng::new(rng.next_u64());
         tokio::spawn(async move {
             loop {
-                let wait = Duration::from_millis(200 + own.below(3_000) as u64);
-                tokio::time::sleep(wait).await;
+                let kind = this.world().event.as_ref().map(|event| event.kind);
+                let wait = match kind {
+                    Some(Kind::Arena { .. }) => 200 + own.below(3_000) as u64,
+                    Some(Kind::Swiss { .. }) => 500,
+                    None => return,
+                };
+                tokio::time::sleep(Duration::from_millis(wait)).await;
                 let mut world = this.turn(&mut own);
                 let world = &mut *world;
-                let Some(arena) = world.arena.as_mut() else {
+                let Some(event) = world.event.as_mut() else {
                     return;
                 };
-                let busy = arena
-                    .games
-                    .last()
-                    .is_some_and(|id| world.games.get(id).is_some_and(|game| !game.over));
-                if arena.ends.is_some_and(|ends| Instant::now() >= ends) {
-                    if !busy {
-                        arena.finished = true;
-                        return;
+                let busy = event.busy(&world.games);
+                let pairs = match event.kind {
+                    Kind::Arena { .. } => {
+                        if event.ends.is_some_and(|ends| Instant::now() >= ends) {
+                            event.finished = !busy;
+                            if event.finished {
+                                return;
+                            }
+                            continue;
+                        }
+                        !busy
                     }
-                    continue;
-                }
-                if !arena.joined || arena.paused || busy {
+                    Kind::Swiss { rounds, interval } => {
+                        if busy {
+                            event.rested_from = None;
+                            continue;
+                        }
+                        let from = *event.rested_from.get_or_insert_with(Instant::now);
+                        if Instant::now() < from + interval {
+                            continue;
+                        }
+                        if event.round == rounds {
+                            event.finished = true;
+                            return;
+                        }
+                        // The round starts: Alice sits it out if she is not in the event.
+                        event.round += 1;
+                        event.rested_from = None;
+                        true
+                    }
+                };
+                if !pairs || !event.joined || event.paused {
                     continue;
                 }
                 let id = format!("Tg{:06}", world.games.len() + 1);
-                let mut game = Game::new(Speed::Rapid, arena.script.clone());
-                game.tournament = Some(arena.id.clone());
-                arena.games.push(id.clone());
+                let mut game = Game::new(Speed::Rapid, event.script.clone());
+                game.tournament = Some((event.kind, event.id.clone()));
+                event.games.push(id.clone());
                 let start = json!({ "type": "gameStart", "game": game.reference(&id) });
                 world.games.insert(id, game);
                 world.broadcast(&start);
@@ -680,11 +790,13 @@ impl SimLichess {
         });
     }
 
-    /// `POST /api/tournament/{id}/join` or `/withdraw`: in an arena, withdrawing pauses.
-    fn arena_post(
+    /// `POST /api/tournament/{id}/join` or `/withdraw`, or the same under `/api/swiss/`:
+    /// withdrawing pauses, and a join again comes back.
+    fn event_post(
         &self,
         rng: &mut Rng,
         url: reqwest::Url,
+        path: &str,
         id: &str,
         action: &str,
     ) -> Result<reqwest::Response, NetError> {
@@ -696,10 +808,14 @@ impl SimLichess {
             }
             let lose = world.faults.lose_answer;
             let lost = world.rng.chance(lose);
-            let Some(arena) = world.arena.as_mut().filter(|arena| arena.id == id) else {
+            let Some(event) = world
+                .event
+                .as_mut()
+                .filter(|event| event.id == id && event.path() == path)
+            else {
                 return not_found(url);
             };
-            if arena.finished {
+            if event.finished {
                 return Ok(json_answer(
                     url,
                     400,
@@ -708,18 +824,18 @@ impl SimLichess {
             }
             let first_join = match action {
                 "join" => {
-                    arena.joined = true;
-                    arena.paused = false;
-                    arena.log.push(("join", Instant::now()));
-                    let first = arena.ends.is_none();
-                    if first {
-                        arena.ends = Some(Instant::now() + arena.length);
+                    event.joined = true;
+                    event.paused = false;
+                    event.log.push(("join", Instant::now()));
+                    let first = event.log.iter().filter(|(what, _)| *what == "join").count() == 1;
+                    if let (true, Kind::Arena { length }) = (first, event.kind) {
+                        event.ends = Some(Instant::now() + length);
                     }
                     first
                 }
                 "withdraw" => {
-                    arena.paused = true;
-                    arena.log.push(("withdraw", Instant::now()));
+                    event.paused = true;
+                    event.log.push(("withdraw", Instant::now()));
                     false
                 }
                 _ => return not_found(url),
@@ -1174,12 +1290,14 @@ impl SimLichess {
         {
             return self.challenge_post(rng, url, rest);
         }
-        if method == "POST"
-            && let Some((id, action)) = path
-                .strip_prefix("/api/tournament/")
-                .and_then(|rest| rest.split_once('/'))
-        {
-            return self.arena_post(rng, url, id, action);
+        for piece in ["tournament", "swiss"] {
+            if method == "POST"
+                && let Some((id, action)) = path
+                    .strip_prefix(&format!("/api/{piece}/"))
+                    .and_then(|rest| rest.split_once('/'))
+            {
+                return self.event_post(rng, url, piece, id, action);
+            }
         }
         let mut world = self.turn(rng);
         let percent = world.faults.unavailable;
@@ -1205,17 +1323,40 @@ impl SimLichess {
                 let (inbox, outbox) = (listed(true), listed(false));
                 Ok(json_answer(url, 200, json!({ "in": inbox, "out": outbox })))
             }
-            ("GET", arena_path)
-                if world.arena.as_ref().is_some_and(|arena| {
-                    arena_path.strip_prefix("/api/tournament/") == Some(arena.id.as_str())
+            ("GET", event_path)
+                if world.event.as_ref().is_some_and(|event| {
+                    event_path == format!("/api/{}/{}", event.path(), event.id)
                 }) =>
             {
                 let detail = world
-                    .arena
+                    .event
                     .as_ref()
-                    .expect("the arena")
+                    .expect("the event")
                     .detail(&world.games);
                 Ok(json_answer(url, 200, detail))
+            }
+            // A Swiss event's standing, one player a line.
+            ("GET", results)
+                if world
+                    .event
+                    .as_ref()
+                    .is_some_and(|event| results == format!("/api/swiss/{}/results", event.id)) =>
+            {
+                let lines = [
+                    json!({ "rank": 1, "points": 1, "tieBreak": 0, "rating": 1500, "username": "Alice" }),
+                    json!({ "rank": 2, "points": 0, "tieBreak": 0, "rating": 1500, "username": "Bob" }),
+                ];
+                let text = lines
+                    .iter()
+                    .map(|line| format!("{line}\n"))
+                    .collect::<String>();
+                Ok(answer(
+                    url,
+                    200,
+                    &[("content-type", "application/x-ndjson")],
+                    stream::iter([Ok(Bytes::from(text))]),
+                )
+                .unwrap())
             }
             ("GET", "/api/users/status") => Ok(json_answer(
                 url,

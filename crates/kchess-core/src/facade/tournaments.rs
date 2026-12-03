@@ -264,26 +264,27 @@ impl TournamentsApi for Core {
         };
         let (detail, signed) =
             tournaments::tournament_signed(lichess, system, &id.0, &account.0, page).await?;
-        if system == TournamentSystem::Arena {
-            // An arena that is over is over for every account.
-            if detail.summary.status == TournamentStatus::Finished {
-                self.forget_tournament(system, &id.0, None, None, Forget::Change)
-                    .await?;
-            } else if was_kept
-                // An anonymous answer (the login unreadable) has no place for anyone.
-                && signed
-                && detail.me.as_ref().is_none_or(|me| me.withdraw)
-            {
-                // `me` is the looked-up account's place only: another account's stays.
-                self.forget_tournament(
-                    system,
-                    &id.0,
-                    Some(&account.0),
-                    Some(changes),
-                    Forget::Lookup,
-                )
+        // An event that is over is over for every account. A finished Swiss event's was kept
+        // for good (2026-12-03, `simulation::tournaments`), its account's stream open for it.
+        if detail.summary.status == TournamentStatus::Finished {
+            self.forget_tournament(system, &id.0, None, None, Forget::Change)
                 .await?;
-            }
+        } else if system == TournamentSystem::Arena
+            && was_kept
+            // An anonymous answer (the login unreadable) has no place for anyone.
+            && signed
+            && detail.me.as_ref().is_none_or(|me| me.withdraw)
+        {
+            // `me` is the looked-up account's place only: another account's stays. A Swiss
+            // event's detail says nothing of the account's place.
+            self.forget_tournament(
+                system,
+                &id.0,
+                Some(&account.0),
+                Some(changes),
+                Forget::Lookup,
+            )
+            .await?;
         }
         Ok(detail)
     }

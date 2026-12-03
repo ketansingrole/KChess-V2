@@ -10,7 +10,8 @@
 //!   played, in a game that comes back to the same position.
 //! - `challenges`: challenges sent, withdrawn and abandoned; challenges received, accepted,
 //!   declined and withdrawn by Bob; and the games they start.
-//! - `tournaments`: an arena joined, paused and joined again, each pairing played on the board.
+//! - `tournaments`: an arena or a Swiss event joined, paused and joined again, each pairing
+//!   played on the board.
 
 mod challenges;
 mod correspondence;
