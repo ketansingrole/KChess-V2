@@ -321,8 +321,8 @@ older one; nothing tries to make two versions work together.
   service stops. Both configure it through `kchess_client::Layout` (`layout.rs`): the profile, the
   engines, the speech helper, the service binary and the test switches, read once as the frontend
   starts. `kchess-client` does not depend on the core: an embedded core is opened by
-  `kchess_service::embed`, which the CLI's `core.rs` passes in, and the app's only with its
-  `embedded-core` feature (its tests and benchmark), so neither the crates the app is built from
+  `kchess_service::embed`, which the CLI's `core.rs` passes in, and the app's only in its tests
+  and with its `embedded-core` feature (the benchmark), so neither the crates the app is built from
   nor the shipped app rebuild when the core changes.
 - One protocol, wherever the core runs. A core in the frontend's own process is served by the
   service's own connection handler (`server::handle`) over an in-process pipe
@@ -337,8 +337,8 @@ older one; nothing tries to make two versions work together.
   seconds after they disconnect.
 - **A core in this process.** `KCHESS_CORE_MODE=embedded` serves the core in the frontend's own
   process for tests that need no second process (the app's end-to-end tests), over the protocol.
-  The app can only with `embedded-core`; a build without it that finds no service beside it says
-  the service is missing, rather than run a core the command line and other windows cannot share.
+  The app can only in its tests and with `embedded-core`; a build without it that finds no service
+  beside it says the service is missing, rather than run a core the command line and other windows cannot share.
 
 ## Install, update and uninstall
 

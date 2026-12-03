@@ -13,8 +13,8 @@ binary shipped beside the frontend when none runs (`docs/shared-core.md`); with 
 the core runs in the frontend's own process, as `kchess-cli --embedded` does, opened by `embed`
 (`kchess_service::embed`, which only the programs that host the core name). The crates the app is
 built from depend on `kchess-client` alone, so they never build the core, and neither does the
-shipped app: it embeds a core only with its `embedded-core` feature, which its tests and its
-benchmark turn on (xtask's `boundaries` test). Only one core may hold a profile at a time (`profile.lock`).
+shipped app: it embeds a core only in its tests and with its `embedded-core` feature, which its
+benchmark turns on (xtask's `boundaries` test). Only one core may hold a profile at a time (`profile.lock`).
 
 A frontend calls the core with typed calls: `CoreHandle::request(call)` takes one of
 `kchess_contracts::calls` and answers in its shape. A call by method name is plumbing (the CLI's

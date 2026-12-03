@@ -3,7 +3,7 @@
 //!
 //! The app and the CLI talk to the core by `CoreApi` method name, and read its errors and log
 //! levels from `kchess-contracts`. The command line can embed a core through `kchess-service`, and
-//! the app's tests and benchmark can (`embedded-core`), and the compiler alone cannot keep the
+//! the app's tests and benchmark (`embedded-core`) can, and the compiler alone cannot keep the
 //! rest of their code from reaching into it. This test does: no frontend names `kchess_core`
 //! outside its tests, only the files that start the core name `kchess_service`, the shipped app
 //! builds no core crate at all, and only the updater and the picture loader make HTTP requests
@@ -61,9 +61,8 @@ const RULES: [Rule; 3] = [
     Rule {
         needle: "kchess_service",
         why: "the app reaches its core through `kchess_client`; `kchess-service` is only in its \
-          build with `embedded-core` (its tests and benchmark), and every check but packaging \
-          builds it so, so a use elsewhere breaks only the shipped app \
-          (tooling/xtask/src/boundaries.rs)",
+          tests and its build with `embedded-core` (the benchmark), so a use elsewhere compiles \
+          in them and breaks the app as it ships (tooling/xtask/src/boundaries.rs)",
         allowed: &[
             // The app's core in its own process, behind `embedded-core` (`embed`).
             "apps/gpui/src/core.rs",
@@ -341,9 +340,9 @@ fn a_use_outside_the_allowed_files_is_named_with_its_line() {
     );
 }
 
-/// 2026-12-03: the app builds `kchess-service` only with `embedded-core`, which every check but
-/// packaging turns on, so a use outside `core.rs` would compile in them and break only the
-/// shipped build.
+/// 2026-12-03: the app builds `kchess-service` only in its tests and with `embedded-core`, which
+/// clippy's run turns on (`bench`), so a use outside `core.rs` compiles there and breaks only the
+/// app as it ships.
 #[test]
 fn the_app_names_the_service_only_where_it_starts_the_core() {
     let rule = &RULES[1];
@@ -644,7 +643,7 @@ fn the_crates_the_app_is_built_from_never_build_the_core() {
     assert!(
         found.is_empty(),
         "a UI crate or the app builds the core; name `kchess-client` instead (the app's tests \
-         embed one through `embedded-core`): {found:?}"
+         embed one through a dev-dependency, its benchmark through `embedded-core`): {found:?}"
     );
 }
 
@@ -692,8 +691,8 @@ fn a_ui_crate_reaching_the_core_is_named_with_its_path() {
         ["kchess-app → kchess-client → kchess-core-base"]
     );
 
-    // The app is held to it too: it embeds a core only through an optional dependency (its tests'
-    // and benchmark's `embedded-core`), never one it always builds (2026-12-03: it named
+    // The app is held to it too: it embeds a core only through a dev-dependency (its tests) or an
+    // optional one (its benchmark's `embedded-core`), never one it always builds (2026-12-03: it named
     // `kchess-core` and `kchess-service`, and shipped the core twice).
     let app = |service: serde_json::Value| {
         serde_json::json!({ "packages": [

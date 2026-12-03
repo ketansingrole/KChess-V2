@@ -68,8 +68,8 @@ Several KChess windows, and the command line, share one profile through its core
 ([docs/shared-core.md](docs/shared-core.md)). The app runs its core in the `kchess-service` built
 beside it (`cargo build -p kchess-service`) and links none of the core itself; without one it says
 the service is missing. A build with `--features embedded-core` can run the core in its own
-process instead (`KCHESS_CORE_MODE=embedded`, or when no service is beside it), as the app's tests
-and benchmark do.
+process instead (`KCHESS_CORE_MODE=embedded`, or when no service is beside it), as the benchmark
+does; the app's tests always can.
 
 On macOS, `cargo run` re-signs the app with your Apple Development identity and a fixed
 identifier (`tooling/macos-dev-runner.sh`), so the keychain's "Always Allow" for the profile's

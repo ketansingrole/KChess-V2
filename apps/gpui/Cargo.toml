@@ -16,9 +16,9 @@ path = "src/main.rs"
 # Frame benchmarks of the real app (`src/bench.rs`, run by `cargo xtask bench`). The benchmark
 # runs a copy of the binary with no service beside it, so it serves the core in its own process.
 bench = ["gpui-kit/profiler", "embedded-core"]
-# The core in the app's own process (`KCHESS_CORE_MODE=embedded`): the end-to-end tests and the
-# benchmark. Without it the app runs its core in the `kchess-service` beside it and links none
-# of the core (docs/shared-core.md, "Size").
+# The core in the app's own process (`KCHESS_CORE_MODE=embedded`), for the benchmark; the app's
+# tests embed one through their dev-dependency on `kchess-service`. Without it the app runs its
+# core in the `kchess-service` beside it and links none of the core (docs/shared-core.md, "Size").
 embedded-core = ["dep:kchess-service"]
 
 [dependencies]
@@ -121,8 +121,8 @@ windows = { version = "0.62", features = [
 embed-resource = "3"
 
 [dev-dependencies]
-# The end-to-end tests serve the core in the app's process (`embedded-core`) and write its
-# fixtures (`kchess_core::puzzles`).
+# The end-to-end tests serve the core in the app's process (`embed` under `cfg(test)`) and write
+# its fixtures (`kchess_core::puzzles`).
 kchess-service.workspace = true
 kchess-core.workspace = true
 # The updater tests' signed checksums, as base64 (already in Cargo.lock through the core).
