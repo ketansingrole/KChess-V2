@@ -374,15 +374,48 @@ impl OnlineSession {
             .await
     }
 
-    /// A failed cancel is logged, not raised.
+    /// Withdraw challenge `id`, which its opponent may have accepted meanwhile: until Lichess
+    /// says what became of it, it locks help as a game played elsewhere. Withdrawn, it never
+    /// becomes one: Lichess aborts the game of a challenge accepted meanwhile, before either side
+    /// moves. An answer lost on the way is asked again, as a withdrawal never sent leaves the
+    /// challenge open to be accepted; one Lichess says is no longer open is read (`/show`):
+    /// accepted, its game is on until it finishes.
     pub(super) async fn cancel_challenge(&self, id: &str, auth: &Auth) {
+        self.started_elsewhere(id, false);
         let path = format!("/api/challenge/{}/cancel", path_segment(id));
-        if let Err(cause) = self.challenge_post(auth, &path, &[]).await {
+        let (mut failures, mut waited) = (0, std::time::Duration::ZERO);
+        let cause = loop {
+            let cause = match self.challenge_post(auth, &path, &[]).await {
+                Ok(()) => return self.finished_elsewhere(id),
+                Err(cause) => cause,
+            };
             self.log(
                 Level::Debug,
                 format!("Challenge cancel failed: {id} {}", cause.message),
             );
+            if !super::worth_retrying(&cause) || waited >= super::RETRY_FOR {
+                break cause;
+            }
+            let wait = super::RETRY.after(failures);
+            tokio::time::sleep(wait).await;
+            (failures, waited) = (failures + 1, waited + wait);
+        };
+        if cause.kind == Some(ErrorKind::NotFound) {
+            let shown = self
+                .inner
+                .lichess
+                .client()
+                .get(&format!("/api/challenge/{}/show", path_segment(id)), auth)
+                .read_json::<Value>()
+                .await;
+            if let Ok(shown) = shown
+                && shown.get("status").and_then(Value::as_str) != Some("accepted")
+            {
+                return self.finished_elsewhere(id);
+            }
         }
+        // Not known: the next check of the accounts settles it.
+        self.ongoing_changed();
     }
 
     async fn challenge_post(

@@ -25,6 +25,24 @@ use super::state::{
     lock,
 };
 
+/// A request whose answer was lost or failed for now (no connection, Lichess unavailable or
+/// busy) is sent again after these waits, until `RETRY_FOR` has passed; one Lichess answered for
+/// good (not found, refused, no login) is not.
+const RETRY: Backoff = Backoff {
+    first: std::time::Duration::from_secs(1),
+    most: std::time::Duration::from_secs(60),
+};
+const RETRY_FOR: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
+/// Whether a failed request is worth sending again (`RETRY`).
+fn worth_retrying(cause: &CoreError) -> bool {
+    !cause.aborted
+        && !matches!(
+            cause.kind,
+            Some(ErrorKind::NotFound | ErrorKind::Refused | ErrorKind::Login)
+        )
+}
+
 mod lobby;
 mod watchers;
 pub(crate) use watchers::Watcher;
@@ -300,6 +318,9 @@ impl OnlineSession {
                 if options.quiet.is_some() {
                     self.listen_state(options, cancel, OnlinePhase::Connected, None);
                 }
+                if let Some(auth) = &options.challenges {
+                    self.list_challenges_later(&options.account, auth.clone());
+                }
             };
             let mut on_line = |line: &str| -> CoreResult<()> {
                 if cancel.is_cancelled() || line_error.is_some() {
@@ -459,6 +480,7 @@ impl OnlineSession {
             account: st.current_account.clone(),
             game_id: st.lane_game(lane).to_string(),
             refused: None,
+            challenges: None,
         }
     }
 
@@ -472,7 +494,8 @@ impl OnlineSession {
         // This account's watcher closes first: Lichess keeps one event stream per account.
         self.sync_watchers();
         let account = self.st().current_account.clone();
-        let options = self.listen_options(Lane::Events, true, None, None);
+        let mut options = self.listen_options(Lane::Events, true, None, None);
+        options.challenges = Some(auth.clone());
         let this = self.clone();
         let request = Self::events_request(&auth);
         let cancel = handle.token.clone();

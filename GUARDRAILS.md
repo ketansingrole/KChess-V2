@@ -39,12 +39,17 @@ The core sends every request through `net::Http`, built with its host's transpor
 (`Host::transport`; `net.rs`'s test refuses a reqwest client anywhere else in the core). With none
 it is the network; a test's host can answer in memory instead, on Tokio's clock, with deadlines and
 a stream's silence limit applied as on the network. So a whole flow runs against a service in
-memory on the paused clock, every run of a seed the same run, in milliseconds. `tests/core/simulation.rs`
-plays live Lichess games that way (`tests/support/lichess_sim.rs`): a seed picks the
-latencies, split lines, dropped and silent streams, and lost, failed and throttled moves, and a
-player double-clicks, tries again and leaves and comes back. After every seed no move went more
-often than it was tried, help stayed locked while the game was on and the board came to show
-Lichess's game. `SEED=<n>` replays a run exactly, `SIM_TRACE=1` prints each run. A change to
+memory on the paused clock, every run of a seed the same run, in milliseconds. `tests/core/simulation/`
+plays Lichess that way (`tests/support/lichess_sim.rs`): a seed picks the latencies, split
+lines, dropped and silent streams, lost, failed and throttled requests, and what Bob and Alice's
+phone do, and a player acts on what the core reports. `live` plays a real-time game with double
+clicks, retries and absences: no move went more often than it was tried, help stayed locked while
+the game was on and the board came to show Lichess's game. `correspondence` replies from
+notifications that go stale while the phone plays, in a game that comes back to the same
+position: each reply landed on the turn it was confirmed for, once. `challenges` sends, abandons
+and withdraws challenges and answers Bob's: one given up on is withdrawn on Lichess, an answer
+goes once, a settled challenge leaves the inbox and an accepted game reaches the board.
+`SEED=<n>` replays a run exactly, `SIM_TRACE=1` prints each run. A change to
 online play, streams or the request policy adds the fault or the step it is about there.
 
 A store or other state that many commands change is tested against a model of it: random

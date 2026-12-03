@@ -8,15 +8,37 @@ use kchess_contracts::types::{
 };
 
 use crate::core::Core;
-use kchess_contracts::error::{CoreError, Result};
+use kchess_contracts::error::{CoreError, ErrorKind, Result};
 
 impl Core {
     /// The open challenge `id`, or the error it is no longer open.
     fn known_challenge(&self, id: &str) -> Result<ChallengeInfo> {
         let found = self.services.online().challenges().get(id);
-        found.ok_or_else(|| CoreError::new("That challenge is no longer open."))
+        found.ok_or_else(|| CoreError::new(NO_LONGER_OPEN))
+    }
+
+    /// An answer to challenge `id` that went through takes it out of the inbox, and so does one
+    /// Lichess no longer has: withdrawn or answered elsewhere meanwhile, while the event stream
+    /// that says so was down (2026-12-03: a challenge declined as its sender withdrew it stayed in
+    /// the inbox, refused each time it was answered).
+    fn answered(&self, id: &str, outcome: Result<()>) -> Result<()> {
+        let gone = match &outcome {
+            Ok(()) => true,
+            Err(cause) => cause.kind == Some(ErrorKind::NotFound),
+        };
+        if gone {
+            self.services.online().challenges().remove(id);
+        }
+        outcome.map_err(|cause| match cause.kind {
+            Some(ErrorKind::NotFound) => {
+                CoreError::new(NO_LONGER_OPEN).with_kind(ErrorKind::NotFound)
+            }
+            _ => cause,
+        })
     }
 }
+
+const NO_LONGER_OPEN: &str = "That challenge is no longer open.";
 
 impl OnlineApi for Core {
     async fn start_online(&self, options: OnlineOptions) -> Result<StartResult> {
@@ -96,9 +118,8 @@ impl OnlineApi for Core {
                 .unwrap_or("Only challenges sent to you can be accepted.");
             return Err(CoreError::new(problem));
         }
-        self.services.online().accept_challenge(&challenge).await?;
-        self.services.online().challenges().remove(&id.0);
-        Ok(())
+        let accepted = self.services.online().accept_challenge(&challenge).await;
+        self.answered(&id.0, accepted)
     }
 
     async fn decline_challenge(&self, id: GameId, reason: DeclineReason) -> Result<()> {
@@ -106,12 +127,12 @@ impl OnlineApi for Core {
         if challenge.direction != kchess_contracts::types::ChallengeDirection::In {
             return Err(CoreError::new("Withdraw your own challenge instead."));
         }
-        let online = self.services.online();
-        online
+        let declined = self
+            .services
+            .online()
             .decline_challenge(&challenge, reason.as_str())
-            .await?;
-        online.challenges().remove(&id.0);
-        Ok(())
+            .await;
+        self.answered(&id.0, declined)
     }
 
     async fn cancel_challenge(&self, id: GameId) -> Result<()> {
@@ -119,12 +140,8 @@ impl OnlineApi for Core {
         if challenge.direction != kchess_contracts::types::ChallengeDirection::Out {
             return Err(CoreError::new("Decline a challenge sent to you instead."));
         }
-        self.services
-            .online()
-            .withdraw_challenge(&challenge)
-            .await?;
-        self.services.online().challenges().remove(&id.0);
-        Ok(())
+        let withdrawn = self.services.online().withdraw_challenge(&challenge).await;
+        self.answered(&id.0, withdrawn)
     }
 
     async fn create_game_link(&self, options: OnlineOptions) -> Result<Reply<GameLinks>> {
