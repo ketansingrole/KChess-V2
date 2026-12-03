@@ -319,7 +319,9 @@ impl CoreBridge {
             return futures::future::Either::Left(self.scripted_answer(script, call));
         }
         let waiting = Waiting::start(&self.waiting);
-        let answer = self.held_back::<C, _>(self.handle.request(call));
+        let answer = self.handle.request(call);
+        #[cfg(any(test, feature = "test-support"))]
+        let answer = self.held_back(C::METHOD, answer);
         let answer = self.run(answer, true);
         let answer = async move {
             let _waiting = waiting;
@@ -355,7 +357,10 @@ impl CoreBridge {
         if let Some(script) = &self.script {
             return futures::future::Either::Left(self.scripted_answer(script, call));
         }
-        let answer = self.spawn(self.held_back::<C, _>(self.handle.request(call)));
+        let answer = self.handle.request(call);
+        #[cfg(any(test, feature = "test-support"))]
+        let answer = self.held_back(C::METHOD, answer);
+        let answer = self.spawn(answer);
         #[cfg(any(test, feature = "test-support"))]
         let answer = futures::future::Either::Right(answer);
         answer
@@ -379,15 +384,17 @@ impl CoreBridge {
         }
     }
 
-    /// `answer`, held back while a test holds the answers to `C` (`CoreBridge::hold`).
+    /// `answer` to a call to `method`, held back while a test holds the answers to it
+    /// (`CoreBridge::hold`).
     #[cfg(any(test, feature = "test-support"))]
-    fn held_back<C: CoreCall, F: Future<Output: Send> + Send + 'static>(
+    fn held_back<F: Future<Output: Send> + Send + 'static>(
         &self,
+        method: &'static str,
         answer: F,
-    ) -> impl Future<Output = F::Output> + Send + 'static + use<C, F> {
+    ) -> impl Future<Output = F::Output> + Send + 'static + use<F> {
         let release = held(&self.held)
             .as_ref()
-            .filter(|(method, _)| *method == C::METHOD)
+            .filter(|(holding, _)| *holding == method)
             .map(|(_, released)| released.clone());
         let closing = self.closing.clone();
         async move {
@@ -400,14 +407,6 @@ impl CoreBridge {
             }
             answer
         }
-    }
-
-    #[cfg(not(any(test, feature = "test-support")))]
-    fn held_back<C: CoreCall, F: Future<Output: Send> + Send + 'static>(
-        &self,
-        answer: F,
-    ) -> impl Future<Output = F::Output> + Send + 'static + use<C, F> {
-        answer
     }
 
     /// A typed core call waited for: only before the window opens, as the app needs its library

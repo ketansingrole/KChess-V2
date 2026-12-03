@@ -28,7 +28,11 @@ fn format() -> Result {
 }
 
 /// Every target, with the app's frame benchmarks (`bench`) too: nothing else builds them, and
-/// they once stopped compiling unnoticed when the pages they drive changed.
+/// they once stopped compiling unnoticed when the pages they drive changed. Then the app as it
+/// ships: the first run unifies the tests' features (`test-support`) into every UI crate, so the
+/// UI crates as they ship were never linted, and `kchess-app`'s shipped code once failed clippy
+/// unseen on `main`. After the first run it takes 5 s with the UI crates to check, 2–3 s after
+/// a one-file edit in `kchess-app` (this Mac, 2026-12-03).
 fn clippy_workspace() -> Result {
     run(
         "cargo",
@@ -43,10 +47,16 @@ fn clippy_workspace() -> Result {
             "-D",
             "warnings",
         ],
+    )?;
+    run(
+        "cargo",
+        &[
+            "clippy", "-p", APP, "--bin", "KChess", "--locked", "--", "-D", "warnings",
+        ],
     )
 }
 
-/// The format and one clippy run. `unwrap` and `expect` outside tests are denied by each library's
+/// The format and the clippy runs. `unwrap` and `expect` outside tests are denied by each library's
 /// and shipped program's own root (`every_crate_root_denies_unwrap_outside_tests`), not by clippy
 /// runs of their own: from 2026-11-13 to 11-20 two such runs here (`--lib`, then the shipped
 /// programs' `--bins`) found what `check-fast` never ran, and two pull requests went red in CI on
@@ -1410,7 +1420,7 @@ checksum = "aa"
     }
 
     /// Every library and shipped program but the app denies `unwrap` and `expect` outside its
-    /// tests in its own root, so the one clippy run `check-fast` and `check` share enforces it.
+    /// tests in its own root, so the clippy runs `check-fast` and `check` share enforce it.
     #[test]
     fn every_crate_root_denies_unwrap_outside_tests() {
         let text = output(
