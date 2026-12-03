@@ -345,7 +345,7 @@ impl OnlineSession {
 
     /// The login of the game on the board for its chat, or of the game that last ended there: its
     /// chat stays open once it is over.
-    async fn chat_login(&self, id: &str, what: &str) -> CoreResult<(Auth, String)> {
+    async fn chat_login(&self, id: &str, what: &str) -> CoreResult<(Auth, String, bool)> {
         let ended = {
             let st = self.st();
             st.ended
@@ -360,12 +360,12 @@ impl OnlineSession {
                     .lichess
                     .signed_in(&account, UsageKind::Play)
                     .await?;
-                Ok((auth, account))
+                Ok((auth, account, true))
             }
             None => {
                 let auth = self.live_login(id, what).await?;
                 let account = self.st().current_account.clone();
-                Ok((auth, account))
+                Ok((auth, account, false))
             }
         }
     }
@@ -499,19 +499,27 @@ impl OnlineSession {
         Ok(u32::try_from(moves.split_whitespace().count()).unwrap_or(u32::MAX))
     }
 
-    /// The game's chat so far: the players' room (the last 200 lines), then the spectators'. The
-    /// board reads it whenever the game's stream starts, as Lichess never sends again what the
-    /// stream missed, and nothing asks again: each room is read again while Lichess does not
-    /// answer, for a while. The spectators' room is a courtesy: when it can't be read, the
-    /// players' lines come alone, and the board keeps the spectators' lines it shows.
+    /// The game's chat so far: the players' room (the last 200 lines), then, once the game is
+    /// over, the spectators'. Lichess shows a player the spectators' room only then
+    /// (`Round.getWatcherChat`), and streams it only to a bot: during the game they could tell
+    /// the player what to play. The board reads it whenever the game's stream starts, as Lichess
+    /// never sends again what the stream missed, and once the game ends; nothing asks again: each
+    /// room is read again while Lichess does not answer, for a while. The spectators' room is a
+    /// courtesy: when it can't be read, the players' lines come alone, and the board keeps the
+    /// spectators' lines it shows.
     pub async fn chat(&self, id: &str) -> CoreResult<Vec<ChatLine>> {
-        let (auth, _) = self.chat_login(id, "reading the chat").await?;
+        let (auth, _, over) = self.chat_login(id, "reading the chat").await?;
+        let spectators = async {
+            if over {
+                Some(read_again(|| crate::lichess::watch::game_chat(&self.inner.lichess, id)).await)
+            } else {
+                None
+            }
+        };
         // Both rooms at once, so neither read waits for the other to start.
-        let (players, spectators) = futures_util::future::join(
-            read_again(|| self.players_chat(id, &auth)),
-            read_again(|| crate::lichess::watch::game_chat(&self.inner.lichess, id)),
-        )
-        .await;
+        let (players, spectators) =
+            futures_util::future::join(read_again(|| self.players_chat(id, &auth)), spectators)
+                .await;
         let all = players?;
         let start = all.len().saturating_sub(200);
         let mut lines: Vec<ChatLine> = all[start..]
@@ -523,8 +531,9 @@ impl OnlineSession {
             })
             .collect();
         match spectators {
-            Ok(spectators) => lines.extend(spectators),
-            Err(cause) => self.log(
+            None => {}
+            Some(Ok(spectators)) => lines.extend(spectators),
+            Some(Err(cause)) => self.log(
                 Level::Warn,
                 format!(
                     "Could not read the spectators' chat: {id} {}",
@@ -586,7 +595,7 @@ impl OnlineSession {
     /// Lichess failed while answering, may have been said: the chat is read to tell, as sending it
     /// again would say it twice.
     pub async fn send_chat(&self, id: &str, room: &str, text: &str) -> CoreResult<()> {
-        let (auth, account) = self.chat_login(id, "chatting").await?;
+        let (auth, account, _) = self.chat_login(id, "chatting").await?;
         let path = format!("/api/board/game/{}/chat", path_segment(id));
         // How often it was said before, to tell a send that went through from an earlier line.
         let before = self.times_said(id, room, &auth, &account, text).await.ok();

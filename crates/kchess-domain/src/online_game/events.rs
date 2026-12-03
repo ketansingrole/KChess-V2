@@ -135,6 +135,7 @@ impl Run<'_> {
         m.berserked = false;
         m.chat = Vec::new();
         m.chat_ahead = Vec::new();
+        m.chat_heard.last = Default::default();
         m.online_initial = 0.0;
         m.online_setup = Setup::standard();
         m.online_unsupported = String::new();
@@ -165,6 +166,11 @@ impl Run<'_> {
         self.m.claim_at = None;
         self.m.first_move_by = None;
         self.clock_pause();
+        // The spectators' room opens to the players once the game is over.
+        if previous == GamePhase::Playing && !self.m.online_id.is_empty() {
+            let id = self.m.online_id.clone();
+            self.effect(Effect::LoadChat { id });
+        }
         if !self.m.online_id.is_empty() && !self.m.opponent_id.is_empty() {
             let account = if self.m.online_account.is_empty() {
                 self.ctx.active_account.clone()
@@ -288,20 +294,18 @@ impl Run<'_> {
             text: event.text.clone(),
             room,
         };
-        // A line a chat load already showed, the stream bringing it only now.
-        let ahead = self
-            .m
-            .chat_ahead
-            .iter()
-            .position(|ahead| ahead.room == room);
-        if let Some(at) = ahead {
-            if self.m.chat_ahead[at] == line {
-                self.m.chat_ahead.remove(at);
-                self.m.chat_heard.heard(&line, false);
-                return;
-            }
+        // A line a chat load already showed, the stream bringing it only now. The stream brings
+        // lines in Lichess's order: those owed before it were said before it connected, or while
+        // it was down, and never come.
+        let owed = self.m.chat_ahead.iter().position(|ahead| *ahead == line);
+        if let Some(at) = owed {
+            let mut kept = self.m.chat_ahead.split_off(at + 1);
             self.m.chat_ahead.retain(|ahead| ahead.room != room);
+            self.m.chat_ahead.append(&mut kept);
+            self.m.chat_heard.heard(&line, false);
+            return;
         }
+        self.m.chat_ahead.retain(|ahead| ahead.room != room);
         self.m.chat_heard.heard(&line, true);
         self.m.chat.push(line);
         let in_room = self.m.chat.iter().filter(|line| line.room == room).count();

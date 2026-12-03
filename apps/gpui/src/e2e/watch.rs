@@ -6,7 +6,7 @@
 use super::Harness;
 use super::fake_lichess::{
     FOLLOWED_GAME, FOLLOWED_PAIR, IDLE_PLAYER, MORE_GAMES, SIMUL_GAME, STREAMED_GAME, STREAMER,
-    TV_FEATURED, WATCHED_GAME, WATCHED_PLAYER, watch_sent,
+    THINKING_GAME, TV_FEATURED, WATCHED_GAME, WATCHED_PLAYER, watch_sent,
 };
 use crate::pages::watch::Tab;
 
@@ -121,6 +121,22 @@ fn a_watched_games_chat_shows_beside_it(cx: &mut gpui_kit::TestAppContext) {
     let read = wait_for_sent(&mut app, &format!("/api/game/{WATCHED_GAME}/chat"));
     assert_eq!(read[0], format!("GET /api/game/{WATCHED_GAME}/chat"));
     reveal(&mut app, "watch-chat");
+}
+
+/// 2026-12-03: the chat was read only as moves came, so while the players thought, a minute
+/// or more, it showed nothing new. It is read again every 15 seconds, moves or none.
+#[gpui_kit::test]
+fn a_watched_games_chat_is_read_again_while_its_players_think(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.with_window(|window, cx| crate::pages::watch::watch_game(THINKING_GAME, window, cx));
+    let chat = format!("/api/game/{THINKING_GAME}/chat");
+    wait_for_sent(&mut app, &chat);
+    reveal(&mut app, "watch-chat");
+    assert_eq!(watch_sent(&chat).len(), 1);
+    app.cx
+        .executor()
+        .advance_clock(std::time::Duration::from_secs(16));
+    app.wait_for("the chat read again", |_, _| watch_sent(&chat).len() == 2);
 }
 
 /// Watch's Following tab lists the games the followed players play against each other from
