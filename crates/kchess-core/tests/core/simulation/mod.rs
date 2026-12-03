@@ -10,8 +10,8 @@
 //!   played, in a game that comes back to the same position.
 //! - `challenges`: challenges sent, withdrawn and abandoned; challenges received, accepted,
 //!   declined and withdrawn by Bob; and the games they start.
-//! - `tournaments`: an arena or a Swiss event joined, paused and joined again, each pairing
-//!   played on the board.
+//! - `tournaments`: an arena, a team battle or a Swiss event joined, paused and joined again,
+//!   each pairing played on the board.
 //! - `bulk`: a bulk pairing between Alice and Bob, scheduled, sometimes cancelled, its games
 //!   played on the board.
 //! - `simuls`: a simul listed while it takes players and runs, its host's boards watched to

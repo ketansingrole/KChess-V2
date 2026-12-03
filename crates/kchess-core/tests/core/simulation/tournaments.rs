@@ -1,6 +1,6 @@
-//! A tournament, start to finish, an arena or a Swiss event: the player joins it, plays each game
-//! Lichess pairs them into, and between games now and then pauses (withdraws) and comes back. An
-//! arena pairs Alice a moment after each game ends, so the next game's start can reach KChess
+//! A tournament, start to finish, an arena (sometimes a team battle) or a Swiss event: the player
+//! joins it, plays each game Lichess pairs them into, and between games now and then pauses
+//! (withdraws) and comes back. An arena pairs Alice a moment after each game ends, so the next game's start can reach KChess
 //! while the last one is still ending on the board; a Swiss event pairs her once a round, each
 //! round a while after the last one's game ended, and a round she is out of goes on without her.
 //! The app keeps Alice's event stream open as it does: for challenges when they are wanted, and
@@ -28,13 +28,15 @@ use crate::signed_in::Profile;
 enum System {
     Arena,
     Swiss,
+    /// An arena between teams: Alice joins with one of hers.
+    TeamBattle,
 }
 
 impl System {
     /// Its name in the core's calls.
     fn name(self) -> &'static str {
         match self {
-            System::Arena => "arena",
+            System::Arena | System::TeamBattle => "arena",
             System::Swiss => "swiss",
         }
     }
@@ -43,7 +45,13 @@ impl System {
         match self {
             System::Arena => "Arena123",
             System::Swiss => "Swiss123",
+            System::TeamBattle => "Battle12",
         }
+    }
+
+    /// Whether it pairs as an arena does.
+    fn arena(self) -> bool {
+        self != System::Swiss
     }
 }
 
@@ -75,19 +83,100 @@ async fn kept(profile: &Profile, system: System) -> Option<bool> {
     )
 }
 
+/// The team Alice joins a team battle with, as its page offers them: the battle's teams she is
+/// in, which the page reads from Lichess (one of them, when she has several).
+async fn battle_team(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) -> String {
+    let system = run.system;
+    let battle = sim.battle().expect("a battle");
+    let mut failures = Vec::new();
+    loop {
+        assert!(
+            failures.len() < 100,
+            "the battle never read: {:?}, faults {:?}",
+            failures.iter().rev().take(3).collect::<Vec<_>>(),
+            sim.faults()
+        );
+        let args = vec![
+            json!(system.name()),
+            json!(system.id()),
+            json!("Alice"),
+            json!(1),
+        ];
+        let detail = profile.core.call("tournament", args).await;
+        if let Ok(detail) = &detail {
+            let read = &detail["teamBattle"];
+            let names: Vec<(Value, Value)> = read["teams"]
+                .as_array()
+                .map(|teams| {
+                    teams
+                        .iter()
+                        .map(|team| (team["id"].clone(), team["name"].clone()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let sent: Vec<(Value, Value)> = battle
+                .teams
+                .iter()
+                .map(|(id, name, _)| (json!(id), json!(name)))
+                .collect();
+            assert_eq!(
+                names,
+                sent,
+                "the battle's teams read as {read}: {run:?}, faults {:?}",
+                sim.faults()
+            );
+            let with: Vec<String> = read["joinWith"]
+                .as_array()
+                .map(|teams| {
+                    teams
+                        .iter()
+                        .filter_map(|team| team.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default();
+            assert_eq!(with, battle.alices, "the teams to join with: {read}");
+            let team = with[rng.below(with.len())].clone();
+            run.step(format!("join with {team}"));
+            return team;
+        }
+        failures.push(detail);
+        tokio::time::sleep(Duration::from_millis(1_000 + rng.below(4_000) as u64)).await;
+    }
+}
+
 /// Joins the event, again after a failure as a person would, until it succeeds (true) or the
-/// event is over.
+/// event is over. Lichess never refuses a join Alice may make.
 async fn join(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) -> bool {
     let system = run.system;
+    let team = if system == System::TeamBattle {
+        Some(battle_team(profile, sim, rng, run).await)
+    } else {
+        None
+    };
     loop {
-        let args = vec![
+        let mut args = vec![
             json!(system.name()),
             json!(system.id()),
             json!("Alice"),
             Value::Null,
         ];
+        if let Some(team) = &team {
+            args.push(json!(team));
+        }
         let joined = profile.core.call("joinTournament", args).await;
         run.step(format!("join: {joined:?}"));
+        // Over by now (a battle's teams take a read first), a join is refused as it should be.
+        if joined.is_err() && sim.event_finished() {
+            return false;
+        }
+        if let Err(cause) = &joined {
+            assert_ne!(
+                cause.kind,
+                Some(kchess_contracts::ErrorKind::Refused),
+                "Lichess refused a join: {run:?}, faults {:?}",
+                sim.faults()
+            );
+        }
         if joined == Ok(json!(true)) {
             assert_eq!(
                 kept(profile, system).await,
@@ -138,6 +227,27 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
             System::Arena => {
                 SimLichess::new(seed).with_arena(system.id(), LENGTH, SCHOLAR.to_vec())
             }
+            System::TeamBattle => {
+                // Two to four teams, some with a flair; Alice in one or two of them.
+                let count = 2 + rng.below(3);
+                let teams: Vec<(String, String, Option<String>)> = (0..count)
+                    .map(|n| {
+                        let flair = rng.chance(50).then(|| "activity.lichess".to_string());
+                        (format!("team-{n}"), format!("Team {n}"), flair)
+                    })
+                    .collect();
+                let mut alices = vec![teams[rng.below(count)].0.clone()];
+                if rng.chance(30) {
+                    let other = teams[rng.below(count)].0.clone();
+                    if !alices.contains(&other) {
+                        alices.push(other);
+                    }
+                }
+                alices.sort();
+                SimLichess::new(seed)
+                    .with_arena(system.id(), LENGTH, SCHOLAR.to_vec())
+                    .with_battle(teams, alices)
+            }
             System::Swiss => {
                 SimLichess::new(seed).with_swiss(system.id(), ROUNDS, INTERVAL, SCHOLAR.to_vec())
             }
@@ -177,7 +287,7 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
                 )
             };
             // Until it stops pairing: its lock then lasts until it finishes (`finishesAt`).
-            if system == System::Arena && joined && sim.event_pairs() {
+            if system.arena() && joined && sim.event_pairs() {
                 let status = core.call("assistanceStatus", vec![]).await.unwrap();
                 assert_ne!(
                     status,
@@ -266,6 +376,18 @@ fn random_arenas_bring_every_pairing_to_the_board() {
     random::check(100, |rng| {
         let seed = rng.next_u64();
         simulate(seed, rng, System::Arena);
+    });
+}
+
+/// An arena between teams, Alice in one or two of its teams: she joins with one of them, read from
+/// the event's details as Lichess sends them. Seed 0 fails when the teams, `[name, flair]` each,
+/// read as no team battle (`RawTeamName`), and when a join sends no team, which Lichess refuses
+/// ("Missing team").
+#[test]
+fn random_team_battles_bring_every_pairing_to_the_board() {
+    random::check(100, |rng| {
+        let seed = rng.next_u64();
+        simulate(seed, rng, System::TeamBattle);
     });
 }
 

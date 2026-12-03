@@ -3158,6 +3158,7 @@ async fn a_tournament_join_and_withdrawal_use_the_accounts_login() {
         "Abcd1234",
         "Alice",
         Some("secret"),
+        Some("kc-club"),
     )
     .await
     .unwrap();
@@ -3168,6 +3169,8 @@ async fn a_tournament_join_and_withdrawal_use_the_accounts_login() {
     let posted = fixture.to("/api/tournament/Abcd1234/join");
     assert_eq!(field(&posted[0], "password").as_deref(), Some("secret"));
     assert_eq!(field(&posted[0], "pairMeAsap").as_deref(), Some("true"));
+    // A team battle is joined with a team: Lichess refuses a first join without one.
+    assert_eq!(field(&posted[0], "team").as_deref(), Some("kc-club"));
     assert_eq!(
         posted[0].header("Authorization"),
         Some("Bearer Alice-token")

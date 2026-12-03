@@ -316,13 +316,32 @@ struct RawLightUser {
     title: Option<Text<8>>,
 }
 
-/// A team battle's teams: `{ id: name }` as an arena's detail sends them, or the ids alone (a
-/// listing's `ArenaTournament`).
+/// A team battle's teams: `{ id: [name, flair] }` as an arena's detail sends them (`[id]` for
+/// a team Lichess could not look up; a bare name as older answers did), or the ids alone (a
+/// listing's `ArenaTournament`). 2026-12-03: only the bare name was read, so a battle's detail
+/// read as an arena's and its teams went unshown (`simulation::tournaments`).
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum RawBattleTeams {
-    Named(Entries<String>),
+    Named(Entries<RawTeamName>),
     Ids(Vec<String>),
+}
+
+/// A battle team's name: `[name, flair]`, or a bare name.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RawTeamName {
+    Parts(Vec<Option<String>>),
+    Name(String),
+}
+
+impl RawTeamName {
+    fn name(self) -> Option<String> {
+        match self {
+            RawTeamName::Parts(parts) => parts.into_iter().next().flatten(),
+            RawTeamName::Name(name) => Some(name),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -331,6 +350,9 @@ struct RawTeamBattle {
     teams: RawBattleTeams,
     #[serde(default)]
     nb_leaders: Loose<Number>,
+    /// The battle's teams the signed-in account is in.
+    #[serde(default)]
+    join_with: Loose<Vec<String>>,
 }
 
 /// A team of a team battle's standings.
@@ -1050,15 +1072,20 @@ async fn swiss_detail(lichess: &Lichess, id: &str, auth: &Auth) -> CoreResult<To
 }
 
 /// Joins a tournament as `account`. An arena is joined with pairing as soon as
-/// possible; the password is sent only when given. `NeedsReconnect` when the login is missing or
-/// lacks the tournament permission.
+/// possible; the password is sent only when given, and the team a team battle is joined with
+/// (Lichess refuses a first join of one without it: "Missing team"). `NeedsReconnect` when the
+/// login is missing or lacks the tournament permission.
 pub async fn join_tournament(
     lichess: &Lichess,
     system: TournamentSystem,
     id: &str,
     account: &str,
     password: Option<&str>,
+    team: Option<&str>,
 ) -> CoreResult<Reply<()>> {
+    let team = team
+        .filter(|team| !team.is_empty() && system == TournamentSystem::Arena)
+        .map(str::to_string);
     let path = format!("/api/{}/{}/join", system_path(system), path_segment(id));
     let password = password
         .filter(|value| !value.is_empty())
@@ -1072,6 +1099,9 @@ pub async fn join_tournament(
             }
             if let Some(pair_me) = pair_me.as_deref() {
                 form.push(("pairMeAsap", pair_me));
+            }
+            if let Some(team) = team.as_deref() {
+                form.push(("team", team));
             }
             lichess
                 .client()
@@ -1187,7 +1217,10 @@ fn team_battle(raw: RawTeamBattle) -> TeamBattle {
     let teams = match raw.teams {
         RawBattleTeams::Named(Entries(teams)) => teams
             .into_iter()
-            .map(|(id, name)| TournamentTeam { id, name })
+            .map(|(id, name)| TournamentTeam {
+                name: name.name().unwrap_or_else(|| id.clone()),
+                id,
+            })
             .collect(),
         RawBattleTeams::Ids(ids) => ids
             .into_iter()
@@ -1200,6 +1233,7 @@ fn team_battle(raw: RawTeamBattle) -> TeamBattle {
     TeamBattle {
         teams,
         nb_leaders: raw.nb_leaders.0,
+        join_with: raw.join_with.0.unwrap_or_default(),
     }
 }
 

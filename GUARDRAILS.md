@@ -49,7 +49,8 @@ notifications that go stale while the phone plays, in a game that comes back to 
 position: each reply landed on the turn it was confirmed for, once. `challenges` sends, abandons
 and withdraws challenges and answers Bob's: one given up on is withdrawn on Lichess, an answer
 goes once, a settled challenge leaves the inbox and an accepted game reaches the board.
-`tournaments` joins an arena or a Swiss event, pauses in it and comes back: every game it pairs
+`tournaments` joins an arena, a team battle (with one of Alice's teams in it) or a Swiss event,
+pauses in it and comes back: every game it pairs
 reaches the board by itself and is played out, even when its start arrives before the last game's
 end, and the finished event is forgotten once looked up; in an arena, help is never lent from a
 join that succeeded until a pause that did, nor after the arena ends.

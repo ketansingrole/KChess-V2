@@ -648,13 +648,15 @@ core_api! {
             account: OptionalAccount;
             page: Option<StandingPage>
         ) -> TournamentDetail;
-        /// Answers `true` once joined.
+        /// Answers `true` once joined. A team battle is joined with one of its teams the account
+        /// is in (`team`), unless it joined before.
         #[writes(Tournaments)]
         JoinTournament = "joinTournament" fn join_tournament(
             system: TournamentSystem,
             id: TournamentId,
             account: Username;
-            password: Option<TournamentPassword>
+            password: Option<TournamentPassword>,
+            team: Option<TeamId>
         ) -> Reply<bool>;
         /// Answers `true` once left.
         #[writes(Tournaments)]

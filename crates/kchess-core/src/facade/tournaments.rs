@@ -295,9 +295,11 @@ impl TournamentsApi for Core {
         id: TournamentId,
         account: Username,
         password: Option<TournamentPassword>,
+        team: Option<TeamId>,
     ) -> Result<Reply<bool>> {
         let (id, name) = (id.0, account.0);
         let password = password.as_ref().map(|password| password.0.as_str());
+        let team = team.as_ref().map(|team| team.0.as_str());
         let lichess = self.services.lichess();
         // A logout or removal meanwhile ends the join's work: it keeps no stream open and
         // remembers no tournament for an account that is gone.
@@ -308,7 +310,7 @@ impl TournamentsApi for Core {
         // and the account's stream stayed open for a tournament it had left.
         let changes = self.memberships.seen(system, &id, &name);
         let result =
-            done(tournaments::join_tournament(lichess, system, &id, &name, password).await)?;
+            done(tournaments::join_tournament(lichess, system, &id, &name, password, team).await)?;
         if result != Reply::Done(true) || !current() {
             return Ok(result);
         }

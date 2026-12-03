@@ -533,6 +533,17 @@ struct Event {
     games: Vec<String>,
     /// Each join and withdrawal Lichess did, with when.
     log: Vec<(&'static str, Instant)>,
+    /// An arena that is a team battle: its teams, with Alice's team in it once she joined.
+    battle: Option<Battle>,
+}
+
+/// A team battle: its teams (id, name and flair), and which of them Alice is in.
+#[derive(Clone, Debug)]
+pub struct Battle {
+    pub teams: Vec<(String, String, Option<String>)>,
+    pub alices: Vec<String>,
+    /// The team she joined with, as Lichess keeps it.
+    pub joined_with: Option<String>,
 }
 
 impl Event {
@@ -549,6 +560,7 @@ impl Event {
             finished: false,
             games: Vec::new(),
             log: Vec::new(),
+            battle: None,
         }
     }
 
@@ -592,6 +604,16 @@ impl Event {
             let starts = (wall + left).as_millis() as i64 - minutes as i64 * 60_000;
             detail["minutes"] = json!(minutes);
             detail["startsAt"] = json!(kchess_domain::calendar::iso_millis(starts));
+        }
+        // As lila writes it: each team's name and flair, and the teams Alice may join with.
+        if let Some(battle) = &self.battle {
+            let teams: serde_json::Map<String, Value> = battle
+                .teams
+                .iter()
+                .map(|(id, name, flair)| (id.clone(), json!([name, flair])))
+                .collect();
+            detail["teamBattle"] = json!({ "teams": teams, "nbLeaders": 5,
+                                           "joinWith": battle.alices });
         }
         if self.joined {
             let playing = self
@@ -733,6 +755,30 @@ impl SimLichess {
             .games
             .insert(id.to_string(), Game::new(speed, script));
         self
+    }
+
+    /// Makes the arena a team battle between `teams` (id, name and flair), Alice in `alices`.
+    pub fn with_battle(
+        self,
+        teams: Vec<(String, String, Option<String>)>,
+        alices: Vec<String>,
+    ) -> SimLichess {
+        if let Some(event) = self.world().event.as_mut() {
+            event.battle = Some(Battle {
+                teams,
+                alices,
+                joined_with: None,
+            });
+        }
+        self
+    }
+
+    /// The team battle as Lichess has it.
+    pub fn battle(&self) -> Option<Battle> {
+        self.world()
+            .event
+            .as_ref()
+            .and_then(|event| event.battle.clone())
     }
 
     /// The games Alice's next challenges to Bob start once he accepts them, in turn.
@@ -1143,7 +1189,13 @@ impl SimLichess {
         path: &str,
         id: &str,
         action: &str,
+        body: &str,
     ) -> Result<reqwest::Response, NetError> {
+        let team = reqwest::Url::parse(&format!("{ORIGIN}/?{body}"))
+            .expect("a form")
+            .query_pairs()
+            .find(|(key, _)| key == "team")
+            .map(|(_, team)| team.into_owned());
         let first_join = {
             let mut world = self.turn(rng);
             let percent = world.faults.unavailable;
@@ -1168,6 +1220,25 @@ impl SimLichess {
             }
             let first_join = match action {
                 "join" => {
+                    // A team battle takes a first join only with one of its teams the player is
+                    // in; joined before, the player comes back without one (lila's
+                    // `TournamentApi.join`).
+                    if let Some(battle) = event.battle.as_mut() {
+                        let allowed = match &team {
+                            None => event.joined,
+                            Some(team) => {
+                                battle.teams.iter().any(|(id, _, _)| id == team)
+                                    && battle.alices.contains(team)
+                            }
+                        };
+                        if !allowed {
+                            let error = json!({ "error": "Missing team" });
+                            return Ok(json_answer(url, 400, error));
+                        }
+                        if !event.joined {
+                            battle.joined_with = team.clone();
+                        }
+                    }
                     event.joined = true;
                     event.paused = false;
                     event.log.push(("join", Instant::now()));
@@ -1849,7 +1920,7 @@ impl SimLichess {
                     .strip_prefix(&format!("/api/{piece}/"))
                     .and_then(|rest| rest.split_once('/'))
             {
-                return self.event_post(rng, url, piece, id, action);
+                return self.event_post(rng, url, piece, id, action, body);
             }
         }
         if path == "/api/bulk-pairing" && method == "POST" {
