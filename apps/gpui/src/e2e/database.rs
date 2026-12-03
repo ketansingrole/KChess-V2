@@ -212,13 +212,13 @@ fn an_earlier_status_read_does_not_undo_a_rename_elsewhere(cx: &mut gpui_kit::Te
         cx.global::<GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .map(|database| database.name.clone())
             .collect()
     };
     let id = app.cx.update(|cx| {
-        cx.global::<GameDbHandle>().0.read(cx).databases()[0]
+        cx.global::<GameDbHandle>().0.read(cx).databases(cx)[0]
             .id
             .clone()
     });
@@ -263,7 +263,7 @@ fn a_database_is_renamed_unless_another_has_the_name(cx: &mut gpui_kit::TestAppC
         cx.global::<GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .map(|database| database.name.clone())
             .collect()
@@ -317,7 +317,7 @@ fn the_databases_are_listed_with_their_size_to_manage(cx: &mut gpui_kit::TestApp
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()[0]
+            .databases(cx)[0]
             .bytes
     });
     assert!(bytes > 0, "a database takes room");
@@ -437,7 +437,7 @@ fn a_bzip2_pgn_file_dropped_on_the_page_is_imported(cx: &mut gpui_kit::TestAppCo
             .global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx);
-        db.databases()
+        db.databases(cx)
             .iter()
             .any(|info| info.name == "ficsgamesdb_2024_standard2000_nomovetimes_1")
     });
@@ -502,7 +502,7 @@ fn an_archive_of_pgn_files_dropped_on_the_page_is_imported(cx: &mut gpui_kit::Te
                 .global::<kchess_board::game_db::GameDbHandle>()
                 .0
                 .read(cx)
-                .databases()
+                .databases(cx)
                 .iter()
                 .map(|info| info.name.clone())
                 .collect();
@@ -519,7 +519,7 @@ fn an_archive_of_pgn_files_dropped_on_the_page_is_imported(cx: &mut gpui_kit::Te
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .len()
             == 2
     });
@@ -541,7 +541,7 @@ fn a_players_games_are_downloaded_to_prepare_against_them(cx: &mut gpui_kit::Tes
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .error()
+            .error(cx)
             .is_some_and(|error| error.contains("No Lichess player is called Nobody_Here"))
     });
 
@@ -561,10 +561,10 @@ fn a_players_games_are_downloaded_to_prepare_against_them(cx: &mut gpui_kit::Tes
             .global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx);
-        db.databases().len() == 1
-            && db.databases()[0].source == kchess_contracts::types::DatabaseSource::Player
-            && db.databases()[0].name == "Scouted_Player · Lichess"
-            && db.databases()[0]
+        db.databases(cx).len() == 1
+            && db.databases(cx)[0].source == kchess_contracts::types::DatabaseSource::Player
+            && db.databases(cx)[0].name == "Scouted_Player · Lichess"
+            && db.databases(cx)[0]
                 .player
                 .as_ref()
                 .is_some_and(|player| player.rated && player.months == Some(12))
@@ -617,7 +617,7 @@ fn the_player_download_offers_names_to_pick(cx: &mut gpui_kit::TestAppContext) {
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .len()
             == 1
     });
@@ -655,7 +655,7 @@ fn the_broadcast_games_are_downloaded_and_listed(cx: &mut gpui_kit::TestAppConte
             .global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx);
-        db.databases().iter().any(|info| {
+        db.databases(cx).iter().any(|info| {
             info.source == kchess_contracts::types::DatabaseSource::Master
                 && info
                     .attribution
@@ -696,7 +696,7 @@ fn a_download_asks_first_when_the_disk_is_almost_full(cx: &mut gpui_kit::TestApp
             .global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .busy()),
+            .busy(cx)),
         "nothing downloads"
     );
 
@@ -706,7 +706,7 @@ fn a_download_asks_first_when_the_disk_is_almost_full(cx: &mut gpui_kit::TestApp
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .any(|info| info.source == kchess_contracts::types::DatabaseSource::Tcec)
     });
@@ -730,7 +730,7 @@ fn the_engine_games_are_downloaded_and_listed(cx: &mut gpui_kit::TestAppContext)
             .global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx);
-        db.databases().iter().any(|info| {
+        db.databases(cx).iter().any(|info| {
             info.source == kchess_contracts::types::DatabaseSource::Tcec
                 && info.games == 1
                 && info
@@ -775,7 +775,7 @@ fn a_month_of_strong_lichess_games_is_downloaded(cx: &mut gpui_kit::TestAppConte
             .global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx);
-        db.databases().iter().any(|info| {
+        db.databases(cx).iter().any(|info| {
             info.source == kchess_contracts::types::DatabaseSource::Lichess
                 && info.name == "Lichess 2400+"
                 && info.lichess_rating == Some(2400)
@@ -856,7 +856,7 @@ fn databases(app: &mut Harness) -> Vec<(String, u64)> {
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .map(|info| (info.name.clone(), info.games))
             .collect()
@@ -1046,7 +1046,7 @@ fn the_board_saves_its_game_to_a_database(cx: &mut gpui_kit::TestAppContext) {
             cx.global::<kchess_board::game_db::GameDbHandle>()
                 .0
                 .read(cx)
-                .databases()
+                .databases(cx)
                 .iter()
                 .map(|info| (info.games, info.updated_at))
                 .collect::<Vec<_>>()
@@ -1072,7 +1072,7 @@ fn the_board_saves_its_game_to_a_database(cx: &mut gpui_kit::TestAppContext) {
             cx.global::<kchess_board::game_db::GameDbHandle>()
                 .0
                 .read(cx)
-                .databases()
+                .databases(cx)
                 .iter()
                 .find(|info| info.name == database)
                 .map(|info| info.id.clone())
@@ -1137,7 +1137,7 @@ fn a_save_that_ends_after_another_game_opened_leaves_it_unlinked(
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()[0]
+            .databases(cx)[0]
             .updated_at
     });
     app.with_window(|window, cx| {
@@ -1165,7 +1165,7 @@ fn a_save_that_ends_after_another_game_opened_leaves_it_unlinked(
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()[0]
+            .databases(cx)[0]
             .updated_at
             != before
     });
@@ -1793,7 +1793,7 @@ fn an_insights_structure_opens_its_games(cx: &mut gpui_kit::TestAppContext) {
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .any(|database| database.source == kchess_contracts::types::DatabaseSource::Own)
     });
@@ -1847,7 +1847,7 @@ fn insights_show_a_downloaded_players_games(cx: &mut gpui_kit::TestAppContext) {
         cx.global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .any(|database| database.source == kchess_contracts::types::DatabaseSource::Own)
     });

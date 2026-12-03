@@ -936,7 +936,7 @@ fn puzzles_deleted_in_another_window_are_gone_here_too(cx: &mut gpui_kit::TestAp
         kchess_core::puzzles::write_database(profile, &rows).expect("the fixture's puzzles");
     });
     app.open("Puzzles");
-    let installed = |cx: &gpui_kit::App| cx.global::<PuzzleDbHandle>().0.read(cx).installed();
+    let installed = |cx: &gpui_kit::App| cx.global::<PuzzleDbHandle>().0.read(cx).installed(cx);
     app.wait_for("the downloaded puzzles", |_, cx| installed(cx));
     // The other window's delete reaches the profile; its report names that window.
     app.request(kchess_contracts::calls::PuzzleDbDelete {});
@@ -965,7 +965,7 @@ fn an_earlier_status_read_does_not_bring_deleted_puzzles_back(cx: &mut gpui_kit:
         kchess_core::puzzles::write_database(profile, &rows).expect("the fixture's puzzles");
     });
     app.open("Puzzles");
-    let installed = |cx: &gpui_kit::App| cx.global::<PuzzleDbHandle>().0.read(cx).installed();
+    let installed = |cx: &gpui_kit::App| cx.global::<PuzzleDbHandle>().0.read(cx).installed(cx);
     app.wait_for("the downloaded puzzles", |_, cx| installed(cx));
     let early = app.hold_answers::<PuzzleDbStatus>();
     app.cx.update(|cx| {
@@ -998,12 +998,9 @@ fn a_download_that_ended_elsewhere_stops_showing_here(cx: &mut gpui_kit::TestApp
     // Another window's download, read here as running.
     app.cx.update(|cx| {
         let db = cx.global::<PuzzleDbHandle>().0.clone();
-        db.update(cx, |db, cx| {
-            db.status.busy = true;
-            cx.notify();
-        });
+        db.update(cx, |db, cx| db.show_busy(true, cx));
     });
-    let busy = |cx: &gpui_kit::App| cx.global::<PuzzleDbHandle>().0.read(cx).busy();
+    let busy = |cx: &gpui_kit::App| cx.global::<PuzzleDbHandle>().0.read(cx).busy(cx);
     app.wait_for("the download shown", |_, cx| busy(cx));
     app.cx.update(|cx| {
         let core = cx.global::<AppCore>().clone();

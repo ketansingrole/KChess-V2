@@ -141,7 +141,7 @@ impl AnalysisPage {
                 .global::<crate::game_db::GameDbHandle>()
                 .0
                 .read(cx)
-                .databases()
+                .databases(cx)
                 .is_empty();
         // Withheld during a live game, as the explorer is.
         let assisted = Self::assistance_allowed(cx);

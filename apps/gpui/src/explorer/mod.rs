@@ -282,7 +282,7 @@ impl PositionExplorer {
             .global::<GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .map(|database| (database.id.clone(), database.name.clone()))
             .collect();
@@ -324,7 +324,7 @@ impl PositionExplorer {
                 .global::<GameDbHandle>()
                 .0
                 .read(cx)
-                .databases()
+                .databases(cx)
                 .iter()
                 .any(|database| database.id == prefs.database)
     }
@@ -334,7 +334,7 @@ impl PositionExplorer {
         cx.global::<GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .find(|database| database.id == id)
             .map(|database| database.name.clone())

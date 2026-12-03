@@ -12,17 +12,17 @@ use kchess_contracts::calls;
 use crate::core::{AppCore, ClientEvent, CoreEvent};
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, format_bytes};
-use kchess_contracts::types::{ProfileArea, PuzzleDbPhase, PuzzleDbProgress, PuzzleDbStatus};
+use kchess_app::live::Live;
+use kchess_contracts::types::{PuzzleDbPhase, PuzzleDbProgress, PuzzleDbStatus};
 use kchess_ui::icon;
 
 pub struct PuzzleDb {
-    pub status: PuzzleDbStatus,
+    /// The database's state as the profile keeps it, read again whenever it changes.
+    status: Entity<Live<calls::PuzzleDbStatus>>,
     progress: Option<PuzzleDbProgress>,
+    /// Why the last download or delete failed, until the next one.
     error: Option<String>,
-    /// Status reads: an install, a delete or a failure shown since a read started makes it
-    /// out of date when it lands, and neither its status nor its clearing counts.
-    reads: crate::loading::Epoch,
-    _events: Subscription,
+    _subscriptions: Vec<Subscription>,
 }
 
 /// How views reach the database: `cx.global::<PuzzleDbHandle>().0`.
@@ -33,80 +33,82 @@ impl Global for PuzzleDbHandle {}
 
 pub fn init(cx: &mut App) {
     let events = cx.global::<AppCore>().events.clone();
+    let status = Live::new(calls::PuzzleDbStatus {}, "puzzle-db", cx);
     let db = cx.new(|cx: &mut Context<PuzzleDb>| PuzzleDb {
-        status: PuzzleDbStatus::default(),
+        status: status.clone(),
         progress: None,
         error: None,
-        reads: crate::loading::Epoch::default(),
-        _events: cx.subscribe(&events, |this, _, event: &ClientEvent, cx| {
-            if let ClientEvent::Event(CoreEvent::PuzzleDbProgress(progress)) = event {
-                // A download that ended is no longer running, whatever an earlier status read
-                // said, and a read still on its way is out of date: a window that had read it
-                // busy kept showing it downloading, with a Cancel that did nothing, after the
-                // window that started it closed or it failed.
-                // An end leaves no progress, as the install's answer does: the two come on their
-                // own channels, and an end heard after the answer once left it on the card for
-                // good (Linux CI, 2026-11-26).
-                if progress.phase.is_terminal() {
-                    this.status.busy = false;
-                    this.reads.invalidate();
-                    this.progress = None;
-                } else {
-                    this.progress = Some(progress.clone());
+        _subscriptions: vec![
+            cx.observe(&status, |_, _, cx| cx.notify()),
+            cx.subscribe(&events, |this, _, event: &ClientEvent, cx| {
+                if let ClientEvent::Event(CoreEvent::PuzzleDbProgress(progress)) = event {
+                    this.progressed(progress, cx);
                 }
-                cx.notify();
-            }
-        }),
+            }),
+        ],
     });
-    cx.set_global(PuzzleDbHandle(db.clone()));
-    db.update(cx, |db, cx| db.refresh(cx));
-    // Another window downloaded or deleted the database: its card and modes follow at once.
-    crate::core::on_profile_change(cx, &[ProfileArea::Puzzles], move |cx| {
-        db.update(cx, |db, cx| db.refresh(cx));
-    });
+    cx.set_global(PuzzleDbHandle(db));
 }
 
 impl PuzzleDb {
-    pub fn installed(&self) -> bool {
-        self.status.installed
+    /// The database's state, as last read; nothing downloaded until the first read answers.
+    pub fn status<'a>(&self, cx: &'a App) -> &'a PuzzleDbStatus {
+        static NONE: std::sync::LazyLock<PuzzleDbStatus> =
+            std::sync::LazyLock::new(PuzzleDbStatus::default);
+        self.status.read(cx).value().unwrap_or(&NONE)
     }
 
-    /// Read the database's state again (a page was shown): a read that works clears the
-    /// failure an earlier one showed. A read that an install, a delete or a failure overtook
-    /// changes nothing.
+    pub fn installed(&self, cx: &App) -> bool {
+        self.status(cx).installed
+    }
+
+    /// Show `busy` as the profile's state until it is read again: another window's download,
+    /// for the tests.
+    #[doc(hidden)]
+    pub fn show_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+        self.status.update(cx, |status, cx| {
+            status.edit(|status| status.busy = busy, cx)
+        });
+    }
+
+    /// A download's progress, whichever window started it.
+    fn progressed(&mut self, progress: &PuzzleDbProgress, cx: &mut Context<Self>) {
+        // A download that ended is no longer running, whatever an earlier status read said, and
+        // a read still on its way is out of date: a window that had read it busy kept showing
+        // it downloading, with a Cancel that did nothing, after the window that started it
+        // closed or it failed. An end leaves no progress, as the download's answer does: the
+        // two come on their own channels, and an end heard after the answer once left it on
+        // the card for good (Linux CI, 2026-11-26).
+        if progress.phase.is_terminal() {
+            self.progress = None;
+            self.status.update(cx, |status, cx| {
+                status.edit(|status| status.busy = false, cx);
+                status.refresh(cx);
+            });
+        } else {
+            self.progress = Some(progress.clone());
+        }
+        cx.notify();
+    }
+
+    /// Read the database's state again (a page was shown): the failure of the last download or
+    /// delete is no longer shown.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        let status = cx.global::<AppCore>().request(calls::PuzzleDbStatus {});
-        // Each read is a turn of its own: the core answers them in any order, and one asked
-        // before another window's change could come after the read the change started.
-        let asked = self.reads.start();
-        cx.spawn(async move |this, cx| {
-            let status = status.await;
-            this.update(cx, |this, cx| {
-                if !this.reads.is_current(asked) {
-                    return;
-                }
-                match status {
-                    Ok(status) => {
-                        this.status = status;
-                        this.error = None;
-                    }
-                    Err(cause) => this.failed(&cause),
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
+        self.error = None;
+        self.status.update(cx, |status, cx| status.refresh(cx));
+        cx.notify();
     }
 
-    /// Shows a failure, which a status read already under way leaves on screen.
+    /// Shows the profile's state as a download or delete left it.
+    fn adopt(&mut self, status: PuzzleDbStatus, cx: &mut Context<Self>) {
+        self.status.update(cx, |live, cx| live.adopt(status, cx));
+    }
+
     fn failed(&mut self, cause: &kchess_contracts::CoreError) {
-        self.reads.invalidate();
         self.error = Some(crate::loading::failure("puzzle-db", cause));
     }
 
     fn install(&mut self, cx: &mut Context<Self>) {
-        self.reads.invalidate();
         self.error = None;
         self.progress = Some(PuzzleDbProgress {
             phase: PuzzleDbPhase::Downloading,
@@ -121,7 +123,7 @@ impl PuzzleDb {
             let result = install.await;
             this.update(cx, |this, cx| {
                 match result {
-                    Ok(status) => this.status = status,
+                    Ok(status) => this.adopt(status, cx),
                     Err(cause) => this.failed(&cause),
                 }
                 let ended = this.progress.as_ref().is_none_or(|progress| {
@@ -164,7 +166,6 @@ impl PuzzleDb {
     }
 
     fn delete(&mut self, cx: &mut Context<Self>) {
-        self.reads.invalidate();
         self.error = None;
         let delete = cx.global::<AppCore>().request(calls::PuzzleDbDelete {});
         cx.spawn(async move |this, cx| {
@@ -172,7 +173,7 @@ impl PuzzleDb {
             this.update(cx, |this, cx| {
                 match result {
                     Ok(status) => {
-                        this.status = status;
+                        this.adopt(status, cx);
                         this.progress = None;
                     }
                     Err(cause) => this.failed(&cause),
@@ -182,6 +183,14 @@ impl PuzzleDb {
             .ok();
         })
         .detach();
+    }
+
+    /// The failure shown: the last download's or delete's, or else the last read's.
+    fn shown_error(&self, cx: &App) -> Option<SharedString> {
+        self.error
+            .clone()
+            .map(Into::into)
+            .or_else(|| self.status.read(cx).error().cloned())
     }
 
     /// How far the download has come, as a bar's share and in words.
@@ -224,14 +233,14 @@ impl PuzzleDb {
     }
 
     /// "100,000 puzzles · 96 MB on disk · downloaded 11/2/2026".
-    fn installed_line(&self) -> String {
+    fn installed_line(&self, cx: &App) -> String {
+        let status = self.status(cx);
         let mut line = format!(
             "{} · {} on disk",
-            widgets::format_counted(self.status.count as f64, "puzzle", "puzzles"),
-            format_bytes(self.status.bytes as f64)
+            widgets::format_counted(status.count as f64, "puzzle", "puzzles"),
+            format_bytes(status.bytes as f64)
         );
-        if let Some(day) = self
-            .status
+        if let Some(day) = status
             .imported_at
             .and_then(|at| crate::dates::local(at as f64))
         {
@@ -241,8 +250,8 @@ impl PuzzleDb {
     }
 
     /// Whether a download runs: the card then shows its progress and Cancel.
-    pub fn busy(&self) -> bool {
-        self.status.busy
+    pub fn busy(&self, cx: &App) -> bool {
+        self.status(cx).busy
             || self
                 .progress
                 .as_ref()
@@ -283,9 +292,9 @@ pub fn row(cx: &App) -> widgets::DownloadRow {
     };
     let row = |detail: String| {
         widgets::DownloadRow::new("storage-puzzles", icon("puzzle"), "Puzzles", detail)
-            .error("storage-puzzles-error", this.error.clone().map(Into::into))
+            .error("storage-puzzles-error", this.shown_error(cx))
     };
-    if this.busy() {
+    if this.busy(cx) {
         let (share, text) = this.progress_line();
         return row(text).progress(share).action(
             Button::new("db-cancel")
@@ -296,8 +305,8 @@ pub fn row(cx: &App) -> widgets::DownloadRow {
                 .on_click(act(|db, _, cx| db.cancel(cx))),
         );
     }
-    if this.status.installed {
-        return row(this.installed_line())
+    if this.status(cx).installed {
+        return row(this.installed_line(cx))
             .action(
                 Button::new("db-refresh")
                     .ghost()
@@ -343,7 +352,7 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
             .text_color(palette.text_muted)
             .child(text)
     };
-    let body: AnyElement = if this.busy() {
+    let body: AnyElement = if this.busy(cx) {
         let (share, text) = this.progress_line();
         v_flex()
             .gap(px(8.))
@@ -360,8 +369,8 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
                 ),
             )
             .into_any_element()
-    } else if this.status.installed {
-        let line = this.installed_line();
+    } else if this.status(cx).installed {
+        let line = this.installed_line(cx);
         v_flex()
             .gap(px(8.))
             .child(
@@ -432,7 +441,7 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
                 .child(hint("For offline puzzles, Storm, Streak and Rush".into()))
         })
         .child(div().when(!compact, |body| body.mt(px(8.))).child(body))
-        .children(this.error.clone().map(|error| {
+        .children(this.shown_error(cx).map(|error| {
             div()
                 .text_size(px(12.))
                 .text_color(palette.error)
@@ -523,7 +532,7 @@ mod tests {
         app.with_window(|_, cx| db.update(cx, |db, cx| db.install(cx)));
         app.wait_for("the download to start", |_, _| asked.load(Ordering::SeqCst));
         app.with_window(|_, cx| db.update(cx, |db, cx| db.cancel(cx)));
-        app.wait_for("the download to stop", |_, cx| !db.read(cx).busy());
+        app.wait_for("the download to stop", |_, cx| !db.read(cx).busy(cx));
         app.wait_for("the install's answer", |_, cx| {
             cx.global::<AppCore>().bridge.waiting() == 0
         });
@@ -546,10 +555,11 @@ mod tests {
         assert!(app.with_window(|_, cx| db.read(cx).progress.is_none()));
     }
 
-    /// An install, a delete and a failure shown each make a status read asked before them out of
-    /// date.
+    /// A failure shown stays shown when the status is read again: only the next download or
+    /// delete, or the page shown again, clears it. (A status read answered after the failure
+    /// once cleared it.)
     #[gpui_kit::test]
-    fn installs_deletes_and_failures_each_overtake_a_read(cx: &mut gpui_kit::TestAppContext) {
+    fn a_status_read_leaves_a_failure_shown(cx: &mut gpui_kit::TestAppContext) {
         let server = kchess_testkit::Server::start(|_, out| {
             kchess_testkit::respond(out, 404, "text/plain", b"")
         })
@@ -559,19 +569,18 @@ mod tests {
             super::init(cx);
             cx.global::<PuzzleDbHandle>().0.clone()
         });
-        let moved = |app: &mut Started, change: fn(&mut super::PuzzleDb, &mut gpui_kit::Context<super::PuzzleDb>)| {
-            app.with_window(|_, cx| {
-                db.update(cx, |db, cx| {
-                    let before = db.reads.current();
-                    change(db, cx);
-                    !db.reads.is_current(before)
-                })
+        app.with_window(|_, cx| {
+            db.update(cx, |db, cx| {
+                db.failed(&kchess_contracts::CoreError::new("no"));
+                db.status.update(cx, |status, cx| status.refresh(cx));
             })
-        };
-        assert!(moved(&mut app, |db, _| db
-            .failed(&kchess_contracts::CoreError::new("no"))));
-        assert!(moved(&mut app, |db, cx| db.delete(cx)));
-        assert!(moved(&mut app, |db, cx| db.install(cx)));
+        });
+        app.wait_for("the read answered", |_, cx| {
+            let status = db.read(cx).status.read(cx);
+            !status.busy() && status.value().is_some()
+        });
+        assert!(app.with_window(|_, cx| db.read(cx).shown_error(cx).is_some()));
+        app.with_window(|_, cx| db.update(cx, |db, cx| db.install(cx)));
         // The install clears the failure shown as it starts: either answer ends it, a refusal
         // keeping its progress on the card.
         app.wait_for("the install's answer", |_, cx| {

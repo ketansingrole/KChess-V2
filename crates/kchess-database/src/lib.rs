@@ -461,7 +461,7 @@ impl DatabasePage {
     }
 
     fn databases<'a>(&self, cx: &'a App) -> &'a [DatabaseInfo] {
-        cx.global::<GameDbHandle>().0.read(cx).databases()
+        cx.global::<GameDbHandle>().0.read(cx).databases(cx)
     }
 
     fn shown_database<'a>(&self, cx: &'a App) -> Option<&'a DatabaseInfo> {
@@ -880,7 +880,7 @@ impl DatabasePage {
             count,
             game,
             name,
-            busy: cx.global::<GameDbHandle>().0.read(cx).busy(),
+            busy: cx.global::<GameDbHandle>().0.read(cx).busy(cx),
             editable: self
                 .shown_database(cx)
                 .is_some_and(|info| info.source != DatabaseSource::Own),
@@ -1242,7 +1242,7 @@ impl Render for DatabasePage {
         let palette = *cx.global::<Palette>();
         let narrow = window.viewport_size().width < NARROW;
         let databases = self.databases(cx).len();
-        let busy = cx.global::<GameDbHandle>().0.read(cx).busy();
+        let busy = cx.global::<GameDbHandle>().0.read(cx).busy(cx);
         let masters = self
             .databases(cx)
             .iter()
@@ -1643,7 +1643,7 @@ impl PageView for DatabasePage {
 
     fn actions(&self, cx: &App) -> Vec<Action> {
         let mut actions = Vec::new();
-        if !cx.global::<GameDbHandle>().0.read(cx).busy() {
+        if !cx.global::<GameDbHandle>().0.read(cx).busy(cx) {
             actions.push(Action::Import);
             actions.push(Action::Player);
             actions.push(Action::Lichess);

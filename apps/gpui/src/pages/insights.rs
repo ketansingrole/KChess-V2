@@ -329,7 +329,7 @@ impl InsightsPage {
             .global::<kchess_board::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .filter(|database| database.player.is_some())
             .map(|database| (format!("{PLAYER}{}", database.id), database.name.clone()))
@@ -1064,7 +1064,7 @@ impl Render for InsightsPage {
                     .global::<kchess_board::game_db::GameDbHandle>()
                     .0
                     .read(cx)
-                    .databases()
+                    .databases(cx)
                     .iter()
                     .find(|database| database.source == DatabaseSource::Own)
                     .map(|database| database.id.clone()),

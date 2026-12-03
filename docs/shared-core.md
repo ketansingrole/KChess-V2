@@ -207,9 +207,13 @@ profile. Every window sees the same data, so a write in one window must reach th
   origin `NOBODY` (`Database::announce`, `store::shown_in`). Every table says where its rows
   show, so a new table decides.
 - A window keeps what it shows from the profile live with `kchess_app::live::Live`: a method
-  that names the areas it reads (`#[reads(..)]`) is read again on every change to them.
+  that names the areas it reads (`#[reads(..)]`) is read again on every change to them. The
+  notifications, the unfinished game, tournaments, broadcast alerts, the puzzle and game
+  databases and the tablebases are read this way; a download's or delete's answer is shown with
+  `adopt`, so a read asked before it no longer counts.
 - A window ignores its own writes (`origin`) and refetches what it shows: its studies, played
-  games and accounts (`core::on_profile_change`). It adopts another window's view preferences at once, except names they changed themselves since reading. Events name areas, not
+  games and accounts (`core::on_profile_change`). These keep stores of their own because they
+  queue writes and merge what they read with writes not yet saved, which `Live` does not. It adopts another window's view preferences at once, except names they changed themselves since reading. Events name areas, not
   documents, so the core stays the source of truth. A window with its own edits still to save
   keeps them and shows the library once they are saved.
 - Concurrent edits: `studyCommand` takes an optional `basedOn`, the chapter's PGN as the window's

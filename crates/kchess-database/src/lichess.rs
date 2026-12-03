@@ -238,7 +238,7 @@ impl LichessDialog {
 impl Render for LichessDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let busy = cx.global::<GameDbHandle>().0.read(cx).busy();
+        let busy = cx.global::<GameDbHandle>().0.read(cx).busy(cx);
         let loaded = self.archive.is_some();
         let complete = loaded && self.month.is_none();
         let label = match self.size {

@@ -154,8 +154,8 @@ impl Render for ManageDatabases {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let db = cx.global::<GameDbHandle>().0.read(cx);
-        let busy = db.busy();
-        let databases = db.databases().to_vec();
+        let busy = db.busy(cx);
+        let databases = db.databases(cx).to_vec();
         if databases.is_empty() {
             return v_flex().child(widgets::empty_state(
                 icon("database"),

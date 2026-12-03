@@ -217,7 +217,7 @@ fn download_games_makes_a_database_of_the_events_games(cx: &mut gpui_kit::TestAp
         cx.global::<crate::game_db::GameDbHandle>()
             .0
             .read(cx)
-            .databases()
+            .databases(cx)
             .iter()
             .any(|database| database.name == "Finished Club Arena" && database.games == 2)
     });
