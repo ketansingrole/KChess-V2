@@ -535,7 +535,7 @@ fn a_fenced_block_in_a_doc_comment_is_found() {
 /// `kchess-service`, which ran their builds and tests again for 91 of the core's 221 commits that
 /// month that touched no frontend). Only their tests may, through `real-core`; `test-support`'s
 /// scripted core builds none.
-const CORE_CRATES: [&str; 2] = ["kchess-core", "kchess-service"];
+const CORE_CRATES: [&str; 3] = ["kchess-core-base", "kchess-core", "kchess-service"];
 
 /// Each UI crate that builds a core crate through the members it always depends on (not an
 /// optional dependency, a test's, or a build script's), as the path it takes.
@@ -631,6 +631,18 @@ fn a_ui_crate_reaching_the_core_is_named_with_its_path() {
             "kchess-app → kchess-service",
             "kchess-board → kchess-app → kchess-service"
         ]
+    );
+
+    // What the core's services stand on is the core too: a UI crate reaching for its clock or its
+    // network built it.
+    let metadata = serde_json::json!({ "packages": [
+        package("kchess-app", serde_json::json!([normal("kchess-client")])),
+        package("kchess-client", serde_json::json!([normal("kchess-core-base")])),
+        package("kchess-core-base", serde_json::json!([])),
+    ]});
+    assert_eq!(
+        ui_crates_building_the_core(&metadata),
+        ["kchess-app → kchess-client → kchess-core-base"]
     );
 }
 

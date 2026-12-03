@@ -33,12 +33,12 @@ fn file() -> Option<&'static Mutex<std::fs::File>> {
 }
 
 /// Whether calls are recorded.
-pub(crate) fn on() -> bool {
+pub fn on() -> bool {
     file().is_some()
 }
 
 /// Notes a call that answered, when recording.
-pub(crate) fn answered(method: &str, args: &[Value], answer: &Value) {
+pub fn answered(method: &str, args: &[Value], answer: &Value) {
     let Some(file) = file() else {
         return;
     };

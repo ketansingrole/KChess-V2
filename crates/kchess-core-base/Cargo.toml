@@ -1,0 +1,70 @@
+[package]
+name = "kchess-core-base"
+description = "What the KChess core's services stand on: tasks, clocks, network, downloads, host and secrets."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The errors, events and host requests the core shares with its frontends.
+kchess-contracts.workspace = true
+# Lowercase hex and the SHA-256 of a file (`hex`, `file_digest`).
+kchess-delta.workspace = true
+# The `KCHESS_*` switches, development overrides and the App Store sandbox.
+kchess-host.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "process", "net"] }
+# `gzip`: API answers (JSON, NDJSON, PGN) arrive compressed; byte-exact downloads and live
+# streams opt out (`no_gzip`).
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "json", "form", "http2", "gzip"] }
+futures-util = "0.3"
+# The answers a simulated network makes (`net::answer`), as reqwest reads them (already in
+# Cargo.lock through reqwest).
+http = "1"
+# The chunks `download::Resumable` hands on, as reqwest reads them (already in Cargo.lock).
+bytes = "1"
+# Pure-Rust zstd decoder (`zst`), for the puzzle database (no C library to build).
+ruzstd = "0.9"
+# Random ids (`ids`; already in Cargo.lock through rustls and tempfile).
+getrandom = "0.4"
+# UUID layout and formatting over those random bytes (no `v4` feature: the bytes come from getrandom).
+uuid = { version = "1", default-features = false, features = ["std"] }
+# Archive extraction (`archive`: `tar`, `zip` with deflate only, no symlinks), and a private
+# staging directory (`tempfile`).
+tar = { version = "0.4", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+tempfile = "3"
+# The sealed tokens as text (`secrets.rs`).
+base64 = "0.23"
+# Profile credentials (`secrets.rs`): Lichess tokens sealed with AES-256-GCM (`aes-gcm`, RustCrypto,
+# MIT/Apache-2.0; its `aes` is already in Cargo.lock) under a key the OS credential store keeps
+# (`keyring`: Keychain, Credential Manager, Secret Service; MIT/Apache-2.0), so every KChess app on
+# the profile opens the same tokens.
+aes-gcm = "0.11"
+keyring = { version = "4", default-features = false, features = ["v1"] }
+# `CancellationToken`, `TaskTracker`: the core's task scope (`tasks`). Already in Cargo.lock
+# through reqwest.
+tokio-util = { version = "0.7", features = ["rt"] }
+kchess-hack = { version = "0.1", path = "../kchess-hack" }
+
+# rustix (already in Cargo.lock through tempfile): `statvfs(2)` for the free disk space
+# (`disk.rs`), without unsafe.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs", "process"] }
+
+# The power state (`power.rs`) and the free disk space (`disk.rs`); already in Cargo.lock through
+# the service's pipe security.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Power", "Win32_Storage_FileSystem"] }
+
+[features]
+# Set by `cargo xtask package` through `kchess-core/packaged`: the development overrides are ignored.
+packaged = ["kchess-host/packaged"]
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
+
+[lints]
+workspace = true
