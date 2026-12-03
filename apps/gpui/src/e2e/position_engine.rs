@@ -1,4 +1,4 @@
-//! The position engine (`kchess_board::position_engine`) over the app's scripted engine.
+//! The position engine (`kchess_ui_board::position_engine`) over the app's scripted engine.
 
 use kchess_contracts::types::AnalysisRequest;
 

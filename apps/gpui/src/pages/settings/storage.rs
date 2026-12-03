@@ -253,7 +253,7 @@ impl SettingsPage {
                 this.leftovers_busy = false;
                 if let Err(cause) = removed {
                     this.leftovers_error =
-                        Some(kchess_app::loading::failure("leftovers", &cause).into());
+                        Some(kchess_ui_app::loading::failure("leftovers", &cause).into());
                 }
                 this.refresh_free_space(cx);
                 cx.notify();

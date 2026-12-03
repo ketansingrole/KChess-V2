@@ -5,6 +5,10 @@ tests). This is the plan for splitting it into crates, as Zed does (`ui`, `theme
 `*_ui` crate per feature) and as GPUI Kit's own guide recommends (`base` → `component` → the
 app, with feature crates behind an app shell), and what each step measured.
 
+The crates are named here as they are now, by layer (ARCHITECTURE.md, "Crate names"): until
+2026-12 the pages were `kchess-<page>` (`kchess-puzzles`) and the crates under them `kchess-app`,
+`kchess-audio`, `kchess-board`, `kchess-nav` and `kchess-explorer`.
+
 ## What a split can buy, measured
 
 2026-11-18, a Linux container with 4 cores, the `dev` profile (`cargo build -p kchess-gpui`,
@@ -71,7 +75,7 @@ than step 1's one edit suggested; measure it on the code a step moves.
 
 ### After step 5 (four pages out)
 
-2026-11-19, the same machine, with `kchess-app`, `kchess-board`, `kchess-nav` and the Puzzles,
+2026-11-19, the same machine, with `kchess-ui-app`, `kchess-ui-board`, `kchess-ui-nav` and the Puzzles,
 History, Home and Over the board crates out of the app. The app is 72,500 lines (14,500 of them
 its end-to-end tests), from 105,000. `cargo build -p kchess-gpui`, the mean of four runs (each
 edit made and undone twice):
@@ -80,7 +84,7 @@ edit made and undone twice):
 | --- | --- | --- |
 | A string in a page still in the app (`pages/insights.rs`) | 9.2 s | 5.9 s |
 | Only that page's modified time | 9.2 s | 5.7 s |
-| A string in a page that moved (`kchess-history`) | 9.2 s | 7.5 s |
+| A string in a page that moved (`kchess-page-history`) | 9.2 s | 7.5 s |
 | A string in the theme (`kchess-ui`) | 9.3 s | 11.0 s |
 | A field added to `theme::Palette` | 26 s | 27.6 s |
 
@@ -92,7 +96,7 @@ What follows from it:
   crate's floor before the app's (7.5 s against 5.9 s). Still faster than any edit before the
   split, but slower than leaving the page in the smaller app.
 - **An edit under every crate is no faster**: the theme or `Palette` rebuilds `kchess-ui`,
-  `kchess-app`, `kchess-board` and `kchess-nav` one after another before the pages, which are
+  `kchess-ui-app`, `kchess-ui-board` and `kchess-ui-nav` one after another before the pages, which are
   the only crates that build side by side.
 
 So code that changes often is cheaper left in the app: moving it would make its own edits 1.6 s
@@ -100,19 +104,19 @@ slower to make every other edit in the app a little faster. Practice, Watch and 
 rarely change, can only leave with what changes most (Online, `position_engine`, openings,
 Players), so step 6 stops here until those settle.
 
-Practice left after all (`crates/kchess-practice`), on request: the live Lichess game (`online`)
-and `position_engine` moved to `kchess-board`, beside the analysis board, so they joined no new
+Practice left after all (`crates/kchess-page-practice`), on request: the live Lichess game (`online`)
+and `position_engine` moved to `kchess-ui-board`, beside the analysis board, so they joined no new
 crate to the chain; what the live game asks of the app (its notifications, the Online page) the
-app passes in as `online::Hooks`. Opening a game file moved to `kchess_board::export`, the
-opening a page drills (`OpeningChoice`) to `kchess_board::game`. Studies followed (`crates/kchess-studies`), which
+app passes in as `online::Hooks`. Opening a game file moved to `kchess_ui_board::export`, the
+opening a page drills (`OpeningChoice`) to `kchess_ui_board::game`. Studies followed (`crates/kchess-page-studies`), which
 needed only Practice. Watch came last of the pages that rarely change
-(`crates/kchess-watch`), once Lichess's pictures (`remote_image`) had moved to `kchess-board` and a
+(`crates/kchess-page-watch`), once Lichess's pictures (`remote_image`) had moved to `kchess-ui-board` and a
 player's name opened their profile there (`player_search::player_link`, answered by the Players
 page through `OpenPlayer`).
 
 The live Lichess game went back to the app (`apps/gpui/src/online/`, 2026-11-20). The pages
 asked only two things of it, whether engine help may show and whether a game holds the
-connection, so `kchess-board` keeps just those (`live_game::LiveGame`), which the app's game
+connection, so `kchess-ui-board` keeps just those (`live_game::LiveGame`), which the app's game
 keeps up to date and the pages read or observe. Online changes as often as anything in the app
 (below), and in the board each of its edits rebuilt every page crate. Back in the app it calls
 the notifications and the Online page itself, and `online::Hooks` went. Lichess's pictures went
@@ -123,14 +127,14 @@ to Watch, the one page that shows them (#291).
 2026-11-19, a different container from the measurements above (4 cores, about 1.4 times
 slower), so both columns were measured on it, the same edits with the same script, each the mean
 of four runs. Before: four pages out (08a0807). After: seven out, the live Lichess game and
-`position_engine` in `kchess-board` (#273–#276). The app is 55,100 lines (14,700 of them its
+`position_engine` in `kchess-ui-board` (#273–#276). The app is 55,100 lines (14,700 of them its
 end-to-end tests).
 
 | Edit | Four pages out | Seven pages out |
 | --- | --- | --- |
 | A string in a page still in the app (`pages/insights.rs`) | 8.6 s | 8.3 s |
 | Only that page's modified time | 8.4 s | 8.0 s |
-| A string in a page that moved (`kchess-history`) | 10.4 s | 11.7 s |
+| A string in a page that moved (`kchess-page-history`) | 10.4 s | 11.7 s |
 | A string in the theme (`kchess-ui`) | 14.9 s | 17.4 s |
 | A field added to `theme::Palette` | 37.6 s | 40.5 s |
 
@@ -176,17 +180,17 @@ Measure those times again before moving another page.
 
 ### Beside the board, 2026-12-03
 
-Every page waited for four crates built one after another: `kchess-ui`, `kchess-app`,
-`kchess-board` (22,100 lines) and `kchess-nav`, which depended on the board. Two moves made that
+Every page waited for four crates built one after another: `kchess-ui`, `kchess-ui-app`,
+`kchess-ui-board` (22,100 lines) and `kchess-ui-nav`, which depended on the board. Two moves made that
 chain shorter and its fattest link thinner:
 
-- **`kchess-nav` no longer names the board**, so it builds beside it. What it used came out from
-  under it: a game stepped through move by move (`replay`) went to `kchess-history`, its one
-  user; the board's size the player chose to `kchess_app::board_size` (the handle that drags it
+- **`kchess-ui-nav` no longer names the board**, so it builds beside it. What it used came out from
+  under it: a game stepped through move by move (`replay`) went to `kchess-page-history`, its one
+  user; the board's size the player chose to `kchess_ui_app::board_size` (the handle that drags it
   stays in the board); whether a page has the keys (`kchess_ui::keys::page_has_keys`) and the
   player lines' sizes to `kchess-ui`.
-- **Sounds and voice left the board for `crates/kchess-audio`** (4,000 lines with rodio, cpal and
-  their macOS and Windows code), which depends on `kchess-ui` and `kchess-app` alone and so
+- **Sounds and voice left the board for `crates/kchess-ui-audio`** (4,000 lines with rodio, cpal and
+  their macOS and Windows code), which depends on `kchess-ui` and `kchess-ui-app` alone and so
   builds beside the board too. The board re-exports `sound`, `voice` and `microphone`, so no
   page changed.
 
@@ -195,14 +199,14 @@ xtask's `the_shell_and_the_sounds_build_beside_the_board` holds both crates off 
 The same Linux container (4 cores), `cargo build -p kchess-gpui`, the mean of eight runs (each
 edit made and undone four times): before (`main` at 67a8586), the first move alone, and both:
 
-| Edit | Before | `kchess-nav` beside | Both |
+| Edit | Before | `kchess-ui-nav` beside | Both |
 | --- | --- | --- | --- |
 | A string in a page still in the app (`pages/insights.rs`) | 6.1 s | 5.4 s | 5.3 s |
-| A string in a page that moved (`kchess-history`) | 6.4 s | 6.5 s | 5.6 s |
+| A string in a page that moved (`kchess-page-history`) | 6.4 s | 6.5 s | 5.6 s |
 | A string in the theme (`kchess-ui`) | 11.6 s | 11.0 s | 10.3 s |
 | A field added to `theme::Palette` | 32.1 s | 32.1 s | 29.4 s |
-| A string in the board (`kchess-board`, `widgets/moves.rs`) | 9.8 s | 9.1 s | 8.4 s |
-| A string in the shell (`kchess-nav`, `page.rs`) | 8.2 s | 7.7 s | 7.7 s |
+| A string in the board (`kchess-ui-board`, `widgets/moves.rs`) | 9.8 s | 9.1 s | 8.4 s |
+| A string in the shell (`kchess-ui-nav`, `page.rs`) | 8.2 s | 7.7 s | 7.7 s |
 
 What follows from it:
 
@@ -210,14 +214,14 @@ What follows from it:
   so the first move alone is level within it; with both, every edit under the pages is 0.5 to
   2.7 s faster.
 - **The board was the long link, not the number of links.** `cargo build --timings` after the
-  `Palette` field: before, `kchess-board` took 10.5 s and `kchess-nav` started only once the board's
-  metadata was out; after, the board takes 7.2 s with `kchess-nav` (0.7 s) and `kchess-audio`
+  `Palette` field: before, `kchess-ui-board` took 10.5 s and `kchess-ui-nav` started only once the board's
+  metadata was out; after, the board takes 7.2 s with `kchess-ui-nav` (0.7 s) and `kchess-ui-audio`
   (1.4 s) beside it, and the pages finish 1.1 s sooner.
 - **The app crate is now most of an edit under every crate**: 15 to 18 s of the `Palette` field's
   29 to 32 s is `kchess-gpui` itself, which starts after the last page. Thinning the crates under
   the pages further buys at most what is left before it starts.
 
-`kchess-audio` keeps the board's `test-support` switch for what its tests pin (the microphone a
+`kchess-ui-audio` keeps the board's `test-support` switch for what its tests pin (the microphone a
 test sets, the sounds played): those replace the real microphone and output rather than add
 helpers, so they cannot be always built; the board's `test-support` turns it on, so no build
 configuration is added.
@@ -249,23 +253,23 @@ Each step is one pull request, each green on its own.
    the `icon` they draw with (the icons stay embedded in the app; `icon` only names a path). Cards,
    `highlight` and `quick_pick` change more and stay; so do the domain widgets (moves, players,
    setting rows) until a board crate exists.
-3. **The app's services as a crate** (`crates/kchess-app`): the core as the app holds it
+3. **The app's services as a crate** (`crates/kchess-ui-app`): the core as the app holds it
    (`AppCore`, its calls, reads, profile changes, alerts), Settings, view preferences (`prefs`),
    the log, quitting, loading states, timers and the slow-call check. The app keeps opening the
    core and answering its host requests (`apps/gpui/src/core.rs`), the only code that names
    `kchess_core`; its test switches are an app global. Accounts, sound and navigation wait for the
    steps that need them: accounts reach the shell and the pages, sound the board's settings.
-4. **The board** (`kchess-board`): the board, its looks, pockets and previews, `game`, notation,
+4. **The board** (`kchess-ui-board`): the board, its looks, pockets and previews, `game`, notation,
    and the domain widgets left from step 2.
 5. **Feature crates for the pages that rarely change**, the largest first: practice (9,000 lines),
    puzzles (4,900), watch (4,300), history (3,000), studies, local and home. Where a page names
    another (`pages::analysis` from puzzles and watch), it opens it through step 3's navigation.
-   Puzzles came first (`crates/kchess-puzzles`): all it used from the app but timed runs'
-   scores (now `kchess_app::runs`, shared with practice) had already left. The app names it as
+   Puzzles came first (`crates/kchess-page-puzzles`): all it used from the app but timed runs'
+   scores (now `kchess_ui_app::runs`, shared with practice) had already left. The app names it as
    `pages::puzzles`, so its links and tests did not change.
-   History followed (`crates/kchess-history`), once Settings' categories and opening Settings at
-   one had moved to `kchess_nav::sections` and `shell::open_settings`; then Home
-   (`crates/kchess-home`), which needed only History; then Over the board (`crates/kchess-local`),
+   History followed (`crates/kchess-page-history`), once Settings' categories and opening Settings at
+   one had moved to `kchess_ui_nav::sections` and `shell::open_settings`; then Home
+   (`crates/kchess-page-home`), which needed only History; then Over the board (`crates/kchess-page-local`),
    once a page's keys (`PageKey`), the New action and whether a setup is playable had left the
    app.
 6. **The rest, once the app is small enough that its crates pay off** (measured after step 5,
@@ -276,12 +280,12 @@ Each step is one pull request, each green on its own.
    Analysis is leaving, so that an edit to it rebuilds and retests only it: first what it used
    from the app (the live game's pause, the Lichess engines, the setting notice, what pasted text
    is), then the opening explorer, which Analysis, Openings and the Computer page share, as a
-   crate of its own (`crates/kchess-explorer`). It sits after `kchess-nav`, whose layout it
-   uses, and opens games through `kchess_board::analysis::Open` and Guess the move through a
+   crate of its own (`crates/kchess-ui-explorer`). It sits after `kchess-ui-nav`, whose layout it
+   uses, and opens games through `kchess_ui_board::analysis::Open` and Guess the move through a
    `Link`, so it names no page.
-   Then Analysis itself (`crates/kchess-analysis`), with its study bar, once its links into the
+   Then Analysis itself (`crates/kchess-page-analysis`), with its study bar, once its links into the
    editor, the Database page, the Computer page, Over the board and Play on Lichess were `Link`s,
-   and asking a study's name had moved to `kchess_app::studies`. The app names it as
+   and asking a study's name had moved to `kchess_ui_app::studies`. The app names it as
    `pages::analysis`, so its links and end-to-end tests did not change; what those tests read
    of the page is behind its `test-support` feature.
 7. **The app shell**: `apps/gpui` keeps `main`, the window, the menu, the updater, notifications
@@ -305,19 +309,19 @@ Each step is one pull request, each green on its own.
   failed only the macOS build.
 - No `unwrap` or `expect` outside tests: a library is linted for them (`cargo xtask check`),
   where the app's binary is not.
-- Tests that need a core, Settings, the theme and a window start `kchess_board::testing::Started`,
+- Tests that need a core, Settings, the theme and a window start `kchess_ui_board::testing::Started`,
   not the app's end-to-end harness, which a crate cannot reach. Prefer `Started::scripted`
-  (`test-support`): the test says what each call answers (`kchess_app::scripted::Script`) and when
+  (`test-support`): the test says what each call answers (`kchess_ui_app::scripted::Script`) and when
   (`Script::hold`), events come when it sends them (`Script::emit`), and everything runs on GPUI's
   executor, so the test is the same every run and the crate's tests never build the core.
   `Started::new` (`real-core`) embeds a real core that answers on its own threads in real time;
   keep it for what only the core can show, since a crate that uses it builds the core for its
   tests and runs them again whenever the core changes.
-  A test of how other pages open a page sets `kchess_nav::testing::OnlyPage`, a shell holding only
+  A test of how other pages open a page sets `kchess_ui_nav::testing::OnlyPage`, a shell holding only
   that page.
-- A page opens another by following a `kchess_nav::link::Link` (`kchess_nav::link::follow`), which
+- A page opens another by following a `kchess_ui_nav::link::Link` (`kchess_ui_nav::link::follow`), which
   the page it names answers in `PageView::follow`, never by calling into the other page's crate.
-  What two pages draw alike (a played game's row, the database picker) lives in `kchess-board`.
+  What two pages draw alike (a played game's row, the database picker) lives in `kchess-ui-board`.
   xtask's `no_page_crate_names_another` refuses a page crate depending on another, outside its
   short list with reasons: each such dependency rebuilt the page after every edit to the other.
 - xtask's checks that name a file by its path (`boundaries.rs`) name its new one: a check that
