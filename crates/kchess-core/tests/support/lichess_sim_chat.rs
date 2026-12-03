@@ -1,6 +1,6 @@
 //! A game's chat as lila keeps it: the players' room and the spectators' room, each line said
-//! once, in order. Lila's flood control drops a line its sender repeats soon after, silently: the
-//! post still answers `ok`. A line said is heard on the game's streams open at that moment
+//! once, in order, keeping each room's last 150 lines. Lila's flood control drops a line its sender
+//! repeats soon after, silently: the post still answers `ok`. A line said is heard on the game's streams open at that moment
 //! (`chatLine`); one said after the game ended, its streams closed, is heard by no one.
 
 use serde_json::{Value, json};
@@ -8,6 +8,9 @@ use tokio::time::{Duration, Instant};
 
 /// How long flood control remembers a sender's line: the same text again within it is dropped.
 const FLOOD: Duration = Duration::from_secs(10);
+
+/// How many of a room's lines lila keeps, the latest (`ChatApi.persistLine`'s `$slice`).
+pub const KEPT: usize = 150;
 
 /// The players' room.
 pub const PLAYER: &str = "player";
@@ -66,7 +69,8 @@ impl Chat {
         }
     }
 
-    /// `room`'s lines in order: who said each, and what.
+    /// `room`'s lines in order, all of them, including those lila no longer keeps: who said
+    /// each, and what.
     pub fn room(&self, room: &str) -> Vec<(String, String)> {
         self.lines
             .iter()
@@ -94,9 +98,12 @@ impl Chat {
         json!({ "lines": Self::lines_json(self.room(SPECTATOR)) })
     }
 
+    /// The lines lila keeps of a room, as JSON.
     fn lines_json(lines: Vec<(String, String)>) -> Vec<Value> {
+        let start = lines.len().saturating_sub(KEPT);
         lines
             .into_iter()
+            .skip(start)
             .map(|(user, text)| json!({ "user": user, "text": text }))
             .collect()
     }

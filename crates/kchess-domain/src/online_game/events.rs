@@ -15,8 +15,9 @@ use crate::variant::Variant;
 
 /// The days per move Lichess allows.
 const CORRESPONDENCE: [f64; 7] = [1.0, 2.0, 3.0, 5.0, 7.0, 10.0, 14.0];
-/// The chat a game keeps: the latest lines.
-const CHAT_KEPT: usize = 300;
+/// The chat a game keeps in each room: the latest lines, more than Lichess keeps (150), so a
+/// busy spectators' room never pushes the players' lines out.
+pub(crate) const CHAT_KEPT: usize = 200;
 
 /// The moves of a game state, split on whitespace.
 fn moves_of(text: Option<&str>) -> Vec<String> {
@@ -133,6 +134,7 @@ impl Run<'_> {
         m.first_move_by = None;
         m.berserked = false;
         m.chat = Vec::new();
+        m.chat_ahead = Vec::new();
         m.online_initial = 0.0;
         m.online_setup = Setup::standard();
         m.online_unsupported = String::new();
@@ -281,14 +283,33 @@ impl Run<'_> {
             return;
         }
         let room = event.room.unwrap_or(ChatRoom::Player);
-        self.m.chat_heard.add(room);
-        self.m.chat.push(ChatEntry {
+        let line = ChatEntry {
             user: event.username.clone(),
             text: event.text.clone(),
             room,
-        });
-        let excess = self.m.chat.len().saturating_sub(CHAT_KEPT);
-        self.m.chat.drain(..excess);
+        };
+        // A line a chat load already showed, the stream bringing it only now.
+        let ahead = self
+            .m
+            .chat_ahead
+            .iter()
+            .position(|ahead| ahead.room == room);
+        if let Some(at) = ahead {
+            if self.m.chat_ahead[at] == line {
+                self.m.chat_ahead.remove(at);
+                self.m.chat_heard.heard(&line, false);
+                return;
+            }
+            self.m.chat_ahead.retain(|ahead| ahead.room != room);
+        }
+        self.m.chat_heard.heard(&line, true);
+        self.m.chat.push(line);
+        let in_room = self.m.chat.iter().filter(|line| line.room == room).count();
+        if in_room > CHAT_KEPT
+            && let Some(oldest) = self.m.chat.iter().position(|line| line.room == room)
+        {
+            self.m.chat.remove(oldest);
+        }
     }
 
     /// A `gameFull`: the game, then its state.

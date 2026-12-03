@@ -5,12 +5,15 @@
 //! some of the player's lines and speaks after some moves, and a spectator talks too, while the
 //! game's stream drops, stalls and comes back, and the player leaves the game and returns. A
 //! correspondence game was talked about before KChess first opened it, and Alice's phone, which
-//! sometimes plays her move first, sometimes says something too.
+//! sometimes plays her move first, sometimes says something too; its gallery of spectators talks
+//! whenever it likes, sometimes far more than the 150 lines lila keeps of a room.
 //!
-//! After every seed: the panel shows the players' chat exactly as Lichess has it, each line once
+//! After every seed: the panel shows the players' chat exactly as Lichess keeps it, each line once
 //! and in order (the lines said after the game ended, which no stream hears, may be missing from
-//! its end), and the spectators' chat likewise; and the spectators' chat a watcher reads is
-//! Lichess's; nothing the player said reached Lichess twice.
+//! its end, and older lines it heard may stay at its start), and the spectators' chat likewise;
+//! the spectators' chat a watcher reads is what Lichess keeps; nothing the player said reached
+//! Lichess twice. And whenever the panel changes, it keeps the players' lines it showed, but for
+//! a read trimming them to what Lichess keeps.
 //! Once the game is over the player says "Good game", and it reaches Lichess, or the core says
 //! it may have.
 //!
@@ -24,7 +27,12 @@
 //! lost reported as not sent, and said twice once sent again (seeds 24 and 442 then found the
 //! same when the chat could not be read first). Once the spectators' room had to match too, live
 //! seed 1 and correspondence seed 0 found its lines said while the stream was down missing: only
-//! the players' room was read back.
+//! the players' room was read back. Checked as the panel changes, live seed 20 found a line shown
+//! twice until the next read: a read answered after lines the stream had yet to bring added them
+//! again, and the stream's own copy too (the online game's
+//! `a_chat_reply_ahead_of_the_stream_shows_each_line_once` holds both halves). The gallery's
+//! correspondence seed 143 found the players' lines pushed out of the panel, which kept 300 lines
+//! in all rather than each room its own.
 
 use futures_util::future::join;
 use kchess_contracts::CoreEvent;
@@ -70,6 +78,9 @@ struct Panel<'a> {
     read: usize,
     /// Each load of the chat: its failure, if it failed.
     loads: Vec<Option<String>>,
+    /// Each time the panel dropped players' lines it showed while it showed no more than lila
+    /// keeps: how many it showed before, and after.
+    dropped: Vec<(usize, usize)>,
 }
 
 impl<'a> Panel<'a> {
@@ -79,6 +90,21 @@ impl<'a> Panel<'a> {
             model: Model::idle(),
             read: 0,
             loads: Vec::new(),
+            dropped: Vec::new(),
+        }
+    }
+
+    /// How many players' lines the panel shows.
+    fn players(&self) -> usize {
+        self.model.chat.iter().filter(|line| line.players()).count()
+    }
+
+    /// Notes a change that dropped players' lines the panel showed, `before` of them: only a read
+    /// of the chat may, down to what lila keeps.
+    fn check_kept(&mut self, before: usize) {
+        let after = self.players();
+        if after < before.min(chat::KEPT) {
+            self.dropped.push((before, after));
         }
     }
 
@@ -87,11 +113,13 @@ impl<'a> Panel<'a> {
         let events = self.profile.events();
         let mut loads = Vec::new();
         for (name, payload) in &events[self.read..] {
+            let before = self.players();
             let outcome = match CoreEvent::from_wire(name, payload.clone()) {
                 Some(CoreEvent::OnlineEvent(event)) => self.model.event(&event, &ctx()),
                 Some(CoreEvent::OnlineState(report)) => self.model.connection(&report, &ctx()),
                 _ => continue,
             };
+            self.check_kept(before);
             for effect in outcome.effects {
                 if let Effect::LoadChat { id } = effect {
                     loads.push(id);
@@ -131,7 +159,9 @@ impl<'a> Panel<'a> {
             ),
             Err(_) => Reply::Failed,
         };
+        let before = self.players();
         self.model.settle(&pending, reply, &ctx());
+        self.check_kept(before);
         more
     }
 
@@ -227,10 +257,13 @@ async fn talk(panel: &mut Panel<'_>, sim: &SimLichess, rng: &mut Rng) -> Said {
     said
 }
 
-/// The panel shows Lichess's chat in `room`: `shown` is Lichess's `lines`, but for lines said
-/// once the game ended (`said_while_on` and on), which may be missing from its end.
+/// The panel shows Lichess's chat in `room`: `shown` is a run of everything said there, `lines`,
+/// from no later than the first line lila keeps (older lines heard may stay), to its end but for
+/// lines said once the game ended (`said_while_on` and on), which may be missing.
 fn shows_all(shown: &[(String, String)], lines: &[(String, String)], said_while_on: usize) -> bool {
-    shown.len() >= said_while_on && shown.len() <= lines.len() && lines.starts_with(shown)
+    let kept_from = lines.len().saturating_sub(chat::KEPT);
+    (0..=kept_from)
+        .any(|start| lines[start..].starts_with(shown) && start + shown.len() >= said_while_on)
 }
 
 fn simulate(seed: u64, rng: &mut Rng, speed: Speed) {
@@ -240,8 +273,9 @@ fn simulate(seed: u64, rng: &mut Rng, speed: Speed) {
             .with_game(GAME, speed, SCRIPT.to_vec())
             .with_chat(GAME);
         if speed == Speed::Correspondence {
-            // A correspondence game is talked about before KChess first opens it.
-            sim = sim.with_chat_history(GAME, &HISTORY);
+            // A correspondence game is talked about before KChess first opens it, and its
+            // spectators talk whenever they like while it is on.
+            sim = sim.with_chat_history(GAME, &HISTORY).with_spectators(GAME);
         }
         let profile = open(&sim);
         let mut panel = Panel::new(&profile);
@@ -296,6 +330,13 @@ fn simulate(seed: u64, rng: &mut Rng, speed: Speed) {
             "the players' chat is not Lichess's: {}",
             context(&panel)
         );
+        // The spectators never pushed the players' lines out of the panel.
+        assert!(
+            panel.dropped.is_empty(),
+            "the panel dropped players' lines it showed (before, after): {:?}: {}",
+            panel.dropped,
+            context(&panel)
+        );
         // Nothing the player said reached Lichess twice: a send whose answer was lost was read
         // back from the chat, not sent again.
         for line in players.iter().chain(&spectators) {
@@ -335,7 +376,7 @@ fn simulate(seed: u64, rng: &mut Rng, speed: Speed) {
             "the spectators' chat is not Lichess's: {}",
             context(&panel)
         );
-        // A watcher reads the spectators' chat as Lichess has it, asking again while Lichess is
+        // A watcher reads the spectators' chat as Lichess keeps it, asking again while Lichess is
         // unavailable.
         let watched = std::cell::RefCell::new(None);
         settles(
@@ -349,7 +390,8 @@ fn simulate(seed: u64, rng: &mut Rng, speed: Speed) {
                         .map(|line| (line.user, line.text))
                         .collect()
                 });
-                let same = lines.as_ref() == Some(&spectators);
+                let kept = &spectators[spectators.len().saturating_sub(chat::KEPT)..];
+                let same = lines.as_deref() == Some(kept);
                 *watched.borrow_mut() = lines;
                 same
             },
@@ -383,6 +425,8 @@ fn chat_failures_found_past_the_first_seeds_stay_fixed() {
         (874, Speed::Correspondence),
         // A line sent again after a lost answer, the chat unread before it, was said twice.
         (442, Speed::Rapid),
+        // A busy gallery pushed the players' lines out of the panel.
+        (143, Speed::Correspondence),
     ] {
         // As `random::check` runs seed `seed`.
         let mut rng = Rng::new(seed);

@@ -1,1 +1,1 @@
-The chat of your Lichess game no longer misses messages sent while your connection dropped or sends one twice when the connection is unreliable, and you can still send "Good game" once the game is over.
+The chat of your Lichess game no longer misses messages sent while your connection dropped, shows or sends a message twice, or loses your opponent's messages under a busy spectators' chat, and you can still send "Good game" once the game is over.

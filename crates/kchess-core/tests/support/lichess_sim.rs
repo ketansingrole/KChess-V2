@@ -977,6 +977,47 @@ impl SimLichess {
         self
     }
 
+    /// Game `id` has a gallery: spectators who talk among themselves while it is on, whenever they
+    /// like rather than after a move, as they do over a correspondence game's days. Now and then
+    /// one says a few lines in a row, or the same line again, which flood control drops; one game
+    /// in four draws a crowd that talks far more than lila keeps.
+    pub fn with_spectators(self, id: &str) -> SimLichess {
+        const GALLERY: [&str; 3] = ["Carol", "Dave", "Erin"];
+        let mut own = Rng::new(self.world().rng.next_u64());
+        let gap = if own.chance(25) {
+            Duration::from_millis(300)
+        } else {
+            CORRESPONDENCE_PAUSE
+        };
+        let (this, id) = (self.clone(), id.to_string());
+        tokio::spawn(async move {
+            let mut count = 0;
+            loop {
+                let wait = Duration::from_millis(own.below(gap.as_millis() as usize) as u64);
+                tokio::time::sleep(wait).await;
+                let mut world = this.turn(&mut own);
+                if !world.games.get(&id).is_some_and(|game| !game.over) {
+                    return;
+                }
+                let user = GALLERY[world.rng.below(GALLERY.len())];
+                let lines = if world.rng.chance(20) {
+                    1 + world.rng.below(3)
+                } else {
+                    1
+                };
+                for _ in 0..lines {
+                    count += 1;
+                    let text = format!("{user} watching, {count}");
+                    world.say(&id, chat::SPECTATOR, user, &text);
+                    if world.rng.chance(10) {
+                        world.say(&id, chat::SPECTATOR, user, &text);
+                    }
+                }
+            }
+        });
+        self
+    }
+
     /// Lines said in game `id` before KChess first opens it: each its room, who said it, and
     /// what.
     pub fn with_chat_history(self, id: &str, lines: &[(&'static str, &str, &str)]) -> SimLichess {
