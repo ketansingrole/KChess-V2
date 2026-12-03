@@ -2,6 +2,23 @@
 //! databases, the game databases on this computer and the tablebase for a position, as the core
 //! looks them up (`positionLookup`), as a list on the analysis board or as a grid of boards
 //! beside an opening's line. Its settings are a view preference (`kchess:explorer`).
+//!
+//! Shared by the pages that show it (Analysis, Openings, the Computer page): it opens a game on
+//! the analysis board (`kchess_board::analysis::Open`) and in Guess the move
+//! (`kchess_nav::link::Link`) without naming either page.
+
+// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+
+// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_hack as _;
+
+// The app's services, the design system, the board and the layout, under the names this crate's
+// modules use.
+use kchess_app::{accounts, core, loading, log};
+use kchess_board::{board, game, notation};
+use kchess_nav::play_layout;
+use kchess_ui::{dates, theme};
 
 use crate::loading::Epoch;
 use futures::FutureExt as _;
@@ -27,20 +44,21 @@ use gpui_kit::*;
 use kchess_contracts::{CoreError, ErrorKind, Level};
 use shakmaty::Color;
 
-use crate::assets::icon;
 use crate::board::{BoardState, ChessBoard};
 use crate::core::AppCore;
 use crate::game::STANDARD_FEN;
 use crate::game::played::GameOrigin;
-use crate::game_db::{self, GameDbHandle};
-use crate::pages::analysis::Opening;
 use crate::play_layout::Measured;
 use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
-use crate::widgets::{self, Choice, KeyboardFocus as _, Pill};
+use kchess_board::analysis::{Open, Opening};
+use kchess_board::game_db::{self, GameDbHandle};
 use kchess_board::live_game::Refused;
+use kchess_board::widgets::{self, Choice, KeyboardFocus as _, Pill};
 use kchess_domain::misc::constants::EXPLORER_RATINGS;
 use kchess_domain::variant::Variant;
+use kchess_nav::link::Link;
+use kchess_ui::icon;
 
 mod draw;
 mod prefs;
@@ -86,9 +104,6 @@ fn holds_variant(kind: PositionLookupKind, variant: Variant) -> bool {
         PositionLookupKind::Masters | PositionLookupKind::Database => false,
     }
 }
-
-#[cfg(test)]
-use crate::widgets::speed_label;
 
 /// How the explorer shows a position's continuations.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -341,7 +356,10 @@ impl PositionExplorer {
     }
 
     fn prefs(cx: &App) -> Prefs {
-        crate::prefs::get(cx).explorer.clone().unwrap_or_default()
+        kchess_app::prefs::get(cx)
+            .explorer
+            .clone()
+            .unwrap_or_default()
     }
 
     /// Whether only the databases that hold variants can answer: Chess960 is standard chess
@@ -380,7 +398,7 @@ impl PositionExplorer {
     }
 
     fn save_prefs(cx: &mut App, prefs: Prefs) {
-        crate::prefs::set(cx, crate::prefs::ViewPreference::Explorer(Some(prefs)));
+        kchess_app::prefs::set(cx, kchess_app::prefs::ViewPreference::Explorer(Some(prefs)));
     }
 
     fn update_prefs(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Prefs)) {
@@ -623,12 +641,12 @@ impl PositionExplorer {
             Some(PositionLookupKind::Masters | PositionLookupKind::Database)
         );
         let id = game.id.clone();
-        let turn = crate::pages::analysis::start_open(cx);
+        let turn = kchess_board::analysis::start_open(cx);
         let call = self.game_pgn(&id, cx);
         cx.spawn_in(window, async move |_, cx| {
             let outcome = call.await;
             cx.update(|window, cx| {
-                if !crate::pages::analysis::is_latest_open(turn, cx) {
+                if !kchess_board::analysis::is_latest_open(turn, cx) {
                     return;
                 }
                 let pgn = match outcome {
@@ -648,21 +666,18 @@ impl PositionExplorer {
                     black: Some(game.black.clone()),
                     ..GameOrigin::default()
                 };
-                crate::pages::analysis::replace(window, cx, move |analysis, window, cx| {
-                    let opening = Opening {
-                        origin: Some(origin.clone()),
-                        ..Opening::default()
-                    };
-                    let opened = analysis.open_pgn(&pgn, opening, cx);
-                    if !opened {
-                        window.push_notification(
-                            Notification::error("That game could not be read")
-                                .title("Could not open the game"),
-                            cx,
-                        );
-                    }
-                    opened
-                });
+                kchess_board::analysis::open(
+                    Open::Pgn {
+                        pgn,
+                        opening: Opening {
+                            origin: Some(origin),
+                            ..Opening::default()
+                        },
+                        unreadable: true,
+                    },
+                    window,
+                    cx,
+                );
             })
             .ok();
         })
@@ -680,7 +695,14 @@ impl PositionExplorer {
         cx.spawn_in(window, async move |_, cx| {
             let outcome = call.await;
             cx.update(|window, cx| match outcome {
-                Ok(pgn) => crate::pages::practice::guess_moves(&pgn, Some(side), window, cx),
+                Ok(pgn) => kchess_nav::link::follow(
+                    Link::GuessMoves {
+                        pgn,
+                        side: Some(side),
+                    },
+                    window,
+                    cx,
+                ),
                 Err(cause) => window.push_notification(
                     Notification::error(kchess_app::loading::failure("explorer", &cause))
                         .title("Could not open the game"),

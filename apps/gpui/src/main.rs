@@ -18,7 +18,6 @@ mod core;
 mod dock_icon;
 #[cfg(test)]
 mod e2e;
-mod explorer;
 #[cfg(debug_assertions)]
 mod gallery;
 #[cfg(test)]
@@ -57,6 +56,8 @@ use kchess_board::{
 };
 // The pages as the shell drives them (`crates/kchess-nav`).
 use kchess_nav::{part, play_layout, swipe};
+// The opening explorer and tablebases (`crates/kchess-explorer`).
+use kchess_explorer as explorer;
 
 fn main() {
     pages::register_pages();

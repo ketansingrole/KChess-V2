@@ -32,6 +32,8 @@ kchess-app.workspace = true
 kchess-board.workspace = true
 # The pages as the shell drives them (`crates/kchess-nav`).
 kchess-nav.workspace = true
+# The opening explorer and tablebases (`crates/kchess-explorer`).
+kchess-explorer.workspace = true
 # The Puzzles page (`crates/kchess-puzzles`).
 kchess-puzzles.workspace = true
 # The History page (`crates/kchess-history`).
