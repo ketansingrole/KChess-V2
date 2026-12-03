@@ -22,7 +22,8 @@ use kchess_domain::variant::Variant;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use serde_json::{Value, json};
+// `call` takes any method: its arguments and answer are JSON passed through as they are.
+use serde_json::Value;
 
 use crate::core::{Browser, CoreClient, CoreEvent, Options};
 use crate::wait::{Next, Wait};
@@ -236,6 +237,15 @@ fn print(value: impl std::fmt::Display) {
     let _ = writeln!(std::io::stdout().lock(), "{value}");
 }
 
+/// A typed result on stdout as one line of JSON: a core answer or one of the command line's own
+/// shapes, printed as it is without first becoming untyped JSON.
+fn print_json(value: &impl serde::Serialize) {
+    match serde_json::to_string(value) {
+        Ok(line) => print(line),
+        Err(cause) => eprintln!("[cli] The result could not be written as JSON: {cause}"),
+    }
+}
+
 /// A step a command takes on its way out, whose failure is told but does not fail the command.
 /// Answers what it told.
 fn told_if_failed<T>(what: &str, result: Result<T, String>) -> Option<String> {
@@ -316,9 +326,9 @@ async fn run(argv: &[String]) -> Result<(), String> {
     match command {
         Command::Help => print!("{}", help()),
         Command::Version => print(format_args!("kchess-cli {}", env!("CARGO_PKG_VERSION"))),
-        Command::Methods => print(json!(method_names())),
-        Command::Opening => print(&opening_name(rest)?),
-        Command::Position => print(&position_info(rest)?),
+        Command::Methods => print_json(&method_names()),
+        Command::Opening => print_json(&opening_name(rest)?),
+        Command::Position => print_json(&position_info(rest)?),
         _ => return with_core(command, rest, &options, engine).await,
     }
     Ok(())
@@ -345,15 +355,15 @@ async fn with_core(
             core.request(calls::SaveSettings { settings }).await?;
         }
         match command {
-            Command::Library => print(json!(core.request(calls::Library {}).await?)),
+            Command::Library => print_json(&core.request(calls::Library {}).await?),
             Command::Status => {
                 let data = core.request(calls::LoadData {}).await?;
                 let engine = core.request(calls::EngineStatus { variant: None }).await?;
-                print(json!({ "data": data, "engine": engine }));
+                print_json(&Status { data, engine });
             }
             Command::Login => {
                 // The sign-in page is opened (or printed) while the core waits for it.
-                print(json!(core.request(calls::ConnectLichess {}).await?));
+                print_json(&core.request(calls::ConnectLichess {}).await?);
             }
             Command::Call => {
                 let method = rest.first().map(String::as_str).unwrap_or_default();
@@ -381,7 +391,7 @@ async fn with_core(
                             let done = update.done;
                             let failed = (update.reason == Some(AnalysisReason::Failed))
                                 .then(|| update.error.clone());
-                            print(serde_json::json!(update));
+                            print_json(&update);
                             if done {
                                 break failed;
                             }
@@ -422,7 +432,7 @@ async fn with_core(
             }
             Command::Review => {
                 let pgn = review_input(&core, rest).await?;
-                print(&review::run(&core, &mut events, &pgn).await?);
+                print_json(&review::run(&core, &mut events, &pgn).await?);
             }
             Command::Watch => {
                 let target = watch_target(rest)?;
@@ -459,7 +469,7 @@ async fn with_core(
                         core.request(calls::ClearNotifications { id }).await?
                     }
                 };
-                print(json!(entries));
+                print_json(&entries);
             }
             Command::Db => db::run(&core, &mut events, db::parse(rest)?).await?,
             Command::Explore => {
@@ -472,7 +482,7 @@ async fn with_core(
                         options: Some(options),
                     })
                     .await?;
-                print(json!(lookup));
+                print_json(&lookup);
             }
             Command::Help
             | Command::Version
@@ -592,12 +602,12 @@ async fn watch_frames(
         match wait.next().await {
             Next::Interrupted | Next::InputEnded => return Ok(()),
             Next::Closed => return Err("The core closed.".into()),
-            Next::Event(CoreEvent::WatchFrame(frame)) => print(json!(frame)),
+            Next::Event(CoreEvent::WatchFrame(frame)) => print_json(&frame),
             Next::Event(CoreEvent::WatchBroadcast(update)) => {
                 if let Some(error) = update.error {
                     return Err(error);
                 }
-                print(json!(update));
+                print_json(&update);
                 if update.ended == Some(true) {
                     return Ok(());
                 }
@@ -773,7 +783,7 @@ fn analysis_fen(words: &[String]) -> Result<String, String> {
 
 /// `opening`: the named opening a position or line reaches, from the openings the app names, as
 /// Lichess does (the last named position on the way). Offline: no core is needed.
-fn opening_name(words: &[String]) -> Result<Value, String> {
+fn opening_name(words: &[String]) -> Result<OpeningOutput, String> {
     let request = analysis_request("opening", words)?;
     if request.variant.is_some() {
         return Err("Opening names are for standard chess only.".into());
@@ -783,12 +793,43 @@ fn opening_name(words: &[String]) -> Result<Value, String> {
     let ply = moves.len() as f64;
     let named = kchess_domain::training::openings::opening_at("standard", root, moves, ply)
         .ok_or("No named opening there.")?;
-    Ok(json!({ "eco": named.eco, "name": named.name, "fen": request.fen }))
+    Ok(OpeningOutput {
+        eco: named.eco,
+        name: named.name,
+        fen: request.fen,
+    })
+}
+
+/// What `status` prints: the profile's data and the engine.
+#[derive(serde::Serialize)]
+struct Status {
+    data: kchess_contracts::types::AppData,
+    engine: kchess_contracts::types::EngineStatus,
+}
+
+/// What `opening` prints.
+#[derive(serde::Serialize, Debug, PartialEq)]
+struct OpeningOutput {
+    eco: String,
+    name: String,
+    fen: String,
+}
+
+/// What `position` prints: each field `null` when the position is not a legal one.
+#[derive(serde::Serialize, Debug, PartialEq)]
+struct PositionOutput {
+    fen: Option<String>,
+    turn: Option<&'static str>,
+    check: Option<bool>,
+    checkmate: Option<bool>,
+    stalemate: Option<bool>,
+    insufficient: Option<bool>,
+    legal: Vec<String>,
 }
 
 /// The position a FEN or line reaches: whose turn, check and how the game stands, and every legal
 /// move in SAN.
-fn position_info(words: &[String]) -> Result<Value, String> {
+fn position_info(words: &[String]) -> Result<PositionOutput, String> {
     let request = analysis_request("position", words)?;
     let variant = match request.variant.as_deref() {
         Some(key) => Variant::from_key(key),
@@ -801,15 +842,15 @@ fn position_info(words: &[String]) -> Result<Value, String> {
         .as_ref()
         .map(kchess_domain::position::legal_sans)
         .unwrap_or_default();
-    Ok(json!({
-        "fen": info.as_ref().map(|info| &info.fen),
-        "turn": info.as_ref().map(|info| info.turn),
-        "check": info.as_ref().map(|info| info.check),
-        "checkmate": info.as_ref().map(|info| info.checkmate),
-        "stalemate": info.as_ref().map(|info| info.stalemate),
-        "insufficient": info.as_ref().map(|info| info.insufficient),
-        "legal": legal,
-    }))
+    Ok(PositionOutput {
+        fen: info.as_ref().map(|info| info.fen.clone()),
+        turn: info.as_ref().map(|info| info.turn),
+        check: info.as_ref().map(|info| info.check),
+        checkmate: info.as_ref().map(|info| info.checkmate),
+        stalemate: info.as_ref().map(|info| info.stalemate),
+        insufficient: info.as_ref().map(|info| info.insufficient),
+        legal,
+    })
 }
 
 /// What `explore` looks up: the database named first, else the tablebase when it covers the
@@ -822,7 +863,7 @@ fn explore_request(
     // A player's games need the player, which `explore` does not take.
     let named = words
         .first()
-        .and_then(|word| serde_json::from_value(json!(word)).ok())
+        .and_then(|word| PositionLookupKind::from_key(word))
         .filter(|kind| *kind != PositionLookupKind::Player);
     let words = if named.is_some() { &words[1..] } else { words };
     let (database, words) = match (named, words) {
@@ -908,6 +949,7 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn notifications_list_or_change_one_or_all() {
@@ -1095,13 +1137,13 @@ mod tests {
     fn a_position_names_its_turn_mate_and_legal_moves() {
         let words = |text: &str| text.split(' ').map(str::to_string).collect::<Vec<_>>();
         let start = super::position_info(&words("startpos")).expect("the start");
-        assert_eq!(start["turn"], "white");
-        assert_eq!(start["legal"].as_array().map(Vec::len), Some(20));
+        assert_eq!(start.turn, Some("white"));
+        assert_eq!(start.legal.len(), 20);
         // Fool's mate: Black has mated, White has no moves.
         let mated = super::position_info(&words("1. f3 e5 2. g4 Qh4#")).expect("the mate");
-        assert_eq!(mated["checkmate"], true);
-        assert_eq!(mated["turn"], "white");
-        assert_eq!(mated["legal"], serde_json::json!([]));
+        assert_eq!(mated.checkmate, Some(true));
+        assert_eq!(mated.turn, Some("white"));
+        assert!(mated.legal.is_empty());
         assert!(
             super::position_info(&words("1. e4 e4")).is_err_and(|cause| cause.starts_with("Move "))
         );
@@ -1109,17 +1151,12 @@ mod tests {
         // of the Hill is won on the centre.
         let zh = super::position_info(&words("--variant crazyhouse 1. e4 d5 2. exd5 Qxd5"))
             .expect("a Crazyhouse position");
-        assert!(
-            zh["legal"]
-                .as_array()
-                .is_some_and(|legal| legal.contains(&serde_json::json!("P@e3"))),
-            "{zh}"
-        );
+        assert!(zh.legal.iter().any(|san| san == "P@e3"), "{zh:?}");
         let hill = super::position_info(&words(
             "--variant kingOfTheHill 1. d4 e5 2. Kd2 Ke7 3. Kd3 Ke6 4. Ke4",
         ))
         .expect("a King of the Hill position");
-        assert_eq!(hill["legal"], serde_json::json!([]), "{hill}");
+        assert!(hill.legal.is_empty(), "{hill:?}");
     }
 
     fn strings(values: &[&str]) -> Vec<String> {
@@ -1207,13 +1244,10 @@ mod tests {
     fn an_opening_is_named_from_moves_or_a_position() {
         let sicilian =
             opening_name(&strings(&["1.", "e4", "c5", "2.", "Nf3", "d6"])).expect("named");
-        assert_eq!(sicilian["eco"], json!("B50"));
-        assert_eq!(
-            sicilian["name"],
-            json!("Sicilian Defense: Modern Variations")
-        );
+        assert_eq!(sicilian.eco, "B50");
+        assert_eq!(sicilian.name, "Sicilian Defense: Modern Variations");
         // A position is named the same, by itself.
-        let fen = sicilian["fen"].as_str().expect("a FEN").to_string();
+        let fen = sicilian.fen.clone();
         assert_eq!(opening_name(&strings(&[&fen])), Ok(sicilian));
         assert_eq!(
             opening_name(&strings(&["8/8/8/8/8/3k4/8/K6Q w - - 0 1"])),

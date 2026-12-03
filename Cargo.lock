@@ -4645,6 +4645,7 @@ dependencies = [
  "kchess-host",
  "kchess-service",
  "kchess-testkit",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",
