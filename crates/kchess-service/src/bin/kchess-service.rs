@@ -17,19 +17,30 @@ use kchess_service::server::{ServeOptions, serve};
 /// The default wait after the last client leaves (a window reloading, an app restarting).
 const IDLE: Duration = Duration::from_secs(10);
 
+/// What `version` prints: what a client of this build sends in `hello`.
+#[derive(serde::Serialize)]
+struct Version<R, P> {
+    release: R,
+    protocol: P,
+}
+
 fn main() -> std::process::ExitCode {
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
         Some("serve") => {}
         // What a client of this build sends in `hello`.
         Some("version") => {
-            println!(
-                "{}",
-                serde_json::json!({
-                    "release": kchess_service::protocol::release(),
-                    "protocol": kchess_service::protocol::protocol(),
-                })
-            );
+            let version = Version {
+                release: kchess_service::protocol::release(),
+                protocol: kchess_service::protocol::protocol(),
+            };
+            match serde_json::to_string(&version) {
+                Ok(line) => println!("{line}"),
+                Err(cause) => {
+                    eprintln!("[service] The version could not be written: {cause}");
+                    return std::process::ExitCode::FAILURE;
+                }
+            }
             return std::process::ExitCode::SUCCESS;
         }
         _ => {

@@ -15,6 +15,10 @@ mod activity;
 mod assets;
 mod background;
 #[cfg(feature = "bench")]
+#[expect(
+    clippy::disallowed_types,
+    reason = "the benchmark writes its report as JSON for the tools that compare runs"
+)]
 mod bench;
 mod core;
 mod dock_icon;

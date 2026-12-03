@@ -18,10 +18,13 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
+#[expect(clippy::disallowed_types, reason = "a call's arguments and answer travel as JSON frames, typed by `request` (kchess_contracts::api)")]
 pub mod client;
 pub mod discovery;
+#[expect(clippy::disallowed_types, reason = "`call` by name carries JSON for the plumbing in core.rs; typed calls go through `request`")]
 pub mod handle;
 pub mod layout;
+#[expect(clippy::disallowed_types, reason = "the socket's frames are JSON: a call's arguments, its answer and an event's payload")]
 pub mod protocol;
 pub mod runtime;
 pub mod transport;

@@ -57,8 +57,7 @@ fn theme_preview(theme: &str, custom: &[AppTheme], dark: bool, width: Pixels) ->
     let color = |name: &str| {
         colors
             .get(name)
-            .and_then(|value| value.as_str())
-            .map(crate::theme::hex)
+            .map(|value| crate::theme::hex(value))
             .unwrap_or_default()
     };
     let width = picture_width(width);

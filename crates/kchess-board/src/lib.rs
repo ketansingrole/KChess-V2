@@ -56,7 +56,15 @@ use kchess_app::{
 use kchess_ui::keys::keys;
 use kchess_ui::{chart, dates, theme};
 
-gpui_kit::actions!(kchess, [ToggleZen, FlipBoard]);
+pub use actions::*;
+
+#[expect(
+    clippy::disallowed_types,
+    reason = "GPUI builds an action from its JSON in a keymap (Action::build)"
+)]
+mod actions {
+    gpui_kit::actions!(kchess, [ToggleZen, FlipBoard]);
+}
 
 /// "Flip board", with the key that turns the board.
 pub fn flip_label(cx: &App) -> String {

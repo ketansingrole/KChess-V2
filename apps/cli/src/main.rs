@@ -23,8 +23,6 @@ use kchess_domain::variant::Variant;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-// `call` takes any method: its arguments and answer are JSON passed through as they are.
-use serde_json::Value;
 
 use crate::core::{Browser, CoreClient, CoreEvent, Options};
 use crate::wait::{Next, Wait};
@@ -266,7 +264,8 @@ fn method_names() -> Vec<&'static str> {
         .collect()
 }
 
-async fn arguments(args: &[String]) -> Result<Vec<Value>, String> {
+#[expect(clippy::disallowed_types, reason = "`call` takes any method: its arguments and answer are JSON passed through")]
+async fn arguments(args: &[String]) -> Result<Vec<serde_json::Value>, String> {
     let text = if args.first().map(String::as_str) == Some("--args-file") {
         let path = args.get(1).ok_or("--args-file requires a path.")?;
         small_file(path, "Arguments are too large.").await?
@@ -277,7 +276,7 @@ async fn arguments(args: &[String]) -> Result<Vec<Value>, String> {
         return Err("Arguments are too large.".into());
     }
     match serde_json::from_str(&text) {
-        Ok(Value::Array(values)) => Ok(values),
+        Ok(serde_json::Value::Array(values)) => Ok(values),
         Ok(_) => Err("Arguments must be a JSON array.".into()),
         Err(cause) => Err(format!("Arguments are not JSON: {cause}")),
     }
@@ -950,7 +949,7 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     #[test]
     fn notifications_list_or_change_one_or_all() {

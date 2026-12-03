@@ -15,7 +15,6 @@ use gpui_kit::*;
 use kchess_contracts::types::{LocalLadderQuery, Puzzle, RunKind, RunRecord, RunSaved, RunSummary};
 use kchess_domain::training::data::data;
 use kchess_domain::training::rush::{RushConfig, RushState, combo_progress, format_run_clock};
-use serde_json::{Value, json};
 
 use super::stats::PuzzleStats;
 use crate::core::AppCore;
@@ -431,14 +430,14 @@ impl PuzzleRush {
             kind,
             config.variant.clone(),
             state.score,
-            json!({
-                "moves": state.moves,
-                "mistakes": state.mistakes,
-                "accuracy": state.accuracy(),
-                "maxCombo": state.max_combo,
-                "highest": state.highest,
-                "seconds": self.elapsed.as_secs_f64().round(),
-            }),
+            [
+                ("moves", state.moves.into()),
+                ("mistakes", state.mistakes.into()),
+                ("accuracy", state.accuracy().into()),
+                ("maxCombo", state.max_combo.into()),
+                ("highest", state.highest.into()),
+                ("seconds", self.elapsed.as_secs_f64().round().into()),
+            ],
         );
         let mode = config.mode.clone();
         let save = cx.global::<AppCore>().request(calls::SaveRun { run });
@@ -592,9 +591,7 @@ impl PuzzleRush {
                         ))
                         .child(cell(run.score.to_string(), 60.))
                         .child(cell(
-                            run.detail
-                                .get("accuracy")
-                                .and_then(Value::as_f64)
+                            kchess_app::runs::number(run, "accuracy")
                                 .map_or_else(|| "—".into(), |accuracy| format!("{accuracy}%")),
                             80.,
                         ))

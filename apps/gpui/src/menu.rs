@@ -4,32 +4,40 @@
 use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
 use gpui_kit::*;
 
-gpui_kit::actions!(
-    kchess,
-    [
-        Quit,
-        Hide,
-        HideOthers,
-        ShowAll,
-        CloseWindow,
-        Minimize,
-        Zoom,
-        ToggleFullScreen,
-        Search,
-        Commands,
-        OpenSettings,
-        ZoomIn,
-        ZoomOut,
-        ActualSize,
-        GoBack,
-        GoForward,
-        ShowShortcuts,
-        ShowWhatsNew,
-        ToggleSidebar,
-        ShowNotifications,
-        Find
-    ]
-);
+pub use actions::*;
+
+#[expect(
+    clippy::disallowed_types,
+    reason = "GPUI builds an action from its JSON in a keymap (Action::build)"
+)]
+mod actions {
+    gpui_kit::actions!(
+        kchess,
+        [
+            Quit,
+            Hide,
+            HideOthers,
+            ShowAll,
+            CloseWindow,
+            Minimize,
+            Zoom,
+            ToggleFullScreen,
+            Search,
+            Commands,
+            OpenSettings,
+            ZoomIn,
+            ZoomOut,
+            ActualSize,
+            GoBack,
+            GoForward,
+            ShowShortcuts,
+            ShowWhatsNew,
+            ToggleSidebar,
+            ShowNotifications,
+            Find
+        ]
+    );
+}
 
 // A new game on the page shown, which pages name too (`kchess_nav::page::New`).
 pub use kchess_nav::page::New;

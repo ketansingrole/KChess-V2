@@ -10,7 +10,6 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{RunKind, RunSummary};
 use kchess_domain::training::endgames::{self, Status};
-use serde_json::json;
 use shakmaty::Color;
 
 use super::endgame_board::{Shown, taken_back};
@@ -302,7 +301,10 @@ impl EndgameDrills {
             RunKind::Endgame,
             self.drill.id.clone(),
             if success { 1. } else { 0. },
-            json!({ "moves": self.moves.len().div_ceil(2), "success": success }),
+            [
+                ("moves", self.moves.len().div_ceil(2).into()),
+                ("success", success.into()),
+            ],
         );
         run::save_run(run, cx, |this, saved, cx| {
             this.summary = Some(saved.summary);

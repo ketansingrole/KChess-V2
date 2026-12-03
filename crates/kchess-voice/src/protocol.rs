@@ -18,7 +18,6 @@
 use std::io::{self, Read};
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 /// The largest payload accepted: far above a 100 ms chunk, far below anything harmful.
 pub const MAX_PAYLOAD: usize = 1 << 20;
@@ -162,31 +161,52 @@ impl Answer {
     }
 }
 
+/// Vosk's answers, as far as KChess reads them: anything missing reads as empty.
+#[derive(Deserialize, Default)]
+struct Vosk {
+    #[serde(default)]
+    partial: String,
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    result: Vec<VoskWord>,
+}
+
+#[derive(Deserialize)]
+struct VoskWord {
+    #[serde(default)]
+    word: Option<String>,
+    #[serde(default)]
+    conf: Option<f64>,
+}
+
+impl Vosk {
+    /// Vosk's JSON; an answer that is not one reads as empty.
+    fn read(vosk: &str) -> Vosk {
+        serde_json::from_str(vosk).unwrap_or_default()
+    }
+}
+
 /// Vosk's partial result (`{"partial" : "e two"}`) as an answer.
 pub fn partial(vosk: &str) -> Answer {
-    let value: Value = serde_json::from_str(vosk).unwrap_or(Value::Null);
-    Answer::Partial(value["partial"].as_str().unwrap_or_default().to_owned())
+    Answer::Partial(Vosk::read(vosk).partial)
 }
 
 /// Vosk's result (`{"result" : [{"conf":…,"word":…},…], "text" : …}`) as an answer.
 pub fn result(vosk: &str) -> Answer {
-    let value: Value = serde_json::from_str(vosk).unwrap_or(Value::Null);
-    let words = value["result"]
-        .as_array()
-        .map(|words| {
-            words
-                .iter()
-                .filter_map(|word| {
-                    Some(Word {
-                        word: word["word"].as_str()?.to_owned(),
-                        conf: word["conf"].as_f64().unwrap_or(0.0),
-                    })
-                })
-                .collect()
+    let vosk = Vosk::read(vosk);
+    let words = vosk
+        .result
+        .into_iter()
+        .filter_map(|word| {
+            Some(Word {
+                word: word.word?,
+                conf: word.conf.unwrap_or(0.0),
+            })
         })
-        .unwrap_or_default();
+        .collect();
     Answer::Result(Recognized {
-        text: value["text"].as_str().unwrap_or_default().to_owned(),
+        text: vosk.text,
         words,
     })
 }

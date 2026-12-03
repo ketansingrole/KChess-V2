@@ -30,8 +30,9 @@ pub mod quit;
 pub mod reviews;
 pub mod runs;
 #[cfg(any(test, feature = "test-support"))]
-// Test code, which other crates' tests build too.
-#[allow(clippy::unwrap_used, clippy::expect_used)]
+// Test code, which other crates' tests build too: it records each call's arguments as the core's
+// checks read them, JSON.
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::disallowed_types)]
 pub mod scripted;
 pub mod setting_key;
 pub mod setting_notice;
