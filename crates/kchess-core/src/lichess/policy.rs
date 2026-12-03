@@ -641,7 +641,7 @@ impl Policy {
             released: AtomicBool::new(false),
         });
         let held = Arc::downgrade(&inner);
-        let backstop = tokio::spawn(async move {
+        let backstop = crate::tasks::spawn(async move {
             tokio::time::sleep(BULK_HOLD).await;
             if let Some(inner) = held.upgrade() {
                 inner.release();

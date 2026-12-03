@@ -210,7 +210,7 @@ impl OnlineSession {
                 let auth = auth.clone();
                 let cancelled = handle.token.clone();
                 let created = Arc::clone(created);
-                tokio::spawn(async move {
+                crate::tasks::spawn(async move {
                     let reply = this
                         .post_form(&path, &form, &auth, &CancellationToken::new())
                         .await;
@@ -269,7 +269,7 @@ impl OnlineSession {
             if !kept {
                 if let Some((id, auth)) = unclaimed {
                     let this = self.clone();
-                    tokio::spawn(async move { this.cancel_challenge(&id, &auth).await });
+                    crate::tasks::spawn(async move { this.cancel_challenge(&id, &auth).await });
                 }
                 return Err(crate::lichess::aborted());
             }
@@ -304,7 +304,7 @@ impl OnlineSession {
         let mut options_listen = self.listen_options(Lane::Seek, false, None, None);
         options_listen.refused = Some(SEEK_REJECTED);
         let listen_self = self.clone();
-        tokio::spawn(async move {
+        crate::tasks::spawn(async move {
             listen_self
                 .listen(request, seek.token, emit, options_listen)
                 .await;
@@ -509,7 +509,7 @@ impl Drop for Abandoned {
             let unclaimed = crate::tasks::lock(&self.created).take();
             if let Some((id, auth)) = unclaimed {
                 let session = self.session.clone();
-                tokio::spawn(async move { session.cancel_challenge(&id, &auth).await });
+                crate::tasks::spawn(async move { session.cancel_challenge(&id, &auth).await });
             }
         }
     }

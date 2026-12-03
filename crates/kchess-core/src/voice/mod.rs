@@ -255,7 +255,7 @@ impl VoiceModelCache {
 
     fn spawn_preparation(&self) -> Pending {
         let cache = self.clone();
-        let task = tokio::spawn(async move {
+        let task = crate::tasks::spawn(async move {
             let outcome = cache.prepare().await;
             cache.finish();
             outcome
@@ -297,7 +297,7 @@ impl VoiceModelCache {
                 return Err(CoreError::new(CLOSING_MESSAGE));
             }
             let cache = self.clone();
-            let task = tokio::spawn(async move {
+            let task = crate::tasks::spawn(async move {
                 let outcome = cache.remove().await;
                 cache.finish();
                 outcome

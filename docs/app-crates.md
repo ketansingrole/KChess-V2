@@ -147,6 +147,33 @@ most (analysis, Settings, Online, Tournaments, Players, Openings, the Computer p
 Friends, Insights) would make their own frequent edits slower for an app floor that no longer
 falls.
 
+### Checked again, 2026-12-02
+
+How much each page changed from 2026-11-20 to 2026-12-02, as the lines `main` changed in it
+(first parents only, so a rebased or merged change counts once) over its size:
+
+| Moved | Lines | Changed | | Still in the app | Lines | Changed |
+| --- | --- | --- | --- | --- | --- | --- |
+| Practice | 13,767 | 1.21 | | Analysis | 8,322 | 0.58 |
+| Watch | 8,945 | 1.24 | | Settings | 7,446 | 0.77 |
+| Puzzles | 5,905 | 0.79 | | Tournaments | 5,054 | 0.63 |
+| Database | 4,380 | 1.21 | | Players | 3,941 | 1.13 |
+| History | 3,184 | 0.75 | | Online | 3,552 | 0.36 |
+| Studies | 2,584 | 1.59 | | Computer | 2,560 | 1.20 |
+| Over the board | 2,171 | 1.24 | | Books | 1,877 | 1.48 |
+| Home | 1,937 | 0.80 | | Teams | 1,709 | 1.00 |
+| | | | | Openings | 1,487 | 1.06 |
+| | | | | Friends | 1,410 | 1.34 |
+| | | | | Insights | 1,362 | 0.54 |
+| | | | | The study bar | 1,367 | 0.27 |
+| | | | | The editor | 1,345 | 0.25 |
+
+The pages that moved change as much as the pages still in the app, so how often a page changes
+no longer says which should move next: every page is under steady work. The split stays where it
+is for the build times above (an edit in a page crate rebuilds it and the app after it, and the
+app's floor no longer falls much with each page that leaves), not for how often pages change.
+Measure those times again before moving another page.
+
 ## The order
 
 Moving code out of the app can make edits to it slower until the app is small (above): some
