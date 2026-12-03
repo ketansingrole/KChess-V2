@@ -12,7 +12,8 @@
 //! (docs/benchmarks/frame-guards.md).
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -344,19 +345,15 @@ fn measure(binary: &Path, scenario: &str, seconds: u64, engine: &Path) -> Result
     };
     if lichess.is_some() {
         // Signed in by an earlier launch, as someone who plays on Lichess is.
-        app("lichess-login")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map_err(|e| format!("Could not start {}: {e}", binary.display()))?;
+        run_app(&mut app("lichess-login"), binary, SLACK)?;
     }
-    let status = app(scenario)
-        .env("KCHESS_BENCH_SECONDS", seconds.to_string())
-        .env("KCHESS_BENCH_OUT", &out)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(|e| format!("Could not start {}: {e}", binary.display()))?;
+    let status = run_app(
+        app(scenario)
+            .env("KCHESS_BENCH_SECONDS", seconds.to_string())
+            .env("KCHESS_BENCH_OUT", &out),
+        binary,
+        Duration::from_secs(seconds) + SLACK,
+    )?;
     if lichess.is_some() {
         for path in kchess_standin::lichess::unknown() {
             if !unanswered.contains(&path) {
@@ -371,6 +368,40 @@ fn measure(binary: &Path, scenario: &str, seconds: u64, engine: &Path) -> Result
         )
     })?;
     serde_json::from_str(&text).map_err(|e| format!("An unreadable report for {scenario}: {e}"))
+}
+
+/// How long a launch may run past its scenario before it is taken for hung. Starting, signing in
+/// (which gives up after 20 s) and writing the report take seconds; an app built without
+/// `--features bench` never starts the scenario and would otherwise hold the run for good.
+const SLACK: Duration = Duration::from_secs(120);
+
+/// Runs the app as `command`, its output dropped, and stops it once it has run for `limit`.
+fn run_app(command: &mut Command, binary: &Path, limit: Duration) -> Result<ExitStatus> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("Could not start {}: {e}", binary.display()))?;
+    let started = Instant::now();
+    loop {
+        if let Some(status) = child
+            .try_wait()
+            .map_err(|e| format!("Could not wait for {}: {e}", binary.display()))?
+        {
+            return Ok(status);
+        }
+        if started.elapsed() >= limit {
+            child.kill().ok();
+            child.wait().ok();
+            return Err(format!(
+                "{} was still running after {} s and was stopped. Was it built with `--features bench`?",
+                binary.display(),
+                limit.as_secs()
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(100).min(limit));
+    }
 }
 
 fn median(mut values: Vec<f64>) -> Option<f64> {
@@ -497,6 +528,30 @@ fn row(options: &Options, medians: &[Option<f64>]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An app that never ends its run (one built without `--features bench` never starts the
+    /// scenario) is stopped at its limit, saying what may be wrong; one that ends is waited for.
+    #[cfg(unix)]
+    #[test]
+    fn an_app_that_never_ends_its_run_is_stopped() {
+        let binary = Path::new("app");
+        let started = Instant::now();
+        let failure = run_app(
+            Command::new("sh").args(["-c", "sleep 30"]),
+            binary,
+            Duration::from_millis(500),
+        )
+        .unwrap_err();
+        assert!(failure.contains("--features bench"), "{failure}");
+        assert!(started.elapsed() < Duration::from_secs(10));
+        let status = run_app(
+            Command::new("sh").args(["-c", "exit 3"]),
+            binary,
+            Duration::from_secs(60),
+        )
+        .unwrap();
+        assert_eq!(status.code(), Some(3));
+    }
 
     #[test]
     fn a_median_is_the_middle_run_or_the_mean_of_the_two() {
