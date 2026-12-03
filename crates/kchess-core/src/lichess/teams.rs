@@ -4,14 +4,18 @@
 //!
 //! Lichess's answers are read into typed shapes (`decode`): a required key must be present and
 //! well typed, an optional key may be absent or null, and unknown keys pass. A list skips the
-//! entries it cannot read. Every write is sent once: nothing here is retried.
+//! entries it cannot read. Every write is sent once: nothing here is retried. An answer to a join
+//! request and a message to the team, whose outcome is unknown, are settled from what Lichess
+//! holds (`settle`): sent again, the answer is refused as gone and the message as a duplicate, so
+//! KChess said they failed when they had not. 2026-12-03, `simulation::teams`.
 
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
 use super::accounts::{Lichess, Reply, path_segment};
-use super::client::Lane;
+use super::client::{Auth, Lane};
 use super::decode::{List, Loose, Millis, Text, each};
+use super::settle::{outcome_unknown, settle};
 use super::tournaments::{team_arenas, team_swiss};
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{
@@ -294,48 +298,55 @@ pub async fn team_updates(
     team: Option<&str>,
     page: u32,
 ) -> CoreResult<Reply<TeamUpdatePage>> {
+    lichess
+        .as_account(account, UsageKind::Profile, |auth| async move {
+            updates_page(lichess, &auth, team, page).await
+        })
+        .await
+}
+
+/// `team_updates` with the account's login.
+async fn updates_page(
+    lichess: &Lichess,
+    auth: &Auth,
+    team: Option<&str>,
+    page: u32,
+) -> CoreResult<TeamUpdatePage> {
     let path = match team {
         Some(team) => format!("/team/updates/{}", path_segment(team)),
         None => "/team/updates".to_string(),
     };
     let page = page.max(1).to_string();
-    let raw: Reply<RawUpdates> = lichess
-        .as_account(account, UsageKind::Profile, |auth| async move {
-            lichess
-                .client()
-                .get(&path, &auth)
-                .query(&[("page", page.as_str())])
-                .read_json()
-                .await
-        })
+    let raw: RawUpdates = lichess
+        .client()
+        .get(&path, auth)
+        .query(&[("page", page.as_str())])
+        .read_json()
         .await?;
-    Ok(match raw {
-        Reply::NeedsReconnect => Reply::NeedsReconnect,
-        Reply::Done(raw) => Reply::Done(TeamUpdatePage {
-            updates: raw
-                .updates
-                .current_page_results
-                .0
-                .into_iter()
-                .flatten()
-                .filter_map(|update| {
-                    let RawUpdate { msg, seen } = update.0?;
-                    Some(TeamUpdate {
-                        id: msg.id.0,
-                        team: msg.team.0.map(|team| TournamentTeam {
-                            id: team.id.0,
-                            name: team.name.0,
-                        }),
-                        sender: msg.sender.name.0,
-                        text: msg.text,
-                        date: msg.date.0,
-                        seen,
-                    })
+    Ok(TeamUpdatePage {
+        updates: raw
+            .updates
+            .current_page_results
+            .0
+            .into_iter()
+            .flatten()
+            .filter_map(|update| {
+                let RawUpdate { msg, seen } = update.0?;
+                Some(TeamUpdate {
+                    id: msg.id.0,
+                    team: msg.team.0.map(|team| TournamentTeam {
+                        id: team.id.0,
+                        name: team.name.0,
+                    }),
+                    sender: msg.sender.name.0,
+                    text: msg.text,
+                    date: msg.date.0,
+                    seen,
                 })
-                .collect(),
-            page: raw.updates.current_page,
-            pages: raw.updates.nb_pages,
-        }),
+            })
+            .collect(),
+        page: raw.updates.current_page,
+        pages: raw.updates.nb_pages,
     })
 }
 
@@ -346,28 +357,33 @@ pub async fn team_requests(
     account: &str,
     id: &str,
 ) -> CoreResult<Reply<Vec<TeamJoinRequest>>> {
-    let path = format!("/api/team/{}/requests", path_segment(id));
     lichess
         .as_account(account, UsageKind::Profile, |auth| async move {
-            let raw: Vec<Loose<RawRequestWithUser>> =
-                lichess.client().get(&path, &auth).read_json().await?;
-            Ok(raw
-                .into_iter()
-                .filter_map(|entry| {
-                    let RawRequestWithUser { request, user } = entry.0?;
-                    Some(TeamJoinRequest {
-                        name: user.0.map_or(request.user_id.0, |user| user.username.0),
-                        message: request.message.filter(|text| !text.trim().is_empty()),
-                        date: request.date.0,
-                    })
-                })
-                .collect())
+            requests(lichess, &auth, id).await
         })
         .await
 }
 
+/// `team_requests` with the account's login.
+async fn requests(lichess: &Lichess, auth: &Auth, id: &str) -> CoreResult<Vec<TeamJoinRequest>> {
+    let path = format!("/api/team/{}/requests", path_segment(id));
+    let raw: Vec<Loose<RawRequestWithUser>> = lichess.client().get(&path, auth).read_json().await?;
+    Ok(raw
+        .into_iter()
+        .filter_map(|entry| {
+            let RawRequestWithUser { request, user } = entry.0?;
+            Some(TeamJoinRequest {
+                name: user.0.map_or(request.user_id.0, |user| user.username.0),
+                message: request.message.filter(|text| !text.trim().is_empty()),
+                date: request.date.0,
+            })
+        })
+        .collect())
+}
+
 /// Lets `username` into a team `account` leads (`POST /api/team/{id}/request/{user}/accept`), or
-/// turns them down (`…/decline`).
+/// turns them down (`…/decline`). An answer whose outcome is unknown was given once the request
+/// no longer waits.
 pub async fn answer_team_request(
     lichess: &Lichess,
     account: &str,
@@ -381,7 +397,31 @@ pub async fn answer_team_request(
         path_segment(username),
         if accept { "accept" } else { "decline" }
     );
-    write(lichess, account, path, &[]).await
+    lichess
+        .as_account(account, UsageKind::Profile, |auth| async move {
+            let sent = lichess
+                .client()
+                .post(&path, &auth)
+                .read_json::<IgnoredAny>()
+                .await;
+            match sent {
+                Ok(_) => Ok(true),
+                Err(cause) if outcome_unknown(&cause) => {
+                    let unsure = "Lichess may have answered this request. Check the requests \
+                                  before answering again.";
+                    settle(cause, unsure, || async {
+                        let waiting = requests(lichess, &auth, id).await?;
+                        let answered = !waiting
+                            .iter()
+                            .any(|request| request.name.eq_ignore_ascii_case(username));
+                        Ok(answered.then_some(true))
+                    })
+                    .await
+                }
+                Err(cause) => Err(cause),
+            }
+        })
+        .await
 }
 
 /// Removes `username` from a team `account` leads (`POST /api/team/{id}/kick/{user}`).
@@ -399,20 +439,50 @@ pub async fn kick_team_member(
     write(lichess, account, path, &[]).await
 }
 
-/// Sends every member of a team `account` leads `text` (`POST /team/{id}/pm-all`).
+/// How far apart this machine's clock and Lichess's may be, for the message a lost answer sent.
+const CLOCK_SKEW_MS: i64 = 5 * 60_000;
+
+/// Sends every member of a team `account` leads `text` (`POST /team/{id}/pm-all`). One whose
+/// outcome is unknown was sent once the team's latest messages hold it, from the account and as
+/// recent; reading them marks that page read for the account, as Lichess does.
 pub async fn message_team(
     lichess: &Lichess,
     account: &str,
     id: &str,
     text: &str,
 ) -> CoreResult<Reply<bool>> {
-    write(
-        lichess,
-        account,
-        format!("/team/{}/pm-all", path_segment(id)),
-        &[("message", text)],
-    )
-    .await
+    let path = format!("/team/{}/pm-all", path_segment(id));
+    lichess
+        .as_account(account, UsageKind::Profile, |auth| async move {
+            let sent_at = crate::time::now_ms();
+            let sent = lichess
+                .client()
+                .post(&path, &auth)
+                .form(&[("message", text)])
+                .read_json::<IgnoredAny>()
+                .await;
+            match sent {
+                Ok(_) => Ok(true),
+                Err(cause) if outcome_unknown(&cause) => {
+                    // As Lichess keeps it: its line ends `\n`.
+                    let kept = text.replace("\r\n", "\n").replace('\r', "\n");
+                    let unsure = "Lichess may have sent this message. Check the team's messages \
+                                  before sending it again.";
+                    settle(cause, unsure, || async {
+                        let latest = updates_page(lichess, &auth, Some(id), 1).await?;
+                        let found = latest.updates.iter().any(|update| {
+                            update.sender.eq_ignore_ascii_case(account)
+                                && update.text.trim() == kept.trim()
+                                && update.date >= sent_at - CLOCK_SKEW_MS
+                        });
+                        Ok(found.then_some(true))
+                    })
+                    .await
+                }
+                Err(cause) => Err(cause),
+            }
+        })
+        .await
 }
 
 /// A form posted to `path` as `account`, once: `true` when Lichess took it.

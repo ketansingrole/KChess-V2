@@ -155,7 +155,7 @@ impl BulkPairings {
     }
 
     /// Runs an action that answers `Reply<T>`; `done` takes its answer, and the list is read
-    /// again.
+    /// again, after a failure too: Lichess may have acted on a request whose answer was lost.
     fn act<T: 'static>(
         &mut self,
         request: impl std::future::Future<Output = Result<Reply<T>, kchess_contracts::CoreError>>
@@ -181,7 +181,7 @@ impl BulkPairings {
                         this.refresh(cx);
                     }
                     Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Err(_) => {}
+                    Err(_) => this.refresh(cx),
                 }
                 cx.notify();
             })

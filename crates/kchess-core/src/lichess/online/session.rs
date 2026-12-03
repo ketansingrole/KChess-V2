@@ -28,14 +28,14 @@ use super::state::{
 /// A request whose answer was lost or failed for now (no connection, Lichess unavailable or
 /// busy) is sent again after these waits, until `RETRY_FOR` has passed; one Lichess answered for
 /// good (not found, refused, no login) is not.
-const RETRY: Backoff = Backoff {
+pub(crate) const RETRY: Backoff = Backoff {
     first: std::time::Duration::from_secs(1),
     most: std::time::Duration::from_secs(60),
 };
-const RETRY_FOR: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+pub(crate) const RETRY_FOR: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
 /// Whether a failed request is worth sending again (`RETRY`).
-fn worth_retrying(cause: &CoreError) -> bool {
+pub(crate) fn worth_retrying(cause: &CoreError) -> bool {
     !cause.aborted
         && !matches!(
             cause.kind,
@@ -43,6 +43,7 @@ fn worth_retrying(cause: &CoreError) -> bool {
         )
 }
 
+mod arenas;
 mod lobby;
 mod watchers;
 pub(crate) use watchers::Watcher;
@@ -540,6 +541,12 @@ impl OnlineSession {
             match started {
                 super::state::Started::OnBoard => {}
                 super::state::Started::ListedOnly => {
+                    // Opened once the board's game ends: an arena pairs the next game as soon
+                    // as the last one ends, and with the stream down meanwhile its start can
+                    // arrive before that end does (2026-12-03, `simulation::tournaments`).
+                    if !correspondence {
+                        self.st().queued_game = game_id.clone();
+                    }
                     // A real-time game beside the board's locks assistance until it ends, as
                     // one the Board API cannot play does: the board's ending would lend it.
                     self.started_elsewhere(&game_id, correspondence);
@@ -574,6 +581,7 @@ impl OnlineSession {
                 }
             }
             self.refresh_assistance();
+            self.open_queued();
         }
         self.emit(CoreEvent::OnlineEvent(read));
     }

@@ -166,6 +166,7 @@ fn a_tournament_joined_in_another_window_shows_joined_here(cx: &mut gpui_kit::Te
         id: TournamentId(ARENA.into()),
         account: Username("Tester".into()),
         password: None,
+        team: None,
     });
     assert_eq!(joined, Reply::Done(true));
     early.stop_holding();
@@ -203,6 +204,23 @@ fn a_team_battle_shows_its_teams(cx: &mut gpui_kit::TestAppContext) {
     open_event(&mut app, "arena", BATTLE);
     wait_for_label(&mut app, ("team", 0), "KChess Club");
     wait_for_label(&mut app, ("team", 1), "Rivals");
+}
+
+/// A team battle is joined with the team chosen of the account's battle teams: Lichess refuses a
+/// join without one ("Missing team"), and KChess sent none before 2026-12-03.
+#[gpui_kit::test]
+fn a_team_battle_is_joined_with_the_chosen_team(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, lichess) = Harness::signed_in(cx, false);
+    open_event(&mut app, "arena", BATTLE);
+    wait_for_label(&mut app, ("tournament-battle-team", 1), "Rivals");
+    app.click(("tournament-battle-team", 1usize));
+    app.click("tournament-join");
+    wait_for_write(
+        &mut app,
+        &lichess,
+        &format!("POST /api/tournament/{BATTLE}/join"),
+        &["team=kc-rivals"],
+    );
 }
 
 /// Download games puts a finished arena's games into a new database named after it.

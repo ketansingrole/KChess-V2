@@ -561,6 +561,7 @@ async fn reads_an_arena_with_its_leaderboard_page_and_the_accounts_place() {
                 "rated": true,
                 "nbPlayers": 2,
                 "startsAt": "2026-11-01T18:00:00Z",
+                "minutes": 60,
                 "secondsToFinish": 900,
                 "berserkable": true,
                 "description": "Have fun",
@@ -589,6 +590,11 @@ async fn reads_an_arena_with_its_leaderboard_page_and_the_accounts_place() {
     assert_eq!(seen.header("Authorization"), Some("Bearer Alice-token"));
     let value = serde_json::to_value(&detail).unwrap();
     assert_eq!(value["status"], json!("started"));
+    // Its end, from its start and length: a joined arena is kept until then.
+    assert_eq!(
+        value["finishesAt"],
+        json!(1_793_556_000_000i64 + 60 * 60_000)
+    );
     assert_eq!(value["description"], json!("Have fun"));
     assert_eq!(value["berserkable"], json!(true));
     assert_eq!(value["standingPage"], json!(2));

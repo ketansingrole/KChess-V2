@@ -1864,6 +1864,9 @@ async fn sends_and_reads_the_player_chat_of_the_live_game() {
             200,
             json!([{ "user": "Bob", "text": "You too" }, { "bogus": 1 }]).to_string(),
         )),
+        ("GET", "/api/game/AbCd1234/chat") => {
+            Some(Reply::Json(200, json!({ "lines": [] }).to_string()))
+        }
         _ => None,
     })
     .await;
@@ -1881,6 +1884,145 @@ async fn sends_and_reads_the_player_chat_of_the_live_game() {
     assert_eq!(lines[0].user, "Bob");
     assert_eq!(lines[0].text, "You too");
     assert_eq!(lines[0].room, ChatRoom::Player);
+    online.cancel();
+    online.close();
+}
+
+/// A chat line Lichess said though its answer failed was reported as not sent, and the player
+/// who sent it again said it twice: the chat is read to tell. One Lichess did not say still fails
+/// with its cause, so it may be sent again.
+#[tokio::test]
+async fn a_chat_line_whose_answer_failed_is_read_back() {
+    for said in [true, false] {
+        let posted = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen_post = Arc::clone(&posted);
+        let (_host, _fixture, online) =
+            playing(move |seen| match (seen.method.as_str(), seen.path()) {
+                ("POST", "/api/board/game/AbCd1234/chat") => {
+                    seen_post.store(said, std::sync::atomic::Ordering::SeqCst);
+                    Some(Reply::Json(
+                        503,
+                        json!({ "error": "unavailable" }).to_string(),
+                    ))
+                }
+                ("GET", "/api/board/game/AbCd1234/chat") => {
+                    let mut lines = vec![json!({ "user": "Alice", "text": "Good luck" })];
+                    if seen_post.load(std::sync::atomic::Ordering::SeqCst) {
+                        lines.push(json!({ "user": "Alice", "text": "Good luck" }));
+                    }
+                    Some(Reply::Json(200, json!(lines).to_string()))
+                }
+                _ => None,
+            })
+            .await;
+        let sent = online.send_chat("AbCd1234", "player", "Good luck").await;
+        if said {
+            sent.unwrap();
+        } else {
+            assert_eq!(
+                sent.unwrap_err().kind,
+                Some(kchess_contracts::ErrorKind::Unavailable)
+            );
+        }
+        drop(posted);
+        online.cancel();
+        online.close();
+    }
+}
+
+/// A game's chat brings both rooms, as Lichess never sends again what a dropped stream missed. When
+/// Lichess refuses the spectators' room, the players' lines still come.
+#[tokio::test]
+async fn a_chat_read_brings_both_rooms_and_the_players_without_the_spectators() {
+    for spectators in [200, 404] {
+        let (_host, _fixture, online) =
+            playing(move |seen| match (seen.method.as_str(), seen.path()) {
+                ("GET", "/api/board/game/AbCd1234/chat") => Some(Reply::Json(
+                    200,
+                    json!([{ "user": "Bob", "text": "Good luck" }]).to_string(),
+                )),
+                ("GET", "/api/game/AbCd1234/chat") => Some(Reply::Json(
+                    spectators,
+                    json!({ "lines": [{ "user": "Carol", "text": "Following" }] }).to_string(),
+                )),
+                _ => None,
+            })
+            .await;
+        let lines: Vec<(String, String, &str)> = online
+            .chat("AbCd1234")
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|line| (line.user, line.text, line.room.as_str()))
+            .collect();
+        let mut expected = vec![("Bob".to_string(), "Good luck".to_string(), "player")];
+        if spectators == 200 {
+            expected.push(("Carol".to_string(), "Following".to_string(), "spectator"));
+        }
+        assert_eq!(lines, expected, "spectators answered {spectators}");
+        online.cancel();
+        online.close();
+    }
+}
+
+/// A game's chat stays open once the game is over, as on Lichess: a "Good game" sent then was
+/// refused ("Reconnect to this game before chatting"), and so was the read of the chat when the
+/// game's stream came back to show it over. Only that game's.
+#[tokio::test]
+async fn the_chat_of_the_game_that_just_ended_stays_open() {
+    type Slot = Arc<Mutex<Option<tokio::sync::mpsc::UnboundedSender<String>>>>;
+    let (events, game): (Slot, Slot) = (Arc::default(), Arc::default());
+    let (events_slot, game_slot) = (Arc::clone(&events), Arc::clone(&game));
+    let fixture = serve(move |seen| match (seen.method.as_str(), seen.path()) {
+        (_, "/api/stream/event") => {
+            let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+            *events_slot.lock().unwrap() = Some(tx);
+            Reply::Stream(rx)
+        }
+        (_, "/api/board/game/stream/Live1234") => {
+            let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+            *game_slot.lock().unwrap() = Some(tx);
+            Reply::Stream(rx)
+        }
+        ("POST", "/api/board/game/Live1234/chat") => {
+            Reply::Json(200, json!({ "ok": true }).to_string())
+        }
+        ("GET", "/api/board/game/Live1234/chat") => Reply::Json(
+            200,
+            json!([{ "user": "Bob", "text": "Good game" }]).to_string(),
+        ),
+        ("GET", "/api/game/Live1234/chat") => Reply::Json(200, json!({ "lines": [] }).to_string()),
+        (_, "/api/account/playing") => Reply::Json(200, json!({ "nowPlaying": [] }).to_string()),
+        _ => Reply::Hang,
+    })
+    .await;
+    let (host, store, tokens) = rig(&[("Alice", true)]);
+    let online = session(&fixture.base, &host, &store, &tokens);
+    assert_eq!(online.resume().await.unwrap().map(|found| found.id), None);
+    online.stay_connected("Alice");
+    fixture.requested("/api/stream/event", 1).await;
+    let start = json!({ "type": "gameStart", "game": { "gameId": "Live1234", "speed": "rapid" } });
+    let sender = events.lock().unwrap().clone().unwrap();
+    sender.send(format!("{start}\n")).unwrap();
+    fixture
+        .requested("/api/board/game/stream/Live1234", 1)
+        .await;
+    let over =
+        json!({ "type": "gameState", "moves": "e2e4", "status": "resign", "winner": "black" });
+    let board = game.lock().unwrap().clone().unwrap();
+    board.send(format!("{over}\n")).unwrap();
+    until("the game leaves the board", || !online.playing()).await;
+    online
+        .send_chat("Live1234", "player", "Good game")
+        .await
+        .unwrap();
+    let post = fixture.to("/api/board/game/Live1234/chat");
+    assert_eq!(post[0].header("Authorization"), Some("Bearer Alice-token"));
+    let lines = online.chat("Live1234").await.unwrap();
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].text, "Good game");
+    let other = online.send_chat("Other123", "player", "hi").await;
+    assert!(other.unwrap_err().message.contains("Reconnect"));
     online.cancel();
     online.close();
 }
@@ -3158,6 +3300,7 @@ async fn a_tournament_join_and_withdrawal_use_the_accounts_login() {
         "Abcd1234",
         "Alice",
         Some("secret"),
+        Some("kc-club"),
     )
     .await
     .unwrap();
@@ -3168,6 +3311,8 @@ async fn a_tournament_join_and_withdrawal_use_the_accounts_login() {
     let posted = fixture.to("/api/tournament/Abcd1234/join");
     assert_eq!(field(&posted[0], "password").as_deref(), Some("secret"));
     assert_eq!(field(&posted[0], "pairMeAsap").as_deref(), Some("true"));
+    // A team battle is joined with a team: Lichess refuses a first join without one.
+    assert_eq!(field(&posted[0], "team").as_deref(), Some("kc-club"));
     assert_eq!(
         posted[0].header("Authorization"),
         Some("Bearer Alice-token")

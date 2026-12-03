@@ -9,7 +9,7 @@ use crate::pages::PageView;
 use kchess_app::live::Live;
 use kchess_contracts::calls::{self, CoreCall};
 use kchess_contracts::check::{
-    Bounded, OptionalAccount, TournamentId, TournamentPassword, Username,
+    Bounded, OptionalAccount, TeamId, TournamentId, TournamentPassword, Username,
 };
 use kchess_contracts::types::{
     Reply, TeamStanding, TournamentClock, TournamentDetail, TournamentList, TournamentStanding,
@@ -70,6 +70,23 @@ fn open_to_join(detail: &TournamentDetail) -> bool {
             .verdicts
             .as_ref()
             .is_none_or(|verdicts| verdicts.accepted)
+        && !needs_battle_team(detail)
+}
+
+/// A team battle the account never joined and is in none of its teams: Lichess lets only the
+/// battle's teams play.
+fn needs_battle_team(detail: &TournamentDetail) -> bool {
+    detail
+        .team_battle
+        .as_ref()
+        .is_some_and(|battle| battle.join_with.is_empty() && detail.me.is_none())
+}
+
+/// The team a team battle is joined with: the chosen one of the account's battle teams.
+/// Lichess keeps the team of an account that joined before.
+fn battle_team(detail: &TournamentDetail, chosen: usize) -> Option<String> {
+    let teams = &detail.team_battle.as_ref()?.join_with;
+    teams.get(chosen).or(teams.first()).cloned()
 }
 
 /// The pairing system Lichess names `name` ("arena", "swiss").
@@ -106,6 +123,8 @@ struct Open {
     /// A team battle's teams, best first.
     teams: Option<Vec<TeamStanding>>,
     teams_reads: Epoch,
+    /// Which of the account's battle teams (`TeamBattle::join_with`) a join plays for.
+    battle_team: usize,
 }
 
 impl Open {
@@ -123,6 +142,7 @@ impl Open {
             results_reads: Epoch::default(),
             teams: None,
             teams_reads: Epoch::default(),
+            battle_team: 0,
         }
     }
 
@@ -590,12 +610,15 @@ impl TournamentsPage {
             return;
         };
         let password = self.password.read(cx).value().trim().to_string();
+        let chosen = self.open.as_ref().map_or(0, |open| open.battle_team);
+        let team = battle_team(&detail, chosen).map(TeamId);
         let summary = &detail.summary;
         let join = calls::JoinTournament {
             system: summary.system,
             id: TournamentId(summary.id.clone()),
             account: Username(account),
             password: (!password.is_empty()).then_some(TournamentPassword(password)),
+            team,
         };
         self.act(
             join,
