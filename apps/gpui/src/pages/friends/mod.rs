@@ -92,6 +92,10 @@ pub struct FriendsPage {
     versus_reads: Epoch,
     /// How many players were followed at the last look.
     followed: usize,
+    /// Why each profile read started, in order: a test that counts the reads names the one it
+    /// did not expect.
+    #[cfg(test)]
+    profile_reads: Vec<&'static str>,
     importer: Option<Entity<ImportDialog>>,
     /// What the players on the list did lately (`TimelineEntry`s), once read.
     timeline: Option<Vec<TimelineEntry>>,
@@ -158,7 +162,7 @@ impl FriendsPage {
                 let count = accounts.read(cx).tracked().len();
                 if count != this.followed {
                     this.followed = count;
-                    this.load_profiles(cx);
+                    this.load_profiles("the players followed changed", cx);
                     this.refresh_status(cx);
                     this.load_timeline(cx);
                 }
@@ -185,6 +189,8 @@ impl FriendsPage {
             versus: BTreeMap::new(),
             versus_reads: Epoch::default(),
             followed: 0,
+            #[cfg(test)]
+            profile_reads: Vec::new(),
             importer: None,
             timeline: None,
             timeline_loading: Loading::default(),
@@ -199,7 +205,13 @@ impl FriendsPage {
     /// Read the followed players' profiles again, as opening the page does.
     #[cfg(test)]
     pub(crate) fn reload_profiles(&mut self, cx: &mut Context<Self>) {
-        self.load_profiles(cx);
+        self.load_profiles("the test", cx);
+    }
+
+    /// Why each profile read so far started.
+    #[cfg(test)]
+    pub(crate) fn profile_reads(&self) -> &[&'static str] {
+        &self.profile_reads
     }
 
     /// The spinner beside the list shows.
@@ -234,7 +246,7 @@ impl FriendsPage {
             self.sort(cx);
         }
         crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
-        self.load_profiles(cx);
+        self.load_profiles("the page was shown", cx);
         self.refresh_status(cx);
         self.load_versus(cx);
         self.load_timeline(cx);
@@ -274,8 +286,15 @@ impl FriendsPage {
     }
 
     /// Saved profiles at once, the rest in one request per thousand players; every
-    /// few minutes the rest is everyone, so a play time that grew shows as new games.
-    fn load_profiles(&mut self, cx: &mut Context<Self>) {
+    /// few minutes the rest is everyone, so a play time that grew shows as new games. `cause`
+    /// says why, for the tests.
+    fn load_profiles(
+        &mut self,
+        #[cfg_attr(not(test), expect(unused_variables))] cause: &'static str,
+        cx: &mut Context<Self>,
+    ) {
+        #[cfg(test)]
+        self.profile_reads.push(cause);
         let names: Vec<String> = Self::friends(cx)
             .into_iter()
             .map(|friend| friend.username)
@@ -422,7 +441,7 @@ impl FriendsPage {
                 if added {
                     input.update(cx, |input, cx| input.set_value("", window, cx));
                     page.update(cx, |page, cx| {
-                        page.load_profiles(cx);
+                        page.load_profiles("a follow ended", cx);
                         page.refresh_status(cx);
                     })
                     .ok();
