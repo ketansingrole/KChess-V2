@@ -62,6 +62,19 @@ fn sync_all(window: &mut Window, cx: &mut App) {
     crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.sync(None, window, cx));
 }
 
+#[cfg(test)]
+thread_local! {
+    /// `FriendsPage::profile_reads`.
+    static PROFILE_READS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The reads started so far, which numbers them.
+    static READS_STARTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn note(line: String) {
+    PROFILE_READS.with_borrow_mut(|reads| reads.push(line));
+}
+
 pub struct FriendsPage {
     input: Entity<InputState>,
     /// Lichess players whose names start with what is typed, listed under the field.
@@ -158,7 +171,7 @@ impl FriendsPage {
                 let count = accounts.read(cx).tracked().len();
                 if count != this.followed {
                     this.followed = count;
-                    this.load_profiles(cx);
+                    this.load_profiles("the players followed changed", cx);
                     this.refresh_status(cx);
                     this.load_timeline(cx);
                 }
@@ -199,7 +212,14 @@ impl FriendsPage {
     /// Read the followed players' profiles again, as opening the page does.
     #[cfg(test)]
     pub(crate) fn reload_profiles(&mut self, cx: &mut Context<Self>) {
-        self.load_profiles(cx);
+        self.load_profiles("the test", cx);
+    }
+
+    /// What every Following page on this thread did with profiles, in order: why each read
+    /// started, each request it sent and its end, by page.
+    #[cfg(test)]
+    pub(crate) fn profile_reads() -> Vec<String> {
+        PROFILE_READS.with_borrow(Clone::clone)
     }
 
     /// The spinner beside the list shows.
@@ -234,7 +254,7 @@ impl FriendsPage {
             self.sort(cx);
         }
         crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
-        self.load_profiles(cx);
+        self.load_profiles("the page was shown", cx);
         self.refresh_status(cx);
         self.load_versus(cx);
         self.load_timeline(cx);
@@ -274,8 +294,23 @@ impl FriendsPage {
     }
 
     /// Saved profiles at once, the rest in one request per thousand players; every
-    /// few minutes the rest is everyone, so a play time that grew shows as new games.
-    fn load_profiles(&mut self, cx: &mut Context<Self>) {
+    /// few minutes the rest is everyone, so a play time that grew shows as new games. `cause`
+    /// says why, for the tests.
+    fn load_profiles(
+        &mut self,
+        #[cfg_attr(not(test), expect(unused_variables))] cause: &'static str,
+        cx: &mut Context<Self>,
+    ) {
+        #[cfg(test)]
+        let read = {
+            let read = format!(
+                "page {} read {}",
+                cx.entity_id(),
+                READS_STARTED.replace(READS_STARTED.get() + 1)
+            );
+            note(format!("{read}: {cause}"));
+            read
+        };
         let names: Vec<String> = Self::friends(cx)
             .into_iter()
             .map(|friend| friend.username)
@@ -297,6 +332,8 @@ impl FriendsPage {
         self.profiles_work = Some(cx.spawn(async move |this, cx| {
             let mut fresh = HashSet::new();
             for name in &names {
+                #[cfg(test)]
+                note(format!("{read}: asks for the saved profile of {name}"));
                 if let Some(saved) = core
                     .request(calls::CachedProfile {
                         username: Username(name.clone()),
@@ -324,6 +361,8 @@ impl FriendsPage {
                 .cloned()
                 .collect();
             for chunk in stale.chunks(PROFILES_CHUNK) {
+                #[cfg(test)]
+                note(format!("{read}: asks Lichess for {chunk:?}"));
                 if let Some(users) = core
                     .request(calls::Profiles {
                         usernames: FriendList(chunk.to_vec()),
@@ -340,6 +379,8 @@ impl FriendsPage {
                     .ok();
                 }
             }
+            #[cfg(test)]
+            note(format!("{read}: ends"));
             this.update(cx, |this, cx| {
                 this.loading = false;
                 crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
@@ -422,7 +463,7 @@ impl FriendsPage {
                 if added {
                     input.update(cx, |input, cx| input.set_value("", window, cx));
                     page.update(cx, |page, cx| {
-                        page.load_profiles(cx);
+                        page.load_profiles("a follow ended", cx);
                         page.refresh_status(cx);
                     })
                     .ok();

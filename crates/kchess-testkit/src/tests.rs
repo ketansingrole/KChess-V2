@@ -141,6 +141,46 @@ fn a_stream_sends_its_lines_then_keep_alives_until_it_closes() {
     );
 }
 
+/// A client that hangs up with lines still unread resets the connection: Windows always reads
+/// that as an error, not as the end of the stream. The stream ended only at its next keep-alive
+/// (5 s for the stand-in Lichess), and meanwhile took the event a test queued next, sent it to
+/// nobody, and the app's newer stream never had it (`a_challenge_is_answered_from_the_menu`,
+/// Windows Stress, 2026-12-03).
+#[test]
+fn a_stream_the_client_reset_ends_without_taking_a_line() {
+    use std::sync::Mutex;
+    use std::sync::mpsc::channel;
+    static QUEUED: Mutex<Vec<serde_json::Value>> = Mutex::new(Vec::new());
+    let (ended, stream_ended) = channel();
+    let ended = Mutex::new(ended);
+    let server = Server::start(move |_, out| {
+        let result = ndjson_stream(
+            out,
+            vec![json!({ "first": true })],
+            Duration::from_secs(600),
+            || true,
+            |_| QUEUED.lock().unwrap().pop(),
+        );
+        ended.lock().unwrap().send(()).unwrap();
+        result
+    })
+    .unwrap();
+    let mut client = TcpStream::connect(server.base().trim_start_matches("http://")).unwrap();
+    client.write_all(b"GET /stream HTTP/1.1\r\n\r\n").unwrap();
+    // The first line has arrived; closing with it unread resets the connection.
+    client.peek(&mut [0u8; 1]).unwrap();
+    drop(client);
+    QUEUED.lock().unwrap().push(json!({ "challenge": 1 }));
+    stream_ended
+        .recv_timeout(HANG_UP_WAIT)
+        .expect("the stream ends once its client has gone");
+    assert_eq!(
+        QUEUED.lock().unwrap().len(),
+        1,
+        "the stream took a line after its client had gone"
+    );
+}
+
 /// `answered` returns only once the client has hung up, so a response is never cut short.
 #[test]
 fn an_answer_waits_for_the_client_to_hang_up() {
