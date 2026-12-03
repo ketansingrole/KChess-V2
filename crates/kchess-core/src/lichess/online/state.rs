@@ -50,6 +50,9 @@ pub(crate) struct State {
     /// The game on the board, while its stream lasts. It stays while a real-time seek streams
     /// from a correspondence game: the seek holds `game_controller`, the game stays playable.
     pub(crate) live: Option<LiveGame>,
+    /// The game that last ended on the board, with its account: its chat stays open once it is
+    /// over, as on Lichess.
+    pub(crate) ended: Option<(String, String)>,
     /// A move is being sent: another, from any window, is refused until it is answered.
     pub(crate) move_in_flight: bool,
     pub(crate) protected_game: String,
@@ -151,6 +154,7 @@ impl State {
     pub(crate) fn end_live(&mut self, id: &str) {
         if self.is_live(id) {
             self.live = None;
+            self.ended = Some((id.to_string(), self.current_account.clone()));
         }
     }
 
@@ -254,6 +258,7 @@ impl State {
             game_controller: None,
             next_handle: 0,
             live: None,
+            ended: None,
             move_in_flight: false,
             protected_game: String::new(),
             protected_account: String::new(),

@@ -3,6 +3,9 @@
 //! done. A write sent again then may be done twice (a bulk pairing's games, a team message) or
 //! refused for being done already (a join request answered), and either way the person is told
 //! the opposite of what happened.
+//!
+//! A read nothing will ask for again, such as a game's chat when its stream comes back, is read
+//! again the same way while Lichess does not answer.
 
 use std::future::Future;
 use std::time::Duration;
@@ -11,7 +14,7 @@ use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 
 use super::stream::Backoff;
 
-/// How long Lichess is read again, while the reading fails, to settle a write.
+/// How long Lichess is read again, while the reading fails, to settle a write or finish a read.
 const SETTLE_FOR: Duration = Duration::from_secs(30);
 const SETTLE_RETRY: Backoff = Backoff {
     first: Duration::from_secs(1),
@@ -32,21 +35,35 @@ pub(crate) fn outcome_unknown(cause: &CoreError) -> bool {
 /// finds the write's result there (`Some`) or not (`None`). Its result when found; `cause` when
 /// Lichess shows the write undone, so it may be sent again; and `unsure`, an error saying to look
 /// before trying again, when Lichess cannot be read for a while.
-pub(crate) async fn settle<T, F, Fut>(cause: CoreError, unsure: &str, mut look: F) -> CoreResult<T>
+pub(crate) async fn settle<T, F, Fut>(cause: CoreError, unsure: &str, look: F) -> CoreResult<T>
 where
     F: FnMut() -> Fut,
     Fut: Future<Output = CoreResult<Option<T>>>,
 {
+    match read_again(look).await {
+        Ok(Some(done)) => Ok(done),
+        Ok(None) => Err(cause),
+        Err(_) => Err(CoreError::new(unsure).with_kind(ErrorKind::Unavailable)),
+    }
+}
+
+/// Reads Lichess with `read`, again while it fails for want of an answer (offline, timed out,
+/// unavailable or rate limited), for a while: for a read nothing else will ask for again. Its
+/// first other failure, or the last once `SETTLE_FOR` has passed.
+pub(crate) async fn read_again<T, F, Fut>(mut read: F) -> CoreResult<T>
+where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = CoreResult<T>>,
+{
     let (mut failures, mut waited) = (0, Duration::ZERO);
     loop {
-        match look().await {
-            Ok(Some(done)) => return Ok(done),
-            Ok(None) => return Err(cause),
-            Err(read)
-                if !(outcome_unknown(&read) || read.kind == Some(ErrorKind::RateLimited))
+        match read().await {
+            Ok(found) => return Ok(found),
+            Err(cause)
+                if !(outcome_unknown(&cause) || cause.kind == Some(ErrorKind::RateLimited))
                     || waited >= SETTLE_FOR =>
             {
-                return Err(CoreError::new(unsure).with_kind(ErrorKind::Unavailable));
+                return Err(cause);
             }
             Err(_) => {}
         }

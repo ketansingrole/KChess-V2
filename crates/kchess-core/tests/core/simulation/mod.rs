@@ -8,6 +8,8 @@
 //! - `live`: a real-time game, start to finish, with double clicks, retries and absences.
 //! - `correspondence`: replies typed into notifications, some gone stale while Alice's phone
 //!   played, in a game that comes back to the same position.
+//! - `chat`: a game's chat, real-time or by correspondence, as the app's online game shows it
+//!   while the game is played, its stream dropping and coming back.
 //! - `challenges`: challenges sent, withdrawn and abandoned; challenges received, accepted,
 //!   declined and withdrawn by Bob; and the games they start.
 //! - `tournaments`: an arena, a team battle, a team's arena or a Swiss event (its team joined
@@ -22,6 +24,7 @@
 
 mod bulk;
 mod challenges;
+mod chat;
 mod correspondence;
 mod live;
 mod simuls;
@@ -179,10 +182,23 @@ struct Live {
 
 /// Resumes game `id`, asking again while Lichess is unavailable, as the app's button would:
 /// false when Lichess says no game is on, which it says only once the game is over, or brings
-/// another game once it is.
+/// another game once it is. Resuming plays only real-time games: a correspondence game is opened
+/// from the account's games, as the player would.
 async fn resume(profile: &Profile, sim: &SimLichess, id: &str, started: Instant) -> bool {
     loop {
-        let outcome = profile.core.call("resumeOnline", vec![]).await;
+        let outcome = if sim.correspondence(id) {
+            let opened = profile
+                .core
+                .call("openGame", vec![json!("Alice"), json!(id)])
+                .await;
+            match opened {
+                Ok(_) => return true,
+                Err(_) if sim.over(id) => return false,
+                Err(cause) => Err(cause),
+            }
+        } else {
+            profile.core.call("resumeOnline", vec![]).await
+        };
         match &outcome {
             Ok(resumed) if resumed["id"] == json!(id) => return true,
             // Over while the player was away, and the next pairing of an arena is on now.

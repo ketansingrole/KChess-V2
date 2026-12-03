@@ -1885,6 +1885,67 @@ async fn sends_and_reads_the_player_chat_of_the_live_game() {
     online.close();
 }
 
+/// A game's chat stays open once the game is over, as on Lichess: a "Good game" sent then was
+/// refused ("Reconnect to this game before chatting"), and so was the read of the chat when the
+/// game's stream came back to show it over. Only that game's.
+#[tokio::test]
+async fn the_chat_of_the_game_that_just_ended_stays_open() {
+    type Slot = Arc<Mutex<Option<tokio::sync::mpsc::UnboundedSender<String>>>>;
+    let (events, game): (Slot, Slot) = (Arc::default(), Arc::default());
+    let (events_slot, game_slot) = (Arc::clone(&events), Arc::clone(&game));
+    let fixture = serve(move |seen| match (seen.method.as_str(), seen.path()) {
+        (_, "/api/stream/event") => {
+            let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+            *events_slot.lock().unwrap() = Some(tx);
+            Reply::Stream(rx)
+        }
+        (_, "/api/board/game/stream/Live1234") => {
+            let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+            *game_slot.lock().unwrap() = Some(tx);
+            Reply::Stream(rx)
+        }
+        ("POST", "/api/board/game/Live1234/chat") => {
+            Reply::Json(200, json!({ "ok": true }).to_string())
+        }
+        ("GET", "/api/board/game/Live1234/chat") => Reply::Json(
+            200,
+            json!([{ "user": "Bob", "text": "Good game" }]).to_string(),
+        ),
+        (_, "/api/account/playing") => Reply::Json(200, json!({ "nowPlaying": [] }).to_string()),
+        _ => Reply::Hang,
+    })
+    .await;
+    let (host, store, tokens) = rig(&[("Alice", true)]);
+    let online = session(&fixture.base, &host, &store, &tokens);
+    assert_eq!(online.resume().await.unwrap().map(|found| found.id), None);
+    online.stay_connected("Alice");
+    fixture.requested("/api/stream/event", 1).await;
+    let start = json!({ "type": "gameStart", "game": { "gameId": "Live1234", "speed": "rapid" } });
+    let sender = events.lock().unwrap().clone().unwrap();
+    sender.send(format!("{start}\n")).unwrap();
+    fixture
+        .requested("/api/board/game/stream/Live1234", 1)
+        .await;
+    let over =
+        json!({ "type": "gameState", "moves": "e2e4", "status": "resign", "winner": "black" });
+    let board = game.lock().unwrap().clone().unwrap();
+    board.send(format!("{over}\n")).unwrap();
+    until("the game leaves the board", || !online.playing()).await;
+    online
+        .send_chat("Live1234", "player", "Good game")
+        .await
+        .unwrap();
+    let post = fixture.to("/api/board/game/Live1234/chat");
+    assert_eq!(post[0].header("Authorization"), Some("Bearer Alice-token"));
+    let lines = online.chat("Live1234").await.unwrap();
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].text, "Good game");
+    let other = online.send_chat("Other123", "player", "hi").await;
+    assert!(other.unwrap_err().message.contains("Reconnect"));
+    online.cancel();
+    online.close();
+}
+
 #[tokio::test]
 async fn keeps_the_idle_event_stream_open_for_challenges_and_closes_it_on_request() {
     let streams: Arc<Mutex<Option<tokio::sync::mpsc::UnboundedSender<String>>>> =

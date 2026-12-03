@@ -45,6 +45,8 @@ use shakmaty::{Chess, Position};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::time::Instant;
 
+#[path = "lichess_sim_chat.rs"]
+pub mod chat;
 #[path = "lichess_sim_teams.rs"]
 pub mod teams;
 
@@ -238,6 +240,7 @@ struct Game {
     /// The event that paired it: an arena's id, or a Swiss event's.
     tournament: Option<(Kind, String)>,
     streams: Vec<Open>,
+    chat: chat::Chat,
 }
 
 impl Game {
@@ -250,6 +253,7 @@ impl Game {
             aborted: false,
             tournament: None,
             streams: Vec::new(),
+            chat: chat::Chat::default(),
         }
     }
 
@@ -953,7 +957,6 @@ impl SimLichess {
         })
     }
 
-    /// The games Alice's next challenges to Bob start once he accepts them, in turn.
     /// Lichess's teams, before anyone acts.
     pub fn with_teams(self, teams: Vec<teams::Team>) -> SimLichess {
         self.world().teams.teams = teams;
@@ -965,6 +968,34 @@ impl SimLichess {
         self.world().teams.clone()
     }
 
+    /// Game `id`'s players and spectators talk while it is played: Bob now and then after a move
+    /// and in answer to Alice, and a spectator now and then.
+    pub fn with_chat(self, id: &str) -> SimLichess {
+        if let Some(game) = self.world().games.get_mut(id) {
+            game.chat.chatty = true;
+        }
+        self
+    }
+
+    /// Game `id`'s chat in `room` (`chat::PLAYER` or `chat::SPECTATOR`): who said each line and
+    /// what, in order, with how many of them were said before the game ended.
+    pub fn chat(&self, id: &str, room: &str) -> (Vec<(String, String)>, usize) {
+        let world = self.world();
+        world.games.get(id).map_or((Vec::new(), 0), |game| {
+            (game.chat.room(room), game.chat.said_while_on(room))
+        })
+    }
+
+    /// The lines of game `id` flood control dropped: who sent each, and what.
+    pub fn chat_dropped(&self, id: &str) -> Vec<(String, String)> {
+        let world = self.world();
+        world
+            .games
+            .get(id)
+            .map_or_else(Vec::new, |game| game.chat.dropped.clone())
+    }
+
+    /// The games Alice's next challenges to Bob start once he accepts them, in turn.
     pub fn with_outgoing(self, scripts: Vec<Vec<&'static str>>) -> SimLichess {
         self.world().outgoing_scripts = scripts;
         self
@@ -1255,6 +1286,14 @@ impl SimLichess {
 
     pub fn over(&self, id: &str) -> bool {
         self.world().games.get(id).is_some_and(|game| game.over)
+    }
+
+    /// Whether game `id` is a correspondence game.
+    pub fn correspondence(&self, id: &str) -> bool {
+        self.world()
+            .games
+            .get(id)
+            .is_some_and(|game| game.speed == Speed::Correspondence)
     }
 
     /// Whether game `id` was aborted, its challenge withdrawn after it was accepted.
@@ -1923,9 +1962,35 @@ impl World {
         let game = self.games.get_mut(id).expect("the game");
         game.streams = if over { Vec::new() } else { kept };
         if over {
+            game.chat.end();
             let finish = json!({ "type": "gameFinish", "game": game.reference(id) });
             self.broadcast(&finish);
+        } else if game.chat.chatty {
+            let ply = game.played;
+            if self.rng.chance(25) {
+                self.say(id, chat::PLAYER, "Bob", &format!("Bob after ply {ply}"));
+            }
+            if self.rng.chance(25) {
+                self.say(id, chat::SPECTATOR, "Carol", &format!("Carol at ply {ply}"));
+            }
         }
+    }
+
+    /// `user` says `text` in `room` of game `id`, and its streams hear it: false when flood
+    /// control dropped it.
+    fn say(&mut self, id: &str, room: &'static str, user: &str, text: &str) -> bool {
+        let Some(game) = self.games.get_mut(id) else {
+            return false;
+        };
+        let Some(line) = game.chat.say(room, user, text) else {
+            return false;
+        };
+        let streams = std::mem::take(&mut game.streams);
+        let kept = self.write(streams, &line);
+        if let Some(game) = self.games.get_mut(id) {
+            game.streams.extend(kept);
+        }
+        true
     }
 
     /// Game `id`, not yet begun, is aborted: its streams hear it and close, and the event streams
@@ -1936,6 +2001,7 @@ impl World {
         };
         game.over = true;
         game.aborted = true;
+        game.chat.end();
         let line = game.state();
         let streams = std::mem::take(&mut game.streams);
         self.write(streams, &line);
@@ -2211,6 +2277,19 @@ impl SimLichess {
         }
         if method == "GET" && path == "/api/stream/event" {
             return Ok(self.event_stream(rng, url));
+        }
+        if let Some(id) = path
+            .strip_prefix("/api/board/game/")
+            .and_then(|rest| rest.strip_suffix("/chat"))
+        {
+            return self.chat_answer(rng, url, method, id, body, chat::PLAYER);
+        }
+        if method == "GET"
+            && let Some(id) = path
+                .strip_prefix("/api/game/")
+                .and_then(|rest| rest.strip_suffix("/chat"))
+        {
+            return self.chat_answer(rng, url, method, id, body, chat::SPECTATOR);
         }
         if method == "POST"
             && let Some(rest) = path.strip_prefix("/api/board/game/")
@@ -2514,6 +2593,79 @@ impl SimLichess {
                 json!({ "error": "Not your turn, or game already over" }),
             )),
         }
+    }
+
+    /// A game's chat: the players' room as a player reads or writes it on the Board API, or the
+    /// spectators' room as anyone reads it. Bob answers some of Alice's lines in the players' room,
+    /// after a while.
+    fn chat_answer(
+        &self,
+        rng: &mut Rng,
+        url: reqwest::Url,
+        method: &str,
+        id: &str,
+        body: &str,
+        read: &'static str,
+    ) -> Result<reqwest::Response, NetError> {
+        let (text, heard, lost) = {
+            let mut world = self.turn(rng);
+            let percent = world.faults.unavailable;
+            if world.rng.chance(percent) {
+                return Ok(json_answer(url, 503, json!({ "error": "unavailable" })));
+            }
+            let Some(game) = world.games.get(id) else {
+                return not_found(url);
+            };
+            if method == "GET" {
+                let lines = match read {
+                    chat::PLAYER => game.chat.players_json(),
+                    _ => game.chat.spectators_json(),
+                };
+                return Ok(json_answer(url, 200, lines));
+            }
+            let room = match teams::field(body, "room").as_deref() {
+                Some(chat::PLAYER) => chat::PLAYER,
+                Some(chat::SPECTATOR) => chat::SPECTATOR,
+                _ => return Ok(json_answer(url, 400, json!({ "error": "Invalid room" }))),
+            };
+            let text = teams::field(body, "text").unwrap_or_default();
+            let heard = world.say(id, room, "Alice", &text);
+            let percent = world.faults.lose_answer;
+            (
+                text,
+                heard && room == chat::PLAYER,
+                world.rng.chance(percent),
+            )
+        };
+        if heard {
+            self.answer_chat_later(rng, id, &text);
+        }
+        if lost {
+            return Err(lost_answer());
+        }
+        Ok(json_answer(url, 200, json!({ "ok": true })))
+    }
+
+    /// Bob answers Alice's line `text` in game `id` half the time, after a while, if the game is
+    /// still on.
+    fn answer_chat_later(&self, rng: &mut Rng, id: &str, text: &str) {
+        let mut own = Rng::new(rng.next_u64());
+        let (wait, answers) = {
+            let mut world = self.turn(&mut own);
+            let wait = world.pause(None);
+            (wait, world.rng.chance(50))
+        };
+        if !answers {
+            return;
+        }
+        let (this, id, text) = (self.clone(), id.to_string(), text.to_string());
+        tokio::spawn(async move {
+            tokio::time::sleep(wait).await;
+            let mut world = this.turn(&mut own);
+            if world.games.get(&id).is_some_and(|game| !game.over) {
+                world.say(&id, chat::PLAYER, "Bob", &format!("Bob to {text}"));
+            }
+        });
     }
 
     /// `POST /api/challenge/…`: a challenge to Bob, or an answer to one.

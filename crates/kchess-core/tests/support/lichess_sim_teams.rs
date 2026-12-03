@@ -127,7 +127,8 @@ fn fields(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-fn field(text: &str, key: &str) -> Option<String> {
+/// A form's or a query's field `key`.
+pub fn field(text: &str, key: &str) -> Option<String> {
     fields(text)
         .into_iter()
         .find(|(name, _)| name == key)
