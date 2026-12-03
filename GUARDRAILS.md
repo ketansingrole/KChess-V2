@@ -124,7 +124,7 @@ push of another branch runs nothing. Skip it only on purpose: `KCHESS_SKIP_PRE_P
 Code reaches `main` through a pull request, whose CI (below) tests it before it lands; run
 `check-fast` before opening it. GitHub's rulesets
 refuse direct pushes to `main`: a pull request merges once CI's `ci-passed` check is green. The
-check is `cargo fmt --check`, clippy over every target with
+check is `cargo fmt --check`, clippy over every target and over the app as it ships (its UI crates without the tests' features) with
 warnings denied (and `unwrap`/`expect` denied in libraries and shipped binaries), the notices
 check, the workspace hack (`crates/kchess-hack`: one feature set for every dependency, whichever
 packages a command selects; after a dependency change run `cargo xtask hack`, with
