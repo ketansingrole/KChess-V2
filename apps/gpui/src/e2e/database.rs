@@ -1148,7 +1148,7 @@ fn a_save_that_ends_after_another_game_opened_leaves_it_unlinked(
             .database_game()
             .cloned()
             .expect("from tata");
-        crate::pages::study_bar::save_game(
+        kchess_analysis::study_bar::save_game(
             &analysis,
             Some(game.database),
             None,

@@ -124,7 +124,7 @@ impl OpeningReport {
                     .w(px(140.))
                     .flex_none()
                     .flex()
-                    .child(crate::explorer::result_bar(
+                    .child(kchess_explorer::result_bar(
                         &results(line.white, line.draws, line.black),
                         20,
                         palette,
@@ -246,7 +246,7 @@ impl Render for OpeningReport {
                             .text_color(palette.text_muted)
                             .child(summary),
                     )
-                    .child(div().flex_1().flex().child(crate::explorer::result_bar(
+                    .child(div().flex_1().flex().child(kchess_explorer::result_bar(
                         &results(report.white, report.draws, report.black),
                         8,
                         &palette,
