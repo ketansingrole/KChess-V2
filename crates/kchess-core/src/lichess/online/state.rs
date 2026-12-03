@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use tokio::time::Instant;
 
 use kchess_contracts::types::OnlinePhase;
 pub use kchess_contracts::types::{

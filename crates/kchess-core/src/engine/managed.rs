@@ -576,7 +576,7 @@ async fn fetch_release(
     };
     let limits = download::Limits {
         max_bytes: MAX_RELEASE_BYTES,
-        deadline: Some(std::time::Instant::now() + RELEASE_TIMEOUT),
+        deadline: Some(tokio::time::Instant::now() + RELEASE_TIMEOUT),
     };
     let body = download::open(
         client,
@@ -616,7 +616,7 @@ async fn download_archive(
 ) -> Result<(String, u64)> {
     let limits = download::Limits {
         max_bytes: MAX_DOWNLOAD_BYTES,
-        deadline: Some(std::time::Instant::now() + DOWNLOAD_TIMEOUT),
+        deadline: Some(tokio::time::Instant::now() + DOWNLOAD_TIMEOUT),
     };
     let mut body = download::open(
         client,

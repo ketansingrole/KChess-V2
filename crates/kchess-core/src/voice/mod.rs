@@ -581,7 +581,7 @@ impl VoiceModelCache {
         let client = download::client(None)?;
         let limits = download::Limits {
             max_bytes: MAX_DOWNLOAD_BYTES,
-            deadline: Some(std::time::Instant::now() + DOWNLOAD_TIMEOUT),
+            deadline: Some(tokio::time::Instant::now() + DOWNLOAD_TIMEOUT),
         };
         let closing = &self.inner.closing;
         let usage = download::Usage {

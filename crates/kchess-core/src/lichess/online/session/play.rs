@@ -6,7 +6,7 @@ use kchess_domain::perf::Speed;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use tokio::time::Instant;
 
 use kchess_contracts::types::{Assistance, OnlinePhase, UsageKind};
 use serde::Deserialize;

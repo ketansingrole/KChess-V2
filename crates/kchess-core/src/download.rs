@@ -14,7 +14,8 @@
 //! that same file (`If-Range`, `Content-Range`). Anything else ends the read with the failure the
 //! connection had.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use tokio::time::Instant;
 
 use kchess_contracts::types::UsageKind;
 use reqwest::StatusCode;

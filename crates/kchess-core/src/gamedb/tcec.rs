@@ -10,7 +10,8 @@
 //! (`import::Target::Replace`); the release the database holds is the file its import recorded,
 //! so the same release is never downloaded twice.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use tokio::time::Instant;
 
 use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
