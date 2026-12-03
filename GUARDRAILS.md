@@ -49,8 +49,22 @@ notifications that go stale while the phone plays, in a game that comes back to 
 position: each reply landed on the turn it was confirmed for, once. `challenges` sends, abandons
 and withdraws challenges and answers Bob's: one given up on is withdrawn on Lichess, an answer
 goes once, a settled challenge leaves the inbox and an accepted game reaches the board.
-`SEED=<n>` replays a run exactly, `SIM_TRACE=1` prints each run. A change to
-online play, streams or the request policy adds the fault or the step it is about there.
+`tournaments` joins an arena or a Swiss event, pauses in it and comes back: every game it pairs
+reaches the board by itself and is played out, even when its start arrives before the last game's
+end, and the finished event is forgotten once looked up; in an arena, help is never lent from a
+join that succeeded until a pause that did, nor after the arena ends.
+`bulk` schedules a bulk pairing between Alice and Bob, both connected, and sometimes cancels it:
+Lichess holds only the pairing meant, even when scheduling's answer was lost, a cancel that
+succeeded makes no game, and every game it makes reaches the board and is played out.
+`simuls` lists a simul while it takes players and runs, and watches its host's boards through
+dropped, failed and silent streams: each watch shows only its game's positions, in order, keeps
+up with it and ends on its last one.
+`SEED=<n>` replays a run exactly, `SIM_TRACE=1` prints each run. The core's blocking work (its
+credential store, its files) runs on real threads, so two requests can reach the simulated
+Lichess at one instant in either order: each request, and each thing Lichess does by itself,
+draws from a generator of its own, made from the seed and what it is, never from a shared one.
+A change to online play, streams or the request policy adds the fault or the step it is about
+there.
 
 A store or other state that many commands change is tested against a model of it: random
 commands (`kchess_testkit::random`, whose failures name their `SEED`), each applied to the real

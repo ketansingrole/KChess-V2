@@ -962,6 +962,10 @@ impl Inner {
     }
 
     /// Follows one game until its stream closes; answers whether the game was over by then.
+    /// The stream has no keep-alive: it is silent while a player thinks, and a new request
+    /// answers at once with the game as it stands, as the TV feed's does. 2026-12-03: a think
+    /// past the read's deadline ended the watch with "Reconnecting…" and nothing reconnected
+    /// (`simulation::simuls`, a simul's host going round his boards).
     async fn follow_game(
         &self,
         id: &str,
@@ -970,9 +974,31 @@ impl Inner {
     ) -> CoreResult<bool> {
         let path = format!("/api/stream/game/{}", path_segment(id));
         let mut current: Option<WatchFrame> = None;
+        loop {
+            let followed = self
+                .follow_game_once(&path, session, token, &mut current)
+                .await;
+            match followed {
+                Err(cause)
+                    if cause.message == STALLED
+                        && !token.is_cancelled()
+                        && self.is_current(session) => {}
+                other => return other.map(|()| current.is_some_and(|frame| frame.finished)),
+            }
+        }
+    }
+
+    /// One request of `follow_game`: its records until the stream closes, onto `current`.
+    async fn follow_game_once(
+        &self,
+        path: &str,
+        session: u64,
+        token: &CancellationToken,
+        current: &mut Option<WatchFrame>,
+    ) -> CoreResult<()> {
         self.lichess
             .client()
-            .get(&path, &self.watcher())
+            .get(path, &self.watcher())
             .lane(Lane::Live)
             .cancel(token)
             .lines(
@@ -1017,7 +1043,7 @@ impl Inner {
                             .as_deref()
                             .is_some_and(|status| status != "created" && status != "started");
                         let details = parse_game_details(&data);
-                        current = Some(WatchFrame {
+                        *current = Some(WatchFrame {
                             session,
                             source: WatchSource::Game,
                             channel: None,
@@ -1047,7 +1073,7 @@ impl Inner {
                             previous: None,
                         });
                     } else if let (Some(fen), Some(previous)) = (fen, current.as_ref()) {
-                        current = Some(WatchFrame {
+                        *current = Some(WatchFrame {
                             fen,
                             last_move: uci_or_none(record.lm.as_ref()),
                             white_clock: record.wc.0.or(previous.white_clock),
@@ -1067,8 +1093,7 @@ impl Inner {
                     Ok(())
                 },
             )
-            .await?;
-        Ok(current.is_some_and(|frame| frame.finished))
+            .await
     }
 
     /// A broadcast feed: the PGN text is read as it arrives and split at the two blank lines

@@ -10,10 +10,19 @@
 //!   played, in a game that comes back to the same position.
 //! - `challenges`: challenges sent, withdrawn and abandoned; challenges received, accepted,
 //!   declined and withdrawn by Bob; and the games they start.
+//! - `tournaments`: an arena or a Swiss event joined, paused and joined again, each pairing
+//!   played on the board.
+//! - `bulk`: a bulk pairing between Alice and Bob, scheduled, sometimes cancelled, its games
+//!   played on the board.
+//! - `simuls`: a simul listed while it takes players and runs, its host's boards watched to
+//!   their ends.
 
+mod bulk;
 mod challenges;
 mod correspondence;
 mod live;
+mod simuls;
+mod tournaments;
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -99,6 +108,24 @@ fn board(profile: &Profile, id: &str) -> (Vec<String>, String) {
     (Vec::new(), finished.unwrap_or_default())
 }
 
+/// Whether another game came to the board after game `id`'s last state: in an arena the next
+/// pairing takes the board as soon as it starts, and the game before it shows no more.
+fn replaced(profile: &Profile, id: &str) -> bool {
+    let events = profile.events();
+    let ours = |event: &Value| {
+        event["id"] == json!(id) && matches!(event["type"].as_str(), Some("gameFull" | "gameState"))
+    };
+    let Some(last) = events
+        .iter()
+        .rposition(|(name, event)| name == "online:event" && ours(event))
+    else {
+        return false;
+    };
+    events[last..].iter().any(|(name, event)| {
+        name == "online:event" && event["type"] == json!("gameFull") && event["id"] != json!(id)
+    })
+}
+
 /// Help is not lent while one of Lichess's real-time games is on. Lichess's games, not the board,
 /// say whether one is on: the board may lag a game already over. A game is over for good once it
 /// is, so one still on after the answer was on throughout.
@@ -147,12 +174,15 @@ struct Live {
 }
 
 /// Resumes game `id`, asking again while Lichess is unavailable, as the app's button would:
-/// false when Lichess says no game is on, which it says only once the game is over.
+/// false when Lichess says no game is on, which it says only once the game is over, or brings
+/// another game once it is.
 async fn resume(profile: &Profile, sim: &SimLichess, id: &str, started: Instant) -> bool {
     loop {
         let outcome = profile.core.call("resumeOnline", vec![]).await;
         match &outcome {
             Ok(resumed) if resumed["id"] == json!(id) => return true,
+            // Over while the player was away, and the next pairing of an arena is on now.
+            Ok(resumed) if resumed["id"].is_string() && sim.over(id) => return false,
             Ok(Value::Null) => {
                 assert!(sim.over(id), "no game to resume while Lichess has {id} on");
                 return false;
@@ -269,7 +299,8 @@ async fn check_live(
         )
     };
     assert!(sim.over(id), "{}", context());
-    // The board comes to show the whole game, its last move too, unless the player had left.
+    // The board comes to show the whole game, its last move too, unless the player had left or
+    // the next game took the board first.
     if !run.ended_away {
         settles(
             || {
@@ -279,7 +310,7 @@ async fn check_live(
                     context()
                 )
             },
-            async || board(profile, id).0 == sim.played(id),
+            async || board(profile, id).0 == sim.played(id) || replaced(profile, id),
         )
         .await;
     }
