@@ -3,10 +3,9 @@
 //! document in `kchess.db`. The decoders and semantic validation are `kchess_domain`'s.
 
 use kchess_contracts::types::{
-    BroadcastAlert, BroadcastRoundStarted, BroadcastTourDetail, ClearedMisses, Drill,
-    InsightsQuery, JoinedTournament, Judgment, Keyed, MissedTactic, MistakeGame, MistakesAdded,
-    PlayedGame, RepertoireMisses, RepertoireSchedule, SessionDocument, SessionKind, StoredReview,
-    StudyCommand, StudyCommandResult, TournamentSystem,
+    BroadcastAlert, ClearedMisses, Drill, InsightsQuery, JoinedTournament, Judgment, Keyed,
+    MissedTactic, MistakeGame, MistakesAdded, PlayedGame, RepertoireMisses, RepertoireSchedule,
+    SessionDocument, SessionKind, StoredReview, StudyCommand, StudyCommandResult, TournamentSystem,
 };
 use kchess_domain::color::Color;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -14,7 +13,6 @@ use serde_json::{Value, json};
 
 use super::sql::Sql as _;
 use crate::host::{Host, Level};
-use crate::lichess::watch::alerts;
 use kchess_contracts::error::{CoreError, ErrorKind, Result};
 use kchess_domain::js::{self, utf16_len};
 use kchess_domain::library::{MAX_ARCHIVED_GAMES, MAX_MISTAKES};
@@ -604,7 +602,10 @@ pub fn forget_tournaments_of(host: &dyn Host, db: &Connection, accounts: &[Strin
 
 /* ── Broadcast alerts ── */
 
-/// The broadcast alerts, as stored: each one readable, at most `alerts::MAX_ALERTS`.
+/// The most broadcast alerts kept.
+pub const MAX_BROADCAST_ALERTS: usize = 100;
+
+/// The broadcast alerts, as stored: each one readable, at most `MAX_BROADCAST_ALERTS`.
 pub fn broadcast_alerts(host: &dyn Host, db: &Connection) -> Result<Vec<BroadcastAlert>> {
     let raw = read_document(host, db, BROADCAST_ALERTS)?.unwrap_or(Value::Null);
     Ok(raw
@@ -614,13 +615,14 @@ pub fn broadcast_alerts(host: &dyn Host, db: &Connection) -> Result<Vec<Broadcas
                 .iter()
                 .filter_map(|entry| serde_json::from_value::<BroadcastAlert>(entry.clone()).ok())
                 .filter(BroadcastAlert::readable)
-                .take(alerts::MAX_ALERTS)
+                .take(MAX_BROADCAST_ALERTS)
                 .collect()
         })
         .unwrap_or_default())
 }
 
-fn write_broadcast_alerts(db: &Connection, alerts: &[BroadcastAlert]) -> Result<()> {
+/// Saves `alerts` in place of the stored ones.
+pub fn write_broadcast_alerts(db: &Connection, alerts: &[BroadcastAlert]) -> Result<()> {
     assert_replaceable(db, BROADCAST_ALERTS, None, Value::is_array)?;
     write_document(
         db,
@@ -641,51 +643,6 @@ pub fn change_broadcast_alerts(
     change(&mut alerts)?;
     write_broadcast_alerts(db, &alerts)?;
     Ok(alerts)
-}
-
-/// What a look at a tournament changed: the rounds to announce, whether the alerts changed, and
-/// when to look again.
-pub struct Seen {
-    pub started: Vec<BroadcastRoundStarted>,
-    pub changed: bool,
-    pub next: std::time::Duration,
-}
-
-/// The tournament `detail` as Lichess has it at `now` (ms), applied to its alerts: a round that
-/// went live is told once, and an alert with nothing left to wait for ends.
-pub fn look_at_broadcast(
-    host: &dyn Host,
-    db: &Connection,
-    detail: &BroadcastTourDetail,
-    now: i64,
-) -> Result<Seen> {
-    let before = broadcast_alerts(host, db)?;
-    let mut after = Vec::with_capacity(before.len());
-    let mut started: Vec<BroadcastRoundStarted> = Vec::new();
-    let mut next = alerts::LATER;
-    for alert in &before {
-        if alert.tour_id != detail.id {
-            after.push(alert.clone());
-            continue;
-        }
-        let look = alerts::look(alert, detail, now);
-        for round in look.started {
-            if !started.iter().any(|told| told.round_id == round.round_id) {
-                started.push(round);
-            }
-        }
-        next = next.min(look.next);
-        after.extend(look.alert);
-    }
-    let changed = after != before;
-    if changed {
-        write_broadcast_alerts(db, &after)?;
-    }
-    Ok(Seen {
-        started,
-        changed,
-        next,
-    })
 }
 
 /* ── Repertoire training ── */

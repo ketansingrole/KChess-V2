@@ -1124,4 +1124,208 @@ mod tests {
             Err("The database is closed.".to_string())
         );
     }
+
+    /// The modules of this crate that stand above the store: the services, and the core that
+    /// holds them. The store (and the tablebases it reads Insights' endgames with) names none of
+    /// them, so the services can leave this crate for crates of their own above it.
+    const SERVICES: [&str; 12] = [
+        "ai",
+        "chesscom",
+        "core",
+        "engine",
+        "facade",
+        "gamedb",
+        "leftovers",
+        "lichess",
+        "puzzles",
+        "themes",
+        "usage",
+        "voice",
+    ];
+
+    /// The roots a path in `file` (from `src/`) reaches this crate's modules from: `crate::`, and
+    /// the `super::` chain that climbs out of its own module to the crate's root.
+    fn roots(file: &std::path::Path) -> Vec<String> {
+        let depth = file.components().count() - 1;
+        let depth = match file.file_name().and_then(|name| name.to_str()) {
+            Some("mod.rs") => depth,
+            _ => depth + 1,
+        };
+        vec!["crate::".to_string(), "super::".repeat(depth)]
+    }
+
+    /// The modules a path after a root names: `lichess` in `lichess::watch`, and each first
+    /// name in a group, `lichess` and `host` in `{lichess::watch, host::Host}`.
+    fn named(rest: &str) -> Vec<String> {
+        let rest = rest.trim_start();
+        let Some(group) = rest.strip_prefix('{') else {
+            let name: String = rest
+                .chars()
+                .take_while(|c| *c == '_' || c.is_alphanumeric())
+                .collect();
+            return vec![name];
+        };
+        let (mut names, mut depth, mut item) = (Vec::new(), 0, String::new());
+        for c in group.chars() {
+            match c {
+                '{' => depth += 1,
+                '}' if depth == 0 => break,
+                '}' => depth -= 1,
+                ',' if depth == 0 => names.push(std::mem::take(&mut item)),
+                _ if depth == 0 => item.push(c),
+                _ => {}
+            }
+        }
+        names.push(item);
+        names
+            .iter()
+            .map(|item| {
+                item.trim()
+                    .chars()
+                    .take_while(|c| *c == '_' || c.is_alphanumeric())
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// Each place in the sources under `folder` (`src/`), up to their test module and outside
+    /// line comments, that names one of `SERVICES` (or `crate::Core`, the core's own re-export),
+    /// as `path:line`.
+    fn naming_a_service(folder: &str) -> Vec<String> {
+        naming_a_service_in(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            folder,
+        )
+    }
+
+    /// `naming_a_service` over the sources under `root`.
+    fn naming_a_service_in(root: &std::path::Path, folder: &str) -> Vec<String> {
+        let mut found = Vec::new();
+        let mut folders = vec![root.join(folder)];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(&folder).expect("the sources") {
+                let path = entry.expect("an entry").path();
+                if path.is_dir() {
+                    folders.push(path);
+                    continue;
+                }
+                let name = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("");
+                if !name.ends_with(".rs") || name == "tests.rs" {
+                    continue;
+                }
+                let file = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
+                let text = std::fs::read_to_string(&path)
+                    .expect("a source")
+                    .replace("\r\n", "\n");
+                let end = ["\n#[cfg(test)]\nmod tests {", "\n#[cfg(test)]\nmod tests;"]
+                    .iter()
+                    .filter_map(|marker| text.find(marker))
+                    .min()
+                    .unwrap_or(text.len());
+                let code: String = text[..end]
+                    .lines()
+                    .map(|line| match line.find("//") {
+                        Some(at) => &line[..at],
+                        None => line,
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                for start in roots(&file) {
+                    for (at, _) in code.match_indices(start.as_str()) {
+                        // `super::super::` is also found inside `super::super::super::`.
+                        if start.starts_with("super") && code[..at].ends_with("super::") {
+                            continue;
+                        }
+                        let rest = &code[at + start.len()..];
+                        let core = start == "crate::" && named(rest) == ["Core"];
+                        if core
+                            || named(rest)
+                                .iter()
+                                .any(|name| SERVICES.contains(&name.as_str()))
+                        {
+                            let line = code[..at].matches('\n').count() + 1;
+                            // `/` on every platform, so a finding reads the same on Windows.
+                            let file: Vec<_> = file
+                                .components()
+                                .map(|part| part.as_os_str().to_string_lossy())
+                                .collect();
+                            found.push(format!("{}:{line}", file.join("/")));
+                        }
+                    }
+                }
+            }
+        }
+        found.sort();
+        found.dedup();
+        found
+    }
+
+    /// The scan finds a service named in a group, across lines, by climbing out with `super::`,
+    /// and the core's own re-export; and not a module of the store's own named like a service.
+    #[test]
+    fn a_service_is_found_however_it_is_named() {
+        assert_eq!(named(" lichess::watch::alerts"), ["lichess"]);
+        assert_eq!(
+            named("{\n    host::Host,\n    lichess::{watch, studies},\n}"),
+            ["host", "lichess", ""]
+        );
+        let library = std::path::Path::new("store/library.rs");
+        assert_eq!(roots(library), ["crate::", "super::super::"]);
+        assert_eq!(
+            roots(std::path::Path::new("store/mod.rs")),
+            ["crate::", "super::"]
+        );
+        // `super::usage` in store/library.rs is the store's own `store/usage.rs`.
+        assert!(!roots(library).contains(&"super::".to_string()));
+
+        let src = tempfile::tempdir().expect("sources");
+        let store = src.path().join("store");
+        std::fs::create_dir_all(&store).expect("store");
+        let write = |name: &str, text: &str| std::fs::write(store.join(name), text).expect(name);
+        write(
+            "grouped.rs",
+            "use crate::{lichess::watch::alerts, host::Host};\n",
+        );
+        write(
+            "lines.rs",
+            "use crate::{\n    host::Host,\n    lichess::watch::alerts,\n};\n",
+        );
+        write("climbs.rs", "fn f() {\n    super::super::gamedb::x();\n}\n");
+        write("core.rs", "fn g(_: &crate::Core) {}\n");
+        write(
+            "own.rs",
+            "use super::usage::UsageRow;\nuse crate::host::Host;\n",
+        );
+        write(
+            "said.rs",
+            "// crate::lichess, said in a comment\nfn h() {}\n",
+        );
+        write(
+            "tested.rs",
+            "fn i() {}\n\n#[cfg(test)]\nmod tests {\n    use crate::lichess;\n}\n",
+        );
+        write("mod.rs", "fn j() {\n    super::puzzles::x();\n}\n");
+        assert_eq!(
+            naming_a_service_in(src.path(), "store"),
+            [
+                "store/climbs.rs:2",
+                "store/core.rs:1",
+                "store/grouped.rs:1",
+                "store/lines.rs:1",
+                "store/mod.rs:2",
+            ]
+        );
+    }
+
+    /// 2026-12-03: the store named Lichess's study and alert code and Your endgames' scan, and
+    /// those named the store, so `gamedb`, `lichess`, `puzzles`, `store`, `tablebase` and `usage`
+    /// were one cycle of 49,771 lines that no service could leave as a crate of its own.
+    #[test]
+    fn the_store_and_the_tablebases_name_no_service() {
+        assert_eq!(naming_a_service("store"), Vec::<String>::new());
+        assert_eq!(naming_a_service("tablebase"), Vec::<String>::new());
+    }
 }

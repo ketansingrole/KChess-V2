@@ -80,101 +80,10 @@ fn study_metadata(raw: &Value) -> Option<LichessStudy> {
     })
 }
 
-/// A multi-game PGN split into games. Lichess separates games with blank lines
-/// before a tag; each part is trimmed and kept only when it starts with a tag. A blank line
-/// and a `[` inside a comment (`{…}`, `;…`) or a tag's string are the game's own text.
-pub fn split_pgn(text: &str) -> Vec<String> {
-    let text = text.replace("\r\n", "\n");
-    let chars: Vec<char> = text.chars().collect();
-    let count = chars.len();
-    let mut pieces: Vec<String> = Vec::new();
-    let mut start = 0;
-    let mut indices = 0..count;
-    // The closing character of the comment or string `index` is in.
-    let mut inside: Option<char> = None;
-    while let Some(index) = indices.next() {
-        let at = chars[index];
-        if let Some(close) = inside {
-            if at == '\\' && close == '"' {
-                // The escaped character is the string's own.
-                indices.next();
-                continue;
-            }
-            if at == close {
-                inside = None;
-            }
-            // The newline ending a `;` comment may still start the blank line.
-            if at != '\n' || inside.is_some() {
-                continue;
-            }
-        }
-        match at {
-            '{' => inside = Some('}'),
-            ';' => inside = Some('\n'),
-            '"' => inside = Some('"'),
-            _ => {}
-        }
-        if inside.is_some() {
-            continue;
-        }
-        if at == '\n' {
-            // `\n\s*\n(?=\[)`: the second newline is the last one before the tag.
-            let mut end = index + 1;
-            while end < count && js::is_space(chars[end]) {
-                end += 1;
-            }
-            if end < count && chars[end] == '[' && end - 1 > index && chars[end - 1] == '\n' {
-                pieces.push(chars[start..index].iter().collect());
-                start = end;
-                indices = end..count;
-            }
-        }
-    }
-    pieces.push(chars[start..].iter().collect());
-    pieces
-        .into_iter()
-        .map(|piece| js::trim(&piece).to_string())
-        .filter(|piece| piece.starts_with('['))
-        .collect()
-}
-
-/// The study's name as a downloaded chapter names it, when it does (`StudyName`).
-pub fn study_name(pgn: &str) -> Option<String> {
-    tag_value(pgn, "StudyName")
-}
-
-/// The name a downloaded chapter, the `index`th of its study, is kept under.
-pub fn chapter_name(pgn: &str, index: usize) -> String {
-    let name = tag_value(pgn, "ChapterName")
-        .or_else(|| tag_value(pgn, "Event"))
-        .unwrap_or_else(|| format!("Chapter {}", index + 1));
-    js::slice_utf16(&name, 120).to_string()
-}
-
-/// The value of the first tag line named `name` (`[NAME "value"]`). A quote or a backslash in
-/// it comes escaped (`\"`, `\\`), as the PGN reader reads it: a reader that stopped at the
-/// first quote found no title, so a study renamed here was taken for unchanged and its name
-/// replaced.
-fn tag_value(pgn: &str, name: &str) -> Option<String> {
-    let prefix = format!("[{name} \"");
-    pgn.lines().find_map(|line| {
-        let mut chars = line.strip_prefix(&prefix)?.chars();
-        let mut value = String::new();
-        loop {
-            match chars.next()? {
-                '"' => return chars.as_str().starts_with(']').then_some(value),
-                '\\' => match chars.next()? {
-                    escaped @ ('"' | '\\') => value.push(escaped),
-                    other => {
-                        value.push('\\');
-                        value.push(other);
-                    }
-                },
-                other => value.push(other),
-            }
-        }
-    })
-}
+// How a downloaded study's PGN becomes its chapters is the store's (`store::studies`), which
+// keeps them; the sync here reads it the same way.
+use crate::store::studies::tag_value;
+pub use crate::store::studies::{chapter_name, split_pgn, study_name};
 
 /// Every chapter of a study, with variations, comments and
 /// NAGs, ready for the analysis board, and the download's `Last-Modified`: Lichess's own time for

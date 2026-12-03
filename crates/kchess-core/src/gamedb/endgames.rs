@@ -7,15 +7,14 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use rusqlite::Connection;
-use shakmaty::fen::Fen;
 use shakmaty::san::SanPlus;
 use shakmaty::variant::VariantPosition;
-use shakmaty::{Chess, Color, EnPassantMode, Move, Position as _, Role};
+use shakmaty::{Chess, Color, Position as _};
 use shakmaty_syzygy::Tablebase;
 
 use super::search;
 use crate::store::sql::Sql as _;
-use crate::tablebase::outcome;
+use crate::tablebase::slips::{self, Slip, material};
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::YourEndgame;
 use kchess_domain::gamedb;
@@ -23,127 +22,31 @@ use kchess_domain::gamedb;
 /// The most endgames an answer lists.
 pub const MOST: usize = 200;
 
-/// The pieces of `pos`, `color`'s first: "KRP vs KR".
-pub fn material(pos: &Chess, color: Color) -> String {
-    let side = |color: Color| {
-        let mut text = String::from("K");
-        for (role, letter) in [
-            (Role::Queen, 'Q'),
-            (Role::Rook, 'R'),
-            (Role::Bishop, 'B'),
-            (Role::Knight, 'N'),
-            (Role::Pawn, 'P'),
-        ] {
-            let count = (pos.board().by_role(role) & pos.board().by_color(color)).count();
-            text.extend(std::iter::repeat_n(letter, count));
-        }
-        text
-    };
-    format!("{} vs {}", side(color), side(!color))
-}
-
-/// What one of your games came to in the tablebases.
-#[derive(Default)]
-pub struct Scanned {
-    /// The first position at your move the tables decide: its outcome for you (2 won, 0 drawn,
-    /// -2 lost) and its pieces.
-    pub reached: Option<(i8, String)>,
-    /// The first of your moves that let a win or a draw go.
-    pub slip: Option<Slip>,
-}
-
-/// A move of yours that let a win or a draw go.
-pub struct Slip {
-    /// The position before it.
-    pub pos: Chess,
-    pub played: Move,
-    /// "win" or "draw", and what it became: "draw" or "loss".
-    pub goal: &'static str,
-    pub became: &'static str,
-}
-
-impl Slip {
-    /// The position as written in Your endgames, and in Insights' endgames that lead there.
-    pub fn fen(&self) -> String {
-        Fen::from_position(&self.pos, EnPassantMode::Legal).to_string()
-    }
-
-    /// The slip as Your endgames lists it, of `game` against `opponent` on `date`.
-    fn endgame(
-        self,
-        game: String,
-        you: Color,
-        opponent: String,
-        date: Option<String>,
-    ) -> YourEndgame {
-        YourEndgame {
-            game,
-            fen: self.fen(),
-            side: if you == Color::White {
-                "white"
-            } else {
-                "black"
-            }
-            .into(),
-            goal: self.goal.into(),
-            san: SanPlus::from_move_and_play_unchecked(&mut self.pos.clone(), self.played)
-                .to_string(),
-            became: self.became.into(),
-            material: material(&self.pos, you),
-            number: self.pos.fullmoves().get(),
-            opponent,
-            date,
-        }
-    }
-}
-
-/// `moves` from `pos`, played by `you` and the opponent, judged at each of your moves from five
-/// pieces or fewer: the first position the tables decide, and the first move that let a win or
-/// a draw go (what follows it comes of it).
-pub fn scan(
-    mut pos: Chess,
-    moves: &[Move],
+/// The slip as Your endgames lists it, of `game` against `opponent` on `date`.
+fn endgame(
+    slip: Slip,
+    game: String,
     you: Color,
-    tables: &Tablebase<Chess>,
-) -> Result<Scanned> {
-    let judge = |pos: &Chess| {
-        outcome(tables, pos)
-            .map_err(|cause| CoreError::new(format!("A tablebase probe failed: {cause}")))
-    };
-    let mut scanned = Scanned::default();
-    for m in moves {
-        if pos.turn() == you && pos.board().occupied().count() <= crate::tablebase::PIECES as usize
-        {
-            let before = judge(&pos)?;
-            if scanned.reached.is_none()
-                && let Some(decided @ (2 | 0 | -2)) = before
-            {
-                scanned.reached = Some((decided, material(&pos, you)));
-            }
-            if matches!(before, Some(2 | 0)) {
-                let mut after = pos.clone();
-                after.play_unchecked(*m);
-                // After your move it is the opponent's turn: their outcome, turned round.
-                let slipped = match (before, judge(&after)?.map(|theirs| -theirs)) {
-                    (Some(2), Some(-2)) => Some(("win", "loss")),
-                    (Some(2), Some(now)) if now <= 0 => Some(("win", "draw")),
-                    (Some(0), Some(-2)) => Some(("draw", "loss")),
-                    _ => None,
-                };
-                if let Some((goal, became)) = slipped {
-                    scanned.slip = Some(Slip {
-                        pos,
-                        played: *m,
-                        goal,
-                        became,
-                    });
-                    return Ok(scanned);
-                }
-            }
+    opponent: String,
+    date: Option<String>,
+) -> YourEndgame {
+    YourEndgame {
+        game,
+        fen: slip.fen(),
+        side: if you == Color::White {
+            "white"
+        } else {
+            "black"
         }
-        pos.play_unchecked(*m);
+        .into(),
+        goal: slip.goal.into(),
+        san: SanPlus::from_move_and_play_unchecked(&mut slip.pos.clone(), slip.played).to_string(),
+        became: slip.became.into(),
+        material: material(&slip.pos, you),
+        number: slip.pos.fullmoves().get(),
+        opponent,
+        date,
     }
-    Ok(scanned)
 }
 
 /// The games of Your games (`db`) where one of `names` (in any case) played, the newest first,
@@ -192,8 +95,14 @@ pub fn your_endgames(
             continue;
         };
         let id: i64 = row.get(0).sql()?;
-        if let Some(slip) = scan(pos, &moves, you, tables)?.slip {
-            found.push(slip.endgame(id.to_string(), you, opponent, row.get(5).sql()?));
+        if let Some(slip) = slips::scan(pos, &moves, you, tables)?.slip {
+            found.push(endgame(
+                slip,
+                id.to_string(),
+                you,
+                opponent,
+                row.get(5).sql()?,
+            ));
         }
         if found.len() >= MOST {
             break;
