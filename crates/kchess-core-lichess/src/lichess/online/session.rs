@@ -28,14 +28,14 @@ use super::state::{
 /// A request whose answer was lost or failed for now (no connection, Lichess unavailable or
 /// busy) is sent again after these waits, until `RETRY_FOR` has passed; one Lichess answered for
 /// good (not found, refused, no login) is not.
-pub(crate) const RETRY: Backoff = Backoff {
+pub const RETRY: Backoff = Backoff {
     first: std::time::Duration::from_secs(1),
     most: std::time::Duration::from_secs(60),
 };
-pub(crate) const RETRY_FOR: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+pub const RETRY_FOR: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
 /// Whether a failed request is worth sending again (`RETRY`).
-pub(crate) fn worth_retrying(cause: &CoreError) -> bool {
+pub fn worth_retrying(cause: &CoreError) -> bool {
     !cause.aborted
         && !matches!(
             cause.kind,

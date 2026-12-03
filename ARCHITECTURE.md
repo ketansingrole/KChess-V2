@@ -19,7 +19,15 @@ crates/
   kchess-contracts/      `CoreApi`, its typed calls, its events and the serde types frontends decode
   kchess-core-base/      What the core's services stand on: its task scope, clock, network and
                          downloads, the host it answers to, the profile lock and its secrets
-  kchess-core/           The headless core: storage, engines, Lichess, puzzles, reviews, voice
+  kchess-core-store/     The core's store (`kchess.db` and the profile's documents), the endgame
+                         tablebases it reads and the network usage counters; it names no service
+  kchess-core-lichess/   The core's Lichess client: accounts, play, streams, studies, tournaments
+  kchess-core-gamedb/    The core's game databases: imports, downloads, their explorer, Your
+                         endgames' scans
+  kchess-core-engine/    The core's engines: UCI processes, the scheduler, analysis, reviews and
+                         engine downloads
+  kchess-core/           The headless core: `Core` and its facade over the services above, the
+                         puzzles, voice, the AI coach and Chess.com
   kchess-client/         The core as a frontend holds it, without the core: the handle, the
                          service's protocol and socket, the profile's layout
   kchess-service/        One core per profile, served to every KChess window and the CLI, and the
@@ -80,10 +88,24 @@ The app holds positions as FEN strings answered by the rules, keeps view prefere
 sounds, notifications and the microphone.
 
 Inside the core, what its services stand on is `crates/kchess-core-base`, and the services stand
-in layers over the store (`store`), which names none of them, nor do the tablebases it reads
-(`store::tests::the_store_and_the_tablebases_name_no_service`). Until 2026-12-03 the store,
-Lichess, the game databases, the puzzles, the tablebases and the usage counters were one cycle of
-49,771 lines, so no service could leave for a crate of its own. None has yet: an edit in the core
-rebuilt the service, and the app that no longer links the core, in 1.9 s (a comment) to 2.8 s (a
-string) in a debug build (Apple M5, 10 cores, 2026-12-03), so a split has little to win until
-that grows. Measure it again first.
+in layers over it: the store, with the tablebases it reads and the usage counters
+(`kchess-core-store`); Lichess and the game databases over the store (`kchess-core-lichess`,
+`kchess-core-gamedb`); the engines over Lichess (`kchess-core-engine`); and `kchess-core`, the
+facade and the smaller services, over all of them. Each is a crate, so the compiler holds the
+layers (the store names no service), and `kchess-core` re-exports them under the paths they
+always had (`kchess_core::store`, `kchess_core::lichess`, …). Their test helpers
+(`store::in_memory`, `usage::UsageLog`) are built always, as `test_host` is: behind a feature the
+core's tests built the store and every crate above it a second time. A one-line edit, then
+`cargo build -p kchess-service` and `cargo test -p kchess-core --no-run` (a Linux container with 4
+cores, 2026-12-03, the mean of two runs):
+
+| Edit | Service, one crate | Service, split | Core's tests, one crate | Core's tests, split |
+| --- | --- | --- | --- | --- |
+| `core.rs` | 6.4 s | 2.7 s | 6.6 s | 5.8 s |
+| The game databases | 6.0 s | 3.0 s | 6.0 s | 7.3 s |
+| Lichess | 6.3 s | 5.0 s | 6.6 s | 7.2 s |
+| The store | — | 5.6 s | — | 6.6 s |
+
+An edit above the store now rebuilds the service in half the time or less; the core's tests,
+which name every service, cost about what they did. Split further only after measuring the same
+edits again.

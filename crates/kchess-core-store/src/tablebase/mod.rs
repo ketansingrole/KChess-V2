@@ -420,7 +420,7 @@ impl Tablebases {
     }
 
     /// The tables on disk, opened once; none when there are none.
-    pub(crate) fn tables(&self) -> Option<Arc<Tablebase<Chess>>> {
+    pub fn tables(&self) -> Option<Arc<Tablebase<Chess>>> {
         let mut state = lock(&self.inner.state);
         if let Some(tables) = &state.tables {
             return Some(Arc::clone(tables));
@@ -544,7 +544,7 @@ pub(crate) fn outcome(
 /// `fen` as the tables judge it for a game review: its outcome for the side to move (2 a win, 0
 /// a draw, -2 a loss) and the best move there (UCI), as a lookup ranks them. None when they do not
 /// cover it, and for a win or loss the fifty-move rule may spoil, which the engine judges instead.
-pub(crate) fn verdict(
+pub fn verdict(
     tables: &Tablebase<Chess>,
     fen: &str,
 ) -> std::result::Result<Option<(i8, Option<String>)>, SyzygyError> {

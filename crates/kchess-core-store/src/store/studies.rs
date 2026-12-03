@@ -25,7 +25,7 @@ use kchess_domain::misc::MAX_DOCUMENT;
 /// A stored study as one command reads it: whole, or only its id when an incremental command
 /// leaves it unread (its persisted size stands for its text).
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum Stored {
+pub enum Stored {
     Read(Study),
     Unread(String),
 }
@@ -45,7 +45,7 @@ impl Stored {
         }
     }
 
-    pub(crate) fn into_study(self) -> Option<Study> {
+    pub fn into_study(self) -> Option<Study> {
         match self {
             Stored::Read(study) => Some(study),
             Stored::Unread(_) => None,
@@ -675,7 +675,7 @@ fn study_matches(study: &Study, downloaded: &str) -> Result<bool> {
 /// A new chapter named `name` holding `pgn`: the last of the study `into`, or the only one of a
 /// new study of that name. Answers what the command changed (incrementally), the study's id and
 /// the chapter's.
-pub(crate) fn save_chapter(
+pub fn save_chapter(
     db: &Connection,
     into: Option<&str>,
     name: &str,
@@ -901,7 +901,7 @@ pub fn chapter_name(pgn: &str, index: usize) -> String {
 /// it comes escaped (`\"`, `\\`), as the PGN reader reads it: a reader that stopped at the
 /// first quote found no title, so a study renamed here was taken for unchanged and its name
 /// replaced.
-pub(crate) fn tag_value(pgn: &str, name: &str) -> Option<String> {
+pub fn tag_value(pgn: &str, name: &str) -> Option<String> {
     let prefix = format!("[{name} \"");
     pgn.lines().find_map(|line| {
         let mut chars = line.strip_prefix(&prefix)?.chars();

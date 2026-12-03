@@ -154,7 +154,7 @@ whose CI did not run and pass every job, and every push to `main` runs CI to the
   core implements the trait the declaration makes, so a method it does not answer fails to
   compile; `tests/core/facade_dispatch.rs` checks it answers no other name.
 - The Rust puzzle service is the only owner of `puzzles.db`; the core's store
-  (`crates/kchess-core/src/store`) is the only owner of `kchess.db`.
+  (`crates/kchess-core-store/src/store`) is the only owner of `kchess.db`.
 - The facade (`crates/kchess-core/src/facade.rs` and `facade/`) answers every method once the
   dispatch has checked its arguments and, for a method declared with `#[assist(..)]`, refused
   engine help during a live game. Close aborts in-flight work (an engine search, a Lichess
@@ -195,7 +195,7 @@ adopted (the app's pages do this for every lookup, read and search). What a page
 profile is a live read instead: the method names the areas it reads (`#[reads(..)]` in
 `core_api!`) and the page keeps its answer in `kchess_app::live::Live`, which reads again on every
 change to them, shows only the latest answer and reads again after a change made meanwhile. Use `EngineContext::lease`
-(`crates/kchess-core/src/engine/mod.rs`) for engine configuration and search; it releases the
+(`crates/kchess-core-engine/src/engine/mod.rs`) for engine configuration and search; it releases the
 scheduler on success, failure and cancellation. `UciController` (`engine/uci.rs`) owns process
 deadlines and UCI pipes.
 

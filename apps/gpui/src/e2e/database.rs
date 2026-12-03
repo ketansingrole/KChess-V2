@@ -512,8 +512,9 @@ fn an_archive_of_pgn_files_dropped_on_the_page_is_imported(cx: &mut gpui_kit::Te
     };
     assert_eq!(names(&mut app), ["twic1620g"]);
 
-    // The core's own `.7z` fixture (`crates/kchess-core/src/gamedb/fixtures/README.md`).
-    let packed = include_bytes!("../../../../crates/kchess-core/src/gamedb/fixtures/many.7z");
+    // The core's own `.7z` fixture (`crates/kchess-core-gamedb/src/gamedb/fixtures/README.md`).
+    let packed =
+        include_bytes!("../../../../crates/kchess-core-gamedb/src/gamedb/fixtures/many.7z");
     let _folder = app.drop_file("Lumbra OTB Elite.7z", packed);
     app.wait_for_app("the 7z's database", |cx| {
         cx.global::<kchess_board::game_db::GameDbHandle>()

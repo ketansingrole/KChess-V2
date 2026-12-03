@@ -27,7 +27,7 @@ pub const BASE_URL: &str = crate::sources::LICHESS.url;
 /// Every request names the app: Lichess answers one that names no program with a 403 page.
 pub fn http_client_builder() -> reqwest::ClientBuilder {
     kchess_host::http::client()
-        .user_agent(crate::USER_AGENT)
+        .user_agent(kchess_contracts::USER_AGENT)
         .connect_timeout(super::policy::REQUEST_TIMEOUT)
 }
 

@@ -508,7 +508,8 @@ fn endgames_count_the_won_and_drawn_positions_by_their_pieces() {
     let mut tables = Tablebase::<Chess>::new();
     tables
         .add_directory(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tablebase/fixtures"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../kchess-core-store/src/tablebase/fixtures"),
         )
         .expect("the fixture tables");
     let endgames = |query: Value, tables: Option<&Tablebase<Chess>>| {

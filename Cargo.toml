@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/kchess-domain", "crates/kchess-core-base", "crates/kchess-core", "crates/kchess-games", "crates/kchess-contracts", "crates/kchess-hack", "crates/kchess-voice", "crates/kchess-client", "crates/kchess-service", "crates/kchess-delta", "crates/kchess-host", "crates/kchess-testkit", "crates/kchess-standin", "crates/kchess-ui", "crates/kchess-app", "crates/kchess-audio", "crates/kchess-board", "crates/kchess-nav", "crates/kchess-explorer", "crates/kchess-analysis", "crates/kchess-puzzles", "crates/kchess-history", "crates/kchess-database", "crates/kchess-home", "crates/kchess-local", "crates/kchess-practice", "crates/kchess-studies", "crates/kchess-watch", "crates/kchess-background", "crates/kchess-recognise", "crates/kchess-books", "apps/gpui", "apps/cli", "tooling/xtask"]
+members = ["crates/kchess-domain", "crates/kchess-core-base", "crates/kchess-core-store", "crates/kchess-core-lichess", "crates/kchess-core-gamedb", "crates/kchess-core-engine", "crates/kchess-core", "crates/kchess-games", "crates/kchess-contracts", "crates/kchess-hack", "crates/kchess-voice", "crates/kchess-client", "crates/kchess-service", "crates/kchess-delta", "crates/kchess-host", "crates/kchess-testkit", "crates/kchess-standin", "crates/kchess-ui", "crates/kchess-app", "crates/kchess-audio", "crates/kchess-board", "crates/kchess-nav", "crates/kchess-explorer", "crates/kchess-analysis", "crates/kchess-puzzles", "crates/kchess-history", "crates/kchess-database", "crates/kchess-home", "crates/kchess-local", "crates/kchess-practice", "crates/kchess-studies", "crates/kchess-watch", "crates/kchess-background", "crates/kchess-recognise", "crates/kchess-books", "apps/gpui", "apps/cli", "tooling/xtask"]
 # cargo-fuzz targets build on their own nightly (fuzz/rust-toolchain.toml); vendored crates keep
 # their own manifests and lints.
 exclude = ["fuzz", "vendor/gpui-pre", "vendor/gpui-pre-apple", "vendor/gpui-pre-macos", "vendor/gpui-pre-windows"]
@@ -65,6 +65,10 @@ unimplemented = "deny"
 # and a moved crate changes one line. `kchess-hack` stays per package: `cargo hakari` writes it.
 kchess-contracts = { path = "crates/kchess-contracts" }
 kchess-core-base = { path = "crates/kchess-core-base" }
+kchess-core-store = { path = "crates/kchess-core-store" }
+kchess-core-lichess = { path = "crates/kchess-core-lichess" }
+kchess-core-gamedb = { path = "crates/kchess-core-gamedb" }
+kchess-core-engine = { path = "crates/kchess-core-engine" }
 kchess-core = { path = "crates/kchess-core" }
 kchess-delta = { path = "crates/kchess-delta" }
 kchess-domain = { path = "crates/kchess-domain" }
