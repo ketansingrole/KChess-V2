@@ -351,7 +351,8 @@ download, as it is today.
 - The core lives in the service binary; the app keeps only what it calls directly (rules, the
   socket client). The app links none of the core (xtask's `boundaries` test): until 2026-12-03 it
   did, to embed one when no service was beside it, and a third of the debug app's symbols were
-  the core's, every one of them also in the service.
+  the core's, every one of them also in the service. Leaving it out took the release app on macOS
+  from 87.6 MB to 69.4 MB (34.1 MB to 26.4 MB compressed).
 - Two installed copies of KChess hold two copies of the service binary on disk. Only one ever runs
   per profile.
 
