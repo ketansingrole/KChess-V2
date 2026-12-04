@@ -470,7 +470,7 @@ impl Render for Visualise {
         let running = self.run.running();
         let (board_size, panel_height) = self.layout.board_and_panel(under_board::height(), window);
         let length = Self::length(cx);
-        let mut panel = widgets::side_panel(&palette)
+        let panel = widgets::side_panel(&palette)
             .id("visualise-panel")
             .test_support()
             .overflow_y_scroll()
@@ -479,141 +479,11 @@ impl Render for Visualise {
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
             .gap(px(14.));
-        if running && let Some(round) = &self.round {
-            let prompt = round.question.prompt();
-            panel = panel
-                .child(run::hud(
-                    &self.run.clock,
-                    f64::from(self.tally.score),
-                    "correct",
-                    &palette,
-                ))
-                .child(div().h(px(1.)).bg(palette.border))
-                .child(self.moves_line(round, &palette, cx))
-                .child(
-                    div()
-                        .id("visualise-question")
-                        .test_support()
-                        .aria_label(prompt.clone())
-                        .text_size(px(16.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(palette.highlighted)
-                        .child(prompt),
-                )
-                .child(self.answers(round, cx));
-            if let Some(given) = self.given {
-                let right = round.is_right(given);
-                panel = panel
-                    .child(
-                        widgets::StatusBanner::new(
-                            if right { Tone::Win } else { Tone::Loss },
-                            if right { icon("check") } else { icon("x") },
-                            SharedString::new_static(if right { "Correct" } else { "Wrong" }),
-                        )
-                        .announce()
-                        .detail(round.answer.label().into()),
-                    )
-                    .child(
-                        Button::new("visualise-next")
-                            .primary()
-                            .icon(icon("arrow-right"))
-                            .label("Next")
-                            .on_click(cx.listener(|this, _, _, cx| this.next(cx))),
-                    );
-            }
-            panel = panel.child(
-                Button::new("visualise-end")
-                    .ghost()
-                    .icon(icon("flag"))
-                    .label("End run")
-                    .on_click(cx.listener(|this, _, _, cx| this.finish(cx))),
-            );
+        let panel = if running && let Some(round) = &self.round {
+            self.with_round(panel, round, &palette, cx)
         } else {
-            panel = panel
-                .child(h_flex().justify_end().child(widgets::view_toggles(cx)))
-                .child(run::field(
-                    "Level",
-                    Select::new(&self.level_select)
-                        .small()
-                        .accessibility_label("Level"),
-                    &palette,
-                ))
-                .child(run::length_picker(
-                    "visualise-length",
-                    length,
-                    false,
-                    move |seconds, _, cx| {
-                        crate::prefs::set(
-                            cx,
-                            crate::prefs::ViewPreference::VisualiseLength(Some(seconds)),
-                        )
-                    },
-                    &palette,
-                ))
-                .child(div().h(px(1.)).bg(palette.border));
-            let best = self.run.best(&self.record_variant(cx));
-            if self.run.stage == Stage::Over {
-                let is_best = !self.run.clock.untimed && self.run.is_best;
-                panel = panel.child(
-                    widgets::StatusBanner::new(
-                        if is_best { Tone::Win } else { Tone::Plain },
-                        if is_best {
-                            icon("trophy")
-                        } else {
-                            icon("timer")
-                        },
-                        format!(
-                            "{} correct · {}% accuracy",
-                            self.tally.score,
-                            self.tally.accuracy()
-                        )
-                        .into(),
-                    )
-                    .announce()
-                    .detail(
-                        if self.run.clock.untimed {
-                            format!("in {}", self.run.clock.text())
-                        } else if is_best {
-                            "New personal best".to_string()
-                        } else {
-                            format!(
-                                "Best so far: {}",
-                                best.unwrap_or(f64::from(self.tally.score))
-                            )
-                        }
-                        .into(),
-                    ),
-                );
-            } else if length != 0 {
-                panel = panel.child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(format!(
-                            "Best ({}, {}): {}",
-                            LEVELS[self.level].1,
-                            run::length_label(length),
-                            best.map_or_else(|| "—".to_string(), |best| best.to_string())
-                        )),
-                );
-            }
-            panel = panel.child(
-                Button::new("visualise-start")
-                    .primary()
-                    .large()
-                    .w_full()
-                    .icon(icon("play"))
-                    .label(if self.run.stage == Stage::Over {
-                        "Play again"
-                    } else {
-                        "Start"
-                    })
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.square_box.clear(window, cx);
-                        this.start(cx)
-                    })),
-            );
-        }
+            self.with_setup(panel, length, &palette, cx)
+        };
         let row = under_board::row(Some((&self.square_box, self.asks_square())), None, &palette);
         let board_column = under_board::column(
             "visualise-column",
@@ -626,6 +496,163 @@ impl Render for Visualise {
             self.layout
                 .render("visualise", board_column, panel, window, cx),
         )
+    }
+}
+
+impl Visualise {
+    /// The run under way: its clock and score, the moves, the question, the answers and,
+    /// once answered, the verdict and Next.
+    fn with_round<E: ParentElement>(
+        &self,
+        mut panel: E,
+        round: &Round,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> E {
+        let prompt = round.question.prompt();
+        panel = panel
+            .child(run::hud(
+                &self.run.clock,
+                f64::from(self.tally.score),
+                "correct",
+                palette,
+            ))
+            .child(div().h(px(1.)).bg(palette.border))
+            .child(self.moves_line(round, palette, cx))
+            .child(
+                div()
+                    .id("visualise-question")
+                    .test_support()
+                    .aria_label(prompt.clone())
+                    .text_size(px(16.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(palette.highlighted)
+                    .child(prompt),
+            )
+            .child(self.answers(round, cx));
+        if let Some(given) = self.given {
+            let right = round.is_right(given);
+            panel = panel
+                .child(
+                    widgets::StatusBanner::new(
+                        if right { Tone::Win } else { Tone::Loss },
+                        if right { icon("check") } else { icon("x") },
+                        SharedString::new_static(if right { "Correct" } else { "Wrong" }),
+                    )
+                    .announce()
+                    .detail(round.answer.label().into()),
+                )
+                .child(
+                    Button::new("visualise-next")
+                        .primary()
+                        .icon(icon("arrow-right"))
+                        .label("Next")
+                        .on_click(cx.listener(|this, _, _, cx| this.next(cx))),
+                );
+        }
+        panel = panel.child(
+            Button::new("visualise-end")
+                .ghost()
+                .icon(icon("flag"))
+                .label("End run")
+                .on_click(cx.listener(|this, _, _, cx| this.finish(cx))),
+        );
+        panel
+    }
+
+    /// Between runs: the level and length, the last run's result or the best, and Start.
+    fn with_setup<E: ParentElement>(
+        &self,
+        mut panel: E,
+        length: u32,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> E {
+        panel = panel
+            .child(h_flex().justify_end().child(widgets::view_toggles(cx)))
+            .child(run::field(
+                "Level",
+                Select::new(&self.level_select)
+                    .small()
+                    .accessibility_label("Level"),
+                palette,
+            ))
+            .child(run::length_picker(
+                "visualise-length",
+                length,
+                false,
+                move |seconds, _, cx| {
+                    crate::prefs::set(
+                        cx,
+                        crate::prefs::ViewPreference::VisualiseLength(Some(seconds)),
+                    )
+                },
+                palette,
+            ))
+            .child(div().h(px(1.)).bg(palette.border));
+        let best = self.run.best(&self.record_variant(cx));
+        if self.run.stage == Stage::Over {
+            let is_best = !self.run.clock.untimed && self.run.is_best;
+            panel = panel.child(
+                widgets::StatusBanner::new(
+                    if is_best { Tone::Win } else { Tone::Plain },
+                    if is_best {
+                        icon("trophy")
+                    } else {
+                        icon("timer")
+                    },
+                    format!(
+                        "{} correct · {}% accuracy",
+                        self.tally.score,
+                        self.tally.accuracy()
+                    )
+                    .into(),
+                )
+                .announce()
+                .detail(
+                    if self.run.clock.untimed {
+                        format!("in {}", self.run.clock.text())
+                    } else if is_best {
+                        "New personal best".to_string()
+                    } else {
+                        format!(
+                            "Best so far: {}",
+                            best.unwrap_or(f64::from(self.tally.score))
+                        )
+                    }
+                    .into(),
+                ),
+            );
+        } else if length != 0 {
+            panel = panel.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child(format!(
+                        "Best ({}, {}): {}",
+                        LEVELS[self.level].1,
+                        run::length_label(length),
+                        best.map_or_else(|| "—".to_string(), |best| best.to_string())
+                    )),
+            );
+        }
+        panel = panel.child(
+            Button::new("visualise-start")
+                .primary()
+                .large()
+                .w_full()
+                .icon(icon("play"))
+                .label(if self.run.stage == Stage::Over {
+                    "Play again"
+                } else {
+                    "Start"
+                })
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.square_box.clear(window, cx);
+                    this.start(cx)
+                })),
+        );
+        panel
     }
 }
 

@@ -578,101 +578,7 @@ impl Mistakes {
             .iter()
             .take(shown)
             .enumerate()
-            .map(|(index, game)| {
-                let key = game.key.as_str();
-                let items: Vec<&Drill> = self
-                    .items
-                    .iter()
-                    .filter(|item| item.id.starts_with(&format!("{key}:")))
-                    .collect();
-                let due = items
-                    .iter()
-                    .filter(|item| item.due_at_ms() <= self.now)
-                    .count();
-                let positions = items.len();
-                let sub = format!(
-                    "{} · {positions} {}{}",
-                    crate::game::game_date(game.played_at),
-                    if positions == 1 {
-                        "position"
-                    } else {
-                        "positions"
-                    },
-                    if due > 0 {
-                        format!(" · {due} due")
-                    } else {
-                        String::new()
-                    }
-                );
-                let side = game.player;
-                h_flex()
-                    .gap(px(8.))
-                    .py(px(8.))
-                    .when(index > 0, |row| {
-                        row.border_t_1().border_color(palette.border)
-                    })
-                    // Your side; the slot stays when it is not known, so the titles line up.
-                    .child(match side {
-                        Some(side) => widgets::side_dot(side),
-                        None => div().size(px(9.)).flex_none(),
-                    })
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_size(px(14.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(title(game)),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child(sub),
-                            ),
-                    )
-                    .child(
-                        h_flex()
-                            .flex_wrap()
-                            .justify_end()
-                            .gap_x(px(8.))
-                            .gap_y(px(2.))
-                            .text_size(px(12.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .children(judgment_counts(&items).into_iter().map(
-                                |(judgment, text)| {
-                                    div()
-                                        .text_color(judgment_color(judgment, palette.dark))
-                                        .child(text)
-                                },
-                            )),
-                    )
-                    .child({
-                        let (practised, all) = (game.clone(), self.items.clone());
-                        Button::new(SharedString::from(format!("practise-game-{index}")))
-                            .outline()
-                            .small()
-                            .label("Practice")
-                            .accessibility_label(format!(
-                                "Practice {}, {}",
-                                title(game),
-                                crate::game::game_date(game.played_at)
-                            ))
-                            .on_click(move |_, window, cx| {
-                                kchess_ui_board::analysis::open(
-                                    kchess_ui_board::analysis::Open::Practise {
-                                        game: practised.clone(),
-                                        items: all.clone(),
-                                    },
-                                    window,
-                                    cx,
-                                )
-                            })
-                    })
-            });
+            .map(|(index, game)| self.game_row(index, game, palette));
         Some(
             widgets::card(palette)
                 .child(
@@ -711,6 +617,148 @@ impl Mistakes {
         )
     }
 
+    /// One reviewed game: your side, its title and date, its mistakes, and Practice.
+    fn game_row(&self, index: usize, game: &MistakeGame, palette: &Palette) -> Div {
+        let key = game.key.as_str();
+        let items: Vec<&Drill> = self
+            .items
+            .iter()
+            .filter(|item| item.id.starts_with(&format!("{key}:")))
+            .collect();
+        let due = items
+            .iter()
+            .filter(|item| item.due_at_ms() <= self.now)
+            .count();
+        let positions = items.len();
+        let sub = format!(
+            "{} · {positions} {}{}",
+            crate::game::game_date(game.played_at),
+            if positions == 1 {
+                "position"
+            } else {
+                "positions"
+            },
+            if due > 0 {
+                format!(" · {due} due")
+            } else {
+                String::new()
+            }
+        );
+        let side = game.player;
+        h_flex()
+            .gap(px(8.))
+            .py(px(8.))
+            .when(index > 0, |row| {
+                row.border_t_1().border_color(palette.border)
+            })
+            // Your side; the slot stays when it is not known, so the titles line up.
+            .child(match side {
+                Some(side) => widgets::side_dot(side),
+                None => div().size(px(9.)).flex_none(),
+            })
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(title(game)),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(palette.text_muted)
+                            .child(sub),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap_x(px(8.))
+                    .gap_y(px(2.))
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .children(judgment_counts(&items).into_iter().map(|(judgment, text)| {
+                        div()
+                            .text_color(judgment_color(judgment, palette.dark))
+                            .child(text)
+                    })),
+            )
+            .child({
+                let (practised, all) = (game.clone(), self.items.clone());
+                Button::new(SharedString::from(format!("practise-game-{index}")))
+                    .outline()
+                    .small()
+                    .label("Practice")
+                    .accessibility_label(format!(
+                        "Practice {}, {}",
+                        title(game),
+                        crate::game::game_date(game.played_at)
+                    ))
+                    .on_click(move |_, window, cx| {
+                        kchess_ui_board::analysis::open(
+                            kchess_ui_board::analysis::Open::Practise {
+                                game: practised.clone(),
+                                items: all.clone(),
+                            },
+                            window,
+                            cx,
+                        )
+                    })
+            })
+    }
+
+    /// The counts of what is due, learning and learned, and the ways to practise them.
+    fn with_practice<E: ParentElement + gpui_kit::prelude::FluentBuilder>(
+        &self,
+        card: E,
+        (due, pool, learned): (usize, usize, usize),
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> E {
+        card.child(
+            h_flex()
+                .mt(px(12.))
+                .max_w(px(420.))
+                .gap(px(12.))
+                .child(stat("Due now", due, palette))
+                .child(stat("Learning", pool - learned, palette))
+                .child(stat("Learned", learned, palette)),
+        )
+        .when(due == 0, |card| {
+            card.child(div().mt(px(12.)).child(widgets::hint(
+                if pool == 0 && !self.loading.busy() {
+                    "No positions of this kind to practise"
+                } else {
+                    "You're caught up"
+                },
+                palette,
+            )))
+        })
+        .child(
+            h_flex()
+                .mt(px(12.))
+                .gap(px(8.))
+                .child(
+                    Button::new("practice-due")
+                        .primary()
+                        .label("Practice due positions")
+                        .disabled(due == 0)
+                        .on_click(cx.listener(|this, _, _, cx| this.next(false, cx))),
+                )
+                .child(
+                    Button::new("practice-early")
+                        .outline()
+                        .label("Review early")
+                        .on_click(cx.listener(|this, _, _, cx| this.next(true, cx))),
+                ),
+        )
+    }
+
     fn render_home(
         &self,
         window: &Window,
@@ -723,24 +771,6 @@ impl Mistakes {
             .pool()
             .filter(|item| item.streak() >= LEARNED_STREAK)
             .count();
-        let stat = |label: &'static str, value: usize| {
-            v_flex()
-                .flex_1()
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(palette.text_muted)
-                        .child(label),
-                )
-                .child(
-                    div()
-                        .mt(px(2.))
-                        .text_size(px(28.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(value.to_string()),
-                )
-        };
         let overview = widgets::card(palette)
             .child(
                 h_flex()
@@ -786,43 +816,7 @@ impl Mistakes {
                 )
             })
             .when(!self.items.is_empty(), |card| {
-                card.child(
-                    h_flex()
-                        .mt(px(12.))
-                        .max_w(px(420.))
-                        .gap(px(12.))
-                        .child(stat("Due now", due))
-                        .child(stat("Learning", pool - learned))
-                        .child(stat("Learned", learned)),
-                )
-                .when(due == 0, |card| {
-                    card.child(div().mt(px(12.)).child(widgets::hint(
-                        if pool == 0 && !self.loading.busy() {
-                            "No positions of this kind to practise"
-                        } else {
-                            "You're caught up"
-                        },
-                        palette,
-                    )))
-                })
-                .child(
-                    h_flex()
-                        .mt(px(12.))
-                        .gap(px(8.))
-                        .child(
-                            Button::new("practice-due")
-                                .primary()
-                                .label("Practice due positions")
-                                .disabled(due == 0)
-                                .on_click(cx.listener(|this, _, _, cx| this.next(false, cx))),
-                        )
-                        .child(
-                            Button::new("practice-early")
-                                .outline()
-                                .label("Review early")
-                                .on_click(cx.listener(|this, _, _, cx| this.next(true, cx))),
-                        ),
-                )
+                self.with_practice(card, (due, pool, learned), palette, cx)
             });
         div()
             .id("mistakes-home")
@@ -839,6 +833,26 @@ impl Mistakes {
             )
             .into_any_element()
     }
+}
+
+/// One of the trainer's counts, its label over its number.
+fn stat(label: &'static str, value: usize, palette: &Palette) -> Div {
+    v_flex()
+        .flex_1()
+        .child(
+            div()
+                .text_size(px(12.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(palette.text_muted)
+                .child(label),
+        )
+        .child(
+            div()
+                .mt(px(2.))
+                .text_size(px(28.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(value.to_string()),
+        )
 }
 
 impl Render for Mistakes {

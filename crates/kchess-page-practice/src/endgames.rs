@@ -482,62 +482,8 @@ impl Endgames {
             .into_any_element()
     }
 
-    fn render_courses(
-        &self,
-        window: &Window,
-        cx: &mut Context<Self>,
-        palette: &Palette,
-    ) -> AnyElement {
-        // The page's width inside its padding, so the grid opens with its columns for the
-        // window it opens in rather than settling into them a frame later.
-        let width = column_width(window, Pixels::MAX, self.area.size().width);
-        let (count, card_width) = widgets::columns(width, CARD_MIN, CARD_GAP);
-        let grid = |cards: Vec<AnyElement>| {
-            let mut rows = Vec::new();
-            let mut cards = cards.into_iter().peekable();
-            while cards.peek().is_some() {
-                rows.push(
-                    h_flex()
-                        .items_stretch()
-                        .gap(CARD_GAP)
-                        .children(cards.by_ref().take(count)),
-                );
-            }
-            v_flex().gap(CARD_GAP).children(rows)
-        };
-        let group = |title: &'static str, cards: Vec<AnyElement>| {
-            v_flex()
-                .gap(px(8.))
-                .child(widgets::heading(title, palette))
-                .child(grid(cards))
-        };
-        let mut sections: Vec<AnyElement> = COURSE_GROUPS
-            .iter()
-            .map(|name| {
-                let cards = courses()
-                    .iter()
-                    .filter(|course| course.group == *name)
-                    .map(|course| {
-                        let done = course
-                            .chapters
-                            .iter()
-                            .filter(|chapter| finished(self.lessons.as_ref(), &chapter.id))
-                            .count();
-                        Self::card(
-                            &course.id,
-                            course_icon(&course.id),
-                            course.title.clone(),
-                            course.subtitle.clone(),
-                            Some((done, course.chapters.len())),
-                            card_width,
-                            palette,
-                        )
-                        .into_any_element()
-                    })
-                    .collect();
-                group(name, cards).into_any_element()
-            })
-            .collect();
+    /// The drills' cards: missed endgames when due, the drills, and your own endgames.
+    fn drill_cards(&self, card_width: Pixels, palette: &Palette) -> Vec<AnyElement> {
         let done = drills()
             .iter()
             .filter(|drill| finished(self.drill_summary.as_ref(), &drill.id))
@@ -601,6 +547,66 @@ impl Endgames {
                 .into_any_element(),
             );
         }
+        cards
+    }
+
+    fn render_courses(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        // The page's width inside its padding, so the grid opens with its columns for the
+        // window it opens in rather than settling into them a frame later.
+        let width = column_width(window, Pixels::MAX, self.area.size().width);
+        let (count, card_width) = widgets::columns(width, CARD_MIN, CARD_GAP);
+        let grid = |cards: Vec<AnyElement>| {
+            let mut rows = Vec::new();
+            let mut cards = cards.into_iter().peekable();
+            while cards.peek().is_some() {
+                rows.push(
+                    h_flex()
+                        .items_stretch()
+                        .gap(CARD_GAP)
+                        .children(cards.by_ref().take(count)),
+                );
+            }
+            v_flex().gap(CARD_GAP).children(rows)
+        };
+        let group = |title: &'static str, cards: Vec<AnyElement>| {
+            v_flex()
+                .gap(px(8.))
+                .child(widgets::heading(title, palette))
+                .child(grid(cards))
+        };
+        let mut sections: Vec<AnyElement> = COURSE_GROUPS
+            .iter()
+            .map(|name| {
+                let cards = courses()
+                    .iter()
+                    .filter(|course| course.group == *name)
+                    .map(|course| {
+                        let done = course
+                            .chapters
+                            .iter()
+                            .filter(|chapter| finished(self.lessons.as_ref(), &chapter.id))
+                            .count();
+                        Self::card(
+                            &course.id,
+                            course_icon(&course.id),
+                            course.title.clone(),
+                            course.subtitle.clone(),
+                            Some((done, course.chapters.len())),
+                            card_width,
+                            palette,
+                        )
+                        .into_any_element()
+                    })
+                    .collect();
+                group(name, cards).into_any_element()
+            })
+            .collect();
+        let cards = self.drill_cards(card_width, palette);
         sections.push(group("Drills", cards).into_any_element());
         div()
             .id("endgame-courses")

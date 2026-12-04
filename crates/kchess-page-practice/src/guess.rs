@@ -950,6 +950,33 @@ impl GuessMoves {
             .into_any_element()
     }
 
+    /// The total, once the game is through.
+    fn summary_banner(&self) -> widgets::StatusBanner {
+        let judged: Vec<Judged> = self.guesses.iter().map(|guess| guess.judged).collect();
+        let summary = guess::summarize(&judged);
+        widgets::StatusBanner::new(Tone::Win, icon("trophy"), summary.closeness.label().into())
+            .detail(
+                format!(
+                    "{} of {} ({}%) · {} of {} moves matched{}",
+                    summary.points,
+                    points_text(summary.most),
+                    summary.percent,
+                    summary.matched,
+                    summary.guesses,
+                    if summary.flawed > 0 {
+                        format!(
+                            " · better than the game {} of {} times it went wrong",
+                            summary.better, summary.flawed
+                        )
+                    } else {
+                        String::new()
+                    },
+                )
+                .into(),
+            )
+            .announce()
+    }
+
     /// The banner over the moves: the guess being judged, the last one's score, or the total.
     fn banner(&self) -> Option<widgets::StatusBanner> {
         if let Some(uci) = &self.pending {
@@ -963,36 +990,13 @@ impl GuessMoves {
             );
         }
         if self.finished() {
-            let judged: Vec<Judged> = self.guesses.iter().map(|guess| guess.judged).collect();
-            let summary = guess::summarize(&judged);
-            return Some(
-                widgets::StatusBanner::new(
-                    Tone::Win,
-                    icon("trophy"),
-                    summary.closeness.label().into(),
-                )
-                .detail(
-                    format!(
-                        "{} of {} ({}%) · {} of {} moves matched{}",
-                        summary.points,
-                        points_text(summary.most),
-                        summary.percent,
-                        summary.matched,
-                        summary.guesses,
-                        if summary.flawed > 0 {
-                            format!(
-                                " · better than the game {} of {} times it went wrong",
-                                summary.better, summary.flawed
-                            )
-                        } else {
-                            String::new()
-                        },
-                    )
-                    .into(),
-                )
-                .announce(),
-            );
+            return Some(self.summary_banner());
         }
+        self.guess_banner()
+    }
+
+    /// The last guess's score, and what the engine makes of the move played.
+    fn guess_banner(&self) -> Option<widgets::StatusBanner> {
         let last = self.guesses.last()?;
         let judged = last.judged;
         let points = points_text(judged.points);
@@ -1064,6 +1068,59 @@ impl GuessMoves {
         )
     }
 
+    /// The voice button beside the move box, and the line of what it heard.
+    fn voice_bar(&self, your_turn: bool, cx: &Context<Self>) -> (AnyElement, Option<AnyElement>) {
+        board_bar(
+            &self.voice,
+            cx.entity().downgrade(),
+            Access {
+                write: |this: &mut Self| &mut this.voice,
+                play: |this: &mut Self, uci, _, cx| this.guess(uci.to_string(), cx),
+            },
+            BoardBar {
+                id: "guess-voice",
+                hint: "Say “E four” or “Knight F three”",
+                active: your_turn,
+                listening: your_turn,
+                grammar: kchess_domain::voice::grammar(kchess_domain::voice::Grammar::Game)
+                    .to_vec(),
+            },
+            cx,
+        )
+    }
+
+    /// The moves so far, a guessed one marked as the engine found it.
+    fn render_moves(
+        &self,
+        game: &Game,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let page = cx.entity().downgrade();
+        let shown = self.viewing.unwrap_or(self.ply);
+        // The moves so far, a guessed one marked as the engine found it.
+        let mut sans = game.sans[..self.ply.min(game.sans.len())].to_vec();
+        for guessed in &self.guesses {
+            if let (Some(san), Some(flaw)) = (sans.get_mut(guessed.ply), guessed.judged.flaw) {
+                san.push_str(flaw.glyph());
+            }
+        }
+        widgets::moves_list(
+            "guess-moves",
+            widgets::MoveSheet {
+                sans: &sans,
+                shown,
+                first: view::first_move(&game.setup),
+            },
+            "No moves yet".into(),
+            move |ply, _, cx| {
+                page.update(cx, |this, cx| this.view(ply, cx)).ok();
+            },
+            crate::notation::figurine(cx),
+            palette,
+        )
+    }
+
     fn render_game(
         &mut self,
         window: &mut Window,
@@ -1082,23 +1139,7 @@ impl GuessMoves {
         let judged: Vec<Judged> = self.guesses.iter().map(|guess| guess.judged).collect();
         let summary = guess::summarize(&judged);
         let entry = widgets::move_entry(&self.move_box.input, your_turn, palette);
-        let (voice, voice_line) = board_bar(
-            &self.voice,
-            cx.entity().downgrade(),
-            Access {
-                write: |this: &mut Self| &mut this.voice,
-                play: |this: &mut Self, uci, _, cx| this.guess(uci.to_string(), cx),
-            },
-            BoardBar {
-                id: "guess-voice",
-                hint: "Say “E four” or “Knight F three”",
-                active: your_turn,
-                listening: your_turn,
-                grammar: kchess_domain::voice::grammar(kchess_domain::voice::Grammar::Game)
-                    .to_vec(),
-            },
-            cx,
-        );
+        let (voice, voice_line) = self.voice_bar(your_turn, cx);
         let board_column = v_flex()
             .id("guess-column")
             .test_support()
@@ -1109,29 +1150,7 @@ impl GuessMoves {
             .child(widgets::input_row(entry, voice))
             .children(voice_line)
             .children(self.move_box.message(palette));
-        let page = cx.entity().downgrade();
-        let shown = self.viewing.unwrap_or(self.ply);
-        // The moves so far, a guessed one marked as the engine found it.
-        let mut sans = game.sans[..self.ply.min(game.sans.len())].to_vec();
-        for guessed in &self.guesses {
-            if let (Some(san), Some(flaw)) = (sans.get_mut(guessed.ply), guessed.judged.flaw) {
-                san.push_str(flaw.glyph());
-            }
-        }
-        let moves = widgets::moves_list(
-            "guess-moves",
-            widgets::MoveSheet {
-                sans: &sans,
-                shown,
-                first: view::first_move(&game.setup),
-            },
-            "No moves yet".into(),
-            move |ply, _, cx| {
-                page.update(cx, |this, cx| this.view(ply, cx)).ok();
-            },
-            crate::notation::figurine(cx),
-            palette,
-        );
+        let moves = self.render_moves(&game, palette, cx);
         let score = format!(
             "{} · {} of {} matched",
             points_text(summary.points),
@@ -1179,32 +1198,35 @@ impl GuessMoves {
             )
             .children(self.banner())
             .child(div().flex_1().min_h_0().child(moves))
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .pt(px(14.))
-                    .border_t_1()
-                    .border_color(palette.border)
-                    .child(
-                        Button::new("guess-restart")
-                            .outline()
-                            .icon(icon("rotate-ccw"))
-                            .label(if finished { "Again" } else { "Restart" })
-                            .on_click(cx.listener(|this, _, _, cx| this.restart(cx))),
-                    )
-                    .child(
-                        Button::new("guess-another")
-                            .ghost()
-                            .label("Another game")
-                            .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
-                    ),
-            );
+            .child(guess_actions(finished, palette, cx));
         div()
             .size_full()
             .child(self.layout.render("guess", board_column, panel, window, cx))
             .into_any_element()
     }
+}
+
+/// Restart (Again once the game is through) and Another game.
+fn guess_actions(finished: bool, palette: &Palette, cx: &Context<GuessMoves>) -> Div {
+    h_flex()
+        .flex_wrap()
+        .gap(px(8.))
+        .pt(px(14.))
+        .border_t_1()
+        .border_color(palette.border)
+        .child(
+            Button::new("guess-restart")
+                .outline()
+                .icon(icon("rotate-ccw"))
+                .label(if finished { "Again" } else { "Restart" })
+                .on_click(cx.listener(|this, _, _, cx| this.restart(cx))),
+        )
+        .child(
+            Button::new("guess-another")
+                .ghost()
+                .label("Another game")
+                .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
+        )
 }
 
 impl Render for GuessMoves {
