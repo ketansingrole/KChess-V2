@@ -1,4 +1,4 @@
-//! Opening the profile's core (`kchess_app::core` holds it, `docs/shared-core.md`) and answering
+//! Opening the profile's core (`kchess_ui_app::core` holds it, `docs/shared-core.md`) and answering
 //! its host requests on the UI thread, which owns the window and the browser (`answer_host`).
 
 use std::path::PathBuf;
@@ -9,7 +9,7 @@ use kchess_client::{ConnectError, CoreHandle, Embed, Hello, Layout, Mode};
 use kchess_contracts::{Capability, HostAsk, HostReply, HostRequest, Level};
 use kchess_host::config::{Config, TestSwitches};
 
-pub use kchess_app::core::*;
+pub use kchess_ui_app::core::*;
 
 /// The test switches the app was started with (`Config::test`), when it was.
 pub struct TestSwitchesGlobal(pub Arc<TestSwitches>);
@@ -139,16 +139,16 @@ pub fn start(data_dir: PathBuf, cx: &mut App) -> Result<(), String> {
     )?;
     // A core in this process logs every panic in it already; the service logs only its own.
     if matches!(mode, Mode::Service { .. }) {
-        kchess_app::crashes::report_panics();
+        kchess_ui_app::crashes::report_panics();
     }
     let (bridge, receiver) = open(config, mode)?;
     let mut receiver = bridge.deliver(receiver);
     if let Some(test) = test {
         if let Some(audio) = test.voice_audio.clone() {
-            cx.set_global(kchess_board::voice::capture::TestAudio(audio));
+            cx.set_global(kchess_ui_board::voice::capture::TestAudio(audio));
         }
         if let Some(origin) = test.lichess_origin.clone() {
-            cx.set_global(kchess_app::core::TestLichessOrigin(origin));
+            cx.set_global(kchess_ui_app::core::TestLichessOrigin(origin));
         }
         cx.set_global(TestSwitchesGlobal(test));
     }

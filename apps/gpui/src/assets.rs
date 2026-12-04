@@ -1,5 +1,5 @@
 //! What the app draws and plays: the icons it names, GPUI Kit's component icons, its own icon and
-//! startup logo, and the board's boards, piece sets and sounds (`kchess_board::assets`), embedded
+//! startup logo, and the board's boards, piece sets and sounds (`kchess_ui_board::assets`), embedded
 //! once.
 
 use std::borrow::Cow;
@@ -23,7 +23,7 @@ pub use kchess_ui::icon;
 #[include = "icon-splash.png"]
 struct Own;
 
-pub use kchess_board::assets::shared;
+pub use kchess_ui_board::assets::shared;
 
 pub struct Assets;
 
@@ -44,7 +44,7 @@ impl AssetSource for Assets {
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
         let mut names: Vec<SharedString> = Icons::iter()
             .chain(Own::iter())
-            .chain(kchess_board::assets::paths())
+            .chain(kchess_ui_board::assets::paths())
             .filter(|name| name.starts_with(path))
             .map(|name| SharedString::from(name.to_string()))
             .collect();

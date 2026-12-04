@@ -19,7 +19,7 @@ built at full speed, then run on a share of the machine (`taskpolicy -c utility`
 through (`kchess_host::env::cores`; clippy refuses `available_parallelism`), `TOKIO_WORKER_THREADS=2`
 for Tokio's runtimes (GPUI's executor still starts a thread per core), and `KCHESS_TEST_JITTER=20`,
 which delays each of the app's core answers and events by a seeded random time up to 20 ms, events
-in their order (`crates/kchess-app/src/jitter.rs`). Then it runs the tests whose lines changed
+in their order (`crates/kchess-ui-app/src/jitter.rs`). Then it runs the tests whose lines changed
 since `main` 10 times over (`--repeat <n>`), since a race shows in one run of many: a line in
 a test, its attributes or doc comment, not in a helper it calls. Run it on a
 change that touches timing, ordering or threads, and on a test CI found flaky. A test that fails
@@ -93,7 +93,7 @@ refused commands included. `store::studies`'s `random_commands_leave_the_library
 is the pattern.
 
 A page's own behaviour (what it shows while a read is out, which answer wins when two race, how
-it reads a failure) is tested in its crate over a scripted core (`kchess_board::testing::Started::
+it reads a failure) is tested in its crate over a scripted core (`kchess_ui_board::testing::Started::
 scripted`, `docs/app-crates.md`): the test makes the order of answers and events, so a race a
 loaded runner hits now and then fails on every run, here first.
 
@@ -172,7 +172,7 @@ whose CI did not run and pass every job, and every push to `main` runs CI to the
   (`Host::log`, `Level::Debug/Info/Warn/Error`, with a scope such as `engine` or `lichess`):
   debug for expected or benign outcomes (cancel teardown, cache miss), warn for recoverable ones
   (cache write, reconnect, throttle), error for failures needing attention.
-- In the app's crates a failure nobody returns goes through `kchess_app::log::ResultExt`:
+- In the app's crates a failure nobody returns goes through `kchess_ui_app::log::ResultExt`:
   `.log_err()` (error) or `.warn_on_err()` (warning) logs it with the file and line that dropped
   it, and `.ok_if_missing()` first when removing what may already be gone. `let _ =` is left for
   what cannot fail in a way worth knowing: a closed view's `update`, a send to a receiver that
@@ -193,7 +193,7 @@ for all of it before the database and the profile are let go.
 Replaceable work carries an epoch or generation, checked after every await before its answer is
 adopted (the app's pages do this for every lookup, read and search). What a page shows from the
 profile is a live read instead: the method names the areas it reads (`#[reads(..)]` in
-`core_api!`) and the page keeps its answer in `kchess_app::live::Live`, which reads again on every
+`core_api!`) and the page keeps its answer in `kchess_ui_app::live::Live`, which reads again on every
 change to them, shows only the latest answer and reads again after a change made meanwhile. Use `EngineContext::lease`
 (`crates/kchess-core-engine/src/engine/mod.rs`) for engine configuration and search; it releases the
 scheduler on success, failure and cancellation. `UciController` (`engine/uci.rs`) owns process
