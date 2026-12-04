@@ -91,6 +91,102 @@ pub enum RowDetail {
     NoReview,
 }
 
+/// The opponent's name, with their rating on a brief row and under it the opening and rating
+/// (`sub`) on a detailed one.
+fn name_column(
+    game: &LichessGame,
+    opponent: String,
+    sub: String,
+    detailed: bool,
+    palette: &Palette,
+) -> Div {
+    let muted = palette.text_muted;
+    v_flex()
+        .flex_1()
+        .min_w_0()
+        .child(
+            h_flex()
+                .min_w_0()
+                .items_baseline()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .truncate()
+                        .child(opponent),
+                )
+                // A brief row keeps the opponent's rating on the name's line.
+                .when(!detailed, |name| {
+                    name.children(game.opponent_rating.map(|rating| {
+                        div()
+                            .flex_none()
+                            .text_size(px(12.))
+                            .text_color(muted)
+                            .child(format!("{rating}"))
+                    }))
+                }),
+        )
+        .when(detailed, |column| {
+            column.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(muted)
+                    .truncate()
+                    .child(sub),
+            )
+        })
+}
+
+/// A brief row's rating change, signed, in the result's colour.
+fn brief_rating_change(diff: Option<i64>, palette: &Palette) -> Div {
+    let muted = palette.text_muted;
+    div()
+        .w(px(36.))
+        .flex_none()
+        .text_right()
+        .text_size(px(12.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(match diff {
+            Some(diff) if diff > 0 => palette.win,
+            Some(_) => palette.loss,
+            None => muted,
+        })
+        .child(match diff {
+            Some(diff) if diff > 0 => format!("+{diff}"),
+            Some(diff) => format!("−{}", diff.abs()),
+            None => String::new(),
+        })
+}
+
+/// A full row's review: the accuracy, or a dash before one, and the worst mistakes.
+fn review_column(side: Option<&ReviewSide>, palette: &Palette) -> Div {
+    let muted = palette.text_muted;
+    let accuracy = match side {
+        Some(side) => side
+            .accuracy
+            .as_ref()
+            .and_then(Number::as_f64)
+            .map_or_else(|| "Reviewed".to_string(), |accuracy| format!("{accuracy}%")),
+        None => "—".into(),
+    };
+    let worst = side.and_then(|side| {
+        kchess_ui_app::reviews::judgment_counts(side)
+            .into_iter()
+            .next()
+    });
+    v_flex()
+        .w(px(110.))
+        .child(
+            div()
+                .when(side.is_none(), |text| text.text_color(muted))
+                .child(accuracy),
+        )
+        .children(worst.map(|(judgment, text)| {
+            let (_, _, color) = crate::analysis::classification_look(judgment, palette.dark);
+            div().text_size(px(12.)).text_color(color).child(text)
+        }))
+}
+
 /// A game from its account's side, in as much detail as asked for.
 pub fn game_row(
     id: impl Into<ElementId>,
@@ -109,19 +205,6 @@ pub fn game_row(
     }
     let speed = kchess_domain::perf::Speed::label_of(&game.speed).to_string();
     let diff = game.rating_diff.filter(|diff| *diff != 0);
-    let accuracy = match &side {
-        Some(side) => side
-            .accuracy
-            .as_ref()
-            .and_then(Number::as_f64)
-            .map_or_else(|| "Reviewed".to_string(), |accuracy| format!("{accuracy}%")),
-        None => "—".into(),
-    };
-    let worst = side.as_ref().and_then(|side| {
-        kchess_ui_app::reviews::judgment_counts(side)
-            .into_iter()
-            .next()
-    });
     let muted = palette.text_muted;
     let line = |text: String| {
         div()
@@ -150,53 +233,9 @@ pub fn game_row(
                 .flex_none()
                 .child(badge(outcome, Some(px(52.)), palette)),
         )
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .child(
-                    h_flex()
-                        .min_w_0()
-                        .items_baseline()
-                        .gap(px(6.))
-                        .child(
-                            div()
-                                .font_weight(FontWeight::MEDIUM)
-                                .truncate()
-                                .child(opponent),
-                        )
-                        // A brief row keeps the opponent's rating on the name's line.
-                        .when(!detailed, |name| {
-                            name.children(game.opponent_rating.map(|rating| {
-                                div()
-                                    .flex_none()
-                                    .text_size(px(12.))
-                                    .text_color(muted)
-                                    .child(format!("{rating}"))
-                            }))
-                        }),
-                )
-                .when(detailed, |column| column.child(line(sub))),
-        )
+        .child(name_column(game, opponent, sub, detailed, palette))
         .when(!detailed, |row| {
-            row.child(
-                div()
-                    .w(px(36.))
-                    .flex_none()
-                    .text_right()
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(match diff {
-                        Some(diff) if diff > 0 => palette.win,
-                        Some(_) => palette.loss,
-                        None => muted,
-                    })
-                    .child(match diff {
-                        Some(diff) if diff > 0 => format!("+{diff}"),
-                        Some(diff) => format!("−{}", diff.abs()),
-                        None => String::new(),
-                    }),
-            )
+            row.child(brief_rating_change(diff, palette))
         })
         .child(
             // One line each, never wrapped: "Correspondence" broke in two and doubled the row.
@@ -230,20 +269,7 @@ pub fn game_row(
             )
         })
         .when(detail == RowDetail::Full, |row| {
-            row.child(
-                v_flex()
-                    .w(px(110.))
-                    .child(
-                        div()
-                            .when(side.is_none(), |text| text.text_color(muted))
-                            .child(accuracy),
-                    )
-                    .children(worst.map(|(judgment, text)| {
-                        let (_, _, color) =
-                            crate::analysis::classification_look(judgment, palette.dark);
-                        div().text_size(px(12.)).text_color(color).child(text)
-                    })),
-            )
+            row.child(review_column(side.as_ref(), palette))
         })
         .child(
             div()
