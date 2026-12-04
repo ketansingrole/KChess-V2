@@ -323,10 +323,61 @@ impl AnalysisPage {
             return div().into_any_element();
         };
         let player = self.review.origin.as_ref().and_then(|origin| origin.player);
+        let players = self.practice_players(player, palette);
+        let count = practice.positions.len();
+        let head = h_flex()
+            .gap(px(8.))
+            .min_h(px(24.))
+            .text_size(px(13.))
+            .child(div().font_weight(FontWeight::MEDIUM).child("Practice"))
+            .when(practice.status != Status::Done, |head| {
+                head.child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .child(format!("{} of {count}", practice.index + 1)),
+                )
+            })
+            .child(div().flex_1())
+            .child(
+                Button::new("stop-practice")
+                    .ghost()
+                    .small()
+                    .icon(icon("x"))
+                    .tooltip("Stop practice")
+                    .accessibility_label("Stop practice")
+                    .on_click(cx.listener(|this, _, _, cx| this.stop_practice(cx))),
+            );
+        let answer_san = practice
+            .current()
+            .and_then(|(_, item)| san(self.root.variant(), &item.fen, &practice.answer()?))
+            .unwrap_or_default();
+        let body: Vec<AnyElement> = if practice.status == Status::Done {
+            practice_done(practice, count, palette, cx)
+        } else {
+            self.practice_ongoing(practice, player, &answer_san, palette, cx)
+        };
+        let chart = self.review_chart(cx).map(|(points, judgments)| {
+            let current = self
+                .review(cx)
+                .and_then(|review| self.review_ply(self.reviewed_plies(&review)));
+            eval_chart(points, judgments, current, cx.entity().downgrade(), palette)
+        });
+        v_flex()
+            .gap(px(8.))
+            .child(head)
+            .children(players)
+            .children(body)
+            .children(chart)
+            .into_any_element()
+    }
+
+    /// The game's players, with "you" beside the one practising.
+    fn practice_players(&self, player: Option<Color>, palette: &Palette) -> Option<Div> {
         let named = self.review.origin.is_some()
             || !self.header("White").is_empty()
             || !self.header("Black").is_empty();
-        let players = named.then(|| {
+        named.then(|| {
             h_flex()
                 .flex_wrap()
                 .gap_x(px(16.))
@@ -355,178 +406,155 @@ impl AnalysisPage {
                             )
                         })
                 }))
-        });
-        let count = practice.positions.len();
-        let head = h_flex()
-            .gap(px(8.))
-            .min_h(px(24.))
-            .text_size(px(13.))
-            .child(div().font_weight(FontWeight::MEDIUM).child("Practice"))
-            .when(practice.status != Status::Done, |head| {
-                head.child(
+        })
+    }
+
+    /// The current mistake: what was played, how the try went, and what to do next.
+    fn practice_ongoing(
+        &self,
+        practice: &Practice,
+        player: Option<Color>,
+        answer_san: &str,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        let played = self.played().map(|(_, label, judgment, color)| {
+            let (_, glyph, tone) = classification_look(&judgment, palette.dark);
+            let mover = if player == Some(color) {
+                "You".to_string()
+            } else {
+                self.player_name(color)
+            };
+            h_flex()
+                .flex_wrap()
+                .gap(px(4.))
+                .text_size(px(13.))
+                .text_color(palette.text_muted)
+                .child(format!("{mover} played"))
+                .child(
                     div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(format!("{} of {count}", practice.index + 1)),
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(tone)
+                        .child(format!("{label}{glyph}")),
                 )
-            })
-            .child(div().flex_1())
-            .child(
-                Button::new("stop-practice")
-                    .ghost()
-                    .small()
-                    .icon(icon("x"))
-                    .tooltip("Stop practice")
-                    .accessibility_label("Stop practice")
-                    .on_click(cx.listener(|this, _, _, cx| this.stop_practice(cx))),
-            );
-        let status_line = |text: AnyElement, color: Hsla| {
-            div()
-                .text_size(px(14.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(color)
-                .child(text)
-        };
-        let answer_san = practice
-            .current()
-            .and_then(|(_, item)| san(self.root.variant(), &item.fen, &practice.answer()?))
-            .unwrap_or_default();
-        let body: Vec<AnyElement> = if practice.status == Status::Done {
-            let found = practice.found.iter().filter(|found| **found).count();
-            vec![
-                status_line(
-                    format!("You found {found} of {count}").into_any_element(),
-                    palette.text,
-                )
-                .into_any_element(),
+                .child(format!(
+                    ", {} {}.",
+                    if judgment == "inaccuracy" { "an" } else { "a" },
+                    judgment
+                ))
+                .into_any_element()
+        });
+        let status = match practice.status {
+            Status::Find => status_line("Find a better move".into_any_element(), palette.text),
+            Status::Wrong => status_line(
+                format!("{} isn't the best move. Try again.", practice.tried).into_any_element(),
+                judgment_color("blunder", palette.dark),
+            ),
+            Status::Solved => status_line(
                 h_flex()
-                    .gap(px(8.))
-                    .child(
-                        Button::new("practice-again")
-                            .primary()
-                            .small()
-                            .label("Practice again")
-                            .on_click(cx.listener(|this, _, _, cx| this.practice_again(cx))),
-                    )
-                    .child(
-                        Button::new("practice-done")
-                            .outline()
-                            .small()
-                            .label("Done")
-                            .on_click(cx.listener(|this, _, _, cx| this.stop_practice(cx))),
-                    )
+                    .gap(px(4.))
+                    .child(icon("check").size(px(16.)))
+                    .child(format!("{answer_san} is the best move"))
                     .into_any_element(),
-            ]
-        } else {
-            let played = self.played().map(|(_, label, judgment, color)| {
-                let (_, glyph, tone) = classification_look(&judgment, palette.dark);
-                let mover = if player == Some(color) {
-                    "You".to_string()
-                } else {
-                    self.player_name(color)
-                };
+                palette.success,
+            ),
+            _ => status_line(
+                format!("The best move was {answer_san}").into_any_element(),
+                palette.text,
+            ),
+        };
+        let last = practice.index + 1 >= practice.positions.len();
+        let actions = if practice.hides_engine() {
+            if self.at_position() {
                 h_flex()
                     .flex_wrap()
-                    .gap(px(4.))
-                    .text_size(px(13.))
-                    .text_color(palette.text_muted)
-                    .child(format!("{mover} played"))
+                    .gap(px(8.))
                     .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(tone)
-                            .child(format!("{label}{glyph}")),
-                    )
-                    .child(format!(
-                        ", {} {}.",
-                        if judgment == "inaccuracy" { "an" } else { "a" },
-                        judgment
-                    ))
-                    .into_any_element()
-            });
-            let status = match practice.status {
-                Status::Find => status_line("Find a better move".into_any_element(), palette.text),
-                Status::Wrong => status_line(
-                    format!("{} isn't the best move. Try again.", practice.tried)
-                        .into_any_element(),
-                    judgment_color("blunder", palette.dark),
-                ),
-                Status::Solved => status_line(
-                    h_flex()
-                        .gap(px(4.))
-                        .child(icon("check").size(px(16.)))
-                        .child(format!("{answer_san} is the best move"))
-                        .into_any_element(),
-                    palette.success,
-                ),
-                _ => status_line(
-                    format!("The best move was {answer_san}").into_any_element(),
-                    palette.text,
-                ),
-            };
-            let last = practice.index + 1 >= count;
-            let actions = if practice.hides_engine() {
-                if self.at_position() {
-                    h_flex()
-                        .flex_wrap()
-                        .gap(px(8.))
-                        .child(
-                            Button::new("practice-hint")
-                                .small()
-                                .when(practice.hinted, |button| button.primary())
-                                .when(!practice.hinted, |button| button.outline())
-                                .label("Hint")
-                                .on_click(cx.listener(|this, _, _, cx| this.practice_hint(cx))),
-                        )
-                        .child(
-                            Button::new("practice-solution")
-                                .outline()
-                                .small()
-                                .label("Show solution")
-                                .on_click(cx.listener(|this, _, _, cx| this.practice_reveal(cx))),
-                        )
-                        .child(
-                            Button::new("practice-skip")
-                                .ghost()
-                                .small()
-                                .label("Skip")
-                                .on_click(cx.listener(|this, _, _, cx| this.practice_next(cx))),
-                        )
-                } else {
-                    h_flex().child(
-                        Button::new("practice-back")
-                            .primary()
+                        Button::new("practice-hint")
                             .small()
-                            .label("Back to the position")
-                            .on_click(cx.listener(|this, _, _, cx| this.show_position(cx))),
+                            .when(practice.hinted, |button| button.primary())
+                            .when(!practice.hinted, |button| button.outline())
+                            .label("Hint")
+                            .on_click(cx.listener(|this, _, _, cx| this.practice_hint(cx))),
                     )
-                }
+                    .child(
+                        Button::new("practice-solution")
+                            .outline()
+                            .small()
+                            .label("Show solution")
+                            .on_click(cx.listener(|this, _, _, cx| this.practice_reveal(cx))),
+                    )
+                    .child(
+                        Button::new("practice-skip")
+                            .ghost()
+                            .small()
+                            .label("Skip")
+                            .on_click(cx.listener(|this, _, _, cx| this.practice_next(cx))),
+                    )
             } else {
                 h_flex().child(
-                    Button::new("practice-next")
+                    Button::new("practice-back")
                         .primary()
                         .small()
-                        .label(if last { "Finish" } else { "Next mistake" })
-                        .on_click(cx.listener(|this, _, _, cx| this.practice_next(cx))),
+                        .label("Back to the position")
+                        .on_click(cx.listener(|this, _, _, cx| this.show_position(cx))),
                 )
-            };
-            played
-                .into_iter()
-                .chain([status.into_any_element(), actions.into_any_element()])
-                .collect()
+            }
+        } else {
+            h_flex().child(
+                Button::new("practice-next")
+                    .primary()
+                    .small()
+                    .label(if last { "Finish" } else { "Next mistake" })
+                    .on_click(cx.listener(|this, _, _, cx| this.practice_next(cx))),
+            )
         };
-        let chart = self.review_chart(cx).map(|(points, judgments)| {
-            let current = self
-                .review(cx)
-                .and_then(|review| self.review_ply(self.reviewed_plies(&review)));
-            eval_chart(points, judgments, current, cx.entity().downgrade(), palette)
-        });
-        v_flex()
-            .gap(px(8.))
-            .child(head)
-            .children(players)
-            .children(body)
-            .children(chart)
-            .into_any_element()
+        played
+            .into_iter()
+            .chain([status.into_any_element(), actions.into_any_element()])
+            .collect()
     }
+}
+
+/// One line of the practice card's status.
+fn status_line(text: AnyElement, color: Hsla) -> Div {
+    div()
+        .text_size(px(14.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(color)
+        .child(text)
+}
+
+/// The finished practice: the score, and practising again.
+fn practice_done(
+    practice: &Practice,
+    count: usize,
+    palette: &Palette,
+    cx: &Context<AnalysisPage>,
+) -> Vec<AnyElement> {
+    let found = practice.found.iter().filter(|found| **found).count();
+    vec![
+        status_line(
+            format!("You found {found} of {count}").into_any_element(),
+            palette.text,
+        )
+        .into_any_element(),
+        h_flex()
+            .gap(px(8.))
+            .child(
+                Button::new("practice-again")
+                    .primary()
+                    .small()
+                    .label("Practice again")
+                    .on_click(cx.listener(|this, _, _, cx| this.practice_again(cx))),
+            )
+            .child(
+                Button::new("practice-done")
+                    .outline()
+                    .small()
+                    .label("Done")
+                    .on_click(cx.listener(|this, _, _, cx| this.stop_practice(cx))),
+            )
+            .into_any_element(),
+    ]
 }

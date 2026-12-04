@@ -146,48 +146,7 @@ impl AnalysisPage {
             h_flex()
                 .gap(px(2.))
                 .children(MOVE_GLYPHS.map(|(nag, glyph, label)| {
-                    let on = current == Some(nag);
-                    div()
-                        .id(SharedString::from(format!("glyph-{nag}")))
-                        .test_support()
-                        .role(Role::Button)
-                        .keyboard_focus(palette.primary)
-                        .aria_label(label)
-                        .aria_toggled(if on { Toggled::True } else { Toggled::False })
-                        .min_w(px(26.))
-                        .h(px(24.))
-                        .px(px(4.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .border_1()
-                        .rounded(radii::BOX)
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .cursor_pointer()
-                        .when(on, |button| {
-                            button
-                                .border_color(tint(palette.primary, 60.))
-                                .bg(tint(palette.primary, 22.))
-                                .text_color(palette.highlighted)
-                        })
-                        .when(!on, |button| {
-                            button
-                                .border_color(gpui_kit::transparent_black())
-                                .text_color(palette.text_muted)
-                                .press(
-                                    |button| button.bg(palette.accented).text_color(palette.text),
-                                    |button| button.bg(palette.pressed(palette.accented)),
-                                )
-                        })
-                        .tooltip(move |window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new(label).build(window, cx)
-                        })
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            let path = this.path.clone();
-                            this.toggle_glyph(&path, nag, cx)
-                        }))
-                        .child(glyph)
+                    self.glyph_button((nag, glyph, label), current == Some(nag), palette, cx)
                 }))
         });
         let head = h_flex()
@@ -218,45 +177,7 @@ impl AnalysisPage {
                 .child(Textarea::new(&self.notes.field).aria_label(format!("Comment on {subject}")))
                 .into_any_element()
         } else {
-            h_flex()
-                .id("add-comment")
-                .test_support()
-                .role(Role::Button)
-                .keyboard_focus(palette.primary)
-                .aria_label("Add a comment")
-                .w_full()
-                .gap(px(8.))
-                .px(px(12.))
-                .py(px(8.))
-                .border_1()
-                .border_dashed()
-                .border_color(palette.border_accented)
-                .rounded(radii::BOX)
-                .text_size(px(13.))
-                .text_color(palette.text_muted)
-                .cursor_text()
-                .press(
-                    |button| {
-                        button
-                            .border_color(palette.primary)
-                            .text_color(palette.text)
-                    },
-                    |button| button.bg(palette.accented),
-                )
-                .on_click(cx.listener(|this, _, window, cx| this.focus_notes(window, cx)))
-                .child(icon("message-square-plus").size(px(14.)))
-                .child("Add a comment")
-                .child(div().flex_1())
-                .child(
-                    div()
-                        .px(px(4.))
-                        .rounded(radii::SMALL)
-                        .border_1()
-                        .border_color(palette.border_accented)
-                        .text_size(px(11.))
-                        .child("C"),
-                )
-                .into_any_element()
+            add_comment_button(palette, cx).into_any_element()
         };
         v_flex()
             .gap(px(8.))
@@ -264,6 +185,99 @@ impl AnalysisPage {
             .child(body)
             .into_any_element()
     }
+
+    /// One annotation glyph's toggle (`!`, `?`, …) for the selected move.
+    fn glyph_button(
+        &self,
+        (nag, glyph, label): (i64, &'static str, &'static str),
+        on: bool,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        div()
+            .id(SharedString::from(format!("glyph-{nag}")))
+            .test_support()
+            .role(Role::Button)
+            .keyboard_focus(palette.primary)
+            .aria_label(label)
+            .aria_toggled(if on { Toggled::True } else { Toggled::False })
+            .min_w(px(26.))
+            .h(px(24.))
+            .px(px(4.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .border_1()
+            .rounded(radii::BOX)
+            .text_size(px(12.))
+            .font_weight(FontWeight::MEDIUM)
+            .cursor_pointer()
+            .when(on, |button| {
+                button
+                    .border_color(tint(palette.primary, 60.))
+                    .bg(tint(palette.primary, 22.))
+                    .text_color(palette.highlighted)
+            })
+            .when(!on, |button| {
+                button
+                    .border_color(gpui_kit::transparent_black())
+                    .text_color(palette.text_muted)
+                    .press(
+                        |button| button.bg(palette.accented).text_color(palette.text),
+                        |button| button.bg(palette.pressed(palette.accented)),
+                    )
+            })
+            .tooltip(move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(label).build(window, cx)
+            })
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let path = this.path.clone();
+                this.toggle_glyph(&path, nag, cx)
+            }))
+            .child(glyph)
+    }
+}
+
+/// The dashed button that opens the comment field.
+fn add_comment_button(palette: &Palette, cx: &Context<AnalysisPage>) -> impl IntoElement + use<> {
+    h_flex()
+        .id("add-comment")
+        .test_support()
+        .role(Role::Button)
+        .keyboard_focus(palette.primary)
+        .aria_label("Add a comment")
+        .w_full()
+        .gap(px(8.))
+        .px(px(12.))
+        .py(px(8.))
+        .border_1()
+        .border_dashed()
+        .border_color(palette.border_accented)
+        .rounded(radii::BOX)
+        .text_size(px(13.))
+        .text_color(palette.text_muted)
+        .cursor_text()
+        .press(
+            |button| {
+                button
+                    .border_color(palette.primary)
+                    .text_color(palette.text)
+            },
+            |button| button.bg(palette.accented),
+        )
+        .on_click(cx.listener(|this, _, window, cx| this.focus_notes(window, cx)))
+        .child(icon("message-square-plus").size(px(14.)))
+        .child("Add a comment")
+        .child(div().flex_1())
+        .child(
+            div()
+                .px(px(4.))
+                .rounded(radii::SMALL)
+                .border_1()
+                .border_color(palette.border_accented)
+                .text_size(px(11.))
+                .child("C"),
+        )
 }
 
 #[cfg(test)]

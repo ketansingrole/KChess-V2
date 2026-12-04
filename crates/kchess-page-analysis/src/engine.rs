@@ -441,135 +441,7 @@ impl AnalysisPage {
                     .tooltip("Engine settings")
                     .accessibility_label("Engine settings"),
             )
-            .content(move |_, _, cx| {
-                let engine_on = AnalysisPage::engine_on(cx);
-                let infinite = crate::prefs::get(cx).analysis_infinite.unwrap_or(false);
-                let arrows = crate::prefs::get(cx).analysis_arrows.unwrap_or(true);
-                let cloud_on = cx
-                    .global::<SettingsHandle>()
-                    .0
-                    .read(cx)
-                    .settings
-                    .core
-                    .cloud_eval;
-                let allowed = AnalysisPage::assistance_allowed(cx);
-                let palette = *cx.global::<Palette>();
-                let (on_infinite, on_arrows, on_threat) =
-                    (page.clone(), page.clone(), page.clone());
-                let threat = page.upgrade().is_some_and(|page| page.read(cx).threat);
-                // As in Settings: the title and hint take what the control leaves, so a long hint
-                // wraps inside the popover instead of running past its edge, and each control ends
-                // its row.
-                let described = |title: &'static str, hint: Option<&'static str>| {
-                    crate::widgets::setting_info(
-                        title,
-                        hint.map(SharedString::new_static),
-                        &palette,
-                    )
-                    .flex_1()
-                };
-                v_flex()
-                    .w(px(260.))
-                    .gap(px(12.))
-                    .p(px(4.))
-                    .children(engine_choice(&page, cx).map(|choice| {
-                        crate::widgets::setting_row(described("Engine", None), choice)
-                    }))
-                    .child(crate::widgets::setting_row(
-                        described("Infinite analysis", Some("Keep searching past depth 26")),
-                        Switch::new("infinite")
-                            .large()
-                            .checked(infinite)
-                            .disabled(!engine_on)
-                            .accessibility_label("Infinite analysis")
-                            .on_click(move |on, window, cx| {
-                                let on = *on;
-                                let set = {
-                                    let page = on_infinite.clone();
-                                    move |on: bool, cx: &mut App| {
-                                        crate::prefs::set(
-                                            cx,
-                                            ViewPreference::AnalysisInfinite(Some(on)),
-                                        );
-                                        let _ = page.update(cx, |page, cx| page.engine_changed(cx));
-                                    }
-                                };
-                                set(on, cx);
-                                crate::setting_notice::offer(
-                                    crate::setting_notice::switched("Infinite analysis", on),
-                                    move |_, cx| set(!on, cx),
-                                    window,
-                                    cx,
-                                );
-                            }),
-                    ))
-                    .child(crate::widgets::setting_row(
-                        described("Show engine arrows", None),
-                        Switch::new("arrows")
-                            .large()
-                            .checked(arrows)
-                            .disabled(!engine_on)
-                            .accessibility_label("Show engine arrows")
-                            .on_click(move |on, window, cx| {
-                                let on = *on;
-                                let set = {
-                                    let page = on_arrows.clone();
-                                    move |on: bool, cx: &mut App| {
-                                        crate::prefs::set(
-                                            cx,
-                                            ViewPreference::AnalysisArrows(Some(on)),
-                                        );
-                                        page.update(cx, |page, cx| page.redraw(cx)).ok();
-                                    }
-                                };
-                                set(on, cx);
-                                crate::setting_notice::offer(
-                                    crate::setting_notice::switched("Engine arrows", on),
-                                    move |_, cx| set(!on, cx),
-                                    window,
-                                    cx,
-                                );
-                            }),
-                    ))
-                    .child(crate::widgets::setting_row(
-                        described(
-                            "Show threat",
-                            Some("The opponent's best move if it were their turn (X)"),
-                        ),
-                        Switch::new("threat")
-                            .large()
-                            .checked(threat)
-                            .disabled(!engine_on)
-                            .accessibility_label("Show threat")
-                            .on_click(move |_, _, cx| {
-                                let _ = on_threat.update(cx, |page, cx| page.toggle_threat(cx));
-                            }),
-                    ))
-                    .child(crate::widgets::setting_row(
-                        described(
-                            "Lichess cloud evaluation",
-                            Some("Sends positions to Lichess"),
-                        ),
-                        Switch::new("cloud")
-                            .large()
-                            .checked(cloud_on)
-                            .disabled(!allowed)
-                            .accessibility_label("Lichess cloud evaluation")
-                            .on_click(|on, _, cx| {
-                                let on = *on;
-                                crate::settings::change(cx, move |s| s.core.cloud_eval = on);
-                            }),
-                    ))
-                    .child(crate::widgets::setting_row(
-                        described("Engine lines", None),
-                        div().w(px(112.)).child(
-                            Select::new(&lines_choice)
-                                .small()
-                                .disabled(!engine_on && !cloud_on)
-                                .accessibility_label("Engine lines"),
-                        ),
-                    ))
-            });
+            .content(move |_, _, cx| engine_settings(&page, &lines_choice, cx));
         let status = self.engine_status(cx);
         let head = crate::engine_view::engine_head(
             crate::engine_view::EngineHead {
@@ -592,86 +464,13 @@ impl AnalysisPage {
             palette,
         );
         let threat = self.threat_position().is_some();
-        let cloud_line = (cloud_on && allowed && !using_cloud && !threat).then(|| {
-            let cloud_lines = self.cloud_lines(cx);
-            let text: AnyElement = match cloud_lines.first() {
-                Some(best) => {
-                    let pv = best.pv.clone();
-                    let first = pv_san(&self.node().fen, &pv, 1, self.root.variant())
-                        .first()
-                        .map(|played| played.san.clone())
-                        .unwrap_or_default();
-                    h_flex()
-                        .gap(px(4.))
-                        .child(format!(
-                            "Lichess cloud: {} at depth {} ·",
-                            format_eval(Some(best)),
-                            self.cloud
-                                .as_ref()
-                                .map(|cloud| cloud.depth)
-                                .unwrap_or_default()
-                        ))
-                        .child(
-                            div()
-                                .id("cloud-play")
-                                .role(Role::Button)
-                                .keyboard_focus(palette.primary)
-                                .aria_label(format!("Play {first}"))
-                                .underline()
-                                .cursor_pointer()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.play_line(&pv, pv.len().saturating_sub(1), cx)
-                                }))
-                                .child(format!("play {first}")),
-                        )
-                        .into_any_element()
-                }
-                None => div()
-                    .child(if self.cloud_busy {
-                        "Asking Lichess cloud…".to_string()
-                    } else {
-                        self.cloud_error.clone().unwrap_or_else(|| {
-                            "Lichess cloud has no evaluation of this position".into()
-                        })
-                    })
-                    .into_any_element(),
-            };
-            h_flex()
-                .gap(px(4.))
-                .text_size(px(12.))
-                .text_color(palette.text_muted)
-                .child(icon("cloud").size(px(12.)))
-                .child(text)
-        });
+        let cloud_line = (cloud_on && allowed && !using_cloud && !threat)
+            .then(|| self.render_cloud_line(cx, palette));
         let body: Option<AnyElement> = if self.engine_ready == Some(false)
             && self.lichess_engine.is_none()
             && !using_cloud
         {
-            Some(
-                h_flex()
-                    .gap(px(4.))
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(
-                        div()
-                            .id("setup-stockfish")
-                            .role(Role::Link)
-                            .keyboard_focus(palette.primary)
-                            .aria_label("Set up Stockfish")
-                            .underline()
-                            .cursor_pointer()
-                            .on_click(|_, window, cx| {
-                                kchess_ui_nav::shell::open_settings(
-                                    kchess_ui_nav::sections::Section::Engine,
-                                    window,
-                                    cx,
-                                )
-                            })
-                            .child("Set up Stockfish"),
-                    )
-                    .child("to see evaluations.")
-                    .into_any_element(),
-            )
+            Some(setup_stockfish(palette))
         } else if allowed && (engine_on || using_cloud) {
             Some(
                 {
@@ -706,6 +505,224 @@ impl AnalysisPage {
             .children(cloud_line)
             .children(body)
     }
+}
+
+impl AnalysisPage {
+    /// Lichess's cloud evaluation of the position, with its best move to play, or why there is
+    /// none.
+    fn render_cloud_line(&self, cx: &Context<Self>, palette: &Palette) -> Div {
+        let cloud_lines = self.cloud_lines(cx);
+        let text: AnyElement = match cloud_lines.first() {
+            Some(best) => {
+                let pv = best.pv.clone();
+                let first = pv_san(&self.node().fen, &pv, 1, self.root.variant())
+                    .first()
+                    .map(|played| played.san.clone())
+                    .unwrap_or_default();
+                h_flex()
+                    .gap(px(4.))
+                    .child(format!(
+                        "Lichess cloud: {} at depth {} ·",
+                        format_eval(Some(best)),
+                        self.cloud
+                            .as_ref()
+                            .map(|cloud| cloud.depth)
+                            .unwrap_or_default()
+                    ))
+                    .child(
+                        div()
+                            .id("cloud-play")
+                            .role(Role::Button)
+                            .keyboard_focus(palette.primary)
+                            .aria_label(format!("Play {first}"))
+                            .underline()
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.play_line(&pv, pv.len().saturating_sub(1), cx)
+                            }))
+                            .child(format!("play {first}")),
+                    )
+                    .into_any_element()
+            }
+            None => div()
+                .child(if self.cloud_busy {
+                    "Asking Lichess cloud…".to_string()
+                } else {
+                    self.cloud_error.clone().unwrap_or_else(|| {
+                        "Lichess cloud has no evaluation of this position".into()
+                    })
+                })
+                .into_any_element(),
+        };
+        h_flex()
+            .gap(px(4.))
+            .text_size(px(12.))
+            .text_color(palette.text_muted)
+            .child(icon("cloud").size(px(12.)))
+            .child(text)
+    }
+}
+
+/// The engine's settings, in their popover: the engine, infinite analysis, its arrows, the
+/// threat, Lichess's cloud evaluation and how many lines.
+fn engine_settings(
+    page: &WeakEntity<AnalysisPage>,
+    lines_choice: &Entity<SelectState<Vec<SharedString>>>,
+    cx: &mut App,
+) -> Div {
+    let engine_on = AnalysisPage::engine_on(cx);
+    let infinite = crate::prefs::get(cx).analysis_infinite.unwrap_or(false);
+    let arrows = crate::prefs::get(cx).analysis_arrows.unwrap_or(true);
+    let cloud_on = cx
+        .global::<SettingsHandle>()
+        .0
+        .read(cx)
+        .settings
+        .core
+        .cloud_eval;
+    let allowed = AnalysisPage::assistance_allowed(cx);
+    let palette = *cx.global::<Palette>();
+    let (on_infinite, on_arrows, on_threat) = (page.clone(), page.clone(), page.clone());
+    let threat = page.upgrade().is_some_and(|page| page.read(cx).threat);
+    // As in Settings: the title and hint take what the control leaves, so a long hint
+    // wraps inside the popover instead of running past its edge, and each control ends
+    // its row.
+    let described = |title: &'static str, hint: Option<&'static str>| {
+        crate::widgets::setting_info(title, hint.map(SharedString::new_static), &palette).flex_1()
+    };
+    v_flex()
+        .w(px(260.))
+        .gap(px(12.))
+        .p(px(4.))
+        .children(
+            engine_choice(page, cx)
+                .map(|choice| crate::widgets::setting_row(described("Engine", None), choice)),
+        )
+        .child(crate::widgets::setting_row(
+            described("Infinite analysis", Some("Keep searching past depth 26")),
+            infinite_switch(on_infinite.clone(), infinite, engine_on),
+        ))
+        .child(crate::widgets::setting_row(
+            described("Show engine arrows", None),
+            arrows_switch(on_arrows.clone(), arrows, engine_on),
+        ))
+        .child(crate::widgets::setting_row(
+            described(
+                "Show threat",
+                Some("The opponent's best move if it were their turn (X)"),
+            ),
+            Switch::new("threat")
+                .large()
+                .checked(threat)
+                .disabled(!engine_on)
+                .accessibility_label("Show threat")
+                .on_click(move |_, _, cx| {
+                    let _ = on_threat.update(cx, |page, cx| page.toggle_threat(cx));
+                }),
+        ))
+        .child(crate::widgets::setting_row(
+            described(
+                "Lichess cloud evaluation",
+                Some("Sends positions to Lichess"),
+            ),
+            Switch::new("cloud")
+                .large()
+                .checked(cloud_on)
+                .disabled(!allowed)
+                .accessibility_label("Lichess cloud evaluation")
+                .on_click(|on, _, cx| {
+                    let on = *on;
+                    crate::settings::change(cx, move |s| s.core.cloud_eval = on);
+                }),
+        ))
+        .child(crate::widgets::setting_row(
+            described("Engine lines", None),
+            div().w(px(112.)).child(
+                Select::new(lines_choice)
+                    .small()
+                    .disabled(!engine_on && !cloud_on)
+                    .accessibility_label("Engine lines"),
+            ),
+        ))
+}
+
+/// Infinite analysis, which keeps searching past depth 26; a notice offers to undo it.
+fn infinite_switch(page: WeakEntity<AnalysisPage>, infinite: bool, engine_on: bool) -> Switch {
+    Switch::new("infinite")
+        .large()
+        .checked(infinite)
+        .disabled(!engine_on)
+        .accessibility_label("Infinite analysis")
+        .on_click(move |on, window, cx| {
+            let on = *on;
+            let set = {
+                let page = page.clone();
+                move |on: bool, cx: &mut App| {
+                    crate::prefs::set(cx, ViewPreference::AnalysisInfinite(Some(on)));
+                    let _ = page.update(cx, |page, cx| page.engine_changed(cx));
+                }
+            };
+            set(on, cx);
+            crate::setting_notice::offer(
+                crate::setting_notice::switched("Infinite analysis", on),
+                move |_, cx| set(!on, cx),
+                window,
+                cx,
+            );
+        })
+}
+
+/// The engine's arrows on the board; a notice offers to undo the change.
+fn arrows_switch(page: WeakEntity<AnalysisPage>, arrows: bool, engine_on: bool) -> Switch {
+    Switch::new("arrows")
+        .large()
+        .checked(arrows)
+        .disabled(!engine_on)
+        .accessibility_label("Show engine arrows")
+        .on_click(move |on, window, cx| {
+            let on = *on;
+            let set = {
+                let page = page.clone();
+                move |on: bool, cx: &mut App| {
+                    crate::prefs::set(cx, ViewPreference::AnalysisArrows(Some(on)));
+                    page.update(cx, |page, cx| page.redraw(cx)).ok();
+                }
+            };
+            set(on, cx);
+            crate::setting_notice::offer(
+                crate::setting_notice::switched("Engine arrows", on),
+                move |_, cx| set(!on, cx),
+                window,
+                cx,
+            );
+        })
+}
+
+/// No engine yet: a link to set up Stockfish.
+fn setup_stockfish(palette: &Palette) -> AnyElement {
+    h_flex()
+        .gap(px(4.))
+        .text_size(px(12.))
+        .text_color(palette.text_muted)
+        .child(
+            div()
+                .id("setup-stockfish")
+                .role(Role::Link)
+                .keyboard_focus(palette.primary)
+                .aria_label("Set up Stockfish")
+                .underline()
+                .cursor_pointer()
+                .on_click(|_, window, cx| {
+                    kchess_ui_nav::shell::open_settings(
+                        kchess_ui_nav::sections::Section::Engine,
+                        window,
+                        cx,
+                    )
+                })
+                .child("Set up Stockfish"),
+        )
+        .child("to see evaluations.")
+        .into_any_element()
 }
 
 impl AnalysisPage {
