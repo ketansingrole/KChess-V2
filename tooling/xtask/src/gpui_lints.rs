@@ -11,7 +11,9 @@
 //! - `notify_in_render`: `cx.notify()` in `render` asks for another frame every frame.
 //! - `update_in_render`: `entity.update(cx, …)` in `render` changes state while drawing it.
 //! - `assign_in_render`: `self.field = …` in `render` changes the view's own state while drawing
-//!   it: Home once made a new board there whenever a key it formatted every frame changed.
+//!   it: Home once made a new board there whenever a key it formatted every frame changed. So do
+//!   `self.field.retain(…)` (and `insert`, `take`, `get_or_insert_with`…) and
+//!   `mem::take(&mut self.field)`.
 //! - `blocking_in_render`: the disk, a process or a sleep in `render` stops every window.
 //! - `reentrant_update`: `x.update(cx, |…| x.update(…))` borrows the entity twice: GPUI panics.
 //! - `unlogged_failure`: a failure's message reaches the page (`Err(cause) => this.error =
@@ -33,6 +35,11 @@
 //! - `icon_per_label`: one label, one icon, across the app: Follow player was a plus on one page
 //!   and a person-plus on another, Reconnect a link on four and a sign-in arrow on two. A label
 //!   that names a different action on one page says so on the line before (`allow`).
+//!
+//! `render` is read with every method of its type it calls on `self`, in any file of its crate,
+//! and the methods those call (`drawn_through`): a helper `render` draws through is held to its
+//! rules. A closure in them that names a borrowed `self` runs while they do (a listener is
+//! `'static`, so it cannot borrow the view), and is read too.
 //!
 //! A line that must stay says why on the line before: `// gpui-lints: allow(<lint>) <reason>`.
 
@@ -64,6 +71,29 @@ const BLOCKING_CALLS: [(&str, &str); 6] = [
     ("Path", "exists"),
 ];
 
+/// Methods that change the collection or option they are called on: `self.previews.retain(…)`
+/// in `render` changes the view's state as `self.field = …` does.
+const FIELD_WRITES: [&str; 18] = [
+    "retain",
+    "insert",
+    "remove",
+    "push",
+    "push_back",
+    "push_front",
+    "clear",
+    "truncate",
+    "extend",
+    "drain",
+    "append",
+    "pop",
+    "take",
+    "get_or_insert",
+    "get_or_insert_with",
+    "sort",
+    "sort_by",
+    "sort_by_key",
+];
+
 /// Methods that ask the disk about a path, in `render`.
 const BLOCKING_METHODS: [&str; 7] = [
     "exists",
@@ -75,36 +105,39 @@ const BLOCKING_METHODS: [&str; 7] = [
     "symlink_metadata",
 ];
 
-/// Every finding in `text`, a file of the app's sources; tests and test modules are left out.
+/// Every finding in `text`, a file of the app's sources, with what its views draw through;
+/// tests and test modules are left out.
 #[cfg(test)]
 fn lint(text: &str) -> std::result::Result<Vec<Finding>, String> {
-    read(text).map(|(found, _)| found)
+    let file = syn::parse_file(text).map_err(|cause| cause.to_string())?;
+    let (mut found, _) = read(&file, text);
+    let lines: Vec<&str> = text.lines().collect();
+    found.extend(
+        drawn_through(&[("", &file)])
+            .into_iter()
+            .map(|(_, finding)| finding)
+            .filter(|finding| !allowed(&lines, finding.line, finding.lint)),
+    );
+    found.sort_by_key(|finding| finding.line);
+    Ok(found)
 }
 
-/// `lint`'s findings, and the labelled buttons `icon_per_label` compares across files.
-fn read(text: &str) -> std::result::Result<(Vec<Finding>, Vec<Labelled>), String> {
-    let file = syn::parse_file(text).map_err(|cause| cause.to_string())?;
+/// `file`'s own findings, and the labelled buttons `icon_per_label` compares across files.
+fn read(file: &syn::File, text: &str) -> (Vec<Finding>, Vec<Labelled>) {
     let mut lints = Lints::default();
-    lints.visit_file(&file);
+    lints.visit_file(file);
     let lines: Vec<&str> = text.lines().collect();
-    let allowed = |line: usize, lint: &str| {
-        let marker = format!("gpui-lints: allow({lint})");
-        (line >= 2)
-            .then(|| lines.get(line - 2))
-            .flatten()
-            .is_some_and(|before| before.contains(&marker))
-    };
     let found = lints
         .found
         .into_iter()
-        .filter(|finding| !allowed(finding.line, finding.lint))
+        .filter(|finding| !allowed(&lines, finding.line, finding.lint))
         .collect();
     let labelled = lints
         .labelled
         .into_iter()
-        .filter(|button| !allowed(button.line, "icon_per_label"))
+        .filter(|button| !allowed(&lines, button.line, "icon_per_label"))
         .collect();
-    Ok((found, labelled))
+    (found, labelled)
 }
 
 /// The string a literal expression writes (`"Reconnect"`).
@@ -241,7 +274,10 @@ impl<'ast> Visit<'ast> for Lints {
                     None => name.starts_with("render_"),
                 };
                 if draws {
-                    let mut render = InRender { lints: self };
+                    let mut render = InRender {
+                        lints: self,
+                        borrowed: borrows_self(&function.sig),
+                    };
                     render.visit_block(&function.block);
                 }
             }
@@ -838,14 +874,23 @@ impl<'ast> Visit<'ast> for SameUpdate<'_> {
     }
 }
 
-/// A view's `render` body, outside its closures and async blocks.
+/// A view's `render` body, outside its closures and async blocks, but for the closures that
+/// borrow the view, which run before it returns.
 struct InRender<'a> {
     lints: &'a mut Lints,
+    /// The view is borrowed (`&self`, `&mut self`), so a closure naming `self` cannot outlive
+    /// the frame: it is an iterator's `map`, an `unwrap_or_else`, never a listener (which is
+    /// `'static`). A `RenderOnce` owns its `self` and may move it into a listener.
+    borrowed: bool,
 }
 
 impl<'ast> Visit<'ast> for InRender<'_> {
-    fn visit_expr_closure(&mut self, _: &'ast syn::ExprClosure) {
-        // Handlers and listeners run later, outside the frame.
+    fn visit_expr_closure(&mut self, closure: &'ast syn::ExprClosure) {
+        // Handlers and listeners run later, outside the frame; a closure borrowing the view
+        // runs now.
+        if self.borrowed && closure.asyncness.is_none() && names_self(&closure.body) {
+            visit::visit_expr_closure(self, closure);
+        }
     }
 
     fn visit_expr_async(&mut self, _: &'ast syn::ExprAsync) {}
@@ -886,6 +931,9 @@ impl<'ast> Visit<'ast> for InRender<'_> {
 
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         let method = call.method.to_string();
+        if FIELD_WRITES.contains(&method.as_str()) {
+            self.assigned_at(&call.receiver, call.method.span());
+        }
         if method == "notify" && call.args.is_empty() {
             self.lints.report(
                 call.method.span(),
@@ -921,6 +969,15 @@ impl<'ast> Visit<'ast> for InRender<'_> {
                 .iter()
                 .map(|segment| segment.ident.to_string())
                 .collect();
+            // `std::mem::take(&mut self.stale)`: a flag cleared while drawing.
+            if let [.., module, function] = segments.as_slice()
+                && module == "mem"
+                && matches!(function.as_str(), "take" | "replace" | "swap")
+                && let Some(syn::Expr::Reference(place)) = call.args.first()
+                && place.mutability.is_some()
+            {
+                self.assigned(&place.expr);
+            }
             if let [.., module, function] = segments.as_slice() {
                 let blocking = BLOCKING_CALLS
                     .iter()
@@ -945,6 +1002,11 @@ impl InRender<'_> {
     /// `self.field = …` (or `+=`, or into a field of a field): the view's state changed while
     /// drawing it.
     fn assigned(&mut self, place: &syn::Expr) {
+        self.assigned_at(place, place.span());
+    }
+
+    /// As `assigned`, reported where `at` is (a method's name, after a chain's line breaks).
+    fn assigned_at(&mut self, place: &syn::Expr, at: Span) {
         let mut root = place;
         loop {
             root = match root {
@@ -956,7 +1018,7 @@ impl InRender<'_> {
         let of_self = matches!(root, syn::Expr::Path(path) if path.path.is_ident("self"));
         if of_self && !std::ptr::eq(root, place) {
             self.lints.report(
-                place.span(),
+                at,
                 "assign_in_render",
                 "`render` changes the view's state while drawing it: change it where its inputs \
                  change (the handler, task or subscription that learned of it), and let `render` \
@@ -964,6 +1026,198 @@ impl InRender<'_> {
             );
         }
     }
+}
+
+/// Whether a method borrows its `self` (`&self`, `&mut self`) rather than owning it.
+fn borrows_self(sig: &syn::Signature) -> bool {
+    sig.receiver()
+        .is_some_and(|receiver| matches!(receiver.kind, syn::ReceiverKind::Reference(..)))
+}
+
+/// Whether `self` appears in `expr`, macros' tokens included.
+fn names_self(expr: &syn::Expr) -> bool {
+    fn in_tokens(tokens: proc_macro2::TokenStream) -> bool {
+        tokens.into_iter().any(|token| match token {
+            proc_macro2::TokenTree::Ident(ident) => ident == "self",
+            proc_macro2::TokenTree::Group(group) => in_tokens(group.stream()),
+            _ => false,
+        })
+    }
+    in_tokens(quote::ToTokens::to_token_stream(expr))
+}
+
+/// One method of an impl block in the app's sources, for following `render` into the methods
+/// it draws through.
+struct Method<'a> {
+    file: usize,
+    /// The crate's source folder and the type, which name the impl's `self`.
+    owner: (String, String),
+    item: &'a syn::ImplItemFn,
+    /// Read by `Lints` itself: a view's `render`, or a `render_*` part.
+    draws: bool,
+}
+
+/// The methods of every impl block in `file`, outside tests, but `Render`'s own `render`'s
+/// siblings (`layout`), which `render` never calls as `self.…`.
+struct Impls<'a, 'f> {
+    file: usize,
+    folder: &'f str,
+    found: &'f mut Vec<Method<'a>>,
+}
+
+impl<'a> Visit<'a> for Impls<'a, '_> {
+    fn visit_item_mod(&mut self, item: &'a syn::ItemMod) {
+        if !is_test(&item.attrs) {
+            visit::visit_item_mod(self, item);
+        }
+    }
+
+    fn visit_item_impl(&mut self, item: &'a syn::ItemImpl) {
+        if is_test(&item.attrs) {
+            return;
+        }
+        let syn::Type::Path(owner) = &*item.self_ty else {
+            return;
+        };
+        let Some(owner) = owner.path.segments.last() else {
+            return;
+        };
+        let view = item.trait_.as_ref().is_some_and(|(path, _)| {
+            path.segments
+                .last()
+                .is_some_and(|last| last.ident == "Render" || last.ident == "RenderOnce")
+        });
+        for inner in &item.items {
+            if let syn::ImplItem::Fn(function) = inner
+                && !is_test(&function.attrs)
+            {
+                let name = function.sig.ident.to_string();
+                if view && name != "render" {
+                    continue;
+                }
+                self.found.push(Method {
+                    file: self.file,
+                    owner: (self.folder.to_string(), owner.ident.to_string()),
+                    item: function,
+                    draws: if view {
+                        true
+                    } else {
+                        name.starts_with("render_")
+                    },
+                });
+            }
+        }
+    }
+}
+
+/// The methods a body calls on its own `self` (`self.chat_dock(cx)`), where they run while it
+/// does: outside listeners and async blocks.
+struct SelfCalls {
+    borrowed: bool,
+    names: Vec<String>,
+}
+
+impl<'ast> Visit<'ast> for SelfCalls {
+    fn visit_expr_closure(&mut self, closure: &'ast syn::ExprClosure) {
+        if self.borrowed && closure.asyncness.is_none() && names_self(&closure.body) {
+            visit::visit_expr_closure(self, closure);
+        }
+    }
+
+    fn visit_expr_async(&mut self, _: &'ast syn::ExprAsync) {}
+
+    fn visit_item(&mut self, _: &'ast syn::Item) {}
+
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        for expr in macro_exprs(mac) {
+            self.visit_expr(&expr);
+        }
+    }
+
+    fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
+        if matches!(&*call.receiver, syn::Expr::Path(path) if path.path.is_ident("self")) {
+            self.names.push(call.method.to_string());
+        }
+        visit::visit_expr_method_call(self, call);
+    }
+}
+
+/// What `render`, and the `render_*` parts, draw through: the methods of their own type they
+/// call on `self`, in any file of the crate, and those those call, which are held to `render`'s
+/// rules. The Online page's `chat_dock`, which `render` drew through `game_view`, marked the
+/// chat read while drawing it. Each finding names the file it is in (`files`' index).
+fn drawn_through(files: &[(&str, &syn::File)]) -> Vec<(usize, Finding)> {
+    let mut methods = Vec::new();
+    for (index, (path, file)) in files.iter().enumerate() {
+        let folder = APP_SOURCES
+            .iter()
+            .find(|dir| path.starts_with(*dir))
+            .copied()
+            .unwrap_or_default();
+        Impls {
+            file: index,
+            folder,
+            found: &mut methods,
+        }
+        .visit_file(file);
+    }
+    let mut by_name: std::collections::HashMap<(&(String, String), String), Vec<usize>> =
+        std::collections::HashMap::new();
+    for (index, method) in methods.iter().enumerate() {
+        by_name
+            .entry((&method.owner, method.item.sig.ident.to_string()))
+            .or_default()
+            .push(index);
+    }
+    // Each method drawn through, by the `render` or part it is first reached from.
+    let mut reached: Vec<Option<String>> = vec![None; methods.len()];
+    let mut queue: Vec<usize> = (0..methods.len()).filter(|&i| methods[i].draws).collect();
+    while let Some(at) = queue.pop() {
+        let method = &methods[at];
+        let from = reached[at]
+            .clone()
+            .unwrap_or_else(|| method.item.sig.ident.to_string());
+        let mut calls = SelfCalls {
+            borrowed: borrows_self(&method.item.sig),
+            names: Vec::new(),
+        };
+        calls.visit_block(&method.item.block);
+        for name in calls.names {
+            for &callee in by_name.get(&(&method.owner, name)).into_iter().flatten() {
+                if !methods[callee].draws && reached[callee].is_none() {
+                    reached[callee] = Some(from.clone());
+                    queue.push(callee);
+                }
+            }
+        }
+    }
+    let mut found = Vec::new();
+    for (method, from) in methods.iter().zip(reached) {
+        let Some(from) = from else {
+            continue;
+        };
+        let mut lints = Lints::default();
+        InRender {
+            lints: &mut lints,
+            borrowed: borrows_self(&method.item.sig),
+        }
+        .visit_block(&method.item.block);
+        let name = &method.item.sig.ident;
+        found.extend(lints.found.into_iter().map(|finding| {
+            let message = format!("{} (`{name}` is drawn by `{from}`)", finding.message);
+            (method.file, Finding { message, ..finding })
+        }));
+    }
+    found
+}
+
+/// Whether the line before `line` of `lines` allows `lint` there.
+fn allowed(lines: &[&str], line: usize, lint: &str) -> bool {
+    let marker = format!("gpui-lints: allow({lint})");
+    (line >= 2)
+        .then(|| lines.get(line - 2))
+        .flatten()
+        .is_some_and(|before| before.contains(&marker))
 }
 
 /// Whether `path` holds only tests.
@@ -979,8 +1233,10 @@ pub fn check(repo: &Path) -> Result {
     }
     let mut found = Vec::new();
     let mut labelled = Vec::new();
+    let mut parsed = Vec::new();
     for (path, text) in files.iter().filter(|(path, _)| !is_test_file(path)) {
-        let (findings, buttons) = read(text).map_err(|cause| format!("{path}: {cause}"))?;
+        let file = syn::parse_file(text).map_err(|cause| format!("{path}: {cause}"))?;
+        let (findings, buttons) = read(&file, text);
         labelled.extend(buttons.into_iter().map(|button| (path.clone(), button)));
         found.extend(findings.into_iter().map(|finding| {
             format!(
@@ -988,6 +1244,19 @@ pub fn check(repo: &Path) -> Result {
                 finding.line, finding.lint, finding.message
             )
         }));
+        parsed.push((path.as_str(), text.as_str(), file));
+    }
+    let syntax: Vec<(&str, &syn::File)> =
+        parsed.iter().map(|(path, _, file)| (*path, file)).collect();
+    for (index, finding) in drawn_through(&syntax) {
+        let (path, text, _) = &parsed[index];
+        let lines: Vec<&str> = text.lines().collect();
+        if !allowed(&lines, finding.line, finding.lint) {
+            found.push(format!(
+                "{path}:{}: {}: {}",
+                finding.line, finding.lint, finding.message
+            ));
+        }
     }
     found.extend(mixed_icons(&labelled));
     if found.is_empty() {
@@ -1055,7 +1324,7 @@ impl Render for Home {
         }
         let later = cx.listener(|this, _, _, cx| {
             this.flipped = true;
-            self.flipped = true;
+            this.board = None;
         });
         // gpui-lints: allow(assign_in_render) a tick reads it
         self.faces = [true, false];
@@ -1071,6 +1340,143 @@ impl Render for Home {
                 ("assign_in_render", 9)
             ]
         );
+    }
+
+    #[test]
+    fn what_render_draws_through_is_read_as_render() {
+        let text = r#"
+impl Render for Online {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let rows: Vec<_> = self.games.iter().map(|game| self.row(game, cx)).collect();
+        div().children(rows).child(self.game_view(cx))
+    }
+}
+impl Online {
+    fn game_view(&mut self, cx: &mut Context<Self>) -> Div {
+        div().children(self.chat_dock(cx))
+    }
+    fn chat_dock(&mut self, cx: &mut Context<Self>) -> Option<Div> {
+        self.chat_read = 3;
+        None
+    }
+    fn row(&self, game: &Game, cx: &mut Context<Self>) -> Div {
+        self.board.update(cx, |board, cx| board.show(game, cx));
+        div()
+    }
+    fn open_chat(&mut self, cx: &mut Context<Self>) {
+        self.chat_read = 0;
+        cx.notify();
+    }
+}
+impl Lobby {
+    fn chat_dock(&mut self) {
+        self.chat_read = 1;
+    }
+}
+"#;
+        assert_eq!(
+            lints_of(text),
+            [("assign_in_render", 13), ("update_in_render", 17)]
+        );
+        let found = lint(text).expect("the snippet parses");
+        assert!(
+            found[0]
+                .message
+                .ends_with("(`chat_dock` is drawn by `render`)"),
+            "{}",
+            found[0].message
+        );
+    }
+
+    #[test]
+    fn a_method_drawn_through_is_found_in_another_file_of_its_crate() {
+        let view = r#"
+impl Render for Online {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().children(self.chat_dock(cx))
+    }
+}
+"#;
+        let chat = r#"
+impl Online {
+    fn chat_dock(&mut self, cx: &mut Context<Self>) -> Option<Div> {
+        // gpui-lints: allow(notify_in_render) the fault this test allows
+        cx.notify();
+        self.chat_read = 3;
+        None
+    }
+}
+"#;
+        let parse = |text| syn::parse_file(text).expect("the snippet parses");
+        let (view, chat) = (parse(view), parse(chat));
+        let in_crate = |path| -> Vec<(usize, &'static str, usize)> {
+            drawn_through(&[("apps/gpui/src/online.rs", &view), (path, &chat)])
+                .into_iter()
+                .map(|(file, finding)| (file, finding.lint, finding.line))
+                .collect()
+        };
+        // The allow is read where `check` reads the file; `drawn_through` finds both.
+        assert_eq!(
+            in_crate("apps/gpui/src/online/chat.rs"),
+            [(1, "notify_in_render", 5), (1, "assign_in_render", 6)]
+        );
+        // Another crate's `Online` is another type.
+        assert!(in_crate("crates/kchess-ui/src/online.rs").is_empty());
+    }
+
+    #[test]
+    fn a_field_changed_by_its_methods_in_render_is_found() {
+        let text = r#"
+impl Render for Openings {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let recent = self.recent.iter().take(3).collect::<Vec<_>>();
+        let name = self.name.replace("-", " ");
+        self.previews.retain(|key| recent.contains(key));
+        if std::mem::take(&mut self.focus_line) {
+            window.focus(&self.focus, cx);
+        }
+        let board = self.board.get_or_insert_with(|| cx.new(|_| Board::new()));
+        let shown = std::mem::take(&mut shown);
+        div()
+    }
+}
+"#;
+        assert_eq!(
+            lints_of(text),
+            [
+                ("assign_in_render", 6),
+                ("assign_in_render", 7),
+                ("assign_in_render", 10)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_closure_borrowing_the_view_runs_while_it_draws() {
+        let text = r#"
+impl Render for Endgames {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let lesson = self.lesson.clone().unwrap_or_else(|| {
+            let lesson = cx.new(|cx| Lesson::new(window, cx));
+            self.lesson = Some(lesson.clone());
+            lesson
+        });
+        div().child(lesson).on_click(cx.listener(|this, _, _, cx| {
+            this.lesson = None;
+            cx.notify();
+        }))
+    }
+}
+impl RenderOnce for Card {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        div().on_click(move |_, window, cx| {
+            (self.on_click)(window, cx);
+            cx.notify();
+        })
+    }
+}
+"#;
+        assert_eq!(lints_of(text), [("assign_in_render", 6)]);
     }
 
     #[test]
@@ -1205,7 +1611,8 @@ fn bar() -> Div {
             ("players.rs", players),
             ("history.rs", history),
         ] {
-            let (_, found) = read(text).expect("the snippet parses");
+            let file = syn::parse_file(text).expect("the snippet parses");
+            let (_, found) = read(&file, text);
             buttons.extend(found.into_iter().map(|button| (path.to_string(), button)));
         }
         let found = mixed_icons(&buttons);
