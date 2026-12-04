@@ -15156,6 +15156,20 @@
         "card"
       ]
     },
+    "RunDetailValue": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number",
+          "format": "double"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
     "RunInput": {
       "type": "object",
       "properties": {
@@ -15171,7 +15185,9 @@
         },
         "detail": {
           "type": "object",
-          "additionalProperties": true
+          "additionalProperties": {
+            "$ref": "#/$defs/RunDetailValue"
+          }
         }
       },
       "required": [
@@ -15214,7 +15230,9 @@
         },
         "detail": {
           "type": "object",
-          "additionalProperties": true
+          "additionalProperties": {
+            "$ref": "#/$defs/RunDetailValue"
+          }
         },
         "playedAt": {
           "type": "integer",
@@ -16557,7 +16575,9 @@
               "type": "string",
               "const": "restore"
             },
-            "study": true
+            "study": {
+              "$ref": "#/$defs/Study"
+            }
           },
           "required": [
             "op",

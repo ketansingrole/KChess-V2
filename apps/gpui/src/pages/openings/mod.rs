@@ -72,7 +72,7 @@ const GROUPS: [(&str, &str, &[&str]); 4] = [
     ("other", "Other", &[]),
 ];
 
-// An opening chosen to drill or opened lately, as Practice keeps it too (`kchess_board::game`).
+// An opening chosen to drill or opened lately, as Practice keeps it too (`kchess_ui_board::game`).
 pub use crate::game::OpeningChoice;
 
 mod catalog;
@@ -446,9 +446,11 @@ impl OpeningsPage {
                     opening.map_or_else(|| "Starting position".to_string(), |(name, _)| name);
                 Self::train(OpeningChoice { name, moves: line }, window, cx);
             }
-            Action::Analyse => {
-                kchess_board::analysis::open(kchess_board::analysis::Open::Line(line), window, cx)
-            }
+            Action::Analyse => kchess_ui_board::analysis::open(
+                kchess_ui_board::analysis::Open::Line(line),
+                window,
+                cx,
+            ),
             Action::Puzzles => {
                 if let Some((name, _)) = opening {
                     crate::pages::puzzles::open_opening(&name, window, cx);

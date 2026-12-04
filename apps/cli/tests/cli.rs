@@ -2,6 +2,10 @@
 //! played through stdin and saved to the library, and the errors of commands it cannot run.
 
 #![allow(
+    clippy::disallowed_types,
+    reason = "tests write their fixtures as JSON"
+)]
+#![allow(
     clippy::disallowed_methods,
     reason = "a test waits for the programs it runs, on its own thread (allowed: some platforms run none)"
 )]

@@ -4,7 +4,7 @@
 //! that went red only on CI passed here first: an event that came after an answer (#487), a wait
 //! that ran out, work that started a thread per core. `--slow` builds the tests as usual, then runs
 //! them held to a few slow cores with `KCHESS_CORES=2`, the app's core answers and events late by
-//! a seeded delay (`KCHESS_TEST_JITTER`, `kchess-app`'s `jitter.rs`), and runs the tests the branch
+//! a seeded delay (`KCHESS_TEST_JITTER`, `kchess-ui-app`'s `jitter.rs`), and runs the tests the branch
 //! changed `--repeat` times over (10 by default), since a race shows in one run of many.
 
 use std::path::Path;

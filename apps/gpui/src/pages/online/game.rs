@@ -1280,8 +1280,8 @@ fn analyse(window: &mut Window, cx: &mut App) {
         account: Some(model.online_account.clone()),
         ..PlayedGame::new(online.setup().clone(), online.moves(), color, white, black)
     };
-    kchess_board::analysis::open(
-        kchess_board::analysis::Open::Played { game, review: true },
+    kchess_ui_board::analysis::open(
+        kchess_ui_board::analysis::Open::Played { game, review: true },
         window,
         cx,
     );

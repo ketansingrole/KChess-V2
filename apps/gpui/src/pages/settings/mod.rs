@@ -51,8 +51,8 @@ use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
 use crate::widgets::{self, columns};
 
-// Its categories, as other pages open Settings at one (`kchess_nav::sections`).
-pub use kchess_nav::sections::{Section, SectionGroup};
+// Its categories, as other pages open Settings at one (`kchess_ui_nav::sections`).
+pub use kchess_ui_nav::sections::{Section, SectionGroup};
 
 /// The light and dark choice, as Settings and Quick Pick offer it: its name and icon.
 pub const APPEARANCES: [(Appearance, &str, &str); 3] = [
@@ -234,8 +234,7 @@ struct Rung {
 
 /// A ladder level's id as Settings stores it.
 fn level_id(id: &str) -> Result<EngineLevel, String> {
-    serde_json::from_value(serde_json::Value::String(id.into()))
-        .map_err(|cause| format!("engine level {id}: {cause}"))
+    EngineLevel::from_key(id).ok_or_else(|| format!("engine level {id}: not one KChess has"))
 }
 
 pub struct SettingsPage {
@@ -295,7 +294,7 @@ pub struct SettingsPage {
     voice_model_error: Option<SharedString>,
     voice_downloading: bool,
     /// The endgame tablebases, a download's progress and what went wrong.
-    tablebases: Entity<kchess_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
+    tablebases: Entity<kchess_ui_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
     tablebase_progress: Option<kchess_contracts::types::TablebaseProgress>,
     /// Why the last download or delete failed, until the next one.
     tablebase_error: Option<SharedString>,
@@ -360,7 +359,7 @@ impl SettingsPage {
             gpui_kit::component::input::InputState::new(window, cx)
                 .placeholder("Chess.com username")
         });
-        let tablebases = kchess_app::live::Live::new(
+        let tablebases = kchess_ui_app::live::Live::new(
             kchess_contracts::calls::TablebaseStatus {},
             "tablebases",
             cx,
@@ -820,18 +819,22 @@ impl SettingsPage {
                     |s, value| s.frontend.promotion = value,
                     palette,
                 ),
-                Some(defaults::Reset::new("promotion", settings, |d| {
-                    name_of(&PROMOTIONS, d.frontend.promotion)
-                })),
+                Some(defaults::Reset::new(
+                    kchess_ui_app::settings::SettingKey::Promotion,
+                    settings,
+                    |d| name_of(&PROMOTIONS, d.frontend.promotion),
+                )),
                 palette,
             )
             .stacked(
                 "Computer levels",
                 Some("Approximate engine ratings"),
                 checkboxes,
-                Some(defaults::Reset::new("engineLevels", settings, |d| {
-                    format!("{} levels", d.core.engine_levels.len()).into()
-                })),
+                Some(defaults::Reset::new(
+                    kchess_ui_app::settings::SettingKey::EngineLevels,
+                    settings,
+                    |d| format!("{} levels", d.core.engine_levels.len()).into(),
+                )),
                 palette,
             );
         for id in ["opening-names", "blindfold", "zen-mode", "puzzle-next"] {
@@ -863,9 +866,11 @@ impl SettingsPage {
                 widgets::setting_field(
                     Select::new(&self.poll).accessibility_label("Check correspondence games"),
                 ),
-                Some(defaults::Reset::new("correspondencePoll", settings, |d| {
-                    name_of(&POLL, d.core.correspondence_poll)
-                })),
+                Some(defaults::Reset::new(
+                    kchess_ui_app::settings::SettingKey::CorrespondencePoll,
+                    settings,
+                    |d| name_of(&POLL, d.core.correspondence_poll),
+                )),
                 palette,
             )
             .card(palette)
@@ -889,9 +894,11 @@ impl SettingsPage {
                         .disabled(!frontend.sound_enabled)
                         .accessibility_label("Volume"),
                 ),
-                Some(defaults::Reset::new("soundVolume", settings, |d| {
-                    format!("{}%", (d.frontend.sound_volume * 100.).round()).into()
-                })),
+                Some(defaults::Reset::new(
+                    kchess_ui_app::settings::SettingKey::SoundVolume,
+                    settings,
+                    |d| format!("{}%", (d.frontend.sound_volume * 100.).round()).into(),
+                )),
                 palette,
             )
             .card(palette)
@@ -977,9 +984,11 @@ impl SettingsPage {
                     },
                     palette,
                 ),
-                Some(defaults::Reset::new("closeAction", settings, |d| {
-                    name_of(&CLOSES, crate::background::chosen(d.frontend.close_action))
-                })),
+                Some(defaults::Reset::new(
+                    kchess_ui_app::settings::SettingKey::CloseAction,
+                    settings,
+                    |d| name_of(&CLOSES, crate::background::chosen(d.frontend.close_action)),
+                )),
                 palette,
             )
             .switch("show-tray", settings, true, palette);

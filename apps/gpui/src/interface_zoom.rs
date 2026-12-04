@@ -9,11 +9,24 @@ use std::path::Path;
 use crate::prefs::ViewPreference;
 use gpui_kit::*;
 #[cfg(target_os = "macos")]
-use kchess_nav::shell::TOPBAR_HEIGHT;
-use serde_json::Value;
+use kchess_ui_nav::shell::TOPBAR_HEIGHT;
 
 /// Where releases before the setting was a view preference kept it, as `{"zoom": …}`.
 const LEGACY_FILE: &str = "interface-zoom.json";
+
+/// That file: `zoom` a percent, or `"auto"` (or anything else, which reads as Auto).
+#[derive(serde::Deserialize)]
+struct LegacyFile {
+    #[serde(default)]
+    zoom: Option<LegacyZoom>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum LegacyZoom {
+    Percent(u64),
+    Other(serde::de::IgnoredAny),
+}
 
 pub const PERCENTS: [u16; 13] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300];
 
@@ -39,9 +52,13 @@ impl Setting {
             .map_or(Setting::Auto, Setting::Percent)
     }
 
-    /// The setting in an earlier release's file.
-    fn parse(value: &Value) -> Setting {
-        Setting::of(value.as_u64().and_then(|n| u16::try_from(n).ok()))
+    /// The setting in an earlier release's file; `None` when the file is not one.
+    fn parse(text: &str) -> Option<Setting> {
+        let saved: LegacyFile = serde_json::from_str(text).ok()?;
+        Some(Setting::of(match saved.zoom {
+            Some(LegacyZoom::Percent(n)) => u16::try_from(n).ok(),
+            Some(LegacyZoom::Other(_)) | None => None,
+        }))
     }
 
     /// The preference that keeps it: Auto keeps none.
@@ -91,8 +108,7 @@ pub fn setting(cx: &App) -> Setting {
 /// `interface-zoom.json`), once, after the view preferences are read and before the window opens.
 pub fn init(profile: &Path, cx: &mut App) {
     crate::prefs::take_file(cx, &profile.join(LEGACY_FILE), |text| {
-        let saved: Value = serde_json::from_str(text).ok()?;
-        Some(Setting::parse(&saved["zoom"]).kept())
+        Setting::parse(text).map(Setting::kept)
     });
 }
 
@@ -146,7 +162,6 @@ pub fn step_window(direction: i8, window: &mut Window, cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::{Setting, auto_percent, step};
-    use serde_json::json;
 
     #[test]
     fn auto_scales_up_only_for_workspaces_larger_than_1440p() {
@@ -187,10 +202,16 @@ mod tests {
 
     #[test]
     fn only_auto_and_the_steps_are_read() {
-        assert_eq!(Setting::parse(&json!("auto")), Setting::Auto);
-        assert_eq!(Setting::parse(&json!(125)), Setting::Percent(125));
-        assert_eq!(Setting::parse(&json!(133)), Setting::Auto);
-        assert_eq!(Setting::parse(&json!("125")), Setting::Auto);
+        assert_eq!(Setting::parse(r#"{"zoom": "auto"}"#), Some(Setting::Auto));
+        assert_eq!(
+            Setting::parse(r#"{"zoom": 125}"#),
+            Some(Setting::Percent(125))
+        );
+        assert_eq!(Setting::parse(r#"{"zoom": 133}"#), Some(Setting::Auto));
+        assert_eq!(Setting::parse(r#"{"zoom": "125"}"#), Some(Setting::Auto));
+        assert_eq!(Setting::parse(r#"{"zoom": 1.5}"#), Some(Setting::Auto));
+        assert_eq!(Setting::parse("{}"), Some(Setting::Auto));
+        assert_eq!(Setting::parse("not JSON"), None);
         assert_eq!(Setting::of(Some(125)), Setting::Percent(125));
         assert_eq!(Setting::of(Some(133)), Setting::Auto);
         assert_eq!(Setting::of(None), Setting::Auto);

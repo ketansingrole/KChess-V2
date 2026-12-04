@@ -19,7 +19,7 @@ Lichess's standard `Check`/`Checkmate` clips are silence (they are symlinks to
 generic notification clips only.
 
 The sounds for a game won, lost or drawn, a berserk and an Atomic explosion are not files: KChess
-makes them from tones and noise in code ([`crates/kchess-audio/src/sound/synth.rs`](../../../crates/kchess-audio/src/sound/synth.rs)).
+makes them from tones and noise in code ([`crates/kchess-ui-audio/src/sound/synth.rs`](../../../crates/kchess-ui-audio/src/sound/synth.rs)).
 They are original and covered by the project's GPL-3.0-or-later license.
 
 ## App color themes — `crates/kchess-domain/data/themes.json`

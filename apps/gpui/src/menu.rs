@@ -4,40 +4,48 @@
 use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
 use gpui_kit::*;
 
-gpui_kit::actions!(
-    kchess,
-    [
-        Quit,
-        Hide,
-        HideOthers,
-        ShowAll,
-        CloseWindow,
-        Minimize,
-        Zoom,
-        ToggleFullScreen,
-        Search,
-        Commands,
-        OpenSettings,
-        ZoomIn,
-        ZoomOut,
-        ActualSize,
-        GoBack,
-        GoForward,
-        ShowShortcuts,
-        ShowWhatsNew,
-        ToggleSidebar,
-        ShowNotifications,
-        Find
-    ]
-);
+pub use actions::*;
 
-// A new game on the page shown, which pages name too (`kchess_nav::page::New`).
-pub use kchess_nav::page::New;
+#[expect(
+    clippy::disallowed_types,
+    reason = "GPUI builds an action from its JSON in a keymap (Action::build)"
+)]
+mod actions {
+    gpui_kit::actions!(
+        kchess,
+        [
+            Quit,
+            Hide,
+            HideOthers,
+            ShowAll,
+            CloseWindow,
+            Minimize,
+            Zoom,
+            ToggleFullScreen,
+            Search,
+            Commands,
+            OpenSettings,
+            ZoomIn,
+            ZoomOut,
+            ActualSize,
+            GoBack,
+            GoForward,
+            ShowShortcuts,
+            ShowWhatsNew,
+            ToggleSidebar,
+            ShowNotifications,
+            Find
+        ]
+    );
+}
 
-// The board's actions, its own (`kchess-board`), and the keys bound to an action
+// A new game on the page shown, which pages name too (`kchess_ui_nav::page::New`).
+pub use kchess_ui_nav::page::New;
+
+// The board's actions, its own (`kchess-ui-board`), and the keys bound to an action
 // (`kchess_ui::keys`).
-pub use kchess_board::{FlipBoard, ToggleZen, flip_label};
 pub use kchess_ui::keys::{all_keys, key_alone, keys};
+pub use kchess_ui_board::{FlipBoard, ToggleZen, flip_label};
 
 /// Act on the window in front. A key reaches its action while that window is being updated, so
 /// the window is changed just after.

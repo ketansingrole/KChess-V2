@@ -3,6 +3,11 @@
 //! rebuild them after an edit). Tests that need the whole process (a panic hook, a counting
 //! allocator) stay binaries of their own beside this directory.
 
+#![allow(
+    clippy::disallowed_types,
+    reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; its tests write them so"
+)]
+
 #[path = "../support/lichess_http.rs"]
 mod fixtures;
 #[path = "../support/lichess_sim.rs"]
