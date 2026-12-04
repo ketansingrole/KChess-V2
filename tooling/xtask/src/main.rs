@@ -40,6 +40,8 @@ mod util;
 mod voice;
 mod wire_schema;
 #[cfg(test)]
+mod wording;
+#[cfg(test)]
 mod workflows;
 mod worktrees;
 
