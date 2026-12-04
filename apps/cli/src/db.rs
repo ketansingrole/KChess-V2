@@ -77,24 +77,7 @@ pub fn parse(words: &[String]) -> Result<Db, String> {
     };
     match first {
         "list" => Ok(Db::List),
-        "import" => {
-            let mut words = rest.iter();
-            let (mut path, mut into, mut name) = (None, None, None);
-            while let Some(word) = words.next() {
-                match word.as_str() {
-                    "--into" => into = Some(value(&mut words, "--into")?),
-                    "--name" => name = Some(value(&mut words, "--name")?),
-                    _ if path.is_none() => path = Some(word.clone()),
-                    other => return Err(format!("db import does not take {other}.")),
-                }
-            }
-            let path =
-                path.ok_or("db import needs a .pgn, .pgn.zst, .pgn.bz2, .zip or .7z file.")?;
-            let path = absolute(std::path::Path::new(&path))
-                .to_string_lossy()
-                .into_owned();
-            Ok(Db::Import { path, into, name })
-        }
+        "import" => parse_import(rest),
         "broadcasts" => {
             let mut words = rest.iter();
             let mut months = None;
@@ -112,128 +95,9 @@ pub fn parse(words: &[String]) -> Result<Db, String> {
             None => Ok(Db::Tcec),
             Some(other) => Err(format!("db tcec does not take {other}.")),
         },
-        "player" => {
-            let mut words = rest.iter();
-            let site = match words.next().map(String::as_str) {
-                Some("lichess") => GameSite::Lichess,
-                Some("chesscom" | "chess.com") => GameSite::Chesscom,
-                Some(other) => {
-                    return Err(format!("db player is lichess or chesscom, not {other}."));
-                }
-                None => return Err("db player needs a site: lichess or chesscom.".into()),
-            };
-            let username = words
-                .next()
-                .cloned()
-                .ok_or("db player needs the player's username.")?;
-            let mut request = PlayerGames {
-                site,
-                username,
-                months: None,
-                speeds: None,
-                rated: false,
-            };
-            while let Some(word) = words.next() {
-                let flag = word.as_str();
-                match flag {
-                    "--months" => request.months = Some(number(&value(&mut words, flag)?, flag)?),
-                    "--speed" => {
-                        let mut speeds = Vec::new();
-                        for name in value(&mut words, flag)?.split(',') {
-                            speeds.push(Speed::from_key(name.trim()).ok_or_else(|| {
-                                format!(
-                                    "--speed takes ultraBullet, bullet, blitz, rapid, classical \
-                                     or correspondence, not {name}."
-                                )
-                            })?);
-                        }
-                        request.speeds = Some(speeds);
-                    }
-                    "--rated" => request.rated = true,
-                    other => return Err(format!("db player does not take {other}.")),
-                }
-            }
-            Ok(Db::Player(request))
-        }
-        "lichess" => {
-            if rest.first().map(String::as_str) == Some("months") {
-                return match rest.get(1) {
-                    None => Ok(Db::LichessMonths),
-                    Some(other) => Err(format!("db lichess months does not take {other}.")),
-                };
-            }
-            let mut words = rest.iter();
-            let mut request = LichessGames {
-                month: None,
-                min_rating: DEFAULT_RATING,
-            };
-            while let Some(word) = words.next() {
-                let flag = word.as_str();
-                match flag {
-                    "--month" => request.month = Some(value(&mut words, flag)?),
-                    "--rating" => request.min_rating = number(&value(&mut words, flag)?, flag)?,
-                    other => return Err(format!("db lichess does not take {other}.")),
-                }
-            }
-            Ok(Db::Lichess(request))
-        }
-        "games" => {
-            let mut query = GameDbQuery {
-                database: database(rest)?,
-                limit: 20,
-                ..GameDbQuery::default()
-            };
-            let mut words = rest.iter().skip(1);
-            while let Some(word) = words.next() {
-                let flag = word.as_str();
-                match flag {
-                    "--player" => query.player = Some(value(&mut words, flag)?),
-                    "--opponent" => query.opponent = Some(value(&mut words, flag)?),
-                    "--event" => query.event = Some(value(&mut words, flag)?),
-                    "--eco" => query.eco = Some(value(&mut words, flag)?),
-                    "--position" => query.position = Some(value(&mut words, flag)?),
-                    "--side" => {
-                        query.side = Some(match value(&mut words, flag)?.as_str() {
-                            "white" => GameDbSide::White,
-                            "black" => GameDbSide::Black,
-                            "either" => GameDbSide::Either,
-                            other => return Err(format!("--side is white or black, not {other}.")),
-                        });
-                    }
-                    "--result" => {
-                        query.result = Some(match value(&mut words, flag)?.as_str() {
-                            "white" | "1-0" => GameDbResult::White,
-                            "black" | "0-1" => GameDbResult::Black,
-                            "draw" | "1/2-1/2" => GameDbResult::Draw,
-                            other => {
-                                return Err(format!(
-                                    "--result is white, draw or black, not {other}."
-                                ));
-                            }
-                        });
-                    }
-                    "--sort" => {
-                        query.sort = Some(match value(&mut words, flag)?.as_str() {
-                            "newest" => GameDbSort::Newest,
-                            "oldest" => GameDbSort::Oldest,
-                            "rating" => GameDbSort::Rating,
-                            other => {
-                                return Err(format!(
-                                    "--sort is newest, oldest or rating, not {other}."
-                                ));
-                            }
-                        });
-                    }
-                    "--from" => query.year_from = Some(number(&value(&mut words, flag)?, flag)?),
-                    "--to" => query.year_to = Some(number(&value(&mut words, flag)?, flag)?),
-                    "--min-elo" => query.min_elo = Some(number(&value(&mut words, flag)?, flag)?),
-                    "--offset" => query.offset = number(&value(&mut words, flag)?, flag)?,
-                    "--limit" => query.limit = number(&value(&mut words, flag)?, flag)?,
-                    other => return Err(format!("db games does not take {other}.")),
-                }
-            }
-            Ok(Db::Games(query))
-        }
+        "player" => parse_player(rest),
+        "lichess" => parse_lichess(rest),
+        "games" => parse_games(database(rest)?, rest),
         "game" => {
             let database = database(rest)?;
             let game = rest
@@ -260,6 +124,149 @@ pub fn parse(words: &[String]) -> Result<Db, String> {
              game, rename or delete."
         )),
     }
+}
+
+/// `db import <file> [--into <id>] [--name <name>]`.
+fn parse_import(rest: &[String]) -> Result<Db, String> {
+    let mut words = rest.iter();
+    let (mut path, mut into, mut name) = (None, None, None);
+    while let Some(word) = words.next() {
+        match word.as_str() {
+            "--into" => into = Some(value(&mut words, "--into")?),
+            "--name" => name = Some(value(&mut words, "--name")?),
+            _ if path.is_none() => path = Some(word.clone()),
+            other => return Err(format!("db import does not take {other}.")),
+        }
+    }
+    let path = path.ok_or("db import needs a .pgn, .pgn.zst, .pgn.bz2, .zip or .7z file.")?;
+    let path = absolute(std::path::Path::new(&path))
+        .to_string_lossy()
+        .into_owned();
+    Ok(Db::Import { path, into, name })
+}
+
+/// `db player lichess|chesscom <username> [--months <n>] [--speed <speeds>] [--rated]`.
+fn parse_player(rest: &[String]) -> Result<Db, String> {
+    let mut words = rest.iter();
+    let site = match words.next().map(String::as_str) {
+        Some("lichess") => GameSite::Lichess,
+        Some("chesscom" | "chess.com") => GameSite::Chesscom,
+        Some(other) => {
+            return Err(format!("db player is lichess or chesscom, not {other}."));
+        }
+        None => return Err("db player needs a site: lichess or chesscom.".into()),
+    };
+    let username = words
+        .next()
+        .cloned()
+        .ok_or("db player needs the player's username.")?;
+    let mut request = PlayerGames {
+        site,
+        username,
+        months: None,
+        speeds: None,
+        rated: false,
+    };
+    while let Some(word) = words.next() {
+        let flag = word.as_str();
+        match flag {
+            "--months" => request.months = Some(number(&value(&mut words, flag)?, flag)?),
+            "--speed" => {
+                let mut speeds = Vec::new();
+                for name in value(&mut words, flag)?.split(',') {
+                    speeds.push(Speed::from_key(name.trim()).ok_or_else(|| {
+                        format!(
+                            "--speed takes ultraBullet, bullet, blitz, rapid, classical \
+                             or correspondence, not {name}."
+                        )
+                    })?);
+                }
+                request.speeds = Some(speeds);
+            }
+            "--rated" => request.rated = true,
+            other => return Err(format!("db player does not take {other}.")),
+        }
+    }
+    Ok(Db::Player(request))
+}
+
+/// `db lichess [--month <YYYY-MM>] [--rating <n>]`, or `db lichess months`.
+fn parse_lichess(rest: &[String]) -> Result<Db, String> {
+    if rest.first().map(String::as_str) == Some("months") {
+        return match rest.get(1) {
+            None => Ok(Db::LichessMonths),
+            Some(other) => Err(format!("db lichess months does not take {other}.")),
+        };
+    }
+    let mut words = rest.iter();
+    let mut request = LichessGames {
+        month: None,
+        min_rating: DEFAULT_RATING,
+    };
+    while let Some(word) = words.next() {
+        let flag = word.as_str();
+        match flag {
+            "--month" => request.month = Some(value(&mut words, flag)?),
+            "--rating" => request.min_rating = number(&value(&mut words, flag)?, flag)?,
+            other => return Err(format!("db lichess does not take {other}.")),
+        }
+    }
+    Ok(Db::Lichess(request))
+}
+
+/// `db games <id>` and its filters, its order and its page.
+fn parse_games(database: String, rest: &[String]) -> Result<Db, String> {
+    let mut query = GameDbQuery {
+        database,
+        limit: 20,
+        ..GameDbQuery::default()
+    };
+    let mut words = rest.iter().skip(1);
+    while let Some(word) = words.next() {
+        let flag = word.as_str();
+        match flag {
+            "--player" => query.player = Some(value(&mut words, flag)?),
+            "--opponent" => query.opponent = Some(value(&mut words, flag)?),
+            "--event" => query.event = Some(value(&mut words, flag)?),
+            "--eco" => query.eco = Some(value(&mut words, flag)?),
+            "--position" => query.position = Some(value(&mut words, flag)?),
+            "--side" => {
+                query.side = Some(match value(&mut words, flag)?.as_str() {
+                    "white" => GameDbSide::White,
+                    "black" => GameDbSide::Black,
+                    "either" => GameDbSide::Either,
+                    other => return Err(format!("--side is white or black, not {other}.")),
+                });
+            }
+            "--result" => {
+                query.result = Some(match value(&mut words, flag)?.as_str() {
+                    "white" | "1-0" => GameDbResult::White,
+                    "black" | "0-1" => GameDbResult::Black,
+                    "draw" | "1/2-1/2" => GameDbResult::Draw,
+                    other => {
+                        return Err(format!("--result is white, draw or black, not {other}."));
+                    }
+                });
+            }
+            "--sort" => {
+                query.sort = Some(match value(&mut words, flag)?.as_str() {
+                    "newest" => GameDbSort::Newest,
+                    "oldest" => GameDbSort::Oldest,
+                    "rating" => GameDbSort::Rating,
+                    other => {
+                        return Err(format!("--sort is newest, oldest or rating, not {other}."));
+                    }
+                });
+            }
+            "--from" => query.year_from = Some(number(&value(&mut words, flag)?, flag)?),
+            "--to" => query.year_to = Some(number(&value(&mut words, flag)?, flag)?),
+            "--min-elo" => query.min_elo = Some(number(&value(&mut words, flag)?, flag)?),
+            "--offset" => query.offset = number(&value(&mut words, flag)?, flag)?,
+            "--limit" => query.limit = number(&value(&mut words, flag)?, flag)?,
+            other => return Err(format!("db games does not take {other}.")),
+        }
+    }
+    Ok(Db::Games(query))
 }
 
 /// The rating both players of a strong Lichess game had at least, unless `--rating` says.
