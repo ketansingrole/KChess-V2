@@ -14,7 +14,7 @@
 //!    rules then settle doubtful squares without inventing pieces: one king a side, no pawn on
 //!    the first or last rank.
 //!
-//! What it measured on the app's own pictures is in `kchess-board`'s `picture` tests.
+//! What it measured on the app's own pictures is in `kchess-ui-board`'s `picture` tests.
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]

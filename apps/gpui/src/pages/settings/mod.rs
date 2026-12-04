@@ -51,8 +51,8 @@ use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
 use crate::widgets::{self, columns};
 
-// Its categories, as other pages open Settings at one (`kchess_nav::sections`).
-pub use kchess_nav::sections::{Section, SectionGroup};
+// Its categories, as other pages open Settings at one (`kchess_ui_nav::sections`).
+pub use kchess_ui_nav::sections::{Section, SectionGroup};
 
 /// The light and dark choice, as Settings and Quick Pick offer it: its name and icon.
 pub const APPEARANCES: [(Appearance, &str, &str); 3] = [
@@ -295,7 +295,7 @@ pub struct SettingsPage {
     voice_model_error: Option<SharedString>,
     voice_downloading: bool,
     /// The endgame tablebases, a download's progress and what went wrong.
-    tablebases: Entity<kchess_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
+    tablebases: Entity<kchess_ui_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
     tablebase_progress: Option<kchess_contracts::types::TablebaseProgress>,
     /// Why the last download or delete failed, until the next one.
     tablebase_error: Option<SharedString>,
@@ -360,7 +360,7 @@ impl SettingsPage {
             gpui_kit::component::input::InputState::new(window, cx)
                 .placeholder("Chess.com username")
         });
-        let tablebases = kchess_app::live::Live::new(
+        let tablebases = kchess_ui_app::live::Live::new(
             kchess_contracts::calls::TablebaseStatus {},
             "tablebases",
             cx,

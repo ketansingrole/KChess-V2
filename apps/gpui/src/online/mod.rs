@@ -13,7 +13,6 @@ use std::time::{Duration, Instant};
 use futures::FutureExt as _;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
-use kchess_app::log::ResultExt as _;
 use kchess_contracts::check::{GameId, PresenceUsers, Uci, Username, Validate};
 use kchess_contracts::types::{Assistance, Lane, OnlineConnection, OnlinePhase};
 use kchess_contracts::types::{ChallengeColor, OnlineAction, OnlineOptions};
@@ -28,6 +27,7 @@ use kchess_domain::online_game::model::{
 use kchess_domain::online_game::server::ServerEvent;
 use kchess_domain::training::clock::{ClockState, SetData, format_clock};
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui_app::log::ResultExt as _;
 use serde_json::{Value, json};
 
 use crate::core::{AppCore, ClientEvent, CoreEvent};
@@ -502,7 +502,7 @@ impl OnlineState {
                     Ok(reply) => (reply, None),
                     Err(error) => (
                         Reply::Failed,
-                        Some(kchess_app::loading::failure("online-game", &error)),
+                        Some(kchess_ui_app::loading::failure("online-game", &error)),
                     ),
                 };
                 let settled = this.transition(
@@ -596,7 +596,7 @@ impl OnlineState {
         let options: OnlineOptions = match typed(&wanted) {
             Ok(options) => options,
             Err(refused) => {
-                notice(cx, kchess_app::loading::failure("online-game", &refused));
+                notice(cx, kchess_ui_app::loading::failure("online-game", &refused));
                 return;
             }
         };
@@ -696,7 +696,7 @@ impl OnlineState {
         cx.spawn(async move |_, cx| match call.await {
             Ok(_) => true,
             Err(cause) => {
-                cx.update(|cx| notice(cx, kchess_app::loading::failure("online-game", &cause)));
+                cx.update(|cx| notice(cx, kchess_ui_app::loading::failure("online-game", &cause)));
                 false
             }
         })
@@ -908,12 +908,12 @@ pub fn handle(cx: &App) -> Entity<OnlineState> {
 
 pub use crate::accounts::set_active_account;
 
-/// Tells the board and the pages (`kchess_board::live_game`) why engine help is held back, if it
+/// Tells the board and the pages (`kchess_ui_board::live_game`) why engine help is held back, if it
 /// is, and whether a game holds the connection.
 fn tell_live_game(state: &Entity<OnlineState>, cx: &mut App) {
     let state = state.read(cx);
     let (pause, busy) = (state.pause(), state.busy_with_game());
-    kchess_board::live_game::handle(cx).update(cx, |live, cx| live.set(pause, busy, cx));
+    kchess_ui_board::live_game::handle(cx).update(cx, |live, cx| live.set(pause, busy, cx));
 }
 
 pub fn init(cx: &mut App) {
@@ -962,14 +962,14 @@ pub fn init(cx: &mut App) {
     });
     cx.set_global(OnlineHandle(state.clone()));
     // What the board and the pages know of the game follows it.
-    kchess_board::live_game::init(cx);
+    kchess_ui_board::live_game::init(cx);
     tell_live_game(&state, cx);
     cx.observe(&state, |state, cx| tell_live_game(&state, cx))
         .detach();
-    // A page's Check again (`kchess_board::live_game::check_again_button`).
+    // A page's Check again (`kchess_ui_board::live_game::check_again_button`).
     cx.subscribe(
-        &kchess_board::live_game::handle(cx),
-        |_, _: &kchess_board::live_game::CheckAgain, cx| check_again(cx),
+        &kchess_ui_board::live_game::handle(cx),
+        |_, _: &kchess_ui_board::live_game::CheckAgain, cx| check_again(cx),
     )
     .detach();
     let events = cx.global::<AppCore>().events.clone();

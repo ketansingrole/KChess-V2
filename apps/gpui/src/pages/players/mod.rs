@@ -15,13 +15,13 @@ mod tournaments;
 use crate::loading::{Epoch, Loading, Turn};
 use crate::pages::PageView;
 use crate::prefs::ViewPreference;
-use kchess_app::log::ResultExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::check::{MessageText, PresenceUsers, Username};
 use kchess_contracts::types::{
     ActivityDay, Crosstable, GameSite, LeaderboardEntry, LichessGame, LichessRelation, PerfResult,
     PerfStats, PerfType, RelationAction, Reply, TopList, UserPresence,
 };
+use kchess_ui_app::log::ResultExt as _;
 use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -41,7 +41,7 @@ use crate::player_search::{self, NameGroup, NameMatches};
 use crate::rating_history::{Retry, has_points};
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, Choice, Look};
-use kchess_board::game_rows::{RowDetail, game_row};
+use kchess_ui_board::game_rows::{RowDetail, game_row};
 use message::MessageDialog;
 use rating_speeds::RatingSpeeds;
 
@@ -964,7 +964,7 @@ fn title_choices(board: &[LeaderboardEntry], chosen: &str) -> Vec<Choice> {
     choices
 }
 
-// A name that opens the player's profile, on any page (`kchess_board::player_search`).
+// A name that opens the player's profile, on any page (`kchess_ui_board::player_search`).
 pub use crate::player_search::player_link;
 
 impl Render for PlayersPage {

@@ -141,7 +141,7 @@ impl SettingsPage {
             this.update(cx, |this, cx| {
                 if let Err(cause) = deleted {
                     this.voice_model_error =
-                        Some(kchess_app::loading::failure("speech-model", &cause).into());
+                        Some(kchess_ui_app::loading::failure("speech-model", &cause).into());
                 }
                 this.refresh_voice_model(cx);
                 this.refresh_free_space(cx);

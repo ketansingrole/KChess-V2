@@ -1,5 +1,5 @@
 use super::{correspondence_started, describe_control};
-use kchess_board::testing::Started;
+use kchess_ui_board::testing::Started;
 
 /// A board page's app with the live game of its own, its Lichess at `origin`.
 fn started(cx: &mut gpui_kit::TestAppContext, origin: Option<String>) -> Started {
@@ -59,7 +59,7 @@ fn a_seek_made_as_the_check_ends_stays(cx: &mut gpui_kit::TestAppContext) {
     let mut app = started(cx, None);
     let online = settled(&mut app);
     let held = app.with_window(|_, cx| {
-        cx.global::<kchess_app::core::AppCore>()
+        cx.global::<kchess_ui_app::core::AppCore>()
             .bridge
             .hold("resumeOnline")
     });

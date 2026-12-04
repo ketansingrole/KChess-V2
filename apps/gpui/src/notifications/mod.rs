@@ -11,8 +11,8 @@ mod windows_shortcuts;
 #[cfg(target_os = "macos")]
 use crate::log::ResultExt as _;
 use gpui_kit::App;
-use kchess_app::notifications::Announcement;
 use kchess_contracts::types::{NotificationKind, NotificationLink, Settings};
+use kchess_ui_app::notifications::Announcement;
 
 use crate::pages::Page;
 
@@ -23,7 +23,7 @@ pub fn init(cx: &mut App) {
         .notification
         .placement = gpui_kit::Anchor::BottomRight;
     // The crates' alerts (a broadcast round starting) are shown and kept as the app's are.
-    kchess_app::notifications::set_announcer(
+    kchess_ui_app::notifications::set_announcer(
         |announcement, cx| {
             announce(announcement, cx);
         },
@@ -633,7 +633,7 @@ pub fn desktop(kind: NotificationKind, title: &str, body: &str, cx: &mut App) ->
 }
 
 /// Alert the player as Settings allow, and keep what was shown in the notification centre: the
-/// one way to alert, which the crates reach through `kchess_app::notifications::announce`.
+/// one way to alert, which the crates reach through `kchess_ui_app::notifications::announce`.
 pub fn announce(announcement: Announcement, cx: &mut App) -> Outcome {
     alert(announcement, None, cx)
 }
@@ -672,7 +672,7 @@ fn alert(
         _ => {}
     }
     if let Some(read) = kept_read(kind, outcome, away) {
-        centre::record(kchess_app::notifications::input(announcement, read), cx);
+        centre::record(kchess_ui_app::notifications::input(announcement, read), cx);
     }
     outcome
 }

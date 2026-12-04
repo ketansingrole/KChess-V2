@@ -1551,7 +1551,7 @@ fn load(&mut self, cx: &mut Context<Self>) {
     #[test]
     fn only_app_sources_are_read() {
         assert!(reads("apps/gpui/src/shell.rs"));
-        assert!(reads("crates/kchess-board/src/board/mod.rs"));
+        assert!(reads("crates/kchess-ui-board/src/board/mod.rs"));
         assert!(!reads("crates/kchess-core/src/core.rs"));
         assert!(!reads("apps/gpui/Cargo.toml"));
     }

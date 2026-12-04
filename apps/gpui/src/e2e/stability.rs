@@ -8,7 +8,7 @@ use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{App, AppContext as _, Bounds, ElementId, Pixels, Point, Role, Window, px, size};
 
 use crate::pages::Page;
-use kchess_nav::page::PageTab;
+use kchess_ui_nav::page::PageTab;
 
 use super::{Harness, SIZES};
 
@@ -590,8 +590,8 @@ fn checked_openings() -> Vec<Opening> {
     Page::all()
         .filter(|&page| page != Page::Settings)
         .flat_map(|page| match page {
-            Page::Practice => tabs::<kchess_practice::Tab>(page),
-            Page::Puzzles => tabs::<kchess_puzzles::Tab>(page),
+            Page::Practice => tabs::<kchess_page_practice::Tab>(page),
+            Page::Puzzles => tabs::<kchess_page_puzzles::Tab>(page),
             _ => vec![Opening { page, tab: None }],
         })
         .collect()
@@ -620,7 +620,7 @@ fn moved_after_first_frame(app: &mut Harness, opening: &Opening, moved: &mut Vec
 fn showcase(cx: &mut gpui_kit::TestAppContext) -> (Harness, super::fake_lichess::Handle) {
     let (mut app, lichess) = Harness::signed_in_showcase(cx);
     app.wait_for_app("Your games", |cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)
@@ -763,7 +763,7 @@ fn a_board_under_tabs_opens_sized_for_the_room_left_under_them(cx: &mut gpui_kit
         heights.push(tab_row_height(
             &mut app,
             "practice-tabs",
-            kchess_practice::Tab::ALL.len(),
+            kchess_page_practice::Tab::ALL.len(),
         ));
     }
     assert!(
