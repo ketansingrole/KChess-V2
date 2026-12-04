@@ -111,8 +111,9 @@ they scored the same dimension, the row gives both.
 
 ### Build and tooling
 
-- `APP_SOURCES` (`tooling/xtask/src/members.rs`) is a list kept by hand beside `ROLES`. A new
-  page crate missing from it escapes the GPUI lints.
+- `APP_SOURCES` (`tooling/xtask/src/members.rs`) is a list kept by hand beside `ROLES`, but
+  `the_app_sources_are_its_ui_crates` fails when a UI or page crate is missing from it. Measured
+  again, this holds nothing down.
 
 ### Consistency
 
@@ -134,3 +135,4 @@ requests are on `main`.
 | #696 One keyed lock, and one way to reach a poisoned lock | Consistency, Concurrency (core) |
 | #697 The source guards read every core crate, and no body is read without a limit | Consistency, Error handling (core) |
 | #698 The updater's headless code in a crate of its own | Modularity (app) |
+| #699 An earlier database's missing table is asked of its schema, not read from an error's text | Error handling (core) |
