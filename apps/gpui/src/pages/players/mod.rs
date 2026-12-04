@@ -156,7 +156,6 @@ pub struct PlayersPage {
     notes: Option<Vec<kchess_contracts::types::PlayerNote>>,
     notes_loading: Loading,
     /// Lichess refused the notes for want of a permission.
-    notes_reconnect: bool,
     /// The leaderboard shown while no player is open.
     board: Option<Vec<LeaderboardEntry>>,
     /// Every category's top ten, shown instead while All categories is chosen.
@@ -326,7 +325,6 @@ impl PlayersPage {
             account_epoch: Epoch::default(),
             notes: None,
             notes_loading: Loading::default(),
-            notes_reconnect: false,
             board: None,
             tops: None,
             board_loading: Loading::default(),
