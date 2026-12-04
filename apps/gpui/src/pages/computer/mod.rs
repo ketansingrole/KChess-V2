@@ -185,6 +185,44 @@ impl Resumes for ComputerPage {
 }
 
 impl ComputerPage {
+    /// The level picked is the game's.
+    fn follow_level(
+        level: &Entity<SelectState<Vec<SharedString>>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Subscription {
+        cx.subscribe_in(
+            level,
+            window,
+            |this, state, event: &SelectEvent<Vec<SharedString>>, _, cx| {
+                let SelectEvent::Confirm(Some(_)) = event else {
+                    return;
+                };
+                if let Some(row) = state.read(cx).selected_index(cx).map(|index| index.row)
+                    && let Some(id) = this.levels.get(row)
+                {
+                    let id = id.clone();
+                    this.game.set_level(&id);
+                    this.changed(cx);
+                }
+            },
+        )
+    }
+
+    /// Assistance allowed or paused by a Lichess game: the engine follows.
+    fn follow_assistance(cx: &mut Context<Self>) -> Subscription {
+        cx.observe(
+            &cx.global::<crate::online::OnlineHandle>().0.clone(),
+            |this, online, cx| {
+                let allowed = online.read(cx).assistance_allowed();
+                if allowed != this.allowed {
+                    this.allowed = allowed;
+                    this.availability(cx);
+                }
+            },
+        )
+    }
+
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> ComputerPage {
         let started = Instant::now();
         let host = Host {
@@ -221,32 +259,8 @@ impl ComputerPage {
             cx.observe(&cx.global::<PlayedHandle>().0.clone(), |_, _, cx| {
                 cx.notify()
             }),
-            cx.subscribe_in(
-                &level,
-                window,
-                |this, state, event: &SelectEvent<Vec<SharedString>>, _, cx| {
-                    let SelectEvent::Confirm(Some(_)) = event else {
-                        return;
-                    };
-                    if let Some(row) = state.read(cx).selected_index(cx).map(|index| index.row)
-                        && let Some(id) = this.levels.get(row)
-                    {
-                        let id = id.clone();
-                        this.game.set_level(&id);
-                        this.changed(cx);
-                    }
-                },
-            ),
-            cx.observe(
-                &cx.global::<crate::online::OnlineHandle>().0.clone(),
-                |this, online, cx| {
-                    let allowed = online.read(cx).assistance_allowed();
-                    if allowed != this.allowed {
-                        this.allowed = allowed;
-                        this.availability(cx);
-                    }
-                },
-            ),
+            Self::follow_level(&level, window, cx),
+            Self::follow_assistance(cx),
             cx.subscribe_in(
                 &cx.global::<SettingsHandle>().0.clone(),
                 window,
