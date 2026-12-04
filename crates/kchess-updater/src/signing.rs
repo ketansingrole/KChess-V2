@@ -6,15 +6,15 @@ use super::*;
 /// Who signed a program: whether its signature holds, the signer (a macOS team or a Windows
 /// certificate's subject; none when ad hoc or unsigned) and, on macOS, the app's identifier.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Signer {
-    pub(super) valid: bool,
-    pub(super) identity: Option<String>,
-    pub(super) app: Option<String>,
+pub(crate) struct Signer {
+    pub(crate) valid: bool,
+    pub(crate) identity: Option<String>,
+    pub(crate) app: Option<String>,
 }
 
 /// An update must be signed as well as the app it replaces, by the same signer, as the same app.
 /// An unsigned app (a Linux package, or a build without credentials) relies on the checksum.
-pub(super) fn signed_alike(running: &Signer, update: &Signer) -> Result<(), String> {
+pub(crate) fn signed_alike(running: &Signer, update: &Signer) -> Result<(), String> {
     if running.valid && !update.valid {
         return Err("The update's signature is not valid".into());
     }
@@ -32,7 +32,7 @@ pub(super) fn signed_alike(running: &Signer, update: &Signer) -> Result<(), Stri
     clippy::disallowed_methods,
     reason = "the updater's own thread runs it (`on_runtime`); allowed, not expected, since some platforms' builds have no such call"
 )]
-pub(super) fn signer(package: Package, path: &Path) -> Signer {
+pub(crate) fn signer(package: Package, path: &Path) -> Signer {
     match package {
         Package::MacZip => {
             let valid = Command::new("codesign")
@@ -99,7 +99,7 @@ pub(super) fn signer(package: Package, path: &Path) -> Signer {
 }
 
 /// The running app's signature, which an update for `install` must share.
-pub(super) fn running_signer(install: &Install) -> Signer {
+pub(crate) fn running_signer(install: &Install) -> Signer {
     match install.package {
         Package::WindowsInstaller => std::env::current_exe()
             .map(|exe| signer(install.package, &exe))
@@ -109,7 +109,7 @@ pub(super) fn running_signer(install: &Install) -> Signer {
 }
 
 /// Whether `staged`, an update for `install` of `package`'s kind, is signed as the running app.
-pub(super) fn signed_as_running(
+pub(crate) fn signed_as_running(
     package: Package,
     install: &Install,
     staged: &Path,
@@ -128,7 +128,7 @@ pub(super) fn signed_as_running(
 /// What a Developer ID build's update must satisfy: signed through Apple's own certificate
 /// chain, as `app`, by `team`. The team and identifier `codesign --display` prints are the
 /// bundle's own claims, which a self-signed certificate can make; this requirement is not.
-pub(super) fn developer_requirement(app: &str, team: &str) -> String {
+pub(crate) fn developer_requirement(app: &str, team: &str) -> String {
     format!(
         "=anchor apple generic and identifier \"{app}\" and certificate leaf[subject.OU] = \"{team}\""
     )
@@ -139,7 +139,7 @@ pub(super) fn developer_requirement(app: &str, team: &str) -> String {
     clippy::disallowed_methods,
     reason = "the updater's own thread runs it (`on_runtime`); allowed, not expected, since some platforms' builds have no such call"
 )]
-pub(super) fn meets_requirement(path: &Path, requirement: &str) -> bool {
+pub(crate) fn meets_requirement(path: &Path, requirement: &str) -> bool {
     Command::new("codesign")
         .args(["--verify", "--deep", "--strict", "-R", requirement])
         .arg(path)

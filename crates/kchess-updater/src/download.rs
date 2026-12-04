@@ -5,7 +5,7 @@
 use super::*;
 
 /// An error and every cause under it, as one line.
-pub(super) fn causes(error: &dyn std::error::Error) -> String {
+pub(crate) fn causes(error: &dyn std::error::Error) -> String {
     let mut line = error.to_string();
     let mut source = error.source();
     while let Some(cause) = source {
@@ -17,9 +17,9 @@ pub(super) fn causes(error: &dyn std::error::Error) -> String {
 
 /// `message` for the person; the request's own error for the log, which the message alone
 /// hides (a download that failed one run in forty left nothing to go on).
-pub(super) fn failed(message: &'static str) -> impl FnOnce(reqwest::Error) -> String {
+pub(crate) fn failed(message: &'static str) -> impl FnOnce(reqwest::Error) -> String {
     move |error| {
-        crate::log::write(
+        log::write(
             Level::Warn,
             "updates",
             &format!("{message}: {}", causes(&error)),
@@ -29,7 +29,7 @@ pub(super) fn failed(message: &'static str) -> impl FnOnce(reqwest::Error) -> St
 }
 
 /// Run `work` on a Tokio runtime of its own, off the UI thread.
-pub(super) fn on_runtime<T: Send + 'static>(
+pub fn on_runtime<T: Send + 'static>(
     work: impl Future<Output = T> + Send + 'static,
 ) -> futures::channel::oneshot::Receiver<T> {
     let (done, result) = futures::channel::oneshot::channel();
@@ -44,7 +44,7 @@ pub(super) fn on_runtime<T: Send + 'static>(
     result
 }
 
-pub(super) fn http() -> Result<reqwest::Client, String> {
+pub(crate) fn http() -> Result<reqwest::Client, String> {
     kchess_host::http::client()
         .user_agent(kchess_contracts::USER_AGENT)
         .connect_timeout(Duration::from_secs(20))
@@ -58,18 +58,18 @@ pub(super) fn http() -> Result<reqwest::Client, String> {
 
 /// How many times a small request (the check, the checksums, their signature) is made before
 /// it fails: a dropped connection or a busy server answers the next try, not six hours later.
-pub(super) const TRIES: u32 = 3;
+pub(crate) const TRIES: u32 = 3;
 
 /// One small request's answer, or why it failed: `Retry` for what a later try may not meet
 /// (no connection, a timeout, a server error, too many requests), `Fail` for the rest.
-pub(super) enum Answer {
+pub(crate) enum Answer {
     Fail(String),
     Retry(String),
 }
 
 /// `request` until it answers, at most `TRIES` times, waiting as a resumed download does
 /// (`backoff`) between tries.
-pub(super) async fn retried<T, F: Future<Output = Result<T, Answer>>>(
+pub(crate) async fn retried<T, F: Future<Output = Result<T, Answer>>>(
     what: &str,
     mut request: impl FnMut() -> F,
 ) -> Result<T, String> {
@@ -90,7 +90,7 @@ pub(super) async fn retried<T, F: Future<Output = Result<T, Answer>>>(
 
 /// The answer to a small request as `Answer`: `failure` when there was none, `refused` for a
 /// failing status. A server error or `429` may pass; any other failing status will not.
-pub(super) fn answered(
+pub(crate) fn answered(
     response: Result<reqwest::Response, reqwest::Error>,
     failure: &'static str,
     refused: impl FnOnce(reqwest::StatusCode) -> String,
@@ -109,7 +109,7 @@ pub(super) fn answered(
     }
 }
 
-pub(super) async fn latest(feed: String) -> Result<Release, String> {
+pub async fn latest(feed: String) -> Result<Release, String> {
     let url = format!("{feed}/repos/{REPOSITORY}/releases/latest");
     let client = http()?;
     retried("check", || async {
@@ -132,7 +132,7 @@ pub(super) async fn latest(feed: String) -> Result<Release, String> {
 
 /// The releases most recently published, newest first: enough to cover the updates a player
 /// skipped, whose notes the latest release leaves out.
-pub(super) async fn recent(feed: String) -> Result<Vec<Release>, String> {
+pub async fn recent(feed: String) -> Result<Vec<Release>, String> {
     let url = format!("{feed}/repos/{REPOSITORY}/releases?per_page={RECENT}");
     let client = http()?;
     retried("notes", || async {
@@ -154,40 +154,40 @@ pub(super) async fn recent(feed: String) -> Result<Vec<Release>, String> {
 }
 
 /// The releases `recent` asks for: about a month of them.
-pub(super) const RECENT: usize = 10;
+pub(crate) const RECENT: usize = 10;
 
 /// How many times a download that stops part way picks up again before it fails.
-pub(super) const RESUMES: u32 = 4;
+pub(crate) const RESUMES: u32 = 4;
 /// The wait before the first resume; each later one waits twice as long.
-pub(super) const RESUME_AFTER: Duration = if cfg!(test) {
+pub(crate) const RESUME_AFTER: Duration = if cfg!(test) {
     Duration::from_millis(10)
 } else {
     Duration::from_secs(2)
 };
 
 /// The wait before try (or resume) `attempt`, counting from 1: `RESUME_AFTER`, doubled each time.
-pub(super) fn backoff(attempt: u32) -> Duration {
+pub(crate) fn backoff(attempt: u32) -> Duration {
     RESUME_AFTER * 2u32.pow(attempt.saturating_sub(1))
 }
 
 /// How often a download reports its progress: every this many bytes, and at its end. One report
 /// for every chunk the server sent was thousands of redraws of the window for one update.
-pub(super) const PROGRESS_STEP: u64 = 1 << 20;
+pub(crate) const PROGRESS_STEP: u64 = 1 << 20;
 
 /// A download so far, in its `.part` file: the digest of what it holds, and how much of how much.
 /// Written through a buffer on the download's own thread (`on_runtime`), not a thread hop for
 /// each chunk.
-pub(super) struct Part {
-    pub(super) file: std::io::BufWriter<std::fs::File>,
-    pub(super) hasher: Sha256,
-    pub(super) received: u64,
-    pub(super) total: u64,
-    pub(super) reported: u64,
+pub(crate) struct Part {
+    pub(crate) file: std::io::BufWriter<std::fs::File>,
+    pub(crate) hasher: Sha256,
+    pub(crate) received: u64,
+    pub(crate) total: u64,
+    pub(crate) reported: u64,
 }
 
 impl Part {
     /// The part at `path`, carrying on from what an earlier download left in it.
-    pub(super) fn open(path: &Path, total: u64) -> std::io::Result<Part> {
+    pub(crate) fn open(path: &Path, total: u64) -> std::io::Result<Part> {
         use std::io::{Read as _, Seek as _};
         let mut file = std::fs::File::options()
             .create(true)
@@ -217,7 +217,7 @@ impl Part {
     }
 
     /// Start the file again from nothing: the server sent the whole package, not the rest.
-    pub(super) fn restart(&mut self) -> std::io::Result<()> {
+    pub(crate) fn restart(&mut self) -> std::io::Result<()> {
         use std::io::{Seek as _, Write as _};
         self.file.flush()?;
         self.file.get_mut().set_len(0)?;
@@ -228,7 +228,7 @@ impl Part {
         Ok(())
     }
 
-    pub(super) fn write(&mut self, chunk: &[u8]) -> std::io::Result<()> {
+    pub(crate) fn write(&mut self, chunk: &[u8]) -> std::io::Result<()> {
         std::io::Write::write_all(&mut self.file, chunk)?;
         self.hasher.update(chunk);
         self.received += chunk.len() as u64;
@@ -236,7 +236,7 @@ impl Part {
     }
 
     /// Tell `progress` how far it is, once a step further on or at the end.
-    pub(super) fn report(
+    pub(crate) fn report(
         &mut self,
         progress: &futures::channel::mpsc::UnboundedSender<(u64, u64)>,
     ) {
@@ -247,27 +247,27 @@ impl Part {
     }
 
     /// The SHA-256 of everything written, once it is on disk.
-    pub(super) fn finish(&mut self) -> std::io::Result<String> {
+    pub(crate) fn finish(&mut self) -> std::io::Result<String> {
         std::io::Write::flush(&mut self.file)?;
         Ok(kchess_delta::hex(&self.hasher.clone().finalize()))
     }
 }
 
 /// Why a download attempt ended early: for good, or with the connection, which may resume.
-pub(super) enum Stop {
+pub(crate) enum Stop {
     Fail(String),
     Dropped(String),
 }
 
 /// `(first byte, whole length)` of a `Content-Range: bytes 100-199/1000` answer.
-pub(super) fn content_range(value: &str) -> Option<(u64, Option<u64>)> {
+pub(crate) fn content_range(value: &str) -> Option<(u64, Option<u64>)> {
     let (range, total) = value.trim().strip_prefix("bytes ")?.split_once('/')?;
     let first = range.split_once('-')?.0.trim().parse().ok()?;
     Some((first, total.trim().parse().ok()))
 }
 
 /// One request for what `part` still lacks of `url`, appended to it.
-pub(super) async fn receive(
+pub(crate) async fn receive(
     client: &reqwest::Client,
     url: &str,
     part: &mut Part,
@@ -330,7 +330,7 @@ pub(super) async fn receive(
 }
 
 /// Fetch the rest of `part` from `url`, resuming a dropped connection; the digest of the whole.
-pub(super) async fn receive_all(
+pub(crate) async fn receive_all(
     client: &reqwest::Client,
     url: &str,
     part: &mut Part,
@@ -361,10 +361,10 @@ pub(super) async fn receive_all(
 /// a package already downloaded and checked is used again, and one cut short (KChess quit, the
 /// computer slept) carries on from its `.part`. Before, each start cleared the last one's
 /// download, so quitting before installing meant fetching the whole package again.
-pub(super) const KEPT: &str = ".kept";
+pub(crate) const KEPT: &str = ".kept";
 
 /// Where `version`'s download is kept.
-pub(super) fn kept_folder(root: &Path, version: &str) -> PathBuf {
+pub fn kept_folder(root: &Path, version: &str) -> PathBuf {
     root.join(KEPT).join(version)
 }
 
@@ -372,7 +372,7 @@ pub(super) fn kept_folder(root: &Path, version: &str) -> PathBuf {
 const STAGED: &str = ".staged";
 
 /// A checked download, and the hold on its folder (`hold_kept`) while it is offered.
-pub(super) struct Downloaded {
+pub struct Downloaded {
     pub path: PathBuf,
     pub hold: Option<std::fs::File>,
 }
@@ -381,7 +381,7 @@ pub(super) struct Downloaded {
 /// `prune_kept` leaves it: a newer download elsewhere removed a package this app still offered,
 /// and installing it failed. Taken before the download's own lock is let go, so no cleanup comes
 /// between the two.
-pub(super) fn hold_kept(folder: &Path) -> Option<std::fs::File> {
+pub(crate) fn hold_kept(folder: &Path) -> Option<std::fs::File> {
     let hold = std::fs::File::options()
         .create(true)
         .write(true)
@@ -394,7 +394,7 @@ pub(super) fn hold_kept(folder: &Path) -> Option<std::fs::File> {
 
 /// Remove the kept downloads `stale` names (by version), except one another KChess is still
 /// downloading into (its folder's lock is held) or offers as ready (`hold_kept`).
-pub(super) fn prune_kept(root: &Path, stale: impl Fn(Option<Version>) -> bool) {
+pub fn prune_kept(root: &Path, stale: impl Fn(Option<Version>) -> bool) {
     let Ok(entries) = std::fs::read_dir(root.join(KEPT)) else {
         return;
     };
@@ -417,7 +417,7 @@ pub(super) fn prune_kept(root: &Path, stale: impl Fn(Option<Version>) -> bool) {
 }
 
 /// A small release file's text (the checksums or their signature).
-pub(super) async fn small_file(
+pub(crate) async fn small_file(
     client: &reqwest::Client,
     release: &Release,
     name: &str,
@@ -449,7 +449,7 @@ pub(super) async fn small_file(
 /// checksums must be signed by `key` when there is one (`update_key()`, the release key). The
 /// checksums sit in the same release as the packages, so on their own they only catch a broken
 /// download: the signature is what stops a replaced package.
-pub(super) async fn download_signed(
+pub(crate) async fn download_signed(
     release: Release,
     asset: Asset,
     folder: PathBuf,
@@ -543,7 +543,7 @@ pub(super) async fn download_signed(
     clippy::disallowed_methods,
     reason = "the updater's own thread runs it (`on_runtime`); allowed, not expected, since some platforms' builds have no such call"
 )]
-pub(super) fn unpack(archive: &Path, folder: &Path) -> Result<PathBuf, String> {
+pub(crate) fn unpack(archive: &Path, folder: &Path) -> Result<PathBuf, String> {
     let unpacked = folder.join("app");
     std::fs::remove_dir_all(&unpacked)
         .ok_if_missing()
@@ -569,7 +569,7 @@ pub(super) fn unpack(archive: &Path, folder: &Path) -> Result<PathBuf, String> {
 /// bundle unpacked into `work` on macOS, else the package itself. With the installation
 /// `install` known, the update must be signed as the running app is.
 #[allow(clippy::too_many_arguments)]
-pub(super) async fn fetch(
+pub(crate) async fn fetch(
     release: Release,
     asset: Asset,
     package: Package,
@@ -596,7 +596,7 @@ pub(super) async fn fetch(
 
 /// The update patch from this installation's version `current` to `release`, when the release
 /// has one for the package this app updates from and it is the smaller download.
-pub(super) fn patch_asset(release: &Release, package: Package, current: &str) -> Option<Asset> {
+pub(crate) fn patch_asset(release: &Release, package: Package, current: &str) -> Option<Asset> {
     let version = release.tag_name.trim_start_matches('v');
     let name = asset_name(version, package)?;
     let whole = release.assets.iter().find(|asset| asset.name == name)?;
@@ -612,7 +612,7 @@ pub(super) fn patch_asset(release: &Release, package: Package, current: &str) ->
 /// `current`, by the whole package `asset` when it has none, or when this installation's files
 /// are not the ones the patch starts from (a file deleted or changed since it was installed).
 #[allow(clippy::too_many_arguments)]
-pub(super) async fn fetch_update(
+pub async fn fetch_update(
     release: Release,
     asset: Asset,
     package: Package,
@@ -660,7 +660,7 @@ pub(super) async fn fetch_update(
 /// `use_file` with the downloaded file, its folder still held: the patch is read after its
 /// download, and another KChess's cleanup once removed it in between, so the rebuild failed and
 /// the whole package was downloaded instead.
-pub(super) fn while_held<T>(downloaded: Downloaded, use_file: impl FnOnce(&Path) -> T) -> T {
+pub(crate) fn while_held<T>(downloaded: Downloaded, use_file: impl FnOnce(&Path) -> T) -> T {
     let answer = use_file(&downloaded.path);
     drop(downloaded);
     answer
@@ -670,7 +670,7 @@ pub(super) fn while_held<T>(downloaded: Downloaded, use_file: impl FnOnce(&Path)
 /// rebuild the new release from the installed files into `work`, and check what it made as a
 /// whole package's download is checked.
 #[allow(clippy::too_many_arguments)]
-pub(super) async fn fetch_patch(
+pub(crate) async fn fetch_patch(
     release: Release,
     delta: Asset,
     package: Package,
@@ -704,13 +704,13 @@ pub(super) async fn fetch_patch(
 
 /// Where this identity's downloads go: a folder of this user's, never the shared temporary folder,
 /// where another user could replace a checked package before it is installed.
-pub(super) fn downloads_root() -> Result<PathBuf, String> {
+pub fn downloads_root() -> Result<PathBuf, String> {
     let cache = dirs::cache_dir().ok_or("KChess has no folder to download updates to")?;
     downloads_in(&cache)
 }
 
 /// `kchess-update/PREFIX` in `cache`, each folder private to this user.
-pub(super) fn downloads_in(cache: &Path) -> Result<PathBuf, String> {
+pub(crate) fn downloads_in(cache: &Path) -> Result<PathBuf, String> {
     std::fs::create_dir_all(cache).map_err(|cause| cause.to_string())?;
     let parent = cache.join("kchess-update");
     private_dir(&parent, cache)?;
@@ -721,7 +721,7 @@ pub(super) fn downloads_in(cache: &Path) -> Result<PathBuf, String> {
 
 /// Make `dir` a folder only its owner can use, refusing a link or another user's folder (its
 /// owner must be `owner`'s).
-pub(super) fn private_dir(dir: &Path, owner: &Path) -> Result<(), String> {
+pub(crate) fn private_dir(dir: &Path, owner: &Path) -> Result<(), String> {
     let refused = || format!("The update folder {} is not private", dir.display());
     match std::fs::create_dir(dir) {
         Ok(()) => {}
@@ -751,13 +751,13 @@ pub(super) fn private_dir(dir: &Path, owner: &Path) -> Result<(), String> {
 
 /// This app's download folder in the root: kept from every other KChess (another profile, a
 /// development build) by a lock held while this app runs, and removed once it is not.
-pub(super) struct Workspace {
-    pub(super) path: PathBuf,
-    pub(super) _held: std::fs::File,
+pub struct Workspace {
+    pub path: PathBuf,
+    pub(crate) _held: std::fs::File,
 }
 
 impl Workspace {
-    pub(super) fn open(root: &Path) -> Result<Self, String> {
+    pub fn open(root: &Path) -> Result<Self, String> {
         let fail = |cause: std::io::Error| cause.to_string();
         // One app at a time clears stopped apps' folders and claims its own.
         let guard = std::fs::File::options()

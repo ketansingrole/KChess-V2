@@ -416,7 +416,7 @@ The service never runs from inside an app's folder. A core still serving one cli
 an app's folder in use, because:
 
 - Windows cannot replace or rename a running executable, so the installer the updater runs
-  (`apps/gpui/src/updates.rs`) would fail while the service is open;
+  (`crates/kchess-updater/src/install.rs`) would fail while the service is open;
 - an AppImage's files live on a mount that disappears when the app that started the core quits;
 - deleting an app (dragging it to the Bin, uninstalling) would pull the core out from under the
   other app.
