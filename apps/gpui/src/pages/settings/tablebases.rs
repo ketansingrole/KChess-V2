@@ -81,7 +81,7 @@ impl SettingsPage {
                     Ok(status) => this.tablebases_changed(status, cx),
                     Err(cause) => {
                         this.tablebase_error =
-                            Some(kchess_app::loading::failure("tablebases", &cause).into());
+                            Some(kchess_ui_app::loading::failure("tablebases", &cause).into());
                         this.tablebases.update(cx, |status, cx| status.refresh(cx));
                     }
                 }
@@ -125,7 +125,7 @@ impl SettingsPage {
                     Ok(status) => this.tablebases_changed(status, cx),
                     Err(cause) => {
                         this.tablebase_error =
-                            Some(kchess_app::loading::failure("tablebases", &cause).into())
+                            Some(kchess_ui_app::loading::failure("tablebases", &cause).into())
                     }
                 }
                 this.refresh_free_space(cx);

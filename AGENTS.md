@@ -186,10 +186,10 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
   `_subscriptions: Vec<Subscription>` field.
 - A spawned closure holds `WeakEntity` (`cx.spawn(async move |this, cx| …)`): the view may close
   before it resumes, so its `update` returns `Err`, which is expected and is the one result that may
-  go unread (`.ok()`). Every other failure is returned or logged: `kchess_app::log::ResultExt`
+  go unread (`.ok()`). Every other failure is returned or logged: `kchess_ui_app::log::ResultExt`
   (`.log_err()`, `.warn_on_err()`) logs it with its file and line, never `let _ =`. A page loads
-  from the core through `kchess_app::loading::Loading` (`load`, or `start` and `settle`), or,
-  for what it shows from the profile, `kchess_app::live::Live` (GUARDRAILS.md): the
+  from the core through `kchess_ui_app::loading::Loading` (`load`, or `start` and `settle`), or,
+  for what it shows from the profile, `kchess_ui_app::live::Live` (GUARDRAILS.md): the
   latest request's answer alone counts, and a failure it shows is logged too; a failure shown
   outside one goes through `loading::failure`.
 - A kit button is at least `.small()` (24 px): `.xsmall()` is 20 px, too small a target, and

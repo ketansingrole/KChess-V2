@@ -4,10 +4,10 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
-use kchess_app::loading::Loading;
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, Username};
 use kchess_contracts::types::{ChallengeColor, GameLinks, OnlineOptions, Reply};
+use kchess_ui_app::loading::Loading;
 
 use super::OnlinePage;
 use crate::assets::icon;

@@ -21,7 +21,7 @@ use gpui_kit::*;
 use kchess_background::{autostart, tray};
 use kchess_contracts::Level;
 use kchess_contracts::types::{ChallengeDirection, CloseAction};
-use kchess_nav::page::PageTab as _;
+use kchess_ui_nav::page::PageTab as _;
 
 use crate::log::ResultExt as _;
 use crate::pages::Page;
@@ -86,7 +86,7 @@ pub fn init(cx: &mut App) {
         }
     });
     let settings = cx.global::<crate::settings::SettingsHandle>().0.clone();
-    let centre = kchess_app::notifications::handle(cx);
+    let centre = kchess_ui_app::notifications::handle(cx);
     let subscriptions = vec![
         cx.observe(&settings, |_, cx| refresh(cx)),
         cx.observe(&crate::online::handle(cx), |_, cx| refresh(cx)),
@@ -236,7 +236,7 @@ fn show(
 fn menu(cx: &App) -> (Vec<tray::Item>, HashMap<u32, Choice>) {
     let mut built = Menu::default();
     built.action("Open KChess", Choice::Open);
-    let unread = kchess_app::notifications::unread(cx);
+    let unread = kchess_ui_app::notifications::unread(cx);
     built.action(
         &match unread {
             0 => "Notifications".to_string(),

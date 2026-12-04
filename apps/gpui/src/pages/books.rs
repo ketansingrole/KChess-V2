@@ -1,6 +1,6 @@
 //! Books: a chess book read beside a board. The book's page on the left, as printed; its
 //! diagrams outlined on it, and one clicked set up on the board at the right, read from the
-//! picture (`kchess_board::book`). Moves played there are checked against the rules, and
+//! picture (`kchess_ui_board::book`). Moves played there are checked against the rules, and
 //! Stockfish under the board is off until asked for, so the reader works the position out first.
 //! The two sides, and the board and the engine, are split by dividers that keep where they were
 //! dragged.
@@ -17,11 +17,11 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_board::book::{self, Book, Cover, DrawnPage};
-use kchess_board::picture::{Area, Recognised};
 use kchess_contracts::calls;
 use kchess_contracts::types::{AnalysisRequest, AnalysisUpdate};
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui_board::book::{self, Book, Cover, DrawnPage};
+use kchess_ui_board::picture::{Area, Recognised};
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Color, Position as _, Square};
 
@@ -1630,8 +1630,8 @@ impl BooksPage {
                     .on_click(leave(
                         Self::to_analyse,
                         |(setup, orientation), window, cx| {
-                            kchess_board::analysis::open(
-                                kchess_board::analysis::Open::Setup { setup, orientation },
+                            kchess_ui_board::analysis::open(
+                                kchess_ui_board::analysis::Open::Setup { setup, orientation },
                                 window,
                                 cx,
                             )
@@ -1706,7 +1706,7 @@ impl Render for BooksPage {
         let palette = *cx.global::<Palette>();
         // The page area as the shell measured it, so the first frame is laid out for the window
         // the page opens in; the dividers keep their proportions as the window changes.
-        let area = kchess_nav::play_layout::page_area(window).unwrap_or_else(|| {
+        let area = kchess_ui_nav::play_layout::page_area(window).unwrap_or_else(|| {
             let viewport = window.viewport_size();
             size(
                 viewport.width,

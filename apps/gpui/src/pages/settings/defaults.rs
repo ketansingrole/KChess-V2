@@ -8,8 +8,8 @@ use std::sync::LazyLock;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::*;
-use kchess_app::settings::SettingKey;
 use kchess_contracts::types::Settings;
+use kchess_ui_app::settings::SettingKey;
 
 use super::{Section, TOGGLES, Toggle};
 use crate::assets::icon;

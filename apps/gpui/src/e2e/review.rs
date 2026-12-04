@@ -259,7 +259,7 @@ fn an_endgame_is_reviewed_by_the_tablebases(cx: &mut gpui_kit::TestAppContext) {
 
 /// A game's mistake opened to practise on the analysis board: 3...Nf6, where 3...g6 holds.
 fn open_practice(app: &mut Harness) {
-    use kchess_board::analysis::{Open, open};
+    use kchess_ui_board::analysis::{Open, open};
     let moves = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"];
     let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     // The key a review of this game has, which practice keeps to while the game is on the board.

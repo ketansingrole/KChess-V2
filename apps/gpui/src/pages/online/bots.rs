@@ -4,9 +4,9 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_app::loading::Loading;
 use kchess_contracts::calls;
 use kchess_contracts::types::OnlineBot;
+use kchess_ui_app::loading::Loading;
 
 use super::OnlinePage;
 use crate::assets::icon;

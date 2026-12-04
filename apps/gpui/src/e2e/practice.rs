@@ -465,7 +465,7 @@ fn missed_endgame_drills_come_back(cx: &mut gpui_kit::TestAppContext) {
     let mut app = practice(cx);
     let save = |app: &mut Harness, drill: &str, success: bool| {
         app.request(kchess_contracts::calls::SaveRun {
-            run: kchess_app::runs::input(
+            run: kchess_ui_app::runs::input(
                 kchess_contracts::types::RunKind::Endgame,
                 drill,
                 if success { 1. } else { 0. },
@@ -508,7 +508,7 @@ fn an_earlier_schedule_read_does_not_bring_back_a_solved_drill(cx: &mut gpui_kit
     let mut app = practice(cx);
     let save = |app: &mut Harness, success: bool| {
         app.request(kchess_contracts::calls::SaveRun {
-            run: kchess_app::runs::input(
+            run: kchess_ui_app::runs::input(
                 kchess_contracts::types::RunKind::Endgame,
                 "kr-vs-k",
                 if success { 1. } else { 0. },
@@ -645,7 +645,7 @@ fn an_insights_endgame_opens_the_positions_it_let_go(cx: &mut gpui_kit::TestAppC
         ];
     });
     app.wait_for_app("Your games", |cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)
@@ -761,7 +761,7 @@ fn your_endgames_replay_what_your_games_let_slip(cx: &mut gpui_kit::TestAppConte
         });
     }
     app.wait_for_app("Your games", |cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)
@@ -820,7 +820,7 @@ fn your_endgames_lead_to_the_tablebases(cx: &mut gpui_kit::TestAppContext) {
         game: kchess_contracts::check::ArchivedGame(game),
     });
     app.wait_for_app("Your games", |cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)

@@ -6,7 +6,7 @@ use crate::pages::books::diagram_id;
 
 /// The export's picture of `fen` with cburnett pieces on the brown board: a book's diagram.
 fn diagram(fen: &str) -> image::RgbImage {
-    let options = kchess_board::game_image::ImageOptions {
+    let options = kchess_ui_board::game_image::ImageOptions {
         setup: kchess_domain::variant::Setup::standard_at(fen),
         moves: Vec::new(),
         orientation: shakmaty::Color::White,
@@ -16,7 +16,7 @@ fn diagram(fen: &str) -> image::RgbImage {
         black: String::new(),
         size: 400,
     };
-    let png = kchess_board::game_image::position_png(&options, 0).expect("the picture");
+    let png = kchess_ui_board::game_image::position_png(&options, 0).expect("the picture");
     image::load_from_memory(&png).expect("a PNG").to_rgb8()
 }
 

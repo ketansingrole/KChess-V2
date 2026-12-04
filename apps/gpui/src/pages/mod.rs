@@ -1,28 +1,28 @@
 //! The app's pages, one per sidebar entry: each describes itself once as a `PageView`
-//! (`kchess_nav::page`), and the registry below lists them in the sidebar's order.
+//! (`kchess_ui_nav::page`), and the registry below lists them in the sidebar's order.
 
-pub use kchess_analysis as analysis;
+pub use kchess_page_analysis as analysis;
 pub mod books;
 pub mod computer;
-pub use kchess_database as database;
+pub use kchess_page_database as database;
 pub mod editor;
 pub mod friends;
-pub use kchess_history as history;
-pub use kchess_home as home;
+pub use kchess_page_history as history;
+pub use kchess_page_home as home;
 pub mod insights;
-pub use kchess_local as local;
+pub use kchess_page_local as local;
 pub mod online;
 pub mod openings;
 pub mod players;
-pub use kchess_practice as practice;
-pub use kchess_puzzles as puzzles;
+pub use kchess_page_practice as practice;
+pub use kchess_page_puzzles as puzzles;
 pub mod settings;
-pub use kchess_studies as studies;
+pub use kchess_page_studies as studies;
 pub mod teams;
 pub mod tournaments;
-pub use kchess_watch as watch;
+pub use kchess_page_watch as watch;
 
-pub use kchess_nav::page::*;
+pub use kchess_ui_nav::page::*;
 
 static REGISTRY: [Registered; 20] = PAGES;
 
@@ -61,7 +61,7 @@ const _: () = {
     }
 };
 
-/// Register the app's pages with the shell's (`kchess_nav::page::set_registry`): before anything
+/// Register the app's pages with the shell's (`kchess_ui_nav::page::set_registry`): before anything
 /// asks about a page, as the app starts and in tests.
 pub fn register_pages() {
     set_registry(&REGISTRY);

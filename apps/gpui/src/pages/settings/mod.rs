@@ -51,8 +51,8 @@ use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
 use crate::widgets::{self, columns};
 
-// Its categories, as other pages open Settings at one (`kchess_nav::sections`).
-pub use kchess_nav::sections::{Section, SectionGroup};
+// Its categories, as other pages open Settings at one (`kchess_ui_nav::sections`).
+pub use kchess_ui_nav::sections::{Section, SectionGroup};
 
 /// The light and dark choice, as Settings and Quick Pick offer it: its name and icon.
 pub const APPEARANCES: [(Appearance, &str, &str); 3] = [
@@ -294,7 +294,7 @@ pub struct SettingsPage {
     voice_model_error: Option<SharedString>,
     voice_downloading: bool,
     /// The endgame tablebases, a download's progress and what went wrong.
-    tablebases: Entity<kchess_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
+    tablebases: Entity<kchess_ui_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
     tablebase_progress: Option<kchess_contracts::types::TablebaseProgress>,
     /// Why the last download or delete failed, until the next one.
     tablebase_error: Option<SharedString>,
@@ -359,7 +359,7 @@ impl SettingsPage {
             gpui_kit::component::input::InputState::new(window, cx)
                 .placeholder("Chess.com username")
         });
-        let tablebases = kchess_app::live::Live::new(
+        let tablebases = kchess_ui_app::live::Live::new(
             kchess_contracts::calls::TablebaseStatus {},
             "tablebases",
             cx,
@@ -820,7 +820,7 @@ impl SettingsPage {
                     palette,
                 ),
                 Some(defaults::Reset::new(
-                    kchess_app::settings::SettingKey::Promotion,
+                    kchess_ui_app::settings::SettingKey::Promotion,
                     settings,
                     |d| name_of(&PROMOTIONS, d.frontend.promotion),
                 )),
@@ -831,7 +831,7 @@ impl SettingsPage {
                 Some("Approximate engine ratings"),
                 checkboxes,
                 Some(defaults::Reset::new(
-                    kchess_app::settings::SettingKey::EngineLevels,
+                    kchess_ui_app::settings::SettingKey::EngineLevels,
                     settings,
                     |d| format!("{} levels", d.core.engine_levels.len()).into(),
                 )),
@@ -867,7 +867,7 @@ impl SettingsPage {
                     Select::new(&self.poll).accessibility_label("Check correspondence games"),
                 ),
                 Some(defaults::Reset::new(
-                    kchess_app::settings::SettingKey::CorrespondencePoll,
+                    kchess_ui_app::settings::SettingKey::CorrespondencePoll,
                     settings,
                     |d| name_of(&POLL, d.core.correspondence_poll),
                 )),
@@ -895,7 +895,7 @@ impl SettingsPage {
                         .accessibility_label("Volume"),
                 ),
                 Some(defaults::Reset::new(
-                    kchess_app::settings::SettingKey::SoundVolume,
+                    kchess_ui_app::settings::SettingKey::SoundVolume,
                     settings,
                     |d| format!("{}%", (d.frontend.sound_volume * 100.).round()).into(),
                 )),
@@ -985,7 +985,7 @@ impl SettingsPage {
                     palette,
                 ),
                 Some(defaults::Reset::new(
-                    kchess_app::settings::SettingKey::CloseAction,
+                    kchess_ui_app::settings::SettingKey::CloseAction,
                     settings,
                     |d| name_of(&CLOSES, crate::background::chosen(d.frontend.close_action)),
                 )),

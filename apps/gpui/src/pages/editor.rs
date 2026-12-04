@@ -16,7 +16,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_nav::link::Link;
+use kchess_ui_nav::link::Link;
 use shakmaty::{ByColor, ByRole, Color, Piece, RemainingChecks, Role};
 
 use crate::assets::icon;
@@ -665,8 +665,8 @@ impl EditorPage {
             return;
         }
         let (setup, orientation) = (self.game_setup(), self.orientation);
-        kchess_board::analysis::open(
-            kchess_board::analysis::Open::Setup { setup, orientation },
+        kchess_ui_board::analysis::open(
+            kchess_ui_board::analysis::Open::Setup { setup, orientation },
             window,
             cx,
         );
@@ -1299,12 +1299,12 @@ pub fn edit_position(
     window: &mut Window,
     cx: &mut App,
 ) {
-    kchess_nav::link::follow(Link::EditPosition { setup, orientation }, window, cx);
+    kchess_ui_nav::link::follow(Link::EditPosition { setup, orientation }, window, cx);
 }
 
 /// The board editor on a position read from a picture, to check before analysing or playing it.
 pub fn edit_recognised(
-    recognised: &kchess_board::picture::Recognised,
+    recognised: &kchess_ui_board::picture::Recognised,
     window: &mut Window,
     cx: &mut App,
 ) {

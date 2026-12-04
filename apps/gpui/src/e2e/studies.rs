@@ -1149,7 +1149,7 @@ fn edited_while_lichess_deletes_a_chapter(
     let id = offline_copy(&mut app, remote).id;
     let open = id.clone();
     app.with_window(move |window, cx| {
-        kchess_board::analysis::open(kchess_board::analysis::Open::Study(open), window, cx)
+        kchess_ui_board::analysis::open(kchess_ui_board::analysis::Open::Study(open), window, cx)
     });
     wait_for_value(&mut app, "Study name", "Tester's openings");
     lichess.lock().hold_study_deletes = true;
@@ -1193,7 +1193,7 @@ fn a_chapter_is_deleted_on_lichess_and_here(cx: &mut gpui_kit::TestAppContext) {
     let id = offline_copy(&mut app, remote).id;
     let open = id.clone();
     app.with_window(move |window, cx| {
-        kchess_board::analysis::open(kchess_board::analysis::Open::Study(open), window, cx)
+        kchess_ui_board::analysis::open(kchess_ui_board::analysis::Open::Study(open), window, cx)
     });
     wait_for_value(&mut app, "Study name", "Tester's openings");
     app.press("secondary-k");

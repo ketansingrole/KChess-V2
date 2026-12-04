@@ -39,13 +39,13 @@ mod actions {
     );
 }
 
-// A new game on the page shown, which pages name too (`kchess_nav::page::New`).
-pub use kchess_nav::page::New;
+// A new game on the page shown, which pages name too (`kchess_ui_nav::page::New`).
+pub use kchess_ui_nav::page::New;
 
-// The board's actions, its own (`kchess-board`), and the keys bound to an action
+// The board's actions, its own (`kchess-ui-board`), and the keys bound to an action
 // (`kchess_ui::keys`).
-pub use kchess_board::{FlipBoard, ToggleZen, flip_label};
 pub use kchess_ui::keys::{all_keys, key_alone, keys};
+pub use kchess_ui_board::{FlipBoard, ToggleZen, flip_label};
 
 /// Act on the window in front. A key reaches its action while that window is being updated, so
 /// the window is changed just after.

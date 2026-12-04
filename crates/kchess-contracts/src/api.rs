@@ -185,7 +185,7 @@ pub fn answer(value: impl Serialize) -> Result<Value, CoreError> {
 /// the arguments together once each passed (`f(&(a, b, …))`), `#[assist(Gate)]` refuses the method
 /// during a live game and `#[writes(Area, …)]` reports the profile areas it changes.
 /// `#[reads(Area, …)]` names the profile areas its answer is read from, so a frontend can keep
-/// the answer live (`kchess_app::live`): read again once one of them changes.
+/// the answer live (`kchess_ui_app::live`): read again once one of them changes.
 macro_rules! core_api {
     (@assist) => { None };
     (@assist $gate:ident) => { Some(Assist::$gate) };
