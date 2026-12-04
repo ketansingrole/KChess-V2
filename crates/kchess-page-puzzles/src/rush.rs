@@ -482,77 +482,66 @@ impl PuzzleRush {
         format_run_clock(ms)
     }
 
-    fn render_menu(
+    /// One of the runs to choose, with your best at it.
+    fn render_choice(
         &self,
-        storm: AnyElement,
-        window: &Window,
-        cx: &mut Context<Self>,
+        key: &String,
         palette: &Palette,
-    ) -> AnyElement {
-        let config = self.config();
-        let db_ready = cx
-            .global::<crate::puzzle_db::PuzzleDbHandle>()
-            .0
-            .read(cx)
-            .installed(cx);
-        let choices = h_flex()
-            .flex_wrap()
-            .gap(px(8.))
-            .children(self.choices.iter().map(|key| {
-                let chosen = *key == self.choice;
-                let best = self.best_of(key);
-                let key_clicked = key.clone();
-                v_flex()
-                    .id(SharedString::from(format!("rush-{key}")))
-                    .role(Role::Button)
-                    .keyboard_focus(palette.primary)
-                    .aria_label(self.title_of(key))
-                    .aria_selected(chosen)
-                    .min_w(px(150.))
-                    .flex_1()
-                    .gap(px(2.))
-                    .px(px(12.))
-                    .py(px(8.))
-                    .rounded(radii::BOX)
-                    .border_1()
-                    .text_size(px(13.))
-                    .cursor_pointer()
-                    .when(chosen, |choice| {
-                        choice
-                            .border_color(palette.primary)
-                            .bg(tint(palette.primary, 12.))
-                    })
-                    .when(!chosen, |choice| {
-                        choice.border_color(palette.border).bg(palette.bg)
-                    })
-                    .when(self.stage == Stage::Menu, |choice| {
-                        choice.on_click(cx.listener(move |this, _, _, cx| {
-                            this.choice = key_clicked.clone();
-                            cx.notify();
-                        }))
-                    })
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(self.title_of(key)),
-                    )
-                    .children(best.map(|best| {
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(format!("Best: {best}"))
-                    }))
-            }));
-        let mode = config.map_or("storm", |config| config.mode.as_str());
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let chosen = *key == self.choice;
+        let best = self.best_of(key);
+        let key_clicked = key.clone();
+        v_flex()
+            .id(SharedString::from(format!("rush-{key}")))
+            .role(Role::Button)
+            .keyboard_focus(palette.primary)
+            .aria_label(self.title_of(key))
+            .aria_selected(chosen)
+            .min_w(px(150.))
+            .flex_1()
+            .gap(px(2.))
+            .px(px(12.))
+            .py(px(8.))
+            .rounded(radii::BOX)
+            .border_1()
+            .text_size(px(13.))
+            .cursor_pointer()
+            .when(chosen, |choice| {
+                choice
+                    .border_color(palette.primary)
+                    .bg(tint(palette.primary, 12.))
+            })
+            .when(!chosen, |choice| {
+                choice.border_color(palette.border).bg(palette.bg)
+            })
+            .when(self.stage == Stage::Menu, |choice| {
+                choice.on_click(cx.listener(move |this, _, _, cx| {
+                    this.choice = key_clicked.clone();
+                    cx.notify();
+                }))
+            })
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(self.title_of(key)),
+            )
+            .children(best.map(|best| {
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child(format!("Best: {best}"))
+            }))
+    }
+
+    /// Your recent runs of this mode.
+    fn render_recent(&self, mode: &str, title: &str, palette: &Palette) -> Option<Div> {
         let recent: Vec<RunRecord> = self
             .summaries
             .get(mode)
             .map(|summary| summary.recent.iter().take(6).cloned().collect())
             .unwrap_or_default();
-        let title = config
-            .map(|config| config.title.clone())
-            .unwrap_or_default();
-        let recent_table = (!recent.is_empty()).then(|| {
+        (!recent.is_empty()).then(|| {
             let cell = |text: String, width: f32| div().w(px(width)).child(text);
             v_flex()
                 .gap(px(4.))
@@ -583,7 +572,7 @@ impl PuzzleRush {
                         .child(div().flex_1().child(when))
                         .child(cell(
                             if variant == "standard" {
-                                title.clone()
+                                title.to_string()
                             } else {
                                 variant.to_string()
                             },
@@ -596,7 +585,220 @@ impl PuzzleRush {
                             80.,
                         ))
                 }))
+        })
+    }
+
+    /// The run under way: its clock and score, the combo and strikes, the puzzle, Skip and
+    /// End run.
+    fn with_running<E: ParentElement>(
+        &self,
+        mut panel: E,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> E {
+        let config = self.config();
+        let state = &self.state;
+        let combo_on = config.is_some_and(|config| config.combo);
+        let left = state.time_left_ms;
+        let low = left.is_some_and(|left| left < 10_000.);
+        let hud = h_flex()
+            .justify_between()
+            .items_end()
+            .children(left.map(|left| {
+                crate::widgets::timer(Self::clock_text(left), px(32.)).text_color(if low {
+                    palette.error
+                } else {
+                    palette.highlighted
+                })
+            }))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .items_baseline()
+                    .child(
+                        div()
+                            .text_size(px(28.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(state.score.to_string()),
+                    )
+                    .child(div().text_color(palette.text_muted).child("solved")),
+            );
+        let combo = combo_on.then(|| {
+            let progress = combo_progress(state.combo);
+            v_flex()
+                .gap(px(4.))
+                .child(
+                    h_flex()
+                        .justify_between()
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .child("Combo")
+                        .child(
+                            div()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(state.combo.to_string()),
+                        ),
+                )
+                .child(widgets::progress_bar(
+                    "rush-progress",
+                    Some(progress as f32),
+                    palette,
+                ))
         });
+        let strikes = config
+            .and_then(|config| config.strikes)
+            .filter(|strikes| *strikes > 1.)
+            .map(|strikes| strikes_row(strikes, state.mistakes, palette));
+        let rating = self
+            .ladder
+            .get(self.index)
+            .map(|p| p.rating)
+            .unwrap_or_default();
+        let skips = state.skips_left;
+        panel = panel
+            .child(hud)
+            .children(combo)
+            .children(strikes)
+            .child(widgets::hint(
+                format!("Puzzle {} · rating {rating}", self.index + 1),
+                palette,
+            ))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .when(config.is_some_and(|config| config.skips > 0.), |row| {
+                        row.child(
+                            Button::new("rush-skip")
+                                .outline()
+                                .icon(icon("skip-forward"))
+                                .label(format!("Skip ({skips})"))
+                                .disabled(skips <= 0. || self.locked)
+                                .on_click(cx.listener(|this, _, _, cx| this.skip(cx))),
+                        )
+                    })
+                    .child(
+                        Button::new("rush-end")
+                            .outline()
+                            .icon(icon("flag"))
+                            .label("End run")
+                            .on_click(cx.listener(|this, _, _, cx| this.end_run(cx))),
+                    ),
+            );
+        panel
+    }
+
+    /// The run over: why, whether it is saved or your best, its figures, and Play again.
+    fn with_result<E: ParentElement>(
+        &self,
+        mut panel: E,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> E {
+        let config = self.config();
+        let state = &self.state;
+        let combo_on = config.is_some_and(|config| config.combo);
+        let best = self.saved.as_ref().is_some_and(|saved| saved.is_best);
+        let over = match state.over.as_deref() {
+            Some("time") => "Time’s up".to_string(),
+            Some("strikes") if config.and_then(|config| config.strikes) == Some(1.) => {
+                "Streak over".into()
+            }
+            Some("strikes") => "Out of strikes".into(),
+            Some("complete") => "Every puzzle cleared".into(),
+            _ => "Run ended".into(),
+        };
+        let detail = if best {
+            "New personal best".to_string()
+        } else if self.saved.is_some() {
+            "Saved on this computer".into()
+        } else if let Some(error) = &self.error {
+            format!("Not saved: {error}")
+        } else {
+            "Saving…".into()
+        };
+        let accuracy = state.accuracy();
+        let highest = state.highest;
+        panel =
+            panel
+                .child(
+                    widgets::StatusBanner::new(
+                        if best { Tone::Win } else { Tone::Plain },
+                        if best { icon("trophy") } else { icon("flag") },
+                        over.into(),
+                    )
+                    .announce()
+                    .enter()
+                    .detail(detail.into()),
+                )
+                .child(
+                    h_flex()
+                        .flex_wrap()
+                        .gap(px(14.))
+                        .child(result_figure("Score", state.score.to_string(), palette))
+                        .child(result_figure("Moves", state.moves.to_string(), palette))
+                        .child(result_figure("Accuracy", format!("{accuracy}%"), palette))
+                        .when(combo_on, |row| {
+                            row.child(result_figure(
+                                "Best combo",
+                                state.max_combo.to_string(),
+                                palette,
+                            ))
+                        })
+                        .child(result_figure(
+                            "Hardest solved",
+                            if highest > 0. {
+                                highest.to_string()
+                            } else {
+                                "—".into()
+                            },
+                            palette,
+                        ))
+                        .child(result_figure(
+                            "Time",
+                            Self::clock_text(self.elapsed.as_millis() as f64),
+                            palette,
+                        )),
+                )
+                .child(
+                    h_flex()
+                        .gap(px(8.))
+                        .child(
+                            Button::new("rush-again")
+                                .primary()
+                                .icon(icon("rotate-ccw"))
+                                .label("Play again")
+                                .on_click(cx.listener(|this, _, _, cx| this.start(cx))),
+                        )
+                        .child(Button::new("rush-back").outline().label("Back").on_click(
+                            cx.listener(|this, _, _, cx| this.act(RushAction::Back, cx)),
+                        )),
+                );
+        panel
+    }
+
+    fn render_menu(
+        &self,
+        storm: AnyElement,
+        window: &Window,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        let config = self.config();
+        let db_ready = cx
+            .global::<crate::puzzle_db::PuzzleDbHandle>()
+            .0
+            .read(cx)
+            .installed(cx);
+        let choices = h_flex().flex_wrap().gap(px(8.)).children(
+            self.choices
+                .iter()
+                .map(|key| self.render_choice(key, palette, cx)),
+        );
+        let mode = config.map_or("storm", |config| config.mode.as_str());
+        let title = config
+            .map(|config| config.title.clone())
+            .unwrap_or_default();
+        let recent_table = self.render_recent(mode, &title, palette);
         let play = widgets::card(palette)
             .flex_1()
             .min_w(px(320.))
@@ -668,8 +870,6 @@ impl PuzzleRush {
         let (board_size, panel_height) = self
             .layout
             .board_and_panel(self.board.read(cx).around(), window);
-        let state = &self.state;
-        let combo_on = config.is_some_and(|config| config.combo);
         let board_column = div()
             .relative()
             .w(board_size)
@@ -691,7 +891,7 @@ impl PuzzleRush {
         let title = config
             .map(|config| config.title.clone())
             .unwrap_or_default();
-        let mut panel = widgets::side_panel(palette)
+        let panel = widgets::side_panel(palette)
             .id("rush-panel")
             .test_support()
             .h(panel_height)
@@ -700,196 +900,11 @@ impl PuzzleRush {
             .max_w(PANEL_MAX)
             .gap(px(14.))
             .child(widgets::heading(title, palette));
-        if self.stage == Stage::Running {
-            let left = state.time_left_ms;
-            let low = left.is_some_and(|left| left < 10_000.);
-            let hud = h_flex()
-                .justify_between()
-                .items_end()
-                .children(left.map(|left| {
-                    crate::widgets::timer(Self::clock_text(left), px(32.)).text_color(if low {
-                        palette.error
-                    } else {
-                        palette.highlighted
-                    })
-                }))
-                .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .items_baseline()
-                        .child(
-                            div()
-                                .text_size(px(28.))
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(state.score.to_string()),
-                        )
-                        .child(div().text_color(palette.text_muted).child("solved")),
-                );
-            let combo = combo_on.then(|| {
-                let progress = combo_progress(state.combo);
-                v_flex()
-                    .gap(px(4.))
-                    .child(
-                        h_flex()
-                            .justify_between()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child("Combo")
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(state.combo.to_string()),
-                            ),
-                    )
-                    .child(widgets::progress_bar(
-                        "rush-progress",
-                        Some(progress as f32),
-                        palette,
-                    ))
-            });
-            let strikes = config
-                .and_then(|config| config.strikes)
-                .filter(|strikes| *strikes > 1.)
-                .map(|strikes| {
-                    let (strikes, used) = (strikes as u64, state.mistakes as u64);
-                    h_flex()
-                        .gap(px(8.))
-                        .children((0..strikes).map(|slot| {
-                            if slot < used {
-                                icon("circle-x").size(px(20.)).text_color(palette.error)
-                            } else {
-                                icon("circle").size(px(20.)).text_color(palette.text_muted)
-                            }
-                        }))
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(palette.text_muted)
-                                .child("strikes"),
-                        )
-                });
-            let rating = self
-                .ladder
-                .get(self.index)
-                .map(|p| p.rating)
-                .unwrap_or_default();
-            let skips = state.skips_left;
-            panel = panel
-                .child(hud)
-                .children(combo)
-                .children(strikes)
-                .child(widgets::hint(
-                    format!("Puzzle {} · rating {rating}", self.index + 1),
-                    palette,
-                ))
-                .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .when(config.is_some_and(|config| config.skips > 0.), |row| {
-                            row.child(
-                                Button::new("rush-skip")
-                                    .outline()
-                                    .icon(icon("skip-forward"))
-                                    .label(format!("Skip ({skips})"))
-                                    .disabled(skips <= 0. || self.locked)
-                                    .on_click(cx.listener(|this, _, _, cx| this.skip(cx))),
-                            )
-                        })
-                        .child(
-                            Button::new("rush-end")
-                                .outline()
-                                .icon(icon("flag"))
-                                .label("End run")
-                                .on_click(cx.listener(|this, _, _, cx| this.end_run(cx))),
-                        ),
-                );
+        let panel = if self.stage == Stage::Running {
+            self.with_running(panel, palette, cx)
         } else {
-            let best = self.saved.as_ref().is_some_and(|saved| saved.is_best);
-            let over = match state.over.as_deref() {
-                Some("time") => "Time’s up".to_string(),
-                Some("strikes") if config.and_then(|config| config.strikes) == Some(1.) => {
-                    "Streak over".into()
-                }
-                Some("strikes") => "Out of strikes".into(),
-                Some("complete") => "Every puzzle cleared".into(),
-                _ => "Run ended".into(),
-            };
-            let detail = if best {
-                "New personal best".to_string()
-            } else if self.saved.is_some() {
-                "Saved on this computer".into()
-            } else if let Some(error) = &self.error {
-                format!("Not saved: {error}")
-            } else {
-                "Saving…".into()
-            };
-            let accuracy = state.accuracy();
-            let result = |label: &str, value: String| {
-                v_flex()
-                    .min_w(px(100.))
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(label.to_string()),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(18.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(value),
-                    )
-            };
-            let highest = state.highest;
-            panel = panel
-                .child(
-                    widgets::StatusBanner::new(
-                        if best { Tone::Win } else { Tone::Plain },
-                        if best { icon("trophy") } else { icon("flag") },
-                        over.into(),
-                    )
-                    .announce()
-                    .enter()
-                    .detail(detail.into()),
-                )
-                .child(
-                    h_flex()
-                        .flex_wrap()
-                        .gap(px(14.))
-                        .child(result("Score", state.score.to_string()))
-                        .child(result("Moves", state.moves.to_string()))
-                        .child(result("Accuracy", format!("{accuracy}%")))
-                        .when(combo_on, |row| {
-                            row.child(result("Best combo", state.max_combo.to_string()))
-                        })
-                        .child(result(
-                            "Hardest solved",
-                            if highest > 0. {
-                                highest.to_string()
-                            } else {
-                                "—".into()
-                            },
-                        ))
-                        .child(result(
-                            "Time",
-                            Self::clock_text(self.elapsed.as_millis() as f64),
-                        )),
-                )
-                .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .child(
-                            Button::new("rush-again")
-                                .primary()
-                                .icon(icon("rotate-ccw"))
-                                .label("Play again")
-                                .on_click(cx.listener(|this, _, _, cx| this.start(cx))),
-                        )
-                        .child(Button::new("rush-back").outline().label("Back").on_click(
-                            cx.listener(|this, _, _, cx| this.act(RushAction::Back, cx)),
-                        )),
-                );
-        }
+            self.with_result(panel, palette, cx)
+        };
         self.layout
             .render("puzzle-rush-run", board_column, panel, window, cx)
             .into_any_element()
@@ -959,6 +974,44 @@ impl PuzzleRush {
             self.end_run(cx);
         }
     }
+}
+
+/// The strikes used and left.
+fn strikes_row(strikes: f64, mistakes: f64, palette: &Palette) -> Div {
+    let (strikes, used) = (strikes as u64, mistakes as u64);
+    h_flex()
+        .gap(px(8.))
+        .children((0..strikes).map(|slot| {
+            if slot < used {
+                icon("circle-x").size(px(20.)).text_color(palette.error)
+            } else {
+                icon("circle").size(px(20.)).text_color(palette.text_muted)
+            }
+        }))
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(palette.text_muted)
+                .child("strikes"),
+        )
+}
+
+/// One of the finished run's figures, its label over its value.
+fn result_figure(label: &str, value: String, palette: &Palette) -> Div {
+    v_flex()
+        .min_w(px(100.))
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(palette.text_muted)
+                .child(label.to_string()),
+        )
+        .child(
+            div()
+                .text_size(px(18.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(value),
+        )
 }
 
 impl Render for PuzzleRush {

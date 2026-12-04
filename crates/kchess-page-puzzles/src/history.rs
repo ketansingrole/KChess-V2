@@ -440,55 +440,9 @@ impl Render for PuzzleHistory {
             .into_iter()
             .filter(|row| !unsolved_only || !row.solved)
             .collect();
-        let result_pills = widgets::pills(
-            "puzzle-history-result",
-            vec![
-                Pill {
-                    icon: None,
-                    label: "All".into(),
-                    badge: Some(shown_count.to_string().into()),
-                    disabled: false,
-                },
-                Pill {
-                    icon: None,
-                    label: "Not solved".into(),
-                    badge: Some(unsolved.to_string().into()),
-                    // An empty filter cannot lead anywhere; the chosen one stays reachable.
-                    disabled: unsolved == 0 && !unsolved_only,
-                },
-            ],
-            usize::from(unsolved_only),
-            |index, _, cx| {
-                crate::prefs::set(cx, ViewPreference::PuzzleHistoryUnsolved(Some(index == 1)))
-            },
-            true,
-            &palette,
-        );
+        let result_pills = result_pills(shown_count, unsolved, unsolved_only, &palette);
         let has_account = !self.account.is_empty();
-        let header = h_flex()
-            .justify_between()
-            .mb(px(8.))
-            .child(
-                h_flex()
-                    .gap(px(12.))
-                    .flex_wrap()
-                    .child(div().w(px(160.)).when(any, |slot| {
-                        slot.child(Select::new(&self.filter).accessibility_label("Puzzle mode"))
-                    }))
-                    .when(any, |row| row.child(result_pills)),
-            )
-            .when(has_account, |row| {
-                row.child(
-                    Button::new("puzzle-history-refresh")
-                        .outline()
-                        .icon(icon("refresh-cw"))
-                        .label("Refresh")
-                        .tooltip("Load the latest puzzle history from Lichess")
-                        .loading(self.loading.busy())
-                        .on_click(cx.listener(|this, _, _, cx| this.load_activity(true, cx))),
-                )
-            });
-        let now = jiff::ZonedDateTime::now();
+        let header = self.render_header(any.then_some(result_pills), has_account, cx);
         let body: AnyElement = if shows_loading(self.loading.busy(), rows.is_empty()) {
             crate::widgets::loading_rows(
                 "puzzles-lichess-loading",
@@ -523,133 +477,189 @@ impl Render for PuzzleHistory {
                 )
                 .into_any_element()
         } else {
-            let muted = palette.text_muted;
-            // Every column fits only in a wide card; a narrower one puts the themes first and the
-            // rest on a line under them, so nothing is squeezed out or cut off.
-            let compact = compact(self.area.size().width);
-            let head = (!compact).then(|| {
-                h_flex()
-                    .px(px(12.))
-                    .pb(px(8.))
-                    .gap(px(12.))
-                    .text_size(px(11.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(muted)
-                    .child(div().w(px(96.)).child("RESULT"))
-                    .child(div().w(px(120.)).child("MODE"))
-                    .child(div().flex_1().child("THEMES"))
-                    .child(div().w(px(130.)).child("MOVES"))
-                    .child(div().w(px(56.)).child("RATING"))
-                    .child(div().w(px(110.)).child("PLAYED"))
-                    .child(div().w(px(120.)))
-            });
-            let list = rows.into_iter().enumerate().map(|(index, row)| {
-                let (label, glyph, tip) = mode_look(row.mode);
-                let themes: Vec<String> = row
-                    .puzzle
-                    .themes
-                    .iter()
-                    .map(|theme| theme_name(theme, &self.themes))
-                    .collect();
-                let (retry, analysed, wrong) =
-                    (row.puzzle.clone(), row.puzzle.clone(), row.wrong.clone());
-                let rating = format!("{}", row.puzzle.rating);
-                let played = played_text(row.at, &now);
-                let badge = div().w(px(96.)).flex_none().child(
-                    widgets::badge(row.badge.0, row.badge.1, &palette)
-                        .w(px(80.))
-                        .justify_center(),
-                );
-                let mode = h_flex()
-                    .id(("puzzle-mode", index))
-                    .flex_none()
-                    .gap(px(8.))
-                    .text_color(muted)
-                    .tooltip(move |window, cx| {
-                        let tip = if compact {
-                            format!("{label}: {tip}")
-                        } else {
-                            tip.to_string()
-                        };
-                        gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
-                    })
-                    .child(glyph.size(px(14.)))
-                    .when(compact, |mode| mode.aria_label(label))
-                    .when(!compact, |mode| mode.w(px(120.)).child(label));
-                let actions = h_flex()
-                    .w(px(120.))
-                    .flex_none()
-                    .gap(px(4.))
-                    .child(
-                        Button::new(("puzzle-retry", index))
-                            .outline()
-                            .small()
-                            .label("Try again")
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(HistoryEvent::Retry(retry.clone()))
-                            })),
-                    )
-                    .child(
-                        Button::new(("puzzle-analyse", index))
-                            .ghost()
-                            .small()
-                            .icon(icon("microscope"))
-                            .tooltip("Analysis board")
-                            .accessibility_label("Open on the analysis board")
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(HistoryEvent::Analyse(analysed.clone(), wrong.clone()))
-                            })),
-                    );
-                let line = h_flex()
-                    .id(("puzzle-attempt", index))
-                    .px(px(12.))
-                    .py(px(8.))
-                    .gap(px(12.))
-                    .rounded(radii::BOX)
-                    .text_size(px(13.))
-                    .hover(|row| row.bg(palette.accented))
-                    .child(badge)
-                    .child(mode);
-                if compact {
-                    let details = [row.moves.clone(), Some(rating), Some(played)]
-                        .into_iter()
-                        .flatten()
-                        .collect::<Vec<_>>()
-                        .join(" · ");
-                    line.child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .child(div().truncate().child(themes.join(", ")))
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_size(px(12.))
-                                    .text_color(muted)
-                                    .child(details),
-                            ),
-                    )
-                    .child(actions)
-                } else {
-                    line.child(div().flex_1().min_w_0().truncate().child(themes.join(", ")))
-                        .child(
-                            div()
-                                .w(px(130.))
-                                .text_color(if row.moves.is_some() {
-                                    muted
-                                } else {
-                                    palette.border_accented
-                                })
-                                .child(row.moves.unwrap_or_else(|| "—".into())),
-                        )
-                        .child(div().w(px(56.)).child(rating))
-                        .child(div().w(px(110.)).text_color(muted).child(played))
-                        .child(actions)
-                }
-            });
-            v_flex().children(head).children(list).into_any_element()
+            self.render_table(rows, &palette, cx)
         };
-        let notes = if has_account && self.reconnect {
+        let notes = self.render_notes(has_account, &palette, cx);
+        page.child(
+            v_flex()
+                .gap(px(16.))
+                .px(kchess_ui_nav::play_layout::side_padding(window))
+                .pt(px(20.))
+                .pb(kchess_ui_nav::play_layout::PAGE_BOTTOM)
+                .children(self.summary(&palette))
+                .child(
+                    widgets::card(&palette)
+                        .relative()
+                        .child(self.area.probe(cx))
+                        .child(header)
+                        .children(notes)
+                        .child(body),
+                ),
+        )
+    }
+}
+
+impl PuzzleHistory {
+    /// The mode and result filters, and Refresh with an account.
+    fn render_header(
+        &self,
+        pills: Option<impl IntoElement>,
+        has_account: bool,
+        cx: &Context<Self>,
+    ) -> Div {
+        h_flex()
+            .justify_between()
+            .mb(px(8.))
+            .child(
+                h_flex()
+                    .gap(px(12.))
+                    .flex_wrap()
+                    .child(div().w(px(160.)).when(pills.is_some(), |slot| {
+                        slot.child(Select::new(&self.filter).accessibility_label("Puzzle mode"))
+                    }))
+                    .children(pills),
+            )
+            .when(has_account, |row| {
+                row.child(
+                    Button::new("puzzle-history-refresh")
+                        .outline()
+                        .icon(icon("refresh-cw"))
+                        .label("Refresh")
+                        .tooltip("Load the latest puzzle history from Lichess")
+                        .loading(self.loading.busy())
+                        .on_click(cx.listener(|this, _, _, cx| this.load_activity(true, cx))),
+                )
+            })
+    }
+
+    /// The puzzles played, newest first, under their column titles in a wide card.
+    fn render_table(&self, rows: Vec<Row>, palette: &Palette, cx: &Context<Self>) -> AnyElement {
+        let now = jiff::ZonedDateTime::now();
+        let muted = palette.text_muted;
+        // Every column fits only in a wide card; a narrower one puts the themes first and the
+        // rest on a line under them, so nothing is squeezed out or cut off.
+        let compact = compact(self.area.size().width);
+        let head = (!compact).then(|| {
+            h_flex()
+                .px(px(12.))
+                .pb(px(8.))
+                .gap(px(12.))
+                .text_size(px(11.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(muted)
+                .child(div().w(px(96.)).child("RESULT"))
+                .child(div().w(px(120.)).child("MODE"))
+                .child(div().flex_1().child("THEMES"))
+                .child(div().w(px(130.)).child("MOVES"))
+                .child(div().w(px(56.)).child("RATING"))
+                .child(div().w(px(110.)).child("PLAYED"))
+                .child(div().w(px(120.)))
+        });
+        let list = rows
+            .into_iter()
+            .enumerate()
+            .map(|(index, row)| self.render_row(index, row, compact, &now, palette, cx));
+        v_flex().children(head).children(list).into_any_element()
+    }
+
+    /// One puzzle played: its result, mode, themes, moves, rating and when, and its actions.
+    fn render_row(
+        &self,
+        index: usize,
+        row: Row,
+        compact: bool,
+        now: &jiff::ZonedDateTime,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let muted = palette.text_muted;
+        let (label, glyph, tip) = mode_look(row.mode);
+        let themes: Vec<String> = row
+            .puzzle
+            .themes
+            .iter()
+            .map(|theme| theme_name(theme, &self.themes))
+            .collect();
+        let rating = format!("{}", row.puzzle.rating);
+        let played = played_text(row.at, now);
+        let badge = div().w(px(96.)).flex_none().child(
+            widgets::badge(row.badge.0, row.badge.1, palette)
+                .w(px(80.))
+                .justify_center(),
+        );
+        let mode = h_flex()
+            .id(("puzzle-mode", index))
+            .flex_none()
+            .gap(px(8.))
+            .text_color(muted)
+            .tooltip(move |window, cx| {
+                let tip = if compact {
+                    format!("{label}: {tip}")
+                } else {
+                    tip.to_string()
+                };
+                gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
+            })
+            .child(glyph.size(px(14.)))
+            .when(compact, |mode| mode.aria_label(label))
+            .when(!compact, |mode| mode.w(px(120.)).child(label));
+        let actions = row_actions(index, &row, cx);
+        let line = h_flex()
+            .id(("puzzle-attempt", index))
+            .px(px(12.))
+            .py(px(8.))
+            .gap(px(12.))
+            .rounded(radii::BOX)
+            .text_size(px(13.))
+            .hover(|row| row.bg(palette.accented))
+            .child(badge)
+            .child(mode);
+        if compact {
+            let details = [row.moves.clone(), Some(rating), Some(played)]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" · ");
+            line.child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().truncate().child(themes.join(", ")))
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(12.))
+                            .text_color(muted)
+                            .child(details),
+                    ),
+            )
+            .child(actions)
+        } else {
+            line.child(div().flex_1().min_w_0().truncate().child(themes.join(", ")))
+                .child(
+                    div()
+                        .w(px(130.))
+                        .text_color(if row.moves.is_some() {
+                            muted
+                        } else {
+                            palette.border_accented
+                        })
+                        .child(row.moves.unwrap_or_else(|| "—".into())),
+                )
+                .child(div().w(px(56.)).child(rating))
+                .child(div().w(px(110.)).text_color(muted).child(played))
+                .child(actions)
+        }
+    }
+
+    /// Reconnect when Lichess needs permission, else the last load's failure.
+    fn render_notes(
+        &self,
+        has_account: bool,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        if has_account && self.reconnect {
             Some(
                 h_flex()
                     .justify_between()
@@ -684,24 +694,70 @@ impl Render for PuzzleHistory {
                         .child(error)
                         .into_any_element()
                 })
-        };
-        page.child(
-            v_flex()
-                .gap(px(16.))
-                .px(kchess_ui_nav::play_layout::side_padding(window))
-                .pt(px(20.))
-                .pb(kchess_ui_nav::play_layout::PAGE_BOTTOM)
-                .children(self.summary(&palette))
-                .child(
-                    widgets::card(&palette)
-                        .relative()
-                        .child(self.area.probe(cx))
-                        .child(header)
-                        .children(notes)
-                        .child(body),
+        }
+    }
+}
+
+/// Try again and the analysis board, for one puzzle played.
+fn row_actions(index: usize, row: &Row, cx: &Context<PuzzleHistory>) -> Div {
+    let (retry, analysed, wrong) = (row.puzzle.clone(), row.puzzle.clone(), row.wrong.clone());
+    h_flex()
+        .w(px(120.))
+        .flex_none()
+        .gap(px(4.))
+        .child(
+            Button::new(("puzzle-retry", index))
+                .outline()
+                .small()
+                .label("Try again")
+                .on_click(
+                    cx.listener(move |_, _, _, cx| cx.emit(HistoryEvent::Retry(retry.clone()))),
                 ),
         )
-    }
+        .child(
+            Button::new(("puzzle-analyse", index))
+                .ghost()
+                .small()
+                .icon(icon("microscope"))
+                .tooltip("Analysis board")
+                .accessibility_label("Open on the analysis board")
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    cx.emit(HistoryEvent::Analyse(analysed.clone(), wrong.clone()))
+                })),
+        )
+}
+
+/// All puzzles or the unsolved ones, each with its count.
+fn result_pills(
+    shown_count: usize,
+    unsolved: usize,
+    unsolved_only: bool,
+    palette: &Palette,
+) -> impl IntoElement {
+    widgets::pills(
+        "puzzle-history-result",
+        vec![
+            Pill {
+                icon: None,
+                label: "All".into(),
+                badge: Some(shown_count.to_string().into()),
+                disabled: false,
+            },
+            Pill {
+                icon: None,
+                label: "Not solved".into(),
+                badge: Some(unsolved.to_string().into()),
+                // An empty filter cannot lead anywhere; the chosen one stays reachable.
+                disabled: unsolved == 0 && !unsolved_only,
+            },
+        ],
+        usize::from(unsolved_only),
+        |index, _, cx| {
+            crate::prefs::set(cx, ViewPreference::PuzzleHistoryUnsolved(Some(index == 1)))
+        },
+        true,
+        palette,
+    )
 }
 
 /// The loading line stands in for the rows only while a load runs and there is nothing to show;

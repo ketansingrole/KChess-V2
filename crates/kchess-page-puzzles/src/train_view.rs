@@ -3,6 +3,111 @@
 use super::*;
 
 impl PuzzlesPage {
+    /// No puzzles left at this difficulty: the ways to find more.
+    fn render_exhausted(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let difficulty = crate::prefs::get(cx)
+            .puzzle_difficulty
+            .clone()
+            .unwrap_or_else(|| "normal".into());
+        let label = DIFFICULTIES
+            .iter()
+            .find(|(key, _)| *key == difficulty)
+            .map_or("Normal", |(_, label)| label);
+        let index = DIFFICULTIES
+            .iter()
+            .position(|(key, _)| *key == difficulty)
+            .unwrap_or(2);
+        let angle = crate::prefs::get(cx)
+            .puzzle_angle
+            .clone()
+            .unwrap_or_else(|| "mix".into());
+        let mode = Self::mode(cx);
+        let mut actions: Vec<Button> = Vec::new();
+        if index > 0 {
+            let (key, easier) = DIFFICULTIES[index - 1];
+            actions.push(
+                Button::new("try-easier")
+                    .icon(icon("chevrons-down"))
+                    .label(format!("Try {easier}"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.choose_difficulty(key, window, cx)
+                    })),
+            );
+        }
+        if angle != "mix" {
+            actions.push(
+                Button::new("try-mix")
+                    .icon(icon("shuffle"))
+                    .label("Try Healthy mix")
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.choose_angle("mix", window, cx)),
+                    ),
+            );
+        }
+        if mode != "offline" {
+            actions.push(
+                Button::new("try-offline")
+                    .icon(icon("hard-drive"))
+                    .label("Use downloaded puzzles")
+                    .on_click(cx.listener(|this, _, _, cx| this.choose_mode("offline", cx))),
+            );
+        }
+        let actions: Vec<Button> = actions
+            .into_iter()
+            .enumerate()
+            .map(|(order, action)| {
+                if order == 0 {
+                    action.primary()
+                } else {
+                    action.outline()
+                }
+            })
+            .collect();
+        widgets::empty_state(
+            icon("puzzle"),
+            format!("No more {label} puzzles for this theme"),
+            None,
+            palette,
+        )
+        .child(
+            h_flex()
+                .gap(px(8.))
+                .flex_wrap()
+                .justify_center()
+                .children(actions),
+        )
+        .into_any_element()
+    }
+
+    /// No puzzle came: Try again, or the downloaded puzzles.
+    fn render_failed(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        widgets::empty_state(
+            icon("triangle-alert"),
+            String::from("Couldn’t get a puzzle"),
+            Some(SharedString::from(self.session.state().train_error.clone())),
+            palette,
+        )
+        .child(
+            h_flex()
+                .gap(px(8.))
+                .child(
+                    crate::widgets::try_again("try-again")
+                        .on_click(cx.listener(|this, _, _, cx| this.load_next(cx))),
+                )
+                .when(Self::mode(cx) != "offline", |row| {
+                    row.child(
+                        Button::new("error-offline")
+                            .outline()
+                            .label("Use downloaded puzzles")
+                            .on_click(
+                                cx.listener(|this, _, _, cx| this.choose_mode("offline", cx)),
+                            ),
+                    )
+                }),
+        )
+        .into_any_element()
+    }
+
     /// What stands in for the board while there is no puzzle to play.
     fn render_placeholder(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         let empty = |glyph: Icon, title: String, description: Option<String>| {
@@ -62,105 +167,8 @@ impl PuzzlesPage {
                     )
                     .into_any_element()
             }
-            Phase::Exhausted => {
-                let difficulty = crate::prefs::get(cx)
-                    .puzzle_difficulty
-                    .clone()
-                    .unwrap_or_else(|| "normal".into());
-                let label = DIFFICULTIES
-                    .iter()
-                    .find(|(key, _)| *key == difficulty)
-                    .map_or("Normal", |(_, label)| label);
-                let index = DIFFICULTIES
-                    .iter()
-                    .position(|(key, _)| *key == difficulty)
-                    .unwrap_or(2);
-                let angle = crate::prefs::get(cx)
-                    .puzzle_angle
-                    .clone()
-                    .unwrap_or_else(|| "mix".into());
-                let mode = Self::mode(cx);
-                let mut actions: Vec<Button> = Vec::new();
-                if index > 0 {
-                    let (key, easier) = DIFFICULTIES[index - 1];
-                    actions.push(
-                        Button::new("try-easier")
-                            .icon(icon("chevrons-down"))
-                            .label(format!("Try {easier}"))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.choose_difficulty(key, window, cx)
-                            })),
-                    );
-                }
-                if angle != "mix" {
-                    actions.push(
-                        Button::new("try-mix")
-                            .icon(icon("shuffle"))
-                            .label("Try Healthy mix")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.choose_angle("mix", window, cx)
-                            })),
-                    );
-                }
-                if mode != "offline" {
-                    actions.push(
-                        Button::new("try-offline")
-                            .icon(icon("hard-drive"))
-                            .label("Use downloaded puzzles")
-                            .on_click(
-                                cx.listener(|this, _, _, cx| this.choose_mode("offline", cx)),
-                            ),
-                    );
-                }
-                let actions: Vec<Button> = actions
-                    .into_iter()
-                    .enumerate()
-                    .map(|(order, action)| {
-                        if order == 0 {
-                            action.primary()
-                        } else {
-                            action.outline()
-                        }
-                    })
-                    .collect();
-                empty(
-                    icon("puzzle"),
-                    format!("No more {label} puzzles for this theme"),
-                    None,
-                )
-                .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .flex_wrap()
-                        .justify_center()
-                        .children(actions),
-                )
-                .into_any_element()
-            }
-            Phase::Error => empty(
-                icon("triangle-alert"),
-                "Couldn’t get a puzzle".into(),
-                Some(self.session.state().train_error.clone()),
-            )
-            .child(
-                h_flex()
-                    .gap(px(8.))
-                    .child(
-                        crate::widgets::try_again("try-again")
-                            .on_click(cx.listener(|this, _, _, cx| this.load_next(cx))),
-                    )
-                    .when(Self::mode(cx) != "offline", |row| {
-                        row.child(
-                            Button::new("error-offline")
-                                .outline()
-                                .label("Use downloaded puzzles")
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.choose_mode("offline", cx)),
-                                ),
-                        )
-                    }),
-            )
-            .into_any_element(),
+            Phase::Exhausted => self.render_exhausted(palette, cx),
+            Phase::Error => self.render_failed(palette, cx),
             Phase::Idle | Phase::Loading | Phase::Ready => h_flex()
                 .gap(px(8.))
                 .text_color(palette.text_muted)
@@ -215,8 +223,9 @@ impl PuzzlesPage {
         )
     }
 
-    /// The session's tally, the day streak and the latest attempts.
-    fn render_session(&self, cx: &mut Context<Self>, palette: &Palette) -> impl IntoElement {
+    /// The session's tally: solved, hinted, partial, missed and revealed, the moves right,
+    /// the rating, the day streak and Reset.
+    fn render_tally(&self, cx: &Context<Self>, palette: &Palette) -> Div {
         let tally = &self.session.state().session;
         let parts = [
             (tally.solved, "solved", palette.success, true),
@@ -298,172 +307,14 @@ impl PuzzlesPage {
                         .on_click(cx.listener(|this, _, _, cx| this.reset_session(cx))),
                 ),
         );
-        // The latest attempts, oldest first, so the newest sits at the end of the strip.
-        let recent: Vec<PuzzleAttempt> = self.progress.recent.iter().rev().cloned().collect();
-        let strip = (!recent.is_empty()).then(|| {
-            h_flex().flex_wrap().gap(px(4.)).mt(px(8.)).children(
-                recent.into_iter().enumerate().map(|(index, attempt)| {
-                    let (glyph, fg, bg) = match attempt.outcome {
-                        PuzzleAttemptOutcome::Solved => {
-                            (icon("check"), palette.success, tint(palette.success, 10.))
-                        }
-                        PuzzleAttemptOutcome::Hinted => {
-                            (icon("lightbulb"), palette.success, palette.bg)
-                        }
-                        PuzzleAttemptOutcome::Partial => (
-                            icon("chart-no-axes-column"),
-                            palette.info,
-                            tint(palette.info, 10.),
-                        ),
-                        PuzzleAttemptOutcome::Revealed => {
-                            (icon("eye"), palette.toned, palette.elevated)
-                        }
-                        PuzzleAttemptOutcome::Missed => {
-                            (icon("x"), palette.error, tint(palette.error, 10.))
-                        }
-                    };
-                    let label = format!(
-                        "{}, {}/{} moves{}, rated {}",
-                        match attempt.outcome {
-                            PuzzleAttemptOutcome::Solved => "Solved",
-                            PuzzleAttemptOutcome::Hinted => "With hint",
-                            PuzzleAttemptOutcome::Partial => "Partial",
-                            PuzzleAttemptOutcome::Revealed => "Revealed",
-                            PuzzleAttemptOutcome::Missed => "Missed",
-                        },
-                        attempt.found,
-                        attempt.total,
-                        match attempt.wrong {
-                            0 => String::new(),
-                            wrong => format!(" · {wrong} wrong"),
-                        },
-                        attempt.puzzle.rating
-                    );
-                    let (puzzle, wrong) = (
-                        attempt.puzzle.clone(),
-                        attempt.wrong_moves.clone().unwrap_or_default(),
-                    );
-                    let page = cx.entity().downgrade();
-                    // Try it again, or study it on the board.
-                    Button::new(("attempt", index))
-                        .custom(
-                            ButtonCustomVariant::new(cx)
-                                .color(bg)
-                                .foreground(fg)
-                                .hover(tint(fg, 22.))
-                                .active(tint(fg, 30.)),
-                        )
-                        .size(px(24.))
-                        .p_0()
-                        .border_1()
-                        .border_color(tint(fg, 40.))
-                        .tooltip(label.clone())
-                        .accessibility_label(label)
-                        .child(glyph.size(px(14.)))
-                        .dropdown_menu(move |menu, _, _| {
-                            let (puzzle, wrong, page) =
-                                (puzzle.clone(), wrong.clone(), page.clone());
-                            let studied = puzzle.clone();
-                            menu.item(
-                                PopupMenuItem::new("Try again")
-                                    .icon(icon("rotate-ccw"))
-                                    .on_click(move |_, _, cx| {
-                                        let _ = page
-                                            .update(cx, |page, cx| page.retry(puzzle.clone(), cx));
-                                    }),
-                            )
-                            .item(
-                                PopupMenuItem::new("Analysis board")
-                                    .icon(icon("microscope"))
-                                    .on_click(move |_, window, cx| {
-                                        kchess_ui_board::analysis::open(
-                                            kchess_ui_board::analysis::Open::Puzzle {
-                                                puzzle: studied.clone(),
-                                                wrong_moves: wrong.clone(),
-                                            },
-                                            window,
-                                            cx,
-                                        )
-                                    }),
-                            )
-                        })
-                }),
-            )
-        });
-        v_flex().child(line).children(strip)
+        line
     }
 
-    pub(super) fn render_train(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-        palette: &Palette,
-    ) -> AnyElement {
-        let (board_size, panel_height) = self
-            .layout
-            .board_and_panel(self.puzzle.read(cx).around(), window);
-        let mode = Self::mode(cx);
-        let ready = self.puzzle.read(cx).puzzle().is_some() && self.session.phase() == Phase::Ready;
-        let board_column = if ready {
-            div()
-                .w(board_size)
-                .flex_none()
-                .child(self.puzzle.clone())
-                .into_any_element()
-        } else {
-            v_flex()
-                .w(board_size)
-                .h(board_size)
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .p(px(24.))
-                .border_1()
-                .border_color(palette.border)
-                .rounded(radii::BOX)
-                .bg(palette.elevated)
-                .child(self.render_placeholder(cx, palette))
-                .into_any_element()
-        };
-        let field = |label: &'static str, control: AnyElement| {
-            v_flex()
-                .gap(px(8.))
-                .child(
-                    div()
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(palette.highlighted)
-                        .child(label),
-                )
-                .child(control)
-        };
-        let page = cx.entity().downgrade();
-        let mode_tabs = widgets::pills(
-            "puzzle-mode",
-            MODES
-                .iter()
-                .map(|(key, label)| Pill {
-                    icon: Some(match *key {
-                        "practice" => icon("dumbbell"),
-                        "offline" => icon("hard-drive"),
-                        _ => icon("cloud-upload"),
-                    }),
-                    label: (*label).into(),
-                    badge: None,
-                    disabled: false,
-                })
-                .collect(),
-            MODES.iter().position(|(key, _)| *key == mode).unwrap_or(0),
-            move |index, _, cx| {
-                page.update(cx, |page, cx| page.choose_mode(MODES[index].0, cx))
-                    .ok();
-            },
-            false,
-            palette,
-        );
+    /// Where the puzzle comes from, when that is not the mode's own.
+    fn source_text(&self, mode: &str, cx: &App) -> Option<String> {
         let is_retry = self.session.state().is_retry;
         let account = self.account(cx);
-        let source = if is_retry && self.reviewing {
+        if is_retry && self.reviewing {
             Some(match self.reviews.len() {
                 0 => "Missed puzzle · unrated".to_string(),
                 left => format!("Missed puzzle · {left} more"),
@@ -478,7 +329,12 @@ impl PuzzlesPage {
             })
         } else {
             None
-        };
+        }
+    }
+
+    /// The rated attempt's answer from Lichess.
+    fn rating_text(&self, mode: &str) -> Option<(String, bool)> {
+        let is_retry = self.session.state().is_retry;
         // A rated attempt's result goes to Lichess as it ends, and its answer comes a moment
         // later: its line is there from the end, saying so, rather than arriving under the
         // puzzle and pushing the session's tally and Reset down.
@@ -507,8 +363,72 @@ impl PuzzlesPage {
                 ("Sent to Lichess".to_string(), false)
             }
         });
-        let rating_text =
-            rating_text.or_else(|| sending.then(|| ("Sending to Lichess…".to_string(), false)));
+        rating_text.or_else(|| sending.then(|| ("Sending to Lichess…".to_string(), false)))
+    }
+
+    /// The session's tally, the day streak and the latest attempts.
+    fn render_session(&self, cx: &mut Context<Self>, palette: &Palette) -> impl IntoElement {
+        let line = self.render_tally(cx, palette);
+        // The latest attempts, oldest first, so the newest sits at the end of the strip.
+        let recent: Vec<PuzzleAttempt> = self.progress.recent.iter().rev().cloned().collect();
+        let strip = (!recent.is_empty()).then(|| {
+            h_flex().flex_wrap().gap(px(4.)).mt(px(8.)).children(
+                recent
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, attempt)| attempt_button(index, attempt, palette, cx)),
+            )
+        });
+        v_flex().child(line).children(strip)
+    }
+
+    /// The puzzle's board, or what stands in for it.
+    fn render_board_column(
+        &self,
+        ready: bool,
+        board_size: Pixels,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        if ready {
+            div()
+                .w(board_size)
+                .flex_none()
+                .child(self.puzzle.clone())
+                .into_any_element()
+        } else {
+            v_flex()
+                .w(board_size)
+                .h(board_size)
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .p(px(24.))
+                .border_1()
+                .border_color(palette.border)
+                .rounded(radii::BOX)
+                .bg(palette.elevated)
+                .child(self.render_placeholder(cx, palette))
+                .into_any_element()
+        }
+    }
+
+    pub(super) fn render_train(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        let (board_size, panel_height) = self
+            .layout
+            .board_and_panel(self.puzzle.read(cx).around(), window);
+        let mode = Self::mode(cx);
+        let ready = self.puzzle.read(cx).puzzle().is_some() && self.session.phase() == Phase::Ready;
+        let board_column = self.render_board_column(ready, board_size, cx, palette);
+        let mode_tabs = mode_pills(&mode, palette, cx);
+        let is_retry = self.session.state().is_retry;
+        let source = self.source_text(&mode, cx);
+        let rating_text = self.rating_text(&mode);
         let panel = widgets::side_panel(palette)
             .id("train-panel")
             .test_support()
@@ -517,7 +437,7 @@ impl PuzzlesPage {
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
             .gap(px(14.))
-            .child(field("Mode", mode_tabs.into_any_element()))
+            .child(field("Mode", mode_tabs.into_any_element(), palette))
             .child(
                 div()
                     .text_size(px(12.))
@@ -535,6 +455,7 @@ impl PuzzlesPage {
                         .icon(icon("user"))
                         .accessibility_label("Account")
                         .into_any_element(),
+                    palette,
                 ))
             })
             .child(field(
@@ -543,6 +464,7 @@ impl PuzzlesPage {
                     .small()
                     .accessibility_label("Theme")
                     .into_any_element(),
+                palette,
             ))
             .child(
                 h_flex()
@@ -554,6 +476,7 @@ impl PuzzlesPage {
                                 .small()
                                 .accessibility_label("Difficulty")
                                 .into_any_element(),
+                            palette,
                         )),
                     )
                     .child(
@@ -564,6 +487,7 @@ impl PuzzlesPage {
                                 .disabled(mode == "offline")
                                 .accessibility_label("Play as")
                                 .into_any_element(),
+                            palette,
                         )),
                     ),
             )
@@ -583,20 +507,7 @@ impl PuzzlesPage {
                         cx,
                         palette,
                     ))
-                    .children(rating_text.map(|(text, failed)| {
-                        div()
-                            .id("puzzle-rated")
-                            .test_support()
-                            .role(gpui_kit::Role::Status)
-                            .aria_label(SharedString::from(text.clone()))
-                            .text_size(px(12.))
-                            .text_color(if failed {
-                                palette.error
-                            } else {
-                                palette.text_muted
-                            })
-                            .child(text)
-                    }))
+                    .children(rating_text.map(|(text, failed)| rated_line(text, failed, palette)))
             })
             .child(div().h(px(1.)).bg(palette.border))
             .children(self.render_replay(cx, palette))
@@ -605,4 +516,147 @@ impl PuzzlesPage {
             .render("puzzle-train", board_column, panel, window, cx)
             .into_any_element()
     }
+}
+
+/// A setting's title over its control.
+fn field(label: &'static str, control: AnyElement, palette: &Palette) -> Div {
+    v_flex()
+        .gap(px(8.))
+        .child(
+            div()
+                .text_size(px(14.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(palette.highlighted)
+                .child(label),
+        )
+        .child(control)
+}
+
+/// Practice, rated or downloaded puzzles.
+fn mode_pills(mode: &str, palette: &Palette, cx: &Context<PuzzlesPage>) -> impl IntoElement {
+    let page = cx.entity().downgrade();
+    widgets::pills(
+        "puzzle-mode",
+        MODES
+            .iter()
+            .map(|(key, label)| Pill {
+                icon: Some(match *key {
+                    "practice" => icon("dumbbell"),
+                    "offline" => icon("hard-drive"),
+                    _ => icon("cloud-upload"),
+                }),
+                label: (*label).into(),
+                badge: None,
+                disabled: false,
+            })
+            .collect(),
+        MODES.iter().position(|(key, _)| *key == mode).unwrap_or(0),
+        move |index, _, cx| {
+            page.update(cx, |page, cx| page.choose_mode(MODES[index].0, cx))
+                .ok();
+        },
+        false,
+        palette,
+    )
+}
+
+/// One of the latest attempts: Try again, or study it on the board.
+fn attempt_button(
+    index: usize,
+    attempt: PuzzleAttempt,
+    palette: &Palette,
+    cx: &Context<PuzzlesPage>,
+) -> impl IntoElement + use<> {
+    let (glyph, fg, bg) = match attempt.outcome {
+        PuzzleAttemptOutcome::Solved => {
+            (icon("check"), palette.success, tint(palette.success, 10.))
+        }
+        PuzzleAttemptOutcome::Hinted => (icon("lightbulb"), palette.success, palette.bg),
+        PuzzleAttemptOutcome::Partial => (
+            icon("chart-no-axes-column"),
+            palette.info,
+            tint(palette.info, 10.),
+        ),
+        PuzzleAttemptOutcome::Revealed => (icon("eye"), palette.toned, palette.elevated),
+        PuzzleAttemptOutcome::Missed => (icon("x"), palette.error, tint(palette.error, 10.)),
+    };
+    let label = format!(
+        "{}, {}/{} moves{}, rated {}",
+        match attempt.outcome {
+            PuzzleAttemptOutcome::Solved => "Solved",
+            PuzzleAttemptOutcome::Hinted => "With hint",
+            PuzzleAttemptOutcome::Partial => "Partial",
+            PuzzleAttemptOutcome::Revealed => "Revealed",
+            PuzzleAttemptOutcome::Missed => "Missed",
+        },
+        attempt.found,
+        attempt.total,
+        match attempt.wrong {
+            0 => String::new(),
+            wrong => format!(" · {wrong} wrong"),
+        },
+        attempt.puzzle.rating
+    );
+    let (puzzle, wrong) = (
+        attempt.puzzle.clone(),
+        attempt.wrong_moves.clone().unwrap_or_default(),
+    );
+    let page = cx.entity().downgrade();
+    // Try it again, or study it on the board.
+    Button::new(("attempt", index))
+        .custom(
+            ButtonCustomVariant::new(cx)
+                .color(bg)
+                .foreground(fg)
+                .hover(tint(fg, 22.))
+                .active(tint(fg, 30.)),
+        )
+        .size(px(24.))
+        .p_0()
+        .border_1()
+        .border_color(tint(fg, 40.))
+        .tooltip(label.clone())
+        .accessibility_label(label)
+        .child(glyph.size(px(14.)))
+        .dropdown_menu(move |menu, _, _| {
+            let (puzzle, wrong, page) = (puzzle.clone(), wrong.clone(), page.clone());
+            let studied = puzzle.clone();
+            menu.item(
+                PopupMenuItem::new("Try again")
+                    .icon(icon("rotate-ccw"))
+                    .on_click(move |_, _, cx| {
+                        let _ = page.update(cx, |page, cx| page.retry(puzzle.clone(), cx));
+                    }),
+            )
+            .item(
+                PopupMenuItem::new("Analysis board")
+                    .icon(icon("microscope"))
+                    .on_click(move |_, window, cx| {
+                        kchess_ui_board::analysis::open(
+                            kchess_ui_board::analysis::Open::Puzzle {
+                                puzzle: studied.clone(),
+                                wrong_moves: wrong.clone(),
+                            },
+                            window,
+                            cx,
+                        )
+                    }),
+            )
+        })
+}
+
+/// The rated attempt's answer from Lichess, or its failure.
+fn rated_line(text: String, failed: bool, palette: &Palette) -> impl IntoElement + use<> {
+    div()
+        .id("puzzle-rated")
+        .test_support()
+        .role(gpui_kit::Role::Status)
+        .aria_label(SharedString::from(text.clone()))
+        .text_size(px(12.))
+        .text_color(if failed {
+            palette.error
+        } else {
+            palette.text_muted
+        })
+        .child(text)
 }

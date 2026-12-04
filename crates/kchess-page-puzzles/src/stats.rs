@@ -436,7 +436,25 @@ pub fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette: &Palet
             )
     };
     let days = &storm.days[..storm.days.len().min(8)];
-    let table = if days.is_empty() {
+    let table = storm_days(days, palette);
+    widgets::card(palette)
+        .gap(px(12.))
+        .child(widgets::heading("Your results on Lichess", palette))
+        .child(label("Storm high scores"))
+        .child(highs)
+        .child(
+            h_flex()
+                .flex_wrap()
+                .gap(px(16.))
+                .child(best("Storm best", "storm"))
+                .child(best("Streak best", "streak")),
+        )
+        .child(table)
+}
+
+/// Recent Storm days: runs, best score, accuracy and best combo.
+fn storm_days(days: &[kchess_contracts::types::StormDay], palette: &Palette) -> AnyElement {
+    if days.is_empty() {
         widgets::hint("No Storm runs on Lichess in the last 30 days", palette).into_any_element()
     } else {
         let cell = |text: String, width: f32| div().w(px(width)).child(text);
@@ -472,20 +490,7 @@ pub fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette: &Palet
                     .child(cell(day.combo.to_string(), 100.))
             }))
             .into_any_element()
-    };
-    widgets::card(palette)
-        .gap(px(12.))
-        .child(widgets::heading("Your results on Lichess", palette))
-        .child(label("Storm high scores"))
-        .child(highs)
-        .child(
-            h_flex()
-                .flex_wrap()
-                .gap(px(16.))
-                .child(best("Storm best", "storm"))
-                .child(best("Streak best", "streak")),
-        )
-        .child(table)
+    }
 }
 
 impl Render for PuzzleStats {
@@ -527,246 +532,10 @@ impl Render for PuzzleStats {
             );
         }
         let days = crate::prefs::get(cx).puzzle_dashboard_days.unwrap_or(30);
-        let perf = self
-            .profile
-            .perfs
-            .get("puzzle")
-            .cloned()
-            .unwrap_or_default();
-        let global = self
-            .dashboard
-            .as_ref()
-            .map(|dashboard| dashboard.global.clone())
-            .unwrap_or_default();
-        let first_try = global
-            .nb
-            .filter(|nb| *nb > 0)
-            .map(|nb| (global.first_wins.unwrap_or_default() as f64 / nb as f64 * 100.).round());
-        let progress = perf.prog.filter(|prog| *prog != 0);
-        let controls = h_flex()
-            .justify_end()
-            .gap(px(8.))
-            .when(self.accounts.len() > 1, |row| {
-                row.child(
-                    div().w(px(160.)).child(
-                        Select::new(&self.account_select)
-                            .small()
-                            .accessibility_label("Account"),
-                    ),
-                )
-            })
-            .child(
-                div().w(px(140.)).child(
-                    Select::new(&self.days_select)
-                        .small()
-                        .accessibility_label("Period"),
-                ),
-            )
-            .child(
-                Button::new("stats-refresh")
-                    .outline()
-                    .small()
-                    .icon(icon("refresh-cw"))
-                    .label("Refresh")
-                    .loading(self.loading.busy())
-                    .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
-            );
-        // A card without a line under its number is as tall as its neighbours.
-        let stats = h_flex()
-            .flex_wrap()
-            .items_stretch()
-            .gap(px(12.))
-            .child(stat(
-                0,
-                "Puzzle rating",
-                perf.rating.map_or_else(
-                    || "—".into(),
-                    |rating| format!("{rating}{}", if perf.prov == Some(true) { "?" } else { "" }),
-                ),
-                Some(match progress {
-                    Some(prog) => div()
-                        .text_color(if prog > 0 { palette.win } else { palette.loss })
-                        .child(format!(
-                            "{} {} recently",
-                            if prog > 0 { "▲" } else { "▼" },
-                            prog.abs()
-                        ))
-                        .into_any_element(),
-                    None => div().child(" ").into_any_element(),
-                }),
-                &palette,
-            ))
-            .child(stat(
-                1,
-                "Puzzles played",
-                perf.games
-                    .map_or_else(|| "—".into(), |games| widgets::format_count(games as f64)),
-                None,
-                &palette,
-            ))
-            .child(stat(
-                2,
-                "Solved first try",
-                first_try.map_or_else(|| "—".into(), |share| format!("{share}%")),
-                Some(div().child(format!("Last {days} days")).into_any_element()),
-                &palette,
-            ))
-            .child(stat(
-                3,
-                "Performance",
-                global
-                    .performance
-                    .map_or_else(|| "—".into(), |n| n.to_string()),
-                Some(
-                    div()
-                        .child(match global.nb {
-                            Some(nb) => widgets::format_counted(nb as f64, "puzzle", "puzzles"),
-                            None => format!("Last {days} days"),
-                        })
-                        .into_any_element(),
-                ),
-                &palette,
-            ));
-        let chart_card = widgets::card(&palette)
-            .flex_1()
-            .min_w(px(300.))
-            .gap(px(8.))
-            .child(widgets::heading("Puzzle rating history", &palette))
-            // The chart's place keeps its height while the history loads and without one: the
-            // card grew by the chart as it came and pushed the themes under it down.
-            .child(
-                div()
-                    .id("puzzle-rating-area")
-                    .test_support()
-                    .h(CHART_HEIGHT)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .map(|area| {
-                        if self.point_count() >= 2 {
-                            area.child(self.chart.clone())
-                        } else if self.loading.busy() {
-                            area.child(widgets::loading("Loading…", &palette))
-                        } else {
-                            area.child(widgets::empty_state(
-                                icon("chart-line"),
-                                "No rating history yet",
-                                None,
-                                &palette,
-                            ))
-                        }
-                    }),
-            );
-        let rows = self
-            .dashboard
-            .as_ref()
-            .map(|dashboard| theme_rows(dashboard, self.sort))
-            .unwrap_or_default();
-        let themes_body: AnyElement = if self.reconnect {
-            widgets::empty_state(
-                icon("key-round"),
-                "Lichess needs your permission",
-                Some("Reconnect this account to load puzzle statistics".into()),
-                &palette,
-            )
-            .child(
-                h_flex().mt(px(8.)).child(
-                    Button::new("stats-reconnect")
-                        .primary()
-                        .icon(icon("log-in"))
-                        .label("Reconnect")
-                        .on_click(cx.listener(|_, _, _, cx| cx.emit(StatsEvent::Reconnect))),
-                ),
-            )
-            .into_any_element()
-        } else if let Some(error) = self.loading.error() {
-            div()
-                .text_size(px(13.))
-                .text_color(palette.error)
-                .child(error.clone())
-                .into_any_element()
-        } else if self.dashboard.is_none() && self.loading.busy() {
-            // Not "Nothing in this period" while the period's puzzles are on their way.
-            widgets::loading("Loading…", &palette).into_any_element()
-        } else if rows.is_empty() {
-            widgets::empty_state(
-                icon("puzzle"),
-                "Nothing in this period",
-                Some("Solve some puzzles on Lichess or in rated mode here, then refresh".into()),
-                &palette,
-            )
-            .into_any_element()
-        } else {
-            let cell = |width: f32| div().w(px(width)).text_right();
-            v_flex()
-                .text_size(px(13.))
-                .child(
-                    h_flex()
-                        .pb(px(6.))
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(palette.text_muted)
-                        .child(div().flex_1().child("THEME"))
-                        .child(cell(60.).child("PLAYED"))
-                        .child(cell(76.).child("FIRST TRY"))
-                        .child(cell(60.).child("PERF"))
-                        .child(div().w(px(ACTIONS))),
-                )
-                .children(rows.into_iter().enumerate().map(|(index, row)| {
-                    let key = row.key.clone();
-                    let replay = (row.unfixed > 0).then(|| {
-                        let theme = row.key.clone();
-                        Button::new(("stats-replay", index))
-                            .ghost()
-                            .small()
-                            .label(format!("Replay {}", row.unfixed))
-                            .accessibility_label(format!(
-                                "Replay {}",
-                                widgets::format_counted(
-                                    row.unfixed as f64,
-                                    "failed puzzle",
-                                    "failed puzzles"
-                                )
-                            ))
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(StatsEvent::Replay {
-                                    theme: theme.clone(),
-                                    days,
-                                })
-                            }))
-                    });
-                    h_flex()
-                        .py(px(4.))
-                        .border_t_1()
-                        .border_color(palette.border)
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .child(theme_name(&row.key, &self.themes)),
-                        )
-                        .child(cell(60.).child(row.attempts.to_string()))
-                        .child(cell(76.).child(format!("{}%", row.first_try)))
-                        .child(cell(60.).child(row.performance.to_string()))
-                        .child(
-                            h_flex()
-                                .w(px(ACTIONS))
-                                .justify_end()
-                                .children(replay)
-                                .child(
-                                    Button::new(("stats-train", index))
-                                        .ghost()
-                                        .small()
-                                        .label("Train")
-                                        .on_click(cx.listener(move |_, _, _, cx| {
-                                            cx.emit(StatsEvent::Train(key.clone()))
-                                        })),
-                                ),
-                        )
-                }))
-                .into_any_element()
-        };
+        let controls = self.render_controls(cx);
+        let stats = self.render_stats(days, &palette);
+        let chart_card = self.render_chart_card(&palette);
+        let themes_body = self.render_themes_body(days, &palette, cx);
         let themes_card = widgets::card(&palette)
             .flex_1()
             .min_w(px(300.))
@@ -813,6 +582,275 @@ impl Render for PuzzleStats {
                 )
                 .into_any_element(),
         )
+    }
+}
+
+impl PuzzleStats {
+    /// The account and period, and Refresh.
+    fn render_controls(&self, cx: &Context<Self>) -> Div {
+        h_flex()
+            .justify_end()
+            .gap(px(8.))
+            .when(self.accounts.len() > 1, |row| {
+                row.child(
+                    div().w(px(160.)).child(
+                        Select::new(&self.account_select)
+                            .small()
+                            .accessibility_label("Account"),
+                    ),
+                )
+            })
+            .child(
+                div().w(px(140.)).child(
+                    Select::new(&self.days_select)
+                        .small()
+                        .accessibility_label("Period"),
+                ),
+            )
+            .child(
+                Button::new("stats-refresh")
+                    .outline()
+                    .small()
+                    .icon(icon("refresh-cw"))
+                    .label("Refresh")
+                    .loading(self.loading.busy())
+                    .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
+            )
+    }
+
+    /// The rating, puzzles played, first-try share and performance.
+    fn render_stats(&self, days: u32, palette: &Palette) -> Div {
+        let perf = self
+            .profile
+            .perfs
+            .get("puzzle")
+            .cloned()
+            .unwrap_or_default();
+        let global = self
+            .dashboard
+            .as_ref()
+            .map(|dashboard| dashboard.global.clone())
+            .unwrap_or_default();
+        let first_try = global
+            .nb
+            .filter(|nb| *nb > 0)
+            .map(|nb| (global.first_wins.unwrap_or_default() as f64 / nb as f64 * 100.).round());
+        let progress = perf.prog.filter(|prog| *prog != 0);
+        // A card without a line under its number is as tall as its neighbours.
+        h_flex()
+            .flex_wrap()
+            .items_stretch()
+            .gap(px(12.))
+            .child(stat(
+                0,
+                "Puzzle rating",
+                perf.rating.map_or_else(
+                    || "—".into(),
+                    |rating| format!("{rating}{}", if perf.prov == Some(true) { "?" } else { "" }),
+                ),
+                Some(match progress {
+                    Some(prog) => div()
+                        .text_color(if prog > 0 { palette.win } else { palette.loss })
+                        .child(format!(
+                            "{} {} recently",
+                            if prog > 0 { "▲" } else { "▼" },
+                            prog.abs()
+                        ))
+                        .into_any_element(),
+                    None => div().child(" ").into_any_element(),
+                }),
+                palette,
+            ))
+            .child(stat(
+                1,
+                "Puzzles played",
+                perf.games
+                    .map_or_else(|| "—".into(), |games| widgets::format_count(games as f64)),
+                None,
+                palette,
+            ))
+            .child(stat(
+                2,
+                "Solved first try",
+                first_try.map_or_else(|| "—".into(), |share| format!("{share}%")),
+                Some(div().child(format!("Last {days} days")).into_any_element()),
+                palette,
+            ))
+            .child(stat(
+                3,
+                "Performance",
+                global
+                    .performance
+                    .map_or_else(|| "—".into(), |n| n.to_string()),
+                Some(
+                    div()
+                        .child(match global.nb {
+                            Some(nb) => widgets::format_counted(nb as f64, "puzzle", "puzzles"),
+                            None => format!("Last {days} days"),
+                        })
+                        .into_any_element(),
+                ),
+                palette,
+            ))
+    }
+
+    /// The rating history; its place keeps its height while it loads and without one.
+    fn render_chart_card(&self, palette: &Palette) -> Div {
+        widgets::card(palette)
+            .flex_1()
+            .min_w(px(300.))
+            .gap(px(8.))
+            .child(widgets::heading("Puzzle rating history", palette))
+            // The chart's place keeps its height while the history loads and without one: the
+            // card grew by the chart as it came and pushed the themes under it down.
+            .child(
+                div()
+                    .id("puzzle-rating-area")
+                    .test_support()
+                    .h(CHART_HEIGHT)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .map(|area| {
+                        if self.point_count() >= 2 {
+                            area.child(self.chart.clone())
+                        } else if self.loading.busy() {
+                            area.child(widgets::loading("Loading…", palette))
+                        } else {
+                            area.child(widgets::empty_state(
+                                icon("chart-line"),
+                                "No rating history yet",
+                                None,
+                                palette,
+                            ))
+                        }
+                    }),
+            )
+    }
+
+    /// The themes, strongest and weakest, or why there are none to show.
+    fn render_themes_body(&self, days: u32, palette: &Palette, cx: &Context<Self>) -> AnyElement {
+        let rows = self
+            .dashboard
+            .as_ref()
+            .map(|dashboard| theme_rows(dashboard, self.sort))
+            .unwrap_or_default();
+        if self.reconnect {
+            widgets::empty_state(
+                icon("key-round"),
+                "Lichess needs your permission",
+                Some("Reconnect this account to load puzzle statistics".into()),
+                palette,
+            )
+            .child(
+                h_flex().mt(px(8.)).child(
+                    Button::new("stats-reconnect")
+                        .primary()
+                        .icon(icon("log-in"))
+                        .label("Reconnect")
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(StatsEvent::Reconnect))),
+                ),
+            )
+            .into_any_element()
+        } else if let Some(error) = self.loading.error() {
+            div()
+                .text_size(px(13.))
+                .text_color(palette.error)
+                .child(error.clone())
+                .into_any_element()
+        } else if self.dashboard.is_none() && self.loading.busy() {
+            // Not "Nothing in this period" while the period's puzzles are on their way.
+            widgets::loading("Loading…", palette).into_any_element()
+        } else if rows.is_empty() {
+            widgets::empty_state(
+                icon("puzzle"),
+                "Nothing in this period",
+                Some("Solve some puzzles on Lichess or in rated mode here, then refresh".into()),
+                palette,
+            )
+            .into_any_element()
+        } else {
+            let cell = |width: f32| div().w(px(width)).text_right();
+            v_flex()
+                .text_size(px(13.))
+                .child(
+                    h_flex()
+                        .pb(px(6.))
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.text_muted)
+                        .child(div().flex_1().child("THEME"))
+                        .child(cell(60.).child("PLAYED"))
+                        .child(cell(76.).child("FIRST TRY"))
+                        .child(cell(60.).child("PERF"))
+                        .child(div().w(px(ACTIONS))),
+                )
+                .children(
+                    rows.into_iter()
+                        .enumerate()
+                        .map(|(index, row)| self.theme_row(index, row, days, palette, cx)),
+                )
+                .into_any_element()
+        }
+    }
+
+    /// One theme: played, first try and performance, Replay its failed puzzles, and Train.
+    fn theme_row(
+        &self,
+        index: usize,
+        row: ThemeRow,
+        days: u32,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Div {
+        let cell = |width: f32| div().w(px(width)).text_right();
+        let key = row.key.clone();
+        let replay = (row.unfixed > 0).then(|| {
+            let theme = row.key.clone();
+            Button::new(("stats-replay", index))
+                .ghost()
+                .small()
+                .label(format!("Replay {}", row.unfixed))
+                .accessibility_label(format!(
+                    "Replay {}",
+                    widgets::format_counted(row.unfixed as f64, "failed puzzle", "failed puzzles")
+                ))
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    cx.emit(StatsEvent::Replay {
+                        theme: theme.clone(),
+                        days,
+                    })
+                }))
+        });
+        h_flex()
+            .py(px(4.))
+            .border_t_1()
+            .border_color(palette.border)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(theme_name(&row.key, &self.themes)),
+            )
+            .child(cell(60.).child(row.attempts.to_string()))
+            .child(cell(76.).child(format!("{}%", row.first_try)))
+            .child(cell(60.).child(row.performance.to_string()))
+            .child(
+                h_flex()
+                    .w(px(ACTIONS))
+                    .justify_end()
+                    .children(replay)
+                    .child(
+                        Button::new(("stats-train", index))
+                            .ghost()
+                            .small()
+                            .label("Train")
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(StatsEvent::Train(key.clone()))
+                            })),
+                    ),
+            )
     }
 }
 
