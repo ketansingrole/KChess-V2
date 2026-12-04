@@ -41,11 +41,44 @@ use crate::log::{IoResultExt as _, ResultExt as _};
 /// Where the running KChess is installed (its bundle, its folder or its AppImage), when it was
 /// installed from a KChess package, for Settings → Storage to measure.
 pub fn install_path() -> Option<PathBuf> {
-    let install = install::installed()?;
+    install::installed().and_then(installed_files)
+}
+
+/// What `install` put on the disk: the .deb's executable sits in `/opt/KChess` with everything it
+/// installed; every other package's path is its whole.
+fn installed_files(install: Install) -> Option<PathBuf> {
     match install.package {
-        // The .deb's executable sits in `/opt/KChess` with everything it installed.
         Package::Deb => install.path.parent().map(Path::to_path_buf),
         Package::MacZip | Package::WindowsInstaller | Package::AppImage => Some(install.path),
+    }
+}
+
+/// The programs an update runs on this computer, and the process the app it reopens waits for.
+/// Apart from the code that runs them, so the tests give stand-ins for the ones this platform
+/// lacks (`codesign` and `ditto` on macOS, PowerShell on Windows) and run every path on any.
+pub(crate) struct Tools {
+    /// Checks and describes a macOS bundle's signature.
+    pub(crate) codesign: std::ffi::OsString,
+    /// Reads a Windows program's Authenticode signature.
+    pub(crate) powershell: std::ffi::OsString,
+    /// Unpacks a macOS update's zip, keeping the bundle's links and attributes.
+    pub(crate) ditto: std::ffi::OsString,
+    /// Asks for an administrator's permission to run the package manager.
+    pub(crate) elevate: std::ffi::OsString,
+    /// The process whose exit a reopened app, and the .deb helper, wait for: this one.
+    pub(crate) after: u32,
+}
+
+impl Tools {
+    /// The platform's own programs, waiting for this process.
+    pub(crate) fn system() -> Self {
+        Self {
+            codesign: "codesign".into(),
+            powershell: "powershell".into(),
+            ditto: "ditto".into(),
+            elevate: "pkexec".into(),
+            after: std::process::id(),
+        }
     }
 }
 
@@ -91,7 +124,12 @@ pub enum Package {
 impl Package {
     /// What a build for this platform updates from when it is not installed (a test feed).
     pub fn for_platform() -> Option<Self> {
-        match std::env::consts::OS {
+        Self::for_os(std::env::consts::OS)
+    }
+
+    /// What a build for `os` (as `std::env::consts::OS` names it) updates from.
+    fn for_os(os: &str) -> Option<Self> {
+        match os {
             "macos" => Some(Self::MacZip),
             "windows" => Some(Self::WindowsInstaller),
             "linux" => Some(Self::AppImage),

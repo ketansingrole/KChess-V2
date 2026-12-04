@@ -580,16 +580,24 @@ fn codesign_reads_who_signed_a_bundle() {
         assert!(signed.status.success());
         app
     };
-    let running = signer(Package::MacZip, &bundle("com.kchess.app"));
+    let running = signer(
+        &super::Tools::system(),
+        Package::MacZip,
+        &bundle("com.kchess.app"),
+    );
     assert!(running.valid);
     assert_eq!(running.identity, None, "ad hoc");
     assert_eq!(running.app.as_deref(), Some("com.kchess.app"));
-    let other = signer(Package::MacZip, &bundle("com.example.other"));
+    let other = signer(
+        &super::Tools::system(),
+        Package::MacZip,
+        &bundle("com.example.other"),
+    );
     assert!(signed_alike(&running, &other).is_err());
     // A file changed after signing breaks the seal.
     let tampered = bundle("com.kchess.app.tampered");
     std::fs::write(tampered.join("Contents/MacOS/kchess"), "changed").unwrap();
-    assert!(!signer(Package::MacZip, &tampered).valid);
+    assert!(!signer(&super::Tools::system(), Package::MacZip, &tampered).valid);
     let _ = std::fs::remove_dir_all(&folder);
 }
 
@@ -1764,3 +1772,5 @@ fn lines_go_to_the_log_the_app_names() {
         "{dropped}"
     );
 }
+
+mod tools;

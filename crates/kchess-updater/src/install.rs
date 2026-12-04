@@ -24,17 +24,22 @@ pub fn leave_bridge_folder() -> bool {
     if cfg!(debug_assertions) {
         return false;
     }
+    leave_bridge(&Tools::system(), installed())
+}
+
+/// `leave_bridge_folder` for `install`, reopening with `tools`.
+pub(crate) fn leave_bridge(tools: &Tools, install: Option<Install>) -> bool {
     let Some(Install {
         package: Package::MacZip,
         path,
-    }) = installed()
+    }) = install
     else {
         return false;
     };
     match rename_bridge_folder(&path) {
         Ok(Some(moved)) => {
             log(&format!("moved {} to {}", path.display(), moved.display()));
-            reopen_after_exit(&moved);
+            reopen_after_exit(tools, &moved);
             true
         }
         Ok(None) => false,
@@ -102,11 +107,22 @@ pub(crate) fn detect(os: &str, exe: &Path, appimage: Option<PathBuf>) -> Option<
 
 /// Put the staged update in place of `install`, which `lock` holds; with `reopen`, open the new
 /// KChess once this one has quit.
+pub fn apply(
+    staged: &Path,
+    install: &Install,
+    lock: &InstallLock,
+    reopen: bool,
+) -> Result<(), String> {
+    apply_with(&Tools::system(), staged, install, lock, reopen)
+}
+
+/// `apply`, running `tools`.
 #[allow(
     clippy::disallowed_methods,
     reason = "off the UI thread (`on_runtime`), or at quit once the windows are closed; allowed, not expected, since some platforms' builds have no such call"
 )]
-pub fn apply(
+pub(crate) fn apply_with(
+    tools: &Tools,
     staged: &Path,
     install: &Install,
     lock: &InstallLock,
@@ -116,18 +132,15 @@ pub fn apply(
         Package::MacZip => {
             replace(staged, &install.path)?;
             if reopen {
-                reopen_after_exit(&install.path);
+                reopen_after_exit(tools, &install.path);
             }
         }
         Package::WindowsInstaller => {
             // Silently over this installation, which it closes, so
             // only once this app has saved and closed its core (`apply_on_quit`).
-            let mut installer = Command::new(staged);
+            let mut installer = installer_command(staged, reopen);
             // It runs on after this app exits: the installation stays locked until it is done.
-            installer.args(["--updated", "/S"]).stdin(lock.inherited()?);
-            if reopen {
-                installer.arg("--force-run");
-            }
+            installer.stdin(lock.inherited()?);
             installer
                 .spawn()
                 .map_err(|cause| format!("The installer could not start ({cause})"))?;
@@ -135,11 +148,11 @@ pub fn apply(
         Package::AppImage => {
             swap_file(staged, &install.path)?;
             if reopen {
-                reopen_after_exit(&install.path);
+                reopen_after_exit(tools, &install.path);
             }
         }
         Package::Deb => {
-            let status = Command::new("pkexec")
+            let status = Command::new(&tools.elevate)
                 .args(["dpkg", "-i"])
                 .arg(staged)
                 .status()
@@ -150,11 +163,23 @@ pub fn apply(
                 return Err("The update was not installed".into());
             }
             if reopen {
-                reopen_after_exit(&install.path);
+                reopen_after_exit(tools, &install.path);
             }
         }
     }
     Ok(())
+}
+
+/// The Windows installer `staged`, run silently over the installation as an update
+/// (`--updated`, which keeps its shortcuts as they are), and with `reopen` opening the app it
+/// installed.
+pub(crate) fn installer_command(staged: &Path, reopen: bool) -> Command {
+    let mut installer = Command::new(staged);
+    installer.args(["--updated", "/S"]);
+    if reopen {
+        installer.arg("--force-run");
+    }
+    installer
 }
 
 /// Where earlier releases kept the old bundle while the new one went in place.
@@ -263,20 +288,10 @@ pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Open the app at `target` once this process has exited, so the two never run together.
-pub(crate) fn reopen_after_exit(target: &Path) {
-    let open = if cfg!(target_os = "macos") {
-        "open -n \"$0\""
-    } else {
-        "exec \"$0\""
-    };
-    let result = Command::new("sh")
-        .arg("-c")
-        .arg(format!(
-            "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; {open}"
-        ))
-        .arg(target)
-        .arg(std::process::id().to_string())
+/// Open the app at `target` once `tools.after` (this process) has exited, so the two never run
+/// together.
+pub(crate) fn reopen_after_exit(tools: &Tools, target: &Path) {
+    let result = reopen_command(target, tools.after)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -284,6 +299,25 @@ pub(crate) fn reopen_after_exit(target: &Path) {
     if let Err(cause) = result {
         log(&format!("relaunch failed: {cause}"));
     }
+}
+
+/// A shell that waits for process `after` to exit, then opens the app at `target`: as a new
+/// instance on macOS (`open -n`, as Finder would), elsewhere by running it.
+pub(crate) fn reopen_command(target: &Path, after: u32) -> Command {
+    let open = if cfg!(target_os = "macos") {
+        "open -n \"$0\""
+    } else {
+        "exec \"$0\""
+    };
+    let mut shell = Command::new("sh");
+    shell
+        .arg("-c")
+        .arg(format!(
+            "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; {open}"
+        ))
+        .arg(target)
+        .arg(after.to_string());
+    shell
 }
 
 /// What a KChess process, or the helper installing after it quits, holds while an update goes in
@@ -421,19 +455,28 @@ pub fn tidy(install: Option<&Install>, root: Option<&Path>) {
 /// by the Windows installer, or the helper running the package manager (which asks for a
 /// password), until it is done.
 pub fn apply_on_quit(staged: &Path, install: &Install, reopen: bool) -> Result<(), String> {
-    let root = downloads_root()?;
-    let lock = InstallLock::take(&root, &install.path)?;
+    apply_on_quit_in(
+        &Tools::system(),
+        &downloads_root()?,
+        staged,
+        install,
+        reopen,
+    )
+}
+
+/// `apply_on_quit` with the downloads root `root`, running `tools`.
+pub(crate) fn apply_on_quit_in(
+    tools: &Tools,
+    root: &Path,
+    staged: &Path,
+    install: &Install,
+    reopen: bool,
+) -> Result<(), String> {
+    let lock = InstallLock::take(root, &install.path)?;
     if install.package != Package::Deb {
-        apply(staged, install, &lock, reopen)?;
+        apply_with(tools, staged, install, &lock, reopen)?;
     } else {
-        deb_helper(
-            &root,
-            staged,
-            install,
-            &lock,
-            std::process::id(),
-            "pkexec".as_ref(),
-        )?;
+        deb_helper(root, staged, install, &lock, tools.after, &tools.elevate)?;
     }
     // Held until this process exits; the installer or helper holds it from the start.
     std::mem::forget(lock);

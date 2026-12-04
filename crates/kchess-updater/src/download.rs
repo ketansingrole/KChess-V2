@@ -537,19 +537,19 @@ pub(crate) async fn download_signed(
     })
 }
 
-/// Unpack a macOS update's zip into `folder`; the `.app` it holds. The zip stays where it was
-/// kept, so a later start can unpack it again.
+/// Unpack a macOS update's zip into `folder` with `tools`' `ditto`; the `.app` it holds. The zip
+/// stays where it was kept, so a later start can unpack it again.
 #[allow(
     clippy::disallowed_methods,
     reason = "the updater's own thread runs it (`on_runtime`); allowed, not expected, since some platforms' builds have no such call"
 )]
-pub(crate) fn unpack(archive: &Path, folder: &Path) -> Result<PathBuf, String> {
+pub(crate) fn unpack(tools: &Tools, archive: &Path, folder: &Path) -> Result<PathBuf, String> {
     let unpacked = folder.join("app");
     std::fs::remove_dir_all(&unpacked)
         .ok_if_missing()
         .warn_on_err();
     std::fs::create_dir_all(&unpacked).map_err(|cause| cause.to_string())?;
-    let status = Command::new("ditto")
+    let status = Command::new(&tools.ditto)
         .args(["-x", "-k"])
         .arg(archive)
         .arg(&unpacked)
@@ -579,17 +579,18 @@ pub(crate) async fn fetch(
     progress: futures::channel::mpsc::UnboundedSender<(u64, u64)>,
     key: Option<Vec<u8>>,
 ) -> Result<Downloaded, String> {
+    let tools = Tools::system();
     let file = download_signed(release, asset, folder, progress, key).await?;
     // The bundle unpacked on macOS is this app's own: its download needs no hold.
     let staged = match package {
         Package::MacZip => Downloaded {
-            path: unpack(&file.path, &work)?,
+            path: unpack(&tools, &file.path, &work)?,
             hold: None,
         },
         _ => file,
     };
     if let Some(install) = install {
-        signed_as_running(package, &install, &staged.path)?;
+        signed_as_running(&tools, package, &install, &staged.path)?;
     }
     Ok(staged)
 }
@@ -698,7 +699,7 @@ pub(crate) async fn fetch_patch(
             &work,
         )
     })?;
-    signed_as_running(package, &install, &staged)?;
+    signed_as_running(&Tools::system(), package, &install, &staged)?;
     Ok(staged)
 }
 
