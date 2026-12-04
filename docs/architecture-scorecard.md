@@ -142,3 +142,5 @@ requests are on `main`.
 | #703 The picture and book readers leave the board crate for `kchess-ui-reader` | Layering (app) |
 | #704 The puzzle trainer's mode, difficulty and colour are enums, not text | Contracts |
 | #705 Each crate's tests build with what its test-support code calls, and xtask holds every member to it | Testability, Build and tooling |
+| #706 Pages read "needs reconnect" from their `Loading`, not a flag of their own | Consistency (app) |
+| #707 The engines reach Lichess through a trait in the base crate, and no longer build its client | Layering (core) |
