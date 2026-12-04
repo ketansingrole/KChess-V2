@@ -253,7 +253,7 @@ fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl 
 
 #[cfg(test)]
 mod tests {
-    use super::{detail, total_bytes, update};
+    use super::{detail, renamable, total_bytes, update};
     use kchess_contracts::types::{DatabaseInfo, DatabaseSource};
 
     fn info(source: DatabaseSource, games: u64, bytes: u64) -> DatabaseInfo {
@@ -286,6 +286,20 @@ mod tests {
         ];
         assert_eq!(total_bytes(&all), 1000);
         assert_eq!(total_bytes(&[]), 0);
+    }
+
+    #[test]
+    fn your_games_keep_their_name_and_every_other_database_can_be_renamed() {
+        assert!(!renamable(&info(DatabaseSource::Own, 1, 1)));
+        for source in [
+            DatabaseSource::Imported,
+            DatabaseSource::Master,
+            DatabaseSource::Player,
+            DatabaseSource::Lichess,
+            DatabaseSource::Tcec,
+        ] {
+            assert!(renamable(&info(source, 1, 1)), "{source:?}");
+        }
     }
 
     #[test]
