@@ -536,23 +536,12 @@ impl Live {
 }
 
 impl WatchPage {
-    /// The list, the board and its panel; or the list and an empty card.
-    /// The live game's panel beside (or under) the board: what is on, the moves, the actions.
-    pub(super) fn render_live_panel(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let Some(frame) = self.live.frame.clone() else {
-            return div().into_any_element();
-        };
-        let palette = &{ *cx.global::<Palette>() };
+    /// What is on, as a line of the panel rather than a box: the speed's icon, the game,
+    /// and Live (or Back to live) at the end.
+    fn live_banner(&self, frame: &WatchFrame, palette: &Palette, cx: &Context<Self>) -> Div {
         let finished = frame.finished;
-        let board_size = self
-            .layout
-            .board_size_in(px(240.) + LAYOUT_GAP, super::HEADER, window);
         let browsing = self.live.browsing();
-        let info = info_line(&frame, &self.channels);
+        let info = info_line(frame, &self.channels);
         let banner_icon = if finished {
             icon("flag")
         } else {
@@ -565,7 +554,7 @@ impl WatchPage {
                 })
         };
         let (title, detail) = if finished {
-            (result_line(&frame), (!info.is_empty()).then_some(info))
+            (result_line(frame), (!info.is_empty()).then_some(info))
         } else if info.is_empty() {
             ("Live game".into(), None)
         } else {
@@ -590,9 +579,7 @@ impl WatchPage {
         } else {
             None
         };
-        // What is on, as a line of the panel rather than a box: the speed's icon, the game,
-        // and Live (or Back to live) at the end.
-        let banner = h_flex()
+        h_flex()
             .gap(px(8.))
             .min_h(px(28.))
             .child(
@@ -622,120 +609,22 @@ impl WatchPage {
                             .child(detail)
                     })),
             )
-            .children(action);
-        // Who leads, in green, and who trails, in red, column by column, as Lichess's
-        // crosstable shows them; the current match's column stands out.
-        let head_to_head = self.live.crosstable().map(|table| {
-            let lead = |mine: f64, theirs: f64| {
-                if mine > theirs {
-                    palette.win
-                } else if mine < theirs {
-                    palette.loss
-                } else {
-                    palette.text
-                }
-            };
-            let games = |count: i64| widgets::format_counted(count as f64, "game", "games");
-            let current_tip: Option<SharedString> = table
-                .current_games
-                .map(|count| format!("This match · {}", games(count)).into());
-            let all_tip: SharedString = format!("All time · {}", games(table.games)).into();
-            let [top, bottom] = &table.rows;
-            let rows = [(top, bottom), (bottom, top)].into_iter().enumerate().map(
-                |(index, (row, other))| {
-                    h_flex()
-                        .id(("watch-h2h-row", index))
-                        .test_support()
-                        .aria_label(format!(
-                            "{}{}: {}all time {}",
-                            row.title
-                                .as_deref()
-                                .map(|title| format!("{title} "))
-                                .unwrap_or_default(),
-                            row.name,
-                            row.current
-                                .map(|current| format!("this match {}, ", points(current)))
-                                .unwrap_or_default(),
-                            points(row.all_time),
-                        ))
-                        .h(px(28.))
-                        .gap(px(6.))
-                        .child(
-                            h_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .gap(px(4.))
-                                .px(px(10.))
-                                .children(row.title.clone().map(|title| {
-                                    div()
-                                        .flex_none()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(palette.warning)
-                                        .child(title)
-                                }))
-                                .child(div().min_w_0().truncate().child(row.name.clone())),
-                        )
-                        .children(row.current.zip(other.current).map(|(mine, theirs)| {
-                            div()
-                                .id(("watch-h2h-current", index))
-                                .w(px(40.))
-                                .h_full()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .bg(crate::theme::tint(palette.info, 18.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(lead(mine, theirs))
-                                .when_some(current_tip.clone(), |cell, tip| {
-                                    cell.tooltip(move |window, cx| {
-                                        gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                            .build(window, cx)
-                                    })
-                                })
-                                .child(points(mine))
-                        }))
-                        .child({
-                            let tip = all_tip.clone();
-                            div()
-                                .id(("watch-h2h-all", index))
-                                .w(px(48.))
-                                .pr(px(10.))
-                                .text_right()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(lead(row.all_time, other.all_time))
-                                .tooltip(move |window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                        .build(window, cx)
-                                })
-                                .child(points(row.all_time))
-                        })
-                },
-            );
-            v_flex()
-                .id("watch-h2h")
-                .test_support()
-                .rounded(radii::BOX)
-                .overflow_hidden()
-                .border_1()
-                .border_color(palette.border)
-                .bg(palette.bg)
-                .text_size(px(13.))
-                .font_features(widgets::tabular())
-                .children(rows.collect::<Vec<_>>())
-        });
-        let setup = self.live.setup();
-        let moves = self.live.moves();
-        let sans = setup
-            .as_ref()
-            .map(|setup| view::sans(setup, &moves))
-            .unwrap_or_default();
-        let empty = moves_placeholder(&frame);
-        // An export that failed is fetched again with each move; Try again asks for it now. A
-        // variant KChess does not play has nothing to try again.
-        let moves_retry = frame
+            .children(action)
+    }
+
+    /// Try again, when the game's moves could not be fetched: an export that failed is
+    /// fetched again with each move, and Try again asks for it now. A variant KChess does not
+    /// play has nothing to try again.
+    fn moves_retry(
+        &self,
+        frame: &WatchFrame,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        frame
             .moves_error
             .clone()
-            .filter(|_| frame.moves.is_none() && plays_variant(&frame))
+            .filter(|_| frame.moves.is_none() && plays_variant(frame))
             .zip(self.target.clone())
             .map(|(error, target)| {
                 widgets::retry_line(
@@ -750,26 +639,38 @@ impl WatchPage {
                 .test_support()
                 .px(px(8.))
                 .into_any_element()
-            });
-        let page = cx.entity().downgrade();
-        let select = move |ply: usize, _: &mut Window, cx: &mut App| {
-            page.update(cx, |page, cx| {
-                page.live.select(ply);
-                page.live.redraw(cx);
-                cx.notify();
             })
-            .ok();
+    }
+
+    /// The list, the board and its panel; or the list and an empty card.
+    /// The live game's panel beside (or under) the board: what is on, the moves, the actions.
+    pub(super) fn render_live_panel(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(frame) = self.live.frame.clone() else {
+            return div().into_any_element();
         };
-        let flip_page = cx.entity().downgrade();
-        let flip: widgets::ClickHandler = Box::new(move |_, _, cx| {
-            flip_page
-                .update(cx, |page, cx| {
-                    page.live.flipped = !page.live.flipped;
-                    page.live.redraw(cx);
-                    cx.notify();
-                })
-                .ok();
-        });
+        let palette = &{ *cx.global::<Palette>() };
+        let board_size = self
+            .layout
+            .board_size_in(px(240.) + LAYOUT_GAP, super::HEADER, window);
+        let banner = self.live_banner(&frame, palette, cx);
+        let head_to_head = self
+            .live
+            .crosstable()
+            .map(|table| head_to_head(&table, palette));
+        let setup = self.live.setup();
+        let moves = self.live.moves();
+        let sans = setup
+            .as_ref()
+            .map(|setup| view::sans(setup, &moves))
+            .unwrap_or_default();
+        let empty = moves_placeholder(&frame);
+        let moves_retry = self.moves_retry(&frame, palette, cx);
+        let select = select_live_ply(cx.entity().downgrade());
+        let flip = flip_live(cx.entity().downgrade());
         widgets::side_panel(palette)
             .h(self.layout.panel_height(board_size))
             .flex_1()
@@ -812,33 +713,7 @@ impl WatchPage {
                     palette,
                 ))
             })
-            .child(
-                widgets::panel_actions(
-                    false,
-                    [
-                        Button::new("watch-analyse")
-                            .outline()
-                            .w_full()
-                            .icon(icon("microscope"))
-                            .label("Analyse")
-                            .disabled(!plays_variant(&frame))
-                            .on_click(cx.listener(|this, _, window, cx| this.analyse(window, cx)))
-                            .into_any_element()
-                            .into(),
-                        Button::new("watch-stop")
-                            .outline()
-                            .w_full()
-                            .icon(icon("square"))
-                            .label("Stop")
-                            .on_click(cx.listener(|this, _, _, cx| this.stop(cx)))
-                            .into_any_element()
-                            .into(),
-                    ],
-                )
-                .pt(px(14.))
-                .border_t_1()
-                .border_color(palette.border),
-            )
+            .child(live_actions(&frame, palette, cx))
             .into_any_element()
     }
 
@@ -879,6 +754,27 @@ impl WatchPage {
         }
     }
 
+    /// The followed list beside an empty card, before a game is on.
+    fn live_empty(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        let list = self.render_live_list(window, cx);
+        h_flex()
+            .items_start()
+            .gap(LAYOUT_GAP)
+            .child(list)
+            .child(widgets::card(palette).flex_1().child(widgets::empty_state(
+                icon("tv"),
+                placeholder(self.target.is_some(), self.phase),
+                None,
+                palette,
+            )))
+            .into_any_element()
+    }
+
     pub(super) fn live_layout(
         &mut self,
         window: &mut Window,
@@ -886,18 +782,7 @@ impl WatchPage {
         palette: &Palette,
     ) -> AnyElement {
         let Some(frame) = self.live.frame.clone() else {
-            let list = self.render_live_list(window, cx);
-            return h_flex()
-                .items_start()
-                .gap(LAYOUT_GAP)
-                .child(list)
-                .child(widgets::card(palette).flex_1().child(widgets::empty_state(
-                    icon("tv"),
-                    placeholder(self.target.is_some(), self.phase),
-                    None,
-                    palette,
-                )))
-                .into_any_element();
+            return self.live_empty(window, cx, palette);
         };
         let set = crate::settings::frontend(cx).piece_set.clone();
         let connected = self.phase == Some(WatchPhase::Connected);
@@ -926,23 +811,7 @@ impl WatchPage {
                     turn == color && !finished,
                     palette,
                 ))
-                .child(if real_player(&name) {
-                    let link = name.clone();
-                    div()
-                        .id(("watch-player", index))
-                        .role(Role::Link)
-                        .keyboard_focus(palette.primary)
-                        .aria_label(name.clone())
-                        .cursor_pointer()
-                        .pressable_link()
-                        .on_click(move |_, window, cx| {
-                            kchess_ui_board::player_search::open_player(&link, window, cx)
-                        })
-                        .child(shown)
-                        .into_any_element()
-                } else {
-                    div().child(shown).into_any_element()
-                })
+                .child(player_name(index, &name, shown, palette))
                 .children(
                     pockets[usize::from(color == Color::Black)]
                         .take()
@@ -1159,6 +1028,194 @@ fn placeholder(target: bool, phase: Option<WatchPhase>) -> &'static str {
         (false, _) => "Pick something to watch",
         (true, Some(WatchPhase::Error)) => "Not connected",
         (true, _) => "Connecting…",
+    }
+}
+
+// Who leads, in green, and who trails, in red, column by column, as Lichess's
+// crosstable shows them; the current match's column stands out.
+fn head_to_head(table: &CrossRows, palette: &Palette) -> impl IntoElement + use<> {
+    let games = |count: i64| widgets::format_counted(count as f64, "game", "games");
+    let current_tip: Option<SharedString> = table
+        .current_games
+        .map(|count| format!("This match · {}", games(count)).into());
+    let all_tip: SharedString = format!("All time · {}", games(table.games)).into();
+    let [top, bottom] = &table.rows;
+    let rows =
+        [(top, bottom), (bottom, top)]
+            .into_iter()
+            .enumerate()
+            .map(|(index, (row, other))| {
+                h2h_row(index, (row, other), (&current_tip, &all_tip), palette)
+            });
+    v_flex()
+        .id("watch-h2h")
+        .test_support()
+        .rounded(radii::BOX)
+        .overflow_hidden()
+        .border_1()
+        .border_color(palette.border)
+        .bg(palette.bg)
+        .text_size(px(13.))
+        .font_features(widgets::tabular())
+        .children(rows.collect::<Vec<_>>())
+}
+
+/// One player's row of the head-to-head: this match's points and all time's.
+fn h2h_row(
+    index: usize,
+    (row, other): (&CrossRow, &CrossRow),
+    (current_tip, all_tip): (&Option<SharedString>, &SharedString),
+    palette: &Palette,
+) -> impl IntoElement + use<> {
+    let lead = |mine: f64, theirs: f64| {
+        if mine > theirs {
+            palette.win
+        } else if mine < theirs {
+            palette.loss
+        } else {
+            palette.text
+        }
+    };
+    h_flex()
+        .id(("watch-h2h-row", index))
+        .test_support()
+        .aria_label(format!(
+            "{}{}: {}all time {}",
+            row.title
+                .as_deref()
+                .map(|title| format!("{title} "))
+                .unwrap_or_default(),
+            row.name,
+            row.current
+                .map(|current| format!("this match {}, ", points(current)))
+                .unwrap_or_default(),
+            points(row.all_time),
+        ))
+        .h(px(28.))
+        .gap(px(6.))
+        .child(
+            h_flex()
+                .flex_1()
+                .min_w_0()
+                .gap(px(4.))
+                .px(px(10.))
+                .children(row.title.clone().map(|title| {
+                    div()
+                        .flex_none()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.warning)
+                        .child(title)
+                }))
+                .child(div().min_w_0().truncate().child(row.name.clone())),
+        )
+        .children(row.current.zip(other.current).map(|(mine, theirs)| {
+            div()
+                .id(("watch-h2h-current", index))
+                .w(px(40.))
+                .h_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(crate::theme::tint(palette.info, 18.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(lead(mine, theirs))
+                .when_some(current_tip.clone(), |cell, tip| {
+                    cell.tooltip(move |window, cx| {
+                        gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                    })
+                })
+                .child(points(mine))
+        }))
+        .child({
+            let tip = all_tip.clone();
+            div()
+                .id(("watch-h2h-all", index))
+                .w(px(48.))
+                .pr(px(10.))
+                .text_right()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(lead(row.all_time, other.all_time))
+                .tooltip(move |window, cx| {
+                    gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                })
+                .child(points(row.all_time))
+        })
+}
+
+/// Shows a ply of the live game.
+fn select_live_ply(
+    page: WeakEntity<WatchPage>,
+) -> impl Fn(usize, &mut Window, &mut App) + Clone + 'static {
+    move |ply: usize, _: &mut Window, cx: &mut App| {
+        page.update(cx, |page, cx| {
+            page.live.select(ply);
+            page.live.redraw(cx);
+            cx.notify();
+        })
+        .ok();
+    }
+}
+
+/// Turns the live board around.
+fn flip_live(flip_page: WeakEntity<WatchPage>) -> widgets::ClickHandler {
+    Box::new(move |_, _, cx| {
+        flip_page
+            .update(cx, |page, cx| {
+                page.live.flipped = !page.live.flipped;
+                page.live.redraw(cx);
+                cx.notify();
+            })
+            .ok();
+    })
+}
+
+/// Analyse and Stop, under the live game's moves.
+fn live_actions(frame: &WatchFrame, palette: &Palette, cx: &Context<WatchPage>) -> Div {
+    widgets::panel_actions(
+        false,
+        [
+            Button::new("watch-analyse")
+                .outline()
+                .w_full()
+                .icon(icon("microscope"))
+                .label("Analyse")
+                .disabled(!plays_variant(frame))
+                .on_click(cx.listener(|this, _, window, cx| this.analyse(window, cx)))
+                .into_any_element()
+                .into(),
+            Button::new("watch-stop")
+                .outline()
+                .w_full()
+                .icon(icon("square"))
+                .label("Stop")
+                .on_click(cx.listener(|this, _, _, cx| this.stop(cx)))
+                .into_any_element()
+                .into(),
+        ],
+    )
+    .pt(px(14.))
+    .border_t_1()
+    .border_color(palette.border)
+}
+
+/// A player's name, a link to their profile when they are a real player.
+fn player_name(index: usize, name: &str, shown: String, palette: &Palette) -> AnyElement {
+    if real_player(name) {
+        let link = name.to_string();
+        div()
+            .id(("watch-player", index))
+            .role(Role::Link)
+            .keyboard_focus(palette.primary)
+            .aria_label(name.to_string())
+            .cursor_pointer()
+            .pressable_link()
+            .on_click(move |_, window, cx| {
+                kchess_ui_board::player_search::open_player(&link, window, cx)
+            })
+            .child(shown)
+            .into_any_element()
+    } else {
+        div().child(shown).into_any_element()
     }
 }
 

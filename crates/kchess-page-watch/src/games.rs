@@ -946,6 +946,89 @@ impl WatchPage {
         )
     }
 
+    /// One picked game's board, its players and status, Remove board; it opens the game.
+    fn picked_board(
+        &mut self,
+        index: usize,
+        id: &String,
+        cell_width: Pixels,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let game = self
+            .games
+            .boards
+            .iter()
+            .find(|game| game.id == *id)
+            .cloned();
+        let board = self.games.board_previews.board(
+            id.clone(),
+            || {
+                game.as_ref().and_then(preview_state).unwrap_or_else(|| {
+                    BoardState::preview(
+                        kchess_domain::rules::INITIAL_FEN,
+                        Default::default(),
+                        Color::White,
+                        None,
+                    )
+                })
+            },
+            cx,
+        );
+        let name = |side: Color| {
+            div()
+                .text_size(px(12.))
+                .truncate()
+                .child(game.as_ref().map_or_else(String::new, |game| {
+                    label(player_of(&game.white, &game.black, side))
+                }))
+                .into_any_element()
+        };
+        let status = game
+            .as_ref()
+            .map_or_else(|| "Connecting…".into(), game_status);
+        let open = id.clone();
+        let removed = id.clone();
+        game_card(
+            ("watch-board", index).into(),
+            board,
+            cell_width,
+            name(Color::Black),
+            name(Color::White),
+            h_flex()
+                .justify_between()
+                .items_center()
+                .child(
+                    div()
+                        .id(("watch-board-status", index))
+                        .test_support()
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .child(status),
+                )
+                .child(
+                    Button::new(("watch-board-remove", index))
+                        .small()
+                        .ghost()
+                        .icon(icon("x"))
+                        .accessibility_label("Remove board")
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| this.remove_board(&removed, cx)),
+                        ),
+                )
+                .into_any_element(),
+            game.as_ref()
+                .map_or_else(
+                    || "Watch game".into(),
+                    |game| format!("Watch {}", pairing(game)),
+                )
+                .into(),
+            cx.listener(move |this, _, _, cx| this.watch_game(&open, cx)),
+            palette,
+        )
+        .into_any_element()
+    }
+
     /// The Boards tab: the games picked, side by side, each one's board and result.
     pub(super) fn boards_body(
         &mut self,
@@ -982,80 +1065,7 @@ impl WatchPage {
         let cells: Vec<AnyElement> = picked
             .iter()
             .enumerate()
-            .map(|(index, id)| {
-                let game = self
-                    .games
-                    .boards
-                    .iter()
-                    .find(|game| game.id == *id)
-                    .cloned();
-                let board = self.games.board_previews.board(
-                    id.clone(),
-                    || {
-                        game.as_ref().and_then(preview_state).unwrap_or_else(|| {
-                            BoardState::preview(
-                                kchess_domain::rules::INITIAL_FEN,
-                                Default::default(),
-                                Color::White,
-                                None,
-                            )
-                        })
-                    },
-                    cx,
-                );
-                let name = |side: Color| {
-                    div()
-                        .text_size(px(12.))
-                        .truncate()
-                        .child(game.as_ref().map_or_else(String::new, |game| {
-                            label(player_of(&game.white, &game.black, side))
-                        }))
-                        .into_any_element()
-                };
-                let status = game
-                    .as_ref()
-                    .map_or_else(|| "Connecting…".into(), game_status);
-                let open = id.clone();
-                let removed = id.clone();
-                game_card(
-                    ("watch-board", index).into(),
-                    board,
-                    cell_width,
-                    name(Color::Black),
-                    name(Color::White),
-                    h_flex()
-                        .justify_between()
-                        .items_center()
-                        .child(
-                            div()
-                                .id(("watch-board-status", index))
-                                .test_support()
-                                .text_size(px(12.))
-                                .text_color(palette.text_muted)
-                                .child(status),
-                        )
-                        .child(
-                            Button::new(("watch-board-remove", index))
-                                .small()
-                                .ghost()
-                                .icon(icon("x"))
-                                .accessibility_label("Remove board")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.remove_board(&removed, cx)
-                                })),
-                        )
-                        .into_any_element(),
-                    game.as_ref()
-                        .map_or_else(
-                            || "Watch game".into(),
-                            |game| format!("Watch {}", pairing(game)),
-                        )
-                        .into(),
-                    cx.listener(move |this, _, _, cx| this.watch_game(&open, cx)),
-                    palette,
-                )
-                .into_any_element()
-            })
+            .map(|(index, id)| self.picked_board(index, id, cell_width, palette, cx))
             .collect();
         let mut cells = cells.into_iter().peekable();
         let mut rows = Vec::new();

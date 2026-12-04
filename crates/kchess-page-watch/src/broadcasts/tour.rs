@@ -347,70 +347,82 @@ impl WatchPage {
                     .iter()
                     .find(|round| round.id == game.round_id)
                     .map_or_else(String::new, |round| round.name.clone());
-                let side = if game.color == Color::White {
-                    "White"
-                } else {
-                    "Black"
-                };
-                let result = if game.ongoing {
-                    "Live".to_string()
-                } else {
-                    game.points.clone().unwrap_or_default()
-                };
-                let opponent = [
-                    game.opponent.title.clone(),
-                    Some(game.opponent.name.clone()),
-                    game.opponent.rating.map(|rating| format!("({rating})")),
-                ]
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(" ");
-                let label = format!("{round_name}: {side} against {opponent}, {result}");
-                let (round, id) = (game.round_id.clone(), game.game_id.clone());
-                h_flex()
-                    .id(("broadcast-player-game", index))
-                    .test_support()
-                    .role(Role::Button)
-                    .keyboard_focus(palette.primary)
-                    .aria_label(label)
-                    .gap(px(12.))
-                    .px(px(8.))
-                    .py(px(6.))
-                    .rounded(radii::BOX)
-                    .text_size(px(13.))
-                    .cursor_pointer()
-                    .pressable(palette)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.open_player_game(round.clone(), id.clone(), window, cx)
-                    }))
-                    .child(
-                        div()
-                            .w(px(96.))
-                            .flex_none()
-                            .truncate()
-                            .text_color(palette.text_muted)
-                            .child(round_name),
-                    )
-                    .child(
-                        div()
-                            .w(px(48.))
-                            .flex_none()
-                            .text_color(palette.text_muted)
-                            .child(side),
-                    )
-                    .child(div().flex_1().min_w_0().truncate().child(opponent))
-                    .children(game.rating_diff.map(|diff| {
-                        div().text_color(palette.text_muted).child(if diff > 0 {
-                            format!("+{diff}")
-                        } else {
-                            diff.to_string()
-                        })
-                    }))
-                    .child(div().w(px(32.)).flex_none().text_right().child(result))
+                player_game(index, game, round_name, palette, cx)
             }))
             .into_any_element()
     }
+}
+
+/// One of a player's games: its round, the side, the opponent, the rating change and the
+/// result; it opens the board.
+fn player_game(
+    index: usize,
+    game: &kchess_contracts::types::BroadcastPlayerGame,
+    round_name: String,
+    palette: &Palette,
+    cx: &Context<WatchPage>,
+) -> impl IntoElement + use<> {
+    let side = if game.color == Color::White {
+        "White"
+    } else {
+        "Black"
+    };
+    let result = if game.ongoing {
+        "Live".to_string()
+    } else {
+        game.points.clone().unwrap_or_default()
+    };
+    let opponent = [
+        game.opponent.title.clone(),
+        Some(game.opponent.name.clone()),
+        game.opponent.rating.map(|rating| format!("({rating})")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" ");
+    let label = format!("{round_name}: {side} against {opponent}, {result}");
+    let (round, id) = (game.round_id.clone(), game.game_id.clone());
+    h_flex()
+        .id(("broadcast-player-game", index))
+        .test_support()
+        .role(Role::Button)
+        .keyboard_focus(palette.primary)
+        .aria_label(label)
+        .gap(px(12.))
+        .px(px(8.))
+        .py(px(6.))
+        .rounded(radii::BOX)
+        .text_size(px(13.))
+        .cursor_pointer()
+        .pressable(palette)
+        .on_click(cx.listener(move |this, _, window, cx| {
+            this.open_player_game(round.clone(), id.clone(), window, cx)
+        }))
+        .child(
+            div()
+                .w(px(96.))
+                .flex_none()
+                .truncate()
+                .text_color(palette.text_muted)
+                .child(round_name),
+        )
+        .child(
+            div()
+                .w(px(48.))
+                .flex_none()
+                .text_color(palette.text_muted)
+                .child(side),
+        )
+        .child(div().flex_1().min_w_0().truncate().child(opponent))
+        .children(game.rating_diff.map(|diff| {
+            div().text_color(palette.text_muted).child(if diff > 0 {
+                format!("+{diff}")
+            } else {
+                diff.to_string()
+            })
+        }))
+        .child(div().w(px(32.)).flex_none().text_right().child(result))
 }
 
 #[cfg(test)]

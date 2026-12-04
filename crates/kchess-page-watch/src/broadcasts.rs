@@ -142,6 +142,13 @@ fn status_line(
     }
 }
 
+/// A directory section: its kind, title and broadcasts.
+type Section = (
+    Option<BroadcastSection>,
+    &'static str,
+    Vec<BroadcastSummary>,
+);
+
 /// The tour's grid shows evaluation bars: turned on, and engine help allowed.
 pub(super) fn grid_evaluations(cx: &App) -> bool {
     crate::prefs::get(cx)
@@ -1007,6 +1014,87 @@ impl WatchPage {
         )
     }
 
+    /// One board of the round, with its players, its estimate and its result; it opens the
+    /// game.
+    fn board_cell(
+        &mut self,
+        index: usize,
+        game: &BroadcastGame,
+        cell_width: Pixels,
+        grid_evaluations: bool,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let board = self.broadcasts.preview(game, cx);
+        let id = game.id.clone();
+        let ongoing = game.ongoing;
+        let result = game.result.clone();
+        // The grid's estimates, while they are wanted and allowed.
+        let estimate = grid_evaluations.then(|| self.broadcasts.grid_evaluation(game));
+        let name = |side: Color| {
+            div().text_size(px(12.)).truncate().child(label(player_of(
+                &game.white,
+                &game.black,
+                side,
+            )))
+        };
+        v_flex()
+            .id(("broadcast-cell", index))
+            .test_support()
+            .role(Role::Button)
+            .keyboard_focus(palette.primary)
+            .aria_label(format!("{} – {}", label(&game.white), label(&game.black)))
+            .gap(px(4.))
+            .p(px(8.))
+            .w(cell_width)
+            .flex_none()
+            .rounded(radii::BOX)
+            .border_1()
+            .border_color(palette.border)
+            .bg(palette.elevated)
+            .cursor_pointer()
+            .pressable_card(palette)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.broadcasts.select_game(id.clone(), cx);
+                this.engine_changed(cx);
+            }))
+            .child(name(Color::Black))
+            .child(
+                h_flex()
+                    .w_full()
+                    // Square boards: the cell's width inside its padding, less the bar.
+                    .h(cell_width - px(16.) - if estimate.is_some() { px(16.) } else { px(0.) })
+                    .gap(px(8.))
+                    .when_some(estimate.clone(), |row, (line, _)| {
+                        row.child(
+                            crate::engine_view::eval_bar(
+                                line.as_ref(),
+                                Color::White,
+                                (!ongoing).then_some(result.as_str()),
+                            )
+                            .w(px(8.)),
+                        )
+                    })
+                    .child(div().flex_1().h_full().child(board)),
+            )
+            .child(name(Color::White))
+            .child(
+                h_flex()
+                    .justify_between()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child(if ongoing {
+                        "Live".to_string()
+                    } else {
+                        result.clone()
+                    })
+                    .when_some(estimate.filter(|_| ongoing), |status, estimate| {
+                        status.child(cell_eval(index, estimate))
+                    }),
+            )
+            .into_any_element()
+    }
+
     pub(super) fn broadcasts_body(
         &mut self,
         window: &mut Window,
@@ -1036,102 +1124,7 @@ impl WatchPage {
             .iter()
             .enumerate()
             .map(|(index, game)| {
-                let board = self.broadcasts.preview(game, cx);
-                let id = game.id.clone();
-                let ongoing = game.ongoing;
-                let result = game.result.clone();
-                // The grid's estimates, while they are wanted and allowed.
-                let estimate = grid_evaluations.then(|| self.broadcasts.grid_evaluation(game));
-                let name = |side: Color| {
-                    div().text_size(px(12.)).truncate().child(label(player_of(
-                        &game.white,
-                        &game.black,
-                        side,
-                    )))
-                };
-                v_flex()
-                    .id(("broadcast-cell", index))
-                    .test_support()
-                    .role(Role::Button)
-                    .keyboard_focus(palette.primary)
-                    .aria_label(format!("{} – {}", label(&game.white), label(&game.black)))
-                    .gap(px(4.))
-                    .p(px(8.))
-                    .w(cell_width)
-                    .flex_none()
-                    .rounded(radii::BOX)
-                    .border_1()
-                    .border_color(palette.border)
-                    .bg(palette.elevated)
-                    .cursor_pointer()
-                    .pressable_card(palette)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.broadcasts.select_game(id.clone(), cx);
-                        this.engine_changed(cx);
-                    }))
-                    .child(name(Color::Black))
-                    .child(
-                        h_flex()
-                            .w_full()
-                            // Square boards: the cell's width inside its padding, less the bar.
-                            .h(cell_width
-                                - px(16.)
-                                - if estimate.is_some() { px(16.) } else { px(0.) })
-                            .gap(px(8.))
-                            .when_some(estimate.clone(), |row, (line, _)| {
-                                row.child(
-                                    crate::engine_view::eval_bar(
-                                        line.as_ref(),
-                                        Color::White,
-                                        (!ongoing).then_some(result.as_str()),
-                                    )
-                                    .w(px(8.)),
-                                )
-                            })
-                            .child(div().flex_1().h_full().child(board)),
-                    )
-                    .child(name(Color::White))
-                    .child(
-                        h_flex()
-                            .justify_between()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(if ongoing {
-                                "Live".to_string()
-                            } else {
-                                result.clone()
-                            })
-                            .when_some(
-                                estimate.filter(|_| ongoing),
-                                |status, (line, unavailable)| {
-                                    let (text, tip) = match (&line, unavailable) {
-                                        (_, true) => {
-                                            ("—".to_string(), "Evaluation unavailable".to_string())
-                                        }
-                                        (Some(line), _) => (
-                                            format_eval(Some(line)),
-                                            format!("Stockfish · depth {}", line.depth),
-                                        ),
-                                        (None, _) => (
-                                            format_eval(None),
-                                            "Waiting for evaluation".to_string(),
-                                        ),
-                                    };
-                                    status.child(
-                                        div()
-                                            .id(("broadcast-cell-eval", index))
-                                            .tooltip(move |window, cx| {
-                                                gpui_kit::component::tooltip::Tooltip::new(
-                                                    tip.clone(),
-                                                )
-                                                .build(window, cx)
-                                            })
-                                            .child(text),
-                                    )
-                                },
-                            ),
-                    )
-                    .into_any_element()
+                self.board_cell(index, game, cell_width, grid_evaluations, palette, cx)
             })
             .collect();
         v_flex()
@@ -1151,16 +1144,11 @@ impl WatchPage {
             .into_any_element()
     }
 
-    /// The tournaments: live now, coming up and recently finished, or the search's results.
-    fn directory(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-        palette: &Palette,
-    ) -> AnyElement {
+    /// The directory's sections: the search's results, your broadcasts, or live, coming
+    /// and finished ones.
+    fn directory_sections(&self, searching: bool) -> Vec<Section> {
         let broadcasts = &self.broadcasts;
-        let searching = !broadcasts.query.read(cx).value().trim().is_empty();
-        let sections: Vec<(Option<BroadcastSection>, &str, Vec<BroadcastSummary>)> = if searching {
+        if searching {
             vec![(None, "Search results", broadcasts.results.clone())]
         } else if broadcasts.directory.filter == Filter::Mine {
             let mine = broadcasts.directory.mine();
@@ -1193,7 +1181,48 @@ impl WatchPage {
             })
             .filter(|(_, _, items)| !items.is_empty())
             .collect()
-        };
+        }
+    }
+
+    /// The directory's title, New broadcast, and the search.
+    fn directory_head(&self, cx: &mut Context<Self>) -> Div {
+        let broadcasts = &self.broadcasts;
+        h_flex()
+            .justify_between()
+            .flex_wrap()
+            .gap(px(12.))
+            .child(
+                div()
+                    .text_size(px(20.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child("Tournament broadcasts"),
+            )
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .when(organise::account(cx).is_some(), |row| {
+                        row.child(self.new_broadcast_button(cx))
+                    })
+                    .child(
+                        div().w(px(300.)).child(
+                            Input::new(&broadcasts.query)
+                                .prefix(icon("search").size(px(14.)))
+                                .aria_label("Search broadcasts"),
+                        ),
+                    ),
+            )
+    }
+
+    /// The tournaments: live now, coming up and recently finished, or the search's results.
+    fn directory(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        let broadcasts = &self.broadcasts;
+        let searching = !broadcasts.query.read(cx).value().trim().is_empty();
+        let sections = self.directory_sections(searching);
         // The page's width inside its padding: the grids share it out.
         let width = self.layout.width(window) - side_padding(window) * 2.;
         let disabled = Self::playing_own_game(cx);
@@ -1208,32 +1237,7 @@ impl WatchPage {
         let mut index = 0usize;
         v_flex()
             .gap(px(20.))
-            .child(
-                h_flex()
-                    .justify_between()
-                    .flex_wrap()
-                    .gap(px(12.))
-                    .child(
-                        div()
-                            .text_size(px(20.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child("Tournament broadcasts"),
-                    )
-                    .child(
-                        h_flex()
-                            .gap(px(8.))
-                            .when(organise::account(cx).is_some(), |row| {
-                                row.child(self.new_broadcast_button(cx))
-                            })
-                            .child(
-                                div().w(px(300.)).child(
-                                    Input::new(&broadcasts.query)
-                                        .prefix(icon("search").size(px(14.)))
-                                        .aria_label("Search broadcasts"),
-                                ),
-                            ),
-                    ),
-            )
+            .child(self.directory_head(cx))
             .when(!searching, |body| {
                 body.child(self.filter_pills(cx, palette))
             })
@@ -1319,6 +1323,116 @@ impl WatchPage {
             .into_any_element()
     }
 
+    /// One broadcast's card: its cover, round, timing, alert bell, name and players; it
+    /// opens the tournament.
+    fn broadcast_card(
+        &self,
+        item: &BroadcastSummary,
+        index: usize,
+        (card_width, cover_height): (Pixels, Pixels),
+        (disabled, now): (bool, f64),
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let tour = item.tour_id.clone();
+        let live = item.ongoing;
+        // A finished broadcast has no round left to be alerted to.
+        let alertable = item.section != BroadcastSection::Past && !disabled;
+        let cover = self.cover(item, cx);
+        v_flex()
+            .id(("broadcast-card", index))
+            .test_support()
+            .role(Role::Button)
+            .keyboard_focus(palette.primary)
+            .aria_label(item.tour_name.clone())
+            .w(card_width)
+            .flex_none()
+            .rounded(radii::BOX)
+            .overflow_hidden()
+            .border_1()
+            .border_color(palette.border)
+            .bg(palette.elevated)
+            .when(disabled, |card| card.opacity(0.6))
+            .when(!disabled, |card| {
+                card.cursor_pointer().pressable_card(palette).on_click(
+                    cx.listener(move |this, _, window, cx| {
+                        this.open_tour(tour.clone(), window, cx)
+                    }),
+                )
+            })
+            .child(
+                // Inside the card's border; GPUI does not clip to the card's rounded
+                // corners.
+                div()
+                    .h(cover_height)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .overflow_hidden()
+                    .rounded_t(radii::BOX - px(1.))
+                    .bg(palette.accented)
+                    .map(|area| match cover {
+                        Some(cover) => area.child(
+                            img(cover)
+                                .size_full()
+                                .rounded_t(radii::BOX - px(1.))
+                                .object_fit(ObjectFit::Cover),
+                        ),
+                        None => {
+                            area.child(icon("radio").size(px(28.)).text_color(palette.text_muted))
+                        }
+                    }),
+            )
+            .child(
+                v_flex()
+                    .gap(px(4.))
+                    .p(px(12.))
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .gap(px(8.))
+                            .text_size(px(12.))
+                            .text_color(palette.text_muted)
+                            .child(
+                                div()
+                                    .truncate()
+                                    .child(item.round_name.clone().unwrap_or_default()),
+                            )
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .when(live, |time| {
+                                        time.text_color(palette.error)
+                                            .font_weight(FontWeight::MEDIUM)
+                                    })
+                                    .child(timing(item, now)),
+                            )
+                            .when(alertable, |row| {
+                                row.child(self.alert_bell(
+                                    ElementId::NamedInteger("broadcast-bell".into(), index as u64),
+                                    &item.tour_id,
+                                    cx,
+                                ))
+                            }),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .line_clamp(2)
+                            .child(item.tour_name.clone()),
+                    )
+                    .children(item.players.clone().map(|players| {
+                        div()
+                            .text_size(px(12.))
+                            .text_color(palette.text_muted)
+                            .line_clamp(2)
+                            .child(players)
+                    })),
+            )
+            .into_any_element()
+    }
+
     /// Live and coming broadcasts, and a search's: cards with their covers, as many to a row as
     /// fit the page's width at `CARD_MIN` each, sharing it.
     #[allow(clippy::too_many_arguments)]
@@ -1339,106 +1453,14 @@ impl WatchPage {
             .iter()
             .map(|item| {
                 *index += 1;
-                let tour = item.tour_id.clone();
-                let live = item.ongoing;
-                // A finished broadcast has no round left to be alerted to.
-                let alertable = item.section != BroadcastSection::Past && !disabled;
-                let cover = self.cover(item, cx);
-                v_flex()
-                    .id(("broadcast-card", *index))
-                    .test_support()
-                    .role(Role::Button)
-                    .keyboard_focus(palette.primary)
-                    .aria_label(item.tour_name.clone())
-                    .w(card_width)
-                    .flex_none()
-                    .rounded(radii::BOX)
-                    .overflow_hidden()
-                    .border_1()
-                    .border_color(palette.border)
-                    .bg(palette.elevated)
-                    .when(disabled, |card| card.opacity(0.6))
-                    .when(!disabled, |card| {
-                        card.cursor_pointer()
-                            .pressable_card(palette)
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.open_tour(tour.clone(), window, cx)
-                            }))
-                    })
-                    .child(
-                        // Inside the card's border; GPUI does not clip to the card's rounded
-                        // corners.
-                        div()
-                            .h(cover_height)
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .overflow_hidden()
-                            .rounded_t(radii::BOX - px(1.))
-                            .bg(palette.accented)
-                            .map(|area| match cover {
-                                Some(cover) => area.child(
-                                    img(cover)
-                                        .size_full()
-                                        .rounded_t(radii::BOX - px(1.))
-                                        .object_fit(ObjectFit::Cover),
-                                ),
-                                None => area.child(
-                                    icon("radio").size(px(28.)).text_color(palette.text_muted),
-                                ),
-                            }),
-                    )
-                    .child(
-                        v_flex()
-                            .gap(px(4.))
-                            .p(px(12.))
-                            .child(
-                                h_flex()
-                                    .justify_between()
-                                    .gap(px(8.))
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .child(item.round_name.clone().unwrap_or_default()),
-                                    )
-                                    .child(
-                                        div()
-                                            .flex_none()
-                                            .when(live, |time| {
-                                                time.text_color(palette.error)
-                                                    .font_weight(FontWeight::MEDIUM)
-                                            })
-                                            .child(timing(item, now)),
-                                    )
-                                    .when(alertable, |row| {
-                                        row.child(self.alert_bell(
-                                            ElementId::NamedInteger(
-                                                "broadcast-bell".into(),
-                                                *index as u64,
-                                            ),
-                                            &item.tour_id,
-                                            cx,
-                                        ))
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(14.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .line_clamp(2)
-                                    .child(item.tour_name.clone()),
-                            )
-                            .children(item.players.clone().map(|players| {
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .line_clamp(2)
-                                    .child(players)
-                            })),
-                    )
-                    .into_any_element()
+                self.broadcast_card(
+                    item,
+                    *index,
+                    (card_width, cover_height),
+                    (disabled, now),
+                    palette,
+                    cx,
+                )
             })
             .peekable();
         let mut rows = Vec::new();
@@ -1607,36 +1629,7 @@ impl WatchPage {
             game.fen.clone()
         };
         let clocks = broadcasts.clocks.get(&game.id).copied();
-        let line = |color: Color| {
-            let player = player_of(&game.white, &game.black, color);
-            let running = clocks.is_some_and(|clocks| clocks.ticking == Some(color));
-            let clock = clocks
-                .and_then(|clocks| clocks.remaining(color))
-                .map(format_clock);
-            widgets::player_line(
-                h_flex()
-                    .gap(px(8.))
-                    .child(widgets::avatar(
-                        icon("user"),
-                        if color == Color::White {
-                            Side::White
-                        } else {
-                            Side::Black
-                        },
-                        running,
-                        palette,
-                    ))
-                    .child(label(player))
-                    .children(widgets::material(
-                        &fen,
-                        color == Color::White,
-                        &set,
-                        palette,
-                    )),
-                None,
-                clock.map(|text| widgets::clock(text.into(), running, palette).into_any_element()),
-            )
-        };
+        let line = |color: Color| player_line(&game, color, clocks, &fen, &set, palette);
         // The bar's room is kept beside the board whether or not it shows.
         let bar_room = crate::engine_view::EVAL_BAR + px(8.);
         let board_size = self.layout.board_size_in(bar_room, super::HEADER, window);
@@ -1663,26 +1656,8 @@ impl WatchPage {
             .child(div().pl(bar_room).child(line(orientation)));
         let board_column = crate::game::surface::wheel(board_column, cx);
         let sans = view::sans(&setup, &moves);
-        let page = cx.entity().downgrade();
-        let select = move |ply: usize, _: &mut Window, cx: &mut App| {
-            page.update(cx, |page, cx| {
-                let count = page.broadcasts.current().map_or(0, |game| game.moves.len());
-                page.broadcasts.return_to_game();
-                page.broadcasts.ply = (ply < count).then_some(ply);
-                page.engine_changed(cx);
-            })
-            .ok();
-        };
-        let flip_page = cx.entity().downgrade();
-        let flip: widgets::ClickHandler = Box::new(move |_, _, cx| {
-            flip_page
-                .update(cx, |page, cx| {
-                    page.broadcasts.orientation = !page.broadcasts.orientation;
-                    page.broadcasts.redraw(cx);
-                    cx.notify();
-                })
-                .ok();
-        });
+        let select = select_ply(cx.entity().downgrade());
+        let flip = flip_board(cx.entity().downgrade());
         let ongoing = game.ongoing;
         let banner =
             h_flex()
@@ -1692,8 +1667,6 @@ impl WatchPage {
                     if ongoing { icon("radio") } else { icon("flag") },
                     result_text(&game).into(),
                 )));
-        let pgn = game.pgn.clone();
-        let origin = origin_of(&game.white, &game.black);
         let panel = widgets::side_panel(palette)
             .h(self.layout.panel_height(board_size))
             .flex_1()
@@ -1720,36 +1693,7 @@ impl WatchPage {
                 widgets::TurnButton::Flip(flip),
                 cx,
             ))
-            .child(
-                h_flex()
-                    .gap(px(8.))
-                    .pt(px(14.))
-                    .border_t_1()
-                    .border_color(palette.border)
-                    .child(
-                        Button::new("broadcast-all")
-                            .outline()
-                            .icon(icon("layout-grid"))
-                            .label("All boards")
-                            .on_click(cx.listener(|this, _, _, cx| this.all_boards(cx))),
-                    )
-                    .child(
-                        Button::new("broadcast-analyse")
-                            .outline()
-                            .icon(icon("microscope"))
-                            .label("Analyse")
-                            .on_click(move |_, window, cx| {
-                                analyse_board(
-                                    pgn.clone(),
-                                    ply,
-                                    orientation,
-                                    origin.clone(),
-                                    window,
-                                    cx,
-                                )
-                            }),
-                    ),
-            );
+            .child(game_actions(&game, ply, orientation, palette, cx));
         if self.layout.is_stacked() {
             return v_flex()
                 .items_center()
@@ -1791,6 +1735,122 @@ fn analyse_board(
         window,
         cx,
     );
+}
+
+/// A live board's estimate in its cell, its depth in a tooltip.
+fn cell_eval(
+    index: usize,
+    (line, unavailable): (Option<kchess_contracts::types::EngineLine>, bool),
+) -> impl IntoElement + use<> {
+    let (text, tip) = match (&line, unavailable) {
+        (_, true) => ("—".to_string(), "Evaluation unavailable".to_string()),
+        (Some(line), _) => (
+            format_eval(Some(line)),
+            format!("Stockfish · depth {}", line.depth),
+        ),
+        (None, _) => (format_eval(None), "Waiting for evaluation".to_string()),
+    };
+    div()
+        .id(("broadcast-cell-eval", index))
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+        })
+        .child(text)
+}
+
+/// A player's line over or under the board: their name, material and clock.
+fn player_line(
+    game: &BroadcastGame,
+    color: Color,
+    clocks: Option<Clocks>,
+    fen: &str,
+    set: &str,
+    palette: &Palette,
+) -> impl IntoElement + use<> {
+    let player = player_of(&game.white, &game.black, color);
+    let running = clocks.is_some_and(|clocks| clocks.ticking == Some(color));
+    let clock = clocks
+        .and_then(|clocks| clocks.remaining(color))
+        .map(format_clock);
+    widgets::player_line(
+        h_flex()
+            .gap(px(8.))
+            .child(widgets::avatar(
+                icon("user"),
+                if color == Color::White {
+                    Side::White
+                } else {
+                    Side::Black
+                },
+                running,
+                palette,
+            ))
+            .child(label(player))
+            .children(widgets::material(fen, color == Color::White, set, palette)),
+        None,
+        clock.map(|text| widgets::clock(text.into(), running, palette).into_any_element()),
+    )
+}
+
+/// All boards, and Analyse the game on the analysis board.
+fn game_actions(
+    game: &BroadcastGame,
+    ply: usize,
+    orientation: Color,
+    palette: &Palette,
+    cx: &Context<WatchPage>,
+) -> Div {
+    let pgn = game.pgn.clone();
+    let origin = origin_of(&game.white, &game.black);
+    h_flex()
+        .gap(px(8.))
+        .pt(px(14.))
+        .border_t_1()
+        .border_color(palette.border)
+        .child(
+            Button::new("broadcast-all")
+                .outline()
+                .icon(icon("layout-grid"))
+                .label("All boards")
+                .on_click(cx.listener(|this, _, _, cx| this.all_boards(cx))),
+        )
+        .child(
+            Button::new("broadcast-analyse")
+                .outline()
+                .icon(icon("microscope"))
+                .label("Analyse")
+                .on_click(move |_, window, cx| {
+                    analyse_board(pgn.clone(), ply, orientation, origin.clone(), window, cx)
+                }),
+        )
+}
+
+/// Shows a ply of the followed game, back from any variation.
+fn select_ply(
+    page: WeakEntity<WatchPage>,
+) -> impl Fn(usize, &mut Window, &mut App) + Clone + 'static {
+    move |ply: usize, _: &mut Window, cx: &mut App| {
+        page.update(cx, |page, cx| {
+            let count = page.broadcasts.current().map_or(0, |game| game.moves.len());
+            page.broadcasts.return_to_game();
+            page.broadcasts.ply = (ply < count).then_some(ply);
+            page.engine_changed(cx);
+        })
+        .ok();
+    }
+}
+
+/// Turns the followed board around.
+fn flip_board(flip_page: WeakEntity<WatchPage>) -> widgets::ClickHandler {
+    Box::new(move |_, _, cx| {
+        flip_page
+            .update(cx, |page, cx| {
+                page.broadcasts.orientation = !page.broadcasts.orientation;
+                page.broadcasts.redraw(cx);
+                cx.notify();
+            })
+            .ok();
+    })
 }
 
 #[cfg(test)]
