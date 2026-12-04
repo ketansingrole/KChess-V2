@@ -85,6 +85,55 @@ fn summary(pgn: &str) -> Option<StudySummary> {
     kchess_domain::records::studies::summarize_study(pgn)
 }
 
+/// What a study is found by: its name, players and event, lowercase.
+fn search_text(name: &str, summary: Option<&StudySummary>) -> String {
+    format!(
+        "{} {} {}",
+        name,
+        summary.map_or("", |summary| summary.players.as_str()),
+        summary.map_or("", |summary| summary.event.as_str())
+    )
+    .to_lowercase()
+}
+
+/// Whether a study's search text holds every word searched for.
+fn found_in(text: &str, words: &[&str]) -> bool {
+    words.iter().all(|word| text.contains(word))
+}
+
+/// The studies by name (`by_name`), or the last changed first.
+fn sort_studies(studies: &mut [&Study], by_name: bool) {
+    if by_name {
+        studies.sort_by(|a, b| natural_cmp(&a.name, &b.name));
+    } else {
+        studies.sort_by(|a, b| b.updated_at_ms().total_cmp(&a.updated_at_ms()));
+    }
+}
+
+/// Whether the Lichess tab is shown: when it was left there (`kept`), while an account is
+/// connected; this device's studies otherwise.
+fn on_lichess_tab(connected: bool, kept: Option<&str>) -> bool {
+    connected && kept == Some("lichess")
+}
+
+/// Whether a Lichess study's offline copy can go up as a new study: only while its chapters
+/// stand as downloaded.
+fn uploadable_as_copy(study: &Study) -> bool {
+    study
+        .cloud
+        .as_ref()
+        .is_some_and(|cloud| !cloud.structure_changed)
+}
+
+/// What a study's menu calls removing it: a Lichess study's offline copy is only forgotten here.
+fn remove_label(cloud: bool) -> &'static str {
+    if cloud {
+        "Remove offline copy"
+    } else {
+        "Delete"
+    }
+}
+
 /// Alphabetical, with numbers read as numbers ("Study 2" before "Study 10"), ignoring case.
 fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     let (mut a, mut b) = (a.chars().peekable(), b.chars().peekable());
@@ -574,10 +623,7 @@ impl StudiesPage {
         let id = study.id.clone();
         let name = study.name.clone();
         let cloud = study.cloud.is_some();
-        let can_copy = study
-            .cloud
-            .as_ref()
-            .is_some_and(|cloud| !cloud.structure_changed);
+        let can_copy = uploadable_as_copy(study);
         let busy = self.uploading.is_some();
         let study = study.clone();
         Button::new(SharedString::from(format!("study-menu-{id}")))
@@ -651,13 +697,9 @@ impl StudiesPage {
                     menu
                 };
                 menu.separator().item(
-                    PopupMenuItem::new(if cloud {
-                        "Remove offline copy"
-                    } else {
-                        "Delete"
-                    })
-                    .icon(icon("trash-2"))
-                    .on_click(move |_, window, cx| Self::remove(remove.clone(), window, cx)),
+                    PopupMenuItem::new(remove_label(cloud))
+                        .icon(icon("trash-2"))
+                        .on_click(move |_, window, cx| Self::remove(remove.clone(), window, cx)),
                 )
             })
     }
@@ -708,13 +750,7 @@ impl StudiesPage {
             #[cfg(any(test, feature = "test-support"))]
             self.summaries_made.set(self.summaries_made.get() + 1);
             let made = summary(&study.pgn);
-            let text = format!(
-                "{} {} {}",
-                study.name,
-                made.as_ref().map_or("", |summary| summary.players.as_str()),
-                made.as_ref().map_or("", |summary| summary.event.as_str())
-            )
-            .to_lowercase();
+            let text = search_text(&study.name, made.as_ref());
             summaries.insert(
                 study.id.clone(),
                 Kept {
@@ -804,17 +840,9 @@ impl StudiesPage {
             .retain(|id, _| listed.contains(id.as_str()));
         let mut studies: Vec<&Study> = items
             .iter()
-            .filter(|study| {
-                self.kept(study, |kept| {
-                    words.iter().all(|word| kept.text.contains(word))
-                })
-            })
+            .filter(|study| self.kept(study, |kept| found_in(&kept.text, &words)))
             .collect();
-        if by_name {
-            studies.sort_by(|a, b| natural_cmp(&a.name, &b.name));
-        } else {
-            studies.sort_by(|a, b| b.updated_at_ms().total_cmp(&a.updated_at_ms()));
-        }
+        sort_studies(&mut studies, by_name);
         let toolbar = h_flex()
             .flex_wrap()
             .gap(px(8.))
@@ -862,14 +890,7 @@ impl Render for StudiesPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let connected = Self::connected(cx);
-        let tab = if connected {
-            crate::prefs::get(cx)
-                .studies_tab
-                .clone()
-                .unwrap_or_else(|| "device".into())
-        } else {
-            "device".into()
-        };
+        let lichess = on_lichess_tab(connected, crate::prefs::get(cx).studies_tab.as_deref());
         let count = Self::library(cx).read(cx).items().len();
         let width = self.area.size().width;
         let width = if width > px(0.) {
@@ -877,7 +898,7 @@ impl Render for StudiesPage {
         } else {
             window.viewport_size().width - px(400.)
         };
-        let body = if tab == "lichess" {
+        let body = if lichess {
             self.render_lichess(width, cx, &palette)
         } else {
             self.render_device(width, window, cx, &palette)
@@ -910,7 +931,7 @@ impl Render for StudiesPage {
                                     disabled: false,
                                 },
                             ],
-                            usize::from(tab == "lichess"),
+                            usize::from(lichess),
                             {
                                 let page = cx.entity().downgrade();
                                 move |index, window, cx| {
@@ -935,7 +956,7 @@ impl Render for StudiesPage {
                     })
                     // Under the tabs, as Puzzles has them: above, the actions shown on one tab and
                     // not the other moved the tabs 52 px under the pointer that switched them.
-                    .when(count > 0 || tab == "lichess", |page| {
+                    .when(count > 0 || lichess, |page| {
                         page.child(
                             h_flex()
                                 .justify_end()
@@ -1020,8 +1041,107 @@ pub use crate::studies::ask_name;
 #[cfg(test)]
 mod tests {
     use super::{
-        import_chapters, import_name, natural_cmp, resolved_heights, rows_in_view, view_span,
+        Study, StudySummary, found_in, import_chapters, import_name, natural_cmp, on_lichess_tab,
+        remove_label, resolved_heights, rows_in_view, search_text, sort_studies,
+        uploadable_as_copy, view_span,
     };
+    use kchess_contracts::types::StudyCloud;
+
+    fn study(name: &str, updated_at: u64) -> Study {
+        Study {
+            id: name.into(),
+            name: name.into(),
+            pgn: String::new(),
+            chapters: Vec::new(),
+            updated_at: updated_at.into(),
+            cloud: None,
+        }
+    }
+
+    #[test]
+    fn a_study_is_found_by_its_name_players_or_event_in_any_case() {
+        let summary = StudySummary {
+            fen: String::new(),
+            plies: 0,
+            comments: 0,
+            variations: 0,
+            players: "Carlsen – Nepomniachtchi".into(),
+            event: "World Championship".into(),
+        };
+        let text = search_text("Game 6", Some(&summary));
+        assert!(found_in(&text, &["game", "carlsen", "world"]));
+        assert!(!found_in(&text, &["game", "caruana"]));
+        // Nothing searched finds every study.
+        assert!(found_in(&search_text("Najdorf", None), &[]));
+    }
+
+    #[test]
+    fn studies_sort_by_name_or_the_last_changed_first() {
+        let (a, b, c) = (study("Study 10", 3), study("Study 2", 1), study("alpha", 2));
+        let mut listed = vec![&a, &b, &c];
+        sort_studies(&mut listed, true);
+        let names: Vec<&str> = listed.iter().map(|study| study.name.as_str()).collect();
+        assert_eq!(names, ["alpha", "Study 2", "Study 10"]);
+        sort_studies(&mut listed, false);
+        let names: Vec<&str> = listed.iter().map(|study| study.name.as_str()).collect();
+        assert_eq!(names, ["Study 10", "alpha", "Study 2"]);
+    }
+
+    #[test]
+    fn the_lichess_tab_is_shown_only_with_an_account_connected() {
+        assert!(on_lichess_tab(true, Some("lichess")));
+        assert!(!on_lichess_tab(false, Some("lichess")));
+        assert!(!on_lichess_tab(true, Some("device")));
+        assert!(!on_lichess_tab(true, None));
+    }
+
+    #[test]
+    fn a_lichess_copy_goes_up_anew_only_while_its_chapters_stand_as_downloaded() {
+        let mut copy = study("Copy", 1);
+        assert!(!uploadable_as_copy(&copy), "not a Lichess study");
+        copy.cloud = Some(StudyCloud {
+            account: "alice".into(),
+            id: "abcd1234".into(),
+            downloaded_pgn: String::new(),
+            structure_changed: false,
+            downloaded_at: None,
+            lichess_modified: None,
+        });
+        assert!(uploadable_as_copy(&copy));
+        if let Some(cloud) = copy.cloud.as_mut() {
+            cloud.structure_changed = true;
+        }
+        assert!(!uploadable_as_copy(&copy));
+    }
+
+    #[test]
+    fn a_lichess_studys_offline_copy_is_removed_not_deleted() {
+        assert_eq!(remove_label(true), "Remove offline copy");
+        assert_eq!(remove_label(false), "Delete");
+    }
+
+    #[test]
+    fn numbers_in_names_compare_by_value_whatever_their_leading_zeros() {
+        use std::cmp::Ordering;
+        assert_eq!(natural_cmp("Game 007", "Game 7"), Ordering::Equal);
+        assert_eq!(natural_cmp("Game 9", "Game 010"), Ordering::Less);
+        assert_eq!(natural_cmp("Game", "Game 1"), Ordering::Less);
+    }
+
+    #[test]
+    fn an_imported_study_is_named_by_its_players_else_its_event() {
+        let named = |headers: &str| import_name(&format!("{headers}\n\n1. e4 *"));
+        assert_eq!(
+            named("[Event \"Club\"]\n[White \"?\"]\n[Black \"B\"]").as_deref(),
+            Some("Club")
+        );
+        assert_eq!(
+            named("[White \"A\"]\n[Black \"B\"]").as_deref(),
+            Some("A – B")
+        );
+        assert_eq!(named("[Event \"?\"]"), None);
+        assert_eq!(import_name("not a game"), None);
+    }
 
     /// Other pages open Studies at its Lichess tab, and a study's Drill opens Practice on it;
     /// each asks the shell to open its page.

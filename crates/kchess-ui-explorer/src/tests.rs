@@ -1,7 +1,11 @@
-use super::{Layout, PositionExplorer, Prefs, category, toggled};
+use super::{
+    Layout, PositionExplorer, Prefs, answers, category, database_heading, holds_variant,
+    looked_up_variant, toggled, variants_only,
+};
 use crate::widgets::speed_label;
 use gpui_kit::AppContext as _;
 use kchess_contracts::types::{PositionLookupKind, Speed};
+use kchess_domain::variant::Variant;
 use kchess_ui_board::testing::Started;
 use shakmaty::Color;
 
@@ -179,6 +183,77 @@ fn stored_preferences_still_load() {
     assert_eq!(empty.speeds, Vec::<Speed>::new());
     assert_eq!(speed_label(Speed::Correspondence), "Corr");
     assert_eq!(speed_label(Speed::UltraBullet), "UltraBullet");
+}
+
+#[test]
+fn chess960_is_looked_up_as_standard_chess() {
+    assert!(!variants_only(None));
+    assert!(!variants_only(Some(Variant::Chess960)));
+    assert!(variants_only(Some(Variant::Atomic)));
+    for kind in [
+        PositionLookupKind::Masters,
+        PositionLookupKind::Tablebase,
+        PositionLookupKind::Database,
+    ] {
+        assert!(answers(kind, Some(Variant::Chess960)), "{kind:?}");
+        assert!(answers(kind, None), "{kind:?}");
+    }
+}
+
+#[test]
+fn a_variants_positions_are_answered_only_by_the_databases_that_hold_it() {
+    assert!(answers(PositionLookupKind::Opening, Some(Variant::Horde)));
+    assert!(answers(PositionLookupKind::Player, Some(Variant::Horde)));
+    assert!(!answers(PositionLookupKind::Masters, Some(Variant::Horde)));
+    assert!(!answers(PositionLookupKind::Database, Some(Variant::Horde)));
+    // The tablebase has Atomic and Antichess endings, and no others.
+    assert!(answers(
+        PositionLookupKind::Tablebase,
+        Some(Variant::Atomic)
+    ));
+    assert!(answers(
+        PositionLookupKind::Tablebase,
+        Some(Variant::Antichess)
+    ));
+    assert!(!answers(
+        PositionLookupKind::Tablebase,
+        Some(Variant::Crazyhouse)
+    ));
+    assert!(!holds_variant(
+        PositionLookupKind::Masters,
+        Variant::Chess960
+    ));
+}
+
+#[test]
+fn a_lookup_names_the_variant_only_where_the_database_holds_it() {
+    assert_eq!(
+        looked_up_variant(PositionLookupKind::Opening, Some(Variant::Crazyhouse)),
+        Some(Variant::Crazyhouse)
+    );
+    assert_eq!(
+        looked_up_variant(PositionLookupKind::Masters, Some(Variant::Chess960)),
+        None
+    );
+    assert_eq!(looked_up_variant(PositionLookupKind::Player, None), None);
+}
+
+#[test]
+fn a_game_databases_heading_names_it_and_the_player_searched_for() {
+    assert_eq!(database_heading(Some("Mine".into()), "  "), "Mine");
+    assert_eq!(
+        database_heading(Some("Mine".into()), " Carlsen "),
+        "Mine · Carlsen"
+    );
+    assert_eq!(database_heading(None, ""), "Game database");
+}
+
+#[test]
+fn the_grid_follows_every_move_and_offers_no_tablebase() {
+    assert!(Layout::Grid.always_follows() && !Layout::List.always_follows());
+    assert!(!Layout::Grid.offers(PositionLookupKind::Tablebase));
+    assert!(Layout::Grid.offers(PositionLookupKind::Masters));
+    assert!(Layout::List.offers(PositionLookupKind::Tablebase));
 }
 
 #[test]
