@@ -136,3 +136,6 @@ requests are on `main`.
 | #697 The source guards read every core crate, and no body is read without a limit | Consistency, Error handling (core) |
 | #698 The updater's headless code in a crate of its own | Modularity (app) |
 | #699 An earlier database's missing table is asked of its schema, not read from an error's text | Error handling (core) |
+| #700 What no other crate names is `pub(crate)`: 92 functions, and the dead code that showed | Coupling and API surface (core) |
+| #701 Every app test's disk has room, whatever the disk running it has | Testability (app) |
+| #702 A stalled Lichess stream is an answer, not an error told apart by its text | Error handling (core) |
