@@ -83,7 +83,7 @@ const RULES: [Rule; 3] = [
             "crates/kchess-updater/src/download.rs",
             // Pictures Lichess serves (broadcast covers), from its image hosts only, drawn by the
             // app straight from the bytes. No login is sent.
-            "crates/kchess-watch/src/remote_image.rs",
+            "crates/kchess-page-watch/src/remote_image.rs",
         ],
     },
 ];
@@ -570,7 +570,7 @@ fn a_fenced_block_in_a_doc_comment_is_found() {
 /* The crates the app is built from never build the core. */
 
 /// The core's crates. A UI crate holds its core through `kchess-client`; one that built these
-/// rebuilt after every edit to the core (2026-11-20: ten did, through `kchess-app` naming
+/// rebuilt after every edit to the core (2026-11-20: ten did, through `kchess-ui-app` naming
 /// `kchess-service`, which ran their builds and tests again for 91 of the core's 221 commits that
 /// month that touched no frontend). Only their tests may, through `real-core`; `test-support`'s
 /// scripted core builds none.
@@ -615,7 +615,7 @@ fn ui_crates_building_the_core(metadata: &serde_json::Value) -> Vec<String> {
         .filter(|name| {
             matches!(
                 crate::members::role(name),
-                crate::members::Role::Ui | crate::members::Role::App
+                crate::members::Role::Ui | crate::members::Role::Page | crate::members::Role::App
             )
         })
         .collect();
@@ -662,8 +662,8 @@ fn a_ui_crate_reaching_the_core_is_named_with_its_path() {
     let package = |name: &str, dependencies: serde_json::Value| serde_json::json!({ "name": name, "dependencies": dependencies });
     let normal = |name: &str| serde_json::json!({ "name": name, "kind": null, "optional": false });
     let metadata = serde_json::json!({ "packages": [
-        package("kchess-board", serde_json::json!([normal("kchess-app")])),
-        package("kchess-app", serde_json::json!([
+        package("kchess-ui-board", serde_json::json!([normal("kchess-ui-app")])),
+        package("kchess-ui-app", serde_json::json!([
             normal("kchess-client"),
             // Optional, and a test's: neither is built with the crate.
             { "name": "kchess-core", "kind": null, "optional": true },
@@ -676,29 +676,29 @@ fn a_ui_crate_reaching_the_core_is_named_with_its_path() {
     assert!(ui_crates_building_the_core(&metadata).is_empty());
 
     let metadata = serde_json::json!({ "packages": [
-        package("kchess-board", serde_json::json!([normal("kchess-app")])),
-        package("kchess-app", serde_json::json!([normal("kchess-service")])),
+        package("kchess-ui-board", serde_json::json!([normal("kchess-ui-app")])),
+        package("kchess-ui-app", serde_json::json!([normal("kchess-service")])),
         package("kchess-service", serde_json::json!([normal("kchess-core")])),
         package("kchess-core", serde_json::json!([])),
     ]});
     assert_eq!(
         ui_crates_building_the_core(&metadata),
         [
-            "kchess-app → kchess-service",
-            "kchess-board → kchess-app → kchess-service"
+            "kchess-ui-app → kchess-service",
+            "kchess-ui-board → kchess-ui-app → kchess-service"
         ]
     );
 
     // What the core's services stand on is the core too: a UI crate reaching for its clock or its
     // network built it.
     let metadata = serde_json::json!({ "packages": [
-        package("kchess-app", serde_json::json!([normal("kchess-client")])),
+        package("kchess-ui-app", serde_json::json!([normal("kchess-client")])),
         package("kchess-client", serde_json::json!([normal("kchess-core-base")])),
         package("kchess-core-base", serde_json::json!([])),
     ]});
     assert_eq!(
         ui_crates_building_the_core(&metadata),
-        ["kchess-app → kchess-client → kchess-core-base"]
+        ["kchess-ui-app → kchess-client → kchess-core-base"]
     );
 
     // The app is held to it too: it embeds a core only through a dev-dependency (its tests) or an
@@ -724,24 +724,11 @@ fn a_ui_crate_reaching_the_core_is_named_with_its_path() {
     );
 }
 
-/* A page crate links into another page through `kchess_nav::link`, never by naming its crate. */
+/* A page crate links into another page through `kchess_ui_nav::link`, never by naming its crate. */
 
-/// The crates that each hold one or more of the app's pages.
-const PAGE_CRATES: [&str; 9] = [
-    "kchess-analysis",
-    "kchess-database",
-    "kchess-history",
-    "kchess-home",
-    "kchess-local",
-    "kchess-practice",
-    "kchess-puzzles",
-    "kchess-studies",
-    "kchess-watch",
-];
-
-/// Each page crate that depends on another, as `from → to`.
-/// Opening another page goes through `kchess_nav::link::Link`, and what two pages draw alike sits
-/// in `kchess-board` (`game_rows`, `database_target`): naming another page's crate rebuilt the
+/// Each page crate (`members::Role::Page`) that depends on another, as `from → to`.
+/// Opening another page goes through `kchess_ui_nav::link::Link`, and what two pages draw alike sits
+/// in `kchess-ui-board` (`game_rows`, `database_target`): naming another page's crate rebuilt the
 /// page after every edit to the other and kept them from building side by side (2026-12-03:
 /// Home named History, Puzzles and Practice; Database, Studies and Practice named one each; Watch
 /// named Database). What two pages work out alike is a rule in `kchess-domain`: Home's Today's
@@ -752,14 +739,16 @@ fn page_crates_naming_another(metadata: &serde_json::Value) -> Vec<String> {
         let Some(name) = package["name"].as_str() else {
             continue;
         };
-        if !PAGE_CRATES.contains(&name) {
+        if crate::members::role(name) != crate::members::Role::Page {
             continue;
         }
         for dependency in package["dependencies"].as_array().into_iter().flatten() {
             let Some(used) = dependency["name"].as_str() else {
                 continue;
             };
-            if dependency["kind"].is_null() && PAGE_CRATES.contains(&used) {
+            if dependency["kind"].is_null()
+                && crate::members::role(used) == crate::members::Role::Page
+            {
                 found.push(format!("{name} → {used}"));
             }
         }
@@ -779,7 +768,7 @@ fn no_page_crate_names_another() {
     let found = page_crates_naming_another(&metadata);
     assert!(
         found.is_empty(),
-        "a page crate names another; follow a `kchess_nav::link::Link` instead: {found:?}"
+        "a page crate names another; follow a `kchess_ui_nav::link::Link` instead: {found:?}"
     );
 }
 
@@ -788,20 +777,20 @@ fn a_page_crate_naming_another_is_found_but_not_a_tests() {
     let dependency =
         |name: &str, kind: Option<&str>| serde_json::json!({ "name": name, "kind": kind });
     let metadata = serde_json::json!({ "packages": [
-        { "name": "kchess-watch", "dependencies": [
-            dependency("kchess-database", None),
-            dependency("kchess-board", None),
+        { "name": "kchess-page-watch", "dependencies": [
+            dependency("kchess-page-database", None),
+            dependency("kchess-ui-board", None),
             // A test's: never in the page's own build.
-            dependency("kchess-history", Some("dev")),
+            dependency("kchess-page-history", Some("dev")),
         ]},
-        { "name": "kchess-home", "dependencies": [dependency("kchess-practice", None)] },
-        { "name": "kchess-gpui", "dependencies": [dependency("kchess-watch", None)] },
+        { "name": "kchess-page-home", "dependencies": [dependency("kchess-page-practice", None)] },
+        { "name": "kchess-gpui", "dependencies": [dependency("kchess-page-watch", None)] },
     ]});
     assert_eq!(
         page_crates_naming_another(&metadata),
         [
-            "kchess-home → kchess-practice",
-            "kchess-watch → kchess-database"
+            "kchess-page-home → kchess-page-practice",
+            "kchess-page-watch → kchess-page-database"
         ]
     );
 }
@@ -813,13 +802,13 @@ fn a_page_crate_naming_another_is_found_but_not_a_tests() {
 /// any page could start (docs/app-crates.md, "Beside the board").
 const BESIDE_THE_BOARD: [(&str, &str); 2] = [
     (
-        "kchess-nav",
+        "kchess-ui-nav",
         "the shell and the board pages' layout; a page's board is the page's",
     ),
-    ("kchess-audio", "sounds and voice; the board plays them"),
+    ("kchess-ui-audio", "sounds and voice; the board plays them"),
 ];
 
-/// Each crate in `BESIDE_THE_BOARD` that depends on the board, as `from → kchess-board`.
+/// Each crate in `BESIDE_THE_BOARD` that depends on the board, as `from → kchess-ui-board`.
 fn naming_the_board(metadata: &serde_json::Value) -> Vec<String> {
     let mut found = Vec::new();
     for package in metadata["packages"].as_array().into_iter().flatten() {
@@ -830,8 +819,8 @@ fn naming_the_board(metadata: &serde_json::Value) -> Vec<String> {
             continue;
         }
         for dependency in package["dependencies"].as_array().into_iter().flatten() {
-            if dependency["kind"].is_null() && dependency["name"] == "kchess-board" {
-                found.push(format!("{name} → kchess-board"));
+            if dependency["kind"].is_null() && dependency["name"] == "kchess-ui-board" {
+                found.push(format!("{name} → kchess-ui-board"));
             }
         }
     }
@@ -858,11 +847,14 @@ fn a_crate_beside_the_board_naming_it_is_found_but_not_a_tests() {
     let dependency =
         |name: &str, kind: Option<&str>| serde_json::json!({ "name": name, "kind": kind });
     let metadata = serde_json::json!({ "packages": [
-        { "name": "kchess-nav", "dependencies": [dependency("kchess-board", None)] },
-        { "name": "kchess-audio", "dependencies": [dependency("kchess-board", Some("dev"))] },
-        { "name": "kchess-watch", "dependencies": [dependency("kchess-board", None)] },
+        { "name": "kchess-ui-nav", "dependencies": [dependency("kchess-ui-board", None)] },
+        { "name": "kchess-ui-audio", "dependencies": [dependency("kchess-ui-board", Some("dev"))] },
+        { "name": "kchess-page-watch", "dependencies": [dependency("kchess-ui-board", None)] },
     ]});
-    assert_eq!(naming_the_board(&metadata), ["kchess-nav → kchess-board"]);
+    assert_eq!(
+        naming_the_board(&metadata),
+        ["kchess-ui-nav → kchess-ui-board"]
+    );
 }
 
 /* The app's look: rules that hold across every page, which no test of one page can see. */
@@ -1010,9 +1002,9 @@ fn proportional_timers(files: &[(String, String)]) -> Vec<String> {
             .map_or("", |(_, text)| text.as_str())
     };
     let mut found: Vec<String> = [
-        "crates/kchess-puzzles/src/rush.rs",
-        "crates/kchess-practice/src/run.rs",
-        "crates/kchess-local/src/clock.rs",
+        "crates/kchess-page-puzzles/src/rush.rs",
+        "crates/kchess-page-practice/src/run.rs",
+        "crates/kchess-page-local/src/clock.rs",
     ]
     .iter()
     .filter(|path| !text_of(path).contains("widgets::timer("))
@@ -1098,9 +1090,18 @@ fn ticking_times_in_the_app_hold_still() {
 #[test]
 fn a_clock_without_tabular_figures_is_found() {
     let files = [
-        file("crates/kchess-puzzles/src/rush.rs", "widgets::timer(text)"),
-        file("crates/kchess-practice/src/run.rs", "div().child(text)"),
-        file("crates/kchess-local/src/clock.rs", "widgets::timer(text)"),
+        file(
+            "crates/kchess-page-puzzles/src/rush.rs",
+            "widgets::timer(text)",
+        ),
+        file(
+            "crates/kchess-page-practice/src/run.rs",
+            "div().child(text)",
+        ),
+        file(
+            "crates/kchess-page-local/src/clock.rs",
+            "widgets::timer(text)",
+        ),
         file(
             "apps/gpui/src/pages/settings/updates.rs",
             "fn title_bar_button() {\n    label(percent)\n}\n",
@@ -1109,7 +1110,7 @@ fn a_clock_without_tabular_figures_is_found() {
     assert_eq!(
         proportional_timers(&files),
         [
-            "crates/kchess-practice/src/run.rs",
+            "crates/kchess-page-practice/src/run.rs",
             "apps/gpui/src/pages/settings/updates.rs"
         ]
     );
@@ -1121,7 +1122,7 @@ fn a_clock_without_tabular_figures_is_found() {
 fn frontend_read_by_hand(files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {
-        if path == "crates/kchess-app/src/settings.rs" {
+        if path == "crates/kchess-ui-app/src/settings.rs" {
             continue;
         }
         for (at, _) in text.match_indices("global::<SettingsHandle>()") {
@@ -1162,7 +1163,7 @@ fn a_look_and_feel_read_by_hand_is_found_with_its_line() {
              .global::<SettingsHandle>()\n    .0\n    .read(cx)\n    .settings\n    .frontend\n    .blindfold;\n",
         ),
         file(
-            "crates/kchess-app/src/settings.rs",
+            "crates/kchess-ui-app/src/settings.rs",
             "&cx.global::<SettingsHandle>().0.read(cx).settings.frontend",
         ),
     ];

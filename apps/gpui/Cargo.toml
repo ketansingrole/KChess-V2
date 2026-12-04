@@ -33,32 +33,32 @@ kchess-games.workspace = true
 kchess-contracts.workspace = true
 # The design system: the theme, motion and the chart (`crates/kchess-ui`).
 kchess-ui.workspace = true
-# The app's services: the core as the app holds it, Settings, preferences, the log (`crates/kchess-app`).
-kchess-app.workspace = true
-# The board and the games on it (`crates/kchess-board`).
-kchess-board.workspace = true
-# The pages as the shell drives them (`crates/kchess-nav`).
-kchess-nav.workspace = true
-# The opening explorer and tablebases (`crates/kchess-explorer`).
-kchess-explorer.workspace = true
-# The Puzzles page (`crates/kchess-puzzles`).
-kchess-puzzles.workspace = true
-# The History page (`crates/kchess-history`).
-kchess-history.workspace = true
-# The Analysis page (`crates/kchess-analysis`).
-kchess-analysis.workspace = true
-# The Database page (`crates/kchess-database`).
-kchess-database.workspace = true
-# The Home page (`crates/kchess-home`).
-kchess-home.workspace = true
-# The Over the board page (`crates/kchess-local`).
-kchess-local.workspace = true
-# The Practice page (`crates/kchess-practice`).
-kchess-practice.workspace = true
-# The Studies page (`crates/kchess-studies`).
-kchess-studies.workspace = true
-# The Watch page (`crates/kchess-watch`).
-kchess-watch.workspace = true
+# The app's services: the core as the app holds it, Settings, preferences, the log (`crates/kchess-ui-app`).
+kchess-ui-app.workspace = true
+# The board and the games on it (`crates/kchess-ui-board`).
+kchess-ui-board.workspace = true
+# The pages as the shell drives them (`crates/kchess-ui-nav`).
+kchess-ui-nav.workspace = true
+# The opening explorer and tablebases (`crates/kchess-ui-explorer`).
+kchess-ui-explorer.workspace = true
+# The Puzzles page (`crates/kchess-page-puzzles`).
+kchess-page-puzzles.workspace = true
+# The History page (`crates/kchess-page-history`).
+kchess-page-history.workspace = true
+# The Analysis page (`crates/kchess-page-analysis`).
+kchess-page-analysis.workspace = true
+# The Database page (`crates/kchess-page-database`).
+kchess-page-database.workspace = true
+# The Home page (`crates/kchess-page-home`).
+kchess-page-home.workspace = true
+# The Over the board page (`crates/kchess-page-local`).
+kchess-page-local.workspace = true
+# The Practice page (`crates/kchess-page-practice`).
+kchess-page-practice.workspace = true
+# The Studies page (`crates/kchess-page-studies`).
+kchess-page-studies.workspace = true
+# The Watch page (`crates/kchess-page-watch`).
+kchess-page-watch.workspace = true
 # The menu bar or system tray icon and the login entry (`src/background.rs`).
 kchess-background.workspace = true
 # Pinned: a newer gpui-kit requires a newer gpui-pre than the patched copy in vendor/gpui-pre
@@ -127,26 +127,26 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 # core).
 bzip2 = "0.6"
 # The slow calls a frame made, which the end-to-end tests fail on (`slow_calls::drawing`).
-kchess-app = { workspace = true, features = ["test-support"] }
+kchess-ui-app = { workspace = true, features = ["test-support"] }
 # The sounds played and the board images kept, which the end-to-end tests read, and the pages'
 # test app on a real core (`online::tests`).
-kchess-board = { workspace = true, features = ["real-core"] }
+kchess-ui-board = { workspace = true, features = ["real-core"] }
 # The Puzzles page's board and puzzle, which the end-to-end tests read.
-kchess-puzzles = { workspace = true, features = ["test-support"] }
+kchess-page-puzzles = { workspace = true, features = ["test-support"] }
 # The History page's Lichess list, which the end-to-end tests read.
-kchess-history = { workspace = true, features = ["test-support"] }
-kchess-analysis = { workspace = true, features = ["test-support"] }
-kchess-database = { workspace = true, features = ["test-support"] }
+kchess-page-history = { workspace = true, features = ["test-support"] }
+kchess-page-analysis = { workspace = true, features = ["test-support"] }
+kchess-page-database = { workspace = true, features = ["test-support"] }
 # The Home page's Lichess activity card, which the end-to-end tests read.
-kchess-home = { workspace = true, features = ["test-support"] }
+kchess-page-home = { workspace = true, features = ["test-support"] }
 # The Over the board page's turned faces and saved game, which the end-to-end tests read.
-kchess-local = { workspace = true, features = ["test-support"] }
+kchess-page-local = { workspace = true, features = ["test-support"] }
 # The Practice page's trainers, which the end-to-end tests read.
-kchess-practice = { workspace = true, features = ["test-support"] }
+kchess-page-practice = { workspace = true, features = ["test-support"] }
 # The Studies page's grid and summaries, which the end-to-end tests read.
-kchess-studies = { workspace = true, features = ["test-support"] }
+kchess-page-studies = { workspace = true, features = ["test-support"] }
 # The Watch page's channels and broadcasts, which the end-to-end tests read.
-kchess-watch = { workspace = true, features = ["test-support"] }
+kchess-page-watch = { workspace = true, features = ["test-support"] }
 # Headless windows for the rendering regressions (`#[gpui_kit::test]`).
 gpui-kit = { version = "=0.12.0", features = ["test-support"] }
 # A fresh profile per end-to-end test (`src/e2e`).

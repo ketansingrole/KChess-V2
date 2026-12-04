@@ -120,9 +120,9 @@ impl TournamentsPage {
             return;
         };
         let (system, id) = (detail.summary.system, detail.summary.id.clone());
-        let ask = kchess_board::database_target::Ask {
+        let ask = kchess_ui_board::database_target::Ask {
             title: "Download games",
-            choices: kchess_board::database_target::targets(
+            choices: kchess_ui_board::database_target::targets(
                 cx.global::<GameDbHandle>().0.read(cx).databases(cx),
                 None,
             ),
@@ -133,7 +133,7 @@ impl TournamentsPage {
             glyph: "download",
         };
         // The picker closes itself before handing over the choice.
-        kchess_board::database_target::open(ask, window, cx, move |into, name, _, cx| {
+        kchess_ui_board::database_target::open(ask, window, cx, move |into, name, _, cx| {
             let db = cx.global::<GameDbHandle>().0.clone();
             db.update(cx, |db, cx| {
                 db.install_tournament(system, id.clone(), into.clone(), name.clone(), cx)
@@ -153,7 +153,7 @@ impl TournamentsPage {
         cx.notify();
         let name = format!(
             "{}.trf",
-            kchess_board::export::file_name(&detail.summary.name)
+            kchess_ui_board::export::file_name(&detail.summary.name)
         );
         let call = cx.global::<AppCore>().request(calls::SwissTrf {
             id: TournamentId(detail.summary.id.clone()),
@@ -164,7 +164,7 @@ impl TournamentsPage {
                     Ok(saving) => saving.await,
                     Err(_) => None,
                 },
-                Err(cause) => Some(Err(kchess_app::loading::failure("tournaments", &cause))),
+                Err(cause) => Some(Err(kchess_ui_app::loading::failure("tournaments", &cause))),
             };
             this.update_in(cx, |this, window, cx| {
                 this.saving_trf = false;

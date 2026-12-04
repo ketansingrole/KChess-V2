@@ -206,7 +206,7 @@ profile. Every window sees the same data, so a write in one window must reach th
   sync a call left running) is announced by the store itself, from the tables it changed, with
   origin `NOBODY` (`Database::announce`, `store::shown_in`). Every table says where its rows
   show, so a new table decides.
-- A window keeps what it shows from the profile live with `kchess_app::live::Live`: a method
+- A window keeps what it shows from the profile live with `kchess_ui_app::live::Live`: a method
   that names the areas it reads (`#[reads(..)]`) is read again on every change to them. The
   notifications, the unfinished game, tournaments, broadcast alerts, the puzzle and game
   databases and the tablebases are read this way; a download's or delete's answer is shown with
@@ -217,7 +217,7 @@ profile. Every window sees the same data, so a write in one window must reach th
   documents, so the core stays the source of truth. A window with its own edits still to save
   keeps them and shows the library once they are saved.
 - Concurrent edits: `studyCommand` takes an optional `basedOn`, the chapter's PGN as the window's
-  board last read or wrote it. The library (`crates/kchess-app/src/studies.rs`) keeps it per chapter and sends it with every chapter save; a library refresh does not move it, so a board
+  board last read or wrote it. The library (`crates/kchess-ui-app/src/studies.rs`) keeps it per chapter and sends it with every chapter save; a library refresh does not move it, so a board
   still showing older moves stays protected. A save whose chapter has changed since is refused
   ("This study was changed in another KChess window. Reload it to see the latest version.")
   instead of overwriting the other window's, and is not retried: reopening the study adopts the

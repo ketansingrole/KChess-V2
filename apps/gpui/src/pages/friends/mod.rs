@@ -5,13 +5,13 @@
 
 use crate::loading::{Epoch, Loading};
 use crate::pages::PageView;
-use kchess_app::log::ResultExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::check::{FriendList, PresenceUsers, Username};
 use kchess_contracts::types::{
     Account, FollowedUser, FollowingProblem, FollowingReport, GameRecord, LichessUser,
     TimelineEntry, UserPresence,
 };
+use kchess_ui_app::log::ResultExt as _;
 use std::collections::BTreeMap;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;

@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 
 use kchess_contracts::Level;
 
-/// Writes one line: its level, its scope and its message (`kchess_app::log::write`).
+/// Writes one line: its level, its scope and its message (`kchess_ui_app::log::write`).
 pub type Sink = fn(Level, &str, &str);
 
 static SINK: OnceLock<Sink> = OnceLock::new();
@@ -31,7 +31,7 @@ pub(crate) fn write(level: Level, scope: &str, message: &str) {
 }
 
 /// A failure nobody returns is logged, with the file and line that dropped it, as the app's own
-/// are (`kchess_app::log::ResultExt`).
+/// are (`kchess_ui_app::log::ResultExt`).
 pub(crate) trait ResultExt<T> {
     /// The value, or `None` with the error logged as a warning: a failure the updater recovers
     /// from (a leftover file or folder).

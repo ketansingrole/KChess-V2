@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/kchess-domain", "crates/kchess-core-base", "crates/kchess-core-store", "crates/kchess-core-lichess", "crates/kchess-core-gamedb", "crates/kchess-core-engine", "crates/kchess-core", "crates/kchess-games", "crates/kchess-contracts", "crates/kchess-hack", "crates/kchess-voice", "crates/kchess-client", "crates/kchess-service", "crates/kchess-delta", "crates/kchess-updater", "crates/kchess-host", "crates/kchess-testkit", "crates/kchess-standin", "crates/kchess-ui", "crates/kchess-app", "crates/kchess-audio", "crates/kchess-board", "crates/kchess-nav", "crates/kchess-explorer", "crates/kchess-analysis", "crates/kchess-puzzles", "crates/kchess-history", "crates/kchess-database", "crates/kchess-home", "crates/kchess-local", "crates/kchess-practice", "crates/kchess-studies", "crates/kchess-watch", "crates/kchess-background", "crates/kchess-recognise", "crates/kchess-books", "apps/gpui", "apps/cli", "tooling/xtask"]
+members = ["crates/kchess-domain", "crates/kchess-core-base", "crates/kchess-core-store", "crates/kchess-core-lichess", "crates/kchess-core-gamedb", "crates/kchess-core-engine", "crates/kchess-core", "crates/kchess-games", "crates/kchess-contracts", "crates/kchess-hack", "crates/kchess-voice", "crates/kchess-client", "crates/kchess-service", "crates/kchess-delta", "crates/kchess-updater", "crates/kchess-host", "crates/kchess-testkit", "crates/kchess-standin", "crates/kchess-ui", "crates/kchess-ui-app", "crates/kchess-ui-audio", "crates/kchess-ui-board", "crates/kchess-ui-nav", "crates/kchess-ui-explorer", "crates/kchess-page-analysis", "crates/kchess-page-puzzles", "crates/kchess-page-history", "crates/kchess-page-database", "crates/kchess-page-home", "crates/kchess-page-local", "crates/kchess-page-practice", "crates/kchess-page-studies", "crates/kchess-page-watch", "crates/kchess-background", "crates/kchess-recognise", "crates/kchess-books", "apps/gpui", "apps/cli", "tooling/xtask"]
 # cargo-fuzz targets build on their own nightly (fuzz/rust-toolchain.toml); vendored crates keep
 # their own manifests and lints.
 exclude = ["fuzz", "vendor/gpui-pre", "vendor/gpui-pre-apple", "vendor/gpui-pre-macos", "vendor/gpui-pre-windows"]
@@ -81,20 +81,20 @@ kchess-service = { path = "crates/kchess-service" }
 kchess-testkit = { path = "crates/kchess-testkit" }
 kchess-standin = { path = "crates/kchess-standin" }
 kchess-ui = { path = "crates/kchess-ui" }
-kchess-app = { path = "crates/kchess-app" }
-kchess-audio = { path = "crates/kchess-audio" }
-kchess-board = { path = "crates/kchess-board" }
-kchess-nav = { path = "crates/kchess-nav" }
-kchess-explorer = { path = "crates/kchess-explorer" }
-kchess-analysis = { path = "crates/kchess-analysis" }
-kchess-puzzles = { path = "crates/kchess-puzzles" }
-kchess-history = { path = "crates/kchess-history" }
-kchess-database = { path = "crates/kchess-database" }
-kchess-home = { path = "crates/kchess-home" }
-kchess-local = { path = "crates/kchess-local" }
-kchess-practice = { path = "crates/kchess-practice" }
-kchess-studies = { path = "crates/kchess-studies" }
-kchess-watch = { path = "crates/kchess-watch" }
+kchess-ui-app = { path = "crates/kchess-ui-app" }
+kchess-ui-audio = { path = "crates/kchess-ui-audio" }
+kchess-ui-board = { path = "crates/kchess-ui-board" }
+kchess-ui-nav = { path = "crates/kchess-ui-nav" }
+kchess-ui-explorer = { path = "crates/kchess-ui-explorer" }
+kchess-page-analysis = { path = "crates/kchess-page-analysis" }
+kchess-page-puzzles = { path = "crates/kchess-page-puzzles" }
+kchess-page-history = { path = "crates/kchess-page-history" }
+kchess-page-database = { path = "crates/kchess-page-database" }
+kchess-page-home = { path = "crates/kchess-page-home" }
+kchess-page-local = { path = "crates/kchess-page-local" }
+kchess-page-practice = { path = "crates/kchess-page-practice" }
+kchess-page-studies = { path = "crates/kchess-page-studies" }
+kchess-page-watch = { path = "crates/kchess-page-watch" }
 kchess-voice = { path = "crates/kchess-voice" }
 kchess-recognise = { path = "crates/kchess-recognise" }
 kchess-books = { path = "crates/kchess-books" }

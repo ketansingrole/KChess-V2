@@ -56,8 +56,8 @@ impl ComputerPage {
                 .into_any_element();
         }
         // The computer waits for a check for a Lichess game that failed: say so, not nothing.
-        use kchess_board::live_game::{Pause, check_again_button};
-        let pause = kchess_board::live_game::handle(cx).read(cx).pause();
+        use kchess_ui_board::live_game::{Pause, check_again_button};
+        let pause = kchess_ui_board::live_game::handle(cx).read(cx).pause();
         if pause == Some(Pause::Unverified) && !self.game.over() {
             return widgets::StatusBanner::new(
                 Tone::Alert,

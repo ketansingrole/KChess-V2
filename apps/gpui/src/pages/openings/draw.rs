@@ -582,7 +582,7 @@ impl OpeningsPage {
                             .icon(icon("microscope"))
                             .label("Analyse")
                             .on_click(move |_, window, cx| {
-                                kchess_board::analysis::open(kchess_board::analysis::Open::Line(analyse_line.clone()), window, cx)
+                                kchess_ui_board::analysis::open(kchess_ui_board::analysis::Open::Line(analyse_line.clone()), window, cx)
                             }),
                     )
                     .children(puzzles.map(|(name, _)| {

@@ -1,5 +1,5 @@
 //! Pictures drawn here with bundled sets, read whole. How well the app's own pictures are read,
-//! on every set and board, is measured in `kchess-board`'s `picture` tests.
+//! on every set and board, is measured in `kchess-ui-board`'s `picture` tests.
 
 use super::*;
 use kchess_testkit::random::Rng;

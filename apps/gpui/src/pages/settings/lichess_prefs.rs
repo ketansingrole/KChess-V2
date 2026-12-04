@@ -2,10 +2,10 @@
 //! applied once after the person sees what changes. Each is mapped to KChess's own choice; one
 //! Lichess did not send, or a piece set or board KChess does not have, is left as it is.
 
-use kchess_board::board::looks;
 use kchess_contracts::types::{
     CoordinateMode, FrontendPreferences, LichessPreferences, PieceAnimation, PromotionMode,
 };
+use kchess_ui_board::board::looks;
 
 use super::{ANIMATIONS, COORDINATES, PROMOTIONS, defaults, name_of};
 
