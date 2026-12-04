@@ -335,14 +335,13 @@ fn muted(text: impl Into<SharedString>, palette: &Palette) -> Div {
         .child(text.into())
 }
 
-impl Render for VoiceHistory {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *cx.global::<Palette>();
-        let empty = self.entries.is_empty();
-        let header = h_flex()
+impl VoiceHistory {
+    /// The history's heading, with Refresh, Export JSON and Clear.
+    fn history_header(&self, empty: bool, palette: &Palette, cx: &Context<Self>) -> Div {
+        h_flex()
             .justify_between()
             .gap(px(12.))
-            .child(widgets::heading("Voice history", &palette))
+            .child(widgets::heading("Voice history", palette))
             .child(
                 h_flex()
                     .gap(px(8.))
@@ -373,7 +372,213 @@ impl Render for VoiceHistory {
                                 cx.listener(|this, _, window, cx| this.ask_clear(window, cx)),
                             ),
                     ),
-            );
+            )
+    }
+}
+
+/// A figure of the history, with what it counts.
+fn stat_tile(value: String, label: &'static str, palette: &Palette) -> Div {
+    v_flex()
+        .flex_1()
+        .min_w(px(110.))
+        .px(px(12.))
+        .py(px(8.))
+        .rounded(radii::BOX)
+        .bg(palette.elevated)
+        .child(
+            div()
+                .text_size(px(20.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(value),
+        )
+        .child(muted(label, palette))
+}
+
+/// How many phrases were said, understood, repeated, unclear or noisy.
+fn stat_tiles(entries: &[Entry], palette: &Palette) -> Div {
+    let stats = stats(entries);
+    h_flex()
+        .flex_wrap()
+        .gap(px(8.))
+        .child(stat_tile(stats.phrases.to_string(), "phrases", palette))
+        .child(stat_tile(format!("{}%", stats.rate), "understood", palette))
+        .child(stat_tile(
+            stats.repeats.to_string(),
+            "had to repeat",
+            palette,
+        ))
+        .child(stat_tile(stats.unclear.to_string(), "too unclear", palette))
+        .child(stat_tile(
+            stats.noise.to_string(),
+            "with unknown sounds",
+            palette,
+        ))
+}
+
+/// The words least certainly heard, each with a tip where there is one.
+fn weak_words_column(entries: &[Entry], palette: &Palette) -> Div {
+    let weak = weak_words(entries);
+    v_flex()
+        .flex_1()
+        .min_w(px(260.))
+        .gap(px(8.))
+        .child(subtitle("Least certain words", palette))
+        .when(weak.is_empty(), |column| {
+            column.child(muted("No word stands out yet", palette))
+        })
+        .children(weak.into_iter().map(|(word, count, conf)| {
+            v_flex()
+                .gap(px(2.))
+                .child(
+                    h_flex()
+                        .gap(px(8.))
+                        .text_size(px(13.))
+                        .child(
+                            div()
+                                .w(px(70.))
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(word.clone()),
+                        )
+                        .child(
+                            div()
+                                .w(px(100.))
+                                .h(px(6.))
+                                .rounded_full()
+                                .bg(palette.accented)
+                                .child(
+                                    div()
+                                        .h_full()
+                                        .rounded_full()
+                                        .bg(if conf < 0.6 {
+                                            palette.error
+                                        } else {
+                                            palette.primary
+                                        })
+                                        .w(relative(conf as f32)),
+                                ),
+                        )
+                        .child(muted(format!("{} · {count}×", percent(conf)), palette)),
+                )
+                .children(tip_for(&word).map(|tip| muted(tip, palette)))
+        }))
+}
+
+/// What was heard, and the move meant instead.
+fn heard_meant_column(entries: &[Entry], palette: &Palette) -> Div {
+    let pairs = mishearings(entries);
+    v_flex()
+        .flex_1()
+        .min_w(px(260.))
+        .gap(px(8.))
+        .child(subtitle("Heard → meant", palette))
+        .when(pairs.is_empty(), |column| {
+            column.child(muted("No corrections yet", palette))
+        })
+        .children(pairs.into_iter().map(|(heard, meant, count)| {
+            h_flex()
+                .gap(px(8.))
+                .text_size(px(13.))
+                .child(
+                    div()
+                        .text_color(palette.text_muted)
+                        .child(format!("“{heard}”")),
+                )
+                .child(
+                    icon("arrow-right")
+                        .size(px(14.))
+                        .text_color(palette.text_muted),
+                )
+                .child(div().font_weight(FontWeight::MEDIUM).child(meant))
+                .when(count > 1, |row| {
+                    row.child(muted(format!("{count}×"), palette))
+                })
+        }))
+}
+
+/// A heading of the recent phrases' table.
+fn head(text: &'static str, palette: &Palette) -> AnyElement {
+    muted(text, palette).into_any_element()
+}
+
+/// A column of the recent phrases' table.
+fn column(width: f32) -> Div {
+    div().w(px(width)).flex_shrink_0().min_w_0()
+}
+
+/// A row of the recent phrases' table: when, heard, read as, meant and the result.
+fn history_row(cells: [AnyElement; 5], palette: &Palette) -> Div {
+    let [at, heard, parsed, meant, result] = cells;
+    h_flex()
+        .gap(px(12.))
+        .py(px(6.))
+        .border_b_1()
+        .border_color(palette.border)
+        .text_size(px(13.))
+        .child(column(120.).child(at))
+        .child(div().flex_1().min_w_0().child(heard))
+        .child(column(110.).child(parsed))
+        .child(column(70.).child(meant))
+        .child(column(110.).child(result))
+}
+
+/// A phrase said lately, its uncertain words marked.
+fn entry_row(entry: &Entry, palette: &Palette) -> Div {
+    let words: Vec<AnyElement> = if entry.words.is_empty() {
+        vec![div().child(entry.heard.clone()).into_any_element()]
+    } else {
+        entry
+            .words
+            .iter()
+            .map(|word| {
+                div()
+                    .when(word.conf < 0.6, |word| {
+                        word.text_color(palette.error).underline()
+                    })
+                    .child(word.word.clone())
+                    .into_any_element()
+            })
+            .collect()
+    };
+    history_row(
+        [
+            muted(when(entry.at), palette).into_any_element(),
+            h_flex()
+                .gap(px(4.))
+                .flex_wrap()
+                .when(entry.retry_of.is_some(), |cell| {
+                    cell.child(icon("repeat").size(px(13.)).text_color(palette.text_muted))
+                })
+                .children(words)
+                .child(muted(percent(entry.confidence), palette))
+                .into_any_element(),
+            div()
+                .child(
+                    entry
+                        .parsed
+                        .as_deref()
+                        .map_or("—".to_string(), |parsed| parsed.replace('|', " / ")),
+                )
+                .into_any_element(),
+            div()
+                .child(entry.expected.clone().unwrap_or_else(|| "—".into()))
+                .into_any_element(),
+            h_flex()
+                .child(widgets::badge(
+                    outcome_label(entry.outcome),
+                    outcome_look(entry.outcome),
+                    palette,
+                ))
+                .into_any_element(),
+        ],
+        palette,
+    )
+}
+
+impl Render for VoiceHistory {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = *cx.global::<Palette>();
+        let empty = self.entries.is_empty();
+        let header = self.history_header(empty, &palette, cx);
         let mut card = widgets::card(&palette).gap(px(16.)).child(header);
         if let Some(error) = self.loading.error() {
             return card.child(
@@ -392,167 +597,14 @@ impl Render for VoiceHistory {
             }
             return card;
         }
-        let stats = stats(&self.entries);
-        let stat = |value: String, label: &'static str| {
-            v_flex()
-                .flex_1()
-                .min_w(px(110.))
-                .px(px(12.))
-                .py(px(8.))
-                .rounded(radii::BOX)
-                .bg(palette.elevated)
-                .child(
-                    div()
-                        .text_size(px(20.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(value),
-                )
-                .child(muted(label, &palette))
-        };
-        let tiles = h_flex()
-            .flex_wrap()
-            .gap(px(8.))
-            .child(stat(stats.phrases.to_string(), "phrases"))
-            .child(stat(format!("{}%", stats.rate), "understood"))
-            .child(stat(stats.repeats.to_string(), "had to repeat"))
-            .child(stat(stats.unclear.to_string(), "too unclear"))
-            .child(stat(stats.noise.to_string(), "with unknown sounds"));
-        let weak = weak_words(&self.entries);
-        let words = v_flex()
-            .flex_1()
-            .min_w(px(260.))
-            .gap(px(8.))
-            .child(subtitle("Least certain words", &palette))
-            .when(weak.is_empty(), |column| {
-                column.child(muted("No word stands out yet", &palette))
-            })
-            .children(weak.into_iter().map(|(word, count, conf)| {
-                v_flex()
-                    .gap(px(2.))
-                    .child(
-                        h_flex()
-                            .gap(px(8.))
-                            .text_size(px(13.))
-                            .child(
-                                div()
-                                    .w(px(70.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(word.clone()),
-                            )
-                            .child(
-                                div()
-                                    .w(px(100.))
-                                    .h(px(6.))
-                                    .rounded_full()
-                                    .bg(palette.accented)
-                                    .child(
-                                        div()
-                                            .h_full()
-                                            .rounded_full()
-                                            .bg(if conf < 0.6 {
-                                                palette.error
-                                            } else {
-                                                palette.primary
-                                            })
-                                            .w(relative(conf as f32)),
-                                    ),
-                            )
-                            .child(muted(format!("{} · {count}×", percent(conf)), &palette)),
-                    )
-                    .children(tip_for(&word).map(|tip| muted(tip, &palette)))
-            }));
-        let pairs = mishearings(&self.entries);
-        let heard_meant = v_flex()
-            .flex_1()
-            .min_w(px(260.))
-            .gap(px(8.))
-            .child(subtitle("Heard → meant", &palette))
-            .when(pairs.is_empty(), |column| {
-                column.child(muted("No corrections yet", &palette))
-            })
-            .children(pairs.into_iter().map(|(heard, meant, count)| {
-                h_flex()
-                    .gap(px(8.))
-                    .text_size(px(13.))
-                    .child(
-                        div()
-                            .text_color(palette.text_muted)
-                            .child(format!("“{heard}”")),
-                    )
-                    .child(
-                        icon("arrow-right")
-                            .size(px(14.))
-                            .text_color(palette.text_muted),
-                    )
-                    .child(div().font_weight(FontWeight::MEDIUM).child(meant))
-                    .when(count > 1, |row| {
-                        row.child(muted(format!("{count}×"), &palette))
-                    })
-            }));
-        let column = |width: f32| div().w(px(width)).flex_shrink_0().min_w_0();
-        let table_row = |cells: [AnyElement; 5]| {
-            let [at, heard, parsed, meant, result] = cells;
-            h_flex()
-                .gap(px(12.))
-                .py(px(6.))
-                .border_b_1()
-                .border_color(palette.border)
-                .text_size(px(13.))
-                .child(column(120.).child(at))
-                .child(div().flex_1().min_w_0().child(heard))
-                .child(column(110.).child(parsed))
-                .child(column(70.).child(meant))
-                .child(column(110.).child(result))
-        };
-        let head = |text: &'static str| muted(text, &palette).into_any_element();
-        let recent = self.entries.iter().take(self.shown).map(|entry| {
-            let words: Vec<AnyElement> = if entry.words.is_empty() {
-                vec![div().child(entry.heard.clone()).into_any_element()]
-            } else {
-                entry
-                    .words
-                    .iter()
-                    .map(|word| {
-                        div()
-                            .when(word.conf < 0.6, |word| {
-                                word.text_color(palette.error).underline()
-                            })
-                            .child(word.word.clone())
-                            .into_any_element()
-                    })
-                    .collect()
-            };
-            table_row([
-                muted(when(entry.at), &palette).into_any_element(),
-                h_flex()
-                    .gap(px(4.))
-                    .flex_wrap()
-                    .when(entry.retry_of.is_some(), |cell| {
-                        cell.child(icon("repeat").size(px(13.)).text_color(palette.text_muted))
-                    })
-                    .children(words)
-                    .child(muted(percent(entry.confidence), &palette))
-                    .into_any_element(),
-                div()
-                    .child(
-                        entry
-                            .parsed
-                            .as_deref()
-                            .map_or("—".to_string(), |parsed| parsed.replace('|', " / ")),
-                    )
-                    .into_any_element(),
-                div()
-                    .child(entry.expected.clone().unwrap_or_else(|| "—".into()))
-                    .into_any_element(),
-                h_flex()
-                    .child(widgets::badge(
-                        outcome_label(entry.outcome),
-                        outcome_look(entry.outcome),
-                        &palette,
-                    ))
-                    .into_any_element(),
-            ])
-        });
+        let tiles = stat_tiles(&self.entries, &palette);
+        let words = weak_words_column(&self.entries, &palette);
+        let heard_meant = heard_meant_column(&self.entries, &palette);
+        let recent = self
+            .entries
+            .iter()
+            .take(self.shown)
+            .map(|entry| entry_row(entry, &palette));
         card.child(tiles)
             .child(
                 h_flex()
@@ -565,13 +617,16 @@ impl Render for VoiceHistory {
             .child(subtitle("Recent", &palette))
             .child(
                 v_flex()
-                    .child(table_row([
-                        head("When"),
-                        head("Heard"),
-                        head("Read as"),
-                        head("Meant"),
-                        head("Result"),
-                    ]))
+                    .child(history_row(
+                        [
+                            head("When", &palette),
+                            head("Heard", &palette),
+                            head("Read as", &palette),
+                            head("Meant", &palette),
+                            head("Result", &palette),
+                        ],
+                        &palette,
+                    ))
                     .children(recent),
             )
             .when(self.entries.len() > self.shown, |card| {
