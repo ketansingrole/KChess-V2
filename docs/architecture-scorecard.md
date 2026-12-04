@@ -146,3 +146,4 @@ requests are on `main`.
 | #707 The engines reach Lichess through a trait in the base crate, and no longer build its client | Layering (core) |
 | #708 Each page crate exports only what other crates use (484 `pub` items to 197), held by `unreachable_pub` | Coupling and API surface (app) |
 | #709 Lichess speeds and perfs are typed (`Named<T>` keeps keys KChess does not know), and the game database's copy of `Speed` is gone | Contracts, Consistency (core) |
+| #710 The Lichess crate's tests (359, from `kchess-core/tests/core`) run in the Lichess crate | Testability (core) |
