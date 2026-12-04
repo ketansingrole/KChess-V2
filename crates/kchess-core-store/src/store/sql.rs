@@ -432,17 +432,30 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("data.db");
         let db = Connection::open(&path).unwrap();
-        db.execute_batch("CREATE TABLE games (id TEXT PRIMARY KEY)").unwrap();
+        db.execute_batch("CREATE TABLE games (id TEXT PRIMARY KEY)")
+            .unwrap();
 
         let missing = db.execute("DELETE FROM moves", []).sql().unwrap_err();
         assert_eq!(missing.message, "KChess couldn't read or save its data.");
-        assert!(missing.detail.as_deref().unwrap().contains("no such table: moves"));
+        assert!(
+            missing
+                .detail
+                .as_deref()
+                .unwrap()
+                .contains("no such table: moves")
+        );
 
         db.execute_batch("BEGIN EXCLUSIVE").unwrap();
         let other = Connection::open(&path).unwrap();
         other.busy_timeout(Duration::ZERO).unwrap();
-        let busy = other.execute("INSERT INTO games VALUES ('a')", []).sql().unwrap_err();
-        assert_eq!(busy.message, "KChess's data is in use. Try again in a moment.");
+        let busy = other
+            .execute("INSERT INTO games VALUES ('a')", [])
+            .sql()
+            .unwrap_err();
+        assert_eq!(
+            busy.message,
+            "KChess's data is in use. Try again in a moment."
+        );
         assert!(busy.detail.is_some());
         db.execute_batch("COMMIT").unwrap();
 
@@ -455,13 +468,15 @@ mod tests {
         assert_eq!(damaged.message, "KChess's data file is damaged.");
 
         let read_only =
-            Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-                .unwrap();
+            Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
         let refused = read_only
             .execute("INSERT INTO games VALUES ('b')", [])
             .sql()
             .unwrap_err();
-        assert_eq!(refused.message, "KChess couldn't read or write its data file.");
+        assert_eq!(
+            refused.message,
+            "KChess couldn't read or write its data file."
+        );
         for error in [&missing, &busy, &damaged, &refused] {
             assert!(!error.aborted);
             assert_eq!(error.kind, None);
