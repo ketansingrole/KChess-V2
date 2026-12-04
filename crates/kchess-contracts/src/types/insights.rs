@@ -114,7 +114,7 @@ pub struct ByColor {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct SpeedRecord {
-    pub speed: String,
+    pub speed: Named<Speed>,
     pub record: GameRecord,
 }
 
