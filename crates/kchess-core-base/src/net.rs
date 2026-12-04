@@ -45,7 +45,7 @@ impl NetError {
 
     /// The request failed before any answer came: no connection, or it was lost before the
     /// headers (reqwest's `is_request`).
-    pub fn is_request(&self) -> bool {
+    pub(crate) fn is_request(&self) -> bool {
         match self {
             NetError::Http(cause) => cause.is_request(),
             NetError::Transport { timeout, .. } => !timeout,
@@ -53,7 +53,7 @@ impl NetError {
     }
 
     /// No connection was made.
-    pub fn is_connect(&self) -> bool {
+    pub(crate) fn is_connect(&self) -> bool {
         match self {
             NetError::Http(cause) => cause.is_connect(),
             NetError::Transport { timeout, .. } => !timeout,

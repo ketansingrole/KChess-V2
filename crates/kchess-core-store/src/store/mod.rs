@@ -246,7 +246,7 @@ impl StoreCache {
         self.games(db, |games| games.counts.get(key).copied())
     }
 
-    pub fn remember_count(&self, db: &Connection, key: String, total: i64) {
+    pub(crate) fn remember_count(&self, db: &Connection, key: String, total: i64) {
         self.games(db, |games| {
             if games.counts.len() >= 128 {
                 games.counts.clear();
@@ -259,7 +259,7 @@ impl StoreCache {
         self.games(db, |games| games.overview.clone())
     }
 
-    pub fn remember_overview(&self, db: &Connection, overview: &GameLibraryOverview) {
+    pub(crate) fn remember_overview(&self, db: &Connection, overview: &GameLibraryOverview) {
         self.games(db, |games| games.overview = Some(overview.clone()));
     }
 
@@ -268,7 +268,7 @@ impl StoreCache {
         self.games(db, |games| games.storage.clone())
     }
 
-    pub fn remember_storage(&self, db: &Connection, rows: &[(String, i64, i64)]) {
+    pub(crate) fn remember_storage(&self, db: &Connection, rows: &[(String, i64, i64)]) {
         self.games(db, |games| games.storage = Some(rows.to_vec()));
     }
 
@@ -280,7 +280,7 @@ impl StoreCache {
         (*read_at == stamp).then(|| Arc::clone(snapshot))
     }
 
-    pub fn remember_library(&self, db: &Connection, snapshot: Arc<Library>) {
+    pub(crate) fn remember_library(&self, db: &Connection, snapshot: Arc<Library>) {
         let stamp = self.changes.stamp(db, Area::Library);
         *lock(&self.library) = Some((stamp, snapshot));
     }
@@ -618,7 +618,7 @@ pub struct StoreContext<'a> {
     clippy::expect_used,
     reason = "tests only: a database in memory that fails to open fails the test"
 )]
-pub fn in_memory<T>(work: impl FnOnce(&StoreContext) -> T) -> T {
+pub(crate) fn in_memory<T>(work: impl FnOnce(&StoreContext) -> T) -> T {
     let db = Connection::open_in_memory().expect("open");
     migrations::migrate(&db).expect("migrate");
     let config = Config::new(std::path::PathBuf::new());

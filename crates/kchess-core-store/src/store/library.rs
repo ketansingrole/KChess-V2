@@ -130,7 +130,7 @@ pub fn truthy(value: Option<&Value>) -> bool {
     !js::falsy(value)
 }
 
-pub fn keep_last<T>(mut items: Vec<T>, n: usize) -> Vec<T> {
+pub(crate) fn keep_last<T>(mut items: Vec<T>, n: usize) -> Vec<T> {
     if items.len() > n {
         items.drain(..items.len() - n);
     }

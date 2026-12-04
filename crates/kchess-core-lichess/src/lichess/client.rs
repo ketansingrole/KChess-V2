@@ -84,7 +84,7 @@ impl LichessError {
     }
 
     /// For the log, never for a person.
-    pub fn technical(&self) -> String {
+    pub(crate) fn technical(&self) -> String {
         if self.detail.is_empty() {
             format!("Lichess {} from {}", self.status, self.endpoint)
         } else {
@@ -145,7 +145,7 @@ impl From<LichessError> for CoreError {
 /// The error of a failed response: the domain rule chooses the detail
 /// (`kchess_domain::records::lichess`). `body` is the parsed JSON body, the raw text when the
 /// body is not JSON, or None when it is empty.
-pub fn lichess_error(status: u16, body: Option<Value>, endpoint: &str) -> LichessError {
+pub(crate) fn lichess_error(status: u16, body: Option<Value>, endpoint: &str) -> LichessError {
     LichessError {
         status,
         endpoint: endpoint.to_string(),
@@ -260,7 +260,7 @@ impl<'c> Request<'c> {
     }
 
     /// A plain-text body sent as `body` yields it.
-    pub fn text_stream(mut self, body: reqwest::Body) -> Self {
+    pub(crate) fn text_stream(mut self, body: reqwest::Body) -> Self {
         self.body = Body::TextStream(body);
         self
     }
@@ -289,7 +289,7 @@ impl<'c> Request<'c> {
 
     /// `lines` hands each keep-alive blank line on as an empty line: the only sign that a quiet
     /// stream is alive.
-    pub fn heartbeats(mut self) -> Self {
+    pub(crate) fn heartbeats(mut self) -> Self {
         self.heartbeats = true;
         self
     }
@@ -393,7 +393,7 @@ impl<'c> Request<'c> {
     }
 
     /// The answer as text, as `read_text` reads it, with its header `name`.
-    pub async fn read_text_and_header(
+    pub(crate) async fn read_text_and_header(
         self,
         limit: Option<TextLimit<'_>>,
         name: &str,
@@ -468,7 +468,7 @@ impl<'c> Request<'c> {
     }
 
     /// The answer's header `name`, for a request whose body is not read (`HEAD`).
-    pub async fn read_header(mut self, name: &str) -> Result<Option<String>> {
+    pub(crate) async fn read_header(mut self, name: &str) -> Result<Option<String>> {
         let Admitted { response, hold } = self.admit().await?;
         let status = response.status().as_u16();
         if !(200..300).contains(&status) {

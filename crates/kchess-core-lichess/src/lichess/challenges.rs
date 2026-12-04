@@ -73,7 +73,7 @@ impl ChallengeInbox {
     }
 
     /// Apply one event-stream event; returns the challenge when it is new and incoming.
-    pub fn ingest(&self, account: &str, raw: &Value) -> Option<ChallengeInfo> {
+    pub(crate) fn ingest(&self, account: &str, raw: &Value) -> Option<ChallengeInfo> {
         let now = (self.now)();
         let event = read_challenge_event(account, raw, now)?;
         let mut entries = lock(&self.entries);
@@ -234,12 +234,12 @@ impl ChallengeInbox {
 
     /// `account`'s listing was asked for: from now until `listing_ended`, the challenges the
     /// stream changes or that are answered here keep that state when the listing applies.
-    pub fn listing_started(&self, account: &str) {
+    pub(crate) fn listing_started(&self, account: &str) {
         lock(&self.heard).insert(account.to_lowercase(), Vec::new());
     }
 
     /// `account`'s listing applied, failed or was cancelled.
-    pub fn listing_ended(&self, account: &str) {
+    pub(crate) fn listing_ended(&self, account: &str) {
         lock(&self.heard).remove(&account.to_lowercase());
     }
 

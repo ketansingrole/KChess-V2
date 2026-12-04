@@ -198,7 +198,7 @@ fn round_answer(raw: &Value) -> CoreResult<BroadcastRoundRef> {
 }
 
 /// `createBroadcastRound(account, tourId, round)`: a new round of a tournament the account runs.
-pub async fn create_round(
+pub(crate) async fn create_round(
     lichess: &Lichess,
     account: &str,
     tour: &str,
@@ -221,7 +221,7 @@ pub async fn create_round(
 
 /// `updateBroadcastRound(account, roundId, round)`: what the form names of a round the account
 /// runs, the rest left as it is (`patch`).
-pub async fn update_round(
+pub(crate) async fn update_round(
     lichess: &Lichess,
     account: &str,
     round: &str,

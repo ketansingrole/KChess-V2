@@ -82,7 +82,7 @@ impl Capabilities {
     }
 
     /// `request` with its own bound, for host work that legitimately takes longer (Lichess).
-    pub async fn request_within(&self, request: HostRequest, deadline: Duration) -> Result<Value> {
+    pub(crate) async fn request_within(&self, request: HostRequest, deadline: Duration) -> Result<Value> {
         let kind = request.kind();
         let target = match &self.connections {
             Some(connections) => {

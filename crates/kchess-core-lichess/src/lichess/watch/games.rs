@@ -175,7 +175,7 @@ impl GameStreams {
     }
 
     /// Ends every client's streams: a live game, closing.
-    pub fn stop_all(&self) {
+    pub(crate) fn stop_all(&self) {
         let running: Vec<Running> = lock(&self.registry)
             .running
             .drain()
