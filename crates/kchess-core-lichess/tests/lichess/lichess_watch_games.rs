@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, Request, lichess_service, serve};
 use kchess_contracts::types::{ChatRoom, GamesUpdate};
-use kchess_core::lichess::accounts::Lichess;
-use kchess_core::lichess::watch::{
+use kchess_core_lichess::lichess::accounts::Lichess;
+use kchess_core_lichess::lichess::watch::{
     GameStreams, current_game, current_simuls, game_chat, live_streamers, tv_channel_games,
 };
 use serde_json::{Value, json};
