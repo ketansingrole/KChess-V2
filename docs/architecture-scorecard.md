@@ -151,3 +151,4 @@ requests are on `main`.
 | #712 Every headless function is under 100 lines (33 split); clippy `too_many_lines` on every headless root, with a guard | Maintainability (function size) |
 | #713 One time-control reader and one speed rule (`kchess_domain::time_control`) replace four parsers and two bound tables; fixes Chess.com UltraBullet misfiling and an overflow | Consistency, Correctness (domain) |
 | #714 Page crates unit-test their decision logic (56 → 186 tests; Over the board 0 → 37), extracted from render; two clock bugs fixed | Testability (app) |
+| #715 All 286 detached tasks classified; seven stale-answer races fixed (latest answer wins), `Live::write` for edits | Concurrency correctness (app) |
