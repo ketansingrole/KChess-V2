@@ -106,8 +106,8 @@ they scored the same dimension, the row gives both.
 - `Frame::Result` (`crates/kchess-client/src/protocol.rs`) carries `value`, `error`, `kind` and
   `aborted` as independent fields, so it can describe an answer that is both or neither. The
   framing is part of the fingerprint only through a constant bumped by hand.
-- Some fields are text where the domain has enums: a Lichess game's speed and perf. (A puzzle
-  session's mode, colour and difficulty: #704.)
+- Some fields were text where the domain has enums: a puzzle session's mode, colour and
+  difficulty (#704), and a Lichess game's speed and perf (#709).
 
 ### Build and tooling
 
@@ -145,3 +145,4 @@ requests are on `main`.
 | #706 Pages read "needs reconnect" from their `Loading`, not a flag of their own | Consistency (app) |
 | #707 The engines reach Lichess through a trait in the base crate, and no longer build its client | Layering (core) |
 | #708 Each page crate exports only what other crates use (484 `pub` items to 197), held by `unreachable_pub` | Coupling and API surface (app) |
+| #709 Lichess speeds and perfs are typed (`Named<T>` keeps keys KChess does not know), and the game database's copy of `Speed` is gone | Contracts, Consistency (core) |
