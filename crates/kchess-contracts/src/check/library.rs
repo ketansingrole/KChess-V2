@@ -360,6 +360,73 @@ struct SentStudy {
     id: String,
 }
 
+/// Undo's restore of a removed chapter, at the index it had.
+fn restore_chapter(value: Value) -> Result<StudyCommand, Refusal> {
+    let sent: SentRestoreChapter = decode(value, plain)?;
+    local_id(&sent.id, "id")?;
+    local_id(&sent.chapter.id, "chapter.id")?;
+    study_name(&sent.chapter.name, "chapter.name")?;
+    study_pgn(&sent.chapter.pgn, "chapter.pgn")?;
+    Ok(StudyCommand::RestoreChapter {
+        id: sent.id,
+        chapter: sent.chapter,
+        index: sent.index,
+    })
+}
+
+/// Moving a chapter to another index of its study.
+fn move_chapter(value: Value) -> Result<StudyCommand, Refusal> {
+    let sent: SentMoveChapter = decode(value, plain)?;
+    local_id(&sent.id, "id")?;
+    local_id(&sent.chapter_id, "chapterId")?;
+    Ok(StudyCommand::MoveChapter {
+        id: sent.id,
+        chapter_id: sent.chapter_id,
+        index: sent.index,
+    })
+}
+
+/// Marking a study a copy of a Lichess study, as downloaded (`baseline`).
+fn mark_cloud(value: Value) -> Result<StudyCommand, Refusal> {
+    let sent: SentMarkCloud = decode(value, plain)?;
+    local_id(&sent.id, "id")?;
+    study_account(&sent.account)?;
+    study_lichess_id(&sent.remote_id, "remoteId")?;
+    study_pgn(&sent.baseline, "baseline")?;
+    max_items(&sent.chapters, MAX_CHAPTERS, None, "chapters")?;
+    for chapter in &sent.chapters {
+        local_id(chapter, "chapters")?;
+    }
+    Ok(StudyCommand::MarkCloud {
+        id: sent.id,
+        account: sent.account,
+        remote_id: sent.remote_id,
+        baseline: sent.baseline,
+        chapters: sent.chapters,
+    })
+}
+
+/// Keeping a Lichess study as a local one.
+fn offline(value: Value) -> Result<StudyCommand, Refusal> {
+    let sent: SentOffline = decode(value, plain)?;
+    study_account(&sent.account)?;
+    study_lichess_id(&sent.remote.id, "remote.id")?;
+    study_name(&sent.remote.name, "remote.name")?;
+    chapters(&sent.chapters)?;
+    if sent
+        .modified
+        .is_some_and(|at| !(at.is_finite() && at >= 0.))
+    {
+        return Err("modified must be a time in milliseconds".into());
+    }
+    Ok(StudyCommand::Offline {
+        account: sent.account,
+        remote: sent.remote,
+        chapters: sent.chapters,
+        modified: sent.modified,
+    })
+}
+
 /// One study command, chosen by its `op`, with the fields that command takes (others are
 /// dropped). A study to restore is passed on as it is; the core checks it.
 impl Validate for StudyCommand {
@@ -370,27 +437,10 @@ impl Validate for StudyCommand {
         }
         // Commands newer than the recorded ones (Undo's restore, moving a chapter): told apart
         // before them, so their answers (an unknown command lists theirs) stay as recorded.
-        if value.get("op").and_then(Value::as_str) == Some("restoreChapter") {
-            let sent: SentRestoreChapter = decode(value, plain)?;
-            local_id(&sent.id, "id")?;
-            local_id(&sent.chapter.id, "chapter.id")?;
-            study_name(&sent.chapter.name, "chapter.name")?;
-            study_pgn(&sent.chapter.pgn, "chapter.pgn")?;
-            return Ok(StudyCommand::RestoreChapter {
-                id: sent.id,
-                chapter: sent.chapter,
-                index: sent.index,
-            });
-        }
-        if value.get("op").and_then(Value::as_str) == Some("moveChapter") {
-            let sent: SentMoveChapter = decode(value, plain)?;
-            local_id(&sent.id, "id")?;
-            local_id(&sent.chapter_id, "chapterId")?;
-            return Ok(StudyCommand::MoveChapter {
-                id: sent.id,
-                chapter_id: sent.chapter_id,
-                index: sent.index,
-            });
+        match value.get("op").and_then(Value::as_str) {
+            Some("restoreChapter") => return restore_chapter(value),
+            Some("moveChapter") => return move_chapter(value),
+            _ => {}
         }
         let op: StudyOp = decoder::decode_property(value.get("op").cloned())
             .map_err(|error| format!("op: {error}"))?;
@@ -453,43 +503,8 @@ impl Validate for StudyCommand {
                     _ => StudyCommand::RemoveChapter { id, chapter_id },
                 }
             }
-            StudyOp::MarkCloud => {
-                let sent: SentMarkCloud = decode(value, plain)?;
-                local_id(&sent.id, "id")?;
-                study_account(&sent.account)?;
-                study_lichess_id(&sent.remote_id, "remoteId")?;
-                study_pgn(&sent.baseline, "baseline")?;
-                max_items(&sent.chapters, MAX_CHAPTERS, None, "chapters")?;
-                for chapter in &sent.chapters {
-                    local_id(chapter, "chapters")?;
-                }
-                StudyCommand::MarkCloud {
-                    id: sent.id,
-                    account: sent.account,
-                    remote_id: sent.remote_id,
-                    baseline: sent.baseline,
-                    chapters: sent.chapters,
-                }
-            }
-            StudyOp::Offline => {
-                let sent: SentOffline = decode(value, plain)?;
-                study_account(&sent.account)?;
-                study_lichess_id(&sent.remote.id, "remote.id")?;
-                study_name(&sent.remote.name, "remote.name")?;
-                chapters(&sent.chapters)?;
-                if sent
-                    .modified
-                    .is_some_and(|at| !(at.is_finite() && at >= 0.))
-                {
-                    return Err("modified must be a time in milliseconds".into());
-                }
-                StudyCommand::Offline {
-                    account: sent.account,
-                    remote: sent.remote,
-                    chapters: sent.chapters,
-                    modified: sent.modified,
-                }
-            }
+            StudyOp::MarkCloud => mark_cloud(value)?,
+            StudyOp::Offline => offline(value)?,
             StudyOp::Remove | StudyOp::Duplicate => {
                 let SentStudy { id } = decode(value, plain)?;
                 local_id(&id, "id")?;
