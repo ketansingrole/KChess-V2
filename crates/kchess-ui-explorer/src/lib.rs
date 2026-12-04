@@ -168,6 +168,9 @@ pub struct PositionExplorer {
     follow_task: Option<Task<()>>,
     previews: crate::board::Previews,
     area: Measured,
+    /// The game asked for last to guess the moves of, until it opens: replaced, an earlier one
+    /// asked for answers to no one. Game A asked for, then game B, once opened B and then A.
+    guessing: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -290,6 +293,7 @@ impl PositionExplorer {
             follow_task: None,
             previews: Default::default(),
             area: Measured::default(),
+            guessing: None,
             _subscriptions: subscriptions,
         };
         explorer.load_accounts(window, cx);
@@ -704,7 +708,7 @@ impl PositionExplorer {
         } else {
             Color::White
         };
-        cx.spawn_in(window, async move |_, cx| {
+        self.guessing = Some(cx.spawn_in(window, async move |_, cx| {
             let outcome = call.await;
             cx.update(|window, cx| match outcome {
                 Ok(pgn) => kchess_ui_nav::link::follow(
@@ -722,8 +726,7 @@ impl PositionExplorer {
                 ),
             })
             .ok();
-        })
-        .detach();
+        }));
     }
 
     fn preview(&mut self, fen: &str, uci: &str, cx: &mut Context<Self>) -> Entity<ChessBoard> {

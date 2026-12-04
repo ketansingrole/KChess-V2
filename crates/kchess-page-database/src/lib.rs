@@ -165,6 +165,9 @@ pub struct DatabasePage {
     typing: Option<Task<()>>,
     /// Its games were refused while help was held back: listed once it is lent.
     refused: Refused,
+    /// The game asked for last to guess the moves of, until it opens: replaced, an earlier one
+    /// asked for answers to no one. Game A asked for, then game B, once opened B and then A.
+    guessing: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -460,6 +463,7 @@ impl DatabasePage {
             total: 0,
             loading: Loading::default(),
             refused: Refused::default(),
+            guessing: None,
             _subscriptions: subscriptions,
         };
         page.sync_databases(window, cx);
@@ -922,7 +926,7 @@ impl DatabasePage {
         } else {
             shakmaty::Color::White
         };
-        cx.spawn_in(window, async move |_, cx| {
+        self.guessing = Some(cx.spawn_in(window, async move |_, cx| {
             let pgn = request.await;
             cx.update(|window, cx| match pgn {
                 Ok(pgn) => {
@@ -939,8 +943,7 @@ impl DatabasePage {
                 ),
             })
             .ok();
-        })
-        .detach();
+        }));
     }
 
     fn about(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
@@ -1798,6 +1801,62 @@ mod tests {
         assert_eq!(
             *shell.opened.borrow(),
             [format!("Database:GamesAt({fen:?})")]
+        );
+    }
+
+    /// Two games guessed one after the other: only the later opens on Guess the move, whichever
+    /// PGN the core reads first. Game A asked for, then game B, opened B and then A.
+    #[gpui_kit::test]
+    fn only_the_game_guessed_last_opens(cx: &mut gpui_kit::TestAppContext) {
+        use kchess_contracts::calls;
+        use kchess_contracts::types::GameDbRow;
+        let (mut app, script) = kchess_ui_board::testing::Started::scripted(cx);
+        script.on::<calls::GameDbGame>(|call| Ok(format!("game {}", call.game.0)));
+        let (page, shell) = app.with_window(|window, cx| {
+            let page = cx.new(|cx| DatabasePage::new(window, cx));
+            let shell = std::rc::Rc::new(kchess_ui_nav::testing::OnlyPage::of(page.clone()));
+            cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone()));
+            (page, shell)
+        });
+        app.cx().run_until_parked();
+        let held = script.hold::<calls::GameDbGame>();
+        let row = |id: u64| GameDbRow {
+            id,
+            white: "A".into(),
+            black: "B".into(),
+            white_elo: None,
+            black_elo: None,
+            result: "1-0".into(),
+            event: None,
+            site: None,
+            date: None,
+            round: None,
+            eco: None,
+            opening: None,
+            plies: 2,
+        };
+        app.with_window(|window, cx| {
+            page.update(cx, |page, cx| {
+                page.database = Some("db".into());
+                page.guess(&row(1), window, cx);
+                page.guess(&row(2), window, cx);
+            })
+        });
+        app.cx().run_until_parked();
+        held.release_one(1);
+        app.cx().run_until_parked();
+        held.release_one(0);
+        app.cx().run_until_parked();
+        let guessed: Vec<String> = shell
+            .opened
+            .borrow()
+            .iter()
+            .filter(|opened| opened.starts_with("Practice:"))
+            .cloned()
+            .collect();
+        assert_eq!(
+            guessed,
+            [r#"Practice:GuessMoves { pgn: "game 2", side: Some(White) }"#]
         );
     }
 }
