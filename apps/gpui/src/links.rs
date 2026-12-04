@@ -52,20 +52,7 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
             None,
             move |window, cx| crate::pages::analysis::open_study(&study, &chapter, window, cx),
         )],
-        Pasted::Broadcast(link) => vec![command(
-            ActionInfo::new("pasted:broadcast", "Watch this broadcast", "radio", ""),
-            None,
-            move |window, cx| {
-                let link = match &link {
-                    BroadcastLink::Tour(tour) => BroadcastLink::Tour(tour.clone()),
-                    BroadcastLink::Round { round, game } => BroadcastLink::Round {
-                        round: round.clone(),
-                        game: game.clone(),
-                    },
-                };
-                crate::pages::watch::open_broadcast(link, window, cx)
-            },
-        )],
+        Pasted::Broadcast(link) => broadcast_commands(link),
         Pasted::Tv(channel) => vec![command(
             ActionInfo::new(
                 format!("pasted:tv:{channel}"),
@@ -152,46 +139,72 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
             None,
             move |window, cx| crate::pages::analysis::open_synced(&id, window, cx),
         )],
-        Pasted::Moves(pgn) => vec![command(
-            ActionInfo::new("pasted:moves", "Analyse these moves", "microscope", ""),
+        Pasted::Moves(pgn) => moves_commands(pgn),
+        Pasted::Position(fen) => position_commands(fen),
+    }
+}
+
+/// Watch the pasted broadcast.
+fn broadcast_commands(link: BroadcastLink) -> Vec<PageCommand> {
+    vec![command(
+        ActionInfo::new("pasted:broadcast", "Watch this broadcast", "radio", ""),
+        None,
+        move |window, cx| {
+            let link = match &link {
+                BroadcastLink::Tour(tour) => BroadcastLink::Tour(tour.clone()),
+                BroadcastLink::Round { round, game } => BroadcastLink::Round {
+                    round: round.clone(),
+                    game: game.clone(),
+                },
+            };
+            crate::pages::watch::open_broadcast(link, window, cx)
+        },
+    )]
+}
+
+/// Analyse the pasted moves.
+fn moves_commands(pgn: String) -> Vec<PageCommand> {
+    vec![command(
+        ActionInfo::new("pasted:moves", "Analyse these moves", "microscope", ""),
+        None,
+        move |window, cx| {
+            let pgn = pgn.clone();
+            crate::pages::analysis::replace(window, cx, move |analysis, _, cx| {
+                let opening = Opening {
+                    ply: usize::MAX,
+                    ..Opening::default()
+                };
+                analysis.open_pgn(&pgn, opening, cx)
+            });
+        },
+    )]
+}
+
+/// Analyse or edit the pasted position.
+fn position_commands(fen: String) -> Vec<PageCommand> {
+    let orientation = kchess_domain::rules::fen_turn(&fen);
+    let (analysed, edited) = (fen.clone(), fen);
+    vec![
+        command(
+            ActionInfo::new("pasted:analyse", "Analyse this position", "microscope", ""),
             None,
             move |window, cx| {
-                let pgn = pgn.clone();
+                let fen = analysed.clone();
                 crate::pages::analysis::replace(window, cx, move |analysis, _, cx| {
-                    let opening = Opening {
-                        ply: usize::MAX,
-                        ..Opening::default()
-                    };
-                    analysis.open_pgn(&pgn, opening, cx)
+                    analysis.load(Some(&fen), cx);
+                    true
                 });
             },
-        )],
-        Pasted::Position(fen) => {
-            let orientation = kchess_domain::rules::fen_turn(&fen);
-            let (analysed, edited) = (fen.clone(), fen);
-            vec![
-                command(
-                    ActionInfo::new("pasted:analyse", "Analyse this position", "microscope", ""),
-                    None,
-                    move |window, cx| {
-                        let fen = analysed.clone();
-                        crate::pages::analysis::replace(window, cx, move |analysis, _, cx| {
-                            analysis.load(Some(&fen), cx);
-                            true
-                        });
-                    },
-                ),
-                command(
-                    ActionInfo::new("pasted:edit", "Edit this position", "pencil-ruler", ""),
-                    None,
-                    move |window, cx| {
-                        let setup = crate::game::setup_from_fen(&edited);
-                        crate::pages::editor::edit_position(setup, orientation, window, cx)
-                    },
-                ),
-            ]
-        }
-    }
+        ),
+        command(
+            ActionInfo::new("pasted:edit", "Edit this position", "pencil-ruler", ""),
+            None,
+            move |window, cx| {
+                let setup = crate::game::setup_from_fen(&edited);
+                crate::pages::editor::edit_position(setup, orientation, window, cx)
+            },
+        ),
+    ]
 }
 
 /// What a pasted FEN, moves, Lichess or Chess.com link can open, for Quick Pick.

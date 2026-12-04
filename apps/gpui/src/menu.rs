@@ -146,6 +146,13 @@ fn bind(keystrokes: &str, action: impl Action, cx: &App) -> KeyBinding {
 }
 
 pub fn init(cx: &mut App) {
+    bind_keys(cx);
+    handle_actions(cx);
+    set_menus(cx);
+}
+
+/// The app's shortcuts.
+fn bind_keys(cx: &mut App) {
     // Ctrl+Y redoes too, as text fields take it outside macOS; the shortcuts list shows it.
     if !cfg!(target_os = "macos") {
         cx.bind_keys([bind("ctrl-y", Redo, cx)]);
@@ -205,6 +212,10 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("z", ToggleZen, Some("!Input")),
         KeyBinding::new("f", FlipBoard, Some("!Input")),
     ]);
+}
+
+/// What the app's actions do, and how closing the last window quits.
+fn handle_actions(cx: &mut App) {
     cx.on_action(|_: &ShowShortcuts, cx| on_window(cx, crate::shortcuts::open));
     cx.on_action(|_: &ShowWhatsNew, cx| on_window(cx, crate::whats_new::open));
     cx.on_action(|_: &Copy, cx| on_window(cx, crate::shell::copy_on_page));
@@ -265,6 +276,10 @@ pub fn init(cx: &mut App) {
     cx.set_quit_mode(QuitMode::Explicit);
     cx.on_window_closed(|cx, _| crate::background::window_closed(cx))
         .detach();
+}
+
+/// The menu bar.
+fn set_menus(cx: &mut App) {
     cx.set_menus([
         Menu::new(crate::profile::APP_NAME).items([
             MenuItem::action("Settings…", OpenSettings),
