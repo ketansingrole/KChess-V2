@@ -153,3 +153,4 @@ requests are on `main`.
 | #714 Page crates unit-test their decision logic (56 → 186 tests; Over the board 0 → 37), extracted from render; two clock bugs fixed | Testability (app) |
 | #715 All 286 detached tasks classified; seven stale-answer races fixed (latest answer wins), `Live::write` for edits | Concurrency correctness (app) |
 | #716 The app and every Ui/Page crate held to 100 lines a function too (142 split, no exceptions); guard covers every root (after #712, #714, #715) | Maintainability (function size, app) |
+| #717 Render only reads everywhere (about 20 render-time writes moved to where the change is learned); the gpui lint follows helpers and mutating calls (after #716) | GPUI correctness (app) |
