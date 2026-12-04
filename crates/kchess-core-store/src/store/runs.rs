@@ -2,7 +2,7 @@
 //! Neither is ever sent anywhere.
 
 use kchess_contracts::types::{
-    Keyed, RunBest, RunCard, RunInput, RunKind, RunRecord, RunSaved, RunSummary,
+    Keyed, RunBest, RunCard, RunDetail, RunInput, RunKind, RunRecord, RunSaved, RunSummary,
 };
 use kchess_domain::training::repetition;
 use rusqlite::{Connection, params};
@@ -12,7 +12,7 @@ use super::library::js_json;
 use super::sql::Sql as _;
 use crate::host::{Host, Level};
 use crate::time::now_ms;
-use kchess_contracts::error::Result;
+use kchess_contracts::error::{CoreError, Result};
 
 /// The most recent runs a summary lists.
 const RECENT: i64 = 20;
@@ -59,16 +59,22 @@ pub fn run_summary(host: &dyn Host, db: &Connection, kind: RunKind) -> Result<Ru
         .sql()?;
     for row in rows {
         let (id, variant, score, detail, played_at) = row.sql()?;
-        // A detail that is not a JSON object reads as an empty one.
+        // A detail that is not a JSON object reads as an empty one, and a value in it that is
+        // not a number, word or flag is left out.
         let detail = match serde_json::from_str::<Map<String, Value>>(&detail) {
-            Ok(detail) => detail,
+            Ok(detail) => Keyed(
+                detail
+                    .into_iter()
+                    .filter_map(|(key, value)| Some((key, serde_json::from_value(value).ok()?)))
+                    .collect(),
+            ),
             Err(cause) => {
                 host.log(
                     Level::Debug,
                     "runs",
                     &format!("Run row has invalid detail JSON: {cause}"),
                 );
-                Map::new()
+                RunDetail::default()
             }
         };
         recent.push(RunRecord {
@@ -99,7 +105,9 @@ pub fn run_summary(host: &dyn Host, db: &Connection, kind: RunKind) -> Result<Ru
 /// Record a run; `isBest` when it beats every earlier score of its variant.
 pub fn save_run(host: &dyn Host, db: &Connection, run: &RunInput) -> Result<RunSaved> {
     let (kind, variant, score) = (run.kind.as_str(), run.variant.as_str(), run.score);
-    let detail = js_json(&Value::Object(run.detail.clone()));
+    let detail = js_json(
+        &serde_json::to_value(&run.detail).map_err(|cause| CoreError::wrap("runs", cause))?,
+    );
     let previous: Option<f64> = db
         .query_row(
             "SELECT MAX(score) AS score FROM runs WHERE kind = ?1 AND variant = ?2",

@@ -341,7 +341,8 @@ impl Mistakes {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    #[allow(clippy::expect_used)] // Test code, which other crates' tests build too.
+    // Test code, which other crates' tests build too: drills written as the core lists them.
+    #[allow(clippy::expect_used, clippy::disallowed_types)]
     pub fn seed(&mut self, items: Vec<serde_json::Value>, cx: &mut Context<Self>) {
         // A drill as the core lists it, with what a test leaves out filled in.
         self.items = items

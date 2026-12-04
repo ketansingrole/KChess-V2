@@ -347,15 +347,14 @@ impl TeamBattleForm {
         if self.saving.busy() {
             return;
         }
-        let teams =
-            match kchess_contracts::check::check::<TeamIds>(serde_json::json!(self.team_ids(cx))) {
-                Ok(teams) => teams,
-                Err(refusal) => {
-                    self.saving.refuse(refusal);
-                    cx.notify();
-                    return;
-                }
-            };
+        let teams = match kchess_contracts::check::check::<TeamIds>(self.team_ids(cx).into()) {
+            Ok(teams) => teams,
+            Err(refusal) => {
+                self.saving.refuse(refusal);
+                cx.notify();
+                return;
+            }
+        };
         let leaders = self
             .leaders
             .read(cx)

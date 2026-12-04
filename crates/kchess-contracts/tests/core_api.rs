@@ -1,6 +1,11 @@
 //! The core's methods as one declaration makes them: the typed calls a frontend sends, the
 //! argument check every call passes before it runs, and the dispatch that runs it.
 
+#![allow(
+    clippy::disallowed_types,
+    reason = "tests write their fixtures as JSON"
+)]
+
 use std::sync::Mutex;
 
 use kchess_contracts::calls::{self, CoreCall};

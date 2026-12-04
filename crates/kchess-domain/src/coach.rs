@@ -5,7 +5,7 @@
 
 use std::collections::HashSet;
 
-use serde_json::{Value, json};
+use serde::Serialize;
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Position, Role};
 
@@ -361,8 +361,33 @@ pub fn move_brief<S: AsRef<str>, T: AsRef<str>>(
     ))
 }
 
+/// A reviewed move: its free reason, and the request that explains it.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct ReviewMoment {
+    pub reason: Option<String>,
+    pub request: MoveRequest,
+}
+
+/// The request that explains a reviewed move (`aiExplain`'s `move`): where it was played, the
+/// move, the engine's line instead and its reply to the move.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveRequest {
+    /// Always `move`.
+    pub kind: &'static str,
+    pub fen: String,
+    pub played: String,
+    pub best: Vec<String>,
+    pub refutation: Vec<String>,
+    /// A score without a mate leaves the field out: the request's contract has no null.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mate_before: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mate_after: Option<i32>,
+}
+
 /// The move `index` of a stored review: its free reason, and the request that explains it.
-pub fn review_moment(review: &StoredReview, index: usize) -> Option<Value> {
+pub fn review_moment(review: &StoredReview, index: usize) -> Option<ReviewMoment> {
     let mut start = rules::standard_from_fen(&review.fen)?;
     for played in review.moves.get(..index)? {
         let chosen = rules::parse_uci(played).and_then(|uci| rules::legal_move(&start, uci))?;
@@ -376,21 +401,18 @@ pub fn review_moment(review: &StoredReview, index: usize) -> Option<Value> {
         mates,
     } = tactics::moment(review, index, rules::make_fen(&start))?;
     let facts = tactics::move_facts(&fen, played, &best, &refutation, mates)?;
-    let mut request = json!({
-        "kind": "move",
-        "fen": fen,
-        "played": played,
-        "best": best,
-        "refutation": refutation,
-    });
-    // A score without a mate leaves the field out: the request's contract has no null.
-    if let Some(mate) = mates.before {
-        request["mateBefore"] = json!(mate);
-    }
-    if let Some(mate) = mates.after {
-        request["mateAfter"] = json!(mate);
-    }
-    Some(json!({ "reason": reason(&facts), "request": request }))
+    Some(ReviewMoment {
+        reason: reason(&facts),
+        request: MoveRequest {
+            kind: "move",
+            fen,
+            played: played.to_string(),
+            best,
+            refutation,
+            mate_before: mates.before,
+            mate_after: mates.after,
+        },
+    })
 }
 
 /// The brief for a hint. The model gets the idea, never the moves, and the first move and its
@@ -492,6 +514,7 @@ mod tests {
     use super::*;
     use crate::review::tests::stored;
     use crate::tactics::Mates;
+    use serde_json::json;
 
     const FORK: &str = "r3k3/pp3ppp/8/1N6/8/8/PPP2PPP/4K3 w - - 0 1";
 
@@ -632,12 +655,12 @@ mod tests {
         });
         let review = stored(review);
         let moment = review_moment(&review, 2).unwrap();
-        assert_eq!(moment["request"]["played"], "e1e2");
-        assert_eq!(moment["request"]["best"][0], "b5c7");
-        assert_eq!(moment["request"]["refutation"][0], "e7d7");
+        assert_eq!(moment.request.played, "e1e2");
+        assert_eq!(moment.request.best[0], "b5c7");
+        assert_eq!(moment.request.refutation[0], "e7d7");
         assert_eq!(
-            moment["reason"],
-            "Missed Nc7, winning 5 points of material."
+            moment.reason.as_deref(),
+            Some("Missed Nc7, winning 5 points of material.")
         );
         assert!(review_moment(&review, 3).is_none());
     }
@@ -692,7 +715,7 @@ mod tests {
             "evals": [{ "cp": 0, "mate": null }, { "mate": -7 }],
         });
         let review = stored(review);
-        let request = &review_moment(&review, 0).unwrap()["request"];
+        let request = serde_json::to_value(review_moment(&review, 0).unwrap().request).unwrap();
         assert!(request.get("mateBefore").is_none(), "{request}");
         assert_eq!(request["mateAfter"], -7);
     }

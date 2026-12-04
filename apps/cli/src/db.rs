@@ -8,11 +8,10 @@ use kchess_contracts::types::{
     GameDbImported, GameDbPhase, GameDbProgress, GameDbQuery, GameDbResult, GameDbSide, GameDbSort,
     GameSite, LichessGames, PlayerGames, Speed,
 };
-use serde_json::json;
 
 use crate::core::{ClientEvent, CoreClient, CoreEvent, absolute};
-use crate::print;
 use crate::wait::{Next, Wait};
+use crate::{print, print_json};
 
 type ClientEvents = tokio::sync::mpsc::UnboundedReceiver<ClientEvent>;
 
@@ -321,38 +320,38 @@ async fn follow(
 /// Runs `db`, printing what it answers: JSON, or a game's PGN.
 pub async fn run(core: &CoreClient, events: &mut ClientEvents, db: Db) -> Result<(), String> {
     match db {
-        Db::List => print(json!(core.request(calls::GameDbStatus {}).await?)),
+        Db::List => print_json(&core.request(calls::GameDbStatus {}).await?),
         Db::Import { path, into, name } => {
             let import = core.request(calls::GameDbImport {
                 path: PgnFilePath(path),
                 into: into.map(DatabaseId),
                 name: name.map(DatabaseName),
             });
-            print(json!(follow(core, events, import).await?));
+            print_json(&follow(core, events, import).await?);
         }
         Db::Broadcasts { months } => {
             let install = core.request(calls::GameDbMasterInstall {
                 months: months.map(MasterMonths),
             });
-            print(json!(follow(core, events, install).await?));
+            print_json(&follow(core, events, install).await?);
         }
         Db::Tcec => {
             let install = core.request(calls::GameDbTcecInstall {});
-            print(json!(follow(core, events, install).await?));
+            print_json(&follow(core, events, install).await?);
         }
         Db::Player(request) => {
             let install = core.request(calls::GameDbPlayerInstall { request });
-            print(json!(follow(core, events, install).await?));
+            print_json(&follow(core, events, install).await?);
         }
         Db::Lichess(request) => {
             let install = core.request(calls::GameDbLichessInstall { request });
-            print(json!(follow(core, events, install).await?));
+            print_json(&follow(core, events, install).await?);
         }
-        Db::LichessMonths => print(json!(core.request(calls::GameDbLichessMonths {}).await?)),
+        Db::LichessMonths => print_json(&core.request(calls::GameDbLichessMonths {}).await?),
         Db::Games(query) => {
             // Games are withheld during a live game: the core checks there is none first.
             core.request(calls::ResumeOnline {}).await?;
-            print(json!(core.request(calls::GameDbGames { query }).await?));
+            print_json(&core.request(calls::GameDbGames { query }).await?);
         }
         Db::Game { database, game } => {
             core.request(calls::ResumeOnline {}).await?;
@@ -364,19 +363,21 @@ pub async fn run(core: &CoreClient, events: &mut ClientEvents, db: Db) -> Result
                 .await?;
             print(pgn.trim_end());
         }
-        Db::Rename { database, name } => print(json!(
-            core.request(calls::GameDbRename {
-                database: DatabaseId(database),
-                name: DatabaseName(name),
-            })
-            .await?
-        )),
-        Db::Delete { database } => print(json!(
-            core.request(calls::GameDbDelete {
-                database: DatabaseId(database),
-            })
-            .await?
-        )),
+        Db::Rename { database, name } => print_json(
+            &core
+                .request(calls::GameDbRename {
+                    database: DatabaseId(database),
+                    name: DatabaseName(name),
+                })
+                .await?,
+        ),
+        Db::Delete { database } => print_json(
+            &core
+                .request(calls::GameDbDelete {
+                    database: DatabaseId(database),
+                })
+                .await?,
+        ),
     }
     Ok(())
 }

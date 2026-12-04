@@ -12,6 +12,13 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
@@ -55,7 +62,15 @@ use kchess_ui::keys::keys;
 use kchess_ui::{chart, dates, theme};
 use kchess_ui_app::{accounts, core, loading, log, network, played, prefs, quit, settings};
 
-gpui_kit::actions!(kchess, [ToggleZen, FlipBoard]);
+pub use actions::*;
+
+#[expect(
+    clippy::disallowed_types,
+    reason = "GPUI builds an action from its JSON in a keymap (Action::build)"
+)]
+mod actions {
+    gpui_kit::actions!(kchess, [ToggleZen, FlipBoard]);
+}
 
 /// "Flip board", with the key that turns the board.
 pub fn flip_label(cx: &App) -> String {

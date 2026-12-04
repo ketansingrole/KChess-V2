@@ -15,7 +15,6 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::training::guess::{self, Eval, Evals, Flaw, Grade, Judged};
 use kchess_domain::variant::{Setup, Variant};
-use serde_json::Value;
 use shakmaty::{Color, Position as _};
 
 use super::guess_find::{Found, GameFinder};
@@ -74,10 +73,7 @@ impl Game {
             return Err("That PGN could not be read");
         }
         let header = |key: &str| {
-            root.headers
-                .as_ref()
-                .and_then(|headers| headers.get(key))
-                .and_then(Value::as_str)
+            root.header(key)
                 .filter(|name| !name.is_empty() && *name != "?")
                 .unwrap_or("?")
                 .to_string()

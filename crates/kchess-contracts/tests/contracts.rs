@@ -1,5 +1,10 @@
 //! The contract shapes as frontends rely on them: wire values, defaults and the method table.
 
+#![allow(
+    clippy::disallowed_types,
+    reason = "tests write their fixtures as JSON"
+)]
+
 use kchess_contracts::defaults::default_settings;
 use kchess_contracts::types::*;
 use kchess_domain::variant::{VARIANTS, Variant};
@@ -181,4 +186,26 @@ fn the_user_agent_names_kchess_its_version_and_where_to_reach_it() {
             env!("CARGO_PKG_VERSION")
         )
     );
+}
+
+/// A study command's `op` is the tag it is sent with.
+#[test]
+fn a_study_commands_op_is_its_wire_tag() {
+    use kchess_contracts::types::StudyCommand;
+    let commands = [
+        StudyCommand::Remove { id: "s1".into() },
+        StudyCommand::Rename {
+            id: "s1".into(),
+            name: "Mine".into(),
+        },
+        StudyCommand::Duplicate { id: "s1".into() },
+        StudyCommand::RemoveChapter {
+            id: "s1".into(),
+            chapter_id: "c1".into(),
+        },
+    ];
+    for command in commands {
+        let sent = serde_json::to_value(&command).expect("a command as JSON");
+        assert_eq!(sent["op"], command.op(), "{sent}");
+    }
 }

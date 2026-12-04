@@ -9,7 +9,6 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{IndexPath, Sizable as _, h_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{CoordinateMode, RunKind};
-use serde_json::json;
 use shakmaty::{Color, Square};
 
 use super::run::{self, Drill, DrillRun, Stage};
@@ -367,7 +366,10 @@ impl Drill for KnightPaths {
             RunKind::KnightPath,
             self.record_variant(cx),
             f64::from(self.optimal),
-            json!({ "reached": self.reached, "skipped": self.missed }),
+            [
+                ("reached", self.reached.into()),
+                ("skipped", self.missed.into()),
+            ],
         );
         DrillRun::save(run, cx);
     }

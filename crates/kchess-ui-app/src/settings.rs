@@ -5,17 +5,16 @@
 use crate::log::ResultExt as _;
 use std::time::{Duration, Instant};
 
+use crate::core::{Answer, AppCore, ClientEvent, CoreEvent, Reads};
+use crate::quit::{BoxedSave, Saved};
+use crate::writer::{Store, Writer};
 use futures::StreamExt as _;
 use futures::channel::mpsc;
 use gpui_kit::{App, AppContext as _, Entity, EventEmitter, Global, Task, WeakEntity};
 use kchess_contracts::calls::{CustomThemes, DesktopSettings, SaveDesktopSettings};
+pub use kchess_contracts::setting_key::SettingKey;
 use kchess_contracts::types::{AppTheme, CustomThemeReport, Settings};
 use kchess_contracts::{CoreError, Level};
-use serde_json::Value;
-
-use crate::core::{Answer, AppCore, ClientEvent, CoreEvent, Reads};
-use crate::quit::{BoxedSave, Saved};
-use crate::writer::{Store, Writer};
 
 /// How long edits settle before they are saved.
 const SAVE_DELAY: Duration = Duration::from_millis(400);
@@ -60,12 +59,25 @@ pub struct Edit {
     at: Instant,
 }
 
-/// One setting an edit changed, by its stored name (`soundVolume`).
+/// One setting an edit changed: the settings before and after it, of which `key` is the one
+/// this change is about.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Change {
-    pub key: String,
-    pub before: Value,
-    pub after: Value,
+    pub key: SettingKey,
+    pub before: Settings,
+    pub after: Settings,
+}
+
+impl Change {
+    /// The setting holds something else after than before.
+    pub fn changes(&self) -> bool {
+        !self.key.same(&self.before, &self.after)
+    }
+
+    /// Whether the change turned a yes/no setting on; `None` for any other setting.
+    pub fn switched_on(&self) -> Option<bool> {
+        self.key.switch(&self.after)
+    }
 }
 
 impl Edit {
@@ -401,10 +413,7 @@ impl AppSettings {
                 .collect();
             // Back where it started (a switch turned on and off again): that is a change of
             // its own, which Undo takes back.
-            joined
-                .iter()
-                .any(|change| change.before != change.after)
-                .then_some(joined)
+            joined.iter().any(Change::changes).then_some(joined)
         });
         let edit = Edit {
             id: self.edits,
@@ -471,67 +480,44 @@ fn rebased(base: Settings, failed: Option<&(Settings, Settings, String)>) -> Set
 /// `shown`, with every setting it has not changed from `stored` taken from `next` (another
 /// window's save): this window's own edits stay, still to be saved.
 fn adopt(shown: &Settings, stored: &Settings, next: &Settings) -> Settings {
-    let values = (
-        serde_json::to_value(shown),
-        serde_json::to_value(stored),
-        serde_json::to_value(next),
-    );
-    let (Ok(Value::Object(mut merged)), Ok(Value::Object(stored)), Ok(Value::Object(next))) =
-        values
-    else {
-        return shown.clone();
-    };
-    for (key, value) in next {
-        if merged.get(&key) == stored.get(&key) {
-            merged.insert(key, value);
+    let mut merged = shown.clone();
+    for key in SettingKey::ALL {
+        if key.same(shown, stored) {
+            key.copy(next, &mut merged);
         }
     }
-    serde_json::from_value(Value::Object(merged)).unwrap_or_else(|_| shown.clone())
+    merged
 }
 
-/// Each setting `after` holds differently from `before`, by its stored name, in stored order.
+/// Each setting `after` holds differently from `before`, in stored order.
 pub fn changes(before: &Settings, after: &Settings) -> Vec<Change> {
-    let (Ok(Value::Object(before)), Ok(Value::Object(after))) =
-        (serde_json::to_value(before), serde_json::to_value(after))
-    else {
-        return Vec::new();
-    };
-    after
-        .into_iter()
-        .filter_map(|(key, after)| {
-            let before = before.get(&key).cloned().unwrap_or(Value::Null);
-            (before != after).then_some(Change { key, before, after })
+    kchess_contracts::setting_key::changed(before, after)
+        .map(|key| Change {
+            key,
+            before: before.clone(),
+            after: after.clone(),
         })
         .collect()
 }
 
 /// `settings` with each of `changes` taken back where it still holds its `after` value.
 fn restored(settings: &Settings, changes: &[Change]) -> Settings {
-    let Ok(Value::Object(mut shown)) = serde_json::to_value(settings) else {
-        return settings.clone();
-    };
+    let mut shown = settings.clone();
     for change in changes {
-        if shown.get(&change.key) == Some(&change.after) {
-            shown.insert(change.key.clone(), change.before.clone());
+        if change.key.same(settings, &change.after) {
+            change.key.copy(&change.before, &mut shown);
         }
     }
-    serde_json::from_value(Value::Object(shown)).unwrap_or_else(|_| settings.clone())
+    shown
 }
 
-/// `settings` with each of `keys` (stored names) as `defaults` has it: Restore defaults.
-pub fn reset(settings: &Settings, defaults: &Settings, keys: &[String]) -> Settings {
-    let (Ok(Value::Object(mut shown)), Ok(Value::Object(defaults))) = (
-        serde_json::to_value(settings),
-        serde_json::to_value(defaults),
-    ) else {
-        return settings.clone();
-    };
+/// `settings` with each of `keys` as `defaults` has it: Restore defaults.
+pub fn reset(settings: &Settings, defaults: &Settings, keys: &[SettingKey]) -> Settings {
+    let mut shown = settings.clone();
     for key in keys {
-        if let Some(value) = defaults.get(key) {
-            shown.insert(key.clone(), value.clone());
-        }
+        key.copy(defaults, &mut shown);
     }
-    serde_json::from_value(Value::Object(shown)).unwrap_or_else(|_| settings.clone())
+    shown
 }
 
 /// The app's own preferences, as shown now.
@@ -560,12 +546,12 @@ pub fn flush(cx: &mut App) -> BoxedSave {
 
 #[cfg(test)]
 mod tests {
+    use super::SettingKey;
     use super::{AppSettings, EDIT_WINDOW, Save, adopt, changes, defaults, rebased, restored};
     use crate::core::Reads;
     use crate::writer::{Queued, Writer};
     use futures::channel::mpsc;
     use kchess_contracts::types::Settings;
-    use serde_json::Value;
     use std::time::{Duration, Instant};
 
     #[gpui_kit::test]
@@ -680,19 +666,13 @@ mod tests {
 
     /// The core's `saveDesktopSettings`: what `sent` changed from `base`, over `stored`.
     fn store(stored: &Settings, sent: &Settings, base: &Settings) -> Settings {
-        let (Value::Object(mut merged), Value::Object(sent), Value::Object(base)) = (
-            serde_json::to_value(stored).unwrap(),
-            serde_json::to_value(sent).unwrap(),
-            serde_json::to_value(base).unwrap(),
-        ) else {
-            unreachable!()
-        };
-        for (key, value) in sent {
-            if base.get(&key) != Some(&value) {
-                merged.insert(key, value);
+        let mut merged = stored.clone();
+        for key in SettingKey::ALL {
+            if !key.same(sent, base) {
+                key.copy(sent, &mut merged);
             }
         }
-        serde_json::from_value(Value::Object(merged)).unwrap()
+        merged
     }
 
     fn saves(queue: &mut mpsc::UnboundedReceiver<Queued<Save>>) -> Vec<(Settings, Settings)> {
@@ -803,9 +783,9 @@ mod tests {
         });
         assert_ne!(first.id, last.id, "the newer notice replaces the older");
         assert_eq!(last.changes.len(), 1);
-        assert_eq!(last.changes[0].key, "soundVolume");
-        assert_eq!(last.changes[0].before, serde_json::json!(0.7));
-        assert_eq!(last.changes[0].after, serde_json::json!(0.3));
+        assert_eq!(last.changes[0].key, SettingKey::SoundVolume);
+        assert_eq!(last.changes[0].before.frontend.sound_volume, 0.7);
+        assert_eq!(last.changes[0].after.frontend.sound_volume, 0.3);
     }
 
     #[test]
@@ -817,12 +797,12 @@ mod tests {
         let later = change(&mut this, start + EDIT_WINDOW, |s| {
             s.frontend.sound_volume = 0.3
         });
-        assert_eq!(later.changes[0].before, serde_json::json!(0.5));
+        assert_eq!(later.changes[0].before.frontend.sound_volume, 0.5);
         let other = change(&mut this, start + EDIT_WINDOW, |s| {
             s.frontend.zen_mode = true
         });
         assert_eq!(other.changes.len(), 1);
-        assert_eq!(other.changes[0].key, "zenMode");
+        assert_eq!(other.changes[0].key, SettingKey::ZenMode);
     }
 
     /// A switch turned on and straight off again: Undo turns it back on, not nothing.
@@ -833,8 +813,8 @@ mod tests {
         let start = Instant::now();
         change(&mut this, start, |s| s.frontend.zen_mode = true);
         let back = change(&mut this, start, |s| s.frontend.zen_mode = false);
-        assert_eq!(back.changes[0].before, serde_json::json!(true));
-        assert_eq!(back.changes[0].after, serde_json::json!(false));
+        assert_eq!(back.changes[0].switched_on(), Some(false));
+        assert!(back.changes[0].before.frontend.zen_mode);
     }
 
     #[test]

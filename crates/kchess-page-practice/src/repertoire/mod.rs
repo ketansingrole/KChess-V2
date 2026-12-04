@@ -29,7 +29,6 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_domain::training::openings::{self, ExplorerMove};
 use kchess_domain::training::repetition;
-use serde_json::{Map, json};
 use shakmaty::Color;
 
 use super::run;
@@ -1307,9 +1306,8 @@ impl Repertoire {
         let (Some(mut tree), Some(opening)) = (self.drill.clone(), Self::opening(cx)) else {
             return;
         };
-        let mut headers = Map::new();
-        headers.insert("Event".into(), json!(opening.name));
-        tree.headers = Some(headers);
+        tree.headers = None;
+        tree.set_header("Event", &opening.name);
         let library = cx.global::<StudyHandle>().0.clone();
         let name = library.read(cx).fresh_name(&opening.name);
         self.saving = true;

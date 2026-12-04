@@ -15,6 +15,11 @@
 //! opened once, before `ready`: reopening it for each request put a file open (which antivirus
 //! scanning can hold up on Windows) inside every request's deadline.
 
+#![allow(
+    clippy::disallowed_types,
+    reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; what it answers is typed by `core_api!`"
+)]
+
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::PathBuf;

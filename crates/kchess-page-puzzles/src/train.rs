@@ -237,7 +237,7 @@ fn puzzle_request(core: &AppCore, request: &Request) -> (&'static str, Sent) {
 
 impl PuzzlesPage {
     /// Keep an attempt in the local log; a failed write never interrupts training.
-    fn record(&mut self, attempt: Value, cx: &mut Context<Self>) {
+    fn record(&mut self, attempt: impl serde::Serialize, cx: &mut Context<Self>) {
         let save = as_contract(&attempt).map(|attempt| {
             cx.global::<AppCore>()
                 .request(calls::RecordPuzzleAttempt { attempt })

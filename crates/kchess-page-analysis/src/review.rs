@@ -18,7 +18,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
-use serde_json::{Number, Value, json};
+use serde_json::Number;
 use shakmaty::Color;
 
 use super::AnalysisPage;
@@ -810,16 +810,14 @@ impl AnalysisPage {
     ) -> bool {
         let key = game.key.clone();
         if self.mainline_key() != key {
-            let mut headers = serde_json::Map::new();
-            for (name, header) in [(&game.white, "White"), (&game.black, "Black")] {
-                if let Some(name) = name {
-                    headers.insert(header.into(), json!(name));
-                }
-            }
+            let headers: Vec<(&str, &str)> = [("White", &game.white), ("Black", &game.black)]
+                .into_iter()
+                .filter_map(|(header, name)| Some((header, name.as_deref()?)))
+                .collect();
             let pgn = crate::game::setup_pgn(
                 &kchess_domain::variant::Setup::standard_at(game.fen.clone()),
                 &game.moves,
-                &Value::Object(headers),
+                &headers,
             );
             let Some(pgn) = pgn else {
                 return false;
@@ -1095,8 +1093,17 @@ impl AnalysisPage {
         let analysed = self.game_analysis(cx)?;
         analysed.0.moves.get(index)?.judgment?;
         let moment = kchess_domain::coach::review_moment(&review, index)?;
-        let reason = moment["reason"].as_str().map(str::to_string);
-        let request = serde_json::from_value(moment["request"].clone()).ok()?;
+        let (reason, moment) = (moment.reason, moment.request);
+        let request = kchess_contracts::types::AiRequest {
+            kind: kchess_contracts::types::AiKind::Move,
+            fen: moment.fen,
+            played: Some(moment.played),
+            moves: Vec::new(),
+            best: moment.best,
+            refutation: moment.refutation,
+            mate_before: moment.mate_before.map(f64::from),
+            mate_after: moment.mate_after.map(f64::from),
+        };
         Some(
             v_flex()
                 .gap(px(6.))
