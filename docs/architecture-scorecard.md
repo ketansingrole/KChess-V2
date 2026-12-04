@@ -144,3 +144,4 @@ requests are on `main`.
 | #705 Each crate's tests build with what its test-support code calls, and xtask holds every member to it | Testability, Build and tooling |
 | #706 Pages read "needs reconnect" from their `Loading`, not a flag of their own | Consistency (app) |
 | #707 The engines reach Lichess through a trait in the base crate, and no longer build its client | Layering (core) |
+| #708 Each page crate exports only what other crates use (484 `pub` items to 197), held by `unreachable_pub` | Coupling and API surface (app) |
