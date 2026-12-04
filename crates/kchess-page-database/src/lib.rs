@@ -6,6 +6,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![cfg_attr(
     test,
     allow(
@@ -321,6 +322,179 @@ impl TypedFilters {
 }
 
 impl DatabasePage {
+    /// What the page follows: its filters, its order, its text filters and the databases.
+    fn subscribe(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
+        let mut subscriptions = Self::subscribe_filters(
+            &self.database_select,
+            &self.side_select,
+            &self.rating_select,
+            &self.speed_select,
+            &self.structure_select,
+            cx,
+        );
+        subscriptions.extend(Self::subscribe_order(
+            &self.sort_select,
+            &self.size_select,
+            cx,
+        ));
+        subscriptions.extend(Self::subscribe_inputs(
+            [
+                &self.player_input,
+                &self.event_input,
+                &self.from_input,
+                &self.to_input,
+                &self.min_moves_input,
+                &self.max_moves_input,
+                &self.material_input,
+                &self.pieces_input,
+            ],
+            cx,
+        ));
+        subscriptions.extend(Self::follow_databases(window, cx));
+        subscriptions
+    }
+
+    /// The filters' choices: the database, the side, the rating, the speed and the structure.
+    fn subscribe_filters(
+        database: &Entity<SelectState<Vec<Choice>>>,
+        side: &Entity<SelectState<Vec<Choice>>>,
+        rating: &Entity<SelectState<Vec<Choice>>>,
+        speed: &Entity<SelectState<Vec<Choice>>>,
+        structure: &Entity<SelectState<Vec<Choice>>>,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        vec![
+            cx.subscribe(database, |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                if let SelectEvent::Confirm(Some(value)) = event {
+                    this.choose_database(value.to_string(), cx);
+                }
+            }),
+            cx.subscribe(side, |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                if let SelectEvent::Confirm(Some(value)) = event {
+                    this.side = match value.as_ref() {
+                        "white" => GameDbSide::White,
+                        "black" => GameDbSide::Black,
+                        _ => GameDbSide::Either,
+                    };
+                    this.reload(cx);
+                }
+            }),
+            cx.subscribe(rating, |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                if let SelectEvent::Confirm(Some(value)) = event {
+                    this.min_elo = value.parse::<u32>().ok().filter(|elo| *elo > 0);
+                    this.reload(cx);
+                }
+            }),
+            cx.subscribe(speed, |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                if let SelectEvent::Confirm(Some(value)) = event {
+                    this.speed = speed_of(value);
+                    this.reload(cx);
+                }
+            }),
+            cx.subscribe(
+                structure,
+                |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                    if let SelectEvent::Confirm(Some(value)) = event {
+                        this.structure = structure_of(value);
+                        this.reload(cx);
+                    }
+                },
+            ),
+        ]
+    }
+
+    /// The order and the page's size, kept for the next time the page opens.
+    fn subscribe_order(
+        sort: &Entity<SelectState<Vec<Choice>>>,
+        size: &Entity<SelectState<Vec<Choice>>>,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        vec![
+            cx.subscribe(sort, |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                if let SelectEvent::Confirm(Some(value)) = event {
+                    this.sort = sort_of(value);
+                    let key = sort_key(this.sort);
+                    store(cx, |kept| kept.sort = Some(key.to_string()));
+                    this.reload(cx);
+                }
+            }),
+            cx.subscribe(size, |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                if let SelectEvent::Confirm(Some(value)) = event
+                    && let Ok(size) = value.parse::<usize>()
+                {
+                    this.page_size = size;
+                    store(cx, |kept| kept.page_size = Some(size));
+                    this.reload(cx);
+                }
+            }),
+        ]
+    }
+
+    /// The text filters: typing keeps the last answer's games until the next one comes.
+    fn subscribe_inputs(
+        inputs: [&Entity<InputState>; 8],
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        inputs
+            .into_iter()
+            .map(|input| {
+                cx.subscribe(input, |this, _, event: &InputEvent, cx| {
+                    // Typing keeps the last answer's games until the next one comes, where a choice
+                    // clears them (`reload`): cleared, they flashed the loading line at each key.
+                    if let InputEvent::Change = event {
+                        this.typed(cx);
+                    }
+                })
+            })
+            .collect()
+    }
+
+    /// Help lent again, and the databases: their list, their imports' progress and what each
+    /// import, copy or tidy did.
+    fn follow_databases(window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
+        // Opened as the app starts, the page asks before Lichess has answered whether a game is
+        // in progress: refused, its games are listed once help is lent.
+        let mut subscriptions = vec![Refused::watch(cx, |this| &mut this.refused, Self::load)];
+        let databases = cx.global::<GameDbHandle>().0.clone();
+        subscriptions.push(cx.observe_in(&databases, window, |this, _, window, cx| {
+            this.sync_databases(window, cx);
+            // The page draws the databases' import progress too, and a page is a cached view:
+            // GPUI draws it again only when it is notified, whatever it read while drawing.
+            cx.notify();
+        }));
+        subscriptions.push(cx.subscribe_in(
+            &databases,
+            window,
+            |this, _, event: &GameDbEvent, window, cx| match event {
+                GameDbEvent::PlayerInstalled { database, username } => {
+                    this.show_database(database.clone(), username.clone(), window, cx)
+                }
+                GameDbEvent::LichessInstalled { database } => {
+                    this.show_database(database.clone(), String::new(), window, cx)
+                }
+                GameDbEvent::Copied { database, added } => window.push_notification(
+                    Notification::success(format!(
+                        "{} copied to {}",
+                        widgets::format_counted(*added as f64, "game", "games"),
+                        database.name
+                    )),
+                    cx,
+                ),
+                // The page that asked (Tournaments, Watch) says so.
+                GameDbEvent::TournamentDownloaded { .. }
+                | GameDbEvent::BroadcastDownloaded { .. } => {}
+                GameDbEvent::DuplicatesRemoved { removed } => window.push_notification(
+                    Notification::success(format!(
+                        "{} removed",
+                        widgets::format_counted(*removed as f64, "duplicate", "duplicates")
+                    )),
+                    cx,
+                ),
+            },
+        ));
+        subscriptions
+    }
+
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let kept = stored(cx);
         let sort = sort_of(kept.sort.as_deref().unwrap_or("newest"));
@@ -363,137 +537,6 @@ impl DatabasePage {
         let max_moves_input = field("Max moves", window, cx);
         let material_input = field("Material, e.g. R vs B", window, cx);
         let pieces_input = field("Pieces, e.g. Nd5 vs e6", window, cx);
-        let mut subscriptions = vec![
-            cx.subscribe(
-                &database_select,
-                |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    if let SelectEvent::Confirm(Some(value)) = event {
-                        this.choose_database(value.to_string(), cx);
-                    }
-                },
-            ),
-            cx.subscribe(
-                &side_select,
-                |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    if let SelectEvent::Confirm(Some(value)) = event {
-                        this.side = match value.as_ref() {
-                            "white" => GameDbSide::White,
-                            "black" => GameDbSide::Black,
-                            _ => GameDbSide::Either,
-                        };
-                        this.reload(cx);
-                    }
-                },
-            ),
-            cx.subscribe(
-                &rating_select,
-                |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    if let SelectEvent::Confirm(Some(value)) = event {
-                        this.min_elo = value.parse::<u32>().ok().filter(|elo| *elo > 0);
-                        this.reload(cx);
-                    }
-                },
-            ),
-            cx.subscribe(
-                &speed_select,
-                |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    if let SelectEvent::Confirm(Some(value)) = event {
-                        this.speed = speed_of(value);
-                        this.reload(cx);
-                    }
-                },
-            ),
-            cx.subscribe(
-                &structure_select,
-                |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    if let SelectEvent::Confirm(Some(value)) = event {
-                        this.structure = structure_of(value);
-                        this.reload(cx);
-                    }
-                },
-            ),
-            cx.subscribe(
-                &sort_select,
-                |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    if let SelectEvent::Confirm(Some(value)) = event {
-                        this.sort = sort_of(value);
-                        let key = sort_key(this.sort);
-                        store(cx, |kept| kept.sort = Some(key.to_string()));
-                        this.reload(cx);
-                    }
-                },
-            ),
-            cx.subscribe(
-                &size_select,
-                |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    if let SelectEvent::Confirm(Some(value)) = event
-                        && let Ok(size) = value.parse::<usize>()
-                    {
-                        this.page_size = size;
-                        store(cx, |kept| kept.page_size = Some(size));
-                        this.reload(cx);
-                    }
-                },
-            ),
-        ];
-        for input in [
-            &player_input,
-            &event_input,
-            &from_input,
-            &to_input,
-            &min_moves_input,
-            &max_moves_input,
-            &material_input,
-            &pieces_input,
-        ] {
-            subscriptions.push(cx.subscribe(input, |this, _, event: &InputEvent, cx| {
-                // Typing keeps the last answer's games until the next one comes, where a choice
-                // clears them (`reload`): cleared, they flashed the loading line at each key.
-                if let InputEvent::Change = event {
-                    this.typed(cx);
-                }
-            }));
-        }
-        // Opened as the app starts, the page asks before Lichess has answered whether a game is
-        // in progress: refused, its games are listed once help is lent.
-        subscriptions.push(Refused::watch(cx, |this| &mut this.refused, Self::load));
-        let databases = cx.global::<GameDbHandle>().0.clone();
-        subscriptions.push(cx.observe_in(&databases, window, |this, _, window, cx| {
-            this.sync_databases(window, cx);
-            // The page draws the databases' import progress too, and a page is a cached view:
-            // GPUI draws it again only when it is notified, whatever it read while drawing.
-            cx.notify();
-        }));
-        subscriptions.push(cx.subscribe_in(
-            &databases,
-            window,
-            |this, _, event: &GameDbEvent, window, cx| match event {
-                GameDbEvent::PlayerInstalled { database, username } => {
-                    this.show_database(database.clone(), username.clone(), window, cx)
-                }
-                GameDbEvent::LichessInstalled { database } => {
-                    this.show_database(database.clone(), String::new(), window, cx)
-                }
-                GameDbEvent::Copied { database, added } => window.push_notification(
-                    Notification::success(format!(
-                        "{} copied to {}",
-                        widgets::format_counted(*added as f64, "game", "games"),
-                        database.name
-                    )),
-                    cx,
-                ),
-                // The page that asked (Tournaments, Watch) says so.
-                GameDbEvent::TournamentDownloaded { .. }
-                | GameDbEvent::BroadcastDownloaded { .. } => {}
-                GameDbEvent::DuplicatesRemoved { removed } => window.push_notification(
-                    Notification::success(format!(
-                        "{} removed",
-                        widgets::format_counted(*removed as f64, "duplicate", "duplicates")
-                    )),
-                    cx,
-                ),
-            },
-        ));
         let mut page = DatabasePage {
             focus: cx.focus_handle(),
             database: kept.database,
@@ -531,8 +574,9 @@ impl DatabasePage {
             loading: Loading::default(),
             refused: Refused::default(),
             guessing: None,
-            _subscriptions: subscriptions,
+            _subscriptions: Vec::new(),
         };
+        page._subscriptions = page.subscribe(window, cx);
         page.sync_databases(window, cx);
         page
     }
@@ -1170,9 +1214,9 @@ struct GamesMenu {
 }
 
 impl GamesMenu {
-    fn build(&self, menu: PopupMenu) -> PopupMenu {
-        let (copy, export, merge, delete) =
-            (self.clone(), self.clone(), self.clone(), self.clone());
+    /// One game's items: its players' and event's reports and guessing its moves, then a
+    /// separator; none for a search's games.
+    fn game_items(&self, menu: PopupMenu) -> PopupMenu {
         // A game's players, each with their report.
         let players: Vec<String> = self
             .game
@@ -1227,11 +1271,17 @@ impl GamesMenu {
             }
             None => menu,
         };
-        let menu = if self.game.is_some() {
+        if self.game.is_some() {
             menu.separator()
         } else {
             menu
-        };
+        }
+    }
+
+    fn build(&self, menu: PopupMenu) -> PopupMenu {
+        let (copy, export, merge, delete) =
+            (self.clone(), self.clone(), self.clone(), self.clone());
+        let menu = self.game_items(menu);
         menu.when(!self.busy, |menu| {
             menu.item(
                 PopupMenuItem::new("Copy to database…")
@@ -1305,12 +1355,93 @@ impl Focusable for DatabasePage {
     }
 }
 
-impl Render for DatabasePage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *cx.global::<Palette>();
-        let narrow = window.viewport_size().width < NARROW;
-        let databases = self.databases(cx).len();
-        let busy = cx.global::<GameDbHandle>().0.read(cx).busy(cx);
+impl DatabasePage {
+    /// The database shown: which it is, its games and size, and what may be done with it.
+    fn render_chosen(&self, busy: bool, cx: &Context<Self>, palette: &Palette) -> Div {
+        h_flex()
+            .gap(px(12.))
+            .flex_wrap()
+            .child(
+                div().w(px(240.)).child(
+                    Select::new(&self.database_select)
+                        .small()
+                        .accessibility_label("Database"),
+                ),
+            )
+            .children(self.shown_database(cx).map(|info| {
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child(format!(
+                        "{} · {}",
+                        widgets::format_counted(info.games as f64, "game", "games"),
+                        widgets::format_bytes(info.bytes as f64)
+                    ))
+            }))
+            .child(div().flex_1())
+            .children(
+                self.shown_database(cx)
+                    .and_then(|info| info.player.clone())
+                    .filter(|_| !busy)
+                    .map(|earlier| {
+                        Button::new("database-update-player")
+                            .ghost()
+                            .small()
+                            .icon(icon("refresh-cw"))
+                            .label("Update games")
+                            .on_click(move |_, window, cx| {
+                                player::open(Some(earlier.clone()), window, cx)
+                            })
+                    }),
+            )
+            .children(
+                self.shown_database(cx)
+                    .and_then(|info| info.lichess_rating)
+                    .filter(|_| !busy)
+                    .map(|rating| {
+                        Button::new("database-update-lichess")
+                            .ghost()
+                            .small()
+                            .icon(icon("plus"))
+                            .label("Add a month")
+                            .on_click(move |_, window, cx| lichess::open(Some(rating), window, cx))
+                    }),
+            )
+            .children(
+                self.shown_database(cx)
+                    .filter(|info| !busy && info.source != DatabaseSource::Own)
+                    .cloned()
+                    .map(tidy_button),
+            )
+            .when(
+                !busy && self.shown_database(cx).is_some_and(manage::renamable),
+                |row| {
+                    row.child(
+                        Button::new("database-rename")
+                            .ghost()
+                            .small()
+                            .icon(icon("pencil"))
+                            .label("Rename")
+                            .on_click(cx.listener(|this, _, window, cx| this.rename(window, cx))),
+                    )
+                },
+            )
+            .when(!busy, |row| {
+                row.child(
+                    Button::new("database-delete")
+                        .ghost()
+                        .small()
+                        .icon(icon("trash-2"))
+                        .label("Delete database")
+                        .on_click(cx.listener(|this, _, window, cx| this.delete(window, cx))),
+                )
+            })
+    }
+
+    /// Import, the downloads' menu and Manage. Import is the page's main action; the downloads
+    /// share one menu beside it, their sizes in their names, so the row keeps three weights
+    /// rather than five equal buttons.
+    fn render_downloads(&self, busy: bool, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let masters = self
             .databases(cx)
             .iter()
@@ -1319,122 +1450,10 @@ impl Render for DatabasePage {
             .databases(cx)
             .iter()
             .any(|info| info.source == DatabaseSource::Tcec);
-        // The database's own row sits under the downloads, so the downloads stay put when a
-        // database is listed after the page first draws ("Your games" is built as games sync).
-        let chosen = (databases > 0).then(|| {
-            h_flex()
-                .gap(px(12.))
-                .flex_wrap()
-                .child(
-                    div().w(px(240.)).child(
-                        Select::new(&self.database_select)
-                            .small()
-                            .accessibility_label("Database"),
-                    ),
-                )
-                .children(self.shown_database(cx).map(|info| {
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(format!(
-                            "{} · {}",
-                            widgets::format_counted(info.games as f64, "game", "games"),
-                            widgets::format_bytes(info.bytes as f64)
-                        ))
-                }))
-                .child(div().flex_1())
-                .children(
-                    self.shown_database(cx)
-                        .and_then(|info| info.player.clone())
-                        .filter(|_| !busy)
-                        .map(|earlier| {
-                            Button::new("database-update-player")
-                                .ghost()
-                                .small()
-                                .icon(icon("refresh-cw"))
-                                .label("Update games")
-                                .on_click(move |_, window, cx| {
-                                    player::open(Some(earlier.clone()), window, cx)
-                                })
-                        }),
-                )
-                .children(
-                    self.shown_database(cx)
-                        .and_then(|info| info.lichess_rating)
-                        .filter(|_| !busy)
-                        .map(|rating| {
-                            Button::new("database-update-lichess")
-                                .ghost()
-                                .small()
-                                .icon(icon("plus"))
-                                .label("Add a month")
-                                .on_click(move |_, window, cx| {
-                                    lichess::open(Some(rating), window, cx)
-                                })
-                        }),
-                )
-                .children(
-                    self.shown_database(cx)
-                        .filter(|info| !busy && info.source != DatabaseSource::Own)
-                        .cloned()
-                        .map(|info| {
-                            let (copies, names) = (info.clone(), info);
-                            Button::new("database-tidy")
-                                .ghost()
-                                .small()
-                                .icon(icon("eraser"))
-                                .label("Tidy up")
-                                .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-                                    let (copies, names) = (copies.clone(), names.clone());
-                                    menu.item(
-                                        PopupMenuItem::new("Remove duplicate games…")
-                                            .icon(icon("copy"))
-                                            .on_click(move |_, window, cx| {
-                                                tidy::remove_duplicates(copies.clone(), window, cx)
-                                            }),
-                                    )
-                                    .item(
-                                        PopupMenuItem::new("Merge player names…")
-                                            .icon(icon("users"))
-                                            .on_click(move |_, window, cx| {
-                                                tidy::merge_names(names.clone(), window, cx)
-                                            }),
-                                    )
-                                })
-                        }),
-                )
-                .when(
-                    !busy && self.shown_database(cx).is_some_and(manage::renamable),
-                    |row| {
-                        row.child(
-                            Button::new("database-rename")
-                                .ghost()
-                                .small()
-                                .icon(icon("pencil"))
-                                .label("Rename")
-                                .on_click(
-                                    cx.listener(|this, _, window, cx| this.rename(window, cx)),
-                                ),
-                        )
-                    },
-                )
-                .when(!busy, |row| {
-                    row.child(
-                        Button::new("database-delete")
-                            .ghost()
-                            .small()
-                            .icon(icon("trash-2"))
-                            .label("Delete database")
-                            .on_click(cx.listener(|this, _, window, cx| this.delete(window, cx))),
-                    )
-                })
-        });
-        // Import is the page's main action; the downloads share one menu beside it, their sizes
-        // in their names, so the row keeps three weights rather than five equal buttons.
-        let downloads = h_flex()
+        h_flex()
             .gap(px(12.))
             .flex_wrap()
-            .child(game_db::import_card(cx, true, &palette))
+            .child(game_db::import_card(cx, true, palette))
             .when(!busy, |row| {
                 row.child(
                     Button::new("database-add")
@@ -1486,7 +1505,176 @@ impl Render for DatabasePage {
                     .label("Manage")
                     .tooltip("Every database, its size and the space they take")
                     .on_click(|_, window, cx| manage::open(window, cx)),
-            );
+            )
+    }
+
+    /// The games: the filters, the position searched for, a page of games with what may be done
+    /// with all of them, and where the database's games come from.
+    fn render_games(&self, narrow: bool, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
+        let first_page = self.loading.busy() && self.games.is_empty();
+        let content = if first_page {
+            div()
+                .p(px(24.))
+                .child(widgets::loading_rows(
+                    "database-games-loading",
+                    "Loading games…",
+                    6,
+                    palette,
+                ))
+                .into_any_element()
+        } else if let Some(error) = self.loading.error() {
+            div()
+                .p(px(24.))
+                .text_color(palette.error)
+                .child(error.clone())
+                .into_any_element()
+        } else if self.games.is_empty() {
+            widgets::empty_state(
+                icon("search"),
+                "No games match these filters",
+                None,
+                palette,
+            )
+            .into_any_element()
+        } else {
+            self.render_rows(narrow, cx, palette)
+        };
+        let paged = !first_page && self.loading.error().is_none() && self.total > 0;
+        let pages = self.total.div_ceil(self.page_size).max(1);
+        let pager = div().pt(px(12.)).child(
+            widgets::pager(
+                "database",
+                self.page,
+                pages,
+                cx.listener(|this, page: &usize, _, cx| {
+                    this.page = *page;
+                    this.load(cx);
+                }),
+            )
+            .range(self.page_size, self.total)
+            .page_size(&self.size_select),
+        );
+        let position = self.render_position(cx, palette);
+        let attribution = self
+            .shown_database(cx)
+            .and_then(|info| info.attribution.clone())
+            .map(|text| {
+                div()
+                    .text_size(px(11.))
+                    .text_color(palette.text_muted)
+                    .child(text)
+            });
+        // Every game the search finds, whatever its page: copied, saved or deleted at once.
+        let found = self.render_found(paged, cx);
+        v_flex()
+            .gap(px(12.))
+            .child(self.render_toolbar(cx, palette))
+            .children(position)
+            .child(
+                widgets::card(palette)
+                    .p(px(12.))
+                    .children(found)
+                    .child(content)
+                    .when(paged, |card| card.child(pager)),
+            )
+            .children(attribution)
+            .into_any_element()
+    }
+
+    /// The position the games are searched for, with a way back to any position.
+    fn render_position(
+        &self,
+        cx: &Context<Self>,
+        palette: &Palette,
+    ) -> Option<impl IntoElement + use<>> {
+        self.position.clone().map(|fen| {
+            h_flex()
+                .gap(px(8.))
+                .text_size(px(12.))
+                .text_color(palette.text_muted)
+                .child(icon("crosshair").size(px(14.)))
+                .child(
+                    div()
+                        .truncate()
+                        .child(format!("Games with the position {fen}")),
+                )
+                .child(
+                    Button::new("database-position-clear")
+                        .ghost()
+                        .small()
+                        .icon(icon("x"))
+                        .accessibility_label("Any position")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.position = None;
+                            this.reload(cx);
+                        })),
+                )
+        })
+    }
+
+    /// Every game the search finds, whatever its page: copied, saved or deleted at once.
+    fn render_found(
+        &self,
+        paged: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        self.found(cx).filter(|_| paged).map(|chosen| {
+            let count = self.total as u64;
+            let menu = self.games_menu(chosen, count, None, cx);
+            h_flex().justify_end().pb(px(4.)).child(
+                Button::new("database-found")
+                    .ghost()
+                    .small()
+                    .icon(icon("ellipsis"))
+                    .label(format!(
+                        "All {}",
+                        widgets::format_counted(count as f64, "game", "games")
+                    ))
+                    .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| {
+                        menu.build(popup)
+                    }),
+            )
+        })
+    }
+}
+
+/// Tidy up a database: remove its duplicate games or merge its players' names.
+fn tidy_button(info: DatabaseInfo) -> impl IntoElement {
+    let (copies, names) = (info.clone(), info);
+    Button::new("database-tidy")
+        .ghost()
+        .small()
+        .icon(icon("eraser"))
+        .label("Tidy up")
+        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+            let (copies, names) = (copies.clone(), names.clone());
+            menu.item(
+                PopupMenuItem::new("Remove duplicate games…")
+                    .icon(icon("copy"))
+                    .on_click(move |_, window, cx| {
+                        tidy::remove_duplicates(copies.clone(), window, cx)
+                    }),
+            )
+            .item(
+                PopupMenuItem::new("Merge player names…")
+                    .icon(icon("users"))
+                    .on_click(move |_, window, cx| tidy::merge_names(names.clone(), window, cx)),
+            )
+        })
+}
+
+impl Render for DatabasePage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = *cx.global::<Palette>();
+        let narrow = window.viewport_size().width < NARROW;
+        let databases = self.databases(cx).len();
+        let busy = cx.global::<GameDbHandle>().0.read(cx).busy(cx);
+        // The database's own row sits under the downloads, so the downloads stay put when a
+        // database is listed after the page first draws ("Your games" is built as games sync).
+        let chosen = (databases > 0).then(|| self.render_chosen(busy, cx, &palette));
+        // Import is the page's main action; the downloads share one menu beside it, their sizes
+        // in their names, so the row keeps three weights rather than five equal buttons.
+        let downloads = self.render_downloads(busy, cx, &palette);
         let header = v_flex().gap(px(12.)).child(downloads).children(chosen);
         let body = if databases == 0 {
             // Drawn as the place a file goes, which is what it asks for.
@@ -1507,112 +1695,7 @@ impl Render for DatabasePage {
                 ))
                 .into_any_element()
         } else {
-            let first_page = self.loading.busy() && self.games.is_empty();
-            let content = if first_page {
-                div()
-                    .p(px(24.))
-                    .child(widgets::loading_rows(
-                        "database-games-loading",
-                        "Loading games…",
-                        6,
-                        &palette,
-                    ))
-                    .into_any_element()
-            } else if let Some(error) = self.loading.error() {
-                div()
-                    .p(px(24.))
-                    .text_color(palette.error)
-                    .child(error.clone())
-                    .into_any_element()
-            } else if self.games.is_empty() {
-                widgets::empty_state(
-                    icon("search"),
-                    "No games match these filters",
-                    None,
-                    &palette,
-                )
-                .into_any_element()
-            } else {
-                self.render_rows(narrow, cx, &palette)
-            };
-            let paged = !first_page && self.loading.error().is_none() && self.total > 0;
-            let pages = self.total.div_ceil(self.page_size).max(1);
-            let pager = div().pt(px(12.)).child(
-                widgets::pager(
-                    "database",
-                    self.page,
-                    pages,
-                    cx.listener(|this, page: &usize, _, cx| {
-                        this.page = *page;
-                        this.load(cx);
-                    }),
-                )
-                .range(self.page_size, self.total)
-                .page_size(&self.size_select),
-            );
-            let position = self.position.clone().map(|fen| {
-                h_flex()
-                    .gap(px(8.))
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(icon("crosshair").size(px(14.)))
-                    .child(
-                        div()
-                            .truncate()
-                            .child(format!("Games with the position {fen}")),
-                    )
-                    .child(
-                        Button::new("database-position-clear")
-                            .ghost()
-                            .small()
-                            .icon(icon("x"))
-                            .accessibility_label("Any position")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.position = None;
-                                this.reload(cx);
-                            })),
-                    )
-            });
-            let attribution = self
-                .shown_database(cx)
-                .and_then(|info| info.attribution.clone())
-                .map(|text| {
-                    div()
-                        .text_size(px(11.))
-                        .text_color(palette.text_muted)
-                        .child(text)
-                });
-            // Every game the search finds, whatever its page: copied, saved or deleted at once.
-            let found = self.found(cx).filter(|_| paged).map(|chosen| {
-                let count = self.total as u64;
-                let menu = self.games_menu(chosen, count, None, cx);
-                h_flex().justify_end().pb(px(4.)).child(
-                    Button::new("database-found")
-                        .ghost()
-                        .small()
-                        .icon(icon("ellipsis"))
-                        .label(format!(
-                            "All {}",
-                            widgets::format_counted(count as f64, "game", "games")
-                        ))
-                        .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| {
-                            menu.build(popup)
-                        }),
-                )
-            });
-            v_flex()
-                .gap(px(12.))
-                .child(self.render_toolbar(cx, &palette))
-                .children(position)
-                .child(
-                    widgets::card(&palette)
-                        .p(px(12.))
-                        .children(found)
-                        .child(content)
-                        .when(paged, |card| card.child(pager)),
-                )
-                .children(attribution)
-                .into_any_element()
+            self.render_games(narrow, cx, &palette)
         };
         div()
             .id("database-page")
