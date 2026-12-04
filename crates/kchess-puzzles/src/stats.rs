@@ -9,6 +9,7 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_app::log::ResultExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Days, Username};
 use kchess_contracts::types::{
@@ -270,9 +271,11 @@ impl PuzzleStats {
                 if !this.loading.answered(turn) {
                     return;
                 }
-                this.profile = profile.unwrap_or_default();
-                this.history = history.unwrap_or_default();
-                this.storm = storm.ok();
+                // The dashboard below is the page's answer; these fill in beside it, so a failure
+                // leaves its part empty and is logged.
+                this.profile = profile.warn_on_err().unwrap_or_default();
+                this.history = history.warn_on_err().unwrap_or_default();
+                this.storm = storm.warn_on_err();
                 match dashboard {
                     Ok(Reply::NeedsReconnect) => {
                         this.dashboard = None;
