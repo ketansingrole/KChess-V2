@@ -691,10 +691,18 @@ pub fn page_key<A: Copy>(keys: &[PageKey<A>], key: &str) -> Option<A> {
         .map(|entry| entry.action)
 }
 
-gpui_kit::actions!(
-    kchess,
-    [
-        /// A new game on the page shown (⌘N): a page's `ActionRole::New` action.
-        New
-    ]
-);
+pub use actions::*;
+
+#[expect(
+    clippy::disallowed_types,
+    reason = "GPUI builds an action from its JSON in a keymap (Action::build)"
+)]
+mod actions {
+    gpui_kit::actions!(
+        kchess,
+        [
+            /// A new game on the page shown (⌘N): a page's `ActionRole::New` action.
+            New
+        ]
+    );
+}

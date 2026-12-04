@@ -1,6 +1,5 @@
 //! The arguments of the puzzle, training-run and voice-log methods.
 
-use serde::de::{self, Visitor};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -11,8 +10,8 @@ use super::*;
 use crate::types::{
     LocalLadderQuery, LocalPuzzleQuery, PUZZLE_DIFFICULTIES, PUZZLE_TRAIN_MODES, Puzzle,
     PuzzleAttemptInput, PuzzleProgressQuery, PuzzleRequest, PuzzleSolveRequest, PuzzleWrongMove,
-    RUN_KINDS, RunInput, RunKind, VOICE_OUTCOMES, VOICE_SOURCES, VoiceAttemptInput, VoiceUpdate,
-    VoiceWord,
+    RUN_KINDS, RunDetailValue, RunInput, RunKind, VOICE_OUTCOMES, VOICE_SOURCES, VoiceAttemptInput,
+    VoiceUpdate, VoiceWord,
 };
 
 const ATTEMPT: &str = "Invalid puzzle attempt.";
@@ -395,50 +394,13 @@ impl Validate for RunKind {
     }
 }
 
-/// One value of a run's detail: a string, number or flag.
-#[derive(schemars::JsonSchema)]
-#[schemars(untagged)]
-enum DetailValue {
-    Flag(bool),
-    Number(f64),
-    Text(String),
-}
-
-impl<'de> Deserialize<'de> for DetailValue {
-    fn deserialize<D: de::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct Scalar;
-        impl Visitor<'_> for Scalar {
-            type Value = DetailValue;
-            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str("a string, number or boolean")
-            }
-            fn visit_bool<E: de::Error>(self, b: bool) -> Result<DetailValue, E> {
-                Ok(DetailValue::Flag(b))
-            }
-            fn visit_i64<E: de::Error>(self, n: i64) -> Result<DetailValue, E> {
-                Ok(DetailValue::Number(n as f64))
-            }
-            fn visit_u64<E: de::Error>(self, n: u64) -> Result<DetailValue, E> {
-                Ok(DetailValue::Number(n as f64))
-            }
-            fn visit_f64<E: de::Error>(self, n: f64) -> Result<DetailValue, E> {
-                Ok(DetailValue::Number(n))
-            }
-            fn visit_str<E: de::Error>(self, text: &str) -> Result<DetailValue, E> {
-                Ok(DetailValue::Text(text.to_owned()))
-            }
-        }
-        deserializer.deserialize_any(Scalar)
-    }
-}
-
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentRun {
     kind: String,
     variant: String,
     score: f64,
-    detail: crate::types::Keyed<DetailValue>,
+    detail: crate::types::RunDetail,
 }
 
 impl Validate for RunInput {
@@ -459,29 +421,23 @@ impl Validate for RunInput {
             String::new,
         )?;
         within(sent.score, 0.0, 1_000_000.0, None, "score")?;
-        let mut detail = serde_json::Map::new();
-        for (key, value) in &sent.detail.0 {
+        for (key, value) in sent.detail.iter() {
             matches(key, patterns::run_detail_key, msg, "", "")?;
             let path = format!("detail.{key}");
-            let value = match value {
-                DetailValue::Text(text) => {
-                    max_chars(text, 80, None, &path)?;
-                    Value::String(text.clone())
-                }
-                DetailValue::Number(n) => {
+            match value {
+                RunDetailValue::Text(text) => max_chars(text, 80, None, &path)?,
+                RunDetailValue::Number(n) => {
                     ensure(n.is_finite(), None, &path, || "a finite number".into())?;
-                    serde_json::Number::from_f64(*n).map_or(Value::Null, Value::Number)
                 }
-                DetailValue::Flag(flag) => Value::Bool(*flag),
-            };
-            detail.insert(key.clone(), value);
+                RunDetailValue::Flag(_) => {}
+            }
         }
         max_items(&sent.detail.0, 20, msg, "")?;
         Ok(RunInput {
             kind: wire(sent.kind)?,
             variant: sent.variant,
             score: sent.score,
-            detail,
+            detail: sent.detail,
         })
     }
 }
@@ -746,7 +702,7 @@ mod tests {
             ("detail", detail),
         ]);
         let run = check::<RunInput>(run).unwrap();
-        let keys: Vec<&String> = run.detail.keys().collect();
+        let keys: Vec<&str> = run.detail.iter().map(|(key, _)| key).collect();
         assert_eq!(keys, ["b", "a"]);
     }
 

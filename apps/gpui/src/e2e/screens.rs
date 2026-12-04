@@ -737,7 +737,7 @@ fn seed_due(cx: &mut HeadlessAppContext) {
                         kind: kchess_contracts::types::RunKind::Endgame,
                         variant: drill.into(),
                         score: 0.,
-                        detail: serde_json::Map::new(),
+                        detail: kchess_contracts::types::RunDetail::default(),
                     },
                 })
         });

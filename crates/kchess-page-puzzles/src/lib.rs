@@ -4,6 +4,13 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
@@ -33,7 +40,6 @@ use kchess_contracts::types::{
     Puzzle, PuzzleAttempt, PuzzleAttemptOutcome, PuzzleProgress, PuzzleProgressQuery,
 };
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
-use serde_json::Value;
 use shakmaty::Color;
 
 use crate::core::AppCore;

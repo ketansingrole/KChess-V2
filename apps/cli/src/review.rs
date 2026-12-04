@@ -3,13 +3,12 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::check::ReviewKey;
-use kchess_contracts::types::{ReviewRequest, ReviewStatus, StoredReview};
+use kchess_contracts::types::{Judgment, ReviewRequest, ReviewSide, ReviewStatus, StoredReview};
 use kchess_domain::pgn::parse_pgn;
 use kchess_domain::records::review::review_key;
 use kchess_domain::replay::replay_positions_in;
 use kchess_domain::review::{analyse, san_to_uci};
 use kchess_domain::variant::Variant;
-use serde_json::{Value, json};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::core::{ClientEvent, CoreClient, CoreEvent};
@@ -119,36 +118,54 @@ pub fn main_line(pgn: &str) -> Result<Line, String> {
 }
 
 /// Each side's figures and the faulted moves, numbered as in the game.
-pub fn report(line: &Line, review: &StoredReview) -> Result<Value, String> {
+pub fn report(line: &Line, review: &StoredReview) -> Result<Report, String> {
     let analysis =
         analyse(review).map_err(|reason| format!("The review could not be read: {reason}."))?;
-    let faults: Vec<Value> = analysis
+    let faults: Vec<Fault> = analysis
         .moves
         .iter()
         .zip(&line.sans)
         .enumerate()
         .filter_map(|(ply, (verdict, san))| {
             let judgment = verdict.judgment?;
-            Some(json!({
-                "move": move_number(&line.fen, ply),
-                "color": kchess_domain::color::name(verdict.color),
-                "san": san,
-                "judgment": judgment,
-            }))
+            Some(Fault {
+                number: move_number(&line.fen, ply),
+                color: kchess_domain::color::name(verdict.color),
+                san: san.clone(),
+                judgment,
+            })
         })
         .collect();
-    Ok(json!({
-        "white": analysis.white,
-        "black": analysis.black,
-        "faults": faults,
-    }))
+    Ok(Report {
+        white: analysis.white,
+        black: analysis.black,
+        faults,
+    })
+}
+
+/// What `review` prints: each side's figures and the moves Stockfish faults.
+#[derive(serde::Serialize, Debug)]
+pub struct Report {
+    white: ReviewSide,
+    black: ReviewSide,
+    faults: Vec<Fault>,
+}
+
+/// A faulted move, numbered as in the game.
+#[derive(serde::Serialize, Debug, PartialEq)]
+struct Fault {
+    #[serde(rename = "move")]
+    number: usize,
+    color: &'static str,
+    san: String,
+    judgment: Judgment,
 }
 
 pub async fn run(
     core: &CoreClient,
     events: &mut UnboundedReceiver<ClientEvent>,
     pgn: &str,
-) -> Result<Value, String> {
+) -> Result<Report, String> {
     let line = main_line(pgn)?;
     core.request(calls::ResumeOnline {}).await?;
     // A queued request answers null; the finished review arrives as an update.
@@ -200,7 +217,7 @@ pub async fn run(
 
 #[cfg(test)]
 mod tests {
-    use super::{ReviewStatus, Variant, failure, main_line, report};
+    use super::{Fault, Judgment, ReviewStatus, Variant, failure, main_line, report};
     use serde_json::json;
 
     /// The line's key is the one the core stores its review under, made from the core's reading
@@ -332,10 +349,15 @@ mod tests {
         .expect("a stored review");
         let report = report(&line, &review).expect("a report");
         assert_eq!(
-            report["faults"],
-            json!([{ "move": 10, "color": "black", "san": "Qg4", "judgment": "blunder" }])
+            report.faults,
+            [Fault {
+                number: 10,
+                color: "black",
+                san: "Qg4".into(),
+                judgment: Judgment::Blunder,
+            }]
         );
-        assert_eq!(report["black"]["blunder"], json!(1));
-        assert_eq!(report["white"]["blunder"], json!(0));
+        assert_eq!(report.black.blunder, 1);
+        assert_eq!(report.white.blunder, 0);
     }
 }

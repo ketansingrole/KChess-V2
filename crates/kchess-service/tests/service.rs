@@ -3,6 +3,10 @@
 //! the runtime folder in the environment, so it runs in a binary of its own (`service_start.rs`).
 
 #![allow(
+    clippy::disallowed_types,
+    reason = "tests write their fixtures as JSON"
+)]
+#![allow(
     clippy::disallowed_methods,
     reason = "a test waits for the programs it runs, on its own thread (allowed: some platforms run none)"
 )]

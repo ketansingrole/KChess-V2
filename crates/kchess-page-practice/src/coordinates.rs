@@ -12,7 +12,6 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{CoordinateMode, RunKind, RunRecord};
-use serde_json::{Value, json};
 use shakmaty::{Color, Square};
 
 use super::run::{self, Drill, DrillRun, Stage, Tally};
@@ -493,7 +492,7 @@ impl Coordinates {
             .filter_map(|color| {
                 let mut scores: Vec<f64> = runs
                     .iter()
-                    .filter(|entry| entry.detail.get("side").and_then(Value::as_str) == Some(color))
+                    .filter(|entry| kchess_ui_app::runs::text(entry, "side") == Some(color))
                     .map(|entry| entry.score)
                     .collect();
                 scores.reverse();
@@ -572,11 +571,19 @@ impl Drill for Coordinates {
             RunKind::Coordinates,
             self.record_variant(cx),
             f64::from(self.tally.score),
-            json!({
-                "mistakes": self.tally.mistakes,
-                "accuracy": self.tally.accuracy(),
-                "side": if self.orientation == Color::White { "white" } else { "black" },
-            }),
+            [
+                ("mistakes", self.tally.mistakes.into()),
+                ("accuracy", self.tally.accuracy().into()),
+                (
+                    "side",
+                    if self.orientation == Color::White {
+                        "white"
+                    } else {
+                        "black"
+                    }
+                    .into(),
+                ),
+            ],
         );
         DrillRun::save(run, cx);
     }

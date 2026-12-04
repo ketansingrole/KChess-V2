@@ -8,6 +8,14 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
+
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
@@ -29,8 +37,9 @@ pub mod quit;
 pub mod reviews;
 pub mod runs;
 #[cfg(any(test, feature = "test-support"))]
-// Test code, which other crates' tests build too.
-#[allow(clippy::unwrap_used, clippy::expect_used)]
+// Test code, which other crates' tests build too: it records each call's arguments as the core's
+// checks read them, JSON.
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::disallowed_types)]
 pub mod scripted;
 pub mod setting_notice;
 pub mod settings;
