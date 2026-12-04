@@ -561,63 +561,50 @@ impl HistoryPage {
             .disabled(busy)
             .on_click(cx.listener(|this, _, window, cx| this.sync_lichess(window, cx)));
         if count == 0 {
-            let body = if has_accounts {
-                widgets::empty_state(
-                    icon("history"),
-                    "No saved online games",
-                    Some("Sync games to get started".into()),
-                    palette,
-                )
-                .child(h_flex().mt(px(12.)).child(sync))
-            } else {
-                widgets::empty_state(
-                    icon("history"),
-                    "No saved online games",
-                    Some("Follow a Lichess player, or add your Chess.com username".into()),
-                    palette,
-                )
-                .child(
-                    h_flex()
-                        .mt(px(12.))
-                        .gap(px(8.))
-                        .child(
-                            Button::new("lichess-follow")
-                                .primary()
-                                .icon(icon("user-plus"))
-                                .label("Follow a player")
-                                .on_click(|_, window, cx| {
-                                    kchess_ui_nav::shell::open(Page::Friends, window, cx)
-                                }),
-                        )
-                        .child(
-                            Button::new("history-chesscom")
-                                .outline()
-                                .label("Add Chess.com")
-                                .on_click(|_, window, cx| {
-                                    kchess_ui_nav::shell::open_settings(
-                                        kchess_ui_nav::sections::Section::Accounts,
-                                        window,
-                                        cx,
-                                    )
-                                }),
-                        )
-                        .child(
-                            Button::new("lichess-analyse")
-                                .outline()
-                                .label("Analyse a PGN")
-                                .on_click(|_, window, cx| {
-                                    kchess_ui_nav::shell::open(Page::Analysis, window, cx)
-                                }),
-                        ),
-                )
-            };
+            let body = lichess_empty(has_accounts, sync, palette);
             return widgets::card(palette)
                 .py(px(30.))
                 .child(body)
                 .into_any_element();
         }
         let tab = &self.lichess;
+        let toolbar = self.render_lichess_toolbar(sync, cx, palette);
+        // Nothing to page until the first page comes: under the loading line, the pager went
+        // down the page with the games.
+        let paged = !tab.loading_first_page() && tab.loading.error().is_none();
+        let body = self.render_lichess_games(cx, palette);
+        let pages = tab.total.div_ceil(tab.page_size).max(1);
+        let pager = div().pt(px(12.)).child(
+            widgets::pager(
+                "lichess",
+                tab.page,
+                pages,
+                cx.listener(|this, page: &usize, _, cx| {
+                    this.lichess.page = *page;
+                    this.load_lichess(cx);
+                }),
+            )
+            .range(tab.page_size, tab.total)
+            .page_size(&tab.size_select),
+        );
+        v_flex()
+            .gap(px(16.))
+            .child(toolbar)
+            .child(
+                widgets::card(palette)
+                    .p(px(12.))
+                    .child(body)
+                    .when(paged, |card| card.child(pager)),
+            )
+            .into_any_element()
+    }
+
+    /// The online games' filters: the account, the result, rated or casual and the search, a way
+    /// to clear them, and Sync games (`sync`).
+    fn render_lichess_toolbar(&self, sync: Button, cx: &Context<Self>, palette: &Palette) -> Div {
+        let tab = &self.lichess;
         let filtered = self.lichess_filtered();
+        let accounts = crate::accounts::handle(cx);
         let chosen = RESULTS
             .iter()
             .position(|(key, _)| *key == tab.result)
@@ -645,7 +632,7 @@ impl HistoryPage {
             palette,
         );
         let several = accounts.read(cx).all().len() > 1;
-        let toolbar = h_flex()
+        h_flex()
             .flex_wrap()
             .gap(px(8.))
             .when(several, |row| {
@@ -681,11 +668,13 @@ impl HistoryPage {
                 )
             })
             .child(div().flex_1())
-            .child(sync);
-        // Nothing to page until the first page comes: under the loading line, the pager went
-        // down the page with the games.
-        let paged = !tab.loading_first_page() && tab.loading.error().is_none();
-        let body = if tab.loading_first_page() {
+            .child(sync)
+    }
+
+    /// The online games' page of games: loading, its failure, none matching, or each game's row.
+    fn render_lichess_games(&self, cx: &Context<Self>, palette: &Palette) -> AnyElement {
+        let tab = &self.lichess;
+        if tab.loading_first_page() {
             div()
                 .p(px(24.))
                 .child(widgets::loading_rows(
@@ -756,31 +745,61 @@ impl HistoryPage {
                 })
                 .collect();
             v_flex().child(head).children(rows).into_any_element()
-        };
-        let pages = tab.total.div_ceil(tab.page_size).max(1);
-        let pager = div().pt(px(12.)).child(
-            widgets::pager(
-                "lichess",
-                tab.page,
-                pages,
-                cx.listener(|this, page: &usize, _, cx| {
-                    this.lichess.page = *page;
-                    this.load_lichess(cx);
-                }),
-            )
-            .range(tab.page_size, tab.total)
-            .page_size(&tab.size_select),
-        );
-        v_flex()
-            .gap(px(16.))
-            .child(toolbar)
-            .child(
-                widgets::card(palette)
-                    .p(px(12.))
-                    .child(body)
-                    .when(paged, |card| card.child(pager)),
-            )
-            .into_any_element()
+        }
+    }
+}
+
+/// The online games with none saved: Sync games (`sync`) with an account, else ways to add one.
+fn lichess_empty(has_accounts: bool, sync: Button, palette: &Palette) -> Div {
+    if has_accounts {
+        widgets::empty_state(
+            icon("history"),
+            "No saved online games",
+            Some("Sync games to get started".into()),
+            palette,
+        )
+        .child(h_flex().mt(px(12.)).child(sync))
+    } else {
+        widgets::empty_state(
+            icon("history"),
+            "No saved online games",
+            Some("Follow a Lichess player, or add your Chess.com username".into()),
+            palette,
+        )
+        .child(
+            h_flex()
+                .mt(px(12.))
+                .gap(px(8.))
+                .child(
+                    Button::new("lichess-follow")
+                        .primary()
+                        .icon(icon("user-plus"))
+                        .label("Follow a player")
+                        .on_click(|_, window, cx| {
+                            kchess_ui_nav::shell::open(Page::Friends, window, cx)
+                        }),
+                )
+                .child(
+                    Button::new("history-chesscom")
+                        .outline()
+                        .label("Add Chess.com")
+                        .on_click(|_, window, cx| {
+                            kchess_ui_nav::shell::open_settings(
+                                kchess_ui_nav::sections::Section::Accounts,
+                                window,
+                                cx,
+                            )
+                        }),
+                )
+                .child(
+                    Button::new("lichess-analyse")
+                        .outline()
+                        .label("Analyse a PGN")
+                        .on_click(|_, window, cx| {
+                            kchess_ui_nav::shell::open(Page::Analysis, window, cx)
+                        }),
+                ),
+        )
     }
 }
 
