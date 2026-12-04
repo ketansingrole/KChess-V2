@@ -104,6 +104,47 @@ mod tests {
         }
     }
 
+    /// A member's lines that name a workspace crate by its path rather than through
+    /// `[workspace.dependencies]`; `kchess-hack` stays per package, as `cargo hakari` writes it.
+    fn by_path(manifest: &str) -> Vec<String> {
+        manifest
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.starts_with("kchess-") && !line.starts_with("kchess-hack"))
+            .filter(|line| line.contains("path"))
+            .map(str::to_string)
+            .collect()
+    }
+
+    /// A member names another workspace crate as `kchess-core.workspace = true`, so a moved crate
+    /// changes one line of the root manifest.
+    #[test]
+    fn members_name_workspace_crates_through_the_workspace() {
+        let root = root();
+        let manifest = std::fs::read_to_string(root.join("Cargo.toml")).expect("the root manifest");
+        let mut found = Vec::new();
+        for member in members(&manifest) {
+            let text = std::fs::read_to_string(root.join(&member).join("Cargo.toml"))
+                .expect("a member's manifest");
+            for line in by_path(&text) {
+                found.push(format!(
+                    "{member}/Cargo.toml: `{line}`: write `<crate>.workspace = true` and add its \
+                     path to the root Cargo.toml's [workspace.dependencies]"
+                ));
+            }
+        }
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn a_workspace_crate_named_by_path_is_found() {
+        let manifest = "[dependencies]\nkchess-core.workspace = true\nkchess-hack = { version = \"0.1\", path = \"../kchess-hack\" }\nkchess-domain = { path = \"../kchess-domain\" }\n";
+        assert_eq!(
+            by_path(manifest),
+            ["kchess-domain = { path = \"../kchess-domain\" }"]
+        );
+    }
+
     #[test]
     fn every_dependency_is_named_in_its_members_rust() {
         let root = root();
