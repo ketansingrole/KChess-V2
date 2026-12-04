@@ -467,41 +467,13 @@ impl BulkPairings {
         })
     }
 
-    fn bulk_card(
-        &self,
-        index: usize,
-        bulk: &BulkPairing,
-        cx: &mut Context<Self>,
-        palette: &Palette,
-    ) -> Div {
-        let players = Self::players(cx);
-        let connected = |name: &str| players.iter().any(|known| known.eq_ignore_ascii_case(name));
+    /// A bulk pairing's actions: start its clocks and save its games once paired, else cancel it.
+    fn bulk_actions(&self, index: usize, bulk: &BulkPairing, cx: &Context<Self>) -> Div {
         let busy = self.acting.busy();
         let paired = bulk.paired_at.is_some();
-        let variant = Variant::from_key(&bulk.variant)
-            .map_or(bulk.variant.clone(), |variant| variant.label().to_string());
-        let summary = format!(
-            "{} {} · {} · {} · {}",
-            bulk.games.len(),
-            if bulk.games.len() == 1 {
-                "game"
-            } else {
-                "games"
-            },
-            clock_label(bulk),
-            variant,
-            if bulk.rated { "Rated" } else { "Casual" },
-        );
-        let mut when = match bulk.paired_at {
-            Some(at) => format!("Paired {}", time_label(at)),
-            None => format!("Pairs at {}", time_label(bulk.pair_at)),
-        };
-        if let Some(at) = bulk.start_clocks_at {
-            when.push_str(&format!(" · Clocks start {}", time_label(at)));
-        }
         let id = bulk.id.clone();
         let (start_id, cancel_id, saved) = (id.clone(), id.clone(), bulk.clone());
-        let actions = h_flex()
+        h_flex()
             .gap(px(8.))
             .when(paired, |row| {
                 row.child(
@@ -555,61 +527,107 @@ impl BulkPairings {
                             )
                         }),
                 )
-            });
-        let games = bulk.games.iter().enumerate().map(|(game_index, game)| {
-            let (id, white, black) = (game.id.clone(), game.white.clone(), game.black.clone());
-            let both = connected(&white) && connected(&black);
-            let open_id = id.clone();
-            h_flex()
-                .gap(px(8.))
-                .items_center()
-                .text_size(px(13.))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(format!("@{white} – @{black}")),
+            })
+    }
+
+    /// A game of a bulk pairing, to open or start the clocks of once paired.
+    fn bulk_game(
+        &self,
+        (index, game_index): (usize, usize),
+        game: &kchess_contracts::types::BulkGame,
+        (paired, players): (bool, &[String]),
+        cx: &Context<Self>,
+    ) -> Div {
+        let busy = self.acting.busy();
+        let (id, white, black) = (game.id.clone(), game.white.clone(), game.black.clone());
+        let connected = |name: &str| players.iter().any(|known| known.eq_ignore_ascii_case(name));
+        let both = connected(&white) && connected(&black);
+        let open_id = id.clone();
+        h_flex()
+            .gap(px(8.))
+            .items_center()
+            .text_size(px(13.))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(format!("@{white} – @{black}")),
+            )
+            .when(paired, |row| {
+                row.child(
+                    Button::new(SharedString::from(format!(
+                        "bulk-game-open-{index}-{game_index}"
+                    )))
+                    .small()
+                    .ghost()
+                    .icon(icon("eye"))
+                    .label("Open")
+                    .on_click(move |_, window, cx| {
+                        crate::pages::online::open_game(&open_id, window, cx)
+                    }),
                 )
-                .when(paired, |row| {
+                .when(both, |row| {
                     row.child(
                         Button::new(SharedString::from(format!(
-                            "bulk-game-open-{index}-{game_index}"
+                            "bulk-game-clocks-{index}-{game_index}"
                         )))
                         .small()
                         .ghost()
-                        .icon(icon("eye"))
-                        .label("Open")
-                        .on_click(move |_, window, cx| {
-                            crate::pages::online::open_game(&open_id, window, cx)
-                        }),
+                        .icon(icon("timer"))
+                        .label("Start clocks")
+                        .accessibility_label(SharedString::from(format!(
+                            "Start the clocks of @{white} – @{black}"
+                        )))
+                        .disabled(busy)
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                this.start_game_clocks(
+                                    id.clone(),
+                                    white.clone(),
+                                    black.clone(),
+                                    window,
+                                    cx,
+                                )
+                            },
+                        )),
                     )
-                    .when(both, |row| {
-                        row.child(
-                            Button::new(SharedString::from(format!(
-                                "bulk-game-clocks-{index}-{game_index}"
-                            )))
-                            .small()
-                            .ghost()
-                            .icon(icon("timer"))
-                            .label("Start clocks")
-                            .accessibility_label(SharedString::from(format!(
-                                "Start the clocks of @{white} – @{black}"
-                            )))
-                            .disabled(busy)
-                            .on_click(cx.listener(
-                                move |this, _, window, cx| {
-                                    this.start_game_clocks(
-                                        id.clone(),
-                                        white.clone(),
-                                        black.clone(),
-                                        window,
-                                        cx,
-                                    )
-                                },
-                            )),
-                        )
-                    })
                 })
+            })
+    }
+
+    fn bulk_card(
+        &self,
+        index: usize,
+        bulk: &BulkPairing,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> Div {
+        let players = Self::players(cx);
+        let paired = bulk.paired_at.is_some();
+        let variant = Variant::from_key(&bulk.variant)
+            .map_or(bulk.variant.clone(), |variant| variant.label().to_string());
+        let summary = format!(
+            "{} {} · {} · {} · {}",
+            bulk.games.len(),
+            if bulk.games.len() == 1 {
+                "game"
+            } else {
+                "games"
+            },
+            clock_label(bulk),
+            variant,
+            if bulk.rated { "Rated" } else { "Casual" },
+        );
+        let mut when = match bulk.paired_at {
+            Some(at) => format!("Paired {}", time_label(at)),
+            None => format!("Pairs at {}", time_label(bulk.pair_at)),
+        };
+        if let Some(at) = bulk.start_clocks_at {
+            when.push_str(&format!(" · Clocks start {}", time_label(at)));
+        }
+        let actions = self.bulk_actions(index, bulk, cx);
+        let games = bulk.games.iter().enumerate().map(|(game_index, game)| {
+            self.bulk_game((index, game_index), game, (paired, &players), cx)
         });
         v_flex()
             .gap(px(8.))
@@ -688,92 +706,89 @@ impl BulkPairings {
             ))
     }
 
+    /// A game to schedule: White and Black, and removing it when there are others.
+    fn pair_row(&self, index: usize, row: &PairRow, several: bool, cx: &Context<Self>) -> Div {
+        h_flex()
+            .gap(px(8.))
+            .items_center()
+            .child(div().flex_1().child(
+                Select::new(&row.white).accessibility_label(SharedString::from(format!(
+                    "White in game {}",
+                    index + 1
+                ))),
+            ))
+            .child(div().text_size(px(13.)).child("vs"))
+            .child(div().flex_1().child(
+                Select::new(&row.black).accessibility_label(SharedString::from(format!(
+                    "Black in game {}",
+                    index + 1
+                ))),
+            ))
+            .when(several, |line| {
+                line.child(
+                    Button::new(("bulk-remove-pair", index))
+                        .small()
+                        .ghost()
+                        .icon(icon("x"))
+                        .accessibility_label(SharedString::from(format!(
+                            "Remove game {}",
+                            index + 1
+                        )))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if let Some(form) = &mut this.form {
+                                form.pairs.remove(index);
+                            }
+                            cx.notify();
+                        })),
+                )
+            })
+    }
+
+    /// What went wrong, Back, and Schedule games.
+    fn form_footer(&self, form: &Form, palette: &Palette, cx: &Context<Self>) -> impl IntoElement {
+        let busy = self.acting.busy();
+        widgets::dialog_footer(
+            self.acting
+                .error()
+                .cloned()
+                .map(|error| ("bulk-error", error)),
+            None,
+            [
+                Button::new("bulk-back")
+                    .ghost()
+                    .label("Back")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.form = None;
+                        this.acting.clear_error();
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+                Button::new("bulk-schedule")
+                    .primary()
+                    .icon(icon("swords"))
+                    .label("Schedule games")
+                    .loading(busy)
+                    .disabled(busy || form.pairs.is_empty())
+                    .on_click(cx.listener(|this, _, window, cx| this.schedule(window, cx)))
+                    .into_any_element(),
+            ],
+            palette,
+        )
+    }
+
     fn form_view(&self, form: &Form, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let correspondence = Self::correspondence(form, cx);
         let standard = Self::chosen(&form.variant, cx) == "standard";
-        let busy = self.acting.busy();
         let several = form.pairs.len() > 1;
         let pair = |a: Div, b: Div| h_flex().gap(px(16.)).child(a.flex_1()).child(b.flex_1());
-        let rows =
-            form.pairs.iter().enumerate().map(|(index, row)| {
-                h_flex()
-                    .gap(px(8.))
-                    .items_center()
-                    .child(
-                        div()
-                            .flex_1()
-                            .child(Select::new(&row.white).accessibility_label(
-                                SharedString::from(format!("White in game {}", index + 1)),
-                            )),
-                    )
-                    .child(div().text_size(px(13.)).child("vs"))
-                    .child(
-                        div()
-                            .flex_1()
-                            .child(Select::new(&row.black).accessibility_label(
-                                SharedString::from(format!("Black in game {}", index + 1)),
-                            )),
-                    )
-                    .when(several, |line| {
-                        line.child(
-                            Button::new(("bulk-remove-pair", index))
-                                .small()
-                                .ghost()
-                                .icon(icon("x"))
-                                .accessibility_label(SharedString::from(format!(
-                                    "Remove game {}",
-                                    index + 1
-                                )))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if let Some(form) = &mut this.form {
-                                        form.pairs.remove(index);
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                    })
-            });
-        let switch = |id: &'static str, label: &'static str, on: bool, set: fn(&mut Form, bool)| {
-            h_flex()
-                .justify_between()
-                .text_size(px(14.))
-                .child(label)
-                .child(
-                    Switch::new(id)
-                        .large()
-                        .checked(on)
-                        .accessibility_label(label)
-                        .on_click(cx.listener(move |this, checked: &bool, _, cx| {
-                            if let Some(form) = &mut this.form {
-                                set(form, *checked);
-                            }
-                            cx.notify();
-                        })),
-                )
-        };
-        let rules = BulkRule::ALL.iter().map(|rule| {
-            let rule = *rule;
-            let on = form.rules.contains(&rule);
-            h_flex()
-                .justify_between()
-                .text_size(px(14.))
-                .child(rule_label(rule))
-                .child(
-                    Switch::new(SharedString::from(format!("bulk-rule-{}", rule.key())))
-                        .large()
-                        .checked(on)
-                        .accessibility_label(rule_label(rule))
-                        .on_click(cx.listener(move |this, checked: &bool, _, cx| {
-                            if let Some(form) = &mut this.form {
-                                form.rules.retain(|known| *known != rule);
-                                if *checked {
-                                    form.rules.push(rule);
-                                }
-                            }
-                            cx.notify();
-                        })),
-                )
-        });
+        let rows = form
+            .pairs
+            .iter()
+            .enumerate()
+            .map(|(index, row)| self.pair_row(index, row, several, cx));
+        let rules = BulkRule::ALL
+            .iter()
+            .map(|rule| rule_switch(*rule, form.rules.contains(rule), cx));
         v_flex()
             .gap(px(14.))
             .child(widgets::field(
@@ -845,44 +860,21 @@ impl BulkPairings {
                     palette,
                 ))
             })
-            .child(switch("bulk-rated", "Rated", form.rated, |form, on| {
-                form.rated = on
-            }))
-            .child(switch(
-                "bulk-message",
-                "Message the players their game",
+            .child(form_switch(
+                ("bulk-rated", "Rated"),
+                form.rated,
+                |form, on| form.rated = on,
+                cx,
+            ))
+            .child(form_switch(
+                ("bulk-message", "Message the players their game"),
                 form.message,
                 |form, on| form.message = on,
+                cx,
             ))
             .children(rules)
             .children(self.reconnect_notice())
-            .child(widgets::dialog_footer(
-                self.acting
-                    .error()
-                    .cloned()
-                    .map(|error| ("bulk-error", error)),
-                None,
-                [
-                    Button::new("bulk-back")
-                        .ghost()
-                        .label("Back")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.form = None;
-                            this.acting.clear_error();
-                            cx.notify();
-                        }))
-                        .into_any_element(),
-                    Button::new("bulk-schedule")
-                        .primary()
-                        .icon(icon("swords"))
-                        .label("Schedule games")
-                        .loading(busy)
-                        .disabled(busy || form.pairs.is_empty())
-                        .on_click(cx.listener(|this, _, window, cx| this.schedule(window, cx)))
-                        .into_any_element(),
-                ],
-                palette,
-            ))
+            .child(self.form_footer(form, palette, cx))
     }
 }
 
@@ -898,4 +890,52 @@ impl Render for BulkPairings {
         };
         div().id("bulk-pairings").child(body)
     }
+}
+
+/// A switch of the form, writing its choice into the form.
+fn form_switch(
+    (id, label): (&'static str, &'static str),
+    on: bool,
+    set: fn(&mut Form, bool),
+    cx: &Context<BulkPairings>,
+) -> Div {
+    h_flex()
+        .justify_between()
+        .text_size(px(14.))
+        .child(label)
+        .child(
+            Switch::new(id)
+                .large()
+                .checked(on)
+                .accessibility_label(label)
+                .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+                    if let Some(form) = &mut this.form {
+                        set(form, *checked);
+                    }
+                    cx.notify();
+                })),
+        )
+}
+
+/// A rule of the games, on or off.
+fn rule_switch(rule: BulkRule, on: bool, cx: &Context<BulkPairings>) -> Div {
+    h_flex()
+        .justify_between()
+        .text_size(px(14.))
+        .child(rule_label(rule))
+        .child(
+            Switch::new(SharedString::from(format!("bulk-rule-{}", rule.key())))
+                .large()
+                .checked(on)
+                .accessibility_label(rule_label(rule))
+                .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+                    if let Some(form) = &mut this.form {
+                        form.rules.retain(|known| *known != rule);
+                        if *checked {
+                            form.rules.push(rule);
+                        }
+                    }
+                    cx.notify();
+                })),
+        )
 }
