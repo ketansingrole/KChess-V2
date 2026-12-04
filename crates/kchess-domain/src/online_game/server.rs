@@ -16,7 +16,7 @@ fn lenient<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(
 }
 
 /// One event of the game or event stream; a type the game has no use for is `Other`.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum ServerEvent {
     GameStart {
@@ -58,7 +58,7 @@ impl ServerEvent {
 }
 
 /// The game a `gameStart` or `gameFinish` names.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameRef {
     #[serde(default, deserialize_with = "lenient")]
@@ -96,7 +96,7 @@ impl GameRef {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct Opponent {
     #[serde(default, deserialize_with = "lenient")]
     pub id: Option<String>,
@@ -104,19 +104,20 @@ pub struct Opponent {
     pub username: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[schemars(rename = "ServerStatus")]
 pub struct Status {
     #[serde(default, deserialize_with = "lenient")]
     pub name: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct Compat {
     #[serde(default, deserialize_with = "lenient")]
     pub board: Option<bool>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct OpponentGone {
     #[serde(default, deserialize_with = "lenient")]
@@ -127,7 +128,8 @@ pub struct OpponentGone {
     pub claim_win_in_seconds: Option<f64>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[schemars(rename = "ServerChatLine")]
 pub struct ChatLine {
     #[serde(default, deserialize_with = "lenient")]
     pub id: Option<String>,
@@ -140,7 +142,7 @@ pub struct ChatLine {
 }
 
 /// A `gameState`, or the `state` of a `gameFull`.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameState {
     #[serde(default, deserialize_with = "lenient")]
@@ -193,7 +195,7 @@ impl GameState {
 }
 
 /// The first-move timer.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Expiration {
     #[serde(default, deserialize_with = "lenient")]
@@ -203,7 +205,7 @@ pub struct Expiration {
 }
 
 /// The first event of a game's stream: the game and its state.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameFull {
     #[serde(default, deserialize_with = "lenient")]
@@ -231,7 +233,8 @@ pub struct GameFull {
 }
 
 /// A real-time game's clock, in milliseconds.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[schemars(rename = "ServerClock")]
 pub struct Clock {
     #[serde(default, deserialize_with = "lenient")]
     pub initial: Option<f64>,
@@ -239,14 +242,14 @@ pub struct Clock {
     pub increment: Option<f64>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct VariantKey {
     #[serde(default, deserialize_with = "lenient")]
     pub key: Option<String>,
 }
 
 /// A side of a `gameFull`: a Lichess account, or Stockfish at a level.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Player {
     #[serde(default, deserialize_with = "lenient")]

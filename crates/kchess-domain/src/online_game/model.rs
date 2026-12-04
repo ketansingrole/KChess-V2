@@ -43,20 +43,21 @@ crate::wire_enum!(
 );
 
 /// `{ initial, increment }` in seconds.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ClockConfig {
     pub initial: f64,
     pub increment: f64,
 }
 
 /// The last game, kept for a rematch.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FinishedGame {
     pub id: String,
     pub account: String,
     pub opponent: String,
     #[serde(with = "color::by_name")]
+    #[schemars(with = "color::ColorName")]
     pub color: Color,
     pub rated: bool,
     pub setup: Setup,
@@ -70,7 +71,7 @@ pub struct FinishedGame {
 
 /// The game's state, with the connection epoch and the request generation (a newer request
 /// supersedes every earlier one). Absent options are `null` on the wire.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Model {
     pub online_phase: GamePhase,
@@ -79,6 +80,7 @@ pub struct Model {
     pub online_connection: Option<OnlineConnection>,
     pub online_moves: Vec<String>,
     #[serde(with = "color::by_name")]
+    #[schemars(with = "color::ColorName")]
     pub online_color: Color,
     pub online_opponent: String,
     pub online_opponent_rating: Option<f64>,
@@ -120,7 +122,7 @@ pub struct Model {
 }
 
 /// A line of a game's chat: who said it, what, and in which room.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ChatEntry {
     pub user: Option<String>,
     pub text: Option<String>,
@@ -169,7 +171,7 @@ impl ChatHeard {
 }
 
 /// What the host read at the moment of a transition.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Ctx {
     pub now: f64,
@@ -178,7 +180,7 @@ pub struct Ctx {
 }
 
 /// One effect for the driver, in order; `warn` and `failed` take the cause the driver caught.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(tag = "effect", rename_all = "camelCase")]
 pub enum Effect {
     Warn {
@@ -237,7 +239,7 @@ pub enum Call {
 }
 
 /// The game a real-time seek left: a correspondence game being played, to go back to.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Left {
     pub id: String,
     pub account: String,
@@ -245,7 +247,7 @@ pub struct Left {
 
 /// What a call `begin` made needs to settle its reply. `generation` is the request's: a newer
 /// request supersedes it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Pending {
     Start {
@@ -331,14 +333,14 @@ pub enum Reply {
 }
 
 /// The game in progress `resumeOnline` put back on the board, and its account.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct Resumed {
     pub id: String,
     pub account: String,
 }
 
 /// What a transition returns to its driver; the state changed in place.
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Default, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Outcome {
     pub effects: Vec<Effect>,
@@ -353,7 +355,7 @@ pub struct Outcome {
 }
 
 /// The board's view of the state.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct View {
     /// The live position.
@@ -369,12 +371,13 @@ pub struct View {
 
 /// The challenge that starts a rematch of a finished game: its opponent and clock, colours
 /// swapped. A set-up position is sent only for standard rules.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Rematch {
     pub target: String,
     pub account: String,
     #[serde(with = "color::by_name")]
+    #[schemars(with = "color::ColorName")]
     pub color: Color,
     pub rated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]

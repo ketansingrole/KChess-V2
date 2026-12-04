@@ -426,7 +426,7 @@ pub fn spoken_square(text: &str) -> Option<String> {
 }
 
 /// What a phrase said to the board editor asks for.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum EditorAction {
     Clear,
@@ -588,7 +588,7 @@ fn matching_moves(pos: &VariantPosition, spoken: Spoken) -> Vec<(String, String)
 }
 
 /// What a phrase said at a board means.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SpokenMove {
     Confirm,
@@ -601,7 +601,7 @@ pub enum SpokenMove {
 }
 
 /// One legal move a phrase could mean; castling in standard UCI (e1g1) outside Chess960.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct MoveChoice {
     pub uci: String,
     pub san: String,

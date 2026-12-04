@@ -32,7 +32,7 @@ union!(#[doc = "Progress stage of the puzzle database download."] PuzzleDbPhase 
     Failed = "failed",
 });
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleGlicko {
     #[serde(
@@ -40,18 +40,20 @@ pub struct PuzzleGlicko {
         skip_serializing_if = "Option::is_none",
         with = "js_number::option"
     )]
+    #[schemars(with = "Option<f64>")]
     pub rating: Option<f64>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
         with = "js_number::option"
     )]
+    #[schemars(with = "Option<f64>")]
     pub deviation: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provisional: Option<bool>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleRequest {
     /// Connected account to train as; empty trains anonymously (no rating, nothing recorded).
@@ -64,10 +66,11 @@ pub struct PuzzleRequest {
         skip_serializing_if = "Option::is_none",
         with = "kchess_domain::color::option_by_name"
     )]
+    #[schemars(with = "Option<kchess_domain::color::ColorName>")]
     pub color: Option<Color>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleDraw {
     /// Absent when Lichess has no puzzle left for this theme and difficulty.
@@ -78,7 +81,7 @@ pub struct PuzzleDraw {
     pub glicko: Option<PuzzleGlicko>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleSolveRequest {
     pub account: String,
@@ -89,7 +92,7 @@ pub struct PuzzleSolveRequest {
     pub rated: bool,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleSolveResult {
     /// Rating change Lichess applied; absent for unrated results, null when Lichess sent none.
@@ -101,7 +104,7 @@ pub struct PuzzleSolveResult {
     pub rating_diff: Option<Option<i64>>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleActivityEntry {
     /// When it was played, in ms since the epoch; null when Lichess did not say.
@@ -111,7 +114,7 @@ pub struct PuzzleActivityEntry {
 }
 
 /// A move the player tried first at one of their moves of a puzzle, instead of the solution's.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleWrongMove {
     /// The index in the solution of the move it was played instead of.
@@ -120,7 +123,7 @@ pub struct PuzzleWrongMove {
 }
 
 /// A training attempt as the board saw it at its first verdict, for the local log (`puzzles.db`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleAttemptInput {
     pub puzzle: Puzzle,
@@ -143,7 +146,7 @@ pub struct PuzzleAttemptInput {
     pub wrong_moves: Option<Vec<PuzzleWrongMove>>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleAttempt {
     pub id: i64,
@@ -166,7 +169,7 @@ pub struct PuzzleAttempt {
 }
 
 /// Attempts by outcome, and player moves found of those tried (found plus each ending wrong move).
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleTotals {
     pub attempts: i64,
@@ -180,7 +183,7 @@ pub struct PuzzleTotals {
 }
 
 /// The local attempt log, summarized. Retries are listed but not counted.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleProgress {
     /// Newest first.
@@ -194,7 +197,7 @@ pub struct PuzzleProgress {
 
 /// A puzzle missed at least once in the attempt log, and when it comes back: its
 /// spaced-repetition card, from its attempts in order.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct PuzzleCard {
     /// As its latest attempt kept it.
     pub puzzle: Puzzle,
@@ -202,7 +205,7 @@ pub struct PuzzleCard {
 }
 
 /// Which local day is today, and how many recent attempts to list.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleProgressQuery {
     pub today: String,
@@ -210,7 +213,7 @@ pub struct PuzzleProgressQuery {
 }
 
 /// A puzzle-database download or import in progress (or finished), streamed to the window.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleDbProgress {
     pub phase: PuzzleDbPhase,
@@ -236,7 +239,7 @@ impl PuzzleDbPhase {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleDbStatus {
     pub installed: bool,
@@ -249,7 +252,7 @@ pub struct PuzzleDbStatus {
     pub busy: bool,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalPuzzleQuery {
     /// A theme or, as Lichess's puzzle angles allow, an opening key.
@@ -262,7 +265,7 @@ pub struct LocalPuzzleQuery {
     pub count: u32,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalLadderQuery {
     pub from: u32,
@@ -272,7 +275,7 @@ pub struct LocalLadderQuery {
 
 /// The puzzles of a theme the account failed on Lichess in the last days and has not solved
 /// since, to play again.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleReplay {
     pub days: u32,
@@ -285,7 +288,7 @@ pub struct PuzzleReplay {
 }
 
 /// A Lichess puzzle race's results.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleRace {
     pub id: String,
@@ -301,7 +304,7 @@ pub struct PuzzleRace {
 }
 
 /// One racer and their score.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RacePlayer {
     pub name: String,

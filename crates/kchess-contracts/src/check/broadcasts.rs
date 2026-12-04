@@ -13,7 +13,9 @@ use crate::types::{
 pub type BroadcastPageNumber = Bounded<1, 1000>;
 
 /// A player of a broadcast tournament, as Lichess finds them: their FIDE id, or else their name.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct BroadcastPlayerId(pub String);
 

@@ -1,5 +1,5 @@
 //! KChess's app services over GPUI: what the pages read and write besides their views. The core
-//! as the app holds it (`core`), the Lichess and Chess.com accounts (`accounts`), Settings (`settings`), view preferences (`prefs`), the games
+//! as the app holds it (`core`), the Lichess and Chess.com accounts (`accounts`), Settings (`settings`), view preferences (`prefs`) and the board's size among them (`board_size`), the games
 //! played (`played`), reviews (`reviews`), timed runs (`runs`), the study library (`studies`), whether the computer is
 //! online (`network`), the log (`log`), what a crash leaves in it (`crashes`), saving everything before quitting (`quit`), loading states
 //! (`loading`), timers (`timer`), the writers that save to the core in order (`writer`) and the watch on calls that block the UI thread (`slow_calls`).
@@ -20,6 +20,7 @@
 use kchess_hack as _;
 
 pub mod accounts;
+pub mod board_size;
 pub mod core;
 pub mod crashes;
 #[cfg(any(test, feature = "test-support"))]

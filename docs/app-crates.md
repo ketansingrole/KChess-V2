@@ -174,6 +174,54 @@ is for the build times above (an edit in a page crate rebuilds it and the app af
 app's floor no longer falls much with each page that leaves), not for how often pages change.
 Measure those times again before moving another page.
 
+### Beside the board, 2026-12-03
+
+Every page waited for four crates built one after another: `kchess-ui`, `kchess-app`,
+`kchess-board` (22,100 lines) and `kchess-nav`, which depended on the board. Two moves made that
+chain shorter and its fattest link thinner:
+
+- **`kchess-nav` no longer names the board**, so it builds beside it. What it used came out from
+  under it: a game stepped through move by move (`replay`) went to `kchess-history`, its one
+  user; the board's size the player chose to `kchess_app::board_size` (the handle that drags it
+  stays in the board); whether a page has the keys (`kchess_ui::keys::page_has_keys`) and the
+  player lines' sizes to `kchess-ui`.
+- **Sounds and voice left the board for `crates/kchess-audio`** (4,000 lines with rodio, cpal and
+  their macOS and Windows code), which depends on `kchess-ui` and `kchess-app` alone and so
+  builds beside the board too. The board re-exports `sound`, `voice` and `microphone`, so no
+  page changed.
+
+xtask's `the_shell_and_the_sounds_build_beside_the_board` holds both crates off the board.
+
+The same Linux container (4 cores), `cargo build -p kchess-gpui`, the mean of eight runs (each
+edit made and undone four times): before (`main` at 67a8586), the first move alone, and both:
+
+| Edit | Before | `kchess-nav` beside | Both |
+| --- | --- | --- | --- |
+| A string in a page still in the app (`pages/insights.rs`) | 6.1 s | 5.4 s | 5.3 s |
+| A string in a page that moved (`kchess-history`) | 6.4 s | 6.5 s | 5.6 s |
+| A string in the theme (`kchess-ui`) | 11.6 s | 11.0 s | 10.3 s |
+| A field added to `theme::Palette` | 32.1 s | 32.1 s | 29.4 s |
+| A string in the board (`kchess-board`, `widgets/moves.rs`) | 9.8 s | 9.1 s | 8.4 s |
+| A string in the shell (`kchess-nav`, `page.rs`) | 8.2 s | 7.7 s | 7.7 s |
+
+What follows from it:
+
+- **Every edit got faster or stayed level, none slower.** The runs spread by about half a second,
+  so the first move alone is level within it; with both, every edit under the pages is 0.5 to
+  2.7 s faster.
+- **The board was the long link, not the number of links.** `cargo build --timings` after the
+  `Palette` field: before, `kchess-board` took 10.5 s and `kchess-nav` started only once the board's
+  metadata was out; after, the board takes 7.2 s with `kchess-nav` (0.7 s) and `kchess-audio`
+  (1.4 s) beside it, and the pages finish 1.1 s sooner.
+- **The app crate is now most of an edit under every crate**: 15 to 18 s of the `Palette` field's
+  29 to 32 s is `kchess-gpui` itself, which starts after the last page. Thinning the crates under
+  the pages further buys at most what is left before it starts.
+
+`kchess-audio` keeps the board's `test-support` switch for what its tests pin (the microphone a
+test sets, the sounds played): those replace the real microphone and output rather than add
+helpers, so they cannot be always built; the board's `test-support` turns it on, so no build
+configuration is added.
+
 ## The order
 
 Moving code out of the app can make edits to it slower until the app is small (above): some

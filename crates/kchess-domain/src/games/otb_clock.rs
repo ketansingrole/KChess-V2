@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 /// A face of the clock.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Side {
     Top,
@@ -22,7 +22,7 @@ impl Side {
 }
 
 /// A value for each face.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Faces<T> {
     pub top: T,
     pub bottom: T,
@@ -45,7 +45,7 @@ impl<T: Copy> Faces<T> {
 }
 
 /// The times set before a session: the top player's minutes, the bottom's, and the increment.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
     pub minutes: f64,
@@ -53,7 +53,7 @@ pub struct Config {
     pub increment: f64,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct OtbClock {
     pub config: Config,

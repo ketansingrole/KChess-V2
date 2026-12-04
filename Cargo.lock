@@ -4576,6 +4576,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "kchess-audio"
+version = "2026.11.11"
+dependencies = [
+ "base64 0.23.1",
+ "block2 0.6.2",
+ "cpal",
+ "futures",
+ "gpui-kit",
+ "kchess-app",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-ui",
+ "objc2 0.6.5",
+ "objc2-av-foundation",
+ "rodio",
+ "rust-embed",
+ "serde_json",
+ "windows 0.62.2",
+ "windows-registry 0.100.0",
+]
+
+[[package]]
 name = "kchess-background"
 version = "2026.11.11"
 dependencies = [
@@ -4594,15 +4617,13 @@ dependencies = [
 name = "kchess-board"
 version = "2026.11.11"
 dependencies = [
- "base64 0.23.1",
- "block2 0.6.2",
- "cpal",
  "dirs 7.0.0",
  "futures",
  "gpui-kit",
  "image",
  "jiff",
  "kchess-app",
+ "kchess-audio",
  "kchess-books",
  "kchess-contracts",
  "kchess-domain",
@@ -4612,17 +4633,12 @@ dependencies = [
  "kchess-recognise",
  "kchess-testkit",
  "kchess-ui",
- "objc2 0.6.5",
- "objc2-av-foundation",
  "resvg 0.50.0",
- "rodio",
  "rust-embed",
  "serde",
  "serde_json",
  "shakmaty",
  "tempfile",
- "windows 0.62.2",
- "windows-registry 0.100.0",
 ]
 
 [[package]]
@@ -4676,6 +4692,7 @@ dependencies = [
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
+ "schemars",
  "serde",
  "serde_json",
 ]
@@ -4889,6 +4906,7 @@ dependencies = [
  "memchr",
  "regex",
  "regex-syntax",
+ "schemars",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -5036,6 +5054,7 @@ dependencies = [
  "rustix",
  "rustls",
  "rustls-webpki",
+ "schemars",
  "serde",
  "serde_core",
  "serde_json",
@@ -5141,7 +5160,6 @@ version = "2026.11.11"
 dependencies = [
  "gpui-kit",
  "kchess-app",
- "kchess-board",
  "kchess-contracts",
  "kchess-domain",
  "kchess-hack",

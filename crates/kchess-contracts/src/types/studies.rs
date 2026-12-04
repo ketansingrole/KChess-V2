@@ -2,7 +2,7 @@
 
 use super::*;
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessStudy {
     pub id: String,
@@ -10,7 +10,7 @@ pub struct LichessStudy {
     pub updated_at: i64,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StudySyncRequest {
     pub account: String,
@@ -20,13 +20,13 @@ pub struct StudySyncRequest {
 }
 
 /// Where `exportToLichessStudy` added the game: the study's id.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct StudyExport {
     pub id: String,
 }
 
 /// A study chapter, as Lichess sends it or to save: its name and PGN.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 pub struct ChapterInput {
     pub name: String,
@@ -35,7 +35,7 @@ pub struct ChapterInput {
 
 /// A Lichess study's chapters as downloaded, and when Lichess said the study last changed (the
 /// download's `Last-Modified`, in milliseconds): what a later check of the study compares with.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessStudyDownload {
     pub chapters: Vec<ChapterInput>,
@@ -45,7 +45,7 @@ pub struct LichessStudyDownload {
 
 /// A Lichess study with its chapters, as an export of every study of an account has it, and the
 /// export's `Last-Modified` in milliseconds, when Lichess sent one.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessStudyCopy {
     pub id: String,
@@ -56,7 +56,7 @@ pub struct LichessStudyCopy {
 }
 
 /// A Lichess study a local one is a copy of.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 pub struct RemoteStudy {
     pub id: String,
@@ -64,7 +64,7 @@ pub struct RemoteStudy {
 }
 
 /// One change to the local study library, by its `op`.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum StudyCommand {
     /// A study of one chapter, or (with `id`) one chapter's moves of a stored study.
@@ -185,7 +185,7 @@ impl StudyCommand {
 /// What a study command did: the study or chapter it made or kept (`id`), a cloud copy kept
 /// apart (`conflict`), the study removed, and the studies it changed (all of them, unless the
 /// command was incremental: then only the changed ones, with every study's id in `order`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StudyCommandResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]

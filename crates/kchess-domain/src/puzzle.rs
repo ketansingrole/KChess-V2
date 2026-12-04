@@ -20,14 +20,14 @@ const MAX_OPENINGS: usize = 512;
 pub const OVERSIZED: &str = "Puzzle database contains an oversized CSV line.";
 
 /// A puzzle theme, as Lichess keys and names it.
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Debug, Clone, schemars::JsonSchema)]
 pub struct Theme {
     pub key: String,
     pub name: String,
 }
 
 /// The puzzle themes under a group's label.
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Debug, Clone, schemars::JsonSchema)]
 pub struct ThemeGroup {
     pub label: String,
     pub themes: Vec<Theme>,
@@ -49,7 +49,7 @@ pub fn is_training_page(key: &str) -> bool {
             .any(|group| group.themes.iter().any(|theme| theme.key == key))
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, PartialEq, schemars::JsonSchema)]
 pub struct DbPuzzle {
     pub id: String,
     pub fen: String,

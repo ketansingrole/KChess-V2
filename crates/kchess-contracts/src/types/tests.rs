@@ -33,7 +33,7 @@ fn insights_accuracy_and_time_use_keep_their_bytes() {
         ),
         r = record
     );
-    #[derive(Serialize, Deserialize)]
+    #[derive(Serialize, Deserialize, schemars::JsonSchema)]
     #[serde(rename_all = "camelCase")]
     struct Parts {
         accuracy: AccuracyReport,

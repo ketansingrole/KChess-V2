@@ -5,7 +5,7 @@ use super::*;
 union!(#[doc = "Why engine analysis stopped."] AnalysisReason { Completed = "completed", Interrupted = "interrupted", Failed = "failed" });
 
 /// What the managed engine directory holds.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineManaged {
     pub installed: bool,
@@ -23,7 +23,7 @@ fn is_zero(bytes: &u64) -> bool {
 }
 
 /// The engine that would run: ready when its executable is.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineStatus {
     pub ready: bool,
@@ -41,7 +41,7 @@ pub struct EngineStatus {
 }
 
 /// The downloaded Stockfish. `updated` is false when it already was the latest release.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineInstalled {
     pub path: String,
@@ -49,7 +49,7 @@ pub struct EngineInstalled {
     pub updated: bool,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", expecting = "an object")]
 pub struct BestMoveOptions {
     /// Start from this position instead of the standard one.
@@ -79,7 +79,7 @@ impl From<&kchess_domain::games::computer::SearchOptions> for BestMoveOptions {
 
 /// The engine's best move from a position, at full strength, and its score for the side to move
 /// when the engine told one.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BestLine {
     pub uci: String,
@@ -88,7 +88,7 @@ pub struct BestLine {
 }
 
 /// Ask the analysis engine to study one position until stopped or a limit is reached.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", expecting = "an object")]
 pub struct AnalysisRequest {
     pub fen: String,
@@ -114,7 +114,7 @@ pub struct AnalysisRequest {
 }
 
 /// An engine registered on a connected account's Lichess, by its id.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessEngineChoice {
     pub account: String,
@@ -122,7 +122,7 @@ pub struct LichessEngineChoice {
 }
 
 /// An engine registered on Lichess (`/api/external-engine`). Its secrets stay in the core.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessEngine {
     pub id: String,
@@ -138,7 +138,7 @@ pub struct LichessEngine {
 }
 
 /// One engine line. Scores are from White's point of view, like Lichess shows them.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineLine {
     /// 1 for the best line, 2 for the next best…
@@ -155,7 +155,7 @@ pub struct EngineLine {
 }
 
 /// The payload of `engine:analysis`.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AnalysisUpdate {
     /// The request this belongs to; a frontend drops updates of superseded ones.

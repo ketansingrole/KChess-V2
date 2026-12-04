@@ -17,7 +17,7 @@ use crate::variant::Variant;
 
 pub mod merge;
 
-#[derive(Debug, Default, Serialize, Deserialize, Clone, PartialEq)]
+#[derive(Debug, Default, Serialize, Deserialize, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TreeNode {
     /// Empty at the root.
@@ -322,7 +322,7 @@ pub fn tree_root(fen: &str) -> (String, u32) {
 }
 
 /// One move of a principal variation.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct PvMove {
     pub san: String,
     pub uci: String,

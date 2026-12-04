@@ -588,7 +588,7 @@ impl Pages {
     pub fn page_focused(&self, window: &Window, cx: &App) -> bool {
         self.views
             .get(&self.current)
-            .is_some_and(|shown| kchess_board::board::page_has_keys(&shown.focus(cx), window, cx))
+            .is_some_and(|shown| kchess_ui::keys::page_has_keys(&shown.focus(cx), window, cx))
     }
 
     /// Page `V`'s view, once it has been made.

@@ -4,7 +4,7 @@
 use super::*;
 
 /// A Lichess team.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LichessTeam {
     pub id: String,
@@ -28,7 +28,7 @@ pub struct LichessTeam {
 }
 
 /// One page of teams: a search's results, or the most popular teams.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TeamList {
     pub teams: Vec<LichessTeam>,
@@ -40,7 +40,7 @@ pub struct TeamList {
 }
 
 /// A member of a team.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TeamMember {
     pub name: String,
@@ -52,7 +52,7 @@ pub struct TeamMember {
 }
 
 /// A player's request to join a team a leader reviews.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TeamJoinRequest {
     pub name: String,
@@ -63,7 +63,7 @@ pub struct TeamJoinRequest {
 }
 
 /// A message a leader sent every member of a team.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TeamUpdate {
     pub id: String,
@@ -78,7 +78,7 @@ pub struct TeamUpdate {
 }
 
 /// One page of the messages from the account's teams, the newest first.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TeamUpdatePage {
     pub updates: Vec<TeamUpdate>,

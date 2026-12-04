@@ -9,7 +9,7 @@ use serde_json::Value;
 pub const REPLY_METHOD: &str = "host.reply";
 
 /// Something a client can do for the core when it asks, as it says when it connects.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Capability {
     /// Open a web page in the browser.
@@ -88,12 +88,23 @@ pub struct HostAsk {
     pub request: HostRequest,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 struct WireAsk {
     id: u64,
     kind: String,
     #[serde(default)]
     payload: Value,
+}
+
+/// Its schema: `{ id, kind, payload }`.
+impl schemars::JsonSchema for HostAsk {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "HostAsk".into()
+    }
+
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        <WireAsk as schemars::JsonSchema>::json_schema(generator)
+    }
 }
 
 impl Serialize for HostAsk {
@@ -127,7 +138,7 @@ impl HostAsk {
 }
 
 /// A frontend's answer to a [`HostRequest`]: `{ "value": … }` or `{ "error": "…" }`.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum HostReply {
     Value(Value),

@@ -17,7 +17,9 @@ use crate::types::{
 
 /// The account synced games are kept under: a Lichess username, or a Chess.com player's
 /// `name@chess.com`. Trimmed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct GameAccount(pub String);
 
@@ -37,7 +39,9 @@ fn game_account(text: &str, path: &str) -> Result<String, Refusal> {
 const CHESSCOM_USERNAME: &str = "Enter a valid Chess.com username.";
 
 /// A Chess.com username, trimmed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct ChesscomUsername(pub String);
 
@@ -57,7 +61,9 @@ impl Validate for ChesscomUsername {
 }
 
 /// Players to add or look up at once: 1 to 1,000 Lichess usernames, each trimmed.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct FriendList(pub Vec<String>);
 
@@ -83,7 +89,9 @@ impl Validate for FriendList {
 }
 
 /// A private message to send, trimmed: 1 to 8,000 characters.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct MessageText(pub String);
 
@@ -103,7 +111,9 @@ impl Validate for MessageText {
 }
 
 /// A private note about a player, trimmed: 1 to 2,000 characters.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct NoteText(pub String);
 
@@ -123,7 +133,9 @@ impl Validate for NoteText {
 }
 
 /// A FIDE player's id: a whole number from 1 to 999,999,999.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct FideId(pub u64);
 
@@ -137,7 +149,9 @@ impl Validate for FideId {
 }
 
 /// A FIDE player's name to search for, trimmed: at most 100 characters.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct FideQuery(pub String);
 
@@ -219,7 +233,7 @@ fn chosen<T: serde::de::DeserializeOwned>(text: String) -> Result<T, Refusal> {
 }
 
 /// The core's settings as sent: their strings checked one by one, for their messages.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 #[serde(rename_all = "camelCase")]
 struct SentCoreSettings {
@@ -280,7 +294,7 @@ impl Validate for CoreSettings {
 }
 
 /// Every setting as sent, in the frontends' order.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 #[serde(rename_all = "camelCase")]
 struct SentSettings {
@@ -473,7 +487,7 @@ impl Validate for GamePageQuery {
 }
 
 /// The insights filter as sent: its strings checked one by one, for their messages.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentInsightsQuery {
     account: String,
@@ -497,7 +511,7 @@ impl Validate for InsightsQuery {
 }
 
 /// A game database player's insights filter as sent.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentInsightsFilters {
     speed: Option<String>,

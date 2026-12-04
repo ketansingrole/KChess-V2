@@ -13,7 +13,7 @@ crate::union!(#[doc = "Where a game review came from."] ReviewSource { Lichess =
 
 /// One position of a reviewed game: its score from White's side and the engine's choice there.
 /// A checkmated position is `mate: 0` (the side to move has lost).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewEval {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -34,7 +34,7 @@ pub struct ReviewEval {
 }
 
 /// Lichess's accuracy figures, as Lichess sent them (`87`, `64.5`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewAccuracy {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -44,7 +44,7 @@ pub struct ReviewAccuracy {
 }
 
 /// A game's review as stored: the raw scores; labels and accuracy are worked out from them.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StoredReview {
     /// The same moves from the same start share one review.
@@ -80,7 +80,7 @@ pub struct StoredReview {
 
 /// One player's side of a review. Figures keep the form they were stored in (`100` when read
 /// back, `100.0` when just worked out).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewSide {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -94,7 +94,7 @@ pub struct ReviewSide {
 }
 
 /// What the game list shows for a reviewed game.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewSummary {
     pub key: String,
@@ -149,7 +149,7 @@ fn shr(x: i32, n: u32) -> i32 {
 }
 
 /// A score: centipawns or mate in moves, from White's side.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Score {
     Cp(f64),

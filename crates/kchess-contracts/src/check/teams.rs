@@ -9,7 +9,9 @@ use super::*;
 pub type TeamListPage = Bounded<1, 1000>;
 
 /// Text to search teams for, trimmed: at most 100 characters, empty for the most popular teams.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct TeamQuery(pub String);
 
@@ -29,7 +31,9 @@ impl Validate for TeamQuery {
 
 /// What a player tells the leaders of a team that reviews who joins, trimmed: 30 to 2,000
 /// characters, as Lichess asks.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct TeamJoinMessage(pub String);
 
@@ -54,7 +58,9 @@ impl Validate for TeamJoinMessage {
 }
 
 /// A team's entry password: at most 100 characters.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema,
+)]
 #[serde(transparent)]
 pub struct TeamPassword(pub String);
 

@@ -7,7 +7,7 @@ use super::data::data;
 use crate::js;
 
 /// One rung of the ladder (`EngineLevelInfo`), from `data/training.json`.
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineLevelInfo {
     pub id: String,

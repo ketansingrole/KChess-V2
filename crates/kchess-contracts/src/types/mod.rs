@@ -109,7 +109,7 @@ pub use voice::*;
 pub use watch::*;
 
 /// Returned instead of data when the account's Lichess login lacks (or lost) the puzzle permission.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NeedsReconnect {
     pub needs_reconnect: bool,
@@ -121,6 +121,26 @@ pub struct NeedsReconnect {
 pub enum Reply<T> {
     Done(T),
     NeedsReconnect,
+}
+
+/// Its schema: the answer, or `{ needsReconnect: true }`.
+impl<T: schemars::JsonSchema> schemars::JsonSchema for Reply<T> {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        format!("Reply_{}", T::schema_name()).into()
+    }
+
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "anyOf": [
+                generator.subschema_for::<NeedsReconnect>(),
+                generator.subschema_for::<T>(),
+            ],
+        })
+    }
+
+    fn inline_schema() -> bool {
+        true
+    }
 }
 
 impl<T: Serialize> Serialize for Reply<T> {
@@ -154,7 +174,7 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Reply<T> {
 }
 
 /// What part of the profile a write changed (`profile:changed`), so other windows refetch it.
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum ProfileArea {
     Studies,
@@ -182,14 +202,14 @@ pub enum ProfileArea {
 
 /// `alerts:owner`: the connection whose window raises system notifications now (the window
 /// focused last), or none. Every other window updates silently (`docs/shared-core.md`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AlertOwner {
     pub connection: Option<u64>,
 }
 
 /// `profile:changed`: a write to the profile, from connection `origin` (`docs/shared-core.md`).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileChange {
     pub areas: Vec<ProfileArea>,

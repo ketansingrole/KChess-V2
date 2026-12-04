@@ -10,7 +10,7 @@ union!(#[doc = "Who can see a broadcast."] BroadcastVisibility { Public = "publi
 union!(#[doc = "Where a broadcast round's games come from: pushed to it, or read by Lichess from one PGN address, several, Lichess games or Lichess players."] BroadcastSourceKind { Push = "push", Url = "url", Urls = "urls", Ids = "ids", Users = "users" });
 
 /// A page of broadcasts: a creator's, newest first.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastPage {
     pub items: Vec<BroadcastSummary>,
@@ -19,7 +19,7 @@ pub struct BroadcastPage {
 }
 
 /// A broadcast round the account is a member of, with its tournament.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MyBroadcastRound {
     pub tour_id: String,
@@ -35,7 +35,7 @@ pub struct MyBroadcastRound {
 }
 
 /// A player of a broadcast tournament.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastPlayer {
     /// How Lichess finds the player in the tournament: their FIDE id, or else their name.
@@ -61,7 +61,7 @@ pub struct BroadcastPlayer {
 }
 
 /// One game of a broadcast player, from their side.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastPlayerGame {
     pub round_id: String,
@@ -69,6 +69,7 @@ pub struct BroadcastPlayerGame {
     pub game_id: String,
     pub opponent: BroadcastPlayer,
     #[serde(with = "kchess_domain::color::by_name")]
+    #[schemars(with = "kchess_domain::color::ColorName")]
     pub color: Color,
     /// What the player scored: `1`, `1/2` or `0`; none while it goes on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -79,7 +80,7 @@ pub struct BroadcastPlayerGame {
 }
 
 /// A broadcast player with their games in the tournament.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastPlayerDetail {
     pub player: BroadcastPlayer,
@@ -87,7 +88,7 @@ pub struct BroadcastPlayerDetail {
 }
 
 /// A team in a broadcast's team standings.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastTeam {
     pub name: String,
@@ -100,7 +101,7 @@ pub struct BroadcastTeam {
 }
 
 /// What a broadcast tournament says of itself beside its name: Lichess keeps each line as given.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -134,7 +135,7 @@ impl BroadcastInfo {
 }
 
 /// The broadcasts a tournament is grouped with (an Olympiad's open and women's sections).
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastGroup {
     pub id: String,
@@ -143,7 +144,7 @@ pub struct BroadcastGroup {
 
 /// A broadcast tournament to create, or the whole of one to change: Lichess empties whatever an
 /// edit leaves out.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastForm {
     pub name: String,
@@ -162,7 +163,7 @@ pub struct BroadcastForm {
 }
 
 /// Where a round's games come from, and the address, game ids or players it reads.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastSource {
     pub kind: BroadcastSourceKind,
@@ -172,7 +173,7 @@ pub struct BroadcastSource {
 }
 
 /// A broadcast round to add, or what to change of one: an edit changes only what it names.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastRoundForm {
     pub name: String,
@@ -188,7 +189,7 @@ pub struct BroadcastRoundForm {
 }
 
 /// What Lichess made of pushed PGN: how many games it took, and why it refused any.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BroadcastPushed {
     pub games: u32,
