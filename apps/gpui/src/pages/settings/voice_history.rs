@@ -263,7 +263,10 @@ impl VoiceHistory {
             .request(calls::VoiceHistoryDocument {});
         cx.spawn_in(window, async move |_, cx| {
             let outcome = match document.await {
-                Err(cause) => Some(Err(kchess_app::loading::failure("voice-history", &cause))),
+                Err(cause) => Some(Err(kchess_ui_app::loading::failure(
+                    "voice-history",
+                    &cause,
+                ))),
                 Ok(text) => {
                     let name = format!(
                         "kchess-voice-history-{}.json",

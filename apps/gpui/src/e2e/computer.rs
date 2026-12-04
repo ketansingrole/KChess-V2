@@ -613,7 +613,7 @@ fn a_downloaded_player_plays_their_own_openings(cx: &mut gpui_kit::TestAppContex
     app.fill_in_dialog("Username", SCOUTED);
     app.click("player-download");
     app.wait_for_app("their games", |cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)
