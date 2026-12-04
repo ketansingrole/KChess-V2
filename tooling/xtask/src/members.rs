@@ -286,7 +286,8 @@ mod tests {
             };
             let name = folder.file_name().unwrap().to_string_lossy().into_owned();
             assert!(
-                text.contains(&format!("\nname = \"{name}\"\n")),
+                text.lines()
+                    .any(|line| line == format!("name = \"{name}\"")),
                 "crates/{name} holds another package"
             );
         }
