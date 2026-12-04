@@ -145,15 +145,15 @@ struct Navigator(WeakEntity<Workspace>);
 
 impl Global for Navigator {}
 
-// How a page reaches the shell (`kchess_nav::shell`), answered by the workspace below.
-pub use kchess_nav::shell::{
+// How a page reaches the shell (`kchess_ui_nav::shell`), answered by the workspace below.
+pub use kchess_ui_nav::shell::{
     TOPBAR_HEIGHT, current_page, go, made, open, open_settings, open_settings_at, show, view,
 };
 
-/// The workspace as pages reach it (`kchess_nav::shell::Shell`).
+/// The workspace as pages reach it (`kchess_ui_nav::shell::Shell`).
 struct WorkspaceShell;
 
-impl kchess_nav::shell::Shell for WorkspaceShell {
+impl kchess_ui_nav::shell::Shell for WorkspaceShell {
     fn open(&self, page: Page, window: &mut Window, cx: &mut App) {
         if let Some(workspace) = workspace(cx) {
             workspace.update(cx, |workspace, cx| workspace.choose(page, window, cx));
@@ -428,7 +428,7 @@ impl Workspace {
         crate::theme::apply(window, cx);
         crate::interface_zoom::apply(window, cx);
         cx.set_global(Navigator(cx.entity().downgrade()));
-        cx.set_global(kchess_nav::shell::Navigator(std::rc::Rc::new(
+        cx.set_global(kchess_ui_nav::shell::Navigator(std::rc::Rc::new(
             WorkspaceShell,
         )));
         let settings = cx.global::<SettingsHandle>().0.clone();
@@ -871,7 +871,7 @@ impl Render for Workspace {
                             .overflow_hidden()
                             // Measured every frame, shown page or not, so a page opens laid out
                             // for the area it opens in.
-                            .child(kchess_nav::play_layout::page_area_probe())
+                            .child(kchess_ui_nav::play_layout::page_area_probe())
                             .on_scroll(cx.listener(Self::scrolled))
                             // A PGN or FEN file dropped here opens: on the analysis board, or
                             // as a study when it holds several games.

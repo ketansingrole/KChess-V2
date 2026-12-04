@@ -742,7 +742,7 @@ fn an_engine_setting_changed_in_its_popover_can_be_undone(cx: &mut gpui_kit::Tes
     let at = switch(&mut app).bounds().center();
     app.click_point(at);
     app.wait_for_view_preference(crate::prefs::ViewPreference::AnalysisInfinite(Some(true)));
-    app.click(kchess_app::setting_notice::UNDO);
+    app.click(kchess_ui_app::setting_notice::UNDO);
     app.wait_for_view_preference(crate::prefs::ViewPreference::AnalysisInfinite(Some(false)));
     // A press on the notice is outside the popover, which closes.
     app.click_label("Engine settings");
@@ -1817,7 +1817,7 @@ fn a_dropped_file_that_is_no_game_is_refused(cx: &mut gpui_kit::TestAppContext) 
 /// The export's picture of `fen` with cburnett pieces on the brown board, from `orientation`'s
 /// side: a picture of a board as a website shows one.
 fn board_picture(fen: &str, orientation: shakmaty::Color) -> Vec<u8> {
-    let options = kchess_board::game_image::ImageOptions {
+    let options = kchess_ui_board::game_image::ImageOptions {
         setup: kchess_domain::variant::Setup::standard_at(fen),
         moves: Vec::new(),
         orientation,
@@ -1827,7 +1827,7 @@ fn board_picture(fen: &str, orientation: shakmaty::Color) -> Vec<u8> {
         black: String::new(),
         size: 400,
     };
-    kchess_board::game_image::position_png(&options, 0).expect("the picture")
+    kchess_ui_board::game_image::position_png(&options, 0).expect("the picture")
 }
 
 /// A dropped or pasted picture of a board sets its position up in the board editor, facing as

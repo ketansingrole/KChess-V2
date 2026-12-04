@@ -20,7 +20,6 @@ use crate::game::chess960;
 use crate::game_db::GameDbHandle;
 use crate::theme::Palette;
 use crate::widgets;
-use kchess_app::log::ResultExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, PlayerName};
 use kchess_contracts::types::DatabaseSource;
@@ -28,6 +27,7 @@ use kchess_domain::games::Clock;
 use kchess_domain::games::computer::{Opponent, Sparring};
 use kchess_domain::games::human;
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui_app::log::ResultExt as _;
 
 const INITIAL_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 

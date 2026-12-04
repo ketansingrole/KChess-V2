@@ -9,7 +9,7 @@ use std::path::Path;
 use crate::prefs::ViewPreference;
 use gpui_kit::*;
 #[cfg(target_os = "macos")]
-use kchess_nav::shell::TOPBAR_HEIGHT;
+use kchess_ui_nav::shell::TOPBAR_HEIGHT;
 use serde_json::Value;
 
 /// Where releases before the setting was a view preference kept it, as `{"zoom": …}`.

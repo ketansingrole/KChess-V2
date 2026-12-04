@@ -39,29 +39,29 @@ crates/
                          switches, the App Store sandbox, log redaction, links a browser may open,
                          and the core's configuration (`config`)
   kchess-ui/             The app's design system over GPUI Kit: theme, motion, the line chart
-  kchess-app/            The app's services: the core as the app holds it, Settings, view
+  kchess-ui-app/         The app's services: the core as the app holds it, Settings, view
                          preferences, the log, a page's loading, quitting, the setting notice
                          with Undo, the accounts' Lichess engines
-  kchess-audio/          Move and game sounds, and voice through the microphone (beside the
-                         board: on kchess-ui and kchess-app alone)
-  kchess-board/          The board and what every board page shares: game sessions, notation,
+  kchess-ui-audio/       Move and game sounds, and voice through the microphone (beside the
+                         board: on kchess-ui and kchess-ui-app alone)
+  kchess-ui-board/       The board and what every board page shares: game sessions, notation,
                          what pages know of the live game, the puzzle board and database,
                          exporting games, finding players
-  kchess-nav/            Pages as the shell drives them: what a page declares, opening one from
+  kchess-ui-nav/         Pages as the shell drives them: what a page declares, opening one from
                          another, the board pages' layout (beside the board, which it never names)
-  kchess-explorer/       The opening explorer and tablebases, shown by Analysis, Openings and the
+  kchess-ui-explorer/    The opening explorer and tablebases, shown by Analysis, Openings and the
                          Computer page
-  kchess-home/           The Home page
-  kchess-analysis/       The Analysis page: the analysis board, its engine, reviews, studies,
+  kchess-page-home/      The Home page
+  kchess-page-analysis/  The Analysis page: the analysis board, its engine, reviews, studies,
                          practice and the study bar
-  kchess-history/        The History page
-  kchess-database/       The Database page: a game database's games, searched and opened
-  kchess-local/          The Over the board page and its chess clock
-  kchess-practice/       The Practice page: drills, endgames, openings, your mistakes, Guess the move
-  kchess-puzzles/        The Puzzles page: training, the daily puzzle, Puzzle Rush, stats, history
-  kchess-studies/        The Studies page
-  kchess-watch/          The Watch page: Lichess TV, followed players' games, broadcasts
-  kchess-background/      What keeps KChess running without its window: the menu bar or tray icon
+  kchess-page-history/   The History page
+  kchess-page-database/  The Database page: a game database's games, searched and opened
+  kchess-page-local/     The Over the board page and its chess clock
+  kchess-page-practice/  The Practice page: drills, endgames, openings, your mistakes, Guess the move
+  kchess-page-puzzles/   The Puzzles page: training, the daily puzzle, Puzzle Rush, stats, history
+  kchess-page-studies/   The Studies page
+  kchess-page-watch/     The Watch page: Lichess TV, followed players' games, broadcasts
+  kchess-background/     What keeps KChess running without its window: the menu bar or tray icon
                          and its menu, and opening at login
   kchess-recognise/      A picture of a chess diagram to its position, on this computer alone
   kchess-books/          A chess book's pages: a PDF opened and each page drawn, on this computer
@@ -74,6 +74,37 @@ vendor/gpui-pre/         GPUI with a window zoom (`KCHESS-PATCH.md`)
 ```
 
 One Cargo workspace, one `Cargo.lock`, one version (the release, in `[workspace.package]`).
+
+## Crate names
+
+`crates/` is flat, and each folder is its package's name, which is its Rust name with `_` for
+`-` (no `[lib] name`). A crate's name says its layer:
+
+| Layer | Name | Examples |
+| --- | --- | --- |
+| The headless core | `kchess-core`, `kchess-core-*` | `kchess-core-store`, `kchess-core-lichess` |
+| What every page builds on (GPUI) | `kchess-ui`, `kchess-ui-*` | `kchess-ui-app`, `kchess-ui-board`, `kchess-ui-nav` |
+| One page (GPUI) | `kchess-page-*` | `kchess-page-puzzles`, `kchess-page-database` |
+| Anything else | `kchess-<what it is>` | `kchess-domain`, `kchess-contracts`, `kchess-service` |
+
+So `kchess-page-puzzles` is the Puzzles page and `kchess-core/src/puzzles` the service under it;
+`ls crates` lists each layer together. The layers depend downwards only: the rules and the
+contracts, then the core, the service and its client, then the `kchess-ui*` crates, then the
+pages, then the app (`apps/gpui`), and no page names another (`boundaries`). A new crate takes
+its layer's prefix and its role in `tooling/xtask/src/members.rs` (`Role::Ui`, `Role::Page`, …);
+`every_members_name_says_its_layer` fails on a name against its role, and
+`each_crates_folder_is_its_name` on a folder holding another package. A crate that changes layer
+is renamed with `git mv`.
+
+Why prefixes in a flat folder: it is what ruff (`ruff_python_*`), uv (`uv-distribution-*`),
+Bevy (`bevy_ui_*`), rust-analyzer (`hir-*`, `ide-*`) and cargo do, and what matklad's "Large Rust
+Workspaces" recommends; a prefix keeps a layer together in `ls`, in one path glob
+(`crates/kchess-page-*/**`) and in one `starts_with` check. Zed's suffix (`git` and `git_ui`)
+marks a UI crate only where a base crate shares its name, so it cannot be checked; nested
+folders (Deno's `ext/`, Servo's `components/shared/`) drifted from their package names there
+(`ext/fetch` is `deno_fetch`). The programs installed apps update through keep their names
+(`kchess-gpui`, `kchess-cli`, `kchess-service`, `kchess-voice`), as do the app's libraries
+outside GPUI (`kchess-background`, `kchess-books`, `kchess-recognise`).
 
 A frontend reaches the core only through `core_api!` (`crates/kchess-contracts/src/core_api.rs`);
 xtask's `boundaries` tests (`tooling/xtask/src/boundaries.rs`) hold each side to what it owns.

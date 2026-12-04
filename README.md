@@ -121,7 +121,7 @@ reuses the release binaries already built. Release packages come from the Releas
 | `cargo test -p kchess-gpui e2e::` | The app's end-to-end tests, headless over a fresh profile        |
 | `cargo xtask help`       | The rest: release versions, notices, licenses, the voice runtime          |
 
-[GUARDRAILS.md](GUARDRAILS.md) describes the verification ladder and what CI runs.
+`.github/workflows/ci.yml` says what CI runs where.
 
 ### Voice input
 
