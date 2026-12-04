@@ -298,11 +298,8 @@ pub fn apply(window: &mut Window, cx: &mut App, choice: &ThemeChoice) {
 pub const OVERLAY: [&str; 2] = ["#00000059", "#00000099"];
 
 /// GPUI Kit's theme for KChess's `resolved` colors: the kit's keys, the dialog overlay, and every
-/// control and dialog rounded to `radii::BOX` (whole pixels, as the kit reads them).
-#[expect(
-    clippy::disallowed_types,
-    reason = "GPUI Kit reads its theme (ThemeConfig) from JSON, its colors keyed by name"
-)]
+/// control and dialog rounded to `radii::BOX` (whole pixels, as the kit reads them). Built as
+/// JSON: GPUI Kit reads its theme (`ThemeConfig`) from JSON, its colors keyed by name.
 fn kit_config(resolved: &Colors, dark: bool) -> serde_json::Result<ThemeConfig> {
     use serde_json::json;
     let mut colors = serde_json::Map::new();

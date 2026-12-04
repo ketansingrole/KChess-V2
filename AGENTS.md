@@ -228,7 +228,8 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
 - Data that crosses the core boundary, and data a frontend reads, has a type: a contract type
   (`kchess_contracts::types`), or a struct of the frontend's own for what it prints or keeps,
   never a `serde_json::Value` read by key or a `json!({ … })` built by hand. Clippy refuses
-  `serde_json::Value` and `serde_json::Map` (`disallowed-types`, `clippy.toml`). JSON stays only
+  `serde_json::Value` (`disallowed-types`, `clippy.toml`); it cannot refuse `json!` or
+  `serde_json::Map`, which schemars' derive expands to, so review keeps those out. JSON stays only
   where it is the right type: transport frames, `call`'s pass-through, serde plumbing and the
   crates whose job is JSON (the core, the domain's stored documents, the stand-in Lichess), each
   allowed at its crate root with its reason. A use elsewhere that must stay says why on it with

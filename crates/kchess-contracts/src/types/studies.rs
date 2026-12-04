@@ -149,6 +149,26 @@ pub enum StudyCommand {
 }
 
 impl StudyCommand {
+    /// Its `op`, as it is sent.
+    pub fn op(&self) -> &'static str {
+        match self {
+            StudyCommand::Save { .. } => "save",
+            StudyCommand::SaveChapters { .. } => "saveChapters",
+            StudyCommand::AddChapter { .. } => "addChapter",
+            StudyCommand::RenameChapter { .. } => "renameChapter",
+            StudyCommand::DuplicateChapter { .. } => "duplicateChapter",
+            StudyCommand::RemoveChapter { .. } => "removeChapter",
+            StudyCommand::MoveChapter { .. } => "moveChapter",
+            StudyCommand::RestoreChapter { .. } => "restoreChapter",
+            StudyCommand::MarkCloud { .. } => "markCloud",
+            StudyCommand::Offline { .. } => "offline",
+            StudyCommand::Remove { .. } => "remove",
+            StudyCommand::Restore { .. } => "restore",
+            StudyCommand::Rename { .. } => "rename",
+            StudyCommand::Duplicate { .. } => "duplicate",
+        }
+    }
+
     /// The stored study the command changes, when it names one.
     pub fn study_id(&self) -> Option<&str> {
         match self {

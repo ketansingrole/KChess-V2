@@ -13,7 +13,6 @@ use futures::channel::{mpsc, oneshot};
 use gpui_kit::{App, AppContext as _, Context, Entity, Global};
 use kchess_contracts::types::{Library, ProfileArea, Study, StudyCommand, StudyCommandResult};
 use kchess_contracts::{CoreError, ErrorKind, Level};
-use serde_json::json;
 
 use crate::core::{Answer, AppCore, Reads};
 use crate::quit::{BoxedSave, Saved};
@@ -188,10 +187,7 @@ impl Saving {
             based_on: based_on.map(kchess_contracts::check::ChapterPgn),
         };
         let result = (self.send)(call).await.inspect_err(|cause| {
-            let op = json!(command)["op"]
-                .as_str()
-                .unwrap_or_default()
-                .to_string();
+            let op = command.op();
             crate::log::write(
                 Level::Warn,
                 "studies",

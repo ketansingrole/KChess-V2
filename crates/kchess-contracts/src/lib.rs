@@ -45,6 +45,10 @@ pub mod host;
 pub mod setting_key;
 pub mod types;
 pub mod voice;
+#[expect(
+    clippy::disallowed_types,
+    reason = "the wire schema is a JSON Schema document, written and read as JSON"
+)]
 pub mod wire;
 
 pub use core_api::calls;
