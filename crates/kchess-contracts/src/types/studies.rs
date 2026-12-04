@@ -137,7 +137,7 @@ pub enum StudyCommand {
     },
     /// Undo of a removed study: the study as `remove` answered it.
     Restore {
-        study: Value,
+        study: Study,
     },
     Rename {
         id: String,
@@ -163,7 +163,7 @@ impl StudyCommand {
             | StudyCommand::Remove { id }
             | StudyCommand::Rename { id, .. }
             | StudyCommand::Duplicate { id } => Some(id),
-            StudyCommand::Restore { study } => study.get("id").and_then(Value::as_str),
+            StudyCommand::Restore { study } => Some(&study.id),
             StudyCommand::Offline { .. } => None,
         }
     }

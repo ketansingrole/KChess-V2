@@ -41,7 +41,6 @@ pub mod runs;
 // checks read them, JSON.
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::disallowed_types)]
 pub mod scripted;
-pub mod setting_key;
 pub mod setting_notice;
 pub mod settings;
 pub mod slow_calls;

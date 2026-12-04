@@ -62,16 +62,8 @@ mod online;
 mod players;
 mod puzzles;
 mod review;
-#[expect(
-    clippy::disallowed_types,
-    reason = "a run's detail is still JSON here: typed once wire types are pinned (kchess_app::runs builds it)"
-)]
 mod runs;
 mod settings;
-#[expect(
-    clippy::disallowed_types,
-    reason = "Restore's study is still JSON here: typed once wire types are pinned"
-)]
 mod studies;
 mod tablebase;
 mod teams;

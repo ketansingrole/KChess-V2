@@ -7,12 +7,12 @@ use std::time::{Duration, Instant};
 
 use crate::core::{Answer, AppCore, ClientEvent, CoreEvent, Reads};
 use crate::quit::{BoxedSave, Saved};
-pub use crate::setting_key::SettingKey;
 use crate::writer::{Store, Writer};
 use futures::StreamExt as _;
 use futures::channel::mpsc;
 use gpui_kit::{App, AppContext as _, Entity, EventEmitter, Global, Task, WeakEntity};
 use kchess_contracts::calls::{CustomThemes, DesktopSettings, SaveDesktopSettings};
+pub use kchess_contracts::setting_key::SettingKey;
 use kchess_contracts::types::{AppTheme, CustomThemeReport, Settings};
 use kchess_contracts::{CoreError, Level};
 
@@ -491,7 +491,7 @@ fn adopt(shown: &Settings, stored: &Settings, next: &Settings) -> Settings {
 
 /// Each setting `after` holds differently from `before`, in stored order.
 pub fn changes(before: &Settings, after: &Settings) -> Vec<Change> {
-    crate::setting_key::changed(before, after)
+    kchess_contracts::setting_key::changed(before, after)
         .map(|key| Change {
             key,
             before: before.clone(),

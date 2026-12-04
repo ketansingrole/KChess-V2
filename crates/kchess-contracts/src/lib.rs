@@ -42,6 +42,7 @@ pub mod events;
     reason = "a host request and its reply travel as JSON"
 )]
 pub mod host;
+pub mod setting_key;
 pub mod types;
 pub mod voice;
 pub mod wire;

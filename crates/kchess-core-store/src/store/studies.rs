@@ -290,7 +290,9 @@ pub(crate) fn study_command(
     let restored = match command {
         // Its chapters' ids must differ: a chapter is found, removed and opened by its id.
         StudyCommand::Restore { study } => Some(
-            decode_study(study)
+            serde_json::to_value(study)
+                .ok()
+                .and_then(|study| decode_study(&study))
                 .filter(|study| {
                     let mut ids = HashSet::new();
                     study.chapters.iter().all(|chapter| ids.insert(&chapter.id))

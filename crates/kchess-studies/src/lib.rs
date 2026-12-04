@@ -40,7 +40,6 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{ChapterInput, Study, StudyCommand, StudyCommandResult};
 use kchess_domain::records::studies::StudySummary;
-use serde_json::json;
 use shakmaty::Color;
 
 use crate::board::{BoardState, ChessBoard};
@@ -344,7 +343,7 @@ impl StudiesPage {
                         move |window, cx| {
                             Self::run(
                                 StudyCommand::Restore {
-                                    study: json!(removed),
+                                    study: removed.clone(),
                                 },
                                 window,
                                 cx,

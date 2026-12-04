@@ -12,7 +12,6 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use serde_json::json;
 
 use crate::AnalysisPage;
 use crate::game::played::DatabaseGame;
@@ -923,9 +922,9 @@ fn restore(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let answer = library.read(cx).command(StudyCommand::Restore {
-        study: json!(removed),
-    });
+    let answer = library
+        .read(cx)
+        .command(StudyCommand::Restore { study: removed });
     let (library, analysis) = (library.clone(), analysis.clone());
     window
         .spawn(cx, async move |cx| {

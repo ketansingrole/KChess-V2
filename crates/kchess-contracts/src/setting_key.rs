@@ -1,7 +1,8 @@
-//! Each setting by its stored name (`soundVolume`): what Undo, Restore defaults and another
-//! window's save work on, one setting at a time, read and written as its own typed field.
+//! Each setting by its stored name (`soundVolume`): what a window's save merges over another's
+//! (the core's `saveDesktopSettings`), and what the app's Undo and Restore defaults work on, one
+//! setting at a time, read and written as its own typed field.
 
-use kchess_contracts::types::{
+use crate::types::{
     Appearance, CloseAction, CoordinateMode, EngineLevel, PieceAnimation, PromotionMode,
     ReviewAuto, Settings,
 };
@@ -150,7 +151,7 @@ mod tests {
     /// setting added to the contracts and not here fails.
     #[test]
     fn every_stored_setting_is_one_key_in_stored_order() {
-        let defaults = kchess_contracts::defaults::default_settings().expect("the defaults");
+        let defaults = crate::defaults::default_settings().expect("the defaults");
         let stored = serde_json::to_value(&defaults).expect("settings as JSON");
         let names: Vec<&str> = stored
             .as_object()
@@ -176,7 +177,7 @@ mod tests {
     /// Copying a setting changes that one alone.
     #[test]
     fn a_copied_setting_changes_alone() {
-        let defaults = kchess_contracts::defaults::default_settings().expect("the defaults");
+        let defaults = crate::defaults::default_settings().expect("the defaults");
         let mut other = defaults.clone();
         other.frontend.sound_volume = 0.25;
         other.frontend.zen_mode = !defaults.frontend.zen_mode;
