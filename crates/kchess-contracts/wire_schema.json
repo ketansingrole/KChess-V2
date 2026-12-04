@@ -14209,6 +14209,14 @@
         "card"
       ]
     },
+    "PuzzleColor": {
+      "type": "string",
+      "enum": [
+        "random",
+        "white",
+        "black"
+      ]
+    },
     "PuzzleDashboard": {
       "type": "object",
       "properties": {
@@ -18989,9 +18997,13 @@
               "const": "kchess:puzzle-mode"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PuzzleTrainMode"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19027,9 +19039,13 @@
               "const": "kchess:puzzle-difficulty"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PuzzleDifficulty"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19046,9 +19062,13 @@
               "const": "kchess:puzzle-color"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PuzzleColor"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -20003,9 +20023,13 @@
           ]
         },
         "kchess:puzzle-mode": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PuzzleTrainMode"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:puzzle-angle": {
@@ -20015,15 +20039,23 @@
           ]
         },
         "kchess:puzzle-difficulty": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PuzzleDifficulty"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:puzzle-color": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PuzzleColor"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:puzzle-account": {
@@ -22973,9 +23005,13 @@
             ]
           },
           "kchess:puzzle-mode": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PuzzleTrainMode"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:puzzle-angle": {
@@ -22985,15 +23021,23 @@
             ]
           },
           "kchess:puzzle-difficulty": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PuzzleDifficulty"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:puzzle-color": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PuzzleColor"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:puzzle-account": {
