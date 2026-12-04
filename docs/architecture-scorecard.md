@@ -45,8 +45,8 @@ they scored the same dimension, the row gives both.
 - `ErrorKind`, a wire concept, lives in the domain and is re-exported by
   `crates/kchess-contracts/src/error.rs`.
 - `kchess-board` builds the picture recogniser and the PDF renderer, so every page crate waits
-  for both. Only the app uses them (`board::picture`, `board::book`). Fix: move them into the
-  app, now that the crates have their layered names (#687).
+  for both. Only the app uses them (`board::picture`, `board::book`). Fixed by #703: they are
+  `kchess-ui-reader`, which only the app depends on.
 
 ### Modularity
 
@@ -139,3 +139,4 @@ requests are on `main`.
 | #700 What no other crate names is `pub(crate)`: 92 functions, and the dead code that showed | Coupling and API surface (core) |
 | #701 Every app test's disk has room, whatever the disk running it has | Testability (app) |
 | #702 A stalled Lichess stream is an answer, not an error told apart by its text | Error handling (core) |
+| #703 The picture and book readers leave the board crate for `kchess-ui-reader` | Layering (app) |
