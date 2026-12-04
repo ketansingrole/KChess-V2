@@ -17,7 +17,6 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui_nav::link::Link;
-use serde_json::json;
 use shakmaty::{ByColor, ByRole, Color, Piece, RemainingChecks, Role};
 
 use crate::assets::icon;
@@ -694,7 +693,9 @@ impl EditorPage {
         };
         let action = voice::spoken_edit(&heard.text, self.last_color);
         let fen = self.problem().is_none().then(|| self.fen());
-        let parsed = action.as_ref().map(|action| json!(action).to_string());
+        let parsed = action
+            .as_ref()
+            .and_then(|action| serde_json::to_string(action).ok());
         let attempt = Attempt {
             source: VoiceSource::Editor,
             heard,

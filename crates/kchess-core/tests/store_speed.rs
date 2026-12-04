@@ -3,6 +3,11 @@
 //! newest to the oldest; and a move's save of a played game into a full Game history. Not part of `check`; it prints the figures:
 //! `cargo test --release -p kchess-core --test store_speed -- --ignored --nocapture`
 
+#![allow(
+    clippy::disallowed_types,
+    reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; what it answers is typed by `core_api!`"
+)]
+
 use kchess_contracts::types::GamePageQuery;
 use std::time::{Duration, Instant};
 

@@ -8,7 +8,6 @@ use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::RunKind;
-use serde_json::json;
 
 use super::coordinates::random_square;
 use super::run::{self, Drill, DrillRun, Stage, Tally};
@@ -194,7 +193,10 @@ impl Drill for SquareColors {
             RunKind::SquareColor,
             "standard",
             f64::from(self.tally.score),
-            json!({ "mistakes": self.tally.mistakes, "accuracy": self.tally.accuracy() }),
+            [
+                ("mistakes", self.tally.mistakes.into()),
+                ("accuracy", self.tally.accuracy().into()),
+            ],
         );
         DrillRun::save(run, cx);
     }

@@ -464,14 +464,13 @@ fn endgame_drills_open_and_return_to_the_courses(cx: &mut gpui_kit::TestAppConte
 fn missed_endgame_drills_come_back(cx: &mut gpui_kit::TestAppContext) {
     let mut app = practice(cx);
     let save = |app: &mut Harness, drill: &str, success: bool| {
-        let detail = serde_json::json!({ "moves": 3, "success": success });
         app.request(kchess_contracts::calls::SaveRun {
-            run: kchess_contracts::types::RunInput {
-                kind: kchess_contracts::types::RunKind::Endgame,
-                variant: drill.to_string(),
-                score: if success { 1. } else { 0. },
-                detail: detail.as_object().cloned().unwrap_or_default(),
-            },
+            run: kchess_ui_app::runs::input(
+                kchess_contracts::types::RunKind::Endgame,
+                drill,
+                if success { 1. } else { 0. },
+                [("moves", 3_u32.into()), ("success", success.into())],
+            ),
         });
     };
     save(&mut app, "kq-vs-k", true);
@@ -508,14 +507,13 @@ fn an_earlier_schedule_read_does_not_bring_back_a_solved_drill(cx: &mut gpui_kit
     use gpui_kit::test::TestWindowExt as _;
     let mut app = practice(cx);
     let save = |app: &mut Harness, success: bool| {
-        let detail = serde_json::json!({ "moves": 3, "success": success });
         app.request(kchess_contracts::calls::SaveRun {
-            run: kchess_contracts::types::RunInput {
-                kind: kchess_contracts::types::RunKind::Endgame,
-                variant: "kr-vs-k".to_string(),
-                score: if success { 1. } else { 0. },
-                detail: detail.as_object().cloned().unwrap_or_default(),
-            },
+            run: kchess_ui_app::runs::input(
+                kchess_contracts::types::RunKind::Endgame,
+                "kr-vs-k",
+                if success { 1. } else { 0. },
+                [("moves", 3_u32.into()), ("success", success.into())],
+            ),
         });
     };
     save(&mut app, false);
@@ -572,7 +570,7 @@ fn home_lists_todays_practice_and_opens_it(cx: &mut gpui_kit::TestAppContext) {
             kind: kchess_contracts::types::RunKind::Endgame,
             variant: "kr-vs-k".into(),
             score: 0.,
-            detail: serde_json::Map::new(),
+            detail: kchess_contracts::types::RunDetail::default(),
         },
     });
     // Home reads what is due each time it is shown.

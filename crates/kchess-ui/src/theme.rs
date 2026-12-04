@@ -8,7 +8,34 @@ use gpui_kit::component::{Theme, ThemeConfig};
 use gpui_kit::{App, Global, Hsla, Rgba, Window, WindowAppearance, rgb};
 use kchess_contracts::types::{AppTheme, Appearance, ThemePalette};
 use kchess_domain::theme;
-use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
+
+/// Every KChess color of a theme in one mode, by its CSS name (`--ui-bg`), as `#rrggbb`.
+pub type Colors = BTreeMap<String, String>;
+
+/// `kchess_domain::theme`'s answer as [`Colors`]: its rules, shared with the corpus they were
+/// recorded from, read and write a theme as JSON.
+#[expect(
+    clippy::disallowed_types,
+    reason = "the domain's theme rules give colors as JSON"
+)]
+fn resolved(colors: serde_json::Map<String, serde_json::Value>) -> Colors {
+    colors
+        .into_iter()
+        .filter_map(|(name, color)| Some((name, color.as_str()?.to_string())))
+        .collect()
+}
+
+/// The presets shipped with KChess.
+fn presets() -> Vec<AppTheme> {
+    serde_json::from_value(theme::presets().clone()).unwrap_or_default()
+}
+
+/// A palette's colors, by the domain's theme rules; `None` for one they cannot use.
+fn palette_colors(palette: &ThemePalette, dark: bool) -> Option<Colors> {
+    let palette = serde_json::to_value(palette).ok()?;
+    theme::colors(&palette, dark).map(resolved)
+}
 
 /// Corner radii, Lichess's two (`$box-radius-size` at its default roundness, and half of it):
 /// every box, the board included, takes the same corner, so neighbouring surfaces agree. A box
@@ -119,14 +146,8 @@ pub struct Palette {
 impl Global for Palette {}
 
 impl Palette {
-    pub fn of(colors: &Map<String, Value>, dark: bool) -> Palette {
-        let c = |name: &str| {
-            colors
-                .get(name)
-                .and_then(Value::as_str)
-                .map(hex)
-                .unwrap_or_default()
-        };
+    pub fn of(colors: &Colors, dark: bool) -> Palette {
+        let c = |name: &str| colors.get(name).map(|color| hex(color)).unwrap_or_default();
         Palette {
             dark,
             bg: c("--ui-bg"),
@@ -221,10 +242,9 @@ fn palette(theme: &AppTheme, dark: bool) -> Option<&ThemePalette> {
 }
 
 /// Every KChess color for theme `id` in a mode; the default look when the theme is unknown.
-pub fn colors(id: &str, custom: &[AppTheme], dark: bool) -> Map<String, Value> {
+pub fn colors(id: &str, custom: &[AppTheme], dark: bool) -> Colors {
     if id != DEFAULT_THEME {
-        let presets: Vec<AppTheme> =
-            serde_json::from_value(theme::presets().clone()).unwrap_or_default();
+        let presets = presets();
         // A custom theme replaces a preset with the same id.
         let chosen = custom
             .iter()
@@ -233,12 +253,12 @@ pub fn colors(id: &str, custom: &[AppTheme], dark: bool) -> Map<String, Value> {
             .find(|theme| theme.id == id);
         if let Some(resolved) = chosen
             .and_then(|theme| palette(theme, dark))
-            .and_then(|palette| theme::colors(&json!(palette), dark))
+            .and_then(|palette| palette_colors(palette, dark))
         {
             return resolved;
         }
     }
-    theme::default_colors(dark)
+    resolved(theme::default_colors(dark))
 }
 
 /// The themes Settings chose: the appearance, the theme for each mode, and the custom themes.
@@ -278,12 +298,14 @@ pub fn apply(window: &mut Window, cx: &mut App, choice: &ThemeChoice) {
 pub const OVERLAY: [&str; 2] = ["#00000059", "#00000099"];
 
 /// GPUI Kit's theme for KChess's `resolved` colors: the kit's keys, the dialog overlay, and every
-/// control and dialog rounded to `radii::BOX` (whole pixels, as the kit reads them).
-fn kit_config(resolved: &Map<String, Value>, dark: bool) -> serde_json::Result<ThemeConfig> {
-    let mut colors = Map::new();
+/// control and dialog rounded to `radii::BOX` (whole pixels, as the kit reads them). Built as
+/// JSON: GPUI Kit reads its theme (`ThemeConfig`) from JSON, its colors keyed by name.
+fn kit_config(resolved: &Colors, dark: bool) -> serde_json::Result<ThemeConfig> {
+    use serde_json::json;
+    let mut colors = serde_json::Map::new();
     for (key, name) in KEYS {
         if let Some(value) = resolved.get(*name) {
-            colors.insert((*key).to_string(), value.clone());
+            colors.insert((*key).to_string(), json!(value));
         }
     }
     colors.insert("overlay".into(), json!(OVERLAY[usize::from(dark)]));
@@ -300,12 +322,14 @@ fn kit_config(resolved: &Map<String, Value>, dark: bool) -> serde_json::Result<T
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     /// A theme GPUI Kit cannot read leaves its components in the kit's own colors and corners,
     /// and its dialogs over a page they are hard to tell from.
     #[test]
     fn the_kit_reads_every_preset() {
-        let presets: Vec<AppTheme> = serde_json::from_value(theme::presets().clone()).unwrap();
+        let presets = presets();
+        assert!(!presets.is_empty());
         let ids = presets.iter().map(|preset| preset.id.as_str());
         for id in std::iter::once(DEFAULT_THEME).chain(ids) {
             for dark in [false, true] {
@@ -322,10 +346,13 @@ mod tests {
 
     #[test]
     fn the_default_look_is_used_for_an_unknown_theme() {
-        assert_eq!(colors("gone", &[], false), theme::default_colors(false));
+        assert_eq!(
+            colors("gone", &[], false),
+            resolved(theme::default_colors(false))
+        );
         assert_eq!(
             colors(DEFAULT_THEME, &[], true),
-            theme::default_colors(true)
+            resolved(theme::default_colors(true))
         );
     }
 
@@ -382,16 +409,14 @@ mod tests {
         assert!(palette.dark && kit_dark);
         assert_eq!(
             palette.primary,
-            hex(colors("nord", &[], true)["--ui-primary"].as_str().unwrap())
+            hex(&colors("nord", &[], true)["--ui-primary"])
         );
         // A test window is light, so following the system picks the light theme.
         let (palette, kit_dark) = paint(Appearance::System, cx);
         assert!(!palette.dark && !kit_dark);
         assert_eq!(
             palette.primary,
-            hex(colors("kchess", &[], false)["--ui-primary"]
-                .as_str()
-                .unwrap())
+            hex(&colors("kchess", &[], false)["--ui-primary"])
         );
     }
 

@@ -498,8 +498,11 @@ impl Validate for StudyCommand {
                     _ => StudyCommand::Duplicate { id },
                 }
             }
+            // Read as a stored study is: every chapter's PGN valid, a broken cloud link dropped.
             StudyOp::Restore => {
-                let study = value.get("study").cloned().ok_or("missing field `study`")?;
+                let study = value.get("study").ok_or("missing field `study`")?;
+                let study = kchess_domain::library::decode_study(study)
+                    .ok_or("That study cannot be restored.")?;
                 StudyCommand::Restore { study }
             }
         })

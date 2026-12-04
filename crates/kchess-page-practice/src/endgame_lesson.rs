@@ -12,7 +12,6 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{RunKind, RunSummary};
 use kchess_domain::training::lessons::{self, Goal, Reason, Status};
-use serde_json::json;
 use shakmaty::Color;
 
 use super::endgame_board::{Shown, taken_back};
@@ -598,7 +597,10 @@ impl EndgameLesson {
                 RunKind::Lesson,
                 id,
                 1.,
-                json!({ "course": self.course.id, "steps": self.chapter().steps.len() }),
+                [
+                    ("course", self.course.id.as_str().into()),
+                    ("steps", self.chapter().steps.len().into()),
+                ],
             ),
         });
         cx.spawn(async move |this, cx| {

@@ -44,14 +44,9 @@ pub(super) fn import_chapters(text: &str) -> Result<Vec<(String, String)>, &'sta
 
 /// An imported study's name when none is given: its players, else its event.
 pub(super) fn import_name(first: &str) -> Option<String> {
-    let headers = TreeNode::from_pgn(first)?
-        .headers
-        .take()
-        .unwrap_or_default();
+    let tree = TreeNode::from_pgn(first)?;
     let header = |key: &str| {
-        headers
-            .get(key)
-            .and_then(Value::as_str)
+        tree.header(key)
             .filter(|value| !value.is_empty() && *value != "?")
             .map(str::to_string)
     };
