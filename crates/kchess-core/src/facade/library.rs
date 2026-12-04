@@ -8,7 +8,7 @@ use kchess_contracts::core_api::LibraryApi;
 use kchess_contracts::types::{
     ClearedMisses, Drill, InsightsQuery, JoinedTournament, Library, MissedTactic, MistakeGame,
     MistakesAdded, NotificationEntry, NotificationInput, PlayedGame, RepertoireMisses,
-    RepertoireSchedule, Reply, SessionDocument, SessionKind, Study, StudyCommand,
+    RepertoireSchedule, Reply, SessionDocument, SessionKind, Study, StudyCloud, StudyCommand,
     StudyCommandResult, ViewPreference, ViewPreferences,
 };
 use kchess_domain::misc::documents;
@@ -18,6 +18,37 @@ use crate::core::Core;
 use crate::store::{library, library_import, notifications, studies, view_preferences};
 use crate::time::now_ms;
 use kchess_contracts::error::{CoreError, Result};
+
+/// The stored study `id`, if there is one.
+fn stored_study(db: &rusqlite::Connection, id: &str) -> Result<Option<Study>> {
+    Ok(
+        library_import::read_study_rows(db, library_import::StudyBodies::Only(Some(id)))?
+            .into_iter()
+            .filter_map(studies::Stored::into_study)
+            .find(|study| study.id == id),
+    )
+}
+
+/// Where chapter `index` of `study` is on Lichess: the study's cloud copy, the chapter's id
+/// there and its PGN as downloaded. The chapter on Lichess is the one at its place in the study
+/// as downloaded: only while no chapter was moved, added or removed since.
+fn on_lichess(study: &Study, index: usize) -> Result<(StudyCloud, String, String)> {
+    let stale =
+        || CoreError::new("Download the study again before deleting its chapters on Lichess.");
+    let cloud = study
+        .cloud
+        .clone()
+        .filter(|cloud| !cloud.structure_changed)
+        .ok_or_else(stale)?;
+    let (remote_chapter, baseline) = crate::lichess::studies::baseline_chapter(
+        &cloud.downloaded_pgn,
+        &cloud.id,
+        index,
+        study.chapters.len(),
+    )
+    .ok_or_else(stale)?;
+    Ok((cloud, remote_chapter, baseline))
+}
 
 impl LibraryApi for Core {
     async fn library(&self) -> Result<Library> {
@@ -52,14 +83,7 @@ impl LibraryApi for Core {
             .database
             .write_async(move |ctx| {
                 library_import::migrate_studies(ctx.db)?;
-                let rows = library_import::read_study_rows(
-                    ctx.db,
-                    library_import::StudyBodies::Only(Some(&wanted)),
-                )?;
-                Ok(rows
-                    .into_iter()
-                    .filter_map(studies::Stored::into_study)
-                    .find(|study| study.id == wanted))
+                stored_study(ctx.db, &wanted)
             })
             .await?
             .ok_or_else(|| CoreError::new("That study no longer exists."))?;
@@ -71,22 +95,7 @@ impl LibraryApi for Core {
         if study.chapters.len() == 1 {
             return Err(CoreError::new("A study must keep at least one chapter."));
         }
-        // The chapter on Lichess is the one at its place in the study as downloaded: only while
-        // no chapter was moved, added or removed since.
-        let stale =
-            || CoreError::new("Download the study again before deleting its chapters on Lichess.");
-        let cloud = study
-            .cloud
-            .clone()
-            .filter(|cloud| !cloud.structure_changed)
-            .ok_or_else(stale)?;
-        let (remote_chapter, baseline) = crate::lichess::studies::baseline_chapter(
-            &cloud.downloaded_pgn,
-            &cloud.id,
-            index,
-            study.chapters.len(),
-        )
-        .ok_or_else(stale)?;
+        let (cloud, remote_chapter, baseline) = on_lichess(&study, index)?;
         let deleted = crate::lichess::studies::delete_chapter(
             self.services.lichess(),
             &cloud.account,
@@ -115,13 +124,7 @@ impl LibraryApi for Core {
         let result = self
             .database
             .write_async(move |ctx| {
-                let now_held = library_import::read_study_rows(
-                    ctx.db,
-                    library_import::StudyBodies::Only(Some(&id.0)),
-                )?
-                .into_iter()
-                .filter_map(studies::Stored::into_study)
-                .find(|study| study.id == id.0);
+                let now_held = stored_study(ctx.db, &id.0)?;
                 let unchanged = now_held.is_some_and(|study| {
                     study
                         .chapters
