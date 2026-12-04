@@ -22,7 +22,7 @@ use crate::widgets;
 use kchess_ui::icon;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Status {
+pub(crate) enum Status {
     Find,
     Wrong,
     Solved,
@@ -32,12 +32,12 @@ pub enum Status {
 
 /// What the board draws while a position is being solved: the game's move, and the piece to move
 /// once hinted.
-pub struct PracticeShapes {
+pub(crate) struct PracticeShapes {
     pub played: Option<(Square, Square)>,
     pub hint: Option<Square>,
 }
 
-pub struct Practice {
+pub(crate) struct Practice {
     /// The review being practised.
     pub key: String,
     /// Its positions in practice, in move order: the mistake items and their plies.
@@ -72,13 +72,13 @@ impl Practice {
     }
 
     /// Solving: the engine (and anything else that knows) would tell.
-    pub fn hides_engine(&self) -> bool {
+    pub(crate) fn hides_engine(&self) -> bool {
         matches!(self.status, Status::Find | Status::Wrong)
     }
 }
 
 impl AnalysisPage {
-    pub fn start_practice(&mut self, key: &str, cx: &mut Context<Self>) {
+    pub(crate) fn start_practice(&mut self, key: &str, cx: &mut Context<Self>) {
         self.stop_computer_practice(cx);
         let prefix = format!("{key}:");
         let mut positions: Vec<(usize, Drill)> = self

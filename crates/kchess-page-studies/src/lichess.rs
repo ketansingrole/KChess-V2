@@ -40,7 +40,7 @@ struct Entry {
 }
 
 /// The Lichess tab's state on the Studies page.
-pub struct LichessTab {
+pub(crate) struct LichessTab {
     account: String,
     entries: HashMap<String, Entry>,
     busy: bool,
@@ -49,7 +49,7 @@ pub struct LichessTab {
     account_select: Entity<SelectState<Vec<Choice>>>,
 }
 
-pub fn new_tab(
+pub(crate) fn new_tab(
     window: &mut Window,
     cx: &mut Context<StudiesPage>,
 ) -> (LichessTab, Vec<Subscription>) {

@@ -415,7 +415,7 @@ impl PuzzlesPage {
 
     /// Remember the opening an opening page asked for puzzles of, as the theme to
     /// train; a page made after this starts with it.
-    pub fn choose_opening(key: &str, name: &str, cx: &mut App) {
+    pub(crate) fn choose_opening(key: &str, name: &str, cx: &mut App) {
         crate::prefs::set(
             cx,
             ViewPreference::PuzzleOpening(Some(PuzzleOpening {
@@ -428,7 +428,7 @@ impl PuzzlesPage {
     }
 
     /// The opening chosen with [`Self::choose_opening`], on a page made before it.
-    pub fn opening_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn opening_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.theme_list = theme_items(cx);
         let choices = theme_choices(cx);
         self.theme_select

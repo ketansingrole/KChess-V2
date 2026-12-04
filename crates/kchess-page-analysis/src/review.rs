@@ -43,9 +43,9 @@ fn tried_nag(judgment: Judgment) -> i64 {
 }
 
 /// A review's analysis, and each move's label.
-pub type Analysed = (GameAnalysis, Vec<Option<Classification>>);
+pub(crate) type Analysed = (GameAnalysis, Vec<Option<Classification>>);
 /// The evaluation chart: White's chances per position (the start first), and each move's label.
-pub type Chart = (Vec<Option<f64>>, Vec<Option<Judgment>>);
+pub(crate) type Chart = (Vec<Option<f64>>, Vec<Option<Judgment>>);
 
 /// What the endgame tablebases say of move `index` of `review`, played by `mover`, when they
 /// judged it: what it gave away and the move that kept it ("throws away the win · Ra8 wins").
@@ -86,7 +86,7 @@ pub(super) fn tablebase_said(review: &StoredReview, index: usize, mover: Color) 
 
 /// What the review says about one main-line move (`ReviewMark`).
 #[derive(Clone)]
-pub struct ReviewMark {
+pub(crate) struct ReviewMark {
     /// The move's index in the game (0 is the first move).
     pub index: usize,
     pub color: Color,
@@ -96,7 +96,7 @@ pub struct ReviewMark {
 }
 
 #[derive(Default)]
-pub struct ReviewState {
+pub(crate) struct ReviewState {
     /// Where the game on the board came from: its players, your side, its Lichess game. Nothing
     /// for a game set up or typed here.
     pub origin: Option<GameOrigin>,
@@ -124,7 +124,7 @@ pub struct ReviewState {
 }
 
 /// The review's verdict on each main-line move, by path.
-pub type Marks = Rc<HashMap<String, ReviewMark>>;
+pub(crate) type Marks = Rc<HashMap<String, ReviewMark>>;
 
 /// What the move list, the board and the review panel work out from the review shown and the
 /// main line. Each engine update redraws them, about eight times a second while the engine runs,
@@ -147,7 +147,7 @@ struct ReviewMemo {
 }
 
 impl ReviewState {
-    pub fn new(mistakes: Vec<Drill>) -> ReviewState {
+    pub(crate) fn new(mistakes: Vec<Drill>) -> ReviewState {
         ReviewState {
             mistakes,
             ..ReviewState::default()
@@ -401,7 +401,7 @@ impl AnalysisPage {
     }
 
     /// Review the main line now; the engine makes way for it.
-    pub fn request_review(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn request_review(&mut self, cx: &mut Context<Self>) {
         crate::prefs::set(cx, ViewPreference::AnalysisTool(Some("review".into())));
         self.review.request_error = None;
         let moves = self.mainline();
@@ -650,7 +650,12 @@ impl AnalysisPage {
 
     /// Open a game a page played or showed, at the move it shows, facing as it does; `review`
     /// reviews it.
-    pub fn open_played(&mut self, game: &PlayedGame, review: bool, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn open_played(
+        &mut self,
+        game: &PlayedGame,
+        review: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let opening = Opening {
             ply: game.ply.unwrap_or(game.moves.len()),
             orientation: Some(game.orientation),
@@ -666,7 +671,7 @@ impl AnalysisPage {
     /// Study a puzzle: its solution is the line, each move tried
     /// instead in that attempt a variation beside it marked "Your move", and the solution is
     /// reviewed like a game.
-    pub fn open_puzzle(
+    pub(crate) fn open_puzzle(
         &mut self,
         puzzle: &kchess_contracts::types::Puzzle,
         wrong_moves: &[kchess_contracts::types::PuzzleWrongMove],
@@ -802,7 +807,7 @@ impl AnalysisPage {
     /// Practise a reviewed game's positions on the board: `game` is a
     /// `MistakeGame`, `items` the positions in practice. A game already on the board is kept as
     /// it is, variations and all.
-    pub fn practise_game(
+    pub(crate) fn practise_game(
         &mut self,
         game: &MistakeGame,
         items: Vec<Drill>,

@@ -5,6 +5,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![warn(unreachable_pub)]
 #![cfg_attr(
     test,
     allow(
@@ -45,7 +46,7 @@ use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, side_padding};
 use replay::GameReplay;
 
 mod account_games;
-pub mod lichess;
+mod lichess;
 mod list;
 mod replay;
 use crate::theme::Palette;
@@ -252,7 +253,7 @@ impl Focusable for HistoryPage {
 }
 
 impl HistoryPage {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> HistoryPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> HistoryPage {
         let played = cx.global::<PlayedHandle>().0.clone();
         let (lichess, mut subscriptions) = lichess::new_tab(window, cx);
         let search_input =
@@ -403,7 +404,7 @@ impl HistoryPage {
     }
 
     /// Show the Lichess tab's list of one account's games (Following's Games).
-    pub fn show_lichess_account(
+    pub(crate) fn show_lichess_account(
         &mut self,
         account: String,
         window: &mut Window,
@@ -465,12 +466,12 @@ impl HistoryPage {
     }
 
     /// Show the Lichess tab's list (Home's View all).
-    pub fn show_lichess(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn show_lichess(&mut self, cx: &mut Context<Self>) {
         self.choose_source(Source::Lichess, cx);
     }
 
     /// Open a synced Lichess game on the Lichess tab (Home's recent games).
-    pub fn show_lichess_game(
+    pub(crate) fn show_lichess_game(
         &mut self,
         game: LichessGame,
         window: &mut Window,
@@ -532,7 +533,7 @@ impl HistoryPage {
 
     /// Open a game by its id, on the tab it belongs to (Home's recent games). A clock session has
     /// nothing to go through.
-    pub fn show_game(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn show_game(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let game = cx
             .global::<PlayedHandle>()
             .0
@@ -702,7 +703,7 @@ impl HistoryPage {
         );
     }
 
-    pub fn step(
+    pub(crate) fn step(
         &mut self,
         direction: kchess_ui_nav::swipe::Direction,
         window: &mut Window,
@@ -954,19 +955,10 @@ pub fn open_lichess(window: &mut Window, cx: &mut App) {
     kchess_ui_nav::link::follow(Link::LichessGames, window, cx);
 }
 
-/// Open a synced Lichess game in Game history.
-pub fn open_lichess_game(game: LichessGame, window: &mut Window, cx: &mut App) {
-    kchess_ui_nav::link::follow(Link::LichessGame(Box::new(game)), window, cx);
-}
-
-/// Open a played game in Game history (Home's recent games).
-pub fn open_game(id: &str, window: &mut Window, cx: &mut App) {
-    kchess_ui_nav::link::follow(Link::PlayedGame(id.to_string()), window, cx);
-}
-
 #[cfg(test)]
 mod tests {
     use super::{PlayedGame, move_count, time_label};
+    use kchess_ui_nav::link::{Link, follow};
     use serde_json::json;
 
     /// Another page opens History at what it asked for: the Lichess tab, an account's games or
@@ -994,7 +986,7 @@ mod tests {
         };
         app.with_window(super::open_lichess);
         assert_eq!(source(&mut app), super::Source::Lichess);
-        app.with_window(|window, cx| super::open_game("g", window, cx));
+        app.with_window(|window, cx| follow(Link::PlayedGame("g".into()), window, cx));
         assert_eq!(source(&mut app), super::Source::Computer);
         app.with_window(|window, cx| super::open_account("alice", window, cx));
         let account = app.with_window(|_, cx| page.read(cx).lichess.account.clone());
@@ -1011,7 +1003,7 @@ mod tests {
         // The game opens once its moves are read, in a task of the page's window; here it is
         // asked for.
         let before = app.with_window(|_, cx| page.read(cx).lichess.opening.current());
-        app.with_window(|window, cx| super::open_lichess_game(game, window, cx));
+        app.with_window(|window, cx| follow(Link::LichessGame(Box::new(game)), window, cx));
         let asked = app.with_window(|_, cx| !page.read(cx).lichess.opening.is_current(before));
         assert_eq!((source(&mut app), asked), (super::Source::Lichess, true));
         let followed: Vec<String> = shell

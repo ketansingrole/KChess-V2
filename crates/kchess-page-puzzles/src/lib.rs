@@ -4,6 +4,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![warn(unreachable_pub)]
 #![cfg_attr(
     test,
     allow(
@@ -215,7 +216,7 @@ fn select_of(
 }
 
 impl PuzzlesPage {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> PuzzlesPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> PuzzlesPage {
         let theme_list = theme_items(cx);
         let angle = crate::prefs::get(cx)
             .puzzle_angle
@@ -406,7 +407,7 @@ impl PuzzlesPage {
 
     /// The page was shown: read the accounts, the database and the log, and find a
     /// puzzle if there is none.
-    pub fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sync_accounts(window, cx);
         self.show_tab(window, cx);
         // The puzzle of the day may be yesterday's, if the computer slept through midnight.
@@ -696,7 +697,7 @@ impl PuzzlesPage {
     }
 
     /// Show a linked puzzle on the Daily tab's board.
-    pub fn open_puzzle(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_puzzle(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
         Tab::Daily.store(cx);
         self.daily_view(window, cx)
             .update(cx, |daily, cx| daily.open(id, cx));
@@ -836,15 +837,6 @@ pub fn open_puzzle(id: String, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::shell::show::<PuzzlesPage>(window, cx, move |puzzles, window, cx| {
         puzzles.open_puzzle(id, window, cx)
     });
-}
-
-/// Play the missed puzzles due, one after another, on Puzzles → Train.
-pub fn review_missed(puzzles: Vec<Puzzle>, window: &mut Window, cx: &mut App) {
-    kchess_ui_nav::link::follow(
-        kchess_ui_nav::link::Link::ReviewPuzzles(puzzles),
-        window,
-        cx,
-    );
 }
 
 /// A Lichess puzzle race's results, over the Puzzles page.

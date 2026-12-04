@@ -105,7 +105,7 @@ pub struct Visualise {
 }
 
 impl Visualise {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Visualise {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Visualise {
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let level_select = cx.new(|cx| {
             SelectState::new(
@@ -269,7 +269,12 @@ impl Visualise {
             )
     }
 
-    pub fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // A key typed in the box is the box's.
         if event.keystroke.modifiers.modified() || self.square_box.focused(window, cx) {
             return;

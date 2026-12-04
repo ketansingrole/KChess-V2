@@ -76,7 +76,7 @@ impl AnalysisPage {
     }
 
     /// Every edit so far written to the study, or why it could not be.
-    pub fn flush_study(
+    pub(crate) fn flush_study(
         &mut self,
         cx: &mut Context<Self>,
     ) -> impl Future<Output = Result<(), String>> + 'static + use<> {
@@ -93,7 +93,7 @@ impl AnalysisPage {
     }
 
     /// Show a study's chapter (its first by default); its edits are saved to it from now on.
-    pub fn open_study(
+    pub(crate) fn open_study(
         &mut self,
         id: &str,
         chapter: Option<&str>,
@@ -123,7 +123,7 @@ impl AnalysisPage {
     }
 
     /// Keep the board as a new study (named), and save its edits to it from now on.
-    pub fn save_as_study(
+    pub(crate) fn save_as_study(
         &mut self,
         name: String,
         cx: &mut Context<Self>,
@@ -220,13 +220,19 @@ impl AnalysisPage {
     /// The empty board `close_study` leaves, as it is now (its document and its text), to tell
     /// later whether anything changed it: another game opened, a move entered, a detail typed
     /// in. `None` while it is not empty.
-    pub fn empty_board(&self) -> Option<(u64, String)> {
+    pub(crate) fn empty_board(&self) -> Option<(u64, String)> {
         (self.study.is_empty() && self.root.children.is_empty())
             .then(|| (self.navigation, self.root.pgn_text()))
     }
 
     /// Link the board to a study again (a deleted one restored), while the board still holds it.
-    pub fn relink(&mut self, id: String, chapter: String, navigation: u64, cx: &mut Context<Self>) {
+    pub(crate) fn relink(
+        &mut self,
+        id: String,
+        chapter: String,
+        navigation: u64,
+        cx: &mut Context<Self>,
+    ) {
         if self.navigation == navigation && self.study.is_empty() {
             cx.global::<StudyHandle>().0.read(cx).track(&id, &chapter);
             self.study = id;

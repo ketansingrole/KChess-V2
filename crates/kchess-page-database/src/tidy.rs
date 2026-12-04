@@ -19,7 +19,7 @@ use crate::theme::Palette;
 use crate::widgets::{self, Pill};
 
 /// Counts the copies in `info`'s database, then asks before removing them.
-pub fn remove_duplicates(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
+pub(crate) fn remove_duplicates(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
     let count = cx.global::<AppCore>().request(calls::GameDbDuplicates {
         database: DatabaseId(info.id.clone()),
     });
@@ -56,7 +56,7 @@ fn ask_remove(info: DatabaseInfo, count: u64, window: &mut Window, cx: &mut App)
 }
 
 /// Lists the names of `info`'s database that look like one player's, to merge.
-pub fn merge_names(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
+pub(crate) fn merge_names(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
     let dialog = cx.new(|cx| NamesDialog::new(info, cx));
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
         dialog_box
@@ -86,7 +86,7 @@ impl Group {
     }
 }
 
-pub struct NamesDialog {
+pub(crate) struct NamesDialog {
     /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     database: String,

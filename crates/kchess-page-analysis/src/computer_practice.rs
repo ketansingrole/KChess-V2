@@ -26,7 +26,7 @@ use crate::core::AppCore;
 use crate::theme::Palette;
 use kchess_ui::icon;
 
-pub struct ComputerPractice {
+pub(crate) struct ComputerPractice {
     practice: Practice,
     /// The tree's path at the start and after each move since, so a takeback goes back along
     /// the line the tree holds.

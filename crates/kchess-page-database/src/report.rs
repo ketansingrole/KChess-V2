@@ -24,7 +24,7 @@ const MONTHS: [&str; 12] = [
 ];
 
 /// What a record reads as: "Won 12 · Drawn 5 · Lost 3 · 72%".
-pub fn record_text(record: &GameDbRecord) -> String {
+pub(crate) fn record_text(record: &GameDbRecord) -> String {
     let parts = [
         ("Won", record.wins),
         ("Drawn", record.draws),
@@ -39,7 +39,7 @@ pub fn record_text(record: &GameDbRecord) -> String {
 }
 
 /// The share of the points won in the games with a result, as a whole percent.
-pub fn score(record: &GameDbRecord) -> Option<u32> {
+pub(crate) fn score(record: &GameDbRecord) -> Option<u32> {
     let decided = record.wins + record.draws + record.losses;
     (decided > 0).then(|| {
         ((record.wins as f64 + record.draws as f64 / 2.) * 100. / decided as f64).round() as u32
@@ -56,7 +56,7 @@ fn years(report: &GameDbPlayerReport) -> Option<String> {
 }
 
 /// Opens the report on `name` from database `database` of `page`.
-pub fn open(
+pub(crate) fn open(
     page: WeakEntity<DatabasePage>,
     database: String,
     name: String,
@@ -73,7 +73,7 @@ pub fn open(
     });
 }
 
-pub struct PlayerReport {
+pub(crate) struct PlayerReport {
     page: WeakEntity<DatabasePage>,
     database: String,
     name: String,

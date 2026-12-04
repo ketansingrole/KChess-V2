@@ -43,7 +43,7 @@ const MODES: [Mode; 2] = [Mode::Find, Mode::Name];
 
 /// A square that is not `previous`, from `allowed` when given; the rules pick from the draws in
 /// order, and want one more draw each time the first ones give `previous`.
-pub fn random_square(previous: Option<&str>, allowed: Option<&[String]>) -> String {
+pub(crate) fn random_square(previous: Option<&str>, allowed: Option<&[String]>) -> String {
     let mut draws: Vec<f64> = Vec::new();
     loop {
         let Some(draw) = crate::game::drawn(random_unit()) else {
@@ -154,7 +154,7 @@ pub struct Coordinates {
 }
 
 impl Coordinates {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Coordinates {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Coordinates {
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let voice = crate::voice::handle(cx);
         let (square_box, typed) = SquareBox::new(Self::typed, window, cx);
@@ -400,7 +400,12 @@ impl Coordinates {
         }
     }
 
-    pub fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // A key typed in the box is the box's: answered here too, it counted twice.
         if event.keystroke.modifiers.modified() || self.square_box.focused(window, cx) {
             return;

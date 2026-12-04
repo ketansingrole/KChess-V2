@@ -18,7 +18,7 @@ use crate::loading;
 use crate::target;
 
 /// Asks which study, then merges the `chosen` games of `from` into a new chapter of it.
-pub fn merge(from: DatabaseInfo, chosen: Chosen, window: &mut Window, cx: &mut App) {
+pub(crate) fn merge(from: DatabaseInfo, chosen: Chosen, window: &mut Window, cx: &mut App) {
     let library = cx.global::<StudyHandle>().0.read(cx);
     let ask = target::Ask {
         title: "Merge into a study",
@@ -89,7 +89,7 @@ fn start(
 
 /// What the merge did: "Merged 12 games into “Najdorf games”", and the games left out when some
 /// were.
-pub fn summary(merged: &GameDbMerged, study: &str) -> String {
+pub(crate) fn summary(merged: &GameDbMerged, study: &str) -> String {
     let mut text = format!(
         "Merged {} into “{study}”",
         widgets::format_counted(merged.merged as f64, "game", "games")

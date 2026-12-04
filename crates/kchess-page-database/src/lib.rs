@@ -6,6 +6,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![warn(unreachable_pub)]
 #![cfg_attr(
     test,
     allow(
@@ -731,7 +732,7 @@ impl DatabasePage {
 
     /// Database `database`'s games of `player` that reach `structure`, every other filter
     /// cleared, with More filters open to show it.
-    pub fn show_structure(
+    pub(crate) fn show_structure(
         &mut self,
         database: String,
         player: String,
@@ -749,7 +750,12 @@ impl DatabasePage {
     }
 
     /// The games that reached `fen`, every other filter cleared.
-    pub fn show_position(&mut self, fen: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn show_position(
+        &mut self,
+        fen: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.clear_filters(window, cx);
         self.position = Some(fen);
         self.reload(cx);
@@ -1690,9 +1696,8 @@ impl PageView for DatabasePage {
     }
 }
 
-/// The Database page listing the games that reached `fen` (the analysis board's position).
 /// Opens game `row` of database `database` on the analysis board.
-pub fn open_game(database: String, row: &GameDbRow, window: &mut Window, cx: &mut App) {
+pub(crate) fn open_game(database: String, row: &GameDbRow, window: &mut Window, cx: &mut App) {
     open_game_by_id(
         database,
         row.id,
@@ -1715,10 +1720,6 @@ fn open_game_by_id(
     kchess_ui_board::analysis::open_database_game(database, game, white, black, window, cx);
 }
 
-pub fn games_at(fen: String, window: &mut Window, cx: &mut App) {
-    kchess_ui_nav::link::follow(Link::GamesAt(fen), window, cx);
-}
-
 /// The Database page with database `database`'s games of `player` that reach `structure`.
 pub fn games_with_structure(
     database: String,
@@ -1732,7 +1733,9 @@ pub fn games_with_structure(
     });
 }
 
-/// The Database page with the table of game `game`'s event `event` from database `database`.
+/// The Database page with the table of game `game`'s event `event` from database `database`
+/// (the screenshots, which are taken on macOS).
+#[cfg(all(feature = "test-support", target_os = "macos"))]
 pub fn event_table(database: String, game: u64, event: String, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::shell::show::<DatabasePage>(window, cx, move |_, window, cx| {
         event::open(cx.entity().downgrade(), database, game, event, window, cx)
@@ -1779,6 +1782,7 @@ pub(crate) fn install_tcec(window: &mut Window, cx: &mut App) {
 mod tests {
     use super::DatabasePage;
     use gpui_kit::AppContext as _;
+    use kchess_ui_nav::link::Link;
 
     /// Another page's "Games with this position" (the analysis board's) follows a link that
     /// opens this page on the games that reached the position, without naming this crate.
@@ -1792,7 +1796,9 @@ mod tests {
             (page, shell)
         });
         let fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
-        app.with_window(|window, cx| super::games_at(fen.into(), window, cx));
+        app.with_window(|window, cx| {
+            kchess_ui_nav::link::follow(Link::GamesAt(fen.into()), window, cx)
+        });
         let shown = app.with_window(|_, cx| page.read(cx).position.clone());
         assert_eq!(shown.as_deref(), Some(fen));
         assert_eq!(

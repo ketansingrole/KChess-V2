@@ -1149,7 +1149,7 @@ fn a_save_that_ends_after_another_game_opened_leaves_it_unlinked(
             .database_game()
             .cloned()
             .expect("from tata");
-        kchess_page_analysis::study_bar::save_game(
+        kchess_page_analysis::save_game(
             &analysis,
             Some(game.database),
             None,
@@ -1531,7 +1531,11 @@ fn train_repertoire(app: &mut Harness, pgn: &str, color: &str) -> String {
             cx,
             crate::prefs::ViewPreference::RepertoireColor(Some(color.into())),
         );
-        kchess_page_practice::repertoire::train_study(id.clone(), window, cx);
+        kchess_ui_nav::link::follow(
+            kchess_ui_nav::link::Link::TrainStudy(id.clone()),
+            window,
+            cx,
+        );
     });
     id
 }

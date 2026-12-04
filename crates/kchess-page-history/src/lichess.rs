@@ -45,7 +45,7 @@ const RATED: [(&str, &str); 3] = [
 const PAGE_SIZES: [usize; 5] = [10, 20, 30, 40, 50];
 
 /// The Lichess tab's filters, page and games.
-pub struct LichessTab {
+pub(crate) struct LichessTab {
     pub account: String,
     pub result: &'static str,
     pub rated: &'static str,
@@ -101,7 +101,7 @@ fn line_of(pgn: &str) -> Option<(Setup, Vec<String>)> {
     ))
 }
 
-pub fn new_tab(
+pub(crate) fn new_tab(
     window: &mut Window,
     cx: &mut Context<HistoryPage>,
 ) -> (LichessTab, Vec<Subscription>) {

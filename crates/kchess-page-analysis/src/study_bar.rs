@@ -27,7 +27,7 @@ use kchess_ui::icon;
 use kchess_ui_nav::page::Page;
 
 /// The bar's height and its gap to the board, which the board's size leaves room for.
-pub const STUDY_BAR: Pixels = px(48.);
+pub(crate) const STUDY_BAR: Pixels = px(48.);
 /// "Saved 2 min ago" is redrawn this often.
 const CLOCK: Duration = Duration::from_secs(30);
 const RESULTS: [&str; 4] = ["*", "1-0", "0-1", "1/2-1/2"];
@@ -185,7 +185,7 @@ impl StudyBar {
         }
     }
 
-    pub fn new(
+    pub(crate) fn new(
         analysis: WeakEntity<AnalysisPage>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -950,6 +950,10 @@ fn restore(
 /// Saves the board's game in the database `into`, or a new one named `name`, in the place of
 /// game `replacing` when given; the board's game is then that database's game, while the board
 /// still holds it.
+#[cfg_attr(
+    not(feature = "test-support"),
+    allow(unreachable_pub, reason = "public for the end-to-end tests")
+)]
 pub fn save_game(
     analysis: &Entity<AnalysisPage>,
     into: Option<String>,

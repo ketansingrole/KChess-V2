@@ -59,7 +59,7 @@ fn speed_label(site: GameSite, speed: Speed) -> &'static str {
 }
 
 /// Opens the dialog, filled from `earlier` (an update's request) when given.
-pub fn open(earlier: Option<PlayerGames>, window: &mut Window, cx: &mut App) {
+pub(crate) fn open(earlier: Option<PlayerGames>, window: &mut Window, cx: &mut App) {
     let dialog = cx.new(|cx| PlayerDialog::new(earlier, window, cx));
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
         let submit = dialog.clone();
@@ -79,7 +79,7 @@ pub fn open(earlier: Option<PlayerGames>, window: &mut Window, cx: &mut App) {
     });
 }
 
-pub struct PlayerDialog {
+pub(crate) struct PlayerDialog {
     site: GameSite,
     username: Entity<InputState>,
     period_select: Entity<SelectState<Vec<Choice>>>,

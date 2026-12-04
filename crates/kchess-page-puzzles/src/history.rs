@@ -43,7 +43,7 @@ fn compact(card: Pixels) -> bool {
 const SAME_ATTEMPT_MS: f64 = 15. * 60_000.;
 
 /// What the page does for a row.
-pub enum HistoryEvent {
+pub(crate) enum HistoryEvent {
     Retry(Puzzle),
     Analyse(Puzzle, Vec<PuzzleWrongMove>),
     Train,
@@ -186,7 +186,7 @@ fn played_text(at: f64, now: &jiff::ZonedDateTime) -> String {
     }
 }
 
-pub struct PuzzleHistory {
+pub(crate) struct PuzzleHistory {
     /// `puzzleProgress`: today's and all-time totals and the attempts kept here.
     progress: PuzzleProgress,
     /// The core has answered for the progress once. Until then the page is its loading line:
@@ -211,7 +211,11 @@ pub struct PuzzleHistory {
 }
 
 impl PuzzleHistory {
-    pub fn new(themes: Vec<Theme>, window: &mut Window, cx: &mut Context<Self>) -> PuzzleHistory {
+    pub(crate) fn new(
+        themes: Vec<Theme>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> PuzzleHistory {
         let chosen = crate::prefs::get(cx)
             .puzzle_history_filter
             .clone()
@@ -259,7 +263,7 @@ impl PuzzleHistory {
     }
 
     /// The tab was shown for `account` (the rated account; empty without one).
-    pub fn shown(&mut self, account: String, cx: &mut Context<Self>) {
+    pub(crate) fn shown(&mut self, account: String, cx: &mut Context<Self>) {
         let today = crate::dates::today("%Y-%m-%d");
         let read = self.progress_reads.start();
         let progress = cx.global::<AppCore>().request(calls::PuzzleProgress {
