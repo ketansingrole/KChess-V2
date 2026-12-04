@@ -1449,7 +1449,7 @@ checksum = "aa"
         for allowed in [
             "apps/gpui/src/main.rs",
             "tooling/xtask/src/main.rs",
-            "crates/kchess-core/tests/support/fake_uci.rs",
+            "crates/kchess-core-engine/tests/support/fake_uci.rs",
         ] {
             assert!(!roots.iter().any(|path| path == allowed), "{allowed}");
         }

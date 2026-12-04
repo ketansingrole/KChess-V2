@@ -3,7 +3,7 @@
 
 use crate::support;
 
-use kchess_core::store::{
+use kchess_core_store::store::{
     games::{self, MAX_GAMES},
     reviews,
 };

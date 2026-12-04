@@ -4686,6 +4686,7 @@ dependencies = [
  "kchess-hack",
  "kchess-host",
  "reqwest",
+ "rusqlite",
  "rustix",
  "serde",
  "serde_json",

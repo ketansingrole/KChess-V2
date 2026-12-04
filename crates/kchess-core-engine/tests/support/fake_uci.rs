@@ -1,4 +1,6 @@
-//! A scripted UCI engine for the engine tests: `kchess-fake-uci <mode> [command-log]`.
+//! A scripted UCI engine for the engine tests: `kchess-engine-fake-uci <mode> [command-log]`. The
+//! same program is `kchess-core`'s `kchess-fake-uci`, for its tests, the app's and the command
+//! line's.
 //!
 //! Handshake modes:
 //! - `handshake` (default): answers `uci` and `isready`, ignores everything else.

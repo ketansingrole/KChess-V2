@@ -36,7 +36,7 @@ success-output = "final"
 # longer was a test waiting out a deadline it should not have met (ongoingGames' challenge listing,
 # 30 s), so a slow test is a cause to find before it is one to list here.
 [[profile.default.overrides]]
-filter = 'package(kchess-core) & test(engine_review::a_review_asked_for_while_the_queue_finds_nothing_still_runs)'
+filter = 'package(kchess-core-engine) & test(engine_review::a_review_asked_for_while_the_queue_finds_nothing_still_runs)'
 priority = 100
 
 [[profile.default.overrides]]

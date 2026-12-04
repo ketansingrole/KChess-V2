@@ -4,7 +4,7 @@
 
 use crate::support;
 
-use kchess_core::store::games;
+use kchess_core_store::store::games;
 use serde_json::{Value, json};
 use support::store::{
     Secrets, check_page_query, check_username, game, game_page, list, parse_settings, profile,

@@ -12,8 +12,8 @@ use std::time::Duration;
 #[cfg(unix)]
 use kchess_contracts::error::CoreError;
 #[cfg(unix)]
-use kchess_core::engine::uci::EngineHub;
-use kchess_core::engine::uci::{DEFAULT_DEADLINE, UciController, search_cancelled};
+use kchess_core_engine::engine::uci::EngineHub;
+use kchess_core_engine::engine::uci::{DEFAULT_DEADLINE, UciController, search_cancelled};
 #[cfg(unix)]
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;

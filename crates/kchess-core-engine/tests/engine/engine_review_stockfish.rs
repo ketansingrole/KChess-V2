@@ -9,11 +9,11 @@ use crate::support;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kchess_core::engine::EngineContext;
-use kchess_core::engine::managed::Target;
-use kchess_core::engine::review::ReviewSettings;
-use kchess_core::engine::review::{ReviewRequest, Reviews};
-use kchess_core::engine::status::EngineLocations;
+use kchess_core_engine::engine::EngineContext;
+use kchess_core_engine::engine::managed::Target;
+use kchess_core_engine::engine::review::ReviewSettings;
+use kchess_core_engine::engine::review::{ReviewRequest, Reviews};
+use kchess_core_engine::engine::status::EngineLocations;
 use support::reviews::{ReviewDb, ScriptedHost};
 use support::wait_until;
 

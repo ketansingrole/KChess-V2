@@ -4,7 +4,7 @@ use crate::support;
 
 use std::time::Duration;
 
-use kchess_core::engine::uci::UciController;
+use kchess_core_engine::engine::uci::UciController;
 use tokio::process::Command;
 
 #[tokio::test]
