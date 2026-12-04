@@ -148,3 +148,4 @@ requests are on `main`.
 | #709 Lichess speeds and perfs are typed (`Named<T>` keeps keys KChess does not know), and the game database's copy of `Speed` is gone | Contracts, Consistency (core) |
 | #710 The Lichess crate's tests (359, from `kchess-core/tests/core`) run in the Lichess crate | Testability (core) |
 | #711 The engine, store and game database tests (142) run in their crates (after #710) | Testability (core) |
+| #712 Every headless function is under 100 lines (33 split); clippy `too_many_lines` on every headless root, with a guard | Maintainability (function size) |
