@@ -46,7 +46,7 @@ they scored the same dimension, the row gives both.
   `crates/kchess-contracts/src/error.rs`.
 - `kchess-board` builds the picture recogniser and the PDF renderer, so every page crate waits
   for both. Only the app uses them (`board::picture`, `board::book`). Fix: move them into the
-  app. That waits for the open crate-rename pull request.
+  app, now that the crates have their layered names (#687).
 
 ### Modularity
 
@@ -131,3 +131,6 @@ requests are on `main`.
 | #689 The `dropped_failure` lint follows answers awaited from a tuple | Error handling (app) |
 | #691 A store failure in plain words, with SQLite's own words kept for the log (`CoreError::detail`) | Error handling (core) |
 | #693 A result frame is an answer or a failure, and the frames are part of the fingerprint | Contracts |
+| #696 One keyed lock, and one way to reach a poisoned lock | Consistency, Concurrency (core) |
+| #697 The source guards read every core crate, and no body is read without a limit | Consistency, Error handling (core) |
+| #698 The updater's headless code in a crate of its own | Modularity (app) |
