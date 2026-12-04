@@ -10,7 +10,7 @@ disallowed-methods = [
     { path = "std::env::var", reason = "a test's override of the switch is missed", replacement = "kchess_host::env::var" },
     { path = "std::env::var_os", reason = "a test's override of the switch is missed", replacement = "kchess_host::env::var_os" },
     # Waiting for another process blocks the thread it runs on for as long as that process takes.
-    # In the app that must never be the main thread (AGENTS.md, "Writing GPUI views"): wait on a
+    # In the app that must never be the main thread (`cargo xtask lints`, `blocking_in_render`): wait on a
     # background thread and name it in the `expect`'s reason; the core waits with tokio's process.
     { path = "std::process::Command::output", reason = "waits for the process on this thread", replacement = "tokio::process::Command::output" },
     { path = "std::process::Command::status", reason = "waits for the process on this thread", replacement = "tokio::process::Command::status" },

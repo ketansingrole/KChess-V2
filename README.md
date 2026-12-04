@@ -33,7 +33,7 @@ KChess is a desktop chess app written in Rust: play Stockfish, play on Lichess, 
 - On Linux, the libraries the app builds against:
   `sudo apt-get install libasound2-dev libfontconfig-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libvulkan-dev`.
 
-`cargo xtask install-hooks` installs the Git pre-push hook (see [GUARDRAILS.md](GUARDRAILS.md)).
+`cargo xtask install-hooks` installs the Git pre-push hook, which runs `cargo xtask check` before a push to `main`.
 
 ### The app
 
@@ -173,7 +173,7 @@ Settings → Data & storage → **Export diagnostics** saves a report containing
 
 Installers come from `.github/workflows/release.yml` as a draft GitHub Release, versioned
 `YEAR.MONTH.COUNTER`. Release steps, the Snap Store listing, signing and the app updater are in
-[docs/releasing.md](docs/releasing.md); the checklist is in [AGENTS.md](AGENTS.md).
+[docs/releasing.md](docs/releasing.md), with the checklist.
 
 ### Landing page
 

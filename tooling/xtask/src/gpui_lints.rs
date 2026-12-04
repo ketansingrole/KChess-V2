@@ -1,4 +1,4 @@
-//! The GPUI mistakes that compile and then fail at run time (AGENTS.md, "Writing GPUI views"),
+//! The GPUI mistakes that compile and then fail at run time,
 //! found in the app's sources as Zed's dylint lints find them in its own (`tooling/lints` there):
 //! `cargo xtask lints`, and in `check-fast` when an app source changed; CI runs it as a test.
 //!

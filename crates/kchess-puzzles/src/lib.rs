@@ -496,7 +496,7 @@ impl PuzzlesPage {
     /// What a tab does as it comes into view: History and Stats (and Puzzle Rush, which shows
     /// the stats' runs) read the account shown, and a run of Puzzle Rush ends when another tab
     /// replaces it. Run where the tab or the accounts change and as the page is shown, never
-    /// while drawing (AGENTS.md, "Writing GPUI views").
+    /// while drawing (`cargo xtask lints`, `notify_in_render`).
     fn show_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let tab = Tab::stored(cx).info().key;
         if self.shown_tab == tab {

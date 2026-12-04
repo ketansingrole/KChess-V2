@@ -39,7 +39,6 @@ crates/
                          switches, the App Store sandbox, log redaction, links a browser may open,
                          and the core's configuration (`config`)
   kchess-ui/             The app's design system over GPUI Kit: theme, motion, the line chart
-                         (`docs/app-crates.md`: splitting the app into crates)
   kchess-app/            The app's services: the core as the app holds it, Settings, view
                          preferences, the log, a page's loading, quitting, the setting notice
                          with Undo, the accounts' Lichess engines
@@ -76,8 +75,8 @@ vendor/gpui-pre/         GPUI with a window zoom (`KCHESS-PATCH.md`)
 
 One Cargo workspace, one `Cargo.lock`, one version (the release, in `[workspace.package]`).
 
-How a frontend reaches the core, and what each side owns, is in `CORE_FRONTENDS.md`; the rules
-that hold it in place are AGENTS.md's "Architecture and regression ownership".
+A frontend reaches the core only through `core_api!` (`crates/kchess-contracts/src/core_api.rs`);
+xtask's `boundaries` tests (`tooling/xtask/src/boundaries.rs`) hold each side to what it owns.
 
 The chess and document rules are one Rust implementation (`crates/kchess-domain`), a library of
 typed functions the core, the games, the app and the CLI call directly. `tests/rules_corpus.rs`

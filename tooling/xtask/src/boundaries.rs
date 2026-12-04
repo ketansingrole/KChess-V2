@@ -808,7 +808,7 @@ fn a_page_crate_naming_another_is_found_but_not_a_tests() {
 
 /// The UI crates that never name the board, each with why: every page waits for them, and each
 /// one that depended on the board was one more crate built after it, one after another, before
-/// any page could start (docs/app-crates.md, "Beside the board").
+/// any page could start (measured when the board's crates were split, 2026-12-03).
 const BESIDE_THE_BOARD: [(&str, &str); 2] = [
     (
         "kchess-nav",

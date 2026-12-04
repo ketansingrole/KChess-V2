@@ -69,8 +69,7 @@ Run anyway**).
 
 ## Release checklist
 
-For whoever releases, people and agents alike ([AGENTS.md](../AGENTS.md) keeps the rules that
-must never be broken).
+For whoever releases, people and agents alike.
 
 Creating a release means preparing a **draft**. Publish it only when the user asks to
 publish. A request to fix code, build installers, or reduce size does not authorize

@@ -22,6 +22,8 @@ mod gpui_lints;
 mod hack;
 mod icons;
 mod licenses;
+#[cfg(test)]
+mod logs;
 mod members;
 mod package;
 mod pinned;
@@ -325,7 +327,7 @@ const COMMANDS: &[Command] = &[
         name: "lints",
         forms: &[(
             "",
-            "Find the GPUI mistakes that compile and fail at run time (AGENTS.md)",
+            "Find the GPUI mistakes that compile and fail at run time",
         )],
         run: |_| gpui_lints::check(&util::root()),
     },

@@ -1,4 +1,4 @@
-//! Rules once written only in AGENTS.md, checked as tests (CI runs them in `check`;
+//! Rules once written only as prose, checked as tests (CI runs them in `check`;
 //! `cargo nextest run -p xtask wording` runs them alone): the repository is Rust alone, the next
 //! release's notes are written for players, and the app's text carries no boilerplate.
 
@@ -200,7 +200,7 @@ fn an_item_for_developers_is_found() {
     );
 }
 
-/// Text the app must not show: it explains nothing a player needs to act on (AGENTS.md, "UI copy").
+/// Text the app must not show: it explains nothing a player needs to act on .
 /// Matched in string literals, ignoring case.
 const BOILERPLATE: [&str; 6] = [
     "internet required",
