@@ -209,30 +209,19 @@ impl CreateArena {
         let description = editing
             .and_then(|detail| detail.description.clone())
             .unwrap_or_default();
+        let (name, password, description) = text_fields(name, description, window, cx);
         CreateArena {
             account,
             page,
-            name: cx.new(|cx| {
-                InputState::new(window, cx)
-                    .placeholder("Leave empty for a random name")
-                    .default_value(name)
-            }),
+            name,
             clock,
             increment,
             duration,
             variant,
             start,
             start_at,
-            password: cx.new(|cx| {
-                InputState::new(window, cx)
-                    .masked(true)
-                    .placeholder("Players need it to join")
-            }),
-            description: cx.new(|cx| {
-                TextareaState::new(window, cx)
-                    .rows(2)
-                    .default_value(description)
-            }),
+            password,
+            description,
             rated: summary.is_none_or(|summary| summary.rated),
             creating: Default::default(),
             reconnect: false,
@@ -370,6 +359,78 @@ impl CreateArena {
     }
 }
 
+impl CreateArena {
+    /// What went wrong, Cancel, and Create or Save.
+    fn render_footer(
+        &self,
+        blocked: bool,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        crate::widgets::dialog_footer(
+            self.creating
+                .error()
+                .cloned()
+                .map(|error| ("arena-error", error)),
+            None,
+            [
+                Button::new("arena-cancel")
+                    .ghost()
+                    .label("Cancel")
+                    .on_click(|_, window, cx| window.close_dialog(cx))
+                    .into_any_element(),
+                Button::new("arena-create")
+                    .primary()
+                    .icon(icon(if self.editing.is_some() {
+                        "check"
+                    } else {
+                        "plus"
+                    }))
+                    .label(if self.editing.is_some() {
+                        "Save"
+                    } else {
+                        "Create arena"
+                    })
+                    .loading(self.creating.busy())
+                    .disabled(blocked || self.creating.busy())
+                    .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)))
+                    .into_any_element(),
+            ],
+            palette,
+        )
+    }
+}
+
+/// The arena's name, entry code and description fields.
+fn text_fields(
+    name: String,
+    description: String,
+    window: &mut Window,
+    cx: &mut Context<CreateArena>,
+) -> (
+    Entity<InputState>,
+    Entity<InputState>,
+    Entity<TextareaState>,
+) {
+    (
+        cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("Leave empty for a random name")
+                .default_value(name)
+        }),
+        cx.new(|cx| {
+            InputState::new(window, cx)
+                .masked(true)
+                .placeholder("Players need it to join")
+        }),
+        cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(2)
+                .default_value(description)
+        }),
+    )
+}
+
 impl Render for CreateArena {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
@@ -451,29 +512,7 @@ impl Render for CreateArena {
                     true,
                 ))
             })
-            .child(crate::widgets::dialog_footer(
-                self.creating
-                    .error()
-                    .cloned()
-                    .map(|error| ("arena-error", error)),
-                None,
-                [
-                    Button::new("arena-cancel")
-                        .ghost()
-                        .label("Cancel")
-                        .on_click(|_, window, cx| window.close_dialog(cx))
-                        .into_any_element(),
-                    Button::new("arena-create")
-                        .primary()
-                        .icon(icon(if self.editing.is_some() { "check" } else { "plus" }))
-                        .label(if self.editing.is_some() { "Save" } else { "Create arena" })
-                        .loading(self.creating.busy())
-                        .disabled(problem.is_some() || self.creating.busy())
-                        .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)))
-                        .into_any_element(),
-                ],
-                &palette,
-            ))
+            .child(self.render_footer(problem.is_some(), &palette, cx))
     }
 }
 
