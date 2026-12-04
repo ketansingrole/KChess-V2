@@ -310,88 +310,17 @@ impl OnlineSession {
         let mut superseded: u32 = 0;
         self.listen_state(options, cancel, OnlinePhase::Connecting, None);
         while !cancel.is_cancelled() {
-            let mut received = false;
             let opened = tokio::time::Instant::now();
-            // A malformed line ends the read the way a thrown error does: the line error wins.
-            let line_cancel = cancel.child_token();
-            let mut line_error: Option<String> = None;
-            let mut on_open = || {
-                if options.quiet.is_some() {
-                    self.listen_state(options, cancel, OnlinePhase::Connected, None);
-                }
-                if let Some(auth) = &options.challenges {
-                    self.list_challenges_later(&options.account, auth.clone());
-                }
-            };
-            let mut on_line = |line: &str| -> CoreResult<()> {
-                if cancel.is_cancelled() || line_error.is_some() {
-                    return Ok(());
-                }
-                // A keep-alive counts too: a quiet account's event stream sends nothing else, and
-                // used to give up after a few drops however long each connection had lasted.
-                received = true;
-                if line.is_empty() {
-                    return Ok(());
-                }
-                let parsed = match serde_json::from_str::<Value>(line) {
-                    Ok(raw) => kchess_domain::records::online::validate(&raw),
-                    Err(cause) => Err(cause.to_string()),
-                };
-                match parsed {
-                    Ok(Some(event)) => {
-                        self.listen_state(options, cancel, OnlinePhase::Connected, None);
-                        emit(event);
-                    }
-                    Ok(None) => {}
-                    Err(message) => {
-                        line_error = Some(message);
-                        line_cancel.cancel();
-                    }
-                }
-                Ok(())
-            };
-            let outcome = self
-                .read_stream(request, &line_cancel, &mut on_open, &mut on_line)
-                .await;
-            // Lichess replays pending challenges and ongoing games on every connect, so a line the
-            // checks refuse comes back each time: a connection that ended on one made no progress,
-            // or the stream would reconnect about once a second forever.
-            let malformed = line_error.is_some();
-            let outcome = match line_error.take() {
-                Some(message) => Err(CoreError::new(message)),
-                None => outcome,
-            };
-            let account = options.account.clone();
-            let game_id = options.game_id.clone();
+            let StreamRead {
+                outcome,
+                received,
+                malformed,
+            } = self.read_once(request, cancel, emit, options).await;
             let ended_cleanly = outcome.is_ok();
-            match outcome {
-                Ok(()) => {}
-                Err(cause) => {
-                    if cancel.is_cancelled() {
-                        return;
-                    }
-                    self.log(
-                        Level::Debug,
-                        format!("Stream failed: {account} {game_id} {}", cause.message),
-                    );
-                    // Lichess refused the stream for a reason reconnecting does not change.
-                    let permanent = matches!(
-                        cause.kind,
-                        Some(ErrorKind::Login | ErrorKind::Refused | ErrorKind::NotFound)
-                    );
-                    if !options.reconnect || permanent {
-                        let phase = if cause.kind == Some(ErrorKind::Login) {
-                            OnlinePhase::AuthRequired
-                        } else {
-                            OnlinePhase::Disconnected
-                        };
-                        self.listen_failed(options, cancel, phase, &cause);
-                        if options.quiet.is_none() {
-                            self.report(&cause, options.refused);
-                        }
-                        return;
-                    }
-                }
+            if let Err(cause) = outcome
+                && self.stream_failed(options, cancel, &cause)
+            {
+                return;
             }
             if cancel.is_cancelled()
                 || options
@@ -460,6 +389,110 @@ impl OnlineSession {
                 _ = tokio::time::sleep(self.inner.backoff.after(failures)) => {}
             }
         }
+    }
+
+    /// One connection of a stream, read until it ends: each valid event emitted, the first
+    /// malformed line ending it as a failure.
+    async fn read_once(
+        &self,
+        request: &StreamRequest,
+        cancel: &CancellationToken,
+        emit: &Emitter,
+        options: &Listen,
+    ) -> StreamRead {
+        let mut received = false;
+        // A malformed line ends the read the way a thrown error does: the line error wins.
+        let line_cancel = cancel.child_token();
+        let mut line_error: Option<String> = None;
+        let mut on_open = || {
+            if options.quiet.is_some() {
+                self.listen_state(options, cancel, OnlinePhase::Connected, None);
+            }
+            if let Some(auth) = &options.challenges {
+                self.list_challenges_later(&options.account, auth.clone());
+            }
+        };
+        let mut on_line = |line: &str| -> CoreResult<()> {
+            if cancel.is_cancelled() || line_error.is_some() {
+                return Ok(());
+            }
+            // A keep-alive counts too: a quiet account's event stream sends nothing else, and
+            // used to give up after a few drops however long each connection had lasted.
+            received = true;
+            if line.is_empty() {
+                return Ok(());
+            }
+            let parsed = match serde_json::from_str::<Value>(line) {
+                Ok(raw) => kchess_domain::records::online::validate(&raw),
+                Err(cause) => Err(cause.to_string()),
+            };
+            match parsed {
+                Ok(Some(event)) => {
+                    self.listen_state(options, cancel, OnlinePhase::Connected, None);
+                    emit(event);
+                }
+                Ok(None) => {}
+                Err(message) => {
+                    line_error = Some(message);
+                    line_cancel.cancel();
+                }
+            }
+            Ok(())
+        };
+        let outcome = self
+            .read_stream(request, &line_cancel, &mut on_open, &mut on_line)
+            .await;
+        // Lichess replays pending challenges and ongoing games on every connect, so a line the
+        // checks refuse comes back each time: a connection that ended on one made no progress,
+        // or the stream would reconnect about once a second forever.
+        let malformed = line_error.is_some();
+        let outcome = match line_error.take() {
+            Some(message) => Err(CoreError::new(message)),
+            None => outcome,
+        };
+        StreamRead {
+            outcome,
+            received,
+            malformed,
+        }
+    }
+
+    /// Whether a stream's failure ends listening: the session was cancelled, or Lichess refused
+    /// the stream for a reason reconnecting does not change, or the stream does not reconnect.
+    fn stream_failed(
+        &self,
+        options: &Listen,
+        cancel: &CancellationToken,
+        cause: &CoreError,
+    ) -> bool {
+        if cancel.is_cancelled() {
+            return true;
+        }
+        self.log(
+            Level::Debug,
+            format!(
+                "Stream failed: {} {} {}",
+                options.account, options.game_id, cause.message
+            ),
+        );
+        // Lichess refused the stream for a reason reconnecting does not change.
+        let permanent = matches!(
+            cause.kind,
+            Some(ErrorKind::Login | ErrorKind::Refused | ErrorKind::NotFound)
+        );
+        if options.reconnect && !permanent {
+            return false;
+        }
+        let phase = if cause.kind == Some(ErrorKind::Login) {
+            OnlinePhase::AuthRequired
+        } else {
+            OnlinePhase::Disconnected
+        };
+        self.listen_failed(options, cancel, phase, cause);
+        if options.quiet.is_none() {
+            self.report(cause, options.refused);
+        }
+        true
     }
 
     /// The listen options of a stream, with the session facts read now (as `listen` reads them
@@ -627,4 +660,12 @@ impl OnlineSession {
             this.emit(CoreEvent::OngoingChanged(()));
         }));
     }
+}
+
+/// How one connection of a stream ended: `received` anything (a keep-alive too), and whether
+/// on a `malformed` line, which ends it as a failure.
+struct StreamRead {
+    outcome: CoreResult<()>,
+    received: bool,
+    malformed: bool,
 }
