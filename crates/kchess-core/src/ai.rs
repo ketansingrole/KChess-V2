@@ -337,10 +337,6 @@ impl Ai {
         self.callback_port
     }
 
-    pub(crate) fn issuer(&self) -> &str {
-        &self.auth
-    }
-
     pub fn lifetime(&self) -> &CancellationToken {
         &self.lifetime
     }

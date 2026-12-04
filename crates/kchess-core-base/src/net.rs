@@ -52,8 +52,9 @@ impl NetError {
         }
     }
 
-    /// No connection was made.
-    pub(crate) fn is_connect(&self) -> bool {
+    /// No connection was made. Only the tests ask it; the core retries on `is_request`.
+    #[cfg(test)]
+    fn is_connect(&self) -> bool {
         match self {
             NetError::Http(cause) => cause.is_connect(),
             NetError::Transport { timeout, .. } => !timeout,

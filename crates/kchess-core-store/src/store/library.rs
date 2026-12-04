@@ -142,9 +142,8 @@ pub(crate) fn encode_session(kind: &str, session: &Value) -> Value {
     kchess_domain::misc::documents::encode_session(kind, &J::from(session)).into_value()
 }
 
-pub use super::documents::read_document;
-pub(crate) use super::documents::{assert_replaceable, write_document};
-pub use super::json_codec::{clean_name, js_json};
+pub(crate) use super::documents::{assert_replaceable, read_document, write_document};
+pub(crate) use super::json_codec::js_json;
 pub use super::library_import::{cached_library, library, with_library};
 pub(crate) use super::library_import::{
     read_joined, read_misses, read_mistakes, read_schedule_lines, read_session,
