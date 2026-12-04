@@ -338,7 +338,22 @@ impl HistoryPage {
             }
             cx.notify();
         }));
-        HistoryPage {
+        // The account filter offers the accounts there are; bookmarks and imported games belong
+        // to a connected account, and signing out leaves the synced games.
+        subscriptions.push(cx.observe_in(
+            &crate::accounts::handle(cx),
+            window,
+            |this, accounts, window, cx| {
+                this.sync_account_choices(window, cx);
+                if matches!(this.source, Source::Bookmarks | Source::Imported)
+                    && accounts.read(cx).connected().is_empty()
+                {
+                    this.choose_source(Source::Lichess, cx);
+                }
+                cx.notify();
+            },
+        ));
+        let page = HistoryPage {
             source: Source::Computer,
             filter: Filter::All,
             page: 0,
@@ -356,7 +371,9 @@ impl HistoryPage {
             area: Measured::default(),
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
-        }
+        };
+        page.sync_account_choices(window, cx);
+        page
     }
 
     /// A game's opening, as `C40 King's Knight Opening`, in standard chess; worked out once.
@@ -781,12 +798,6 @@ impl HistoryPage {
 impl Render for HistoryPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        // Bookmarks belong to a connected account; signing out leaves the synced games.
-        if matches!(self.source, Source::Bookmarks | Source::Imported)
-            && crate::accounts::handle(cx).read(cx).connected().is_empty()
-        {
-            self.choose_source(Source::Lichess, cx);
-        }
         let error = cx.global::<PlayedHandle>().0.read(cx).error.clone();
         let header = v_flex()
             .px(side_padding(window))

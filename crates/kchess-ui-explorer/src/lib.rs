@@ -613,6 +613,7 @@ impl PositionExplorer {
                     Ok(data) => {
                         this.result = Some(data);
                         this.result_database = database;
+                        this.prune_previews();
                     }
                     Err(cause) => {
                         crate::log::write(
@@ -757,6 +758,26 @@ impl PositionExplorer {
         }));
     }
 
+    /// Let go of the boards of positions the result no longer shows: each position stepped
+    /// through added a board per move, for as long as the page was open. Called as a result
+    /// comes, so drawing only reads which to show.
+    fn prune_previews(&mut self) {
+        let Some(result) = &self.result else {
+            return;
+        };
+        let fen = &result.saved.fen;
+        let shown: std::collections::HashSet<String> = result
+            .saved
+            .moves
+            .iter()
+            .map(|entry| {
+                let next = next_fen(fen, &entry.uci);
+                format!("{next} {}", entry.uci)
+            })
+            .collect();
+        self.previews.retain(|key| shown.contains(key));
+    }
+
     fn preview(&mut self, fen: &str, uci: &str, cx: &mut Context<Self>) -> Entity<ChessBoard> {
         let variant = self.variant.unwrap_or_default();
         self.previews.board(
@@ -796,6 +817,13 @@ impl PositionExplorer {
             }
         }
     }
+}
+
+/// The position `uci` reaches from `fen`; `fen` itself when the move is not legal there.
+fn next_fen(fen: &str, uci: &str) -> String {
+    kchess_domain::replay::replay_positions(fen, &[uci.to_string()])
+        .get(1)
+        .map_or_else(|| fen.to_string(), |position| position.fen.clone())
 }
 
 #[cfg(test)]

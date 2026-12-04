@@ -147,7 +147,8 @@ pub struct Repertoire {
     voice: VoiceMoves,
     study_select: Entity<SelectState<Vec<Choice>>>,
     chapter_select: Entity<SelectState<Vec<Choice>>>,
-    /// The selects' items are rebuilt on the next frame, where there is a window.
+    /// The selects' items are to be rebuilt as the update under way ends, where there is a window
+    /// (`refresh_selects_soon`).
     stale_selects: bool,
     /// The choices the trees were built for: another page (Openings' Train) may change them.
     built_for: Option<Choices>,
@@ -163,7 +164,7 @@ impl Repertoire {
             // Studies saved, renamed or removed anywhere show in the select.
             cx.observe(&cx.global::<StudyHandle>().0.clone(), |this, _, cx| {
                 this.studies = Self::studies_of(cx);
-                this.stale_selects = true;
+                this.refresh_selects_soon(cx);
                 this.follow_choices(cx);
                 cx.notify();
             }),
@@ -224,7 +225,7 @@ impl Repertoire {
                             cx,
                             ViewPreference::RepertoireStudy(Some(value.to_string())),
                         );
-                        this.stale_selects = true;
+                        this.refresh_selects_soon(cx);
                         this.rebuild(cx);
                     }
                 },
@@ -273,10 +274,11 @@ impl Repertoire {
             voice: VoiceMoves::new(crate::voice::VoiceSource::Repertoire, cx),
             study_select,
             chapter_select,
-            stale_selects: true,
+            stale_selects: false,
             built_for: None,
             _subscriptions: subscriptions,
         };
+        drill.refresh_selects(window, cx);
         drill.load_misses(cx);
         drill.rebuild(cx);
         drill
@@ -526,7 +528,7 @@ impl Repertoire {
     /// change rather than when the page is next drawn.
     fn follow_choices(&mut self, cx: &mut Context<Self>) {
         if self.built_for.as_ref() != Some(&Self::choices(cx)) {
-            self.stale_selects = true;
+            self.refresh_selects_soon(cx);
             self.rebuild(cx);
             cx.notify();
         }
@@ -1381,6 +1383,18 @@ impl Repertoire {
         cx.notify();
     }
 
+    /// Rebuild the selects' items once the update under way ends, once for however many changes
+    /// it makes: they need the window, which a subscription does not bring.
+    fn refresh_selects_soon(&mut self, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.stale_selects, true) {
+            return;
+        }
+        kchess_ui::with_window(cx, |this, window, cx| {
+            this.stale_selects = false;
+            this.refresh_selects(window, cx);
+        });
+    }
+
     /// The selects' items and choices, as the studies and preferences now are.
     fn refresh_selects(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let choice = |value: &str, label: String| Choice {
@@ -1529,9 +1543,6 @@ impl Repertoire {
 
 impl Render for Repertoire {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if std::mem::take(&mut self.stale_selects) {
-            self.refresh_selects(window, cx);
-        }
         let palette = *cx.global::<Palette>();
         let opening = Self::opening(cx);
         if self.studies.is_empty() && opening.is_none() {

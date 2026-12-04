@@ -181,8 +181,8 @@ impl Focusable for PracticePage {
 }
 
 impl PracticePage {
-    pub fn new(cx: &mut Context<Self>) -> PracticePage {
-        PracticePage {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> PracticePage {
+        let mut page = PracticePage {
             coordinates: None,
             colors: None,
             knight: None,
@@ -194,10 +194,22 @@ impl PracticePage {
             shown_tab: None,
             focus: cx.focus_handle(),
             // The tab is a view preference: chosen here, from Quick Pick or from another window.
-            _subscriptions: vec![
-                cx.observe_global::<crate::prefs::Preferences>(|this, cx| this.follow_tab(cx)),
-            ],
-        }
+            _subscriptions: vec![cx.observe_global_in::<crate::prefs::Preferences>(
+                window,
+                |this, window, cx| {
+                    this.make_tab_view(window, cx);
+                    this.follow_tab(cx);
+                },
+            )],
+        };
+        page.make_tab_view(window, cx);
+        // The observer starts once this update ends: a tab chosen in it (a link that opens the
+        // page on a tab) is made then.
+        kchess_ui::with_window(cx, |page, window, cx| {
+            page.make_tab_view(window, cx);
+            cx.notify();
+        });
+        page
     }
 
     /// The tab chosen, once it changes: Your mistakes, opened again, starts at its overview.
@@ -373,51 +385,58 @@ impl PracticePage {
         cx.notify();
     }
 
-    /// The tab's drill, made the first time it is shown.
-    fn body(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let view: AnyView = match tab {
-            Tab::Coordinates => self
-                .coordinates
-                .get_or_insert_with(|| cx.new(|cx| coordinates::Coordinates::new(window, cx)))
-                .clone()
-                .into(),
-            Tab::Colors => self
-                .colors
-                .get_or_insert_with(|| cx.new(square_color::SquareColors::new))
-                .clone()
-                .into(),
-            Tab::Knight => self
-                .knight
-                .get_or_insert_with(|| cx.new(|cx| knight::KnightPaths::new(window, cx)))
-                .clone()
-                .into(),
-            Tab::Visualise => self
-                .visualise
-                .get_or_insert_with(|| cx.new(|cx| visualise::Visualise::new(window, cx)))
-                .clone()
-                .into(),
-            Tab::Endgames => self
-                .endgames
-                .get_or_insert_with(|| cx.new(endgames::Endgames::new))
-                .clone()
-                .into(),
-            Tab::Openings => self
-                .repertoire
-                .get_or_insert_with(|| cx.new(|cx| repertoire::Repertoire::new(window, cx)))
-                .clone()
-                .into(),
-            Tab::Guess => self
-                .guess
-                .get_or_insert_with(|| cx.new(|cx| guess::GuessMoves::new(window, cx)))
-                .clone()
-                .into(),
-            Tab::Mistakes => self
-                .mistakes
-                .get_or_insert_with(|| cx.new(|cx| mistakes::Mistakes::new(window, cx)))
-                .clone()
-                .into(),
+    /// The tab's drill, made the first time the tab is chosen: as the page is made and as the
+    /// tab changes, so drawing finds it made.
+    fn make_tab_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match Tab::stored(cx) {
+            Tab::Coordinates => {
+                self.coordinates
+                    .get_or_insert_with(|| cx.new(|cx| coordinates::Coordinates::new(window, cx)));
+            }
+            Tab::Colors => {
+                self.colors
+                    .get_or_insert_with(|| cx.new(square_color::SquareColors::new));
+            }
+            Tab::Knight => {
+                self.knight
+                    .get_or_insert_with(|| cx.new(|cx| knight::KnightPaths::new(window, cx)));
+            }
+            Tab::Visualise => {
+                self.visualise
+                    .get_or_insert_with(|| cx.new(|cx| visualise::Visualise::new(window, cx)));
+            }
+            Tab::Endgames => {
+                self.endgames
+                    .get_or_insert_with(|| cx.new(endgames::Endgames::new));
+            }
+            Tab::Openings => {
+                self.repertoire
+                    .get_or_insert_with(|| cx.new(|cx| repertoire::Repertoire::new(window, cx)));
+            }
+            Tab::Guess => {
+                self.guess
+                    .get_or_insert_with(|| cx.new(|cx| guess::GuessMoves::new(window, cx)));
+            }
+            Tab::Mistakes => {
+                self.mistakes
+                    .get_or_insert_with(|| cx.new(|cx| mistakes::Mistakes::new(window, cx)));
+            }
+        }
+    }
+
+    /// The tab's drill, made as the tab was chosen (`make_tab_view`).
+    fn body(&self, tab: Tab) -> AnyElement {
+        let view: Option<AnyView> = match tab {
+            Tab::Coordinates => self.coordinates.clone().map(Into::into),
+            Tab::Colors => self.colors.clone().map(Into::into),
+            Tab::Knight => self.knight.clone().map(Into::into),
+            Tab::Visualise => self.visualise.clone().map(Into::into),
+            Tab::Endgames => self.endgames.clone().map(Into::into),
+            Tab::Openings => self.repertoire.clone().map(Into::into),
+            Tab::Guess => self.guess.clone().map(Into::into),
+            Tab::Mistakes => self.mistakes.clone().map(Into::into),
         };
-        view.into_any_element()
+        view.map_or_else(|| div().into_any_element(), IntoElement::into_any_element)
     }
 
     /// The page keeps the keys and hands them to the drill on screen.
@@ -472,7 +491,7 @@ impl Render for PracticePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tab = Tab::stored(cx);
         let tabs = tab_bar::<Tab>("practice-tabs", window, cx);
-        let body = self.body(tab, window, cx);
+        let body = self.body(tab);
         v_flex()
             .size_full()
             .track_focus(&self.focus)
@@ -582,8 +601,8 @@ impl PageView for PracticePage {
 
     type Action = Action;
 
-    fn create(_: &mut Window, cx: &mut Context<Self>) -> Self {
-        PracticePage::new(cx)
+    fn create(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        PracticePage::new(window, cx)
     }
 
     fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
@@ -716,8 +735,8 @@ mod tests {
     fn other_pages_open_practice_at_what_they_asked(cx: &mut gpui_kit::TestAppContext) {
         use gpui_kit::AppContext as _;
         let mut app = kchess_ui_board::testing::Started::new(cx);
-        let (page, shell) = app.with_window(|_, cx| {
-            let page = cx.new(PracticePage::new);
+        let (page, shell) = app.with_window(|window, cx| {
+            let page = cx.new(|cx| PracticePage::new(window, cx));
             let shell = std::rc::Rc::new(kchess_ui_nav::testing::OnlyPage::of(page.clone()));
             cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone()));
             (page, shell)

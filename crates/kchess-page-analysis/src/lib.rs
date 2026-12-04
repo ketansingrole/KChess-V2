@@ -1277,6 +1277,10 @@ impl AnalysisPage {
     /// The board shows the position, its last move and the engine's arrows.
     fn redraw(&mut self, cx: &mut Context<Self>) {
         self.sync_voice(cx);
+        // Another move shown: its comment goes in the notes field, which needs the window.
+        if self.notes.filled_for.as_deref() != Some(self.path.as_str()) {
+            kchess_ui::with_window(cx, Self::sync_notes);
+        }
         let node = self.node();
         let position = position_of(self.root.variant(), &node.fen).unwrap_or_default();
         let last_move = now_square(&node.uci, 0..2).zip(now_square(&node.uci, 2..4));

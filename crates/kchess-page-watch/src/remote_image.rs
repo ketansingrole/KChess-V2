@@ -188,16 +188,22 @@ async fn fetch(
 }
 
 impl RemoteImages {
-    /// The picture at `url` once it has arrived; the first ask starts reading it.
-    pub fn get(&mut self, url: &str, cx: &mut Context<Self>) -> Option<Arc<Image>> {
+    /// The picture at `url` once it has arrived (`want` asks for it).
+    pub fn get(&self, url: &str) -> Option<Arc<Image>> {
         match self.images.get(url) {
-            Some(State::Ready(image)) => return Some(image.clone()),
-            Some(_) => return None,
-            None => {}
+            Some(State::Ready(image)) => Some(image.clone()),
+            _ => None,
+        }
+    }
+
+    /// Start reading the picture at `url`, unless it was asked for before.
+    pub fn want(&mut self, url: &str, cx: &mut Context<Self>) {
+        if self.images.contains_key(url) {
+            return;
         }
         let Some(address) = Url::parse(url).ok().filter(allowed) else {
             self.images.insert(url.to_string(), State::Failed);
-            return None;
+            return;
         };
         self.images.insert(url.to_string(), State::Loading);
         let origin = cx
@@ -231,7 +237,6 @@ impl RemoteImages {
             .ok();
         })
         .detach();
-        None
     }
 }
 

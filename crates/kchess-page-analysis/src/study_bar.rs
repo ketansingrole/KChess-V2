@@ -149,8 +149,20 @@ impl StudyBar {
                     }
                 },
             ),
-            cx.observe(&library, |_, _, cx| cx.notify()),
+            cx.observe_in(&library, window, |this, _, window, cx| {
+                this.sync(window, cx);
+                cx.notify();
+            }),
         ];
+        // The page the bar is made in is made once the bar is: it is followed from then on.
+        kchess_ui::with_window(cx, |this: &mut Self, window, cx| {
+            if let Some(page) = this.analysis.upgrade() {
+                this._subscriptions.push(
+                    cx.observe_in(&page, window, |this, _, window, cx| this.sync(window, cx)),
+                );
+            }
+            this.sync(window, cx);
+        });
         let clock = crate::timer::redraw_every(CLOCK, cx);
         StudyBar {
             analysis,
@@ -176,7 +188,8 @@ impl StudyBar {
         Some((study, analysis.chapter_id().to_string()))
     }
 
-    /// Refill the name and the chapters when another study, chapter or name is shown.
+    /// Refill the name and the chapters when another study, chapter or name is shown: as the
+    /// library or the page changes.
     fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((study, chapter)) = self.open(cx) else {
             return;
@@ -934,8 +947,7 @@ pub fn save_game(
 }
 
 impl Render for StudyBar {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.sync(window, cx);
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let open = self.open(cx);
         let error = self

@@ -71,7 +71,7 @@ impl AnalysisPage {
             .join("\n\n")
     }
 
-    /// Refill the field when another move is shown.
+    /// Refill the field when another move is shown (`redraw`).
     pub(super) fn sync_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.notes.filled_for.as_deref() == Some(self.path.as_str()) {
             return;

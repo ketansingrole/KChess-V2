@@ -99,6 +99,16 @@ impl Clocks {
 }
 
 /// "Live", "Finished", "in 20 min", or the day it starts.
+/// Start reading the covers of `items` as they are listed, so the cards find them when drawn.
+fn want_covers(items: &[BroadcastSummary], cx: &mut App) {
+    let covers = crate::remote_image::handle(cx);
+    covers.update(cx, |covers, cx| {
+        for url in items.iter().filter_map(|item| item.image.as_deref()) {
+            covers.want(url, cx);
+        }
+    });
+}
+
 fn timing(item: &BroadcastSummary, now: f64) -> String {
     if item.ongoing {
         return "Live".into();
@@ -447,8 +457,9 @@ impl Broadcasts {
             "watch",
             |this: &mut WatchPage| &mut this.broadcasts.loading,
             call,
-            |this, answer, _| {
+            |this, answer, cx| {
                 if let Ok(list) = answer {
+                    want_covers(&list, cx);
                     this.broadcasts.list = Some(list);
                 }
             },
@@ -712,6 +723,7 @@ impl WatchPage {
                     return;
                 }
                 if let Ok((found, page)) = answer {
+                    want_covers(&found, cx);
                     broadcasts.results = found;
                     broadcasts.directory.creator = creator.zip(page);
                 }
@@ -1579,7 +1591,7 @@ impl WatchPage {
         cx: &mut Context<Self>,
     ) -> Option<std::sync::Arc<Image>> {
         let url = item.image.as_deref()?;
-        crate::remote_image::handle(cx).update(cx, |images, cx| images.get(url, cx))
+        crate::remote_image::handle(cx).read(cx).get(url)
     }
 
     /// Back from the board open to the round's boards.

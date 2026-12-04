@@ -420,7 +420,7 @@ impl PuzzlesPage {
         ));
         subscriptions.extend(Self::follow_accounts(&puzzle_db, window, cx));
         Self::log_on_quit(cx);
-        PuzzlesPage {
+        let mut page = PuzzlesPage {
             session: PuzzleSession::new(),
             shown_key: 0,
             puzzle,
@@ -443,7 +443,9 @@ impl PuzzlesPage {
             started: false,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
-        }
+        };
+        page.make_tab_view(window, cx);
+        page
     }
 
     /// The page was shown: read the accounts, the database and the log, and find a
@@ -547,6 +549,7 @@ impl PuzzlesPage {
     /// replaces it. Run where the tab or the accounts change and as the page is shown, never
     /// while drawing (AGENTS.md, "Writing GPUI views").
     fn show_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.make_tab_view(window, cx);
         let tab = Tab::stored(cx).info().key;
         if self.shown_tab == tab {
             return;
@@ -571,6 +574,26 @@ impl PuzzlesPage {
         }
         self.shown_tab = tab.to_string();
         cx.notify();
+    }
+
+    /// The view of the tab chosen, made the first time the tab is: as the page is made and the
+    /// tab chosen, so drawing finds it made.
+    fn make_tab_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match Tab::stored(cx).info().key {
+            "daily" => {
+                self.daily_view(window, cx);
+            }
+            "history" => {
+                self.history_view(window, cx);
+            }
+            "stats" => {
+                self.stats_view(window, cx);
+            }
+            "rush" => {
+                self.rush_view(window, cx);
+            }
+            _ => {}
+        }
     }
 
     /// The Daily tab's view, made when first shown.
@@ -752,16 +775,18 @@ impl Render for PuzzlesPage {
         let tab = Tab::stored(cx).info().key;
         let tab_row = tab_bar::<Tab>("puzzle-tabs", window, cx);
         // Train, as the tab row shows, for a tab this release does not have.
-        let body = if tab == "daily" {
-            self.daily_view(window, cx).into_any_element()
-        } else if tab == "history" {
-            self.history_view(window, cx).into_any_element()
-        } else if tab == "stats" {
-            self.stats_view(window, cx).into_any_element()
-        } else if tab == "rush" {
-            self.rush_view(window, cx).into_any_element()
-        } else {
-            self.render_train(window, cx, &palette)
+        // Each tab's view is made as the tab is chosen (`make_tab_view`).
+        let made = match tab {
+            "daily" => Some(self.daily.clone().map(AnyView::from)),
+            "history" => Some(self.history.clone().map(AnyView::from)),
+            "stats" => Some(self.stats.clone().map(AnyView::from)),
+            "rush" => Some(self.rush.clone().map(AnyView::from)),
+            _ => None,
+        };
+        let body = match made {
+            Some(Some(view)) => view.into_any_element(),
+            Some(None) => div().into_any_element(),
+            None => self.render_train(window, cx, &palette),
         };
         v_flex()
             .size_full()

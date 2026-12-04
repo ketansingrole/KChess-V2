@@ -677,7 +677,6 @@ impl AnalysisPage {
 
 impl Render for AnalysisPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.sync_notes(window, cx);
         let palette = *cx.global::<Palette>();
         let allowed = Self::assistance_allowed(cx);
         let using_cloud = self.using_cloud(cx);
