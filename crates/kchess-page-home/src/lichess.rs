@@ -124,18 +124,23 @@ impl LichessActivity {
             && self.recent.is_empty()
     }
 
+    /// Forget the account shown before `account`: its profile, ratings and recent games.
+    fn switch_account(&mut self, account: &str, cx: &mut Context<Self>) {
+        self.account = account.to_string();
+        self.source = Source::of(account);
+        self.profile = LichessUser::default();
+        let hint = self.source.games_hint();
+        self.history.update(cx, |history, cx| {
+            history.set_games_hint(hint, cx);
+            history.set(Vec::new(), Vec::new(), cx)
+        });
+        self.recent.clear();
+    }
+
     /// Show `account`, or read its profile and game history again.
     pub fn load(&mut self, account: &str, cx: &mut Context<Self>) {
         if self.account != account {
-            self.account = account.to_string();
-            self.source = Source::of(account);
-            self.profile = LichessUser::default();
-            let hint = self.source.games_hint();
-            self.history.update(cx, |history, cx| {
-                history.set_games_hint(hint, cx);
-                history.set(Vec::new(), Vec::new(), cx)
-            });
-            self.recent.clear();
+            self.switch_account(account, cx);
         }
         let turn = self.games.start();
         let core = cx.global::<AppCore>().clone();
@@ -365,11 +370,9 @@ impl LichessActivity {
     }
 }
 
-impl Render for LichessActivity {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *cx.global::<Palette>();
-        let [games, wins, losses, draws] = self.counts();
-        let chart_mode = self.history.read(cx).mode().to_string();
+impl LichessActivity {
+    /// The account's heading, its handle and record, and Sync games.
+    fn render_header(&self, busy: bool, online: bool, palette: &Palette) -> Div {
         let tally = |value: f64, letter: &'static str, color: Hsla| {
             h_flex()
                 .items_baseline()
@@ -377,14 +380,7 @@ impl Render for LichessActivity {
                 .child(div().text_color(color).child(widgets::format_count(value)))
                 .child(div().text_color(palette.text_muted).child(letter))
         };
-        let busy = {
-            let accounts = crate::accounts::handle(cx).read(cx);
-            match self.source {
-                Source::Lichess => accounts.busy,
-                Source::Chesscom(_) => accounts.working(),
-            }
-        };
-        let online = crate::network::online(cx);
+        let [games, wins, losses, draws] = self.counts();
         let (sync_source, sync_account) = (self.source.clone(), self.account.clone());
         let account_line = h_flex()
             .flex_wrap()
@@ -406,7 +402,7 @@ impl Render for LichessActivity {
                             .child(tally(draws, "D", palette.text)),
                     )
             });
-        let header = h_flex()
+        h_flex()
             .items_start()
             .justify_between()
             .gap(px(12.))
@@ -414,7 +410,7 @@ impl Render for LichessActivity {
                 v_flex()
                     .min_w_0()
                     .gap(px(2.))
-                    .child(widgets::heading(self.source.heading(), &palette).text_size(px(16.)))
+                    .child(widgets::heading(self.source.heading(), palette).text_size(px(16.)))
                     .child(account_line),
             )
             .child(
@@ -427,109 +423,105 @@ impl Render for LichessActivity {
                     .loading(busy)
                     .disabled(!online || busy)
                     .on_click(move |_, window, cx| sync_source.sync(&sync_account, window, cx)),
-            );
-        let cards = h_flex()
-            .id("home-perfs")
-            .role(Role::TabList)
-            .aria_label("Ratings")
-            .flex_wrap()
-            .items_stretch()
-            .gap(px(12.))
-            .children(shown_perfs(&self.profile).into_iter().map(|(key, label)| {
-                let perf = self.profile.perfs.get(key).cloned().unwrap_or_default();
-                let rating = perf.rating;
-                let progress = perf.prog.filter(|prog| *prog != 0);
-                let played = perf.games.unwrap_or_default();
-                let chosen = chart_mode == key;
-                let history = self.history.clone();
-                v_flex()
-                    .id(SharedString::from(format!("home-perf-{key}")))
-                    .test_support()
-                    // The cards choose the chart's speed, as tabs would.
-                    .role(Role::Tab)
-                    .aria_selected(chosen)
-                    .aria_label(match rating {
-                        Some(rating) => format!("{label} rating {rating}"),
-                        None => format!("{label} rating"),
-                    })
-                    .keyboard_focus(palette.primary)
-                    .flex_1()
-                    .flex_basis(px(150.))
-                    .min_w(px(140.))
-                    .gap(px(2.))
-                    .px(px(16.))
-                    .py(px(14.))
-                    .rounded(radii::BOX)
-                    .border_1()
-                    .bg(palette.elevated)
-                    .border_color(if chosen {
-                        palette.primary
-                    } else {
-                        palette.border
-                    })
-                    .cursor_pointer()
-                    .pressable_card(&palette)
-                    .on_click(move |_, window, cx| {
-                        history.update(cx, |history, cx| history.show_mode(key, window, cx))
-                    })
+            )
+    }
+
+    /// A speed's card: its rating and progress, its games, and a press shows its chart.
+    fn perf_card(
+        &self,
+        key: &'static str,
+        label: &'static str,
+        chosen: bool,
+        palette: &Palette,
+    ) -> impl IntoElement + use<> {
+        let perf = self.profile.perfs.get(key).cloned().unwrap_or_default();
+        let rating = perf.rating;
+        let progress = perf.prog.filter(|prog| *prog != 0);
+        let played = perf.games.unwrap_or_default();
+        let history = self.history.clone();
+        v_flex()
+            .id(SharedString::from(format!("home-perf-{key}")))
+            .test_support()
+            // The cards choose the chart's speed, as tabs would.
+            .role(Role::Tab)
+            .aria_selected(chosen)
+            .aria_label(match rating {
+                Some(rating) => format!("{label} rating {rating}"),
+                None => format!("{label} rating"),
+            })
+            .keyboard_focus(palette.primary)
+            .flex_1()
+            .flex_basis(px(150.))
+            .min_w(px(140.))
+            .gap(px(2.))
+            .px(px(16.))
+            .py(px(14.))
+            .rounded(radii::BOX)
+            .border_1()
+            .bg(palette.elevated)
+            .border_color(if chosen {
+                palette.primary
+            } else {
+                palette.border
+            })
+            .cursor_pointer()
+            .pressable_card(palette)
+            .on_click(move |_, window, cx| {
+                history.update(cx, |history, cx| history.show_mode(key, window, cx))
+            })
+            .child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(palette.text_muted)
+                    .child(label),
+            )
+            .child(
+                h_flex()
+                    .items_baseline()
+                    .gap(px(8.))
                     .child(
+                        div()
+                            .text_size(px(26.))
+                            .line_height(px(36.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(palette.highlighted)
+                            .child(rating.map_or_else(|| "—".into(), |rating| format!("{rating}"))),
+                    )
+                    .children(progress.map(|prog| {
                         div()
                             .text_size(px(13.))
-                            .text_color(palette.text_muted)
-                            .child(label),
-                    )
-                    .child(
-                        h_flex()
-                            .items_baseline()
-                            .gap(px(8.))
-                            .child(
-                                div()
-                                    .text_size(px(26.))
-                                    .line_height(px(36.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(palette.highlighted)
-                                    .child(
-                                        rating.map_or_else(
-                                            || "—".into(),
-                                            |rating| format!("{rating}"),
-                                        ),
-                                    ),
-                            )
-                            .children(progress.map(|prog| {
-                                div()
-                                    .text_size(px(13.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(if prog > 0 { palette.win } else { palette.loss })
-                                    .child(format!(
-                                        "{}{}",
-                                        if prog > 0 { "+" } else { "−" },
-                                        prog.abs()
-                                    ))
-                            })),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(if played > 0 {
-                                format!(
-                                    "{} {}",
-                                    widgets::format_count(played as f64),
-                                    if key == "puzzle" { "puzzles" } else { "games" }
-                                )
-                            } else {
-                                "\u{a0}".into()
-                            }),
-                    )
-            }));
-        let chart_card = widgets::card(&palette)
-            .flex_1()
-            .min_w(px(300.))
-            .child(self.history.clone());
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(if prog > 0 { palette.win } else { palette.loss })
+                            .child(format!(
+                                "{}{}",
+                                if prog > 0 { "+" } else { "−" },
+                                prog.abs()
+                            ))
+                    })),
+            )
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child(if played > 0 {
+                        format!(
+                            "{} {}",
+                            widgets::format_count(played as f64),
+                            if key == "puzzle" { "puzzles" } else { "games" }
+                        )
+                    } else {
+                        "\u{a0}".into()
+                    }),
+            )
+    }
+
+    /// The account's recent games, with a way to all of them, its failure, or Sync games when
+    /// there are none.
+    fn render_recent(&self, busy: bool, online: bool, palette: &Palette) -> Div {
         let (source, account_name) = (self.source.clone(), self.account.clone());
         let all_source = source.clone();
         let all_account = account_name.clone();
-        let recent_card = widgets::card(&palette)
+        widgets::card(palette)
             .flex_1()
             .min_w(px(300.))
             .gap(px(4.))
@@ -537,7 +529,7 @@ impl Render for LichessActivity {
                 h_flex()
                     .justify_between()
                     .mb(px(4.))
-                    .child(widgets::heading("Games", &palette))
+                    .child(widgets::heading("Games", palette))
                     .when(!self.recent.is_empty(), |header| {
                         header.child(crate::view_all("home-lichess-all").on_click(
                             move |_, window, cx| match &all_source {
@@ -563,7 +555,7 @@ impl Render for LichessActivity {
             }))
             .when(self.shows_empty(), |card| {
                 card.child(
-                    widgets::empty_state(icon("history"), "No synced games yet", None, &palette)
+                    widgets::empty_state(icon("history"), "No synced games yet", None, palette)
                         .py(px(24.))
                         .child(
                             h_flex().mt(px(8.)).child(
@@ -598,10 +590,43 @@ impl Render for LichessActivity {
                                     cx,
                                 )
                             },
-                            &palette,
+                            palette,
                         )
                     })),
+            )
+    }
+}
+
+impl Render for LichessActivity {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = *cx.global::<Palette>();
+        let chart_mode = self.history.read(cx).mode().to_string();
+        let busy = {
+            let accounts = crate::accounts::handle(cx).read(cx);
+            match self.source {
+                Source::Lichess => accounts.busy,
+                Source::Chesscom(_) => accounts.working(),
+            }
+        };
+        let online = crate::network::online(cx);
+        let header = self.render_header(busy, online, &palette);
+        let cards = h_flex()
+            .id("home-perfs")
+            .role(Role::TabList)
+            .aria_label("Ratings")
+            .flex_wrap()
+            .items_stretch()
+            .gap(px(12.))
+            .children(
+                shown_perfs(&self.profile)
+                    .into_iter()
+                    .map(|(key, label)| self.perf_card(key, label, chart_mode == key, &palette)),
             );
+        let chart_card = widgets::card(&palette)
+            .flex_1()
+            .min_w(px(300.))
+            .child(self.history.clone());
+        let recent_card = self.render_recent(busy, online, &palette);
         let stacked = window.viewport_size().width < px(900.);
         v_flex().gap(px(16.)).child(header).child(cards).child(
             if stacked {

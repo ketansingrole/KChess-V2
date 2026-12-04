@@ -5,6 +5,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![cfg_attr(
     test,
     allow(
@@ -204,6 +205,52 @@ fn shown_account(
     })
 }
 
+/// What the board's card says of its game: the opponent and their strength, the line under it,
+/// and the game it opens.
+type Shown = (
+    Option<(String, Option<String>)>,
+    Option<AnyElement>,
+    Option<String>,
+);
+
+/// The board's game named beside it: the opponent, their strength muted after the name and
+/// dropping to the next line whole, then the line under them.
+fn about(
+    title: Option<(String, Option<String>)>,
+    detail: Option<AnyElement>,
+    palette: &Palette,
+) -> Div {
+    v_flex()
+        .min_w_0()
+        .gap(px(2.))
+        // The strength follows the name, muted, and drops to the next line whole.
+        .children(title.map(|(name, strength)| {
+            h_flex()
+                .flex_wrap()
+                .items_baseline()
+                .gap_x(px(6.))
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.highlighted)
+                        .child(name),
+                )
+                .children(strength.map(|strength| {
+                    div()
+                        .whitespace_nowrap()
+                        .text_color(palette.text_muted)
+                        .child(strength)
+                }))
+        }))
+        .children(detail.map(|detail| {
+            div()
+                .mt(px(2.))
+                .text_size(px(13.))
+                .text_color(palette.text_muted)
+                .child(detail)
+        }))
+}
+
 impl HomePage {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> HomePage {
         let played = cx.global::<PlayedHandle>().0.clone();
@@ -316,43 +363,7 @@ impl HomePage {
             ),
             // The last game, as its row in Recent games says it: who won, and against whom; and
             // the opening it was.
-            (None, Some(game)) => {
-                // A variant game is named by its variant, as its row is; a standard one by its
-                // opening, while opening names are shown.
-                let opening = variant_of(game).or_else(|| {
-                    self.last_opening
-                        .as_ref()
-                        .and_then(|(_, name)| name.clone())
-                        .filter(|_| kchess_ui_board::game_rows::opening_names_shown(cx))
-                });
-                (
-                    Some((kchess_ui_board::game_rows::opponent(game), None)),
-                    Some(
-                        v_flex()
-                            .gap(px(6.))
-                            .child(
-                                h_flex()
-                                    .gap(px(8.))
-                                    .child(kchess_ui_board::game_rows::badge(
-                                        game.outcome(),
-                                        None,
-                                        palette,
-                                    ))
-                                    .child(short_date(game.started_at)),
-                            )
-                            .children(opening.map(|opening| {
-                                div()
-                                    .id("home-opening")
-                                    .test_support()
-                                    .truncate()
-                                    .aria_label(opening.clone())
-                                    .child(opening)
-                            }))
-                            .into_any_element(),
-                    ),
-                    Some(game.id.clone()),
-                )
-            }
+            (None, Some(game)) => self.last_game(game, palette, cx),
             (None, None) => (None, None, None),
         };
         let unfinished = self.continue_game.is_some();
@@ -403,35 +414,7 @@ impl HomePage {
                 })
         });
         let has_about = title.is_some();
-        let about = v_flex()
-            .min_w_0()
-            .gap(px(2.))
-            // The strength follows the name, muted, and drops to the next line whole.
-            .children(title.map(|(name, strength)| {
-                h_flex()
-                    .flex_wrap()
-                    .items_baseline()
-                    .gap_x(px(6.))
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(palette.highlighted)
-                            .child(name),
-                    )
-                    .children(strength.map(|strength| {
-                        div()
-                            .whitespace_nowrap()
-                            .text_color(palette.text_muted)
-                            .child(strength)
-                    }))
-            }))
-            .children(detail.map(|detail| {
-                div()
-                    .mt(px(2.))
-                    .text_size(px(13.))
-                    .text_color(palette.text_muted)
-                    .child(detail)
-            }));
+        let about = about(title, detail, palette);
         // Side by side under the board; stacked beside the smaller one.
         let actions = if stacked {
             v_flex()
@@ -470,6 +453,46 @@ impl HomePage {
                 .child(div().flex_1())
                 .child(actions)
         }
+    }
+
+    /// The last game, as its row in Recent games says it: who won, and against whom; and the
+    /// opening it was. With the game it opens.
+    fn last_game(&self, game: &PlayedGame, palette: &Palette, cx: &App) -> Shown {
+        // A variant game is named by its variant, as its row is; a standard one by its
+        // opening, while opening names are shown.
+        let opening = variant_of(game).or_else(|| {
+            self.last_opening
+                .as_ref()
+                .and_then(|(_, name)| name.clone())
+                .filter(|_| kchess_ui_board::game_rows::opening_names_shown(cx))
+        });
+        (
+            Some((kchess_ui_board::game_rows::opponent(game), None)),
+            Some(
+                v_flex()
+                    .gap(px(6.))
+                    .child(
+                        h_flex()
+                            .gap(px(8.))
+                            .child(kchess_ui_board::game_rows::badge(
+                                game.outcome(),
+                                None,
+                                palette,
+                            ))
+                            .child(short_date(game.started_at)),
+                    )
+                    .children(opening.map(|opening| {
+                        div()
+                            .id("home-opening")
+                            .test_support()
+                            .truncate()
+                            .aria_label(opening.clone())
+                            .child(opening)
+                    }))
+                    .into_any_element(),
+            ),
+            Some(game.id.clone()),
+        )
     }
 
     /// What the board's card shows, worked out when the unfinished game is read and when the
