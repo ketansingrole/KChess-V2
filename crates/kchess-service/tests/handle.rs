@@ -201,10 +201,7 @@ async fn an_answered_call_is_not_cancelled() {
     };
     let answer = Frame::Result {
         id,
-        value: Some(json!(1)),
-        error: None,
-        kind: None,
-        aborted: false,
+        answer: Ok(json!(1)).into(),
     };
     write_frame(&mut stream, &answer).await.expect("answer");
     assert_eq!(calling.await.expect("joined"), Ok(json!(1)));

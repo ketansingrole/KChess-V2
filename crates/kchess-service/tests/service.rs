@@ -11,7 +11,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use kchess_contracts::types::AlertOwner;
-use kchess_contracts::{CoreEvent, HostRequest};
+use kchess_contracts::{CoreError, CoreEvent, HostRequest};
 use kchess_core::Config;
 use kchess_service::protocol::{self, Frame, RefuseReason, read_frame, write_frame};
 use kchess_service::server::{ServeOptions, serve};
@@ -467,11 +467,11 @@ async fn a_cancelled_call_is_answered_as_cancelled() {
         .await
         .expect("cancel");
     let answer = loop {
-        if let Frame::Result { id: 1, error, .. } = next(&mut reader).await {
-            break error;
+        if let Frame::Result { id: 1, answer } = next(&mut reader).await {
+            break answer.into_result();
         }
     };
-    assert_eq!(answer.as_deref(), Some("The call was cancelled."));
+    assert_eq!(answer, Err(CoreError::aborted("The call was cancelled.")));
     service.abort();
 }
 
