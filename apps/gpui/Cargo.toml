@@ -64,6 +64,7 @@ kchess-background.workspace = true
 # Pinned: a newer gpui-kit requires a newer gpui-pre than the patched copy in vendor/gpui-pre
 # (Cargo.toml [patch.crates-io]); rebase that patch before moving it.
 gpui-kit = "=0.12.0"
+serde.workspace = true
 serde_json.workspace = true
 shakmaty.workspace = true
 # The runtime the core's client runs on (`kchess_client::core_runtime`).
