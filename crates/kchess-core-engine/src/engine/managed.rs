@@ -842,7 +842,10 @@ pub(crate) fn pick_stockfish_asset<'a>(
 
 /// The macOS build for this CPU; the universal binary runs on both architectures. The first
 /// matching asset, in preference order, wins.
-pub(crate) fn pick_mac_asset<'a>(assets: &'a [ReleaseAsset], arch: &str) -> Option<&'a ReleaseAsset> {
+pub(crate) fn pick_mac_asset<'a>(
+    assets: &'a [ReleaseAsset],
+    arch: &str,
+) -> Option<&'a ReleaseAsset> {
     let preferred: &[(&str, &str)] = if arch == "arm64" {
         &[
             ("macos", "m1-apple-silicon"),

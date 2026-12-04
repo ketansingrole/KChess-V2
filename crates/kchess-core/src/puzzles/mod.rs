@@ -259,7 +259,10 @@ impl PuzzleService {
     }
 
     /// Keep a training attempt; the progress it leaves, as of the attempt's own day.
-    pub(crate) async fn record_attempt(&self, attempt: PuzzleAttemptInput) -> Result<PuzzleProgress> {
+    pub(crate) async fn record_attempt(
+        &self,
+        attempt: PuzzleAttemptInput,
+    ) -> Result<PuzzleProgress> {
         let result = self
             .inner
             .with_db(move |db| {

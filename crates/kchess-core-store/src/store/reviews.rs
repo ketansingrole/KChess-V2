@@ -72,7 +72,11 @@ pub struct ReviewLine {
 }
 
 /// `read_review`'s line alone: the scores, most of a review, are skipped rather than read.
-pub(crate) fn read_review_line(host: &dyn Host, db: &Connection, key: &str) -> Result<Option<ReviewLine>> {
+pub(crate) fn read_review_line(
+    host: &dyn Host,
+    db: &Connection,
+    key: &str,
+) -> Result<Option<ReviewLine>> {
     let data = db
         .query_row(
             "SELECT data FROM reviews WHERE key = ?1",
