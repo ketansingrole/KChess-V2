@@ -30,7 +30,6 @@ pub const CLOCKS: &[(&str, Option<(f64, f64)>)] = &[
 pub const STANDARD_FEN: &str = kchess_domain::rules::INITIAL_FEN;
 
 use kchess_domain::variant::{Setup, Variant};
-use serde_json::Value;
 
 pub use kchess_domain::variant::{pgn_analysable, pgn_variant};
 
@@ -46,17 +45,10 @@ pub fn drawn<T>(draw: Result<T, String>) -> Option<T> {
         .ok()
 }
 
-/// A setup's UCI moves as PGN, as far as they are legal, after `headers` (a JSON object of
-/// strings). `None` when the setup is not a legal one or a header is not one.
-pub fn setup_pgn(setup: &Setup, moves: &[String], headers: &Value) -> Option<String> {
-    let headers: Vec<(&str, &str)> = match headers {
-        Value::Object(headers) => headers
-            .iter()
-            .map(|(name, value)| value.as_str().map(|value| (name.as_str(), value)))
-            .collect::<Option<_>>()?,
-        _ => Vec::new(),
-    };
-    kchess_domain::pgn::setup_pgn(setup.variant, &setup.fen, moves, &headers).ok()
+/// A setup's UCI moves as PGN, as far as they are legal, after `headers` (each a name and its
+/// value). `None` when the setup is not a legal one.
+pub fn setup_pgn(setup: &Setup, moves: &[String], headers: &[(&str, &str)]) -> Option<String> {
+    kchess_domain::pgn::setup_pgn(setup.variant, &setup.fen, moves, headers).ok()
 }
 
 use kchess_contracts::Level;

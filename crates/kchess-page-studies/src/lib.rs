@@ -4,6 +4,13 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
 
 // The app's services, the design system and the board, under the names this page's modules use.
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
@@ -33,7 +40,6 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{ChapterInput, Study, StudyCommand, StudyCommandResult};
 use kchess_domain::records::studies::StudySummary;
-use serde_json::{Value, json};
 use shakmaty::Color;
 
 use crate::board::{BoardState, ChessBoard};
@@ -341,7 +347,7 @@ impl StudiesPage {
                         move |window, cx| {
                             Self::run(
                                 StudyCommand::Restore {
-                                    study: json!(removed),
+                                    study: removed.clone(),
                                 },
                                 window,
                                 cx,

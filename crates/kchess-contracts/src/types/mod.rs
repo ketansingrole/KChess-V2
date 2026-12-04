@@ -68,6 +68,10 @@ mod studies;
 mod tablebase;
 mod teams;
 mod tournaments;
+#[expect(
+    clippy::disallowed_types,
+    reason = "serde plumbing: reads stored preferences by their stored names, old ones too"
+)]
 mod view_preferences;
 mod voice;
 mod watch;

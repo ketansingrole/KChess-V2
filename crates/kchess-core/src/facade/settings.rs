@@ -1,16 +1,11 @@
 //! The settings and the stored data.
 
-use kchess_contracts::check::check;
 use kchess_contracts::core_api::SettingsApi;
+use kchess_contracts::setting_key::SettingKey;
 use kchess_contracts::types::{AppData, CoreSettings, Settings};
-use serde_json::Value;
 
 use crate::core::Core;
-use kchess_contracts::error::{CoreError, Result};
-
-fn untyped(settings: &Settings) -> Result<Value> {
-    serde_json::to_value(settings).map_err(|cause| CoreError::wrap("settings", cause))
-}
+use kchess_contracts::error::Result;
 
 impl SettingsApi for Core {
     async fn load_data(&self) -> Result<AppData> {
@@ -42,16 +37,13 @@ impl SettingsApi for Core {
         let _writing = self.settings_writes.lock().await;
         let settings = match base {
             Some(base) => {
-                let (edited, base) = (untyped(&settings)?, untyped(&base)?);
-                let mut merged = untyped(&self.get_settings().await?)?;
-                if let (Some(target), Some(edited)) = (merged.as_object_mut(), edited.as_object()) {
-                    for (key, value) in edited {
-                        if base.get(key) != Some(value) {
-                            target.insert(key.clone(), value.clone());
-                        }
+                let mut merged = self.get_settings().await?;
+                for key in SettingKey::ALL {
+                    if !key.same(&settings, &base) {
+                        key.copy(&settings, &mut merged);
                     }
                 }
-                check::<Settings>(merged).map_err(CoreError::new)?
+                merged
             }
             None => settings,
         };

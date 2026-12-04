@@ -137,7 +137,7 @@ pub enum StudyCommand {
     },
     /// Undo of a removed study: the study as `remove` answered it.
     Restore {
-        study: Value,
+        study: Study,
     },
     Rename {
         id: String,
@@ -149,6 +149,26 @@ pub enum StudyCommand {
 }
 
 impl StudyCommand {
+    /// Its `op`, as it is sent.
+    pub fn op(&self) -> &'static str {
+        match self {
+            StudyCommand::Save { .. } => "save",
+            StudyCommand::SaveChapters { .. } => "saveChapters",
+            StudyCommand::AddChapter { .. } => "addChapter",
+            StudyCommand::RenameChapter { .. } => "renameChapter",
+            StudyCommand::DuplicateChapter { .. } => "duplicateChapter",
+            StudyCommand::RemoveChapter { .. } => "removeChapter",
+            StudyCommand::MoveChapter { .. } => "moveChapter",
+            StudyCommand::RestoreChapter { .. } => "restoreChapter",
+            StudyCommand::MarkCloud { .. } => "markCloud",
+            StudyCommand::Offline { .. } => "offline",
+            StudyCommand::Remove { .. } => "remove",
+            StudyCommand::Restore { .. } => "restore",
+            StudyCommand::Rename { .. } => "rename",
+            StudyCommand::Duplicate { .. } => "duplicate",
+        }
+    }
+
     /// The stored study the command changes, when it names one.
     pub fn study_id(&self) -> Option<&str> {
         match self {
@@ -163,7 +183,7 @@ impl StudyCommand {
             | StudyCommand::Remove { id }
             | StudyCommand::Rename { id, .. }
             | StudyCommand::Duplicate { id } => Some(id),
-            StudyCommand::Restore { study } => study.get("id").and_then(Value::as_str),
+            StudyCommand::Restore { study } => Some(&study.id),
             StudyCommand::Offline { .. } => None,
         }
     }

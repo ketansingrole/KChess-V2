@@ -4568,6 +4568,7 @@ dependencies = [
  "kchess-host",
  "kchess-service",
  "kchess-testkit",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",
@@ -5059,7 +5060,6 @@ dependencies = [
  "kchess-ui-app",
  "kchess-ui-board",
  "kchess-ui-nav",
- "serde_json",
  "shakmaty",
 ]
 
@@ -5115,7 +5115,6 @@ dependencies = [
  "kchess-ui-app",
  "kchess-ui-board",
  "kchess-ui-nav",
- "serde_json",
  "shakmaty",
 ]
 
@@ -5163,6 +5162,7 @@ dependencies = [
  "kchess-hack",
  "kchess-host",
  "kchess-testkit",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",

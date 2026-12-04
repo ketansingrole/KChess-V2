@@ -6,6 +6,11 @@
 //! you change a type that crosses the wire on purpose, and read its diff: a client and a service
 //! from builds whose schemas differ no longer share a core.
 
+#![allow(
+    clippy::disallowed_types,
+    reason = "tests write their fixtures as JSON"
+)]
+
 use std::path::{Path, PathBuf};
 
 use kchess_contracts::wire;

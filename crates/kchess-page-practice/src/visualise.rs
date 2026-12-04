@@ -13,7 +13,6 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{CoordinateMode, RunKind};
 use kchess_domain::training::visualise::{self, Answer, LEVEL_PLIES, Question, Round};
-use serde_json::json;
 use shakmaty::uci::UciMove;
 use shakmaty::variant::VariantPosition;
 use shakmaty::{CastlingMode, Chess, Color, Move, Position as _, Square};
@@ -456,7 +455,10 @@ impl Drill for Visualise {
             RunKind::Visualise,
             self.record_variant(cx),
             f64::from(self.tally.score),
-            json!({ "mistakes": self.tally.mistakes, "accuracy": self.tally.accuracy() }),
+            [
+                ("mistakes", self.tally.mistakes.into()),
+                ("accuracy", self.tally.accuracy().into()),
+            ],
         );
         DrillRun::save(run, cx);
     }
