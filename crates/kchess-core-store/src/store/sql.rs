@@ -23,8 +23,32 @@ pub trait Sql<T> {
 
 impl<T> Sql<T> for rusqlite::Result<T> {
     fn sql(self) -> Result<T> {
-        self.map_err(|cause| CoreError::new(cause.to_string()))
+        self.map_err(|cause| failure(&cause))
     }
+}
+
+/// SQLite's failure as a person is told it: what happened to KChess's data in plain words, chosen
+/// by SQLite's error code, with SQLite's own words (a table, a constraint, a statement) kept for
+/// the log (`CoreError::detail`).
+pub fn failure(cause: &rusqlite::Error) -> CoreError {
+    use rusqlite::ErrorCode;
+    let message = match cause.sqlite_error_code() {
+        Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => {
+            "KChess's data is in use. Try again in a moment."
+        }
+        Some(ErrorCode::DiskFull) => "The disk is full, so KChess couldn't save.",
+        Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase) => {
+            "KChess's data file is damaged."
+        }
+        Some(
+            ErrorCode::ReadOnly
+            | ErrorCode::CannotOpen
+            | ErrorCode::PermissionDenied
+            | ErrorCode::SystemIoFailure,
+        ) => "KChess couldn't read or write its data file.",
+        _ => "KChess couldn't read or save its data.",
+    };
+    CoreError::new(message).with_detail(cause)
 }
 
 /// A JSON number bound as SQL: a whole number as an integer, any other as a real, and anything
@@ -400,6 +424,49 @@ fn usable_connection<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// SQLite's failures, made for real: each tells the person what happened in plain words and
+    /// keeps SQLite's own for the log.
+    #[test]
+    fn sqlites_failures_are_told_in_plain_words_with_sqlites_kept_for_the_log() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("data.db");
+        let db = Connection::open(&path).unwrap();
+        db.execute_batch("CREATE TABLE games (id TEXT PRIMARY KEY)").unwrap();
+
+        let missing = db.execute("DELETE FROM moves", []).sql().unwrap_err();
+        assert_eq!(missing.message, "KChess couldn't read or save its data.");
+        assert!(missing.detail.as_deref().unwrap().contains("no such table: moves"));
+
+        db.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        let other = Connection::open(&path).unwrap();
+        other.busy_timeout(Duration::ZERO).unwrap();
+        let busy = other.execute("INSERT INTO games VALUES ('a')", []).sql().unwrap_err();
+        assert_eq!(busy.message, "KChess's data is in use. Try again in a moment.");
+        assert!(busy.detail.is_some());
+        db.execute_batch("COMMIT").unwrap();
+
+        let text = folder.path().join("notes.db");
+        std::fs::write(&text, b"these are not the tables you are looking for").unwrap();
+        let damaged = Connection::open(&text)
+            .and_then(|db| db.query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(())))
+            .sql()
+            .unwrap_err();
+        assert_eq!(damaged.message, "KChess's data file is damaged.");
+
+        let read_only =
+            Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                .unwrap();
+        let refused = read_only
+            .execute("INSERT INTO games VALUES ('b')", [])
+            .sql()
+            .unwrap_err();
+        assert_eq!(refused.message, "KChess couldn't read or write its data file.");
+        for error in [&missing, &busy, &damaged, &refused] {
+            assert!(!error.aborted);
+            assert_eq!(error.kind, None);
+        }
+    }
 
     use crate::test_host::TestHost;
     use std::sync::atomic::AtomicUsize;
