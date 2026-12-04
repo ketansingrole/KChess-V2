@@ -1,0 +1,114 @@
+# Architecture scorecard
+
+Where the workspace stands, scored 0–10 for each dimension. The target is 9.5 in every row. Each
+score is backed by measured evidence, and the work that moves it is listed under it. Score it
+again after each change lands, with the same evidence.
+
+The baseline is from 2026-12-04, `main` at 09d62ba. Two reviews were run independently, one on
+the core (`crates/kchess-core*`, contracts, client, service, domain, games, host, delta, the CLI)
+and one on the app and tooling (`apps/gpui`, the UI and page crates, `tooling/xtask`, CI). Where
+they scored the same dimension, the row gives both.
+
+| Dimension | Core | App and tooling | Target |
+| --- | --- | --- | --- |
+| Layering and dependency direction | 7 | 8 | 9.5 |
+| Modularity and cohesion | 7 | 6 | 9.5 |
+| Coupling and API surface | 5.5 | 6.5 | 9.5 |
+| Error handling | 6 | 8.5 | 9.5 |
+| Concurrency and async | 8.5 | 8.5 | 9.5 |
+| Testability and test architecture | 8 | 7 | 9.5 |
+| Contracts and wire design | 7.5 | — | 9.5 |
+| Build, tooling and CI | — | 9 | 9.5 |
+| Consistency and duplication | 7 | 6.5 | 9.5 |
+
+## What holds it up
+
+- Layers are held by the compiler and by tests. Each core service is its own crate, and so is
+  each page. xtask's `boundaries` test (`tooling/xtask/src/boundaries.rs`) refuses calls by
+  name, a page crate that names another, and an app crate that builds the core.
+- Every `CoreApi` method is one declaration (`crates/kchess-contracts/src/core_api.rs`). The
+  wire schema is checked in, and both it and the calls corpus are part of the protocol
+  fingerprint.
+- Shipped code denies `unwrap` and `expect`, and caps cognitive complexity at 25.
+- The GPUI rules are lints over the syntax (`tooling/xtask/src/gpui_lints.rs`).
+- Deterministic simulation covers Lichess (`crates/kchess-core/tests/core/simulation/`).
+  The scripted core makes the order of answers in the page tests.
+
+## What holds each score down, and the work that raises it
+
+### Layering
+
+- `kchess-core-engine` depends on `kchess-core-lichess`, for the external engine's types and
+  the review bridge (`crates/kchess-core-engine/src/engine/bridge.rs`,
+  `crates/kchess-core-engine/src/engine/provider.rs`). A Lichess edit therefore rebuilds the
+  engines. Fix: move the shared types down and the bridge up into `kchess-core`.
+- `ErrorKind`, a wire concept, lives in the domain and is re-exported by
+  `crates/kchess-contracts/src/error.rs`.
+- `kchess-board` builds the picture recogniser and the PDF renderer, so every page crate waits
+  for both. Only the app uses them (`board::picture`, `board::book`). Fix: move them into the
+  app. That waits for the open crate-rename pull request.
+
+### Modularity
+
+- `Core` has 42 `pub(crate)` fields, reached directly by 18 facade files
+  (`crates/kchess-core/src/core.rs`). Fix: one struct per area (engines, voice, lifecycle).
+- The updater's headless code, about 2,250 lines, sits in the app (`apps/gpui/src/updates/`).
+  So it is outside the coverage floors and the `unwrap` denial. Fix: a `kchess-updater` crate.
+- Long functions: 46 in the core are over 100 lines, and 73 in the app over 150. Fix: split the
+  largest, then ratchet `too_many_lines`.
+
+### Coupling and API surface
+
+- The core has 1,651 `pub fn` against 85 `pub(crate) fn`. At least 77 are used nowhere outside
+  their crate. Every layer crate re-exports the ones below it.
+- The page crates export far more than the app uses: practice has 176 `pub` items, of which the
+  app names 23 paths. `unreachable_pub` is not enabled.
+- Fix: move the tests of the service crates into those crates, so internals need not be `pub`.
+  Then enable `unreachable_pub` crate by crate.
+
+### Error handling
+
+- `Sql::sql` (`crates/kchess-core-store/src/store/sql.rs`) turns every SQLite failure into its
+  text. SQLite's error code is lost, and that text reaches the person, against `CoreError`'s own
+  rule (plain words).
+- Control flow branches on message text:
+  - `cause.message == STALLED` (`crates/kchess-core-lichess/src/lichess/watch/`)
+  - `contains("no such table")` (`crates/kchess-core-store/src/store/import.rs`)
+- `CoreError` has no cause chain for the log.
+- The app's `dropped_failure` lint missed answers awaited as tuple fields (`calls.0.await`), and
+  so three unlogged failures on the Puzzles stats page.
+
+### Concurrency
+
+- Two process-wide keyed-lock maps are written twice, and a poisoned lock is recovered three
+  different ways.
+- In the app, 267 tasks are `detach`ed against 54 kept in fields: a superseded load is ignored,
+  not cancelled.
+
+### Testability
+
+- About 20,000 lines under `crates/kchess-core/tests/core/` test the service crates' internals
+  without naming `Core`. So `kchess-core-lichess` has 74 tests of its own, and an edit there
+  rebuilds all of `kchess-core` before its tests run.
+- About 11,000 lines of the app's end-to-end tests are for pages that are now crates.
+  `kchess-local` has no tests.
+
+### Contracts
+
+- `Frame::Result` (`crates/kchess-client/src/protocol.rs`) carries `value`, `error`, `kind` and
+  `aborted` as independent fields, so it can describe an answer that is both or neither. The
+  framing is part of the fingerprint only through a constant bumped by hand.
+- Some fields are text where the domain has enums: a puzzle session's mode, colour and
+  difficulty, and a Lichess game's speed and perf.
+
+### Build and tooling
+
+- `APP_SOURCES` (`tooling/xtask/src/members.rs`) is a list kept by hand beside `ROLES`. A new
+  page crate missing from it escapes the GPUI lints.
+
+### Consistency
+
+- Pages keep their own reconnect flag: 16 `reconnect: bool` fields and about 25 hand-written
+  `NeedsReconnect` arms. Fix: `Loading` records it.
+- Duplicated in the core: the keyed lock, `logged`, bounded body reads, and Retry-After handling.
+  `crates/kchess-core/src/ai.rs` also reads an error body with no size limit.
