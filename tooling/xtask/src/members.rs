@@ -38,7 +38,7 @@ pub const APP: &str = "kchess-gpui";
 
 /// The app's sources from the repository root: its own and its UI crates' (`ui()`), which
 /// the app's rules of look (`boundaries`) and its icons (`icons`) are read from.
-pub const APP_SOURCES: [&str; 16] = [
+pub const APP_SOURCES: [&str; 17] = [
     "apps/gpui/src",
     "crates/kchess-ui/src",
     "crates/kchess-ui-app/src",
@@ -46,6 +46,7 @@ pub const APP_SOURCES: [&str; 16] = [
     "crates/kchess-ui-board/src",
     "crates/kchess-ui-nav/src",
     "crates/kchess-ui-explorer/src",
+    "crates/kchess-ui-reader/src",
     "crates/kchess-page-analysis/src",
     "crates/kchess-page-puzzles/src",
     "crates/kchess-page-history/src",
@@ -57,7 +58,7 @@ pub const APP_SOURCES: [&str; 16] = [
     "crates/kchess-page-watch/src",
 ];
 
-const ROLES: [(&str, Role); 25] = [
+const ROLES: [(&str, Role); 26] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-ui-app", Role::Ui),
@@ -65,6 +66,7 @@ const ROLES: [(&str, Role); 25] = [
     ("kchess-ui-board", Role::Ui),
     ("kchess-ui-nav", Role::Ui),
     ("kchess-ui-explorer", Role::Ui),
+    ("kchess-ui-reader", Role::Ui),
     ("kchess-page-analysis", Role::Page),
     ("kchess-page-puzzles", Role::Page),
     ("kchess-page-history", Role::Page),
@@ -184,7 +186,7 @@ mod tests {
         assert!(!headless("kchess-page-local") && !headless("kchess-page-practice"));
         assert!(!headless("kchess-page-studies") && !headless("kchess-page-watch"));
         assert!(!headless("kchess-background") && !headless("kchess-books"));
-        assert!(!headless("kchess-recognise"));
+        assert!(!headless("kchess-recognise") && !headless("kchess-ui-reader"));
     }
 
     /// The app, its UI crates and this tooling are outside the coverage totals; the programs ship.
@@ -200,6 +202,7 @@ mod tests {
                 "kchess-ui-board",
                 "kchess-ui-nav",
                 "kchess-ui-explorer",
+                "kchess-ui-reader",
                 "kchess-page-analysis",
                 "kchess-page-puzzles",
                 "kchess-page-history",
@@ -222,6 +225,7 @@ mod tests {
                 "kchess-ui-board",
                 "kchess-ui-nav",
                 "kchess-ui-explorer",
+                "kchess-ui-reader",
                 "kchess-page-analysis",
                 "kchess-page-puzzles",
                 "kchess-page-history",

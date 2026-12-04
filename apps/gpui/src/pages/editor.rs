@@ -1304,7 +1304,7 @@ pub fn edit_position(
 
 /// The board editor on a position read from a picture, to check before analysing or playing it.
 pub fn edit_recognised(
-    recognised: &kchess_ui_board::picture::Recognised,
+    recognised: &kchess_ui_reader::picture::Recognised,
     window: &mut Window,
     cx: &mut App,
 ) {

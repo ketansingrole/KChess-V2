@@ -288,6 +288,9 @@ Each step is one pull request, each green on its own.
    and asking a study's name had moved to `kchess_ui_app::studies`. The app names it as
    `pages::analysis`, so its links and end-to-end tests did not change; what those tests read
    of the page is behind its `test-support` feature.
+   Reading a position from a picture of a board, and a chess book's pages, left `kchess-ui-board`
+   for a crate of their own (`crates/kchess-ui-reader`): only the app uses them, and in the board
+   crate they made every page crate wait for the picture recogniser and the PDF renderer to build.
 7. **The app shell**: `apps/gpui` keeps `main`, the window, the menu, the updater, notifications
    and the end-to-end tests.
 

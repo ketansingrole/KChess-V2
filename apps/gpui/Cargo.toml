@@ -41,6 +41,8 @@ kchess-ui-board.workspace = true
 kchess-ui-nav.workspace = true
 # The opening explorer and tablebases (`crates/kchess-ui-explorer`).
 kchess-ui-explorer.workspace = true
+# Positions read from a picture of a board and from a chess book's pages (`crates/kchess-ui-reader`).
+kchess-ui-reader.workspace = true
 # The Puzzles page (`crates/kchess-page-puzzles`).
 kchess-page-puzzles.workspace = true
 # The History page (`crates/kchess-page-history`).
