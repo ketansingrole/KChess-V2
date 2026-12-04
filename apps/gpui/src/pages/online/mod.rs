@@ -206,8 +206,13 @@ impl OnlinePage {
                 &settings,
                 |this, _, _: &crate::settings::SettingsChanged, cx| this.redraw(cx),
             ),
-            cx.observe(&online, |this, _, cx| {
+            cx.observe(&online, |this, online, cx| {
+                // Boards of games no longer ongoing are let go.
+                let games = &online.read(cx).ongoing;
+                this.previews
+                    .retain(|id| games.iter().any(|game| game.game_id == *id));
                 this.redraw(cx);
+                this.read_chat(cx);
                 cx.notify();
             }),
             cx.observe_in(&accounts, window, |this, _, window, cx| {
@@ -255,6 +260,7 @@ impl OnlinePage {
         };
         page.sync_accounts(window, cx);
         page.redraw(cx);
+        page.read_chat(cx);
         page
     }
 

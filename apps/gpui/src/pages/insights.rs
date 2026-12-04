@@ -426,6 +426,8 @@ impl InsightsPage {
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
+        // A variant chosen from elsewhere joins the select now; the report's, once it comes.
+        kchess_ui::with_window(cx, Self::sync_variants);
         if self.account.is_empty() {
             // A report still on its way for the previous account must not land once there is none.
             self.loading.stop();
@@ -452,9 +454,10 @@ impl InsightsPage {
             "insights",
             |this: &mut Self| &mut this.loading,
             call,
-            |this, answer, _| {
+            |this, answer, cx| {
                 if let Ok(report) = answer {
                     this.report = Some(report);
+                    kchess_ui::with_window(cx, Self::sync_variants);
                 }
             },
         );
@@ -462,7 +465,7 @@ impl InsightsPage {
     }
 
     /// Standard, the variants the report names and the one chosen, refilled into the select when
-    /// they changed.
+    /// they changed: when a report comes or another is asked for.
     fn sync_variants(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = Self::chosen(&self.variant, cx);
         let mut keys = vec!["standard".to_string()];
@@ -541,6 +544,7 @@ impl InsightsPage {
                 .filter_map(|key| Variant::from_key(key))
                 .collect();
         }
+        kchess_ui::with_window(cx, Self::sync_variants);
         cx.notify();
     }
 
@@ -1079,7 +1083,6 @@ impl Render for InsightsPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let offered = self.offered.len();
-        self.sync_variants(window, cx);
         let filters = self.render_filters(offered);
         let report = self.report.clone();
         let total = report.as_ref().map_or(0., |report| report.total as f64);

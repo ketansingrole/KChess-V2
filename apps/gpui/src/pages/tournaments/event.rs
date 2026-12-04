@@ -130,7 +130,7 @@ impl TournamentsPage {
                             .w(px(340.))
                             .gap(px(20.))
                             .children(self.teams(&detail, palette))
-                            .children(self.featured(&detail, cx, palette))
+                            .children(self.featured(&detail, palette))
                             .children(duels(&detail, palette))
                             .children(totals(&detail, palette)),
                     ),
@@ -448,35 +448,36 @@ impl TournamentsPage {
         )
     }
 
-    /// The top game, watched with a click.
-    fn featured(
-        &mut self,
-        detail: &TournamentDetail,
-        cx: &mut Context<Self>,
-        palette: &Palette,
-    ) -> Option<Div> {
-        let featured = detail.extras.featured.clone()?;
-        let orientation = featured.orientation;
+    /// The top game's board follows the event's details as they come.
+    pub(super) fn show_featured(&mut self, cx: &mut Context<Self>) {
+        let Some(featured) = self
+            .open
+            .as_ref()
+            .and_then(|open| open.detail.as_ref())
+            .and_then(|detail| detail.extras.featured.as_ref())
+        else {
+            return;
+        };
         let state = BoardState::preview(
             &featured.fen,
             kchess_domain::variant::Variant::Standard,
-            orientation,
+            featured.orientation,
             featured
                 .last_move
                 .as_deref()
                 .filter(|uci| !uci.contains('@')),
         );
-        let board = match &self.featured_board {
-            Some(board) => {
-                board.update(cx, |board, cx| board.set_state(state, cx));
-                board.clone()
-            }
-            None => {
-                let board = cx.new(|_| ChessBoard::new(state));
-                self.featured_board = Some(board.clone());
-                board
-            }
-        };
+        match &self.featured_board {
+            Some(board) => board.update(cx, |board, cx| board.set_state(state, cx)),
+            None => self.featured_board = Some(cx.new(|_| ChessBoard::new(state))),
+        }
+    }
+
+    /// The top game, watched with a click.
+    fn featured(&self, detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
+        let featured = detail.extras.featured.clone()?;
+        let orientation = featured.orientation;
+        let board = self.featured_board.clone()?;
         let elapsed = if detail.summary.status == TournamentStatus::Finished {
             0.
         } else {

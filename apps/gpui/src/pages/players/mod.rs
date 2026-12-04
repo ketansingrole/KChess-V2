@@ -389,7 +389,10 @@ impl PlayersPage {
             "players",
             |this: &mut Self| &mut this.board_loading,
             board,
-            |this, answer, _| this.board = answer.ok(),
+            |this, answer, cx| {
+                this.board = answer.ok();
+                kchess_ui::with_window(cx, Self::sync_title_choices);
+            },
         );
         cx.notify();
     }
@@ -418,11 +421,13 @@ impl PlayersPage {
             );
             // The chosen filter is offered even when the board has none of its players.
             self.title_choices_for = None;
+            kchess_ui::with_window(cx, Self::sync_title_choices);
             cx.notify();
         }
     }
 
-    /// Offer the titles the loaded leaderboard has, each with how many of its players hold it.
+    /// Offer the titles the loaded leaderboard has, each with how many of its players hold it:
+    /// as it comes, and as the filter changes.
     fn sync_title_choices(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(board) = &self.board else {
             return;
@@ -1055,11 +1060,8 @@ impl Render for PlayersPage {
             })
         });
         let open = self.profile.is_some() || self.fide.is_some();
-        let board =
-            (self.site == GameSite::Lichess && !open && crate::network::online(cx)).then(|| {
-                self.sync_title_choices(window, cx);
-                self.board_card(&palette, cx)
-            });
+        let board = (self.site == GameSite::Lichess && !open && crate::network::online(cx))
+            .then(|| self.board_card(&palette, cx));
         div()
             .id("players-page")
             .track_focus(&self.focus)

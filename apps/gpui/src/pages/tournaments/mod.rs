@@ -219,12 +219,25 @@ impl TournamentsPage {
         Some(detail.summary.name.clone())
     }
 
+    /// How far the arena schedule is scrolled sideways (0 or less).
+    #[cfg(test)]
+    pub(crate) fn schedule_offset(&self) -> Pixels {
+        self.schedule.offset().x
+    }
+
+    /// Scroll the arena schedule back to its start, as a person would.
+    #[cfg(test)]
+    pub(crate) fn scroll_schedule_to_start(&self) {
+        self.schedule.set_offset(point(px(0.), px(0.)));
+    }
+
     /// Shows `list` as the timeline: the stand-in Lichess answers only signed-in requests, and
     /// the public arena list is asked for without the login.
     #[cfg(test)]
     pub(crate) fn show_list(&mut self, list: TournamentList, cx: &mut Context<Self>) {
         self.loading.stop();
         self.list = Some(list);
+        self.open_on_now();
         cx.notify();
     }
 
@@ -355,7 +368,10 @@ impl TournamentsPage {
                     return;
                 }
                 match answer {
-                    Ok(list) => this.list = Some(list),
+                    Ok(list) => {
+                        this.list = Some(list);
+                        this.open_on_now();
+                    }
                     Err(cause) => this.loading.failed("tournaments", &cause),
                 }
                 cx.notify();
@@ -417,6 +433,7 @@ impl TournamentsPage {
     fn close_event(&mut self, cx: &mut Context<Self>) {
         self.open = None;
         self.scrolled_to_now = false;
+        self.open_on_now();
         cx.notify();
     }
 
@@ -483,6 +500,7 @@ impl TournamentsPage {
                             Some(kchess_ui_app::loading::failure("tournaments", &cause).into())
                     }
                 }
+                this.show_featured(cx);
                 if results {
                     this.load_results(cx);
                 }
@@ -847,6 +865,7 @@ impl TournamentsPage {
         let choose = move |index: usize, _: &mut Window, cx: &mut App| {
             page.update(cx, |page, cx| {
                 page.playable_only = index == 0;
+                page.open_on_now();
                 cx.notify();
             })
             .ok();
