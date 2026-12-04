@@ -9,12 +9,12 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_app::log::ResultExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Days, Username};
 use kchess_contracts::types::{
     LichessUser, PuzzleDashboard, RatingSeries, Reply, StormDashboard, StormHighs,
 };
+use kchess_ui_app::log::ResultExt as _;
 
 use super::{Theme, ViewPreference, theme_name};
 use crate::chart::{ChartPoint, LineChart};
