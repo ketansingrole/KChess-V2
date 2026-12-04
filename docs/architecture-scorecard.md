@@ -106,8 +106,8 @@ they scored the same dimension, the row gives both.
 - `Frame::Result` (`crates/kchess-client/src/protocol.rs`) carries `value`, `error`, `kind` and
   `aborted` as independent fields, so it can describe an answer that is both or neither. The
   framing is part of the fingerprint only through a constant bumped by hand.
-- Some fields are text where the domain has enums: a puzzle session's mode, colour and
-  difficulty, and a Lichess game's speed and perf.
+- Some fields are text where the domain has enums: a Lichess game's speed and perf. (A puzzle
+  session's mode, colour and difficulty: #704.)
 
 ### Build and tooling
 
@@ -140,3 +140,5 @@ requests are on `main`.
 | #701 Every app test's disk has room, whatever the disk running it has | Testability (app) |
 | #702 A stalled Lichess stream is an answer, not an error told apart by its text | Error handling (core) |
 | #703 The picture and book readers leave the board crate for `kchess-ui-reader` | Layering (app) |
+| #704 The puzzle trainer's mode, difficulty and colour are enums, not text | Contracts |
+| #705 Each crate's tests build with what its test-support code calls, and xtask holds every member to it | Testability, Build and tooling |
