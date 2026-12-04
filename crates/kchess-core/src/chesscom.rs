@@ -294,13 +294,10 @@ impl Chesscom {
         } else {
             (header(ETAG), header(LAST_MODIFIED))
         };
-        let mut body = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| unreachable())? {
-            if body.len() + chunk.len() > MAX_BODY {
-                return Err(CoreError::new("Chess.com sent more than KChess reads."));
-            }
-            body.extend_from_slice(&chunk);
-        }
+        let body = crate::net::read_bounded(&mut response, MAX_BODY)
+            .await
+            .map_err(|_| unreachable())?
+            .ok_or_else(|| CoreError::new("Chess.com sent more than KChess reads."))?;
         Ok(Answer {
             status,
             etag,
