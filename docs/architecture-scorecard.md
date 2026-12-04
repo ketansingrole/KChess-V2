@@ -51,7 +51,10 @@ they scored the same dimension, the row gives both.
 ### Modularity
 
 - `Core` has 42 `pub(crate)` fields, reached directly by 18 facade files
-  (`crates/kchess-core/src/core.rs`). Fix: one struct per area (engines, voice, lifecycle).
+  (`crates/kchess-core/src/core.rs`). Measured again, this is narrower than it sounds. Apart from
+  the three every area shares (`services`, `database`, `host`), no field is reached from more than
+  five files, and the voice fields from two. One struct per area would move code without
+  separating anything, so it is not planned.
 - The updater's headless code, about 2,250 lines, sits in the app (`apps/gpui/src/updates/`).
   So it is outside the coverage floors and the `unwrap` denial. Fix: a `kchess-updater` crate.
 - Long functions: 46 in the core are over 100 lines, and 73 in the app over 150. Fix: split the
@@ -77,6 +80,11 @@ they scored the same dimension, the row gives both.
 - `CoreError` has no cause chain for the log.
 - The app's `dropped_failure` lint missed answers awaited as tuple fields (`calls.0.await`), and
   so three unlogged failures on the Puzzles stats page.
+
+- The guards over the core's sources (`source_scan::lines_matching`) read only `kchess-core-base`
+  and `kchess-core`. Since the store, Lichess, the game databases and the engines became crates of
+  their own, about 56,000 lines went unread. Nothing there broke a guard, but nothing would have
+  said so.
 
 ### Concurrency
 
@@ -112,3 +120,14 @@ they scored the same dimension, the row gives both.
   `NeedsReconnect` arms. Fix: `Loading` records it.
 - Duplicated in the core: the keyed lock, `logged`, bounded body reads, and Retry-After handling.
   `crates/kchess-core/src/ai.rs` also reads an error body with no size limit.
+
+## Progress
+
+The pull requests that act on this scorecard, as they land. Score a row again once its pull
+requests are on `main`.
+
+| Pull request | Rows it raises |
+| --- | --- |
+| #689 The `dropped_failure` lint follows answers awaited from a tuple | Error handling (app) |
+| #691 A store failure in plain words, with SQLite's own words kept for the log (`CoreError::detail`) | Error handling (core) |
+| #693 A result frame is an answer or a failure, and the frames are part of the fingerprint | Contracts |
