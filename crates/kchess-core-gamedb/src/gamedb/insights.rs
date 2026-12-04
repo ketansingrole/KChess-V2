@@ -24,7 +24,7 @@ use crate::store::sql::Sql as _;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{InsightsQuery, InsightsReport};
 use kchess_domain::calendar::days_from_civil;
-use kchess_domain::gamedb::{self, Outcome, Stored, patterns};
+use kchess_domain::gamedb::{self, Outcome, Stored};
 use kchess_domain::review::pgn_review;
 use kchess_domain::time_use::time_use_of;
 use kchess_domain::variant::Variant;
@@ -204,7 +204,7 @@ fn read(
         let header = |name: &str| gamedb::stored_header(&stored, name);
         let speed = header("TimeControl")
             .as_deref()
-            .and_then(patterns::speed)
+            .and_then(kchess_domain::time_control::speed_of)
             .map(kchess_domain::perf::Speed::as_str);
         if query
             .speed
