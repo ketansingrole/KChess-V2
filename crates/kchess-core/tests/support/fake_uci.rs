@@ -33,6 +33,11 @@
 //! When a log path is given, every received line is appended to it before any reply, so a test
 //! that has read a reply knows the command was received.
 
+#![allow(
+    clippy::disallowed_types,
+    reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; what it answers is typed by `core_api!`"
+)]
+
 use std::fs::OpenOptions;
 use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicBool, Ordering};

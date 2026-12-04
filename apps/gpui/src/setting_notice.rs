@@ -3,13 +3,12 @@
 //! what it was. A newer change's notice replaces the one before.
 
 use gpui_kit::{App, Window};
-use serde_json::Value;
 
 use crate::pages::settings::defaults;
 use crate::settings::Edit;
 
-// The notice itself, which the pages show too (`crates/kchess-app`).
-pub use kchess_app::setting_notice::{offer, switched};
+// The notice itself, which the pages show too (`crates/kchess-ui-app`).
+pub use kchess_ui_app::setting_notice::{offer, switched};
 
 /// Show the person's settings change `edit`, whose Undo takes it back.
 pub fn edited(edit: &Edit, window: &mut Window, cx: &mut App) {
@@ -29,7 +28,7 @@ fn title(edit: &Edit) -> String {
         let restored = edit
             .changes
             .iter()
-            .all(|change| defaults::is_default(&change.key, &change.after));
+            .all(|change| defaults::is_default(change.key, &change.after));
         return if restored {
             "Defaults restored"
         } else {
@@ -37,8 +36,8 @@ fn title(edit: &Edit) -> String {
         }
         .into();
     };
-    match defaults::name(&change.key) {
-        Some((name, true)) => switched(name, matches!(change.after, Value::Bool(true))),
+    match defaults::name(change.key) {
+        Some((name, true)) => switched(name, change.switched_on() == Some(true)),
         Some((name, false)) => format!("{name} changed"),
         None => "Setting changed".into(),
     }

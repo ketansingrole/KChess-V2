@@ -6,7 +6,6 @@
 
 use crate::loading::Epoch;
 use crate::pages::PageView;
-use kchess_app::live::Live;
 use kchess_contracts::calls::{self, CoreCall};
 use kchess_contracts::check::{
     Bounded, OptionalAccount, TeamId, TournamentId, TournamentPassword, Username,
@@ -15,6 +14,7 @@ use kchess_contracts::types::{
     Reply, TeamStanding, TournamentClock, TournamentDetail, TournamentList, TournamentStanding,
     TournamentStatus, TournamentSummary, TournamentSystem,
 };
+use kchess_ui_app::live::Live;
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -480,7 +480,7 @@ impl TournamentsPage {
                     }
                     Err(cause) => {
                         open.error =
-                            Some(kchess_app::loading::failure("tournaments", &cause).into())
+                            Some(kchess_ui_app::loading::failure("tournaments", &cause).into())
                     }
                 }
                 if results {
@@ -546,7 +546,7 @@ impl TournamentsPage {
                     Ok(results) => open.results = Some(results),
                     Err(cause) => {
                         open.results_error =
-                            Some(kchess_app::loading::failure("tournaments", &cause).into())
+                            Some(kchess_ui_app::loading::failure("tournaments", &cause).into())
                     }
                 }
                 cx.notify();
@@ -578,7 +578,7 @@ impl TournamentsPage {
                     Ok(teams) => open.teams = Some(teams),
                     // The teams card says nothing then; the standings still show.
                     Err(cause) => {
-                        kchess_app::loading::failure("tournaments", &cause);
+                        kchess_ui_app::loading::failure("tournaments", &cause);
                     }
                 }
                 cx.notify();
@@ -687,8 +687,10 @@ impl TournamentsPage {
                         this.reload_joined(cx);
                         this.load_event(cx);
                     }
-                    Err(cause) => window
-                        .push_notification(kchess_app::loading::failure("tournaments", &cause), cx),
+                    Err(cause) => window.push_notification(
+                        kchess_ui_app::loading::failure("tournaments", &cause),
+                        cx,
+                    ),
                 }
                 cx.notify();
             })

@@ -8,7 +8,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 
 use crate::game::BroadcastLink;
-// What pasted text is (`crates/kchess-board`).
+// What pasted text is (`crates/kchess-ui-board`).
 use crate::pages::analysis::Opening;
 use crate::pages::{ActionInfo, PageCommand};
 pub use kchess_domain::pasted::{Pasted, classify};
@@ -237,7 +237,7 @@ pub fn clipboard_picture(item: &ClipboardItem) -> Option<Vec<u8>> {
 /// picture without one says so.
 pub fn open_picture(bytes: Vec<u8>, window: &mut Window, cx: &mut App) {
     let read =
-        cx.background_spawn(async move { kchess_board::picture::read_board_picture(&bytes) });
+        cx.background_spawn(async move { kchess_ui_board::picture::read_board_picture(&bytes) });
     window
         .spawn(cx, async move |cx| {
             let read = read.await;
@@ -248,7 +248,7 @@ pub fn open_picture(bytes: Vec<u8>, window: &mut Window, cx: &mut App) {
 
 /// What a picture was read as: its position in the board editor, or why there is none.
 fn show_picture(
-    read: Result<kchess_board::picture::Recognised, kchess_board::picture::Refusal>,
+    read: Result<kchess_ui_board::picture::Recognised, kchess_ui_board::picture::Refusal>,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -272,7 +272,7 @@ fn show_picture(
 /// The largest picture file read when dropped.
 const MAX_PICTURE_FILE: u64 = 40 * 1024 * 1024;
 
-// Reading a game file, here and from the pages that open one (`kchess_board::export`).
+// Reading a game file, here and from the pages that open one (`kchess_ui_board::export`).
 use crate::export::read_game_file;
 
 /// A PGN or FEN file dropped on the window, from any page: one game or a position opens on the
@@ -285,19 +285,19 @@ pub fn open_dropped(paths: &ExternalPaths, window: &mut Window, cx: &mut App) {
     };
     // A picture of a board: its position in the board editor. Read and recognised off the main
     // thread.
-    if kchess_board::picture::is_picture_file(&path) {
+    if kchess_ui_board::picture::is_picture_file(&path) {
         let read = cx.background_spawn(async move {
             use crate::log::ResultExt as _;
             let size = std::fs::metadata(&path)
                 .warn_on_err()
                 .map(|file| file.len());
             if size.is_none_or(|size| size > MAX_PICTURE_FILE) {
-                return Err(kchess_board::picture::Refusal::Unreadable);
+                return Err(kchess_ui_board::picture::Refusal::Unreadable);
             }
             std::fs::read(&path)
                 .warn_on_err()
-                .ok_or(kchess_board::picture::Refusal::Unreadable)
-                .and_then(|bytes| kchess_board::picture::read_board_picture(&bytes))
+                .ok_or(kchess_ui_board::picture::Refusal::Unreadable)
+                .and_then(|bytes| kchess_ui_board::picture::read_board_picture(&bytes))
         });
         window
             .spawn(cx, async move |cx| {

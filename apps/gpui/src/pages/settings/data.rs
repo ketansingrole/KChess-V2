@@ -8,7 +8,6 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{Account, UsageCell, UsageReport};
-use serde_json::json;
 
 use super::SettingsPage;
 use crate::assets::icon;
@@ -174,20 +173,20 @@ impl SettingsPage {
         .detach();
     }
 
-    /// The redacted logs and this build's facts, saved where the player chooses.
+    /// The redacted logs and this build's facts, saved where the player chooses (`Diagnostics`).
     fn export_diagnostics(&mut self, cx: &mut Context<Self>) {
         self.exporting = true;
         self.diagnostics_note = None;
-        let report = json!({
-            "generatedAt": crate::dates::rfc3339_millis(jiff::Timestamp::now()),
-            "sessionId": crate::log::session_id(),
-            "version": crate::updates::current_version(),
-            "client": "gpui",
-            "platform": std::env::consts::OS,
-            "arch": std::env::consts::ARCH,
-            "versions": { "app": "gpui" },
-            "logs": crate::log::read(),
-        });
+        let report = Diagnostics {
+            generated_at: crate::dates::rfc3339_millis(jiff::Timestamp::now()),
+            session_id: crate::log::session_id(),
+            version: crate::updates::current_version(),
+            client: "gpui",
+            platform: std::env::consts::OS,
+            arch: std::env::consts::ARCH,
+            versions: DiagnosticsVersions { app: "gpui" },
+            logs: crate::log::read(),
+        };
         let name = format!(
             "kchess-diagnostics-{}.json",
             crate::dates::today("%Y-%m-%d")
@@ -379,6 +378,25 @@ impl SettingsPage {
             )
             .card(palette)
     }
+}
+
+/// The diagnostics file: this build's facts and the redacted logs.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Diagnostics {
+    generated_at: String,
+    session_id: &'static str,
+    version: String,
+    client: &'static str,
+    platform: &'static str,
+    arch: &'static str,
+    versions: DiagnosticsVersions,
+    logs: Vec<String>,
+}
+
+#[derive(serde::Serialize)]
+struct DiagnosticsVersions {
+    app: &'static str,
 }
 
 #[cfg(test)]

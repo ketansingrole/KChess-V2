@@ -737,7 +737,7 @@ fn seed_due(cx: &mut HeadlessAppContext) {
                         kind: kchess_contracts::types::RunKind::Endgame,
                         variant: drill.into(),
                         score: 0.,
-                        detail: serde_json::Map::new(),
+                        detail: kchess_contracts::types::RunDetail::default(),
                     },
                 })
         });
@@ -1233,7 +1233,7 @@ fn content(out: &Path, appearance: Appearance) {
     shoot(&mut cx, "history", 1);
     let line = moves.clone();
     cx.update_window(window, move |_, window, cx| {
-        kchess_board::analysis::open(kchess_board::analysis::Open::Line(line), window, cx)
+        kchess_ui_board::analysis::open(kchess_ui_board::analysis::Open::Line(line), window, cx)
     })
     .expect("the window");
     shoot(&mut cx, "analysis-moves", 1);
@@ -1705,7 +1705,7 @@ fn repertoire_check() {
                 cx,
                 crate::prefs::ViewPreference::RepertoireColor(Some("black".into())),
             );
-            kchess_practice::repertoire::train_study(id, window, cx)
+            kchess_page_practice::repertoire::train_study(id, window, cx)
         })
         .expect("the window");
         settle(&mut cx, window);
@@ -1795,7 +1795,7 @@ fn repertoire_your_games() {
         // Your games follows the games once they have stopped changing.
         let started = std::time::Instant::now();
         while !cx.update(|cx| {
-            cx.global::<kchess_board::game_db::GameDbHandle>()
+            cx.global::<kchess_ui_board::game_db::GameDbHandle>()
                 .0
                 .read(cx)
                 .databases(cx)
@@ -1827,7 +1827,7 @@ fn repertoire_your_games() {
                 cx,
                 crate::prefs::ViewPreference::RepertoireColor(Some("white".into())),
             );
-            kchess_practice::repertoire::train_study(id, window, cx)
+            kchess_page_practice::repertoire::train_study(id, window, cx)
         })
         .expect("the window");
         settle(&mut cx, window);
@@ -1904,7 +1904,7 @@ fn repertoire_from_games() {
         }
         let started = std::time::Instant::now();
         while !cx.update(|cx| {
-            cx.global::<kchess_board::game_db::GameDbHandle>()
+            cx.global::<kchess_ui_board::game_db::GameDbHandle>()
                 .0
                 .read(cx)
                 .databases(cx)
@@ -1919,7 +1919,7 @@ fn repertoire_from_games() {
                 cx,
                 crate::prefs::ViewPreference::RepertoireColor(Some("white".into())),
             );
-            kchess_practice::repertoire::train_study(String::new(), window, cx)
+            kchess_page_practice::repertoire::train_study(String::new(), window, cx)
         })
         .expect("the window");
         settle(&mut cx, window);
@@ -2014,7 +2014,7 @@ fn repertoire_opponent() {
                 cx,
                 crate::prefs::ViewPreference::RepertoireColor(Some("black".into())),
             );
-            kchess_practice::repertoire::train_study(id, window, cx)
+            kchess_page_practice::repertoire::train_study(id, window, cx)
         })
         .expect("the window");
         settle(&mut cx, window);
@@ -2192,7 +2192,7 @@ fn your_endgames() {
         }
         let started = std::time::Instant::now();
         while !cx.update(|cx| {
-            cx.global::<kchess_board::game_db::GameDbHandle>()
+            cx.global::<kchess_ui_board::game_db::GameDbHandle>()
                 .0
                 .read(cx)
                 .databases(cx)
@@ -2203,7 +2203,7 @@ fn your_endgames() {
             settle(&mut cx, window);
         }
         cx.update_window(window, |_, window, cx| {
-            kchess_practice::open_tab(crate::pages::practice::Tab::Endgames, window, cx)
+            kchess_page_practice::open_tab(crate::pages::practice::Tab::Endgames, window, cx)
         })
         .expect("the window");
         settle(&mut cx, window);
@@ -2317,7 +2317,13 @@ fn event_table() {
             .games[0]
             .id;
         cx.update_window(window, |_, window, cx| {
-            kchess_database::event_table(database, game, "Tata Steel Masters".into(), window, cx)
+            kchess_page_database::event_table(
+                database,
+                game,
+                "Tata Steel Masters".into(),
+                window,
+                cx,
+            )
         })
         .expect("the window");
         settle(&mut cx, window);

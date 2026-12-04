@@ -9,7 +9,6 @@ use std::sync::Arc;
 use kchess_contracts::calls::CoreCall;
 use kchess_contracts::{Capability, CoreError, ErrorKind, HostReply, HostRequest, Level};
 use kchess_service::{CoreHandle, Hello, Layout};
-use serde_json::Value;
 use tokio::sync::mpsc;
 
 pub use kchess_contracts::CoreEvent;
@@ -77,7 +76,15 @@ impl CoreClient {
 
     /// A `CoreApi` method by name: only for `call`, which takes any method; every other command
     /// makes a typed call (`request`).
-    pub async fn call_by_name(&self, method: &str, args: Vec<Value>) -> Result<Value, String> {
+    #[expect(
+        clippy::disallowed_types,
+        reason = "`call` takes any method: its arguments and answer are JSON passed through"
+    )]
+    pub async fn call_by_name(
+        &self,
+        method: &str,
+        args: Vec<serde_json::Value>,
+    ) -> Result<serde_json::Value, String> {
         self.handle
             .call(method, args)
             .await

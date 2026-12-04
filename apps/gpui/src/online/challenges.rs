@@ -158,7 +158,7 @@ impl OnlineState {
                         true
                     }
                     Err(cause) => {
-                        notice(cx, kchess_app::loading::failure("online-game", &cause));
+                        notice(cx, kchess_ui_app::loading::failure("online-game", &cause));
                         false
                     }
                 }

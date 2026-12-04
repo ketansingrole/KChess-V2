@@ -1,7 +1,7 @@
 //! Every dependency a member's manifest lists is named in its Rust: a crate left behind when the
 //! code using it moved still compiled and linked into every build (the app kept `resvg`, `image`
 //! and `getrandom` after the code drawing a game's picture and drawing a Chess960 start had moved
-//! to `kchess-board` and `kchess-games`; the command line kept `kchess-core`). `cargo machete`
+//! to `kchess-ui-board` and `kchess-games`; the command line kept `kchess-core`). `cargo machete`
 //! finds the same from the same reading: a crate is used when its name is a path's first segment
 //! (`serde::`, `use serde`) somewhere in the member's sources.
 
@@ -143,7 +143,7 @@ mod tests {
         assert!(names("let x = serde_json::json!({});", "serde_json"));
         assert!(names("use futures;", "futures"));
         assert!(!names("use serde_json::Value;", "serde"));
-        assert!(!names("kchess_board::image::draw()", "image"));
+        assert!(!names("kchess_ui_board::image::draw()", "image"));
         assert!(!names("// an image of the board", "image"));
         assert_eq!(
             dependencies(

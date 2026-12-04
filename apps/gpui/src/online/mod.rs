@@ -13,7 +13,6 @@ use std::time::{Duration, Instant};
 use futures::FutureExt as _;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
-use kchess_app::log::ResultExt as _;
 use kchess_contracts::check::{GameId, PresenceUsers, Uci, Username, Validate};
 use kchess_contracts::types::{Assistance, Lane, OnlineConnection, OnlinePhase};
 use kchess_contracts::types::{ChallengeColor, OnlineAction, OnlineOptions};
@@ -28,7 +27,7 @@ use kchess_domain::online_game::model::{
 use kchess_domain::online_game::server::ServerEvent;
 use kchess_domain::training::clock::{ClockState, SetData, format_clock};
 use kchess_domain::variant::{Setup, Variant};
-use serde_json::{Value, json};
+use kchess_ui_app::log::ResultExt as _;
 
 use crate::core::{AppCore, ClientEvent, CoreEvent};
 use crate::game::surface::Faces;
@@ -502,7 +501,7 @@ impl OnlineState {
                     Ok(reply) => (reply, None),
                     Err(error) => (
                         Reply::Failed,
-                        Some(kchess_app::loading::failure("online-game", &error)),
+                        Some(kchess_ui_app::loading::failure("online-game", &error)),
                     ),
                 };
                 let settled = this.transition(
@@ -565,38 +564,42 @@ impl OnlineState {
                 .active(cx)
                 .unwrap_or_default()
         };
-        let mut wanted = json!({
-            "minutes": form.minutes,
-            "increment": form.increment,
-            "color": form.color,
-            "rated": form.rated,
-        });
+        let mut wanted = Wanted {
+            minutes: form.minutes,
+            increment: form.increment,
+            color: form.color,
+            rated: form.rated,
+            days: None,
+            variant: None,
+            fen: None,
+            target: None,
+            account: None,
+            ai_level: None,
+        };
         // Unset options are left out: the validators reject null. Lichess's computer is the
         // opponent in place of a player, and its games are never rated.
         if form.computer && rematch.is_none() {
-            wanted["aiLevel"] = json!(form.level);
-            wanted["rated"] = json!(false);
+            wanted.ai_level = Some(form.level);
+            wanted.rated = false;
         } else if !form.target.trim().is_empty() {
-            wanted["target"] = json!(form.target.trim());
+            wanted.target = Some(form.target.trim().to_string());
         }
         if !account.is_empty() {
-            wanted["account"] = json!(account);
+            wanted.account = Some(account);
         }
         if form.variant != Variant::Standard {
-            wanted["variant"] = json!(form.variant);
+            wanted.variant = Some(form.variant);
         }
         if correspondence && rematch.is_none() {
-            wanted["days"] = json!(form.days);
+            wanted.days = Some(form.days);
         }
-        if let Some(Value::Object(options)) = rematch.as_ref().map(|rematch| json!(rematch)) {
-            for (key, value) in options {
-                wanted[key] = value;
-            }
+        if let Some(rematch) = rematch {
+            wanted.rematch(rematch);
         }
         let options: OnlineOptions = match typed(&wanted) {
             Ok(options) => options,
             Err(refused) => {
-                notice(cx, kchess_app::loading::failure("online-game", &refused));
+                notice(cx, kchess_ui_app::loading::failure("online-game", &refused));
                 return;
             }
         };
@@ -696,7 +699,7 @@ impl OnlineState {
         cx.spawn(async move |_, cx| match call.await {
             Ok(_) => true,
             Err(cause) => {
-                cx.update(|cx| notice(cx, kchess_app::loading::failure("online-game", &cause)));
+                cx.update(|cx| notice(cx, kchess_ui_app::loading::failure("online-game", &cause)));
                 false
             }
         })
@@ -908,12 +911,12 @@ pub fn handle(cx: &App) -> Entity<OnlineState> {
 
 pub use crate::accounts::set_active_account;
 
-/// Tells the board and the pages (`kchess_board::live_game`) why engine help is held back, if it
+/// Tells the board and the pages (`kchess_ui_board::live_game`) why engine help is held back, if it
 /// is, and whether a game holds the connection.
 fn tell_live_game(state: &Entity<OnlineState>, cx: &mut App) {
     let state = state.read(cx);
     let (pause, busy) = (state.pause(), state.busy_with_game());
-    kchess_board::live_game::handle(cx).update(cx, |live, cx| live.set(pause, busy, cx));
+    kchess_ui_board::live_game::handle(cx).update(cx, |live, cx| live.set(pause, busy, cx));
 }
 
 pub fn init(cx: &mut App) {
@@ -962,14 +965,14 @@ pub fn init(cx: &mut App) {
     });
     cx.set_global(OnlineHandle(state.clone()));
     // What the board and the pages know of the game follows it.
-    kchess_board::live_game::init(cx);
+    kchess_ui_board::live_game::init(cx);
     tell_live_game(&state, cx);
     cx.observe(&state, |state, cx| tell_live_game(&state, cx))
         .detach();
-    // A page's Check again (`kchess_board::live_game::check_again_button`).
+    // A page's Check again (`kchess_ui_board::live_game::check_again_button`).
     cx.subscribe(
-        &kchess_board::live_game::handle(cx),
-        |_, _: &kchess_board::live_game::CheckAgain, cx| check_again(cx),
+        &kchess_ui_board::live_game::handle(cx),
+        |_, _: &kchess_ui_board::live_game::CheckAgain, cx| check_again(cx),
     )
     .detach();
     let events = cx.global::<AppCore>().events.clone();
@@ -1123,8 +1126,50 @@ fn resume_quietly(state: Entity<OnlineState>, quiet_first: bool, cx: &mut App) {
 }
 
 /// A call the rules made, as its contract type: refused as the core would refuse it.
-fn typed<T: Validate>(value: &Value) -> Result<T, CoreError> {
-    T::validate(value.clone()).map_err(CoreError::new)
+fn typed<T: Validate>(sent: &impl serde::Serialize) -> Result<T, CoreError> {
+    let sent = serde_json::to_value(sent).map_err(|cause| CoreError::wrap("online", cause))?;
+    T::validate(sent).map_err(CoreError::new)
+}
+
+/// The game the form (or a rematch) asks for, as sent to `startOnline` to be checked there:
+/// numbers as the form holds them, which the check refuses when they are not whole.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Wanted {
+    minutes: f64,
+    increment: f64,
+    color: ChallengeColor,
+    rated: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    days: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    variant: Option<Variant>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fen: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    account: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ai_level: Option<u8>,
+}
+
+impl Wanted {
+    /// A rematch's options over the form's: each it has replaces the form's.
+    fn rematch(&mut self, rematch: Rematch) {
+        self.target = Some(rematch.target);
+        self.account = Some(rematch.account);
+        self.color = match rematch.color {
+            shakmaty::Color::White => ChallengeColor::White,
+            shakmaty::Color::Black => ChallengeColor::Black,
+        };
+        self.rated = rematch.rated;
+        self.minutes = rematch.minutes.unwrap_or(self.minutes);
+        self.increment = rematch.increment.unwrap_or(self.increment);
+        self.days = rematch.days.or(self.days);
+        self.variant = rematch.variant.or(self.variant);
+        self.fen = rematch.fen.or(self.fen.take());
+    }
 }
 
 /// Whether a correspondence game just became the player's move: it was the opponent's when last

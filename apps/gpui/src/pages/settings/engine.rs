@@ -235,7 +235,7 @@ impl SettingsPage {
                     Ok(result) => result,
                     Err(cause) => {
                         window.push_notification(
-                            Notification::error(kchess_app::loading::failure("engine", &cause))
+                            Notification::error(kchess_ui_app::loading::failure("engine", &cause))
                                 .title("Could not download Stockfish"),
                             cx,
                         );
@@ -304,7 +304,7 @@ impl SettingsPage {
                 this.engine_busy = false;
                 if let Err(cause) = result {
                     window.push_notification(
-                        Notification::error(kchess_app::loading::failure("engine", &cause))
+                        Notification::error(kchess_ui_app::loading::failure("engine", &cause))
                             .title("Could not delete Stockfish"),
                         cx,
                     );
@@ -530,9 +530,11 @@ impl SettingsPage {
                     |s, value| s.core.review_auto = value,
                     palette,
                 ),
-                Some(super::defaults::Reset::new("reviewAuto", settings, |d| {
-                    super::name_of(&REVIEW_AUTO, d.core.review_auto)
-                })),
+                Some(super::defaults::Reset::new(
+                    kchess_ui_app::settings::SettingKey::ReviewAuto,
+                    settings,
+                    |d| super::name_of(&REVIEW_AUTO, d.core.review_auto),
+                )),
                 palette,
             )
             .switch("review-battery", settings, auto != ReviewAuto::Off, palette);

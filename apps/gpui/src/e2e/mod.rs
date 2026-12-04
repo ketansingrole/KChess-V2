@@ -86,7 +86,7 @@ fn draw(window: &mut Window, cx: &mut App) {
     });
 }
 
-/// The app's tests build `kchess-app` with its `test-support` feature, or `call` records nothing
+/// The app's tests build `kchess-ui-app` with its `test-support` feature, or `call` records nothing
 /// and every frame drawn here passes: the check went quiet when `slow_calls` left the app.
 #[test]
 fn a_frame_that_waits_outside_the_main_thread_fails() {
@@ -930,7 +930,7 @@ impl Harness {
     /// it once released, after the answers to later calls, as a loaded machine can deliver them.
     pub fn hold_answers<C: kchess_contracts::calls::CoreCall>(
         &mut self,
-    ) -> kchess_app::core::HeldAnswers {
+    ) -> kchess_ui_app::core::HeldAnswers {
         self.cx
             .update(|cx| cx.global::<crate::core::AppCore>().bridge.hold(C::METHOD))
     }

@@ -1,6 +1,6 @@
 //! The notification centre: a bell at the right end of the top bar, with a dot while something
 //! is unread, and under it a panel of the notifications KChess showed (the core keeps the last
-//! 100, for 30 days: `kchess_app::notifications`). Opening one goes where it points and marks it
+//! 100, for 30 days: `kchess_ui_app::notifications`). Opening one goes where it points and marks it
 //! read; it closes again without leaving the page, so it never takes you away from a game.
 
 use gpui_kit::base::TestSupportExt as _;
@@ -15,7 +15,7 @@ use crate::assets::icon;
 use crate::pages::Page;
 use crate::theme::Palette;
 
-pub use kchess_app::notifications::{clear, handle, mark_read, record, unread};
+pub use kchess_ui_app::notifications::{clear, handle, mark_read, record, unread};
 
 /// The panel's width, and the most of the window's height it takes.
 const PANEL_WIDTH: Pixels = px(360.);
