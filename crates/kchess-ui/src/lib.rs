@@ -31,7 +31,7 @@ pub mod theme;
 pub mod widgets;
 
 use gpui_kit::component::Icon;
-use gpui_kit::{App, Global};
+use gpui_kit::{App, Context, Global, Window};
 use kchess_contracts::Level;
 
 /// Where this crate's log lines go: the app's log (`cx.set_global(Logger(log::write))`). Until
@@ -46,6 +46,36 @@ impl Global for Logger {}
 /// is a name in its `ICONS`, so a name kept in a table is written there as a literal.
 pub fn icon(name: &'static str) -> Icon {
     Icon::empty().path(format!("icons/{name}.svg"))
+}
+
+/// Run `f` on `cx`'s view with the window it is drawn in, as soon as the update under way ends:
+/// for what a change learned without the window (a subscription, a task's answer, a handler
+/// given only `cx`) sets in a control that needs it (an input's text, a Select's items). `render`
+/// only reads, so it is never the place to catch such a control up. Nothing runs once the view or
+/// its window is gone.
+pub fn with_window<V: 'static>(
+    cx: &mut Context<V>,
+    f: impl FnOnce(&mut V, &mut Window, &mut Context<V>) + 'static,
+) {
+    let view = cx.weak_entity();
+    let id = cx.entity_id();
+    let mut f = Some(f);
+    let mut run = move |cx: &mut App| {
+        cx.with_window(id, |window, cx| {
+            if let Some(f) = f.take() {
+                // A view closed since has nothing to catch up.
+                view.update(cx, |view, cx| f(view, window, cx)).ok();
+            }
+        })
+    };
+    cx.defer(move |cx| {
+        if run(cx).is_none() {
+            // A view made in this update learns its window from an effect queued after this one.
+            cx.defer(move |cx| {
+                run(cx);
+            });
+        }
+    });
 }
 
 /// Write `message` under `scope` to the app's log.
