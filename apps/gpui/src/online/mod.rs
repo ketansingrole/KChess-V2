@@ -681,6 +681,13 @@ impl OnlineState {
         self.perform(Op::Action(action), cx).detach();
     }
 
+    /// A chat line arrived, as Lichess's game stream brings one.
+    #[cfg(test)]
+    pub(crate) fn hear_chat(&mut self, line: ChatEntry, cx: &mut Context<Self>) {
+        self.model.chat.push(line);
+        cx.notify();
+    }
+
     pub fn send_chat(
         &mut self,
         text: String,

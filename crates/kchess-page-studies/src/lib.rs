@@ -230,8 +230,9 @@ impl StudiesPage {
         let library = cx.global::<StudyHandle>().0.clone();
         let (lichess, lichess_subscriptions) = lichess::new_tab(window, cx);
         let mut subscriptions = vec![
-            cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
+            cx.subscribe(&search, |this, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
+                    this.let_go(cx);
                     cx.notify();
                 }
             }),
@@ -248,7 +249,10 @@ impl StudiesPage {
                 );
                 cx.notify();
             }),
-            cx.observe(&library, |_, _, cx| cx.notify()),
+            cx.observe(&library, |this, _, cx| {
+                this.let_go(cx);
+                cx.notify();
+            }),
             cx.observe_in(
                 &crate::accounts::handle(cx),
                 window,
@@ -716,6 +720,34 @@ impl StudiesPage {
         self.kept(study, |kept| kept.summary.clone())
     }
 
+    /// Let go of what is kept for studies no longer listed, as the library or the search
+    /// changes: the summaries of studies no longer in the library (an edited study's are made
+    /// again when next asked for), and the pictures of studies not found (those of found studies
+    /// scrolled out of view are kept for when they come back).
+    fn let_go(&mut self, cx: &App) {
+        let items = Self::library(cx).read(cx).shared_items();
+        let listed: std::collections::HashSet<&str> =
+            items.iter().map(|study| study.id.as_str()).collect();
+        self.summaries
+            .get_mut()
+            .retain(|id, _| listed.contains(id.as_str()));
+        let query = self.search.read(cx).value().to_lowercase();
+        let words: Vec<&str> = query.split_whitespace().collect();
+        let found: Vec<&Study> = items
+            .iter()
+            .filter(|study| self.kept(study, |kept| found_in(&kept.text, &words)))
+            .collect();
+        // With none found, no pictures are drawn, and those kept stay for when the search clears.
+        if found.is_empty() {
+            return;
+        }
+        let pictured: std::collections::HashSet<String> = found
+            .iter()
+            .filter_map(|study| self.summary(study).map(|summary| summary.fen))
+            .collect();
+        self.previews.retain(|fen| pictured.contains(fen));
+    }
+
     fn render_device(
         &mut self,
         width: Pixels,
@@ -745,13 +777,6 @@ impl StudiesPage {
         let words: Vec<&str> = query.split_whitespace().collect();
         let found: Vec<String> = words.iter().map(|word| word.to_string()).collect();
         let by_name = crate::prefs::get(cx).studies_sort.as_deref() == Some("name");
-        // Summaries of studies no longer in the library are let go; an edited study's are made
-        // again when next asked for.
-        let listed: std::collections::HashSet<&str> =
-            items.iter().map(|study| study.id.as_str()).collect();
-        self.summaries
-            .borrow_mut()
-            .retain(|id, _| listed.contains(id.as_str()));
         let mut studies: Vec<&Study> = items
             .iter()
             .filter(|study| self.kept(study, |kept| found_in(&kept.text, &words)))

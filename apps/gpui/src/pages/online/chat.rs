@@ -27,8 +27,65 @@ const PRESETS: [&str; 7] = [
 ];
 
 impl OnlinePage {
+    /// The lines the chat shows: the players', and spectators' when asked for.
+    fn chat_lines(cx: &App) -> Vec<ChatEntry> {
+        let spectators: bool = crate::prefs::get(cx).chat_spectators.unwrap_or(false);
+        cx.global::<OnlineHandle>()
+            .0
+            .read(cx)
+            .model()
+            .chat
+            .iter()
+            .filter(|line| spectators || line.players())
+            .cloned()
+            .collect()
+    }
+
+    /// Count what the chat shows as read: every line while it is open. Called where the lines
+    /// or the chat's state change, so `chat_dock` only reads it.
+    pub(super) fn read_chat(&mut self, cx: &App) {
+        let shown = Self::chat_lines(cx).len();
+        if shown < self.chat_read {
+            self.chat_read = 0;
+        }
+        if crate::prefs::get(cx).chat_open.unwrap_or(false) {
+            self.chat_read = shown;
+        }
+    }
+
+    /// The others' lines the chat has not shown: none while it is open; while it is closed,
+    /// those that came since it was last open.
+    pub(crate) fn chat_unread(&self, lines: &[ChatEntry], cx: &App) -> usize {
+        let open: bool = crate::prefs::get(cx).chat_open.unwrap_or(false);
+        let me = cx
+            .global::<OnlineHandle>()
+            .0
+            .read(cx)
+            .account()
+            .to_lowercase();
+        let read = match (open, self.chat_read) {
+            (true, _) => lines.len(),
+            (false, read) if read > lines.len() => 0,
+            (false, read) => read,
+        };
+        lines[read..]
+            .iter()
+            .filter(|line| {
+                line.user
+                    .as_deref()
+                    .is_none_or(|user| user.to_lowercase() != me)
+            })
+            .count()
+    }
+
+    /// The chat's unread count, as its bar shows it.
+    #[cfg(test)]
+    pub(crate) fn chat_unread_now(&self, cx: &App) -> usize {
+        self.chat_unread(&Self::chat_lines(cx), cx)
+    }
+
     pub(super) fn chat_dock(
-        &mut self,
+        &self,
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> Option<AnyElement> {
@@ -46,28 +103,8 @@ impl OnlinePage {
         let online = cx.global::<OnlineHandle>().0.read(cx);
         let open: bool = crate::prefs::get(cx).chat_open.unwrap_or(false);
         let spectators: bool = crate::prefs::get(cx).chat_spectators.unwrap_or(false);
-        let me = online.account().to_lowercase();
-        let lines: Vec<ChatEntry> = online
-            .model()
-            .chat
-            .iter()
-            .filter(|line| spectators || line.players())
-            .cloned()
-            .collect();
-        if lines.len() < self.chat_read {
-            self.chat_read = 0;
-        }
-        if open {
-            self.chat_read = lines.len();
-        }
-        let unread = lines[self.chat_read.min(lines.len())..]
-            .iter()
-            .filter(|line| {
-                line.user
-                    .as_deref()
-                    .is_none_or(|user| user.to_lowercase() != me)
-            })
-            .count();
+        let lines = Self::chat_lines(cx);
+        let unread = self.chat_unread(&lines, cx);
         let presets = matches!(online.phase, Phase::Playing | Phase::Finished);
         let head = self.chat_head((open, spectators), unread, palette, cx);
         let body = open.then(|| self.chat_body(&lines, presets, palette, cx));
@@ -96,9 +133,10 @@ impl OnlinePage {
         unread: usize,
         palette: &Palette,
         cx: &Context<Self>,
-    ) -> Stateful<Div> {
+    ) -> impl IntoElement {
         h_flex()
             .id("chat-toggle")
+            .test_support()
             .role(Role::Button)
             .keyboard_focus(palette.primary)
             .aria_label("Chat")
@@ -107,8 +145,9 @@ impl OnlinePage {
             .px(px(12.))
             .py(px(8.))
             .cursor_pointer()
-            .on_click(cx.listener(move |_, _, _, cx| {
+            .on_click(cx.listener(move |this, _, _, cx| {
                 crate::prefs::set(cx, ViewPreference::ChatOpen(Some(!open)));
+                this.read_chat(cx);
                 cx.notify();
             }))
             .child(icon("message-circle").size(px(16.)))
@@ -126,12 +165,13 @@ impl OnlinePage {
                         .icon(icon("users"))
                         .tooltip("Also show messages from people watching")
                         .accessibility_label("Spectator messages")
-                        .on_click(cx.listener(move |_, _, _, cx| {
+                        .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             crate::prefs::set(
                                 cx,
                                 ViewPreference::ChatSpectators(Some(!spectators)),
                             );
+                            this.read_chat(cx);
                             cx.notify();
                         })),
                 )

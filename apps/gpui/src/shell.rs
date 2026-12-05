@@ -502,11 +502,16 @@ impl Workspace {
             ),
             crate::window_state::track(window, cx),
             // Auto follows the display: a move to another one may call for another size.
-            cx.observe_window_bounds(window, |_, window, cx| {
+            cx.observe_window_bounds(window, |this, window, cx| {
                 let wanted = f32::from(crate::interface_zoom::percent(window, cx)) / 100.;
                 if (wanted - window.zoom()).abs() > f32::EPSILON {
                     crate::interface_zoom::apply(window, cx);
                 }
+                this.fit_window(window, cx);
+            }),
+            // A new interface size changes how wide the window is in the app's pixels.
+            cx.observe_global_in::<crate::prefs::Preferences>(window, |this, window, cx| {
+                this.fit_window(window, cx);
             }),
         ]
     }
@@ -557,6 +562,7 @@ impl Workspace {
             title: crate::profile::APP_NAME.to_string(),
             _subscriptions: subscriptions,
         };
+        workspace.fit_window(window, cx);
         if let Some(page) = Page::remembered() {
             workspace.choose(page, window, cx);
         }
@@ -860,7 +866,6 @@ fn working(cx: &App) -> bool {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.fit_window(window);
         // Zen mode on a game page leaves the board and its panel.
         let zen = crate::settings::frontend(cx).zen_mode && self.pages.zen(cx);
         h_flex()

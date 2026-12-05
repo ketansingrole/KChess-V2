@@ -155,6 +155,24 @@ impl OpeningsPage {
             .into_any_element()
     }
 
+    /// Let go of the pictures the browser no longer shows: openings that left Recent, and a
+    /// search's results once it is cleared; the popular ones are always shown. Called when Recent
+    /// or the search changes, so drawing only reads which to show.
+    pub(super) fn prune_previews(&mut self, cx: &App) {
+        if fold(&self.query).split_whitespace().next().is_some() {
+            return;
+        }
+        let recent: Vec<Entry> = Self::recent(cx)
+            .iter()
+            .filter_map(|choice| entry(&choice.moves, Some(&choice.name)))
+            .collect();
+        let catalog = &self.catalog;
+        self.previews.retain(|(fen, in_card)| match in_card {
+            true => catalog.popular.iter().any(|item| &item.fen == fen),
+            false => recent.iter().any(|item| &item.fen == fen),
+        });
+    }
+
     pub(super) fn render_browser(
         &mut self,
         window: &Window,
@@ -178,12 +196,7 @@ impl OpeningsPage {
             .iter()
             .filter_map(|choice| entry(&choice.moves, Some(&choice.name)))
             .collect();
-        // Pictures of openings that left Recent are let go; the popular ones are always shown.
         let catalog = self.catalog.clone();
-        self.previews.retain(|(fen, in_card)| match in_card {
-            true => catalog.popular.iter().any(|item| &item.fen == fen),
-            false => recent.iter().any(|item| &item.fen == fen),
-        });
         if !recent.is_empty() {
             let (count, item) = widgets::columns(width, px(220.), px(8.));
             let mut rows = Vec::new();

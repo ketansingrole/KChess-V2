@@ -104,8 +104,6 @@ pub struct OpeningsPage {
     search: Entity<InputState>,
     query: String,
     search_task: Option<Task<()>>,
-    /// A line was just opened from the list: its page takes the keys from the search field.
-    focus_line: bool,
     expanded: HashSet<String>,
     /// Pictures of openings, by position and whether they sit in a card (or a Recent row).
     previews: crate::board::Previews<(String, bool)>,
@@ -173,6 +171,7 @@ impl OpeningsPage {
                         cx.background_executor().timer(SEARCH_DELAY).await;
                         this.update(cx, |this, cx| {
                             this.query = text;
+                            this.prune_previews(cx);
                             cx.notify();
                         })
                         .ok();
@@ -187,13 +186,14 @@ impl OpeningsPage {
                 }
             }),
             typed,
+            // Openings that leave Recent, here or in another app, take their pictures along.
+            cx.observe_global::<crate::prefs::Preferences>(|this, cx| this.prune_previews(cx)),
         ];
         OpeningsPage {
             catalog: catalog(),
             search,
             query: String::new(),
             search_task: None,
-            focus_line: false,
             expanded: HashSet::new(),
             previews: Default::default(),
             area: Measured::default(),
@@ -309,7 +309,8 @@ impl OpeningsPage {
             self.search_task = None;
             self.search
                 .update(cx, |search, cx| search.set_value("", window, cx));
-            self.focus_line = true;
+            // The line's page takes the keys from the search field: Escape goes back.
+            window.focus(&self.focus, cx);
         }
         // The moves as far as they are legal.
         let steps = line_of(&moves);
@@ -476,9 +477,6 @@ impl Render for OpeningsPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         if self.line.is_some() {
-            if std::mem::take(&mut self.focus_line) {
-                window.focus(&self.focus, cx);
-            }
             return div()
                 .size_full()
                 .track_focus(&self.focus)

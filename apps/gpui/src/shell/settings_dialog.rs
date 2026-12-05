@@ -1,8 +1,6 @@
 //! Settings as a dialog over the page it was opened from: its categories in headed groups on the
 //! left, the one chosen on the right.
 
-use std::cell::Cell;
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::sidebar::{SidebarItem as _, SidebarMenu};
 use gpui_kit::component::{ActiveTheme as _, Collapsible as _, Sizable as _, h_flex, v_flex};
@@ -17,9 +15,6 @@ use crate::theme::Palette;
 #[derive(Default)]
 pub(super) struct Sections {
     scroll: ScrollHandle,
-    /// The group to scroll to once the list is drawn: one asked for as the dialog opens comes
-    /// before the list exists.
-    pending: Cell<Option<usize>>,
 }
 
 /// The dialog's rounded corner inside its 1px border.
@@ -33,14 +28,14 @@ impl Sections {
     }
 
     /// Scroll to the group of the category shown, which the palette may have chosen, or Settings
-    /// remembered, out of a short window's sight.
+    /// remembered, out of a short window's sight. One asked for as the dialog opens, before the
+    /// list exists, waits in the handle for the list's first layout.
     pub(super) fn scroll_to(&self, section: Section) {
         let group = SectionGroup::ALL
             .iter()
             .position(|group| *group == section.group())
             .unwrap_or(0);
         self.scroll.scroll_to_item(group);
-        self.pending.set(Some(group));
     }
 }
 
@@ -155,16 +150,6 @@ impl Workspace {
                     .into_any_element()
             })
             .collect();
-        // GPUI drops a scroll asked for before the list's first layout, when it does not know yet
-        // that the list scrolls: ask again once it has been laid out.
-        if let Some(group) = self.sections.pending.get() {
-            if self.sections.scroll.bounds().size.height > px(0.) {
-                self.sections.pending.set(None);
-                self.sections.scroll.scroll_to_item(group);
-            } else {
-                window.request_animation_frame();
-            }
-        }
         div()
             .id("settings-backdrop")
             .absolute()

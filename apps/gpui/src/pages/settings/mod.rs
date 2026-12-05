@@ -365,15 +365,17 @@ impl SettingsPage {
         }
         choose(setting, window, cx);
         self.zoom_shown = None;
+        self.sync_zoom(window, cx);
         cx.notify();
         let page = cx.entity().downgrade();
         crate::setting_notice::offer(
             "Interface size changed",
             move |window, cx| {
                 choose(before, window, cx);
-                // The list shows the size again (`sync_zoom`).
+                // The list shows the size again.
                 page.update(cx, |this, cx| {
                     this.zoom_shown = None;
+                    this.sync_zoom(window, cx);
                     cx.notify();
                 })
                 .ok();
@@ -583,7 +585,6 @@ impl SettingsPage {
             cx.subscribe_in(&chesscom_input, window, Self::chesscom_event),
             cx.subscribe(&ai_model, Self::ai_chosen),
             cx.subscribe(&ai_effort, Self::ai_chosen),
-            cx.observe(&crate::ai::handle(cx), |_, _, cx| cx.notify()),
             cx.subscribe_in(&zoom, window, Self::zoom_chosen),
             // Back from System Settings: the microphone permission may have changed there.
             cx.observe_window_activation(window, |this, window, cx| {
@@ -595,8 +596,9 @@ impl SettingsPage {
             cx.subscribe_in(&poll, window, Self::poll_chosen),
         ]);
         subscriptions.extend(Self::follow_app(&handle, window, cx));
+        subscriptions.extend(Self::follow_pickers(window, cx));
         let ladder = level_ladder();
-        SettingsPage {
+        let mut page = SettingsPage {
             section: Section::Appearance,
             area: Measured::default(),
             scroll: ScrollHandle::new(),
@@ -641,7 +643,25 @@ impl SettingsPage {
             chesscom_input,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
-        }
+        };
+        page.sync_zoom(window, cx);
+        page.sync_ai(window, cx);
+        page
+    }
+
+    /// The pickers that show what is chosen elsewhere: the account's AI models, and the
+    /// Interface size, wherever it is changed, with what Auto means on the window's display.
+    fn follow_pickers(window: &mut Window, cx: &mut Context<Self>) -> [Subscription; 3] {
+        [
+            cx.observe_in(&crate::ai::handle(cx), window, |this, _, window, cx| {
+                this.sync_ai(window, cx);
+                cx.notify();
+            }),
+            cx.observe_global_in::<crate::prefs::Preferences>(window, |this, window, cx| {
+                this.sync_zoom(window, cx);
+            }),
+            cx.observe_window_bounds(window, |this, window, cx| this.sync_zoom(window, cx)),
+        ]
     }
 
     pub fn section(&self) -> Section {
@@ -1150,8 +1170,6 @@ impl Render for SettingsPage {
             Section::Voice => self.voice(&settings, cx, &palette),
             Section::Storage => self.storage(cx, &palette),
         };
-        self.sync_zoom(window, cx);
-        self.sync_ai(window, cx);
         div()
             .id("settings-page")
             .test_support()
