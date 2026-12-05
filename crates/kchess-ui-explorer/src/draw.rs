@@ -418,19 +418,12 @@ impl PositionExplorer {
             total,
             tile,
         };
-        let mut shown = std::collections::HashSet::new();
+        // Boards of positions no longer shown are let go as each result comes (`prune_previews`).
         let tiles: Vec<AnyElement> = moves
             .iter()
             .enumerate()
-            .map(|(index, entry)| {
-                let (element, key) = self.move_tile(index, entry, &grid, cx, palette);
-                shown.insert(key);
-                element
-            })
+            .map(|(index, entry)| self.move_tile(index, entry, &grid, cx, palette))
             .collect();
-        // Boards of positions no longer shown are let go: each position stepped through
-        // added a board per move, for as long as the page was open.
-        self.previews.retain(|key| shown.contains(key));
         let mut rows = Vec::new();
         let mut tiles = tiles.into_iter().peekable();
         while tiles.peek().is_some() {
@@ -457,12 +450,10 @@ impl PositionExplorer {
         grid: &TileGrid,
         cx: &mut Context<Self>,
         palette: &Palette,
-    ) -> (AnyElement, String) {
+    ) -> AnyElement {
         let TileGrid { fen, total, tile } = *grid;
         let (uci, san) = (entry.uci.clone(), entry.san.clone());
-        let next = kchess_domain::replay::replay_positions(fen, std::slice::from_ref(&uci))
-            .get(1)
-            .map_or_else(|| fen.to_string(), |position| position.fen.clone());
+        let next = crate::next_fen(fen, &uci);
         let share = if total == 0 {
             0
         } else {
@@ -479,12 +470,11 @@ impl PositionExplorer {
             .map(|opening| opening.name)
         });
         let board = self.preview(&next, &uci, cx);
-        let key = format!("{next} {uci}");
         let label = match &opening {
             Some(name) => format!("{san}, {name}"),
             None => san.clone(),
         };
-        let element = v_flex()
+        v_flex()
             .id(("explorer-tile", index))
             .test_support()
             .role(Role::Button)
@@ -526,8 +516,7 @@ impl PositionExplorer {
                     .child(name)
             }))
             .child(h_flex().child(result_bar(entry, 20, palette)))
-            .into_any_element();
-        (element, key)
+            .into_any_element()
     }
 
     fn render_games(

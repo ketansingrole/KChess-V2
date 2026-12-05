@@ -185,7 +185,8 @@ pub struct EditorPage {
     /// The en passant squares the select offers, after `None`.
     ep_squares: Vec<String>,
     layout: PlayLayout,
-    /// The FEN box and the select are refilled on the next frame, where there is a window.
+    /// The FEN box and the selects are to be refilled as the update under way ends, where there
+    /// is a window (`refresh_fields_soon`).
     stale_fields: bool,
     focus: FocusHandle,
     /// “white knight F three”, “remove E four”, “clear board”, “black to move”.
@@ -325,7 +326,7 @@ impl EditorPage {
             ep_select,
             ep_squares: Vec::new(),
             layout: PlayLayout::default(),
-            stale_fields: true,
+            stale_fields: false,
             focus: cx.focus_handle(),
             voice: Control::new(true, cx),
             last_color: "white",
@@ -337,6 +338,7 @@ impl EditorPage {
             _subscriptions: subscriptions,
         };
         page.shown = page.snapshot();
+        page.refresh_fields(window, cx);
         page.redraw(cx);
         page
     }
@@ -482,8 +484,21 @@ impl EditorPage {
 
     fn show_changed(&mut self, cx: &mut Context<Self>) {
         self.fen_error = None;
-        self.stale_fields = true;
+        self.refresh_fields_soon(cx);
         self.redraw(cx);
+    }
+
+    /// Catch the FEN box and the selects up with the position once the update under way ends,
+    /// once for however many changes it makes: they need the window, which a board event or a
+    /// voice command does not bring.
+    fn refresh_fields_soon(&mut self, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.stale_fields, true) {
+            return;
+        }
+        kchess_ui::with_window(cx, |this, window, cx| {
+            this.stale_fields = false;
+            this.refresh_fields(window, cx);
+        });
     }
 
     /// The position as Undo keeps it: its variant and FEN.
@@ -1173,9 +1188,6 @@ fn chosen<E: StatefulInteractiveElement + Styled>(cell: E, selected: bool, palet
 
 impl Render for EditorPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if std::mem::take(&mut self.stale_fields) {
-            self.refresh_fields(window, cx);
-        }
         let palette = *cx.global::<Palette>();
         let set = looks::piece_set(&crate::settings::frontend(cx).piece_set).to_string();
         let problem = self.problem();

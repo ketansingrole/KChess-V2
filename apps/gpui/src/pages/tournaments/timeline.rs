@@ -300,6 +300,40 @@ fn describe(arena: &TournamentSummary) -> String {
 }
 
 impl TournamentsPage {
+    /// The arenas the schedule shows: every one listed, or only those the account may join.
+    fn shown_arenas(&self) -> Vec<TournamentSummary> {
+        self.list.as_ref().map_or_else(Vec::new, |list| {
+            list.arenas
+                .iter()
+                .filter(|arena| !self.playable_only || arena.playable)
+                .cloned()
+                .collect()
+        })
+    }
+
+    /// The schedule's scale, in pixels a minute, for the width its box was last laid out at.
+    fn per_minute(&self) -> f64 {
+        let box_width = f64::from(self.schedule_area.size().width.as_f32());
+        (box_width / VISIBLE_SPAN).clamp(MIN_PX_PER_MINUTE, MAX_PX_PER_MINUTE)
+    }
+
+    /// Open the schedule on now, once: when there are arenas to show and the box's width (and
+    /// so the scale) is known. Called where either is learned: the list's arrival, the filter,
+    /// the box's measure, an event closed back to the schedule.
+    pub(super) fn open_on_now(&mut self) {
+        let arenas = self.shown_arenas();
+        if self.scrolled_to_now || arenas.is_empty() || self.schedule_area.size().width <= px(0.) {
+            return;
+        }
+        self.scrolled_to_now = true;
+        let now = kchess_games::now_ms();
+        let (start, _) = range(&arenas, now);
+        let per_minute = self.per_minute();
+        let x = ((minute_of(now) - start) / MINUTE * per_minute) as f32;
+        let offset = (x - 30. * per_minute as f32).max(0.);
+        self.schedule.set_offset(point(px(-offset), px(0.)));
+    }
+
     pub(super) fn schedule_view(
         &mut self,
         _: &mut Window,
@@ -331,12 +365,7 @@ impl TournamentsPage {
                 })
                 .into_any_element();
         };
-        let arenas: Vec<TournamentSummary> = list
-            .arenas
-            .iter()
-            .filter(|arena| !self.playable_only || arena.playable)
-            .cloned()
-            .collect();
+        let arenas = self.shown_arenas();
         let swiss = self.swiss_list(list, cx, palette);
         if arenas.is_empty() {
             return match swiss {
@@ -347,18 +376,11 @@ impl TournamentsPage {
         }
         let now = kchess_games::now_ms();
         let (start, end) = range(&arenas, now);
-        let box_width = f64::from(self.schedule_area.size().width.as_f32());
-        let per_minute = (box_width / VISIBLE_SPAN).clamp(MIN_PX_PER_MINUTE, MAX_PX_PER_MINUTE);
+        let per_minute = self.per_minute();
         let x = move |time: f64| ((minute_of(time) - start) / MINUTE * per_minute) as f32;
         let width = x(end);
         let lanes = rows(&arenas, (start, end));
         let account = Self::account(cx);
-        // Open on now, once the box's width (and so the scale) is known.
-        if !self.scrolled_to_now && box_width > 0. {
-            self.scrolled_to_now = true;
-            let offset = (x(now) - 30. * per_minute as f32).max(0.);
-            self.schedule.set_offset(point(px(-offset), px(0.)));
-        }
         let ticks = ticks((start, end), x);
         let height = AXIS + 8. + lanes.len() as f32 * (ROW + ROW_GAP) + 10.;
         // How far the schedule is scrolled: a bar that began before it keeps its name in view
@@ -419,7 +441,10 @@ impl TournamentsPage {
 
     /// The schedule's sideways-scrolling box around its canvas.
     fn schedule_box(&self, canvas: Div, cx: &mut Context<Self>, palette: &Palette) -> Div {
-        div().relative().child(self.schedule_area.probe(cx)).child(
+        let measured = self
+            .schedule_area
+            .probe_then(cx, |page: &mut Self, _| page.open_on_now());
+        div().relative().child(measured).child(
             div()
                 .id("arena-schedule")
                 .track_scroll(&self.schedule)
