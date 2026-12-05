@@ -7,7 +7,7 @@ pub use kchess_recognise::{Area, Recognised, Refusal, find_boards};
 use kchess_recognise::{PieceSet, Recogniser};
 use shakmaty::{Color, Piece, Role};
 
-use crate::board::looks;
+use kchess_ui_board::board::looks;
 
 /// Every bundled piece set, drawn as references the first time a picture is read at each size.
 static RECOGNISER: LazyLock<Recogniser> = LazyLock::new(|| {
@@ -19,7 +19,7 @@ static RECOGNISER: LazyLock<Recogniser> = LazyLock::new(|| {
                 .into_iter()
                 .flat_map(|color| Role::ALL.into_iter().map(move |role| Piece { color, role }))
                 .filter_map(|piece| {
-                    crate::assets::shared(&looks::piece_path(&set.id, piece))
+                    kchess_ui_board::assets::shared(&looks::piece_path(&set.id, piece))
                         .map(|svg| (piece, svg.into_owned()))
                 })
                 .collect(),
@@ -60,8 +60,8 @@ mod tests {
     fn cases(sizes: &[u32], changes: &[Change], per: u64) -> Vec<Case> {
         let mut cases = Vec::new();
         let mut seed = 0;
-        for set in crate::board::looks::piece_sets() {
-            for board in crate::board::looks::boards() {
+        for set in kchess_ui_board::board::looks::piece_sets() {
+            for board in kchess_ui_board::board::looks::boards() {
                 for &size in sizes {
                     for &change in changes {
                         for _ in 0..per {
@@ -88,7 +88,7 @@ mod tests {
             outcomes.iter().all(|outcome| outcome.found),
             "a board was not found"
         );
-        for set in crate::board::looks::piece_sets() {
+        for set in kchess_ui_board::board::looks::piece_sets() {
             let of_set: Vec<_> = outcomes.iter().filter(|o| o.case.set == set.id).collect();
             let right: usize = of_set.iter().map(|o| o.squares_right).sum();
             let share = right as f64 / (64 * of_set.len()).max(1) as f64;
@@ -109,8 +109,8 @@ mod tests {
         let sizes = [240, 400, 640];
         let mut seed = 10_000;
         let mut cases = Vec::new();
-        for set in crate::board::looks::piece_sets() {
-            for board in crate::board::looks::boards() {
+        for set in kchess_ui_board::board::looks::piece_sets() {
+            for board in kchess_ui_board::board::looks::boards() {
                 seed += 1;
                 cases.push(Case {
                     set: set.id.clone(),
@@ -129,7 +129,7 @@ mod tests {
     /// The export's own picture of the start position, as bytes, from Black's side.
     #[test]
     fn an_exported_picture_is_read() {
-        let options = crate::game_image::ImageOptions {
+        let options = kchess_ui_board::game_image::ImageOptions {
             setup: kchess_domain::variant::Setup::standard(),
             moves: Vec::new(),
             orientation: shakmaty::Color::Black,
@@ -139,7 +139,7 @@ mod tests {
             black: String::new(),
             size: 320,
         };
-        let png = crate::game_image::position_png(&options, 0).unwrap();
+        let png = kchess_ui_board::game_image::position_png(&options, 0).unwrap();
         let read = super::read_board_picture(&png).unwrap();
         assert_eq!(
             read.fen,
