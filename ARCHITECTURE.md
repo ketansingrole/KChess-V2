@@ -4,7 +4,7 @@ The workspace's one map; the other documents link here.
 
 ```text
 apps/
-  gpui/                  The app: the shell, Settings, the updater and the pages that change most
+  gpui/                  The app: the shell, Settings, updates and the pages that change most
                          (analysis, Online, Players, Openings, the Computer page, …) and the
                          live Lichess game
     assets/              Boards, pieces, sounds and icons embedded in the app
@@ -35,6 +35,8 @@ crates/
   kchess-voice/          The speech recognition helper (libvosk)
   kchess-delta/          What a release and an installed app agree on: versions, release notes,
                          asset and install names, the signed checksums and update patches
+  kchess-updater/        How the installed app updates itself, without its window: the release
+                         feed, the package downloaded and checked, a patch rebuilt, the install
   kchess-host/           What the core and frontends read alike of their process: the `KCHESS_*`
                          switches, the App Store sandbox, log redaction, links a browser may open,
                          and the core's configuration (`config`)
