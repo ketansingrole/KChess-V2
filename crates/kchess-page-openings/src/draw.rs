@@ -2,7 +2,6 @@
 //! of the line shown.
 
 use super::*;
-use crate::prefs::ViewPreference;
 
 impl OpeningsPage {
     pub(super) fn render_card(
@@ -642,7 +641,7 @@ fn detail_head(cx: &Context<OpeningsPage>) -> Div {
                 .ghost()
                 .small()
                 .icon(icon("arrow-up-down"))
-                .tooltip(crate::menu::flip_label(cx))
+                .tooltip(kchess_ui_board::flip_label(cx))
                 .accessibility_label("Flip board")
                 .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
         )
@@ -692,7 +691,7 @@ fn detail_actions(
                 .icon(icon("puzzle"))
                 .label("Train with puzzles")
                 .on_click(move |_, window, cx| {
-                    crate::pages::puzzles::open_opening(&name, window, cx)
+                    kchess_ui_nav::link::follow(Link::OpeningPuzzles(name.clone()), window, cx)
                 })
         }))
 }

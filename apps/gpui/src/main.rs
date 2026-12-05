@@ -67,8 +67,6 @@ use kchess_ui_board::{
 };
 // The pages as the shell drives them (`crates/kchess-ui-nav`).
 use kchess_ui_nav::{part, play_layout, swipe};
-// The opening explorer and tablebases (`crates/kchess-ui-explorer`).
-use kchess_ui_explorer as explorer;
 
 fn main() {
     pages::register_pages();

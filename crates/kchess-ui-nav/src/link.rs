@@ -5,7 +5,8 @@
 
 use gpui_kit::{App, Window};
 use kchess_contracts::types::{
-    GameDbStructure, InsightsQuery, LichessGame, MissedTactic, Puzzle, TournamentSystem,
+    GameDbStructure, InsightsQuery, LichessGame, MissedTactic, OpeningChoice, Puzzle,
+    TournamentSystem,
 };
 use kchess_domain::variant::Setup;
 use shakmaty::Color;
@@ -31,6 +32,8 @@ pub enum Link {
     TrainStudy(String),
     /// Practice → Openings on a study's lines for a side, its due lines first.
     ReviewStudy { study: String, color: Color },
+    /// Practice → Openings on an opening's line (Openings' Train).
+    TrainOpening(OpeningChoice),
     /// Practice → Your mistakes on the drills of one kind of tactic from an Insights filter's
     /// reviewed games.
     PractiseTactic {
@@ -43,6 +46,8 @@ pub enum Link {
     GuessMoves { pgn: String, side: Option<Color> },
     /// The missed puzzles that are due again, on Puzzles.
     ReviewPuzzles(Vec<Puzzle>),
+    /// Puzzles from one opening, by its name (Openings' Train with puzzles).
+    OpeningPuzzles(String),
     /// The board editor on a setup's position, facing `orientation`.
     EditPosition { setup: Setup, orientation: Color },
     /// The Database page listing the games that reached a FEN's position.
@@ -84,10 +89,11 @@ impl Link {
             | Link::MissedEndgames
             | Link::TrainStudy(_)
             | Link::ReviewStudy { .. }
+            | Link::TrainOpening(_)
             | Link::PractiseTactic { .. }
             | Link::YourEndgames(_)
             | Link::GuessMoves { .. } => Page::Practice,
-            Link::ReviewPuzzles(_) => Page::Puzzles,
+            Link::ReviewPuzzles(_) | Link::OpeningPuzzles(_) => Page::Puzzles,
             Link::EditPosition { .. } => Page::Editor,
             Link::GamesAt(_) | Link::GamesWithStructure { .. } => Page::Database,
             Link::PlayComputerFrom(_) => Page::Computer,
@@ -114,7 +120,8 @@ mod tests {
     use shakmaty::Color;
 
     /// Each link opens the page that shows it: the analysis board's links into the editor, the
-    /// Database page, the Computer page, Over the board and Play on Lichess.
+    /// Database page, the Computer page, Over the board and Play on Lichess; Openings' into
+    /// Practice and Puzzles.
     #[test]
     fn each_link_names_the_page_that_shows_it() {
         let setup = Setup {
@@ -144,6 +151,17 @@ mod tests {
                 Page::Tournaments,
             ),
             (Link::YourEndgames(Vec::new()), Page::Practice),
+            (
+                Link::TrainOpening(kchess_contracts::types::OpeningChoice {
+                    name: "Sicilian Defense".into(),
+                    moves: vec!["e2e4".into(), "c7c5".into()],
+                }),
+                Page::Practice,
+            ),
+            (
+                Link::OpeningPuzzles("Sicilian Defense".into()),
+                Page::Puzzles,
+            ),
             (
                 Link::GamesWithStructure {
                     database: "own".into(),

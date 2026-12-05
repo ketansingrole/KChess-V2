@@ -1,5 +1,8 @@
 //! Openings, browsed and drilled offline: the names come with the app, only the explorer's
-//! statistics need a Lichess account.
+//! statistics need a Lichess account. The page alone is tested in its crate
+//! (`kchess-page-openings`); here are what needs the whole app: the openings kept over a
+//! restart, the lines trained on Practice, analysed and opened from Quick Pick, and the explorer
+//! over a stand-in Lichess.
 
 use super::Harness;
 use crate::pages::Page;
@@ -47,62 +50,6 @@ fn wait_for_status(app: &mut Harness, title: &str) {
 }
 
 #[gpui_kit::test]
-fn the_families_are_listed_under_their_first_move(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = openings(cx);
-    assert_eq!(app.find(("openings-group", 0usize)).selected(), Some(true));
-    reveal(&mut app, "toggle-King's Gambit");
-    assert!(!app.shows("open-Slav Defense"));
-
-    // A family's variations open and close.
-    assert!(!app.shows("open-King's Gambit Accepted"));
-    app.click("toggle-King's Gambit");
-    app.find("open-King's Gambit Accepted");
-    app.click("toggle-King's Gambit");
-    assert!(!app.shows("open-King's Gambit Accepted"));
-
-    reveal(&mut app, ("openings-group", 1usize));
-    app.click(("openings-group", 1usize));
-    reveal(&mut app, "open-Slav Defense");
-    assert!(!app.shows("toggle-King's Gambit"));
-}
-
-#[gpui_kit::test]
-fn a_search_finds_an_opening_and_its_moves_can_be_stepped_back(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = openings(cx);
-    open_kieseritzky(&mut app);
-    // Without an account the line's moves are there to step through.
-    assert_eq!(app.find(("opening-move", 0usize)).label(), Some("e4"));
-    assert_eq!(app.find(("opening-move", 8usize)).label(), Some("Ne5"));
-    app.click(("opening-move", 2usize));
-    assert_eq!(app.find("opening-title").label(), Some("King's Gambit"));
-    assert!(!app.shows(("opening-move", 3usize)));
-    // Back in the browser the search is gone: every opening shows again.
-    app.click("all-openings");
-    app.wait_for("the browser", |window, _| {
-        use gpui_kit::test::TestWindowExt as _;
-        window.try_find("opening-title").is_none()
-    });
-    assert!(!app.shows(format!("result-{KIESERITZKY}")));
-}
-
-/// A move typed that the line's position cannot take was dropped without a word: the box under
-/// the board says so, as it does on every board.
-#[gpui_kit::test]
-fn a_typed_move_the_position_cannot_take_is_refused_with_a_word(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = openings(cx);
-    open_kieseritzky(&mut app);
-    app.click_label("Enter a chess move in SAN or UCI");
-    app.type_text("Ka8");
-    app.press("enter");
-    assert_eq!(
-        app.find("move-box-message").label(),
-        Some("Enter a legal move, such as Nf3 or g1f3")
-    );
-    assert_eq!(app.find(("opening-move", 8usize)).label(), Some("Ne5"));
-    assert!(!app.shows(("opening-move", 9usize)));
-}
-
-#[gpui_kit::test]
 fn the_openings_just_seen_are_listed_and_kept(cx: &mut gpui_kit::TestAppContext) {
     let mut app = openings(cx);
     assert!(!app.shows(format!("recent-{KIESERITZKY}")));
@@ -118,106 +65,6 @@ fn the_openings_just_seen_are_listed_and_kept(cx: &mut gpui_kit::TestAppContext)
     app.find("recent-King's Gambit");
     app.click(format!("recent-{KIESERITZKY}"));
     assert_eq!(app.find("opening-title").label(), Some(KIESERITZKY));
-}
-
-/// Regression: every opening that ever passed through Recent kept its preview board for the
-/// session. Only the popular cards and the recent ones shown keep theirs.
-#[gpui_kit::test]
-fn openings_that_leave_recent_let_their_preview_go(cx: &mut gpui_kit::TestAppContext) {
-    use crate::pages::openings::{OpeningChoice, OpeningsPage};
-    let mut app = openings(cx);
-    let lines = [
-        "e2e4 e7e5 f2f4",
-        "e2e4 e7e5 f2f4 e5f4",
-        "e2e4 g7g6",
-        "e2e4 b7b6",
-        "e2e4 d7d6",
-        "e2e4 e7e5 b1c3",
-        "f2f4",
-        "b2b3",
-        "g2g3",
-        "e2e4 g8f6",
-    ];
-    for line in lines {
-        let choice = OpeningChoice {
-            name: line.to_string(),
-            moves: line.split(' ').map(str::to_string).collect(),
-        };
-        app.cx.update(|cx| {
-            crate::prefs::set(
-                cx,
-                crate::prefs::ViewPreference::RecentOpenings(Some(vec![choice])),
-            )
-        });
-        app.find(format!("recent-{line}"));
-    }
-    let kept = |app: &mut Harness| {
-        app.cx.update(|cx| {
-            crate::shell::view::<OpeningsPage>(cx)
-                .expect("the page")
-                .read(cx)
-                .kept_previews()
-        })
-    };
-    let shown = kept(&mut app);
-    assert_eq!(
-        shown.len(),
-        13,
-        "the twelve popular openings and the one recent"
-    );
-    // The boards shown stay from one frame to the next, not made afresh each time.
-    app.cx.update(|cx| {
-        crate::shell::view::<OpeningsPage>(cx)
-            .expect("the page")
-            .update(cx, |_, cx| cx.notify());
-    });
-    app.settle();
-    assert_eq!(kept(&mut app), shown);
-}
-
-/// Regression: a board in an opening's card was rounded on all four corners by the board's own
-/// radius, which missed the card's outline on top and curved away from its text below. A card's
-/// board takes the card picture's corners; a Recent row's small board stays rounded all round.
-#[gpui_kit::test]
-fn a_cards_board_takes_the_cards_corners(cx: &mut gpui_kit::TestAppContext) {
-    use crate::pages::openings::{OpeningChoice, OpeningsPage};
-    let mut app = openings(cx);
-    let choice = OpeningChoice {
-        name: "e2e4 g8f6".to_string(),
-        moves: vec!["e2e4".to_string(), "g8f6".to_string()],
-    };
-    app.cx.update(|cx| {
-        crate::prefs::set(
-            cx,
-            crate::prefs::ViewPreference::RecentOpenings(Some(vec![choice])),
-        )
-    });
-    app.find("recent-e2e4 g8f6");
-    let corners = app.cx.update(|cx| {
-        crate::shell::view::<OpeningsPage>(cx)
-            .expect("the page")
-            .read(cx)
-            .preview_corners(cx)
-    });
-    let card = crate::widgets::card_picture_corners();
-    assert!(
-        corners.iter().any(|(in_card, _)| *in_card),
-        "a card's board"
-    );
-    assert!(
-        corners.iter().any(|(in_card, _)| !*in_card),
-        "a Recent board"
-    );
-    for (in_card, corners) in corners {
-        if in_card {
-            assert_eq!(corners, card);
-        } else {
-            assert_eq!(
-                corners,
-                gpui_kit::Corners::all(crate::theme::radii::BOX - gpui_kit::px(7.))
-            );
-        }
-    }
 }
 
 #[gpui_kit::test]
@@ -569,20 +416,6 @@ fn missed_lines_are_due_for_review_and_right_ones_wait(cx: &mut gpui_kit::TestAp
     });
     wait_for_status(&mut app, "Due lines reviewed");
     assert_eq!(app.find("review-due").disabled(), Some(true));
-}
-
-/// A line opened from the search takes the keys at once: F turns its board, Escape goes back to
-/// all openings.
-#[gpui_kit::test]
-fn escape_goes_back_to_all_openings(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = openings(cx);
-    open_kieseritzky(&mut app);
-    let before = app.white_at_bottom();
-    app.press("f");
-    assert_eq!(app.white_at_bottom(), !before);
-    app.press("escape");
-    app.wait_gone("opening-title");
-    app.click_label("Search openings");
 }
 
 /// With no account the explorer offers Connect Lichess where it is, and looks the line up once
