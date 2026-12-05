@@ -128,38 +128,42 @@ impl EngineMove {
     }
 }
 
-/// The engine as the tests script it: its reply is the first legal move after the moves asked
-/// about, its stops are answered.
+/// The engine as the other trainers' tests script it.
 #[cfg(test)]
-pub(crate) fn script_first_legal_moves(script: &kchess_ui_app::scripted::Script) {
-    use shakmaty::fen::Fen;
-    use shakmaty::uci::UciMove;
-    use shakmaty::{CastlingMode, Chess, Position as _};
-    script
-        .on::<calls::BestMove>(|call| {
-            let fen = call
-                .options
-                .and_then(|options| options.fen)
-                .expect("a start position");
-            let mut position: Chess = fen
-                .parse::<Fen>()
-                .expect("a FEN")
-                .into_position(CastlingMode::Standard)
-                .expect("a position");
-            for uci in call.moves.0 {
-                let m = uci
-                    .parse::<UciMove>()
-                    .expect("a move")
-                    .to_move(&position)
-                    .expect("a legal move");
-                position.play_unchecked(m);
-            }
-            let first = position.legal_moves().first().copied();
-            Ok(first.map_or_else(String::new, |m| {
-                UciMove::from_move(m, CastlingMode::Standard).to_string()
-            }))
-        })
-        .answer::<calls::StopEngine>(());
+pub(crate) mod testing {
+    use kchess_contracts::calls;
+
+    /// Its reply is the first legal move after the moves asked about; its stops are answered.
+    pub(crate) fn script_first_legal_moves(script: &kchess_ui_app::scripted::Script) {
+        use shakmaty::fen::Fen;
+        use shakmaty::uci::UciMove;
+        use shakmaty::{CastlingMode, Chess, Position as _};
+        script
+            .on::<calls::BestMove>(|call| {
+                let fen = call
+                    .options
+                    .and_then(|options| options.fen)
+                    .expect("a start position");
+                let mut position: Chess = fen
+                    .parse::<Fen>()
+                    .expect("a FEN")
+                    .into_position(CastlingMode::Standard)
+                    .expect("a position");
+                for uci in call.moves.0 {
+                    let m = uci
+                        .parse::<UciMove>()
+                        .expect("a move")
+                        .to_move(&position)
+                        .expect("a legal move");
+                    position.play_unchecked(m);
+                }
+                let first = position.legal_moves().first().copied();
+                Ok(first.map_or_else(String::new, |m| {
+                    UciMove::from_move(m, CastlingMode::Standard).to_string()
+                }))
+            })
+            .answer::<calls::StopEngine>(());
+    }
 }
 
 #[cfg(test)]

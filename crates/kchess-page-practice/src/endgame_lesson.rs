@@ -1042,7 +1042,7 @@ mod tests {
             summary: summary(),
             is_best: true,
         });
-        crate::engine_move::script_first_legal_moves(&script);
+        crate::engine_move::testing::script_first_legal_moves(&script);
         let course = crate::endgames::courses()[0].clone();
         let steps = course.chapters[0].steps.len();
         let lesson =

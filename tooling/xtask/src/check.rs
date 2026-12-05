@@ -20,11 +20,12 @@ const FLOORS: [(&str, f64); 3] = [("lines", 95.0), ("regions", 93.0), ("function
 
 /// Coverage floors for the app's UI crates (`members::ui`) under their own tests, which CI's
 /// `gpui` job measures on Linux (`ui-tests`): whole percentages rounded down from the totals of
-/// `cargo llvm-cov` over their own tests (2026-12-05, Linux: lines 42.71%, regions 47.07%,
-/// functions 45.48%; the pages of practice, analysis and Over the board lowest, at 19–24% of
-/// lines). Their views are checked by the app's end-to-end suite, which this leaves out; these
+/// `cargo llvm-cov` over their own tests (2026-12-05, Linux: lines 50.53%, regions 54.55%,
+/// functions 52.39%; first measured that day at 42.71%, 47.07% and 45.48%, before the pages of
+/// practice, analysis and Over the board, then the lowest at 19–24% of lines, had their handlers
+/// tested). Their views are checked by the app's end-to-end suite, which this leaves out; these
 /// hold their own tests, of the logic beside the views, from rotting. Ratchet them as `FLOORS`.
-const UI_FLOORS: [(&str, f64); 3] = [("lines", 42.0), ("regions", 47.0), ("functions", 45.0)];
+const UI_FLOORS: [(&str, f64); 3] = [("lines", 50.0), ("regions", 54.0), ("functions", 52.0)];
 
 fn step(name: &str, work: impl FnOnce() -> Result) -> Result {
     say(&format!("Checking {name}…"));
@@ -228,6 +229,14 @@ fn uncovered(app: bool) -> Vec<String> {
 /// `ui-tests`: the tests of the app's UI crates, which `check --without-app-tests` leaves to CI's
 /// `gpui` job on Linux (`uncovered`): under their own coverage gate (`UI`) when cargo-llvm-cov is
 /// installed, else plainly.
+///
+/// What the gate costs: a second, instrumented build of GPUI and the UI crates beside the app's
+/// (`uncovered`: 2 min 45 s warm on CI), and slower tests. Here (4 cores shared with another
+/// build, 2026-12-05) the tests took 47 s built plainly and 4 min 48 s instrumented, both warm,
+/// most of it the picture reader's corpus test (`kchess-ui-reader`), 18 s plainly and 164 s
+/// instrumented; nextest runs it beside the others. CI's Linux `gpui` job took 268–360 s before
+/// (`ui-tests` 53–80 s of it, eight green runs of main that day), well under the Windows
+/// `headless` job's 791–893 s that the run waits on.
 pub fn ui_tests(_: &[String]) -> Result {
     if available("cargo", &["llvm-cov", "--version"]) {
         coverage(&UI)
@@ -1761,7 +1770,7 @@ checksum = "aa"
         assert_ne!(UI.report, WORKSPACE.report);
         assert_eq!(
             UI.floors,
-            [("lines", 42.0), ("regions", 47.0), ("functions", 45.0)]
+            [("lines", 50.0), ("regions", 54.0), ("functions", 52.0)]
         );
         let packages = (UI.packages)();
         let args = coverage_args(true, &packages, "ui.json");

@@ -661,7 +661,7 @@ mod tests {
             summary: summary(),
             is_best: true,
         });
-        crate::engine_move::script_first_legal_moves(&script);
+        crate::engine_move::testing::script_first_legal_moves(&script);
         let page = app.with_window(|window, cx| {
             cx.new(|cx| EndgameDrills::of(vec![drill()], vec!["Basic mates"], window, cx))
         });

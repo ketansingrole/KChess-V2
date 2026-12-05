@@ -329,7 +329,8 @@ jobs:
       # The UI crates' tests on Linux, under their own coverage gate (`UI_FLOORS` in
       # `tooling/xtask/src/check.rs`): `check` leaves them here (`--without-app-tests`). `headless`
       # runs them on Windows and macOS. The instrumented build is a second build of GPUI beside the
-      # app's above, which this job's cache keeps (`target/llvm-cov-target`).
+      # app's above, which this job's cache keeps (`target/llvm-cov-target`); with its slower tests
+      # it costs this job minutes, not the run, which waits on Windows `headless` (`ui_tests`).
       - if: runner.os == 'Linux'
         uses: ./.github/actions/install-tools
         with:
