@@ -64,22 +64,6 @@ const BROWSER_MAX: Pixels = px(1100.);
 const CARD_MIN: Pixels = px(150.);
 const CARD_GAP: Pixels = px(16.);
 
-/// Widely played openings, by the line that names each.
-const POPULAR: [&str; 12] = [
-    "e2e4 c7c5",
-    "e2e4 e7e6",
-    "e2e4 c7c6",
-    "e2e4 e7e5 g1f3 b8c6 f1b5",
-    "e2e4 e7e5 g1f3 b8c6 f1c4",
-    "e2e4 d7d5",
-    "d2d4 d7d5 c2c4",
-    "d2d4 d7d5 c2c4 c7c6",
-    "d2d4 g8f6 c2c4 g7g6 b1c3",
-    "d2d4 g8f6 c2c4 e7e6 b1c3 f8b4",
-    "d2d4 d7d5 g1f3 g8f6 c1f4",
-    "c2c4",
-];
-
 /// Every family under the first move of its shortest named line.
 const GROUPS: [(&str, &str, &[&str]); 4] = [
     ("e4", "1.e4", &["e2e4"]),
@@ -94,16 +78,6 @@ pub use kchess_contracts::types::OpeningChoice;
 mod catalog;
 mod draw;
 use catalog::*;
-
-/// The popular openings the page lists first, each as its name and position, for the board
-/// editor to set up.
-pub fn popular_positions() -> Vec<(String, String)> {
-    catalog()
-        .popular
-        .iter()
-        .map(|entry| (entry.name.clone(), entry.fen.clone()))
-        .collect()
-}
 
 /// An open line's actions, as its buttons offer them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -625,6 +599,21 @@ mod catalog_tests {
         assert!(!first.tree.is_empty());
         assert!(!first.named.is_empty());
         assert!(!first.popular.is_empty());
+    }
+
+    /// The board editor's openings (`kchess_domain`'s popular positions) are the popular cards
+    /// this page lists, by name and position.
+    #[test]
+    fn the_popular_cards_are_the_editors_openings() {
+        let cards: Vec<(String, String)> = catalog()
+            .popular
+            .iter()
+            .map(|card| (card.name.clone(), card.fen.clone()))
+            .collect();
+        assert_eq!(
+            cards,
+            kchess_domain::training::openings::popular_positions()
+        );
     }
 
     #[test]

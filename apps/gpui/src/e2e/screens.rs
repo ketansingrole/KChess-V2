@@ -1052,8 +1052,9 @@ fn import_dialog() {
         .expect("the window");
         settle(&mut cx, window);
         cx.update_window(window, |_, window, cx| {
-            let board = crate::shell::made::<crate::pages::analysis::AnalysisPage>(window, cx)
-                .expect("the analysis board");
+            let board =
+                kchess_ui_nav::shell::made::<crate::pages::analysis::AnalysisPage>(window, cx)
+                    .expect("the analysis board");
             board.update(cx, |board, cx| board.open_import(window, cx));
         })
         .expect("the window");

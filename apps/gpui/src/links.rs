@@ -266,7 +266,20 @@ fn show_picture(
     cx: &mut App,
 ) {
     match read {
-        Ok(recognised) => crate::pages::editor::edit_recognised(&recognised, window, cx),
+        Ok(recognised) => {
+            let orientation = if recognised.white_at_bottom {
+                shakmaty::Color::White
+            } else {
+                shakmaty::Color::Black
+            };
+            crate::pages::editor::edit_picture(
+                &recognised.fen,
+                orientation,
+                recognised.doubtful,
+                window,
+                cx,
+            )
+        }
         Err(refusal) => {
             crate::log::write(
                 kchess_contracts::Level::Info,

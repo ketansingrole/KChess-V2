@@ -51,6 +51,8 @@ kchess-page-insights.workspace = true
 kchess-page-analysis.workspace = true
 # The Database page (`crates/kchess-page-database`).
 kchess-page-database.workspace = true
+# The board editor page (`crates/kchess-page-editor`).
+kchess-page-editor.workspace = true
 # The Following page (`crates/kchess-page-friends`).
 kchess-page-friends.workspace = true
 # The Home page (`crates/kchess-page-home`).
@@ -152,6 +154,8 @@ kchess-page-history = { workspace = true, features = ["test-support"] }
 kchess-page-insights = { workspace = true, features = ["test-support"] }
 kchess-page-analysis = { workspace = true, features = ["test-support"] }
 kchess-page-database = { workspace = true, features = ["test-support"] }
+# The board editor's squares to check on a picture's position, which the end-to-end tests read.
+kchess-page-editor = { workspace = true, features = ["test-support"] }
 # The Following page's record against a player, which the end-to-end tests read.
 kchess-page-friends = { workspace = true, features = ["test-support"] }
 # The Home page's Lichess activity card, which the end-to-end tests read.
