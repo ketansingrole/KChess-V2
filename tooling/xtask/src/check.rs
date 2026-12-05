@@ -18,6 +18,14 @@ use crate::util::{Result, available, output, root, run, run_with, say};
 /// tests still run here, outside the coverage totals.
 const FLOORS: [(&str, f64); 3] = [("lines", 95.0), ("regions", 93.0), ("functions", 94.0)];
 
+/// Coverage floors for the app's UI crates (`members::ui`) under their own tests, which CI's
+/// `gpui` job measures on Linux (`ui-tests`): whole percentages rounded down from the totals of
+/// `cargo llvm-cov` over their own tests (2026-12-05, Linux: lines 42.71%, regions 47.07%,
+/// functions 45.48%; the pages of practice, analysis and Over the board lowest, at 19–24% of
+/// lines). Their views are checked by the app's end-to-end suite, which this leaves out; these
+/// hold their own tests, of the logic beside the views, from rotting. Ratchet them as `FLOORS`.
+const UI_FLOORS: [(&str, f64); 3] = [("lines", 42.0), ("regions", 47.0), ("functions", 45.0)];
+
 fn step(name: &str, work: impl FnOnce() -> Result) -> Result {
     say(&format!("Checking {name}…"));
     work().map_err(|cause| format!("{name}: {cause}"))
@@ -218,10 +226,18 @@ fn uncovered(app: bool) -> Vec<String> {
 }
 
 /// `ui-tests`: the tests of the app's UI crates, which `check --without-app-tests` leaves to CI's
-/// `gpui` job on Linux (`uncovered`).
+/// `gpui` job on Linux (`uncovered`): under their own coverage gate (`UI`) when cargo-llvm-cov is
+/// installed, else plainly.
 pub fn ui_tests(_: &[String]) -> Result {
-    let packages: Vec<String> = members::ui().map(str::to_string).collect();
-    run_tests(&packages)
+    if available("cargo", &["llvm-cov", "--version"]) {
+        coverage(&UI)
+    } else {
+        say(
+            "cargo-llvm-cov is not installed: running the UI crates' tests without their coverage gate (CI runs it).",
+        );
+        let packages: Vec<String> = members::ui().map(str::to_string).collect();
+        run_tests(&packages)
+    }
 }
 
 /// The workspace's tests: under the coverage gate when cargo-llvm-cov is installed (CI installs
@@ -230,7 +246,7 @@ pub fn ui_tests(_: &[String]) -> Result {
 /// app's (`app` false) when another job runs them.
 fn tests(app: bool) -> Result {
     if available("cargo", &["llvm-cov", "--version"]) {
-        coverage()?;
+        coverage(&WORKSPACE)?;
         run_tests(&uncovered(app))?;
     } else {
         say(
@@ -254,26 +270,68 @@ fn tests(app: bool) -> Result {
 /// of its components so that only the jobs that measure download it.
 const COVERAGE_TOOLS: [&str; 3] = ["component", "add", "llvm-tools-preview"];
 
+/// A coverage gate: the packages `cargo llvm-cov` measures, the floors their totals must meet and
+/// the report it writes (under `test-results/rust-coverage`).
+struct Gate {
+    /// What its message calls the measured code.
+    name: &'static str,
+    /// `cargo llvm-cov`'s package arguments.
+    packages: fn() -> Vec<&'static str>,
+    floors: [(&'static str, f64); 3],
+    report: &'static str,
+}
+
+/// The workspace without the app, its UI crates and this tooling (`members::uncovered`), which
+/// `check` measures.
+const WORKSPACE: Gate = Gate {
+    name: "Rust",
+    packages: covered_packages,
+    floors: FLOORS,
+    report: "summary.json",
+};
+
+/// The app's UI crates (`members::ui`), which `ui-tests` measures: their own tests, not the app's
+/// end-to-end suite.
+const UI: Gate = Gate {
+    name: "UI crates'",
+    packages: ui_packages,
+    floors: UI_FLOORS,
+    report: "ui-summary.json",
+};
+
+fn covered_packages() -> Vec<&'static str> {
+    let mut args = vec!["--workspace"];
+    for package in members::uncovered() {
+        args.extend(["--exclude", package]);
+    }
+    args
+}
+
+fn ui_packages() -> Vec<&'static str> {
+    members::ui().flat_map(|package| ["-p", package]).collect()
+}
+
 /// What `coverage` runs, in order. cargo-llvm-cov asks before installing the pinned toolchain's
 /// llvm-tools, which a command run here cannot answer (`util::run`): they are installed first, a
 /// no-op when they are there.
-fn coverage_commands(nextest: bool, report: &str) -> [(&'static str, Vec<&str>); 2] {
+fn coverage_commands<'a>(
+    nextest: bool,
+    packages: &[&'a str],
+    report: &'a str,
+) -> [(&'static str, Vec<&'a str>); 2] {
     [
         ("rustup", COVERAGE_TOOLS.to_vec()),
-        ("cargo", coverage_args(nextest, report)),
+        ("cargo", coverage_args(nextest, packages, report)),
     ]
 }
 
-/// `cargo llvm-cov`'s arguments: through nextest when it is installed.
-fn coverage_args(nextest: bool, report: &str) -> Vec<&str> {
+/// `cargo llvm-cov`'s arguments for these packages: through nextest when it is installed.
+fn coverage_args<'a>(nextest: bool, packages: &[&'a str], report: &'a str) -> Vec<&'a str> {
     let mut args = vec!["llvm-cov"];
     if nextest {
         args.push("nextest");
     }
-    args.push("--workspace");
-    for package in members::uncovered() {
-        args.extend(["--exclude", package]);
-    }
+    args.extend_from_slice(packages);
     args.extend([
         "--locked",
         // A test process killed while writing its profile leaves a corrupt one, and llvm-profdata
@@ -290,37 +348,47 @@ fn coverage_args(nextest: bool, report: &str) -> Vec<&str> {
     args
 }
 
-fn coverage() -> Result {
-    let report = root().join("test-results/rust-coverage/summary.json");
+/// Runs `gate`'s tests under `cargo llvm-cov` and fails when a total is below its floor.
+fn coverage(gate: &Gate) -> Result {
+    let report = root().join("test-results/rust-coverage").join(gate.report);
     std::fs::create_dir_all(report.parent().unwrap_or(&root()))
         .map_err(|cause| cause.to_string())?;
     let path = report.to_string_lossy().to_string();
-    for (program, args) in coverage_commands(nextest(), &path) {
+    let packages = (gate.packages)();
+    for (program, args) in coverage_commands(nextest(), &packages, &path) {
         run(program, &args)?;
     }
     let text = std::fs::read_to_string(&report).map_err(|cause| cause.to_string())?;
     let summary: serde_json::Value =
         serde_json::from_str(&text).map_err(|cause| cause.to_string())?;
-    let totals = &summary["data"][0]["totals"];
-    let mut below = Vec::new();
-    let mut measured = Vec::new();
-    for (metric, floor) in FLOORS {
-        let percent = totals[metric]["percent"]
-            .as_f64()
-            .ok_or_else(|| format!("The coverage report has no {metric}."))?;
-        measured.push(format!("{metric} {percent:.2}%"));
-        if percent < floor {
-            below.push(format!(
-                "{metric} coverage {percent:.2}% is below the {floor}% floor"
-            ));
-        }
-    }
-    say(&format!("Rust coverage: {}.", measured.join(", ")));
+    let (measured, below) = against_floors(&summary["data"][0]["totals"], &gate.floors)?;
+    say(&format!("{} coverage: {}.", gate.name, measured.join(", ")));
     if below.is_empty() {
         Ok(())
     } else {
         Err(below.join("; "))
     }
+}
+
+/// The totals of a coverage report, each metric as measured, and those below their floors.
+fn against_floors(
+    totals: &serde_json::Value,
+    floors: &[(&str, f64)],
+) -> Result<(Vec<String>, Vec<String>)> {
+    let mut below = Vec::new();
+    let mut measured = Vec::new();
+    for (metric, floor) in floors {
+        let percent = totals[metric]["percent"]
+            .as_f64()
+            .ok_or_else(|| format!("The coverage report has no {metric}."))?;
+        measured.push(format!("{metric} {percent:.2}%"));
+        if percent < *floor {
+            below.push(format!(
+                "{metric} coverage {percent:.2}% is below the {floor}% floor"
+            ));
+        }
+    }
+    Ok((measured, below))
 }
 
 /// `check [--without-app-tests]`: everything a push to main must pass. CI's check job leaves the
@@ -1647,7 +1715,9 @@ checksum = "aa"
 
     #[test]
     fn coverage_installs_its_tools_before_it_measures() {
-        let [(installs, tools), (measures, args)] = coverage_commands(true, "summary.json");
+        let packages = covered_packages();
+        let [(installs, tools), (measures, args)] =
+            coverage_commands(true, &packages, "summary.json");
         assert_eq!(
             (installs, tools),
             ("rustup", vec!["component", "add", "llvm-tools-preview"])
@@ -1657,9 +1727,15 @@ checksum = "aa"
 
     #[test]
     fn coverage_leaves_out_the_uncovered_members() {
-        let args = coverage_args(true, "summary.json");
+        assert_eq!((WORKSPACE.packages)(), covered_packages());
+        assert_eq!(
+            (WORKSPACE.floors, WORKSPACE.report),
+            (FLOORS, "summary.json")
+        );
+        let packages = covered_packages();
+        let args = coverage_args(true, &packages, "summary.json");
         assert_eq!(args[..3], ["llvm-cov", "nextest", "--workspace"]);
-        for package in [APP, "xtask"] {
+        for package in [APP, "xtask", "kchess-ui", "kchess-page-watch"] {
             assert!(
                 args.windows(2).any(|pair| pair == ["--exclude", package]),
                 "{args:?}"
@@ -1673,8 +1749,54 @@ checksum = "aa"
             args.windows(2)
                 .any(|pair| pair == ["--failure-mode", "all"])
         );
-        let plain = coverage_args(false, "r.json");
+        let plain = coverage_args(false, &packages, "r.json");
         assert_eq!(plain[..2], ["llvm-cov", "--workspace"]);
+    }
+
+    /// `ui-tests` measures the UI crates alone, every one of them, against floors of their own,
+    /// into a report of its own (`check`'s is uploaded from another job).
+    #[test]
+    fn the_ui_crates_are_measured_on_their_own() {
+        assert_eq!(UI.report, "ui-summary.json");
+        assert_ne!(UI.report, WORKSPACE.report);
+        assert_eq!(
+            UI.floors,
+            [("lines", 42.0), ("regions", 47.0), ("functions", 45.0)]
+        );
+        let packages = (UI.packages)();
+        let args = coverage_args(true, &packages, "ui.json");
+        let mut expected = vec!["llvm-cov", "nextest"];
+        for package in members::ui() {
+            expected.extend(["-p", package]);
+        }
+        assert_eq!(args[..expected.len()], expected[..]);
+        assert_eq!(expected.len(), 2 + 2 * 16);
+        assert!(!args.contains(&"--workspace"), "{args:?}");
+        assert!(!args.contains(&APP), "{args:?}");
+        assert!(args.ends_with(&["--output-path", "ui.json"]), "{args:?}");
+        assert!(
+            args.windows(2)
+                .any(|pair| pair == ["--failure-mode", "all"])
+        );
+    }
+
+    /// A total below its floor fails the gate, one at or above it passes; a report without a
+    /// metric is refused.
+    #[test]
+    fn coverage_totals_are_held_to_their_floors() {
+        let totals = serde_json::json!({
+            "lines": {"percent": 61.5},
+            "regions": {"percent": 58.99},
+            "functions": {"percent": 70.0},
+        });
+        let floors = [("lines", 61.0), ("regions", 59.0), ("functions", 70.0)];
+        let (measured, below) = against_floors(&totals, &floors).unwrap();
+        assert_eq!(
+            measured,
+            ["lines 61.50%", "regions 58.99%", "functions 70.00%"]
+        );
+        assert_eq!(below, ["regions coverage 58.99% is below the 59% floor"]);
+        assert!(against_floors(&serde_json::json!({}), &floors).is_err());
     }
 
     /// A scratch repository with xtask's packaging sources: `package/` names a module by path,
