@@ -85,7 +85,7 @@ pub struct KnightPaths {
 }
 
 impl KnightPaths {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> KnightPaths {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> KnightPaths {
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let level_select = cx.new(|cx| {
             SelectState::new(

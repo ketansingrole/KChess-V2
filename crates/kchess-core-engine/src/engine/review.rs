@@ -21,7 +21,7 @@ use kchess_domain::records::review::{Score, is_reviewable_perf};
 use kchess_domain::replay::{ReplayedPosition, replay_positions_in};
 use kchess_domain::variant::Variant;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 use tokio::sync::watch;
 use tokio::task::AbortHandle;
 use tokio_util::sync::CancellationToken;
@@ -112,7 +112,7 @@ impl ReviewStore {
     /// finished one beats one in progress), links its game, and returns what is stored with its
     /// summary. Nothing is written, and None returned, when `current` no longer holds once the
     /// database admits the write.
-    pub async fn write_review_if(
+    pub(crate) async fn write_review_if(
         &self,
         review: StoredReview,
         current: &(dyn Fn() -> bool + Sync),
@@ -609,7 +609,7 @@ fn empty_review(job: &Job) -> StoredReview {
         judgments: None,
         accuracy: None,
         variant: (!job.variant.is_empty()).then(|| job.variant.clone()),
-        rest: Map::new(),
+        rest: kchess_domain::records::review::Unread::default(),
     }
 }
 

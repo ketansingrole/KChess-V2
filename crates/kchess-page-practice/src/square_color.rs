@@ -46,7 +46,7 @@ fn grammar() -> Vec<String> {
 }
 
 impl SquareColors {
-    pub fn new(cx: &mut Context<Self>) -> SquareColors {
+    pub(crate) fn new(cx: &mut Context<Self>) -> SquareColors {
         DrillRun::load(RunKind::SquareColor, cx);
         let voice = crate::voice::handle(cx);
         let subscriptions = vec![
@@ -166,7 +166,7 @@ impl SquareColors {
         usize::from(self.run.ticking()) + usize::from(self.flash_timer.is_some())
     }
 
-    pub fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         if event.keystroke.modifiers.modified() {
             return;
         }

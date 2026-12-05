@@ -19,7 +19,7 @@ use kchess_domain::{js, position, rules};
 
 /// The board and side to move only; Crazyhouse pockets and other fields are
 /// dropped. None when the placement is not eight ranks of known squares.
-pub fn display_fen(raw: &str) -> Option<String> {
+pub(crate) fn display_fen(raw: &str) -> Option<String> {
     let parts: Vec<&str> = split_whitespace(js::trim(raw));
     let board = parts.first().copied().unwrap_or("");
     let turn = parts.get(1).copied().unwrap_or("w");
@@ -390,7 +390,7 @@ struct RawStreamed {
 
 /// A games stream's record: the game it names, its players known by id, without a position.
 /// None without an id.
-pub fn streamed_game(raw: &Value) -> Option<LiveGame> {
+pub(crate) fn streamed_game(raw: &Value) -> Option<LiveGame> {
     let game: RawStreamed = read(raw)?;
     let players = game.players.0.unwrap_or_default();
     let player = |raw: Loose<RawStreamPlayer>| {

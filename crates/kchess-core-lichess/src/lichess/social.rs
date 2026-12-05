@@ -901,7 +901,7 @@ fn community_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
 
 /// `/api/user/{u}/activity` (kept in the cache as Lichess sent it) as days of lines; a day with
 /// nothing to show, or without its start, is left out.
-pub fn read_activity(body: &Value) -> Vec<ActivityDay> {
+pub(crate) fn read_activity(body: &Value) -> Vec<ActivityDay> {
     let days: Vec<Loose<DayRaw>> = read(body).unwrap_or_default();
     days.iter()
         .filter_map(|day| {

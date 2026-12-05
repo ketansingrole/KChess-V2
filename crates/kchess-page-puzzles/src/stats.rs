@@ -39,7 +39,7 @@ const MIN_ATTEMPTS: u64 = 3;
 /// The width of a theme's buttons: Replay and Train.
 const ACTIONS: f32 = 150.;
 
-pub enum StatsEvent {
+pub(crate) enum StatsEvent {
     /// Train a theme.
     Train(String),
     /// Play again the puzzles of a theme failed on Lichess in the last `days` days.
@@ -102,7 +102,7 @@ fn theme_rows(dashboard: &PuzzleDashboard, sort: &str) -> Vec<ThemeRow> {
     rows
 }
 
-pub struct PuzzleStats {
+pub(crate) struct PuzzleStats {
     pub(crate) account: String,
     accounts: Vec<String>,
     profile: LichessUser,
@@ -121,7 +121,11 @@ pub struct PuzzleStats {
 }
 
 impl PuzzleStats {
-    pub fn new(themes: Vec<Theme>, window: &mut Window, cx: &mut Context<Self>) -> PuzzleStats {
+    pub(crate) fn new(
+        themes: Vec<Theme>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> PuzzleStats {
         let days = crate::prefs::get(cx).puzzle_dashboard_days.unwrap_or(30);
         let select =
             |items: Vec<Choice>, chosen: String, window: &mut Window, cx: &mut Context<Self>| {
@@ -205,7 +209,7 @@ impl PuzzleStats {
     }
 
     /// Shown for `account` among the connected `accounts`.
-    pub fn shown(
+    pub(crate) fn shown(
         &mut self,
         account: String,
         accounts: Vec<String>,
@@ -230,7 +234,7 @@ impl PuzzleStats {
     }
 
     /// Profile, rating history, dashboard and Storm results together.
-    pub fn load(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn load(&mut self, cx: &mut Context<Self>) {
         let who = self.account.clone();
         if who.is_empty() {
             self.profile = LichessUser::default();
@@ -375,7 +379,7 @@ fn stat(
 }
 
 /// Storm high scores, the best Storm and Streak, and recent Storm days.
-pub fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette: &Palette) -> Div {
+pub(crate) fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette: &Palette) -> Div {
     let label = |text: &str| {
         div()
             .text_size(px(12.))
@@ -850,7 +854,7 @@ impl PuzzleStats {
 impl PuzzleStats {
     /// Storm stats for the Rush tab: Connect without an account, then the results. Read from
     /// `stats` while Rush draws, so nothing here changes it.
-    pub fn storm_panel(stats: &Entity<Self>, cx: &App, palette: &Palette) -> AnyElement {
+    pub(crate) fn storm_panel(stats: &Entity<Self>, cx: &App, palette: &Palette) -> AnyElement {
         let this = stats.read(cx);
         if this.account.is_empty() {
             return widgets::card(palette)

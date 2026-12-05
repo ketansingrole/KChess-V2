@@ -123,7 +123,7 @@ pub struct Mistakes {
 }
 
 impl Mistakes {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Mistakes {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Mistakes {
         let puzzle = cx.new(|cx| {
             let mut board = PuzzleBoard::new(false, window, cx);
             board.take_next();
@@ -180,7 +180,7 @@ impl Mistakes {
     }
 
     /// The tab was opened: the overview, with the drills and games as they are now.
-    pub fn shown(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn shown(&mut self, cx: &mut Context<Self>) {
         self.current = None;
         self.tactic = None;
         self.start_tactic = false;
@@ -243,7 +243,7 @@ impl Mistakes {
 
     /// Practise the drills of `tactic` alone: those of `query`'s reviewed games are added first,
     /// then the first goes on the board.
-    pub fn practise_tactic(
+    pub(crate) fn practise_tactic(
         &mut self,
         query: InsightsQuery,
         tactic: MissedTactic,
@@ -311,6 +311,7 @@ impl Mistakes {
     }
 
     /// The kind of tactic practised alone, if one is.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn tactic(&self) -> Option<MissedTactic> {
         self.tactic
     }
@@ -453,7 +454,7 @@ impl Mistakes {
     /// A key for the drill on the board: once it is over Return or Space goes on to the next due
     /// position (as on Puzzles), and the arrows, Home and End step through its moves.
     /// Whether the key was taken.
-    pub fn key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
         if self.current.is_none() {
             return false;
         }

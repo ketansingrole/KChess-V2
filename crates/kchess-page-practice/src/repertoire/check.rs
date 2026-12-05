@@ -35,7 +35,7 @@ type Line = Vec<(u32, String, String)>;
 /// A position where the repertoire's side is to move: the moves that reach it from its tree's
 /// start, and the repertoire's moves there.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Step {
+pub(crate) struct Step {
     /// The tree's start.
     pub start: String,
     pub fen: String,
@@ -50,12 +50,12 @@ pub struct Step {
 /// Every position of `roots` where `color` is to move and the repertoire plays on, the first way
 /// each is reached (a transposition adds its moves to it), in the trees' order: at most
 /// `MOST_STEPS`.
-pub fn steps(roots: &[TreeNode], color: Color) -> Vec<Step> {
+pub(crate) fn steps(roots: &[TreeNode], color: Color) -> Vec<Step> {
     collect(roots, |node| super::to_play(node, color))
 }
 
 /// Every position of `roots` where the repertoire goes on, either side to move, as `steps`.
-pub fn every_step(roots: &[TreeNode]) -> Vec<Step> {
+pub(crate) fn every_step(roots: &[TreeNode]) -> Vec<Step> {
     collect(roots, |node| !node.children.is_empty())
 }
 
@@ -120,7 +120,10 @@ fn percent(part: u64, whole: u64) -> u64 {
 }
 
 /// Why `played`, one of the repertoire's moves in `check`, is listed; `None` when it is not.
-pub fn reason(check: &GameDbRepertoireCheck, played: &GameDbRepertoireMove) -> Option<String> {
+pub(crate) fn reason(
+    check: &GameDbRepertoireCheck,
+    played: &GameDbRepertoireMove,
+) -> Option<String> {
     let white = kchess_domain::rules::fen_turn(&check.fen) == Color::White;
     let games = |count: u64| widgets::format_counted(count as f64, "game", "games");
     let main = check.moves.iter().find(|other| other.verdict.is_none());
@@ -168,7 +171,7 @@ pub fn reason(check: &GameDbRepertoireCheck, played: &GameDbRepertoireMove) -> O
 }
 
 /// Checks `steps` against the game databases in a dialog.
-pub fn open(steps: Vec<Step>, target: Target, window: &mut Window, cx: &mut App) {
+pub(crate) fn open(steps: Vec<Step>, target: Target, window: &mut Window, cx: &mut App) {
     let view = cx.new(|cx| RepertoireCheck::new(steps, target, cx));
     widgets::open_dialog(window, cx, move |dialog, _, _| {
         dialog
@@ -178,7 +181,7 @@ pub fn open(steps: Vec<Step>, target: Target, window: &mut Window, cx: &mut App)
     });
 }
 
-pub struct RepertoireCheck {
+pub(crate) struct RepertoireCheck {
     /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     steps: Vec<Step>,
@@ -284,7 +287,7 @@ impl RepertoireCheck {
 
 /// Where the moves a check finds are added: the repertoire's study and the chapters drilled.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Target {
+pub(crate) struct Target {
     pub study: String,
     pub chapters: Vec<StudyChapter>,
 }
@@ -292,7 +295,7 @@ pub struct Target {
 impl Target {
     /// Of the chapters that start at `start`, the one that follows `moves` the furthest (the
     /// first of those that follow it as far).
-    pub fn chapter_for(&self, start: &str, moves: &[String]) -> Option<String> {
+    pub(crate) fn chapter_for(&self, start: &str, moves: &[String]) -> Option<String> {
         let mut best: Option<(usize, &str)> = None;
         for chapter in &self.chapters {
             let Some(tree) = TreeNode::from_pgn(&chapter.pgn) else {
@@ -318,7 +321,7 @@ impl Target {
 
 /// `uci` after `step`'s line added to `target`'s study, on the analysis board in the chapter that
 /// has the most of that line, where the next move can be added to it too.
-pub fn add_to_repertoire(
+pub(crate) fn add_to_repertoire(
     target: &Target,
     step: &Step,
     uci: &str,
@@ -343,7 +346,7 @@ pub fn add_to_repertoire(
 }
 
 /// The button beside a listed move that adds `san` to the repertoire.
-pub fn add_button(id: (&'static str, usize), san: &str) -> Button {
+pub(crate) fn add_button(id: (&'static str, usize), san: &str) -> Button {
     let label = format!("Add {san} to the repertoire");
     Button::new(id)
         .ghost()
@@ -355,7 +358,7 @@ pub fn add_button(id: (&'static str, usize), san: &str) -> Button {
 
 /// `step`'s line and then `uci` on the analysis board: from the start, or from the position after
 /// it when the tree starts elsewhere.
-pub fn open_line(step: &Step, uci: &str, window: &mut Window, cx: &mut App) {
+pub(crate) fn open_line(step: &Step, uci: &str, window: &mut Window, cx: &mut App) {
     let open = if step.start == STANDARD_FEN {
         let mut moves: Vec<String> = step.line.iter().map(|(.., uci)| uci.clone()).collect();
         moves.push(uci.to_string());
@@ -377,7 +380,7 @@ fn after(fen: &str, uci: &str) -> Option<String> {
 }
 
 /// A move of `step` to look at, `san`: its line with the move standing out, and why, `reason`.
-pub fn line_row(
+pub(crate) fn line_row(
     id: (&'static str, usize),
     step: &Step,
     san: &str,

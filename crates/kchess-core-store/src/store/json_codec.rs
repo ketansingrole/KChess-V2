@@ -7,7 +7,7 @@ use kchess_domain::js;
 
 /// Compact JSON text for the values the core stores (keys in order, whole
 /// numbers without `.0`, no spaces).
-pub fn js_json(value: &Value) -> String {
+pub(crate) fn js_json(value: &Value) -> String {
     let mut out = String::new();
     write_js_json(value, &mut out);
     out
@@ -49,7 +49,7 @@ fn write_js_json(value: &Value, out: &mut String) {
 }
 
 /// At most 120 UTF-16 units of the trimmed name.
-pub fn clean_name(name: &str) -> String {
+pub(crate) fn clean_name(name: &str) -> String {
     js::slice_utf16(js::trim(name), 120).to_string()
 }
 

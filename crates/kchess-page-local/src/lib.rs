@@ -5,6 +5,7 @@
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
 #![cfg_attr(
     test,
     allow(
@@ -315,7 +316,7 @@ impl LocalPage {
         subscriptions
     }
 
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> LocalPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> LocalPage {
         let started = Instant::now();
         Self::release_faces_with_page(cx);
         let game = match LocalGame::resume(None, 0.) {
@@ -757,7 +758,7 @@ impl LocalPage {
     }
 
     /// A game over the board from a position (the board editor's, the analysis board's), untimed.
-    pub fn start_from(&mut self, setup: Setup, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn start_from(&mut self, setup: Setup, window: &mut Window, cx: &mut Context<Self>) {
         crate::prefs::set(cx, ViewPreference::LocalMode(Some(Mode::Board)));
         self.replace_game(setup, None, window, cx);
     }

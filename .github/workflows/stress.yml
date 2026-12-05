@@ -2,7 +2,7 @@ name: Stress
 # The app's and the core's tests oversubscribed, several times over, on every platform: timing races
 # show up here as failures with a test name, nightly, instead of as a red run on main. Four of the
 # six CI failures on main from 2026-10-29 to 2026-11-06 were such races, three of them on Windows.
-# A failure here is a bug to fix with a regression (GUARDRAILS.md), never a test to retry.
+# A failure here is a bug to fix with a regression, never a test to retry.
 on:
   schedule:
     - cron: '41 2 * * *'
@@ -38,8 +38,8 @@ jobs:
       - uses: ./.github/actions/install-tools
         with:
           tools: cargo-nextest
-      # Four times as many tests at once as the runner has cores, as GUARDRAILS.md's
-      # `--test-threads=40` does on a 10-core Mac.
+      # Four times as many tests at once as the runner has cores, as `--test-threads=40` does
+      # on a 10-core Mac.
       - name: Oversubscribed tests
         shell: bash
         env:
@@ -47,7 +47,8 @@ jobs:
         run: |
           case "$STRESS_COUNT" in ''|*[!0-9]*) echo "::error::count must be a number"; exit 1;; esac
           threads=$(( $(nproc 2>/dev/null || sysctl -n hw.ncpu) * 4 ))
-          cargo nextest run -p kchess-gpui -p kchess-core -p kchess-service --locked \
+          cargo nextest run -p kchess-gpui -p kchess-core -p kchess-core-lichess -p kchess-service \
+            --locked \
             --test-threads "$threads" --stress-count "$STRESS_COUNT"
 
   # A scheduled run's failure opens an issue, and its next pass closes it (.github/actions/scheduled-report).

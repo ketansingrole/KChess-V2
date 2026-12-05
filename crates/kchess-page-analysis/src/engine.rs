@@ -84,7 +84,7 @@ impl AnalysisPage {
     }
 
     /// Start following the board with the engine (the page is shown).
-    pub fn attach(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn attach(&mut self, cx: &mut Context<Self>) {
         if self.attached {
             return;
         }
@@ -118,7 +118,7 @@ impl AnalysisPage {
     }
 
     /// Stop the engine when the page is left.
-    pub fn detach(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn detach(&mut self, cx: &mut Context<Self>) {
         if !self.attached {
             return;
         }

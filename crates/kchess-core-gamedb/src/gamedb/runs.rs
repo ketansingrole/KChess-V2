@@ -36,7 +36,7 @@ impl Runs {
     }
 
     /// One run, which `write` writes in order.
-    pub fn spill(
+    pub(crate) fn spill(
         &mut self,
         write: impl FnOnce(&mut BufWriter<File>) -> std::io::Result<()>,
     ) -> Result<()> {

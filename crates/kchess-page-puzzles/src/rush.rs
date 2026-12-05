@@ -71,7 +71,7 @@ pub(crate) enum Stage {
     Over,
 }
 
-pub struct PuzzleRush {
+pub(crate) struct PuzzleRush {
     configs: &'static BTreeMap<String, RushConfig>,
     choices: &'static [String],
     choice: String,
@@ -100,7 +100,7 @@ pub struct PuzzleRush {
 }
 
 impl PuzzleRush {
-    pub fn new(
+    pub(crate) fn new(
         stats: Entity<PuzzleStats>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -299,7 +299,7 @@ impl PuzzleRush {
     }
 
     /// A timed or survival run is going: a restart ends it.
-    pub fn running(&self) -> bool {
+    pub(crate) fn running(&self) -> bool {
         self.stage == Stage::Running
     }
 
@@ -969,7 +969,7 @@ impl PuzzleRush {
     }
 
     /// Leaving the tab ends a run, as unmounting it does.
-    pub fn leave(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn leave(&mut self, cx: &mut Context<Self>) {
         if self.stage == Stage::Running {
             self.end_run(cx);
         }

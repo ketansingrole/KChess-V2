@@ -252,7 +252,7 @@ use crate::tasks::aborted;
 
 /// The cooldown a 429 starts: `Retry-After` in seconds, at most 5 minutes; 60 seconds when the
 /// header is missing or not a number, and at least a second when it says 0.
-pub fn cooldown_for(headers: &HeaderMap) -> Duration {
+pub(crate) fn cooldown_for(headers: &HeaderMap) -> Duration {
     let seconds = headers
         .get(reqwest::header::RETRY_AFTER)
         .and_then(|value| value.to_str().ok())
@@ -303,7 +303,7 @@ impl Policy {
 
     /// The policy of one lookup origin (the explorer, the tablebase): a request during a
     /// cooldown fails at once with how long is left, by `now`.
-    pub fn for_lookups(
+    pub(crate) fn for_lookups(
         host: Arc<dyn Host>,
         http: impl Into<crate::net::Http>,
         lifetime: CancellationToken,

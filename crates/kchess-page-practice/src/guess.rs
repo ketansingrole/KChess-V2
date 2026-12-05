@@ -182,7 +182,7 @@ fn engine_of(view: &mut GuessMoves) -> &mut PositionEngine {
 }
 
 impl GuessMoves {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> GuessMoves {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> GuessMoves {
         let board = cx.new(|_| {
             ChessBoard::new(view::board_state(
                 &Setup::standard(),
@@ -263,7 +263,7 @@ impl GuessMoves {
     }
 
     /// Guess through a game's PGN as `side` (the side chosen last when none is given).
-    pub fn load(&mut self, pgn: &str, side: Option<Color>, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn load(&mut self, pgn: &str, side: Option<Color>, cx: &mut Context<Self>) -> bool {
         match Game::from_pgn(pgn) {
             Ok(game) => {
                 if let Some(side) = side {
@@ -1242,7 +1242,7 @@ impl Render for GuessMoves {
 
 /// A PGN's moves and start as guessing would play them through, or why it cannot be guessed;
 /// Visualise reads the famous games with it too.
-pub fn loaded(pgn: &str) -> Result<(Vec<String>, Setup), &'static str> {
+pub(crate) fn loaded(pgn: &str) -> Result<(Vec<String>, Setup), &'static str> {
     Game::from_pgn(pgn).map(|game| (game.moves, game.setup))
 }
 

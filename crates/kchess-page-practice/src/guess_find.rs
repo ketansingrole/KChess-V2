@@ -21,11 +21,11 @@ use kchess_ui::icon;
 use kchess_ui_board::game_rows::{RowDetail, game_row};
 
 /// A game picked to guess through, as the side to guess.
-pub enum Found {
+pub(crate) enum Found {
     Game { pgn: String, side: Color },
 }
 
-pub struct GameFinder {
+pub(crate) struct GameFinder {
     input: Entity<InputState>,
     /// Players whose names start with what is typed.
     names: NameMatches,
@@ -44,7 +44,7 @@ pub struct GameFinder {
 impl EventEmitter<Found> for GameFinder {}
 
 impl GameFinder {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> GameFinder {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> GameFinder {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Lichess username"));
         let databases = cx.new(|cx| DatabaseFinder::new(window, cx));
         let mut subscriptions = vec![cx.subscribe_in(
@@ -278,7 +278,7 @@ impl GameFinder {
 
 /// The famous games under the list's eras: a game's name, or its players, then the year. `pick`
 /// is called with the game's PGN and the side to guess it as, its winner's.
-pub fn famous_games(
+pub(crate) fn famous_games(
     pick: impl Fn(&str, Color, &mut Window, &mut App) + Clone + 'static,
     palette: &Palette,
 ) -> Div {

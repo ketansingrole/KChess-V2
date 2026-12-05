@@ -4,6 +4,7 @@
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
 #![cfg_attr(
     test,
     allow(
@@ -24,22 +25,69 @@ use kchess_ui_board::{
 };
 
 mod classics;
-pub mod coordinates;
 mod endgame_board;
-pub mod endgame_drills;
-pub mod endgame_lesson;
 mod endgames;
 mod engine_move;
-pub mod guess;
 mod guess_db;
 mod guess_find;
-mod knight;
-pub mod mistakes;
-pub mod repertoire;
-pub mod run;
-mod square_color;
+mod run;
 mod under_board;
-pub mod visualise;
+// The trainers whose views the app's end-to-end tests read through `PracticePage`'s accessors
+// (`test-support`): their views are public, and reachable only with that feature.
+#[cfg_attr(
+    not(feature = "test-support"),
+    allow(unreachable_pub, reason = "public for the end-to-end tests")
+)]
+mod coordinates;
+#[cfg_attr(
+    not(feature = "test-support"),
+    allow(unreachable_pub, reason = "public for the end-to-end tests")
+)]
+mod endgame_drills;
+#[cfg_attr(
+    not(feature = "test-support"),
+    allow(unreachable_pub, reason = "public for the end-to-end tests")
+)]
+mod endgame_lesson;
+#[cfg_attr(
+    not(feature = "test-support"),
+    allow(unreachable_pub, reason = "public for the end-to-end tests")
+)]
+mod guess;
+#[cfg_attr(
+    not(feature = "test-support"),
+    allow(unreachable_pub, reason = "public for the end-to-end tests")
+)]
+mod knight;
+#[cfg_attr(
+    not(feature = "test-support"),
+    allow(unreachable_pub, reason = "public for the end-to-end tests")
+)]
+mod mistakes;
+#[cfg_attr(
+    not(feature = "test-support"),
+    allow(unreachable_pub, reason = "public for the end-to-end tests")
+)]
+mod repertoire;
+#[cfg_attr(
+    not(feature = "test-support"),
+    allow(unreachable_pub, reason = "public for the end-to-end tests")
+)]
+mod square_color;
+#[cfg_attr(
+    not(feature = "test-support"),
+    allow(unreachable_pub, reason = "public for the end-to-end tests")
+)]
+mod visualise;
+
+pub use repertoire::train_opening;
+// What the app's end-to-end tests name.
+#[cfg(feature = "test-support")]
+pub use {
+    coordinates::Coordinates,
+    mistakes::MistakeAction,
+    visualise::{Expected, Visualise},
+};
 
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
@@ -181,7 +229,7 @@ impl Focusable for PracticePage {
 }
 
 impl PracticePage {
-    pub fn new(cx: &mut Context<Self>) -> PracticePage {
+    pub(crate) fn new(cx: &mut Context<Self>) -> PracticePage {
         PracticePage {
             coordinates: None,
             colors: None,
@@ -368,7 +416,7 @@ impl PracticePage {
     }
 
     /// Show `tab`, as its pill does.
-    pub fn show_tab(&mut self, tab: Tab, _: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn show_tab(&mut self, tab: Tab, _: &mut Window, cx: &mut Context<Self>) {
         tab.store(cx);
         cx.notify();
     }
@@ -692,11 +740,6 @@ pub fn practise_tactic(
     kchess_ui_nav::shell::show::<PracticePage>(window, cx, move |practice, window, cx| {
         practice.practise_tactic(query, tactic, window, cx)
     });
-}
-
-/// The missed endgames due again, on Practice.
-pub fn missed_endgames(window: &mut Window, cx: &mut App) {
-    kchess_ui_nav::link::follow(Link::MissedEndgames, window, cx);
 }
 
 /// Guess the move through a game's PGN as `side`, on Practice.

@@ -5,6 +5,7 @@
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
 #![cfg_attr(
     test,
     allow(
@@ -41,9 +42,13 @@ mod page;
 mod practice;
 mod review;
 mod study;
-pub mod study_bar;
+mod study_bar;
 mod tree_view;
 mod view;
+
+// What the app's end-to-end tests name.
+#[cfg(feature = "test-support")]
+pub use study_bar::save_game;
 
 use crate::game::surface::TakesKeys as _;
 use crate::game::tree::TreePgn as _;
@@ -105,8 +110,6 @@ pub const KEYS: &[PageKey<AnalysisKey>] = &[
     },
 ];
 
-#[cfg(any(test, feature = "test-support"))]
-pub use load::board;
 pub use load::{init, new_board, open_linked, open_study, open_synced, replace};
 pub use review::Opening;
 
@@ -258,11 +261,7 @@ fn game_over(position: Option<&VariantPosition>) -> Option<&'static str> {
 /// The result of a position that ends the game: "1-0", "0-1" or "½-½".
 fn result_of(position: &VariantPosition) -> &'static str {
     let info = kchess_domain::position::info(position);
-    match info
-        .outcome
-        .as_ref()
-        .and_then(|outcome| outcome["winner"].as_str())
-    {
+    match info.outcome.and_then(|outcome| outcome.winner) {
         Some("white") => "1-0",
         Some("black") => "0-1",
         _ => "½-½",
@@ -610,7 +609,7 @@ impl AnalysisPage {
         );
     }
 
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> AnalysisPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> AnalysisPage {
         let (root, path, orientation) = (TreeNode::new(None), String::new(), Color::White);
         let page = cx.weak_entity();
         let study_bar = cx.new(|cx| StudyBar::new(page, window, cx));
@@ -1010,7 +1009,7 @@ impl AnalysisPage {
 
     /// Analyse a position set up in the board editor, facing as it did there.
     /// The board editor's position, in its variant. False when the board cannot take it.
-    pub fn analyse_setup(
+    pub(crate) fn analyse_setup(
         &mut self,
         setup: &Setup,
         orientation: Color,
@@ -1085,11 +1084,11 @@ impl AnalysisPage {
     }
 
     /// Whether the board holds edits its study has not been sent yet.
-    pub fn unsaved_study_edits(&self) -> bool {
+    pub(crate) fn unsaved_study_edits(&self) -> bool {
         !self.study.is_empty() && self.root.pgn_text() != self.study_pgn
     }
 
-    pub fn study_error(&self) -> Option<&str> {
+    pub(crate) fn study_error(&self) -> Option<&str> {
         self.study_error.as_deref()
     }
 
@@ -1108,7 +1107,7 @@ impl AnalysisPage {
     }
 
     /// The white and black players named in the headers, for a new study's name.
-    pub fn players(&self) -> Option<String> {
+    pub(crate) fn players(&self) -> Option<String> {
         let (white, black) = (self.header("White"), self.header("Black"));
         (!white.is_empty() && !black.is_empty()).then(|| format!("{white} – {black}"))
     }
@@ -1122,7 +1121,7 @@ impl AnalysisPage {
     /// The game saved from the board at `navigation` is `game` of a database, unless another
     /// document took the board meanwhile: it once became that game, and its Save changes then
     /// wrote over it.
-    pub fn saved_to_database(
+    pub(crate) fn saved_to_database(
         &mut self,
         game: DatabaseGame,
         navigation: u64,
@@ -1139,12 +1138,12 @@ impl AnalysisPage {
         cx.notify();
     }
 
-    pub fn navigation(&self) -> u64 {
+    pub(crate) fn navigation(&self) -> u64 {
         self.navigation
     }
 
     /// The board holds moves no study keeps, so replacing it asks first.
-    pub fn unsaved(&self) -> bool {
+    pub(crate) fn unsaved(&self) -> bool {
         self.study.is_empty() && !self.root.children.is_empty()
     }
 

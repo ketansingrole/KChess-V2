@@ -38,26 +38,26 @@ const COURSE_GROUPS: [&str; 3] = ["Checkmates", "Pawn endgames", "Rook endgames"
 const CARD_MIN: Pixels = px(300.);
 const CARD_GAP: Pixels = px(12.);
 
-pub use kchess_domain::training::endgames::EndgameDrill as Drill;
-pub use kchess_domain::training::lessons::{Chapter, Course, Step};
+pub(crate) use kchess_domain::training::endgames::EndgameDrill as Drill;
+pub(crate) use kchess_domain::training::lessons::{Chapter, Course, Step};
 
 /// The endgame drills against Stockfish.
-pub fn drills() -> &'static [Drill] {
+pub(crate) fn drills() -> &'static [Drill] {
     &kchess_domain::training::data::data().endgame_drills
 }
 
 /// The checkmate and endgame courses.
-pub fn courses() -> &'static [Course] {
+pub(crate) fn courses() -> &'static [Course] {
     &kchess_domain::training::lessons::data().courses
 }
 
 /// A drill or chapter finished at least once.
-pub fn finished(summary: Option<&RunSummary>, id: &str) -> bool {
+pub(crate) fn finished(summary: Option<&RunSummary>, id: &str) -> bool {
     super::run::best(summary, id).unwrap_or(0.) > 0.
 }
 
 /// What a course or the drills tell the hub.
-pub enum TrainerEvent {
+pub(crate) enum TrainerEvent {
     Back,
     /// A chapter was finished: the lessons' summary as the core now keeps it.
     Saved(RunSummary),
@@ -88,7 +88,7 @@ fn course_icon(id: &str) -> Icon {
 /// played there. Its id is the position's: Your games is written again as games sync, which
 /// numbers its games afresh, so a game's id there would hand this drill's runs (finished, and
 /// when it is due again) to another game's endgame, or to none.
-pub fn your_drill(endgame: &YourEndgame) -> Drill {
+pub(crate) fn your_drill(endgame: &YourEndgame) -> Drill {
     let dots = if endgame.side == "white" { "." } else { "..." };
     let outcome = match (endgame.goal.as_str(), endgame.became.as_str()) {
         ("win", "draw") => "only draws",
@@ -109,7 +109,7 @@ pub fn your_drill(endgame: &YourEndgame) -> Drill {
     }
 }
 
-pub struct Endgames {
+pub(crate) struct Endgames {
     lessons: Option<RunSummary>,
     drill_summary: Option<RunSummary>,
     drills: Option<Entity<EndgameDrills>>,
@@ -135,7 +135,7 @@ pub struct Endgames {
 }
 
 impl Endgames {
-    pub fn new(cx: &mut Context<Self>) -> Endgames {
+    pub(crate) fn new(cx: &mut Context<Self>) -> Endgames {
         let databases = cx
             .global::<kchess_ui_board::game_db::GameDbHandle>()
             .0

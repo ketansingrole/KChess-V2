@@ -6,6 +6,7 @@
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
 #![cfg_attr(
     test,
     allow(
@@ -49,7 +50,13 @@ use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::Page;
 use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, side_padding};
 
-pub mod lichess;
+// Its activity card is public for the end-to-end tests, which read it through
+// `HomePage::activity` (`test-support`), and reachable only with that feature.
+#[cfg_attr(
+    not(feature = "test-support"),
+    allow(unreachable_pub, reason = "public for the end-to-end tests")
+)]
+mod lichess;
 
 /// A game's variant by name, when it is not standard chess.
 fn variant_of(game: &PlayedGame) -> Option<String> {
@@ -252,7 +259,7 @@ fn about(
 }
 
 impl HomePage {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> HomePage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> HomePage {
         let played = cx.global::<PlayedHandle>().0.clone();
         // The last game's opening shows only while opening names are.
         let settings = cx.global::<crate::settings::SettingsHandle>().0.clone();
@@ -576,7 +583,7 @@ impl HomePage {
 
     /// Read the unfinished computer game (that session alone: the whole library replays every
     /// played game) and the accounts again (the page was shown).
-    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn refresh(&mut self, cx: &mut Context<Self>) {
         crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
         if let Some((account, activity)) = &self.activity {
             let account = account.clone();
