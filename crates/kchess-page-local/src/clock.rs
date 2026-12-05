@@ -169,6 +169,7 @@ impl LocalPage {
         let moves = self.clock.moves.get(side);
         let rotation = Self::rotation(side, cx);
         if rotation == 0
+            // gpui-lints: allow(assign_in_render) a cache of textures drawn at the window's scale, let go once unturned
             && let Some((_, old)) = self.turned.remove(&index)
         {
             cx.drop_image(old, Some(window));
@@ -272,6 +273,7 @@ impl LocalPage {
             )
             .ok()
             .inspect(|image| {
+                // gpui-lints: allow(assign_in_render) a cache of textures drawn at the window's scale, made as drawn
                 if let Some((_, old)) = self.turned.insert(index, (key, image.clone())) {
                     cx.drop_image(old, Some(window));
                 }
