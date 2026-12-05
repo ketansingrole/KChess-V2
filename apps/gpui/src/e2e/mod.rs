@@ -99,6 +99,9 @@ fn a_frame_that_waits_outside_the_main_thread_fails() {
 /// How often a wait looks again.
 const POLL: Duration = Duration::from_millis(5);
 
+/// The free space every test's disk has (`room::PinnedFreeSpace`), whatever the real one has.
+const ROOMY: u64 = 1024 * 1024 * 1024 * 1024;
+
 /// The app, started over its own profile in a headless window.
 pub struct Harness {
     pub cx: TestAppContext,
@@ -294,6 +297,11 @@ impl Harness {
             // click could otherwise land on a dialog still sliding in and be lost (seen once
             // dependencies were optimized and the tests outran the 250 ms slide).
             cx.set_reduce_motion(true);
+            // A download asks first when the disk would be left almost full (`room`), and the
+            // disk is the one running the tests: one filled by a build made
+            // `the_broadcast_games_are_downloaded_and_listed` wait for that question until it
+            // timed out. Every test has room, then, unless it pins less.
+            cx.set_global(crate::room::PinnedFreeSpace(ROOMY));
         });
         // A restart opens the profile in the same process, where the earlier core may still be
         // letting it go (quit waits for it only so long); a relaunched app is a new process.
