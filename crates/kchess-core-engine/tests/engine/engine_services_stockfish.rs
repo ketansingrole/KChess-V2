@@ -5,10 +5,10 @@ use crate::support;
 
 use std::sync::Arc;
 
-use kchess_core::engine::EngineContext;
-use kchess_core::engine::managed::Target;
-use kchess_core::engine::search::Search;
-use kchess_core::engine::status::EngineLocations;
+use kchess_core_engine::engine::EngineContext;
+use kchess_core_engine::engine::managed::Target;
+use kchess_core_engine::engine::search::Search;
+use kchess_core_engine::engine::status::EngineLocations;
 use serde_json::json;
 
 #[tokio::test]

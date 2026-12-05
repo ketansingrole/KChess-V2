@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use futures_util::poll;
 use kchess_contracts::error::CoreError;
-use kchess_core::engine::scheduler::{Priority, Scheduler};
-use kchess_core::engine::uci::search_cancelled;
+use kchess_core_engine::engine::scheduler::{Priority, Scheduler};
+use kchess_core_engine::engine::uci::search_cancelled;
 use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
@@ -123,7 +123,7 @@ async fn an_aborted_signal_never_starts_work() {
 #[tokio::test]
 async fn every_lease_refreshes_the_battery_reading() {
     struct Counted(std::sync::Arc<AtomicUsize>);
-    impl kchess_core::engine::scheduler::Power for Counted {
+    impl kchess_core_engine::engine::scheduler::Power for Counted {
         fn on_battery(&self) -> bool {
             false
         }
