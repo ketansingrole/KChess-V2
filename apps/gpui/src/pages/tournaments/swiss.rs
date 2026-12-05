@@ -79,7 +79,6 @@ pub struct SwissForm {
     /// An event being edited that has begun: its start is not offered.
     started: bool,
     saving: crate::loading::Loading,
-    reconnect: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -219,7 +218,6 @@ impl SwissForm {
                 summary.status != kchess_contracts::types::TournamentStatus::Created
             }),
             saving: Default::default(),
-            reconnect: false,
             _subscriptions: subscriptions,
         }
     }
@@ -273,7 +271,6 @@ impl SwissForm {
             return;
         }
         let turn = self.saving.start();
-        self.reconnect = false;
         cx.notify();
         let account = Username(self.account.clone());
         let swiss = self.swiss(cx);
@@ -300,23 +297,19 @@ impl SwissForm {
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.saving.settle(turn, "tournaments", &answer) {
+                if !this.saving.settle_reply(turn, "tournaments", &answer) {
                     return;
                 }
-                match answer {
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Ok(Reply::Done(saved)) => {
-                        window.close_dialog(cx);
-                        page.update(cx, |page, cx| {
-                            if editing {
-                                page.edited(window, cx)
-                            } else {
-                                page.created(&saved, window, cx)
-                            }
-                        })
-                        .ok();
-                    }
-                    Err(_) => {}
+                if let Ok(Reply::Done(saved)) = answer {
+                    window.close_dialog(cx);
+                    page.update(cx, |page, cx| {
+                        if editing {
+                            page.edited(window, cx)
+                        } else {
+                            page.created(&saved, window, cx)
+                        }
+                    })
+                    .ok();
                 }
                 cx.notify();
             })
@@ -463,7 +456,7 @@ impl Render for SwissForm {
                 &palette,
             ))
             .child(self.render_rated(cx))
-            .when(self.reconnect, |form| {
+            .when(self.saving.needs_reconnect(), |form| {
                 form.child(widgets::reconnect_banner(
                     "swiss-reconnect",
                     format!(
