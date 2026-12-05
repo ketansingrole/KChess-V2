@@ -35,7 +35,7 @@ const PREPARE_TIMEOUT: Duration = Duration::from_secs(120);
 /// Larger downloads are refused, both from the response header and while streaming.
 pub const MAX_DOWNLOAD_BYTES: u64 = 50 * 1024 * 1024;
 /// Total uncompressed size the archive may expand to.
-pub const MAX_EXTRACTED_BYTES: u64 = 200 * 1024 * 1024;
+pub(crate) const MAX_EXTRACTED_BYTES: u64 = 200 * 1024 * 1024;
 const MODEL_FOLDER: &str = "model";
 const MARKER_FILE: &str = "model.json";
 /// What earlier releases published (a repacked archive for the browser recognizer), removed by
@@ -61,7 +61,7 @@ pub struct VoiceModel {
 
 impl VoiceModel {
     /// The Vosk English model.
-    pub fn official() -> VoiceModel {
+    pub(crate) fn official() -> VoiceModel {
         VoiceModel {
             name: "vosk-model-small-en-us-0.15".into(),
             url: crate::sources::VOSK_MODEL.url.into(),
@@ -99,7 +99,7 @@ pub type Listener = Arc<dyn Fn(&Progress) + Send + Sync>;
 
 /// The voice folder of the profile whose data directory is `data_dir`, which the model cache
 /// prepares the model in.
-pub fn cache_dir(data_dir: &Path) -> PathBuf {
+pub(crate) fn cache_dir(data_dir: &Path) -> PathBuf {
     data_dir.join("voice")
 }
 
@@ -275,7 +275,7 @@ impl VoiceModelCache {
     /// starts no other. The core calls it before releasing the profile: a preparation that
     /// outlived it once went on writing the voice folder while another process opened the
     /// profile and prepared the model too.
-    pub async fn shutdown(&self) {
+    pub(crate) async fn shutdown(&self) {
         self.inner.closing.cancel();
         let pending = self.lock().pending.clone();
         if let Some(pending) = pending {
@@ -287,7 +287,7 @@ impl VoiceModelCache {
     /// the next `ensure` downloads it again. Refused while a preparation runs. The removal holds
     /// the preparation's place, so an `ensure` meanwhile fails rather than publishing into a
     /// folder being removed.
-    pub async fn delete(&self) -> Result<()> {
+    pub(crate) async fn delete(&self) -> Result<()> {
         let removal = {
             let mut state = self.lock();
             if state.pending.is_some() {

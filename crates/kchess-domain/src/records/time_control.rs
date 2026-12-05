@@ -10,7 +10,7 @@ pub fn total_seconds(minutes: f64, increment: f64) -> f64 {
 }
 
 /// The Lichess speed of a time control set in minutes (`crate::time_control::speed`).
-pub fn speed_for(minutes: f64, increment: f64) -> Speed {
+pub(crate) fn speed_for(minutes: f64, increment: f64) -> Speed {
     time_control::speed(minutes * 60.0, increment)
 }
 

@@ -20,8 +20,8 @@ use tokio_util::sync::CancellationToken;
 fn service(base: &str, tokens: Arc<MemoryTokens>) -> Arc<Lichess> {
     let host = Arc::new(Recording::default());
     let policy = Policy::with_timeout(
-        Arc::clone(&host) as Arc<dyn kchess_core_lichess::host::Host>,
-        Arc::clone(&host) as Arc<dyn kchess_core_lichess::usage::Meter>,
+        Arc::clone(&host) as Arc<dyn kchess_core_base::host::Host>,
+        Arc::clone(&host) as Arc<dyn kchess_core_store::usage::Meter>,
         http_client(),
         CancellationToken::new(),
         Duration::from_secs(5),
@@ -32,7 +32,7 @@ fn service(base: &str, tokens: Arc<MemoryTokens>) -> Arc<Lichess> {
         capabilities_for(&host),
         MemoryStore::with_accounts(&[("Alice", true)]),
         tokens,
-        host as Arc<dyn kchess_core_lichess::host::Host>,
+        host as Arc<dyn kchess_core_base::host::Host>,
     ))
 }
 

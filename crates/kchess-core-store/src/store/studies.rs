@@ -225,7 +225,7 @@ fn read_command_studies(db: &Connection, command: &StudyCommand) -> Result<Vec<S
 }
 
 /// Another window saved the study after this one read it (`docs/shared-core.md`).
-pub const STALE_STUDY: &str =
+pub(crate) const STALE_STUDY: &str =
     "This study was changed in another KChess window. Reload it to see the latest version.";
 
 /// A chapter save based on the chapter as the window last read or wrote it (`based_on`, its PGN)

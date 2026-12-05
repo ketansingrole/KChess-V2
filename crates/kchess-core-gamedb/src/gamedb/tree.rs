@@ -36,7 +36,7 @@ pub struct Stats {
 }
 
 impl Stats {
-    pub fn of(game: i64, outcome: Outcome, rating: Option<u16>, date: u32) -> Stats {
+    pub(crate) fn of(game: i64, outcome: Outcome, rating: Option<u16>, date: u32) -> Stats {
         let mut stats = Stats {
             best_game: game,
             best_elo: rating.unwrap_or(0),
@@ -57,7 +57,7 @@ impl Stats {
         stats
     }
 
-    pub fn add(&mut self, other: &Stats) {
+    pub(crate) fn add(&mut self, other: &Stats) {
         self.white += other.white;
         self.draws += other.draws;
         self.black += other.black;
@@ -73,7 +73,7 @@ impl Stats {
         }
     }
 
-    pub fn games(&self) -> u64 {
+    pub(crate) fn games(&self) -> u64 {
         u64::from(self.white) + u64::from(self.draws) + u64::from(self.black)
     }
 }
@@ -137,7 +137,7 @@ fn read_record(input: &mut impl Read) -> std::io::Result<Option<(u64, u16, Stats
 }
 
 /// The tree an import adds, gathered in memory up to `capacity` rows and in run files beyond.
-pub struct TreeBuilder {
+pub(crate) struct TreeBuilder {
     rows: HashMap<(u64, u16), Stats>,
     capacity: usize,
     runs: super::runs::Runs,
@@ -151,7 +151,7 @@ impl TreeBuilder {
     /// Run files go in a private directory inside `parent` (the profile's databases folder, on
     /// the same disk as the database), removed with the builder.
     /// The map takes its full size at once: growing would hold the old table beside the new.
-    pub fn new(parent: &std::path::Path, capacity: usize) -> Result<TreeBuilder> {
+    pub(crate) fn new(parent: &std::path::Path, capacity: usize) -> Result<TreeBuilder> {
         Ok(TreeBuilder {
             rows: HashMap::with_capacity(capacity),
             capacity: capacity.max(1),
@@ -161,7 +161,7 @@ impl TreeBuilder {
 
     /// One finished game's move from a position. A lone row is read back from its one game, so a
     /// game that counts in no result is never added.
-    pub fn add(&mut self, key: u64, mv: u16, stats: &Stats) -> Result<()> {
+    pub(crate) fn add(&mut self, key: u64, mv: u16, stats: &Stats) -> Result<()> {
         // A row starts as its first game, not as an empty row: an unrated game's rating (0)
         // never beats an empty row's, so it would never become the row's best game.
         self.rows
@@ -232,7 +232,12 @@ impl TreeBuilder {
     /// Writes the tree into `db`: a move only one game played as that game's `lone` row, the
     /// rest as `tree` rows. Adding to an earlier import's rows sums them, a `lone` row becoming a
     /// `tree` row once a second game plays its move. The caller holds the transaction, if any.
-    pub fn write(self, db: &Connection, adding: bool, cancelled: &dyn Fn() -> bool) -> Result<u64> {
+    pub(crate) fn write(
+        self,
+        db: &Connection,
+        adding: bool,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<u64> {
         let mut written = 0u64;
         self.merged(|key, mv, s| {
             if written.is_multiple_of(65_536) && cancelled() {
@@ -357,7 +362,7 @@ pub struct TreeMove {
 }
 
 /// The moves played from the position `key`, most played first.
-pub fn moves(db: &Connection, key: u64) -> Result<Vec<TreeMove>> {
+pub(crate) fn moves(db: &Connection, key: u64) -> Result<Vec<TreeMove>> {
     let mut query = db
         .prepare_cached(
             "SELECT mv, white, draws, black, elo_sum, elo_n, best_game, best_elo, last_game,

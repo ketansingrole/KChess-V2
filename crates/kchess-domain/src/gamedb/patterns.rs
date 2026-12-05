@@ -7,7 +7,7 @@ use shakmaty::variant::VariantPosition;
 use shakmaty::{Bitboard, Board, Color, File, Position, Rank, Role, Square};
 
 /// The plies a balance or a structure must last.
-pub const HOLD: usize = 4;
+pub(crate) const HOLD: usize = 4;
 
 /// Each side's pieces of a material balance.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -117,7 +117,7 @@ fn at(color: Color, file: File, rank: Rank) -> Square {
 }
 
 impl Structure {
-    pub const ALL: [Structure; 5] = [
+    pub(crate) const ALL: [Structure; 5] = [
         Structure::IsolatedQueenPawn,
         Structure::HangingPawns,
         Structure::Carlsbad,

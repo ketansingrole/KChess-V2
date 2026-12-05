@@ -128,7 +128,7 @@ impl<'de> Deserialize<'de> for HostAsk {
 
 impl HostAsk {
     /// The event payload it crosses as.
-    pub fn to_value(&self) -> Value {
+    pub(crate) fn to_value(&self) -> Value {
         serde_json::json!({
             "id": self.id,
             "kind": self.request.kind(),

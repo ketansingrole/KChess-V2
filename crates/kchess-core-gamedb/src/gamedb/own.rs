@@ -41,11 +41,11 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{DatabaseSource, ProfileArea, ProfileChange};
 
 /// The database's id, which the explorer's choice of database keeps.
-pub const OWN_ID: &str = "own";
+pub(crate) const OWN_ID: &str = "own";
 /// Its name, as every list shows it.
-pub const OWN_NAME: &str = "Your games";
+pub(crate) const OWN_NAME: &str = "Your games";
 /// How long the games stay unchanged before the database follows them.
-pub const QUIET: Duration = Duration::from_secs(2);
+pub(crate) const QUIET: Duration = Duration::from_secs(2);
 /// Tree rows a rebuild holds in memory, some 15 MB: the own games are a few thousand, and a
 /// larger tree spills to run files as an import's does.
 const TREE_ROWS: usize = 229_376;

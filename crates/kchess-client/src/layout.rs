@@ -66,7 +66,7 @@ impl Layout {
     }
 
     /// The app's own profile (`kchess_delta::installed::own_profile`).
-    pub fn own_profile(&self) -> PathBuf {
+    pub(crate) fn own_profile(&self) -> PathBuf {
         installed::own_profile(|name| self.var(name))
     }
 
@@ -78,7 +78,7 @@ impl Layout {
     }
 
     /// Whether `profile` is another than the app's own.
-    pub fn isolated(&self, profile: &Path) -> bool {
+    pub(crate) fn isolated(&self, profile: &Path) -> bool {
         profile != self.own_profile()
     }
 

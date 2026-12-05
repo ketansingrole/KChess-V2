@@ -17,7 +17,7 @@ use kchess_contracts::error::{CoreError, Result};
 /// The identity of the bundled engine, the official Stockfish shipped beside the app. It never
 /// changes within a build, and differs from the WebAssembly build's (`stockfish-19-lite`) that early
 /// releases bundled, so analyses cached in a profile it used never mix the two engines.
-pub const BUNDLED_ENGINE_IDENTITY: &str = "stockfish-native";
+pub(crate) const BUNDLED_ENGINE_IDENTITY: &str = "stockfish-native";
 
 /// What the host supplies to find and start engines.
 #[derive(Clone, Debug)]
@@ -32,7 +32,7 @@ pub struct EngineLocations {
     pub variant: PathBuf,
 }
 
-pub use kchess_contracts::types::EngineStatus;
+pub(crate) use kchess_contracts::types::EngineStatus;
 
 /// The engine the computer would use: a configured executable that is executable, else the
 /// bundled one. Not ready when neither is.
@@ -84,7 +84,7 @@ pub async fn engine_status(
 
 /// Fairy-Stockfish's `UCI_Variant` for a Lichess variant key; `None` for standard chess and
 /// Chess960, which Stockfish analyses.
-pub fn fairy_variant(variant: &str) -> Option<&'static str> {
+pub(crate) fn fairy_variant(variant: &str) -> Option<&'static str> {
     kchess_domain::variant::Variant::from_key(variant)?.fairy_name()
 }
 
@@ -162,25 +162,25 @@ pub async fn engine_identity(status: &EngineStatus) -> Result<String> {
 }
 
 /// The downloaded engine's executable in `managed_dir`.
-pub fn managed_path(managed_dir: &Path) -> PathBuf {
+pub(crate) fn managed_path(managed_dir: &Path) -> PathBuf {
     managed_dir.join(executable_name())
 }
 
 /// Whether a search is running, or a move was computed within `within_ms` of `now` (milliseconds
 /// since the epoch). `last_move_at` is 0 before any move.
-pub fn computer_playing(active: bool, last_move_at: i64, within_ms: i64, now: i64) -> bool {
+pub(crate) fn computer_playing(active: bool, last_move_at: i64, within_ms: i64, now: i64) -> bool {
     active || now.saturating_sub(last_move_at) < within_ms
 }
 
 /// The engine paths the frontends may persist: the managed engine, or one the user picked in the
 /// native file dialog this session (or that is already saved).
 #[derive(Default)]
-pub struct EngineTrust {
+pub(crate) struct EngineTrust {
     paths: Mutex<HashSet<OsString>>,
 }
 
 impl EngineTrust {
-    pub fn trust(&self, path: &Path) {
+    pub(crate) fn trust(&self, path: &Path) {
         self.with_paths(|paths| {
             paths.insert(path.as_os_str().to_os_string());
         });
@@ -194,7 +194,7 @@ impl EngineTrust {
         self.with_paths(|paths| paths.contains(path.as_os_str()))
     }
 
-    pub fn clear(&self) {
+    pub(crate) fn clear(&self) {
         self.with_paths(HashSet::clear);
     }
 

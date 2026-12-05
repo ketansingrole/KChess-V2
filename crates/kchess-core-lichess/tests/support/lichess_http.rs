@@ -12,11 +12,11 @@ use std::time::Duration;
 use futures_util::future::BoxFuture;
 use kchess_contracts::error::Result as CoreResult;
 use kchess_contracts::types::{LichessGame, StoredReview};
-use kchess_core_lichess::capabilities::Capabilities;
-use kchess_core_lichess::host::{Host, Level};
+use kchess_core_base::capabilities::Capabilities;
+use kchess_core_base::host::{Host, Level};
+use kchess_core_base::loopback::close_after_client;
 use kchess_core_lichess::lichess::accounts::{AccountRow, CachedValue, LichessStore};
 use kchess_core_lichess::lichess::client::TokenSource;
-use kchess_core_lichess::loopback::close_after_client;
 use serde_json::Value;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -351,7 +351,7 @@ impl Recording {
     }
 }
 
-impl kchess_core_lichess::usage::Meter for Recording {
+impl kchess_core_store::usage::Meter for Recording {
     fn count(
         &self,
         account: &str,
@@ -745,7 +745,7 @@ pub fn lichess_service_with_idle(
     use kchess_core_lichess::lichess::policy::Policy;
     let policy = Policy::with_timeout(
         Arc::clone(host) as Arc<dyn Host>,
-        Arc::clone(host) as Arc<dyn kchess_core_lichess::usage::Meter>,
+        Arc::clone(host) as Arc<dyn kchess_core_store::usage::Meter>,
         http_client(),
         tokio_util::sync::CancellationToken::new(),
         Duration::from_secs(5),

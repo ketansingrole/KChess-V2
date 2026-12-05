@@ -3,7 +3,7 @@
 //! CC0 file; the service streams it once, keeps a sample (`kchess_domain::puzzle::Sampler`) and
 //! stores it, so Storm, Streak, Rush and offline practice work without the original.
 
-pub mod attempts;
+pub(crate) mod attempts;
 pub mod queries;
 
 use kchess_contracts::CoreEvent;
@@ -88,7 +88,7 @@ struct Inner {
     ending: Mutex<()>,
 }
 
-pub struct PuzzleService {
+pub(crate) struct PuzzleService {
     inner: Arc<Inner>,
 }
 
@@ -205,7 +205,7 @@ impl Inner {
 }
 
 impl PuzzleService {
-    pub fn new(config: Config, host: Arc<dyn Host>, meter: Arc<dyn Meter>) -> PuzzleService {
+    pub(crate) fn new(config: Config, host: Arc<dyn Host>, meter: Arc<dyn Meter>) -> PuzzleService {
         let lane = Lane::new(
             "puzzles",
             LaneMessages {
@@ -233,7 +233,7 @@ impl PuzzleService {
         result
     }
 
-    pub async fn status(&self) -> Result<PuzzleDbStatus> {
+    pub(crate) async fn status(&self) -> Result<PuzzleDbStatus> {
         let running = self.inner.running().is_some();
         let result = self
             .inner
@@ -242,7 +242,7 @@ impl PuzzleService {
         self.logged("status", result)
     }
 
-    pub async fn query(&self, query: LocalPuzzleQuery) -> Result<Vec<Puzzle>> {
+    pub(crate) async fn query(&self, query: LocalPuzzleQuery) -> Result<Vec<Puzzle>> {
         let result = self
             .inner
             .with_db(move |db| queries::query_puzzles(db, &query, &mut random()))
@@ -250,7 +250,7 @@ impl PuzzleService {
         self.logged("query", result)
     }
 
-    pub async fn ladder(&self, query: LocalLadderQuery) -> Result<Vec<Puzzle>> {
+    pub(crate) async fn ladder(&self, query: LocalLadderQuery) -> Result<Vec<Puzzle>> {
         let result = self
             .inner
             .with_db(move |db| queries::query_ladder(db, &query, &mut random()))
@@ -277,7 +277,7 @@ impl PuzzleService {
         self.logged("recordAttempt", result)
     }
 
-    pub async fn progress(&self, query: PuzzleProgressQuery) -> Result<PuzzleProgress> {
+    pub(crate) async fn progress(&self, query: PuzzleProgressQuery) -> Result<PuzzleProgress> {
         let result = self
             .inner
             .with_db(move |db| attempts::progress(db, &query))
@@ -287,12 +287,12 @@ impl PuzzleService {
 
     /// The puzzles missed in the training log, each with when it comes back, the one due
     /// soonest first.
-    pub async fn schedule(&self) -> Result<Vec<PuzzleCard>> {
+    pub(crate) async fn schedule(&self) -> Result<Vec<PuzzleCard>> {
         let result = self.inner.with_db(attempts::schedule).await;
         self.logged("schedule", result)
     }
 
-    pub async fn delete(&self) -> Result<PuzzleDbStatus> {
+    pub(crate) async fn delete(&self) -> Result<PuzzleDbStatus> {
         let result = if self.inner.running().is_some() {
             Err(CoreError::new(
                 "Cancel the download before deleting puzzles.",
@@ -317,13 +317,13 @@ impl PuzzleService {
     }
 
     /// Stop a running download; it resolves with the current status.
-    pub fn cancel(&self) {
+    pub(crate) fn cancel(&self) {
         if let Some(download) = self.inner.running() {
             download.cancel.cancel();
         }
     }
 
-    pub async fn close(&self) {
+    pub(crate) async fn close(&self) {
         self.cancel();
         self.inner.lane.close().await;
     }
@@ -331,7 +331,7 @@ impl PuzzleService {
     /// Download, sample and store the puzzle database, reporting `puzzledb:progress`.
     /// Cancellation resolves with the current status: callers distinguish cancel from
     /// completion via the `puzzledb:progress` `cancelled`/`done` phase, not the result.
-    pub async fn install(&self, url: String) -> Result<PuzzleDbStatus> {
+    pub(crate) async fn install(&self, url: String) -> Result<PuzzleDbStatus> {
         let download = {
             let _ending = lock(&self.inner.ending);
             let mut running = lock(&self.inner.running);

@@ -49,7 +49,7 @@ pub struct OnlineConnection {
 
 impl OnlineConnection {
     /// The epoch, as the board compares it.
-    pub fn epoch(&self) -> f64 {
+    pub(crate) fn epoch(&self) -> f64 {
         self.session.as_f64().unwrap_or(f64::NAN)
     }
 
@@ -59,7 +59,7 @@ impl OnlineConnection {
     }
 
     /// The phases that mean the game is not reachable right now.
-    pub fn unreachable(&self) -> bool {
+    pub(crate) fn unreachable(&self) -> bool {
         matches!(
             self.phase,
             OnlinePhase::Checking

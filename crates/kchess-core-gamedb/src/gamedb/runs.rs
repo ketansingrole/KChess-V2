@@ -10,7 +10,7 @@ use std::path::Path;
 
 use kchess_contracts::error::{CoreError, Result};
 
-pub struct Runs {
+pub(crate) struct Runs {
     files: Vec<File>,
     temp: tempfile::TempDir,
     io: fn(std::io::Error) -> CoreError,
@@ -20,7 +20,11 @@ impl Runs {
     /// Run files go in a private directory inside `parent` (the profile's databases folder, on the
     /// same disk as the database) named from `prefix`, removed with the runs; `io` says what
     /// failed when the disk does.
-    pub fn new(parent: &Path, prefix: &str, io: fn(std::io::Error) -> CoreError) -> Result<Runs> {
+    pub(crate) fn new(
+        parent: &Path,
+        prefix: &str,
+        io: fn(std::io::Error) -> CoreError,
+    ) -> Result<Runs> {
         Ok(Runs {
             files: Vec::new(),
             temp: tempfile::Builder::new()
@@ -31,7 +35,7 @@ impl Runs {
         })
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.files.is_empty()
     }
 
@@ -57,7 +61,7 @@ impl Runs {
     }
 
     /// Every run's records in order, to `each`; `read` reads a run's next record, none at its end.
-    pub fn merge<T: Ord>(
+    pub(crate) fn merge<T: Ord>(
         self,
         read: impl Fn(&mut BufReader<File>) -> std::io::Result<Option<T>>,
         mut each: impl FnMut(T) -> Result<()>,

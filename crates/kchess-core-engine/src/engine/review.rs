@@ -42,7 +42,7 @@ use kchess_domain::training::uci_info::parse_info;
 /// Depth of the quick first pass, and of the review that is kept.
 const QUICK_DEPTH: u32 = 10;
 /// The review that is kept.
-pub const FULL_DEPTH: u32 = 18;
+pub(crate) const FULL_DEPTH: u32 = 18;
 const QUICK_MS: u64 = 400;
 const FULL_MS: u64 = 5_000;
 /// Positions between saves of a review in progress.
@@ -101,7 +101,7 @@ impl ReviewStore {
     }
 
     /// The review stored under `key`.
-    pub async fn read_review(&self, key: &str) -> Result<Option<StoredReview>> {
+    pub(crate) async fn read_review(&self, key: &str) -> Result<Option<StoredReview>> {
         let key = key.to_string();
         self.0
             .read_async(move |ctx| reviews::read_review(ctx.host, ctx.db, &key))
@@ -130,7 +130,7 @@ impl ReviewStore {
     }
 
     /// Whether the account is still on this device.
-    pub async fn has_account(&self, username: &str) -> Result<bool> {
+    pub(crate) async fn has_account(&self, username: &str) -> Result<bool> {
         let username = username.to_string();
         self.0
             .read_async(move |ctx| reviews::has_account(ctx.db, &username))

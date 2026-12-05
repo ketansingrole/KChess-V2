@@ -34,7 +34,7 @@ struct Queue {
 
 impl Line {
     /// The next place in line. Dropping it ends its job's turn, or its wait for one.
-    pub fn join(&mut self) -> Place {
+    pub(crate) fn join(&mut self) -> Place {
         let ticket = self.issued;
         self.issued += 1;
         Place {
@@ -52,7 +52,7 @@ pub(crate) struct Place {
 
 impl Place {
     /// Waits until every job before has ended, however it ended.
-    pub async fn turn(&mut self) {
+    pub(crate) async fn turn(&mut self) {
         let ticket = self.ticket;
         // The sender lives in this place, so the wait ends only when the turn comes.
         let _ = self

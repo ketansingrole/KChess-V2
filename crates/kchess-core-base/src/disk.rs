@@ -16,7 +16,7 @@ mod os {
     use std::path::Path;
 
     /// The blocks free to unprivileged users, as `df` counts "Available".
-    pub fn free_bytes(path: &Path) -> Option<u64> {
+    pub(crate) fn free_bytes(path: &Path) -> Option<u64> {
         let stats = rustix::fs::statvfs(path).ok()?;
         stats.f_bavail.checked_mul(stats.f_frsize)
     }
@@ -30,7 +30,7 @@ mod os {
     use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 
     /// The bytes free to this user, after any disk quota.
-    pub fn free_bytes(path: &Path) -> Option<u64> {
+    pub(crate) fn free_bytes(path: &Path) -> Option<u64> {
         let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
         let mut available = 0u64;
         // SAFETY: `wide` is a NUL-terminated UTF-16 path that outlives the call, `available` is
@@ -49,7 +49,7 @@ mod os {
 
 #[cfg(not(any(unix, windows)))]
 mod os {
-    pub fn free_bytes(_: &std::path::Path) -> Option<u64> {
+    pub(crate) fn free_bytes(_: &std::path::Path) -> Option<u64> {
         None
     }
 }

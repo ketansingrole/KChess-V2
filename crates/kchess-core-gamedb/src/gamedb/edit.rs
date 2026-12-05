@@ -39,7 +39,11 @@ pub enum Selection {
 }
 
 /// The ids of the games `selection` names that the database holds, in id order.
-pub fn selected(db: &Connection, selection: &Selection, stop: &AtomicBool) -> Result<Vec<i64>> {
+pub(crate) fn selected(
+    db: &Connection,
+    selection: &Selection,
+    stop: &AtomicBool,
+) -> Result<Vec<i64>> {
     match selection {
         Selection::Games(ids) => {
             let visible = search::visible(db)?;
@@ -65,7 +69,7 @@ pub fn selected(db: &Connection, selection: &Selection, stop: &AtomicBool) -> Re
 
 /// The games that copy an earlier game of the database, in id order: the same players, date,
 /// result, start and moves. The first of each stays.
-pub fn duplicates(db: &Connection, stop: &AtomicBool) -> Result<Vec<i64>> {
+pub(crate) fn duplicates(db: &Connection, stop: &AtomicBool) -> Result<Vec<i64>> {
     let visible = search::visible(db)?;
     // Each game is compared with the earlier games of its White on its date, which the White
     // index (`schema::INDEXES`) finds.
@@ -124,7 +128,7 @@ pub(crate) fn write_pgn(
 
 /// Removes the games `ids` from the database at `file` and builds its indexes again from the
 /// games left; answers how many were removed. `dir` holds the builders' run files.
-pub fn remove(
+pub(crate) fn remove(
     file: &Path,
     dir: &Path,
     ids: &[i64],

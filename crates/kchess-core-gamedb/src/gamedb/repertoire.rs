@@ -34,19 +34,19 @@ use kchess_domain::rules;
 use kchess_domain::training::repertoire_check::{self, Counts, Verdict};
 
 /// The other moves an answer names beside the repertoire's.
-pub const OTHERS: usize = 3;
+pub(crate) const OTHERS: usize = 3;
 /// The most places your games left a repertoire that an answer lists.
-pub const MOST_GAPS: usize = 100;
+pub(crate) const MOST_GAPS: usize = 100;
 /// How deep a built repertoire goes, in half-moves.
-pub const BUILT_PLIES: usize = 20;
+pub(crate) const BUILT_PLIES: usize = 20;
 /// The fewest games a move of a built repertoire was played in.
-pub const BUILT_GAMES: u64 = 2;
+pub(crate) const BUILT_GAMES: u64 = 2;
 /// The most replies of the other side a built repertoire keeps at a position.
-pub const BUILT_REPLIES: usize = 4;
+pub(crate) const BUILT_REPLIES: usize = 4;
 /// The smallest share of a position's games, in percent, a reply it keeps was played in.
-pub const BUILT_SHARE: u64 = 5;
+pub(crate) const BUILT_SHARE: u64 = 5;
 /// The most moves a built repertoire holds.
-pub const BUILT_MOVES: usize = 2_000;
+pub(crate) const BUILT_MOVES: usize = 2_000;
 
 fn counts(stats: &Stats) -> Counts {
     Counts {
@@ -68,7 +68,7 @@ fn verdict(verdict: Verdict) -> GameDbVerdict {
 
 /// Each of `steps` through `databases` (each its id and connection), in order. A position that
 /// is not legal standard chess answers no games.
-pub fn check(
+pub(crate) fn check(
     databases: &[(String, Connection)],
     steps: &[RepertoireStep],
     stop: &AtomicBool,
@@ -163,7 +163,7 @@ struct Gap {
 /// The games of Your games (`db`) where one of `names` (in any case) had `color`, each replayed
 /// through `steps` until it left them; a game that does not start in them goes in at the first
 /// of their positions it reaches. At most `MOST_GAPS` places, the most played first.
-pub fn your_games(
+pub(crate) fn your_games(
     db: &Connection,
     steps: &[RepertoireStep],
     color: Color,
@@ -181,7 +181,7 @@ pub fn your_games(
 /// The games in `db` of `name` with the side the repertoire (`color`) meets, each replayed
 /// through `steps` as `your_games` does: each move they chose where the repertoire waits for
 /// theirs, the ones it has no answer to first, the most played first.
-pub fn player_games(
+pub(crate) fn player_games(
     db: &Connection,
     steps: &[RepertoireStep],
     color: Color,
@@ -368,7 +368,7 @@ struct Counted {
 /// at least. At their turn their most played move; at the other side's, its replies played in
 /// `BUILT_SHARE` percent of the games there, at most `BUILT_REPLIES`, the most played first (the
 /// main line). Answers the games and the tree, at most `BUILT_MOVES` moves.
-pub fn build(
+pub(crate) fn build(
     db: &Connection,
     color: Color,
     names: &[String],
