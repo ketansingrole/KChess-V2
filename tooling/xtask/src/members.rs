@@ -21,9 +21,9 @@ pub enum Role {
     Program,
     /// A headless library.
     Library,
-    /// A library only the app depends on (the tray, the PDF reader, the diagram reader): shipped
-    /// inside it and tested under the coverage gate like a headless one, but not headless, so the
-    /// hack leaves its dependencies out.
+    /// A library only the app depends on (the tray, the PDF reader, the diagram reader, the
+    /// updater): shipped inside it and tested under the coverage gate like a headless one, but
+    /// not headless, so the hack leaves its dependencies out.
     AppLibrary,
     /// This tooling and the stand-in Lichess it shares with the app's tests (`kchess-standin`),
     /// checked by running them.
@@ -58,7 +58,7 @@ pub const APP_SOURCES: [&str; 17] = [
     "crates/kchess-page-watch/src",
 ];
 
-const ROLES: [(&str, Role); 26] = [
+const ROLES: [(&str, Role); 27] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-ui-app", Role::Ui),
@@ -79,6 +79,7 @@ const ROLES: [(&str, Role); 26] = [
     ("kchess-background", Role::AppLibrary),
     ("kchess-books", Role::AppLibrary),
     ("kchess-recognise", Role::AppLibrary),
+    ("kchess-updater", Role::AppLibrary),
     ("kchess-service", Role::Program),
     ("kchess-cli", Role::Program),
     ("kchess-voice", Role::Program),
@@ -187,6 +188,7 @@ mod tests {
         assert!(!headless("kchess-page-studies") && !headless("kchess-page-watch"));
         assert!(!headless("kchess-background") && !headless("kchess-books"));
         assert!(!headless("kchess-recognise") && !headless("kchess-ui-reader"));
+        assert!(!headless("kchess-updater"));
     }
 
     /// The app, its UI crates and this tooling are outside the coverage totals; the programs ship.

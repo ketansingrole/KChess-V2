@@ -263,12 +263,11 @@ pub fn scrub_legacy_tokens(ctx: &StoreContext, accounts: &[Option<String>]) -> R
     )
     .and_then(|legacy| {
         legacy.pragma_update(None, "secure_delete", true)?;
+        if !has_columns(&legacy, "lichess_tokens", &[])? {
+            return Ok(());
+        }
         for account in accounts {
-            match legacy.execute("DELETE FROM lichess_tokens WHERE username IS ?", [account]) {
-                Ok(_) => {}
-                Err(cause) if cause.to_string().contains("no such table") => return Ok(()),
-                Err(cause) => return Err(cause),
-            }
+            legacy.execute("DELETE FROM lichess_tokens WHERE username IS ?", [account])?;
         }
         Ok(())
     });
@@ -355,7 +354,10 @@ pub fn due_legacy_logins(ctx: &StoreContext) -> Result<LegacyLogins> {
         let Some(legacy) = legacy.as_ref() else {
             return Ok(None);
         };
-        let found = legacy
+        if !has_columns(legacy, "lichess_tokens", &["username", "token"])? {
+            return Ok(None);
+        }
+        legacy
             .query_row(
                 "SELECT username, token FROM lichess_tokens
                  WHERE (username IS ?1 OR (?1 IS NOT NULL AND username = ?1 COLLATE NOCASE))
@@ -363,11 +365,7 @@ pub fn due_legacy_logins(ctx: &StoreContext) -> Result<LegacyLogins> {
                 [account_of(username.to_string())],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
-            .optional();
-        match found {
-            Err(cause) if cause.to_string().contains("no such table") => Ok(None),
-            other => other,
-        }
+            .optional()
     };
     let mut logins = LegacyLogins::default();
     transaction(db, || {
@@ -468,6 +466,20 @@ fn with_bak(path: &Path) -> std::path::PathBuf {
     name.into()
 }
 
+/// Whether the earlier database has `table` (or a view of that name) with each of `columns`. An
+/// older schema lacks some, and has nothing there to import. SQLite's schema answers: a missing
+/// table fails a read as any other mistake does (`SQLITE_ERROR`), told apart only by its text.
+fn has_columns(db: &Connection, table: &str, columns: &[&str]) -> rusqlite::Result<bool> {
+    let mut statement = db.prepare("SELECT name FROM pragma_table_info(?1)")?;
+    let found = statement
+        .query_map([table], |row| row.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(!found.is_empty()
+        && columns
+            .iter()
+            .all(|column| found.iter().any(|name| name.eq_ignore_ascii_case(column))))
+}
+
 /// The earlier main database, read only. Its logins are recorded in the same transaction as
 /// waiting to be sealed (`legacy_logins`), their accounts disconnected until they are: the start
 /// seals them next (`due_legacy_logins`). Sealed after this import committed, a start that ended
@@ -505,9 +517,20 @@ fn from_legacy(ctx: &StoreContext, into: Target) {
         }
     };
     let unreadable = std::cell::Cell::new(false);
-    let rows = |sql: &str, name: &str, width: usize| -> Vec<Vec<SqlValue>> {
+    let rows = |table: &str, columns: &[&str], rest: &str| -> Vec<Vec<SqlValue>> {
+        let width = columns.len();
         let read = || -> rusqlite::Result<Vec<Vec<SqlValue>>> {
-            let mut statement = legacy.prepare(sql)?;
+            if !has_columns(&legacy, table, columns)? {
+                // An older schema without them has nothing to import.
+                log(
+                    ctx,
+                    Level::Debug,
+                    &format!("The earlier database has no {table} to import."),
+                );
+                return Ok(Vec::new());
+            }
+            let sql = format!("SELECT {} FROM {table}{rest}", columns.join(", "));
+            let mut statement = legacy.prepare(&sql)?;
             let mut out = Vec::new();
             let mut cursor = statement.query([])?;
             while let Some(row) = cursor.next()? {
@@ -522,34 +545,46 @@ fn from_legacy(ctx: &StoreContext, into: Target) {
         match read() {
             Ok(found) => found,
             Err(cause) => {
-                // An older schema without the table has nothing to import. Any other failure
-                // (busy, damaged, unreadable) must not commit a partial import that is never
+                // Busy, damaged or unreadable: a partial import must not commit, never to be
                 // retried.
-                let text = cause.to_string();
-                if !text.contains("no such table") && !text.contains("no such column") {
-                    unreadable.set(true);
-                }
+                unreadable.set(true);
                 log(
                     ctx,
                     Level::Debug,
-                    &format!("Legacy {name} are unavailable: {cause}"),
+                    &format!("The earlier database's {table} are unavailable: {cause}"),
                 );
                 Vec::new()
             }
         }
     };
-    let setting_rows = rows("SELECT key, value FROM app_settings", "settings", 2);
+    let setting_rows = rows("app_settings", &["key", "value"], "");
     let account_rows = rows(
-        "SELECT username, auth_kind, last_synced_at FROM lichess_accounts",
-        "accounts",
-        3,
+        "lichess_accounts",
+        &["username", "auth_kind", "last_synced_at"],
+        "",
     );
     let game_rows = rows(
-        "SELECT game_id, account_username, played_at, rated, speed, perf, status, winner, color, opponent_name, opponent_rating, player_rating, rating_diff, opening_name, moves FROM lichess_games ORDER BY played_at DESC LIMIT 5000",
-        "games",
-        15,
+        "lichess_games",
+        &[
+            "game_id",
+            "account_username",
+            "played_at",
+            "rated",
+            "speed",
+            "perf",
+            "status",
+            "winner",
+            "color",
+            "opponent_name",
+            "opponent_rating",
+            "player_rating",
+            "rating_diff",
+            "opening_name",
+            "moves",
+        ],
+        " ORDER BY played_at DESC LIMIT 5000",
     );
-    let token_rows = rows("SELECT username, token FROM lichess_tokens", "tokens", 2);
+    let token_rows = rows("lichess_tokens", &["username", "token"], "");
     if unreadable.get() {
         log(
             ctx,

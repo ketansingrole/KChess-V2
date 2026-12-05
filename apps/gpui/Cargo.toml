@@ -79,14 +79,11 @@ rust-embed = "8"
 jiff = "1.0"
 # The Downloads folder exports start in.
 dirs = "7"
-# App updates: the release feed and its packages (the core's HTTP client), checked against the
-# release's SHA-256 sums; both already in Cargo.lock through the core.
-reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "json", "http2", "gzip"] }
-sha2 = { version = "0.11", default-features = false }
-# Small updates: the next release rebuilt from the installed files (`updates/patch.rs`), and a
-# .deb of them for the package manager (tar, already in Cargo.lock through the tooling).
+# App updates: fetching, checking and installing them (`crates/kchess-updater`), which
+# `updates.rs` drives from Settings.
+kchess-updater.workspace = true
+# The repository releases come from, the release key's format and the release notes.
 kchess-delta.workspace = true
-tar = { version = "0.4", default-features = false }
 # Desktop notifications while KChess is in the background (already in Cargo.lock through GPUI).
 notify-rust = "4.18"
 kchess-hack = { version = "0.1", path = "../../crates/kchess-hack" }
@@ -98,10 +95,8 @@ workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSData", "NSBundle"] }
-# Swapping an update's bundle with the installed one in one step (`renamex_np` behind rustix's
-# safe `renameat_with`), and the benchmark's CPU time and peak memory (`getrusage` behind nix's
-# safe wrapper); both already in Cargo.lock.
-rustix = { version = "1", features = ["fs"] }
+# The benchmark's CPU time and peak memory (`getrusage` behind nix's safe wrapper); already in
+# Cargo.lock.
 nix = { version = "0.32", default-features = false, features = ["resource"] }
 # The Dock icon: NSApplication's icon image.
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSImage", "NSResponder", "NSAccessibility"] }
@@ -129,8 +124,6 @@ embed-resource = "3"
 # its fixtures (`kchess_core::puzzles`).
 kchess-service.workspace = true
 kchess-core.workspace = true
-# The updater tests' signed checksums, as base64 (already in Cargo.lock through the core).
-base64 = "0.23"
 # A `.zip` of PGN files for the Database page's import (already in Cargo.lock through the core).
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # A `.pgn.bz2` (FICS's games) for the Database page's import (already in Cargo.lock through the
@@ -168,8 +161,6 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 # loopback server the stand-in Chess.com answers through (`src/e2e/fake_chesscom.rs`).
 kchess-standin.workspace = true
 kchess-testkit.workspace = true
-# Release keys that sign the updater tests' checksums (`src/updates/tests.rs`).
-ring = "0.17"
 # A profile document the core cannot read, written beside the running core (`src/e2e`); the
 # core's own version, already in Cargo.lock.
 rusqlite = { version = "0.43", features = ["bundled"] }

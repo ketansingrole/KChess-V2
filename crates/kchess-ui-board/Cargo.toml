@@ -44,6 +44,8 @@ kchess-hack = { version = "0.1", path = "../kchess-hack" }
 gpui-kit = { version = "=0.12.0", features = ["test-support"] }
 # A real core for the board's own tests (`testing::Started::new`).
 kchess-ui-app = { workspace = true, features = ["real-core"] }
+# Sounds and voice as the tests drive them (`PuzzleBoard::hear`), as `test-support` turns on.
+kchess-ui-audio = { workspace = true, features = ["test-support"] }
 # Scratch folders for the export tests.
 tempfile = "3"
 # A stand-in Lichess for the puzzle database's download (`puzzle_db.rs`).
