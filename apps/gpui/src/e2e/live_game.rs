@@ -1088,3 +1088,21 @@ fn the_chat_counts_what_came_while_it_was_closed(cx: &mut gpui_kit::TestAppConte
     say(&mut app, "Opponent", "Well played");
     assert_eq!(unread(&mut app), 1);
 }
+
+/// A link to the account's game from another page, as Tournaments' Go to your game and a bulk
+/// pairing's Open send one, opens Play on Lichess on that game: it streams it and shows it. It
+/// panicked: the page opened itself again while following the link, inside its own update.
+#[gpui_kit::test]
+fn a_link_to_a_game_opens_it_on_play_on_lichess(cx: &mut gpui_kit::TestAppContext) {
+    use super::fake_lichess::CORRESPONDENCE_GAME;
+    use kchess_ui_nav::link::{Link, follow};
+    let (mut app, _lichess) = Harness::signed_in(cx, false);
+    app.with_window(|window, cx| follow(Link::OnlineGame(CORRESPONDENCE_GAME.into()), window, cx));
+    app.wait_for_page(crate::pages::Page::Online);
+    // The stand-in sends the correspondence game whole and ends its stream, so it shows with
+    // its connection interrupted: the game asked for by id is the one on the board.
+    app.wait_for("the linked game on the board", |_, cx| {
+        crate::online::handle(cx).read(cx).id() == CORRESPONDENCE_GAME
+    });
+    app.find("chess-board");
+}

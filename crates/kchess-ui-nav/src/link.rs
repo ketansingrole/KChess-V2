@@ -68,8 +68,13 @@ pub enum Link {
     Challenge(String),
     /// Play on Lichess's form, to challenge a Lichess player by name to a casual game.
     ChallengePlayer(String),
+    /// A live Lichess game of the active account's, by its id, on Play on Lichess (a
+    /// tournament's or a bulk pairing's).
+    OnlineGame(String),
     /// Watch, on the game a Lichess player by name is playing.
     WatchPlayer(String),
+    /// Watch, on a game being played on Lichess, by its id (a tournament's top game).
+    WatchGame(String),
     /// A Lichess tournament on Tournaments, by its system (arena or Swiss) and its id.
     Tournament {
         system: TournamentSystem,
@@ -98,8 +103,8 @@ impl Link {
             Link::GamesAt(_) | Link::GamesWithStructure { .. } => Page::Database,
             Link::PlayComputerFrom(_) => Page::Computer,
             Link::PlayFriendFrom(_) => Page::Local,
-            Link::Challenge(_) | Link::ChallengePlayer(_) => Page::Online,
-            Link::WatchPlayer(_) => Page::Watch,
+            Link::Challenge(_) | Link::ChallengePlayer(_) | Link::OnlineGame(_) => Page::Online,
+            Link::WatchPlayer(_) | Link::WatchGame(_) => Page::Watch,
             Link::Tournament { .. } => Page::Tournaments,
         }
     }
@@ -142,6 +147,8 @@ mod tests {
             (Link::Challenge("abcdEFGH".into()), Page::Online),
             (Link::ChallengePlayer("alice".into()), Page::Online),
             (Link::WatchPlayer("alice".into()), Page::Watch),
+            (Link::OnlineGame("abcdEFGH".into()), Page::Online),
+            (Link::WatchGame("abcdEFGH".into()), Page::Watch),
             (Link::Mistakes, Page::Practice),
             (
                 Link::Tournament {

@@ -9,16 +9,17 @@ use kchess_contracts::types::{
     TournamentDetail, TournamentFeatured, TournamentPlayer, TournamentStatus, TournamentSystem,
 };
 use kchess_domain::training::clock::format_clock;
+use kchess_ui_nav::link::{Link, follow};
 use serde_json::Number;
 use shakmaty::Color;
 
 use super::{RESULTS_PAGE, TournamentsPage, control};
-use crate::assets::icon;
-use crate::board::{BoardState, ChessBoard};
-use crate::theme::{Palette, radii};
-use crate::widgets::Pressable as _;
-use crate::widgets::{self, KeyboardFocus as _, Look};
+use kchess_ui::icon;
+use kchess_ui::theme::{Palette, radii};
+use kchess_ui_board::board::{BoardState, ChessBoard};
 use kchess_ui_board::player_search::player_link;
+use kchess_ui_board::widgets::Pressable as _;
+use kchess_ui_board::widgets::{self, KeyboardFocus as _, Look};
 
 /// A number Lichess may leave out.
 fn number(value: Option<&Number>) -> Option<f64> {
@@ -26,7 +27,7 @@ fn number(value: Option<&Number>) -> Option<f64> {
 }
 
 /// "Starts in 5 min", "12 min left", "Next round in 2 min", "Finished".
-pub fn status_line(detail: &TournamentDetail) -> String {
+pub(crate) fn status_line(detail: &TournamentDetail) -> String {
     let minutes = |seconds: &Option<Number>| {
         number(seconds.as_ref())
             .filter(|seconds| *seconds > 0.)
@@ -46,7 +47,7 @@ pub fn status_line(detail: &TournamentDetail) -> String {
 }
 
 /// "3+2 · Rated · 60 min · Berserk allowed".
-pub fn facts(detail: &TournamentDetail) -> Vec<String> {
+pub(crate) fn facts(detail: &TournamentDetail) -> Vec<String> {
     let summary = &detail.summary;
     let mut facts = vec![control(&summary.clock)];
     if summary.variant != kchess_domain::variant::Variant::Standard {
@@ -182,7 +183,7 @@ impl TournamentsPage {
                         .icon(icon("swords"))
                         .label("Go to your game")
                         .on_click(move |_, window, cx| {
-                            crate::pages::online::open_game(&id, window, cx)
+                            follow(Link::OnlineGame(id.clone()), window, cx)
                         })
                 }))
                 .child(
@@ -527,6 +528,7 @@ impl TournamentsPage {
                 .child(
                     div()
                         .id("featured-board")
+                        .test_support()
                         .role(Role::Button)
                         .keyboard_focus(palette.primary)
                         .aria_label("Watch the top game")
@@ -534,7 +536,7 @@ impl TournamentsPage {
                         .h(px(298.))
                         .cursor_pointer()
                         .on_click(move |_, window, cx| {
-                            crate::pages::watch::watch_game(&id, window, cx)
+                            follow(Link::WatchGame(id.clone()), window, cx)
                         })
                         .child(board),
                 )
@@ -627,7 +629,7 @@ fn duels(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
                     .text_size(px(13.))
                     .cursor_pointer()
                     .pressable(palette)
-                    .on_click(move |_, window, cx| crate::pages::watch::watch_game(&id, window, cx))
+                    .on_click(move |_, window, cx| follow(Link::WatchGame(id.clone()), window, cx))
                     .child(
                         v_flex()
                             .flex_1()

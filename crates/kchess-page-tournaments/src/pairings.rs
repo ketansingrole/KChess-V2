@@ -13,13 +13,14 @@ use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseName, GameId, LichessId, Username};
 use kchess_contracts::types::{BulkClock, BulkPair, BulkPairing, BulkRule, NewBulkPairing, Reply};
+use kchess_ui_nav::link::{Link, follow};
 
 use super::create::{CLOCKS, INCREMENTS};
-use crate::assets::icon;
-use crate::core::AppCore;
-use crate::loading::Loading;
-use crate::theme::{Palette, radii};
-use crate::widgets::{self, Choice};
+use kchess_ui::icon;
+use kchess_ui::theme::{Palette, radii};
+use kchess_ui_app::core::AppCore;
+use kchess_ui_app::loading::Loading;
+use kchess_ui_board::widgets::{self, Choice};
 
 type Choices = Entity<SelectState<Vec<Choice>>>;
 
@@ -69,7 +70,7 @@ fn clock_label(bulk: &BulkPairing) -> String {
 }
 
 fn time_label(millis: i64) -> String {
-    crate::dates::local_format(millis as f64, "%Y-%m-%d %H:%M")
+    kchess_ui::dates::local_format(millis as f64, "%Y-%m-%d %H:%M")
 }
 
 /// Two players of a game to schedule.
@@ -94,7 +95,7 @@ struct Form {
     rules: Vec<BulkRule>,
 }
 
-pub struct BulkPairings {
+pub(crate) struct BulkPairings {
     account: String,
     list: Option<Vec<BulkPairing>>,
     loading: Loading,
@@ -105,7 +106,7 @@ pub struct BulkPairings {
 }
 
 impl BulkPairings {
-    pub fn open(account: String, window: &mut Window, cx: &mut App) {
+    pub(crate) fn open(account: String, window: &mut Window, cx: &mut App) {
         let view = cx.new(|cx| {
             let mut view = BulkPairings {
                 account,
@@ -128,7 +129,7 @@ impl BulkPairings {
 
     /// The accounts that can play: every connected one.
     fn players(cx: &App) -> Vec<String> {
-        crate::accounts::handle(cx).read(cx).connected()
+        kchess_ui_app::accounts::handle(cx).read(cx).connected()
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) {
@@ -232,7 +233,7 @@ impl BulkPairings {
     fn save_games(&mut self, bulk: &BulkPairing, window: &mut Window, cx: &mut Context<Self>) {
         let name = format!(
             "Bulk pairing {}",
-            crate::dates::local_format(bulk.pair_at as f64, "%Y-%m-%d %H:%M")
+            kchess_ui::dates::local_format(bulk.pair_at as f64, "%Y-%m-%d %H:%M")
         );
         let request = cx.global::<AppCore>().request(calls::BulkPairingGames {
             account: Username(self.account.clone()),
@@ -379,7 +380,7 @@ impl BulkPairings {
     fn pairing(form: &Form, cx: &App) -> NewBulkPairing {
         let number = |select: &Choices| Self::chosen(select, cx).parse::<f64>().unwrap_or(0.);
         let correspondence = Self::correspondence(form, cx);
-        let now = crate::dates::now_millis();
+        let now = kchess_ui::dates::now_millis();
         let pair_in = number(&form.pair_in) as i64;
         let pair_at = (pair_in > 0).then(|| now + pair_in * 60_000);
         let clocks_start = Self::chosen(&form.clocks_start, cx);
@@ -546,7 +547,7 @@ impl BulkPairings {
                     .icon(icon("eye"))
                     .label("Open")
                     .on_click(move |_, window, cx| {
-                        crate::pages::online::open_game(&open_id, window, cx)
+                        follow(Link::OnlineGame(open_id.clone()), window, cx)
                     }),
                 )
                 .when(both, |row| {

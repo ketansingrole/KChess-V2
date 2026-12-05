@@ -3,9 +3,24 @@
 //! a finished arena's results, a team battle's teams, the top game, games in progress and
 //! totals, its games into a database, a Swiss event's TRF), and organising: creating and editing
 //! arenas and Swiss events, a team battle's teams, a Swiss round's start, and ending an event.
+//! Your game opens Play on Lichess and the top game Watch, each through the shell
+//! (`kchess_ui_nav::link`), never naming the page.
 
-use crate::loading::Epoch;
-use crate::pages::PageView;
+// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
+
+// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_hack as _;
+
 use kchess_contracts::calls::{self, CoreCall};
 use kchess_contracts::check::{
     Bounded, OptionalAccount, TeamId, TournamentId, TournamentPassword, Username,
@@ -15,6 +30,9 @@ use kchess_contracts::types::{
     TournamentSummary, TournamentSystem,
 };
 use kchess_ui_app::live::Live;
+use kchess_ui_app::loading::Epoch;
+use kchess_ui_nav::link::{Link, follow};
+use kchess_ui_nav::page::PageView;
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -23,12 +41,12 @@ use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::assets::icon;
-use crate::core::AppCore;
-use crate::game::surface::TakesKeys as _;
-use crate::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, side_padding};
-use crate::theme::Palette;
-use crate::widgets::{self, Pill};
+use kchess_ui::icon;
+use kchess_ui::theme::Palette;
+use kchess_ui_app::core::AppCore;
+use kchess_ui_board::game::surface::TakesKeys as _;
+use kchess_ui_board::widgets::{self, Pill};
+use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, side_padding};
 
 mod create;
 mod event;
@@ -174,7 +192,7 @@ pub struct TournamentsPage {
     playable_only: bool,
     list: Option<TournamentList>,
     /// The list's request: an answer to an earlier one (another account's) is dropped.
-    loading: crate::loading::Loading,
+    loading: kchess_ui_app::loading::Loading,
     /// `JoinedTournament`s the core keeps, read again whenever another window or the core changes
     /// them; only the latest read is shown (a read asked before a join once came after the one
     /// the join started, and Join stayed).
@@ -183,10 +201,10 @@ pub struct TournamentsPage {
     password: Entity<InputState>,
     /// A join, leave or cancel while Lichess answers, and whether it asked the account to
     /// connect again (`needs_reconnect`); a failure is said in a notification.
-    acting: crate::loading::Loading,
+    acting: kchess_ui_app::loading::Loading,
     /// The open Swiss event's TRF, while Lichess sends it.
     saving_trf: bool,
-    featured_board: Option<Entity<crate::board::ChessBoard>>,
+    featured_board: Option<Entity<kchess_ui_board::board::ChessBoard>>,
     schedule: ScrollHandle,
     schedule_area: Measured,
     scrolled_to_now: bool,
@@ -205,52 +223,28 @@ impl Focusable for TournamentsPage {
 }
 
 impl TournamentsPage {
-    /// The name of the tournament shown, once its details came.
-    #[cfg(test)]
-    pub(crate) fn shown_name(&self) -> Option<String> {
-        let detail = self.open.as_ref()?.detail.as_ref()?;
-        Some(detail.summary.name.clone())
-    }
-
-    /// How far the arena schedule is scrolled sideways (0 or less).
-    #[cfg(test)]
-    pub(crate) fn schedule_offset(&self) -> Pixels {
-        self.schedule.offset().x
-    }
-
-    /// Scroll the arena schedule back to its start, as a person would.
-    #[cfg(test)]
-    pub(crate) fn scroll_schedule_to_start(&self) {
-        self.schedule.set_offset(point(px(0.), px(0.)));
-    }
-
-    /// Shows `list` as the timeline: the stand-in Lichess answers only signed-in requests, and
-    /// the public arena list is asked for without the login.
-    #[cfg(test)]
-    pub(crate) fn show_list(&mut self, list: TournamentList, cx: &mut Context<Self>) {
-        self.loading.stop();
-        self.list = Some(list);
-        self.open_on_now();
-        cx.notify();
-    }
-
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> TournamentsPage {
         let password = cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
                 .placeholder("Entry code (if any)")
         });
-        let accounts = crate::accounts::handle(cx);
-        let databases = cx.global::<crate::game_db::GameDbHandle>().0.clone();
+        let accounts = kchess_ui_app::accounts::handle(cx);
+        let databases = cx
+            .global::<kchess_ui_board::game_db::GameDbHandle>()
+            .0
+            .clone();
         let joined = Live::new(calls::JoinedTournaments {}, "tournaments", cx);
         let subscriptions = vec![
             // An event's games, downloaded into a database from here.
             cx.subscribe_in(
                 &databases,
                 window,
-                |_, _, event: &crate::game_db::GameDbEvent, window, cx| {
-                    if let crate::game_db::GameDbEvent::TournamentDownloaded { database, added } =
-                        event
+                |_, _, event: &kchess_ui_board::game_db::GameDbEvent, window, cx| {
+                    if let kchess_ui_board::game_db::GameDbEvent::TournamentDownloaded {
+                        database,
+                        added,
+                    } = event
                     {
                         window.push_notification(
                             gpui_kit::component::notification::Notification::success(format!(
@@ -281,14 +275,40 @@ impl TournamentsPage {
                 },
             ),
         ];
-        let refresh = crate::timer::every(REFRESH_EVERY, cx, |this, cx| {
+        let refresh = kchess_ui_app::timer::every(REFRESH_EVERY, cx, |this, cx| {
             if this.refresh_due() {
                 this.load_event(cx);
             }
             true
         });
-        // Between refreshes the top game's side to move keeps losing time.
-        let clock = cx.spawn(async move |this, cx| {
+        let clock = Self::tick_clock(cx);
+        let mut page = TournamentsPage {
+            playable_only: false,
+            list: None,
+            loading: Default::default(),
+            joined,
+            open: None,
+            password,
+            acting: Default::default(),
+            saving_trf: false,
+            featured_board: None,
+            schedule: ScrollHandle::new(),
+            schedule_area: Measured::default(),
+            scrolled_to_now: false,
+            focus: cx.focus_handle(),
+            visible: true,
+            _refresh: refresh,
+            _clock: clock,
+            _subscriptions: subscriptions,
+        };
+        page.refresh(cx);
+        page
+    }
+
+    /// Between refreshes the top game's side to move keeps losing time: the page is redrawn every
+    /// `CLOCK_TICK` while it runs.
+    fn tick_clock(cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(CLOCK_TICK).await;
                 let alive = this
@@ -313,32 +333,11 @@ impl TournamentsPage {
                     return;
                 }
             }
-        });
-        let mut page = TournamentsPage {
-            playable_only: false,
-            list: None,
-            loading: Default::default(),
-            joined,
-            open: None,
-            password,
-            acting: Default::default(),
-            saving_trf: false,
-            featured_board: None,
-            schedule: ScrollHandle::new(),
-            schedule_area: Measured::default(),
-            scrolled_to_now: false,
-            focus: cx.focus_handle(),
-            visible: true,
-            _refresh: refresh,
-            _clock: clock,
-            _subscriptions: subscriptions,
-        };
-        page.refresh(cx);
-        page
+        })
     }
 
     fn account(cx: &App) -> Option<String> {
-        crate::accounts::handle(cx).read(cx).active(cx)
+        kchess_ui_app::accounts::handle(cx).read(cx).active(cx)
     }
 
     /// The account's argument: its name, or empty for anonymous lookups.
@@ -600,7 +599,7 @@ impl TournamentsPage {
 
     /// Whether the open event can be joined now: not over, not joined yet, playable here and open
     /// to the account, with no action under way.
-    pub(super) fn may_join(&self, cx: &App) -> bool {
+    fn may_join(&self, cx: &App) -> bool {
         let Some(detail) = self.open.as_ref().and_then(|open| open.detail.as_ref()) else {
             return false;
         };
@@ -715,7 +714,7 @@ impl TournamentsPage {
     }
 
     fn ask_connect(window: &mut Window, cx: &mut App) {
-        crate::widgets::ask_connect(
+        kchess_ui_board::widgets::ask_connect(
             window,
             cx,
             "Connect Lichess to join",
@@ -752,7 +751,7 @@ impl TournamentsPage {
     }
 
     /// Run an action as its button does, if it is still allowed.
-    pub(crate) fn run(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
+    fn run(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         if !self.actions(cx).contains(&action) {
             return;
         }
@@ -768,7 +767,7 @@ impl TournamentsPage {
                     .and_then(|open| open.detail.as_ref())
                     .and_then(|detail| detail.me.as_ref()?.game_id.clone());
                 if let Some(id) = game {
-                    crate::pages::online::open_game(&id, window, cx);
+                    follow(Link::OnlineGame(id), window, cx);
                 }
             }
             Action::Pause | Action::Withdraw => self.leave(window, cx),
@@ -794,7 +793,11 @@ impl TournamentsPage {
 
     /// Bulk pairings need two players, each a connected account.
     fn can_pair(cx: &App) -> bool {
-        crate::accounts::handle(cx).read(cx).connected().len() >= 2
+        kchess_ui_app::accounts::handle(cx)
+            .read(cx)
+            .connected()
+            .len()
+            >= 2
     }
 
     fn open_pairings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -961,7 +964,7 @@ impl Render for TournamentsPage {
             // Escape goes back to the list from an event, while no text field has the keys.
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if this.open.is_some()
-                    && crate::board::page_has_keys(&this.focus, window, cx)
+                    && kchess_ui_board::board::page_has_keys(&this.focus, window, cx)
                     && widgets::is_escape(event)
                 {
                     this.close_event(cx);
@@ -984,9 +987,9 @@ impl Render for TournamentsPage {
     }
 }
 
-impl crate::pages::PageAction for Action {
-    fn info(&self) -> crate::pages::ActionInfo {
-        use crate::pages::ActionInfo;
+impl kchess_ui_nav::page::PageAction for Action {
+    fn info(&self) -> kchess_ui_nav::page::ActionInfo {
+        use kchess_ui_nav::page::ActionInfo;
         let (id, label, glyph, keywords) = match self {
             Action::Refresh => ("refresh", "Refresh", "refresh-cw", "reload schedule"),
             Action::Create => ("create", "Create arena", "plus", "new tournament host"),
@@ -1029,12 +1032,12 @@ impl crate::pages::PageAction for Action {
 }
 
 impl PageView for TournamentsPage {
-    const INFO: crate::pages::PageInfo = crate::pages::PageInfo {
-        page: crate::pages::Page::Tournaments,
+    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
+        page: kchess_ui_nav::page::Page::Tournaments,
         label: "Tournaments",
         short: "Tournaments",
         icon: "trophy",
-        group: Some(crate::pages::NavGroup::Lichess),
+        group: Some(kchess_ui_nav::page::NavGroup::Lichess),
         keywords: "",
     };
 
@@ -1056,13 +1059,8 @@ impl PageView for TournamentsPage {
     }
 
     /// A tournament another page links to (a team's events on Teams).
-    fn follow(
-        &mut self,
-        link: kchess_ui_nav::link::Link,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if let kchess_ui_nav::link::Link::Tournament { system, id } = link {
+    fn follow(&mut self, link: Link, _window: &mut Window, cx: &mut Context<Self>) {
+        if let Link::Tournament { system, id } = link {
             self.show_event(system.as_str(), &id, cx);
         }
     }
@@ -1101,7 +1099,7 @@ impl PageView for TournamentsPage {
 /// A tournament's page, by its id.
 pub fn open_tournament(id: &str, window: &mut Window, cx: &mut App) {
     let id = id.to_string();
-    crate::shell::show::<TournamentsPage>(window, cx, move |page, _, cx| {
+    kchess_ui_nav::shell::show::<TournamentsPage>(window, cx, move |page, _, cx| {
         page.show_known_event(&id, cx)
     });
 }
@@ -1109,13 +1107,16 @@ pub fn open_tournament(id: &str, window: &mut Window, cx: &mut App) {
 /// A tournament named by its system (`arena` or `swiss`) and id, as a pasted link names it.
 pub fn open_event(system: &'static str, id: &str, window: &mut Window, cx: &mut App) {
     let id = id.to_string();
-    crate::shell::show::<TournamentsPage>(window, cx, move |page, _, cx| {
+    kchess_ui_nav::shell::show::<TournamentsPage>(window, cx, move |page, _, cx| {
         page.show_event(system, &id, cx)
     });
 }
 
 #[cfg(test)]
-mod tests {
+mod tests;
+
+#[cfg(test)]
+mod unit_tests {
     #[test]
     fn only_a_running_event_refreshes_every_tick_and_a_waiting_one_each_minute() {
         use super::{REFRESH_EVERY, TournamentStatus, WAITING_REFRESH_EVERY, refresh_due};

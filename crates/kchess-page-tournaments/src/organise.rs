@@ -13,11 +13,11 @@ use kchess_contracts::check::{Bounded, TeamIds, TournamentId, Username};
 use kchess_contracts::types::{Reply, TournamentDetail, TournamentStatus, TournamentSystem};
 
 use super::{Action, TournamentsPage};
-use crate::assets::icon;
-use crate::core::AppCore;
-use crate::game_db::GameDbHandle;
-use crate::theme::Palette;
-use crate::widgets::{self, Choice};
+use kchess_ui::icon;
+use kchess_ui::theme::Palette;
+use kchess_ui_app::core::AppCore;
+use kchess_ui_board::game_db::GameDbHandle;
+use kchess_ui_board::widgets::{self, Choice};
 
 /// How many leaders of each team may score in a team battle, as Lichess offers them.
 const LEADERS: [u64; 12] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20];
@@ -160,10 +160,12 @@ impl TournamentsPage {
         });
         cx.spawn_in(window, async move |this, cx| {
             let saved = match call.await {
-                Ok(text) => match cx.update(|_, cx| crate::export::save_text(&name, text, cx)) {
-                    Ok(saving) => saving.await,
-                    Err(_) => None,
-                },
+                Ok(text) => {
+                    match cx.update(|_, cx| kchess_ui_board::export::save_text(&name, text, cx)) {
+                        Ok(saving) => saving.await,
+                        Err(_) => None,
+                    }
+                }
                 Err(cause) => Some(Err(kchess_ui_app::loading::failure("tournaments", &cause))),
             };
             this.update_in(cx, |this, window, cx| {
@@ -276,13 +278,13 @@ impl TournamentsPage {
 }
 
 /// A team battle's teams, one id a line, and how many leaders of each score.
-pub struct TeamBattleForm {
+pub(crate) struct TeamBattleForm {
     account: String,
     id: String,
     page: WeakEntity<TournamentsPage>,
     teams: Entity<TextareaState>,
     leaders: Entity<SelectState<Vec<Choice>>>,
-    saving: crate::loading::Loading,
+    saving: kchess_ui_app::loading::Loading,
 }
 
 impl TeamBattleForm {
@@ -458,12 +460,12 @@ pub(super) fn dialog_buttons(
 }
 
 /// When a Swiss event's next round starts.
-pub struct NextRound {
+pub(crate) struct NextRound {
     account: String,
     id: String,
     page: WeakEntity<TournamentsPage>,
     at: Entity<InputState>,
-    saving: crate::loading::Loading,
+    saving: kchess_ui_app::loading::Loading,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -495,7 +497,7 @@ impl NextRound {
     /// The time typed, when it is in the future.
     fn date(&self, cx: &App) -> Option<f64> {
         let soon = kchess_games::now_ms() as f64 + 60_000.;
-        crate::dates::parse_start(&self.at.read(cx).value()).filter(|at| *at >= soon)
+        kchess_ui::dates::parse_start(&self.at.read(cx).value()).filter(|at| *at >= soon)
     }
 
     fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
