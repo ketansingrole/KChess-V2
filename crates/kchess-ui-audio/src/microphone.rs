@@ -220,7 +220,7 @@ mod win {
     )]
     const NOT_FOUND: i32 = 0x8007_0002_u32 as i32;
 
-    pub fn status() -> Access {
+    pub(super) fn status() -> Access {
         let read = || -> windows_registry::Result<Access> {
             let machine = switch(LOCAL_MACHINE, MICROPHONE)?;
             let user = switch(CURRENT_USER, MICROPHONE)?;
@@ -261,7 +261,7 @@ mod mac {
 
     use super::Access;
 
-    pub fn status() -> Access {
+    pub(super) fn status() -> Access {
         // SAFETY: AVMediaTypeAudio is an immutable framework constant, linked with AVFoundation.
         let Some(audio) = (unsafe { AVMediaTypeAudio }) else {
             return Access::Unknown;
@@ -280,7 +280,7 @@ mod mac {
 
     /// Show the system's request when it has not asked yet; `done` hears
     /// the status after it closes, on another thread.
-    pub fn request(done: impl FnOnce(Access) + Send + 'static) {
+    pub(super) fn request(done: impl FnOnce(Access) + Send + 'static) {
         if status() != Access::NotDetermined {
             return done(status());
         }
