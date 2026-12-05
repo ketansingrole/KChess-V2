@@ -1002,8 +1002,132 @@ impl Render for EndgameLesson {
 
 #[cfg(test)]
 mod tests {
-    use super::{goal, outcome, unreadable};
-    use kchess_domain::training::lessons::{Goal, Reason, Status, Task};
+    use super::{EndgameLesson, LessonAction, goal, outcome, unreadable};
+    use kchess_contracts::calls;
+    use kchess_contracts::types::{RunKind, RunSaved, RunSummary};
+    use kchess_domain::training::lessons::{self, Goal, Reason, Status, Task};
+    use serde_json::json;
+
+    /// A move that mates at once from `fen`, if there is one.
+    fn mate_in_one(fen: &str) -> Option<String> {
+        use shakmaty::fen::Fen;
+        use shakmaty::uci::UciMove;
+        use shakmaty::{CastlingMode, Chess, Position as _};
+        let position: Chess = fen
+            .parse::<Fen>()
+            .ok()?
+            .into_position(CastlingMode::Standard)
+            .ok()?;
+        position.legal_moves().into_iter().find_map(|m| {
+            let mut after = position.clone();
+            after.play_unchecked(m);
+            after
+                .is_checkmate()
+                .then(|| UciMove::from_move(m, CastlingMode::Standard).to_string())
+        })
+    }
+
+    fn summary() -> RunSummary {
+        serde_json::from_value(json!({
+            "kind": RunKind::Lesson, "best": {}, "recent": [], "total": 0,
+        }))
+        .expect("a summary")
+    }
+
+    /// The first course's first chapter, played as its hints say: each step read or solved
+    /// opens the next, a wrong move is refused, and the chapter finished is saved once.
+    #[gpui_kit::test]
+    fn a_chapter_is_read_and_solved_to_its_end(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        let (mut app, script) = kchess_ui_board::testing::Started::scripted(cx);
+        script.answer::<calls::SaveRun>(RunSaved {
+            summary: summary(),
+            is_best: true,
+        });
+        crate::engine_move::testing::script_first_legal_moves(&script);
+        let course = crate::endgames::courses()[0].clone();
+        let steps = course.chapters[0].steps.len();
+        let lesson =
+            app.with_window(|window, cx| cx.new(|cx| EndgameLesson::new(course, None, window, cx)));
+        app.cx().run_until_parked();
+        let mut wrong_tried = false;
+        // Whether the last step was played out rather than solved.
+        let mut skipped = false;
+        for _ in 0..4 * steps {
+            let at = app.with_window(|_, cx| {
+                lesson.update(cx, |lesson, cx| {
+                    let at = (lesson.chapter, lesson.step);
+                    if lesson.chapter > 0 {
+                        return at;
+                    }
+                    if let Some(next) = lesson.next_on_return() {
+                        lesson.act(next, cx);
+                    } else if lesson.your_turn() {
+                        let step = lesson.step();
+                        let known = lessons::hint(&step.fen, &step.task, &lesson.moves)
+                            .expect("the step reads");
+                        let shown = known.is_some();
+                        let Some(hint) = known.or_else(|| mate_in_one(&lesson.status().fen)) else {
+                            // A step played out against the engine: on to the next.
+                            let skip = [LessonAction::Next, LessonAction::NextChapter];
+                            let next = skip
+                                .into_iter()
+                                .find(|next| lesson.actions().contains(next));
+                            lesson.act(next.expect("a step after it"), cx);
+                            skipped = true;
+                            return at;
+                        };
+                        skipped = false;
+                        if !wrong_tried && hint != "a1a2" {
+                            wrong_tried = true;
+                            lesson.on_move("a1a2", cx);
+                            assert!(lesson.wrong, "refused");
+                            assert!(lesson.moves.is_empty() || lesson.your_turn());
+                        }
+                        if shown {
+                            lesson.act(LessonAction::Hint, cx);
+                            assert_eq!(lesson.hint.as_deref(), Some(hint.as_str()));
+                        }
+                        lesson.on_move(&hint, cx);
+                        assert!(!lesson.wrong);
+                        assert_eq!(lesson.hint, None);
+                    }
+                    at
+                })
+            });
+            if at.0 > 0 {
+                break;
+            }
+            app.cx()
+                .executor()
+                .advance_clock(std::time::Duration::from_secs(1));
+            app.cx().run_until_parked();
+        }
+        app.with_window(|_, cx| {
+            let lesson = lesson.read(cx);
+            assert_eq!((lesson.chapter, lesson.step), (1, 0), "the next chapter");
+            assert!(lesson.actions().contains(&LessonAction::Back));
+        });
+        let saved = script.calls::<calls::SaveRun>();
+        if skipped {
+            assert!(saved.is_empty(), "{saved:?}");
+        } else {
+            assert_eq!(saved.len(), 1, "{saved:?}");
+            assert_eq!(saved[0][0]["kind"], json!(RunKind::Lesson));
+        }
+        app.with_window(|_, cx| {
+            lesson.update(cx, |lesson, cx| {
+                lesson.act(LessonAction::Flip, cx);
+                assert!(lesson.flipped);
+                lesson.act(LessonAction::Next, cx);
+                if lesson.step > 0 {
+                    lesson.act(LessonAction::Previous, cx);
+                }
+                assert_eq!(lesson.step, 0);
+                assert!(!lesson.actions().contains(&LessonAction::Previous));
+            })
+        });
+    }
 
     #[test]
     fn steps_say_what_they_ask() {

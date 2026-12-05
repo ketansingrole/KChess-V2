@@ -326,14 +326,24 @@ jobs:
       - run: cargo test -p kchess-gpui --locked
         env:
           RUST_TEST_THREADS: ${{ runner.os == 'Windows' && 4 || 8 }}
-      # The UI crates' tests on Linux, on the GPUI build above: `check` leaves them here
-      # (`--without-app-tests`). `headless` runs them on Windows and macOS.
+      # The UI crates' tests on Linux, under their own coverage gate (`UI_FLOORS` in
+      # `tooling/xtask/src/check.rs`): `check` leaves them here (`--without-app-tests`). `headless`
+      # runs them on Windows and macOS. The instrumented build is a second build of GPUI beside the
+      # app's above, which this job's cache keeps (`target/llvm-cov-target`); with its slower tests
+      # it costs this job minutes, not the run, which waits on Windows `headless` (`ui_tests`).
       - if: runner.os == 'Linux'
         uses: ./.github/actions/install-tools
         with:
-          tools: cargo-nextest
+          tools: cargo-llvm-cov,cargo-nextest
       - if: runner.os == 'Linux'
         run: cargo xtask ui-tests
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always() && runner.os == 'Linux'
+        with:
+          name: ui-measurements
+          path: test-results/rust-coverage/ui-summary.json
+          if-no-files-found: ignore
+          retention-days: 30
       - if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/drop-caches
         with:

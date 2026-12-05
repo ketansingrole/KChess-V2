@@ -1019,6 +1019,7 @@ mod tests {
     use kchess_domain::games::Clock;
     use kchess_domain::games::local::{LocalClock, LocalGame};
     use kchess_domain::variant::Setup;
+    use kchess_ui_nav::page::PageView as _;
     use shakmaty::Color;
 
     fn new_game() -> LocalGame {
@@ -1040,6 +1041,128 @@ mod tests {
             assert!(game.play(uci, 0.).0.is_some(), "{uci} is legal");
         }
         game
+    }
+
+    /// The page over the scripted core, with no saved game, once it has read that there is none.
+    pub(crate) fn page(
+        cx: &mut gpui_kit::TestAppContext,
+    ) -> (
+        kchess_ui_board::testing::Started,
+        kchess_ui_app::scripted::Script,
+        gpui_kit::Entity<super::LocalPage>,
+    ) {
+        use gpui_kit::AppContext as _;
+        use kchess_contracts::calls;
+        let (mut app, script) = kchess_ui_board::testing::Started::scripted(cx);
+        script.answer::<calls::Session>(None);
+        let page = app.with_window(|window, cx| {
+            kchess_ui_app::played::init(&kchess_contracts::types::Library::default(), cx);
+            cx.new(|cx| super::LocalPage::new(window, cx))
+        });
+        app.wait_for("the saved game to be read", |_, cx| page.read(cx).resumed());
+        (app, script, page)
+    }
+
+    /// A game over the board: moves are taken at the latest position alone, looking back stops
+    /// them, a takeback undoes the last, and a draw ends the game, after which no move is taken.
+    #[gpui_kit::test]
+    fn moves_are_played_looked_back_at_and_taken_back(cx: &mut gpui_kit::TestAppContext) {
+        let (mut app, _script, page) = page(cx);
+        app.with_window(|window, cx| {
+            page.update(cx, |page, cx| {
+                assert!(page.interactive());
+                assert_eq!(page.actions(cx), [Action::NewGame, Action::Flip]);
+                page.play("e2e4", cx);
+                page.play("e7e5", cx);
+                page.play("e1e3", cx);
+                assert_eq!(page.moves(), ["e2e4", "e7e5"], "an illegal move is refused");
+                assert_eq!(page.turn(), Color::White);
+                page.show_ply(1, cx);
+                assert_eq!(page.shown_ply(), 1);
+                assert!(!page.interactive(), "looking back");
+                page.play("g1f3", cx);
+                assert_eq!(page.moves().len(), 2, "no move while looking back");
+                page.show_ply(9, cx);
+                assert!(page.at_live());
+                page.act(Action::TakeBack, window, cx);
+                assert_eq!(page.moves(), ["e2e4"]);
+                assert_eq!(page.turn(), Color::Black);
+                page.act(Action::Draw, window, cx);
+                assert!(page.game.over());
+                assert!(!page.interactive());
+                page.play("e7e5", cx);
+                assert_eq!(page.moves(), ["e2e4"], "the game is over");
+                assert!(!page.actions(cx).contains(&Action::Draw));
+                assert_eq!(
+                    page.played_game(cx).moves,
+                    ["e2e4"],
+                    "the game as Analyse opens it"
+                );
+            })
+        });
+    }
+
+    /// Flipping turns the board by hand and stops automatic turning; turned on, the board faces
+    /// whoever is to move, and turned off it stays the way it faces.
+    #[gpui_kit::test]
+    fn the_board_turns_by_hand_or_with_the_side_to_move(cx: &mut gpui_kit::TestAppContext) {
+        let (mut app, _script, page) = page(cx);
+        app.with_window(|window, cx| {
+            page.update(cx, |page, cx| {
+                assert_eq!(page.orientation(cx), Color::White);
+                page.act(Action::Flip, window, cx);
+                assert_eq!(page.orientation(cx), Color::Black);
+                page.set_auto_flip(true, cx);
+                assert_eq!(page.orientation(cx), Color::White, "White to move");
+                page.play("e2e4", cx);
+                assert_eq!(page.orientation(cx), Color::Black, "Black to move");
+                page.set_auto_flip(false, cx);
+                assert_eq!(page.orientation(cx), Color::Black, "as it faced");
+                page.play("e7e5", cx);
+                assert_eq!(page.orientation(cx), Color::Black, "no longer turning");
+                page.act(Action::Flip, window, cx);
+                assert_eq!(page.orientation(cx), Color::White);
+                assert!(!page.auto_flip(cx));
+            })
+        });
+    }
+
+    /// A timed game starts with its clock, can be paused and resumed once a move is played, and
+    /// a new game from a position starts untimed at once when no game is on.
+    #[gpui_kit::test]
+    fn a_timed_game_pauses_and_a_new_one_replaces_it(cx: &mut gpui_kit::TestAppContext) {
+        let (mut app, _script, page) = page(cx);
+        let clock = LocalClock::even(Clock {
+            minutes: 1.,
+            increment: 0.,
+        });
+        app.with_window(|window, cx| {
+            page.update(cx, |page, cx| {
+                page.start(Setup::standard(), Some(clock), cx);
+                assert!(page.game.timed());
+                page.play("e2e4", cx);
+                assert!(page.ticker.is_some(), "the clocks tick");
+                page.act(Action::Pause, window, cx);
+                assert!(page.game.paused());
+                assert!(page.actions(cx).contains(&Action::Resume));
+                page.act(Action::Resume, window, cx);
+                assert!(!page.game.paused());
+                page.resign(Color::White, cx);
+                assert!(page.game.over());
+                assert!(page.ticker.is_none(), "a game over stops the clocks");
+                let after_e4 = Setup::standard_at(
+                    "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+                );
+                page.start_from(after_e4, window, cx);
+            })
+        });
+        app.cx().run_until_parked();
+        app.with_window(|_, cx| {
+            let page = page.read(cx);
+            assert!(!page.game.timed(), "untimed");
+            assert!(page.moves().is_empty());
+            assert_eq!(page.turn(), Color::Black);
+        });
     }
 
     #[test]
