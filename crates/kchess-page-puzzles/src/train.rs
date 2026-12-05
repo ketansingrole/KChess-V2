@@ -4,11 +4,10 @@
 use super::*;
 
 impl PuzzlesPage {
-    pub(super) fn mode(cx: &App) -> String {
+    pub(super) fn mode(cx: &App) -> PuzzleTrainMode {
         crate::prefs::get(cx)
             .puzzle_mode
-            .clone()
-            .unwrap_or_else(|| "practice".into())
+            .unwrap_or(PuzzleTrainMode::Practice)
     }
 
     /// The account picker lists the connected accounts, with the one rated puzzles go to.
@@ -56,14 +55,8 @@ impl PuzzlesPage {
                 .puzzle_angle
                 .clone()
                 .unwrap_or_else(|| "mix".into()),
-            difficulty: crate::prefs::get(cx)
-                .puzzle_difficulty
-                .clone()
-                .unwrap_or_else(|| "normal".into()),
-            color: crate::prefs::get(cx)
-                .puzzle_color
-                .clone()
-                .unwrap_or_else(|| "random".into()),
+            difficulty: difficulty(cx),
+            color: color(cx),
             mode: Self::mode(cx),
         }
     }
@@ -368,12 +361,15 @@ impl PuzzlesPage {
     /// Train any theme from the downloaded puzzles.
     pub(super) fn use_downloaded(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         Tab::Train.store(cx);
-        crate::prefs::set(cx, ViewPreference::PuzzleMode(Some("offline".to_string())));
+        crate::prefs::set(
+            cx,
+            ViewPreference::PuzzleMode(Some(PuzzleTrainMode::Offline)),
+        );
         self.choose_angle("mix", window, cx);
     }
 
-    pub(super) fn choose_mode(&mut self, mode: &'static str, cx: &mut Context<Self>) {
-        crate::prefs::set(cx, ViewPreference::PuzzleMode(Some(mode.to_string())));
+    pub(super) fn choose_mode(&mut self, mode: PuzzleTrainMode, cx: &mut Context<Self>) {
+        crate::prefs::set(cx, ViewPreference::PuzzleMode(Some(mode)));
         self.load_next(cx);
     }
 
@@ -398,11 +394,11 @@ impl PuzzlesPage {
 
     pub(super) fn choose_difficulty(
         &mut self,
-        key: &str,
+        key: PuzzleDifficulty,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        crate::prefs::set(cx, ViewPreference::PuzzleDifficulty(Some(key.to_string())));
+        crate::prefs::set(cx, ViewPreference::PuzzleDifficulty(Some(key)));
         let index = DIFFICULTIES
             .iter()
             .position(|(value, _)| *value == key)

@@ -7715,7 +7715,7 @@
           "type": "boolean"
         },
         "speed": {
-          "type": "string"
+          "$ref": "#/$defs/Named_Speed"
         },
         "timeControl": {
           "$ref": "#/$defs/TimeControl"
@@ -10382,9 +10382,13 @@
           ]
         },
         "speed": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named_Speed"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "daysPerTurn": {
@@ -10604,9 +10608,13 @@
           ]
         },
         "speed": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named_Speed"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "color": {
@@ -11324,10 +11332,10 @@
           "type": "boolean"
         },
         "speed": {
-          "type": "string"
+          "$ref": "#/$defs/Named_Speed"
         },
         "perf": {
-          "type": "string"
+          "$ref": "#/$defs/Named_Perf"
         },
         "status": {
           "type": "string"
@@ -11751,9 +11759,13 @@
           "type": "string"
         },
         "speed": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named_Speed"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "finished": {
@@ -12337,6 +12349,26 @@
         "finished"
       ]
     },
+    "Named_Perf": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Perf"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "Named_Speed": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Speed"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
     "NeedsReconnect": {
       "type": "object",
       "properties": {
@@ -12806,7 +12838,7 @@
           "type": "string"
         },
         "speed": {
-          "type": "string"
+          "$ref": "#/$defs/Named_Speed"
         },
         "rated": {
           "type": "boolean"
@@ -13170,6 +13202,25 @@
     },
     "OptionalAccount": {
       "type": "string"
+    },
+    "Perf": {
+      "type": "string",
+      "enum": [
+        "ultraBullet",
+        "bullet",
+        "blitz",
+        "rapid",
+        "classical",
+        "correspondence",
+        "chess960",
+        "kingOfTheHill",
+        "threeCheck",
+        "antichess",
+        "atomic",
+        "horde",
+        "racingKings",
+        "crazyhouse"
+      ]
     },
     "PerfCount": {
       "type": "object",
@@ -14207,6 +14258,14 @@
       "required": [
         "puzzle",
         "card"
+      ]
+    },
+    "PuzzleColor": {
+      "type": "string",
+      "enum": [
+        "random",
+        "white",
+        "black"
       ]
     },
     "PuzzleDashboard": {
@@ -15906,7 +15965,7 @@
       "type": "object",
       "properties": {
         "speed": {
-          "type": "string"
+          "$ref": "#/$defs/Named_Speed"
         },
         "record": {
           "$ref": "#/$defs/GameRecord"
@@ -17412,9 +17471,13 @@
           ]
         },
         "perf": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named_Perf"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "freq": {
@@ -17917,9 +17980,13 @@
           ]
         },
         "perf": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named_Perf"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "freq": {
@@ -18989,9 +19056,13 @@
               "const": "kchess:puzzle-mode"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PuzzleTrainMode"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19027,9 +19098,13 @@
               "const": "kchess:puzzle-difficulty"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PuzzleDifficulty"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -19046,9 +19121,13 @@
               "const": "kchess:puzzle-color"
             },
             "value": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PuzzleColor"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -20003,9 +20082,13 @@
           ]
         },
         "kchess:puzzle-mode": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PuzzleTrainMode"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:puzzle-angle": {
@@ -20015,15 +20098,23 @@
           ]
         },
         "kchess:puzzle-difficulty": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PuzzleDifficulty"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:puzzle-color": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PuzzleColor"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kchess:puzzle-account": {
@@ -20602,9 +20693,13 @@
           "type": "string"
         },
         "speed": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named_Speed"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "rated": {
@@ -21380,9 +21475,13 @@
             ]
           },
           "speed": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Named_Speed"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "daysPerTurn": {
@@ -21469,9 +21568,13 @@
             ]
           },
           "speed": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Named_Speed"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "color": {
@@ -22089,7 +22192,7 @@
             "type": "string"
           },
           "speed": {
-            "type": "string"
+            "$ref": "#/$defs/Named_Speed"
           },
           "rated": {
             "type": "boolean"
@@ -22973,9 +23076,13 @@
             ]
           },
           "kchess:puzzle-mode": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PuzzleTrainMode"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:puzzle-angle": {
@@ -22985,15 +23092,23 @@
             ]
           },
           "kchess:puzzle-difficulty": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PuzzleDifficulty"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:puzzle-color": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PuzzleColor"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "kchess:puzzle-account": {

@@ -333,7 +333,7 @@ mod tests {
     }
 
     /// The step's assets are its own installers, never names the app's updater or a later release
-    /// uses (`apps/gpui/src/updates.rs` asks for `KChess-<newest version>-…`).
+    /// uses (`crates/kchess-updater` asks for `KChess-<newest version>-…`).
     #[test]
     fn the_step_names_only_its_own_installers() {
         let mut bad = step();

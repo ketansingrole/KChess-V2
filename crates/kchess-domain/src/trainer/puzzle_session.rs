@@ -9,9 +9,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::puzzle_progress::{Outcome, Verdict, classify, moves};
+use crate::color::Color;
 use crate::js;
 use crate::misc::constants::ErrorKind;
-use crate::training::puzzle::Puzzle;
+use crate::training::puzzle::{Puzzle, PuzzleColor, PuzzleDifficulty, PuzzleTrainMode};
 
 const OFFLINE_TEXT: &str = "You’re offline. Choose Downloaded to use puzzles on this device, or reconnect for online puzzles.";
 const REJECTED_TEXT: &str = "Lichess did not accept the result: reconnect your account.";
@@ -22,9 +23,9 @@ const REJECTED_TEXT: &str = "Lichess did not accept the result: reconnect your a
 pub struct Selection {
     pub account: String,
     pub angle: String,
-    pub difficulty: String,
-    pub color: String,
-    pub mode: String,
+    pub difficulty: PuzzleDifficulty,
+    pub color: PuzzleColor,
+    pub mode: PuzzleTrainMode,
 }
 
 /// The session's attempts by outcome (`puzzle_progress::Outcome`), and its player moves.
@@ -131,7 +132,7 @@ struct Attempt {
     key: u64,
     account: String,
     angle: String,
-    mode: String,
+    mode: PuzzleTrainMode,
     /// Drawn without the account (practice when it lacks the puzzle permission): never reported.
     #[serde(default)]
     anonymous: bool,
@@ -188,8 +189,8 @@ struct VerdictFacts {
 }
 
 /// Whether Lichess rates an attempt: as on its own site, a hint leaves the result but not the rating.
-fn counts_for_rating(mode: &str, hinted: bool) -> bool {
-    mode == "rated" && !hinted
+fn counts_for_rating(mode: PuzzleTrainMode, hinted: bool) -> bool {
+    mode == PuzzleTrainMode::Rated && !hinted
 }
 
 /// The most player moves an attempt scores; longer solutions are not real puzzles.
@@ -279,9 +280,13 @@ pub struct LocalQuery {
 pub struct Draw {
     pub account: String,
     pub angle: String,
-    pub difficulty: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub color: Option<String>,
+    pub difficulty: PuzzleDifficulty,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        with = "crate::color::option_by_name"
+    )]
+    #[schemars(with = "Option<crate::color::ColorName>")]
+    pub color: Option<Color>,
 }
 
 /// A puzzle's result as Lichess takes it.
@@ -334,18 +339,6 @@ pub struct Detail {
     pub total: u32,
 }
 
-/// The offline rating offset by difficulty; an unknown difficulty has none (NaN).
-fn offset(difficulty: &str) -> f64 {
-    match difficulty {
-        "easiest" => -600.0,
-        "easier" => -300.0,
-        "normal" => 0.0,
-        "harder" => 300.0,
-        "hardest" => 600.0,
-        _ => f64::NAN,
-    }
-}
-
 fn initial_state() -> State {
     State {
         phase: Phase::Idle,
@@ -374,10 +367,9 @@ fn effective(state: &mut State, selection: &Selection) -> Selection {
     }
     Selection {
         angle: replay.theme.clone(),
-        mode: if selection.mode == "offline" {
-            "practice".into()
-        } else {
-            selection.mode.clone()
+        mode: match selection.mode {
+            PuzzleTrainMode::Offline => PuzzleTrainMode::Practice,
+            mode => mode,
         },
         ..selection.clone()
     }
@@ -386,8 +378,10 @@ fn effective(state: &mut State, selection: &Selection) -> Selection {
 /// Rated results move the Lichess rating; practice ones are sent unrated, so that Lichess counts
 /// the puzzle as played and draws a new one next time.
 fn syncs_to_lichess(state: &State, selection: &Selection) -> bool {
-    (selection.mode == "rated" || selection.mode == "practice")
-        && !state.is_retry
+    matches!(
+        selection.mode,
+        PuzzleTrainMode::Rated | PuzzleTrainMode::Practice
+    ) && !state.is_retry
         && !selection.account.is_empty()
 }
 
@@ -396,8 +390,8 @@ fn draw_args(account: &str, selection: &Selection) -> Request {
     Request::PuzzleNext(Draw {
         account: account.to_string(),
         angle: selection.angle.clone(),
-        difficulty: selection.difficulty.clone(),
-        color: (selection.color != "random").then(|| selection.color.clone()),
+        difficulty: selection.difficulty,
+        color: selection.color.side(),
     })
 }
 
@@ -466,7 +460,7 @@ impl Session<'_> {
             key: self.state.puzzle_key,
             account: selection.account.clone(),
             angle: selection.angle.clone(),
-            mode: selection.mode.clone(),
+            mode: selection.mode,
             anonymous: false,
             retry,
             tries: Vec::new(),
@@ -493,7 +487,7 @@ impl Session<'_> {
     /// everything else shows the message.
     fn fail(&mut self, selection: &Selection, message: &str, kind: Option<ErrorKind>) {
         self.warn = true;
-        if selection.mode == "offline" && kind == Some(ErrorKind::NoPuzzleDatabase) {
+        if selection.mode == PuzzleTrainMode::Offline && kind == Some(ErrorKind::NoPuzzleDatabase) {
             self.state.phase = Phase::NoDatabase;
         } else {
             self.state.train_error = message.into();
@@ -541,8 +535,8 @@ impl Session<'_> {
             });
             return;
         }
-        if selection.mode == "offline" {
-            let centre = self.state.rating.unwrap_or(1500.0) + offset(&selection.difficulty);
+        if selection.mode == PuzzleTrainMode::Offline {
+            let centre = self.state.rating.unwrap_or(1500.0) + selection.difficulty.offset();
             self.call = Some(Call {
                 request: Request::LocalPuzzles(LocalQuery {
                     theme: selection.angle.clone(),
@@ -554,7 +548,7 @@ impl Session<'_> {
             });
             return;
         }
-        if selection.mode == "rated" && selection.account.is_empty() {
+        if selection.mode == PuzzleTrainMode::Rated && selection.account.is_empty() {
             self.state.phase = Phase::NoAccount;
             return;
         }
@@ -587,7 +581,7 @@ impl Session<'_> {
             },
             Stage::Draw => {
                 if answer == Answer::NeedsReconnect {
-                    if selection.mode == "rated" {
+                    if selection.mode == PuzzleTrainMode::Rated {
                         self.state.phase = Phase::Reconnect;
                         return;
                     }
@@ -695,7 +689,7 @@ impl Session<'_> {
             wrong: count(2),
             total: facts.total,
         };
-        let (mode, retry) = (attempt.mode.clone(), attempt.retry);
+        let (mode, retry) = (attempt.mode, attempt.retry);
         let wrong_moves = std::mem::take(&mut attempt.wrong_moves);
         let outcome = classify(&verdict);
         let (found, tried) = moves(outcome, &verdict);
@@ -754,7 +748,7 @@ impl Session<'_> {
             angle: started.angle.clone(),
             id: Some(puzzle.id.clone()),
             win,
-            rated: counts_for_rating(&started.mode, detail.hinted),
+            rated: counts_for_rating(started.mode, detail.hinted),
         };
         let mut token = resume(Stage::Solve, self.internal.load_gen, selection);
         token.version = self.internal.session_version;
@@ -796,7 +790,7 @@ impl Session<'_> {
                 return;
             }
         };
-        let rated = token.selection.mode == "rated";
+        let rated = token.selection.mode == PuzzleTrainMode::Rated;
         if answer == Answer::NeedsReconnect {
             // Practice goes on without the account; only rated puzzles need it back.
             if rated {
@@ -1009,9 +1003,9 @@ mod tests {
         Selection {
             account: String::new(),
             angle: "mix".into(),
-            difficulty: "normal".into(),
-            color: String::new(),
-            mode: "offline".into(),
+            difficulty: PuzzleDifficulty::Normal,
+            color: PuzzleColor::Random,
+            mode: PuzzleTrainMode::Offline,
         }
     }
 
@@ -1113,10 +1107,10 @@ mod tests {
         assert_eq!(session.current().map(|p| p.id.as_str()), Some("shown"));
     }
 
-    fn signed_in(mode: &str) -> Selection {
+    fn signed_in(mode: PuzzleTrainMode) -> Selection {
         Selection {
             account: "alice".into(),
-            mode: mode.into(),
+            mode,
             ..selection()
         }
     }
@@ -1125,7 +1119,7 @@ mod tests {
     /// result sent under the replay's theme, until none are left.
     #[test]
     fn a_replay_plays_the_failed_puzzles_one_by_one() {
-        let chosen = signed_in("rated");
+        let chosen = signed_in(PuzzleTrainMode::Rated);
         let mut session = PuzzleSession::new();
         let call = session
             .start_replay(30, "fork", &chosen, true, "")
@@ -1181,14 +1175,14 @@ mod tests {
     /// replayed puzzle's late answer no longer counts.
     #[test]
     fn another_choice_ends_a_replay() {
-        let chosen = signed_in("practice");
+        let chosen = signed_in(PuzzleTrainMode::Practice);
         let mut session = PuzzleSession::new();
         let call = session
             .start_replay(30, "fork", &chosen, true, "")
             .call
             .unwrap();
         let harder = Selection {
-            difficulty: "harder".into(),
+            difficulty: PuzzleDifficulty::Harder,
             ..chosen.clone()
         };
         let late = Ok(Answer::Replay {
@@ -1210,7 +1204,7 @@ mod tests {
     /// A login Lichess refuses for the list asks to reconnect.
     #[test]
     fn a_replay_sends_results_unrated_when_offline_was_chosen() {
-        let chosen = signed_in("offline");
+        let chosen = signed_in(PuzzleTrainMode::Offline);
         let mut session = PuzzleSession::new();
         let call = session
             .start_replay(7, "mix", &chosen, true, "")
@@ -1245,18 +1239,65 @@ mod tests {
 
     #[test]
     fn a_hint_takes_an_attempt_off_the_rating() {
-        assert!(counts_for_rating("rated", false));
-        assert!(!counts_for_rating("rated", true));
-        assert!(!counts_for_rating("practice", false));
+        assert!(counts_for_rating(PuzzleTrainMode::Rated, false));
+        assert!(!counts_for_rating(PuzzleTrainMode::Rated, true));
+        assert!(!counts_for_rating(PuzzleTrainMode::Practice, false));
+        assert!(!counts_for_rating(PuzzleTrainMode::Offline, false));
     }
+
     #[test]
     fn each_difficulty_moves_the_offline_rating() {
-        let offsets: Vec<f64> = ["easiest", "easier", "normal", "harder", "hardest"]
-            .into_iter()
-            .map(offset)
+        let offsets: Vec<f64> = PuzzleDifficulty::ALL
+            .iter()
+            .map(|difficulty| difficulty.offset())
             .collect();
         assert_eq!(offsets, [-600.0, -300.0, 0.0, 300.0, 600.0]);
-        assert!(offset("tough").is_nan());
+    }
+
+    /// The choice reads as the page and the recorded suites wrote it, strings and all, and
+    /// writes back the same; a value it does not know is refused, not trained as something else.
+    #[test]
+    fn a_selection_reads_and_writes_its_old_strings() {
+        let old = json!({
+            "account": "alice", "angle": "fork",
+            "difficulty": "hardest", "color": "black", "mode": "rated",
+        });
+        let read: Selection = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(
+            (read.difficulty, read.color, read.mode),
+            (
+                PuzzleDifficulty::Hardest,
+                PuzzleColor::Black,
+                PuzzleTrainMode::Rated
+            )
+        );
+        assert_eq!(serde_json::to_value(&read).unwrap(), old);
+        let unknown = json!({
+            "account": "", "angle": "mix",
+            "difficulty": "tough", "color": "random", "mode": "practice",
+        });
+        assert!(serde_json::from_value::<Selection>(unknown).is_err());
+    }
+
+    /// `puzzleNext` leaves the colour out when either will do, and names the side otherwise.
+    #[test]
+    fn a_draw_names_the_side_only_when_one_was_chosen() {
+        let drawn = |color| {
+            let selection = Selection {
+                color,
+                ..signed_in(PuzzleTrainMode::Practice)
+            };
+            let Request::PuzzleNext(draw) = draw_args("alice", &selection) else {
+                panic!("a draw");
+            };
+            serde_json::to_value(draw).unwrap()
+        };
+        assert_eq!(
+            drawn(PuzzleColor::Random),
+            json!({ "account": "alice", "angle": "mix", "difficulty": "normal" })
+        );
+        assert_eq!(drawn(PuzzleColor::White)["color"], json!("white"));
+        assert_eq!(drawn(PuzzleColor::Black)["color"], json!("black"));
     }
 
     /// A move is scored only while a puzzle is shown, and only within the tries kept.

@@ -46,6 +46,10 @@ pub struct Accounts {
     /// read arriving after a later one (another window's sync, Sync all's Chess.com one) showed
     /// less downloaded than the account had.
     usage_reads: Epoch,
+    /// The `loginChecks` reads and the details read with them: each asks Lichess, so the one at
+    /// start may answer after the one a connect asked for, and only the latest one's counts. The
+    /// start's, answering last, said the login just connected again still lacked its permission.
+    login_reads: Epoch,
 }
 
 /// A read's answer when Lichess gave one; a failure is logged.
@@ -80,6 +84,7 @@ pub fn init(cx: &mut App) {
         syncs: 0,
         reads: Reads::default(),
         usage_reads: Epoch::default(),
+        login_reads: Epoch::default(),
     });
     cx.set_global(AccountsHandle(accounts.clone()));
     accounts.update(cx, |accounts, cx| {
@@ -241,13 +246,17 @@ impl Accounts {
     /// Asks Lichess which connected logins lack a permission (`loginChecks`). A failure keeps
     /// what was known and is logged: each feature still asks to reconnect when refused.
     pub fn check_logins(&mut self, cx: &mut Context<Self>) {
-        self.read_details(cx);
+        let turn = self.login_reads.start();
+        self.read_details(turn, cx);
         let checks = cx.global::<AppCore>().request(calls::LoginChecks {});
         cx.spawn(async move |this, cx| {
             let Some(checks) = checks.await.warn_on_err() else {
                 return;
             };
             this.update(cx, |this, cx| {
+                if !this.login_reads.is_current(turn) {
+                    return;
+                }
                 this.login_checks = checks;
                 cx.notify();
             })
@@ -273,8 +282,8 @@ impl Accounts {
     }
 
     /// Reads each connected account's email address and kid mode. A failure or a login without
-    /// the permission leaves it unknown and is logged.
-    fn read_details(&mut self, cx: &mut Context<Self>) {
+    /// the permission leaves it unknown and is logged. Only while `turn` is the latest check.
+    fn read_details(&mut self, turn: Turn, cx: &mut Context<Self>) {
         for username in self.connected() {
             let core = cx.global::<AppCore>();
             let email = core.request(calls::AccountEmail {
@@ -290,8 +299,10 @@ impl Accounts {
                     kid: done(kid),
                 };
                 this.update(cx, |this, cx| {
-                    this.details.insert(username, details);
-                    cx.notify();
+                    if this.login_reads.is_current(turn) {
+                        this.details.insert(username, details);
+                        cx.notify();
+                    }
                 })
                 .ok();
             })
@@ -1277,6 +1288,7 @@ mod tests {
             syncs: 0,
             reads: Reads::default(),
             usage_reads: Epoch::default(),
+            login_reads: Epoch::default(),
         };
         let read = accounts.reads.start();
         accounts.adopt(AppData {
@@ -1292,5 +1304,39 @@ mod tests {
         });
         assert_eq!(accounts.reads.answer(read), Answer::Again);
         assert_eq!(accounts.connected(), ["new"]);
+    }
+
+    /// Two checks of the logins answered the other way round (the one at start asks Lichess
+    /// as the one after connecting again does): the later check's answer shows, and the earlier
+    /// one's, arriving after it, does not say the login connected again still lacks a permission.
+    #[gpui_kit::test]
+    fn an_earlier_login_check_does_not_replace_a_later_one(cx: &mut gpui_kit::TestAppContext) {
+        use kchess_contracts::types::LoginCheck;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let script = cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::scripted::start(cx)
+        });
+        let asked = AtomicUsize::new(0);
+        script.on::<calls::LoginChecks>(move |_| {
+            Ok(match asked.fetch_add(1, Ordering::SeqCst) {
+                0 => vec![LoginCheck {
+                    username: "player".into(),
+                    missing: vec!["board:play".into()],
+                }],
+                _ => Vec::new(),
+            })
+        });
+        let held = script.hold::<calls::LoginChecks>();
+        cx.update(super::init);
+        cx.run_until_parked();
+        cx.update(|cx| super::handle(cx).update(cx, |this, cx| this.check_logins(cx)));
+        cx.run_until_parked();
+        assert_eq!(held.held(), 2);
+        held.release_one(1);
+        cx.run_until_parked();
+        held.release_one(0);
+        cx.run_until_parked();
+        cx.update(|cx| assert_eq!(super::handle(cx).read(cx).login_checks, []));
     }
 }

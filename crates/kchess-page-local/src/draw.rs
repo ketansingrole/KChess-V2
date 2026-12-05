@@ -58,8 +58,7 @@ impl Render for LocalPage {
             .unwrap_or_default();
         let (timed, paused) = (self.game.timed(), self.game.paused());
         // gpui-lints: allow(assign_in_render) a tick redraws only the clock faces, which read this
-        self.faces_active = [Color::White, Color::Black]
-            .map(|color| live && display_turn == color && timed && !paused);
+        self.faces_active = faces_active(live && timed && !paused, display_turn);
         let mut pockets = [
             crate::board::pocket(&self.board, Color::White, cx),
             crate::board::pocket(&self.board, Color::Black, cx),
@@ -194,16 +193,7 @@ impl LocalPage {
         let frontend = crate::settings::frontend(cx).clone();
         let (timed, paused) = (self.game.timed(), self.game.paused());
         let variant_label = crate::game::setup_label(self.setup());
-        let clock_label = self.game.clock().map(|clock| {
-            let mut label = widgets::time_control(clock.white.minutes, clock.white.increment);
-            if clock.black.minutes != clock.white.minutes {
-                label.push_str(&format!(
-                    " (Black {} min)",
-                    widgets::clock_minutes(clock.black.minutes)
-                ));
-            }
-            label
-        });
+        let clock_label = self.game.clock().map(clock_label);
         let banner = match &result {
             Some(result) => {
                 let winner = result.winner;
@@ -219,11 +209,7 @@ impl LocalPage {
                         } else {
                             icon("handshake")
                         },
-                        match winner {
-                            Some(Color::White) => "White wins".into(),
-                            Some(Color::Black) => "Black wins".into(),
-                            None => "Draw".into(),
-                        },
+                        SharedString::new_static(result_title(winner)),
                     )
                     .announce()
                     .enter()
@@ -240,14 +226,7 @@ impl LocalPage {
             // for a screen reader): the line speaks only for a check or a paused clock.
             None => {
                 let check = display.as_ref().is_some_and(shakmaty::Position::is_check);
-                let detail = if timed && paused && !moves.is_empty() {
-                    Some("Clock paused")
-                } else if check {
-                    Some("Check")
-                } else {
-                    None
-                };
-                detail.map(|detail| {
+                turn_detail(timed && paused && !moves.is_empty(), check).map(|detail| {
                     widgets::StatusBanner::turn(
                         format!(
                             "{} to move",
@@ -469,5 +448,95 @@ impl LocalPage {
             .test_support()
             .aria_label(label)
             .into_any_element()
+    }
+}
+
+/// Which of White's and Black's clocks run: the one of the side to move, while `running`.
+fn faces_active(running: bool, turn: Color) -> [bool; 2] {
+    [Color::White, Color::Black].map(|color| running && turn == color)
+}
+
+/// The game's clock above the moves, "5+3", with Black's minutes when they give odds:
+/// "5+3 (Black 3 min)".
+fn clock_label(clock: LocalClock) -> String {
+    let mut label = widgets::time_control(clock.white.minutes, clock.white.increment);
+    if clock.black.minutes != clock.white.minutes {
+        label.push_str(&format!(
+            " (Black {} min)",
+            widgets::clock_minutes(clock.black.minutes)
+        ));
+    }
+    label
+}
+
+/// The banner's headline for a game won by `winner`, or drawn.
+fn result_title(winner: Option<Color>) -> &'static str {
+    match winner {
+        Some(Color::White) => "White wins",
+        Some(Color::Black) => "Black wins",
+        None => "Draw",
+    }
+}
+
+/// What the turn line says while a game is on, when it says anything: that the clock is paused
+/// (`paused`, after the first move), else that the side to move is in check.
+fn turn_detail(paused: bool, check: bool) -> Option<&'static str> {
+    if paused {
+        Some("Clock paused")
+    } else if check {
+        Some("Check")
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{clock_label, faces_active, result_title, turn_detail};
+    use kchess_domain::games::Clock;
+    use kchess_domain::games::local::LocalClock;
+    use shakmaty::Color;
+
+    fn even(minutes: f64, increment: f64) -> LocalClock {
+        LocalClock::even(Clock { minutes, increment })
+    }
+
+    #[test]
+    fn only_the_side_to_moves_clock_runs_while_the_clocks_run() {
+        assert_eq!(faces_active(true, Color::White), [true, false]);
+        assert_eq!(faces_active(true, Color::Black), [false, true]);
+        assert_eq!(faces_active(false, Color::Black), [false, false]);
+    }
+
+    #[test]
+    fn the_clock_label_names_the_time_control() {
+        assert_eq!(clock_label(even(5., 3.)), "5+3");
+        assert_eq!(clock_label(even(0.5, 0.)), "½+0");
+    }
+
+    #[test]
+    fn the_clock_label_names_blacks_minutes_when_they_give_odds() {
+        let clock = LocalClock {
+            black: Clock {
+                minutes: 3.,
+                increment: 2.,
+            },
+            ..even(10., 2.)
+        };
+        assert_eq!(clock_label(clock), "10+2 (Black 3 min)");
+    }
+
+    #[test]
+    fn the_result_names_the_winner_or_a_draw() {
+        assert_eq!(result_title(Some(Color::White)), "White wins");
+        assert_eq!(result_title(Some(Color::Black)), "Black wins");
+        assert_eq!(result_title(None), "Draw");
+    }
+
+    #[test]
+    fn a_paused_clock_is_said_before_a_check() {
+        assert_eq!(turn_detail(true, true), Some("Clock paused"));
+        assert_eq!(turn_detail(false, true), Some("Check"));
+        assert_eq!(turn_detail(false, false), None);
     }
 }
