@@ -44,7 +44,7 @@ impl PlayersPage {
     /// visit searches the same.
     pub(crate) fn choose_fide(&mut self, fide: bool, window: &mut Window, cx: &mut Context<Self>) {
         if fide != self.fide_search {
-            crate::prefs::set(cx, ViewPreference::PlayersFide(Some(fide)));
+            kchess_ui_app::prefs::set(cx, ViewPreference::PlayersFide(Some(fide)));
         }
         self.set_site(fide, window, cx);
     }
@@ -103,7 +103,7 @@ impl PlayersPage {
     }
 
     /// The FIDE card of the player with FIDE id `id`, unless it is open.
-    pub fn show_fide(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn show_fide(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         self.set_site(true, window, cx);
         if self.fide.as_ref().is_some_and(|player| player.id == id) {
             return;
@@ -160,7 +160,7 @@ impl PlayersPage {
                 let (series, withheld) = match answer {
                     Ok(history) => (fide_series(&history), None),
                     Err(cause) => {
-                        crate::loading::failure("players", &cause);
+                        kchess_ui_app::loading::failure("players", &cause);
                         let retry: Retry = Rc::new(move |_, cx| {
                             page.update(cx, |page, cx| page.load_fide_history(id, cx))
                                 .ok();

@@ -46,7 +46,7 @@ impl PlayersPage {
         let username = self.username()?;
         // Kid mode on Lichess keeps no notes.
         if account.eq_ignore_ascii_case(&username)
-            || crate::accounts::handle(cx).read(cx).kid_mode(cx)
+            || kchess_ui_app::accounts::handle(cx).read(cx).kid_mode(cx)
         {
             return None;
         }
@@ -110,8 +110,8 @@ impl PlayersPage {
     }
 
     /// Whether the open player's notes were read, for tests.
-    #[cfg(test)]
-    pub(crate) fn notes_read(&self) -> bool {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn notes_read(&self) -> bool {
         self.notes.is_some()
     }
 
@@ -130,7 +130,7 @@ impl PlayersPage {
 }
 
 /// The dialog that writes a note.
-pub struct NoteDialog {
+pub(crate) struct NoteDialog {
     page: WeakEntity<PlayersPage>,
     account: String,
     username: String,

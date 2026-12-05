@@ -26,12 +26,6 @@ const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 
 const REPLIES: [(&str, &str); 3] = [("e2e4", "e7e5"), ("g1f3", "b8c6"), ("f1c4", "g8f6")];
 const KEEP_ALIVE: Duration = Duration::from_secs(5);
 
-/// Racing Kings' leaderboard fails while this is set: for the one test that tries a failed load
-/// again, which sets it until it has seen the failure. (Failing only the first request lost the
-/// failure whenever the page asked twice, a later load replacing the failed one: Windows CI timed
-/// out waiting for Try again.) Only that test asks for Racing Kings, so the process-wide switch
-/// is its alone.
-pub static RACING_KINGS_FAILS: AtomicBool = AtomicBool::new(false);
 /// How many analyses Lichess's engine host was asked for, as an engine registered there.
 pub static ENGINE_ANALYSES: AtomicUsize = AtomicUsize::new(0);
 
@@ -552,12 +546,8 @@ fn public_rankings(
             .collect();
         return Some(reply(out, &json!(rows)));
     }
-    // Leaderboards are public, so they are asked for without the login. Racing Kings' fails
-    // while `RACING_KINGS_FAILS` is set (a failed load tried again).
+    // Leaderboards are public, so they are asked for without the login.
     if let Some(perf) = request.path().strip_prefix("/api/player/top/100/") {
-        if perf == "racingKings" && RACING_KINGS_FAILS.load(Ordering::SeqCst) {
-            return Some(refuse(out, &json!({ "error": "Not now" })));
-        }
         let user = |username: &str, title: Option<&str>, rating: u32, progress: i32| {
             json!({
                 "username": username,

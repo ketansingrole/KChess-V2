@@ -39,7 +39,7 @@ impl PlayersPage {
             ],
             GameSite::Chesscom => {
                 let starts = typed.trim().to_lowercase();
-                let synced = crate::accounts::handle(cx)
+                let synced = kchess_ui_app::accounts::handle(cx)
                     .read(cx)
                     .chesscom()
                     .iter()
@@ -105,7 +105,7 @@ impl PlayersPage {
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> Div {
-        let online = crate::network::online(cx);
+        let online = kchess_ui_app::network::online(cx);
         let fide = self.fide_search;
         let field_name = self.field_name();
         let busy = self.profile_loading.busy() || self.fide_loading.busy();
@@ -177,7 +177,7 @@ impl PlayersPage {
 
     /// Following, challenging, messaging, watching and blocking the player.
     fn profile_actions(&self, username: &str, cx: &Context<Self>) -> Div {
-        let accounts = crate::accounts::handle(cx).read(cx);
+        let accounts = kchess_ui_app::accounts::handle(cx).read(cx);
         let me = accounts.active(cx);
         let connected = !accounts.connected().is_empty();
         let followed = accounts
@@ -217,7 +217,7 @@ impl PlayersPage {
                         .icon(icon("swords"))
                         .label("Challenge")
                         .on_click(move |_, window, cx| {
-                            crate::pages::online::challenge(&challenge_name, window, cx)
+                            follow_link(Link::ChallengePlayer(challenge_name.clone()), window, cx)
                         }),
                 )
                 .when(!kid, |row| {
@@ -242,7 +242,7 @@ impl PlayersPage {
                         .icon(icon("tv"))
                         .label("Watch")
                         .on_click(move |_, window, cx| {
-                            crate::pages::watch::watch_player(&watched, window, cx)
+                            follow_link(Link::WatchPlayer(watched.clone()), window, cx)
                         }),
                 )
             })
@@ -259,7 +259,7 @@ impl PlayersPage {
                     .icon(icon("ellipsis"))
                     .tooltip("More actions")
                     .accessibility_label("More actions")
-                    .disabled(!crate::network::online(cx))
+                    .disabled(!kchess_ui_app::network::online(cx))
                     .dropdown_menu(move |menu, _, _| {
                         let page = page.clone();
                         menu.item(PopupMenuItem::new(label).icon(icon("ban")).on_click(
@@ -273,7 +273,7 @@ impl PlayersPage {
     }
 
     /// Your score against the player, overall and today.
-    fn score_line(&self, me: Option<&str>, username: &str) -> Option<String> {
+    pub(super) fn score_line(&self, me: Option<&str>, username: &str) -> Option<String> {
         self.record.as_ref().zip(me).and_then(|(record, me)| {
             let games = Some(record.nb_games).filter(|games| *games > 0)?;
             let of = |users: &std::collections::BTreeMap<String, f64>, name: &str| {
@@ -302,7 +302,7 @@ impl PlayersPage {
         palette: &Palette,
     ) -> Div {
         let username = profile.username.clone();
-        let accounts = crate::accounts::handle(cx).read(cx);
+        let accounts = kchess_ui_app::accounts::handle(cx).read(cx);
         let me = accounts.active(cx);
         let status = self.status.clone().unwrap_or_default();
         let title = profile.title.as_deref();
@@ -676,9 +676,9 @@ impl PlayersPage {
             Some(days) if days.is_empty() => {
                 card.child(widgets::hint("No recent activity", palette))
             }
-            Some(days) => card.child(crate::activity::activity_list(
+            Some(days) => card.child(kchess_ui_board::activity::activity_list(
                 "players-activity",
-                &crate::activity::activity_groups(days),
+                &kchess_ui_board::activity::activity_groups(days),
                 narrow,
                 palette,
             )),
@@ -754,7 +754,7 @@ fn record_rows(stats: &PerfStats) -> [(&'static str, String); 8] {
         Some(mark) => format!(
             "{} · {}",
             mark.rating,
-            crate::dates::written_date(&mark.at)
+            kchess_ui::dates::written_date(&mark.at)
                 .map(|at| at.strftime("%-d %b %Y").to_string())
                 .unwrap_or_default()
         ),
