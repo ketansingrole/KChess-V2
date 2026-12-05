@@ -44,7 +44,9 @@ latest*.yml
 .agents/
 .ai/
 .aider/
-.claude/
+.claude/*
+# The project's shared Claude Code settings (its permission rules); settings.local.json stays local.
+!.claude/settings.json
 .codex/
 .commandcode/
 .copilot/
