@@ -48,6 +48,132 @@ struct TvFeatured {
     orientation: Loose<String>,
 }
 
+/// A featured game as a TV feed sends it, with a position and an id.
+struct Featured {
+    /// Its id, at most 12 characters.
+    game_id: String,
+    /// Its position for the board, and as the feed sent it.
+    fen: String,
+    raw: String,
+    white: Option<Value>,
+    black: Option<Value>,
+    white_clock: Option<f64>,
+    black_clock: Option<f64>,
+    orientation: Color,
+}
+
+impl Featured {
+    fn read(data: TvFeatured) -> Option<Featured> {
+        let players = data.players.0.unwrap_or_default();
+        let side = |color: &str| {
+            players
+                .iter()
+                .find(|player| player.get("color").and_then(Value::as_str) == Some(color))
+                .cloned()
+        };
+        let fen = display_fen(data.fen.0.as_deref().unwrap_or(""))?;
+        let raw = data.fen.0.clone().unwrap_or_default();
+        let id = data.id.0.as_deref()?;
+        let game_id = kchess_domain::js::slice_utf16(id, 12).to_string();
+        let white = side("white");
+        let black = side("black");
+        let seconds = |player: &Option<Value>| {
+            player
+                .as_ref()
+                .and_then(|p| p.get("seconds"))
+                .and_then(Value::as_f64)
+        };
+        let (white_clock, black_clock) = (seconds(&white), seconds(&black));
+        let orientation = if data.orientation.0.as_deref() == Some("black") {
+            Color::Black
+        } else {
+            Color::White
+        };
+        Some(Featured {
+            game_id,
+            fen,
+            raw,
+            white,
+            black,
+            white_clock,
+            black_clock,
+            orientation,
+        })
+    }
+
+    /// The game shown, sent again: its clocks, and its position when it moved meanwhile.
+    /// Answers whether it moved.
+    fn go_on(self, frame: &mut WatchFrame, follow: &TvFollow) -> bool {
+        let (moved, missed) = {
+            let mut track = lock(&follow.track);
+            let key = position_key(&self.fen);
+            let moved = track.feed.last() != Some(&key);
+            let missed = track
+                .raw
+                .last()
+                .and_then(|before| fen_ply(&self.raw)?.checked_sub(fen_ply(before)?));
+            if moved {
+                track.feed.push(key);
+                track.raw.push(self.raw);
+                track.live.push(None);
+            }
+            (moved, missed)
+        };
+        frame.white_clock = self.white_clock.or(frame.white_clock);
+        frame.black_clock = self.black_clock.or(frame.black_clock);
+        if moved {
+            // The moves made while it was away are not named: the list stops short
+            // of them until the export names them.
+            frame.fen = self.fen;
+            frame.last_move = None;
+            match missed.filter(|missed| *missed > 0) {
+                Some(missed) if frame.moves.is_some() => {
+                    frame.moves_behind = Some(frame.moves_behind.unwrap_or(0) + missed);
+                }
+                _ => {
+                    frame.moves = None;
+                    frame.moves_behind = None;
+                }
+            }
+        }
+        moved
+    }
+
+    /// The first frame of a new featured game.
+    fn frame(&self, session: u64, channel: &str) -> WatchFrame {
+        WatchFrame {
+            session,
+            source: WatchSource::Tv,
+            channel: Some(channel.to_string()),
+            game_id: self.game_id.clone(),
+            white: player_of(self.white.as_ref()),
+            black: player_of(self.black.as_ref()),
+            orientation: self.orientation,
+            fen: self.fen.clone(),
+            last_move: None,
+            white_clock: self.white_clock,
+            black_clock: self.black_clock,
+            // A variant's channel shows that variant; any other (a speed, the best
+            // players, bots) shows standard chess until the export says otherwise.
+            variant: kchess_domain::variant::Variant::from_key(channel)
+                .unwrap_or_default()
+                .as_str()
+                .to_string(),
+            speed: None,
+            rated: None,
+            clock: None,
+            status: None,
+            winner: None,
+            finished: false,
+            start_fen: None,
+            moves: None,
+            moves_behind: None,
+            moves_error: None,
+            previous: None,
+        }
+    }
+}
+
 /// A move of a feed: the position, the move and the clocks.
 #[derive(Deserialize)]
 struct FeedMove {
@@ -494,185 +620,122 @@ impl Inner {
         let message: Value = serde_json::from_str(line).map_err(|cause| {
             CoreError::new(format!("Lichess sent an unreadable TV record: {cause}"))
         })?;
-        let fen_of = |fen: &Loose<String>| display_fen(fen.0.as_deref().unwrap_or(""));
         match read::<TvRecord>(&message).unwrap_or(TvRecord::Other) {
             TvRecord::Featured(data) => {
-                let players = data.players.0.unwrap_or_default();
-                let side = |color: &str| {
-                    players
-                        .iter()
-                        .find(|player| player.get("color").and_then(Value::as_str) == Some(color))
-                        .cloned()
-                };
-                let Some(fen) = fen_of(&data.fen) else {
-                    return Ok(());
-                };
-                let raw = data.fen.0.clone().unwrap_or_default();
-                let Some(id) = data.id.0.as_deref() else {
-                    return Ok(());
-                };
-                let game_id = kchess_domain::js::slice_utf16(id, 12).to_string();
-                let white = side("white");
-                let black = side("black");
-                let seconds = |player: &Option<Value>| {
-                    player
-                        .as_ref()
-                        .and_then(|p| p.get("seconds"))
-                        .and_then(Value::as_f64)
-                };
-                let (white_clock, black_clock) = (seconds(&white), seconds(&black));
-                let mut state = lock(live);
-                // The feed has no keep-alive, so it reconnects after a long think and sends its
-                // game again: the game goes on, with its moves and details.
-                if let (Some(mut frame), Some(follow)) =
-                    (state.current.clone(), state.follow.clone())
-                    && frame.game_id == game_id
-                {
-                    let (moved, missed) = {
-                        let mut track = lock(&follow.track);
-                        let key = position_key(&fen);
-                        let moved = track.feed.last() != Some(&key);
-                        let missed = track
-                            .raw
-                            .last()
-                            .and_then(|before| fen_ply(&raw)?.checked_sub(fen_ply(before)?));
-                        if moved {
-                            track.feed.push(key);
-                            track.raw.push(raw);
-                            track.live.push(None);
-                        }
-                        (moved, missed)
-                    };
-                    frame.white_clock = white_clock.or(frame.white_clock);
-                    frame.black_clock = black_clock.or(frame.black_clock);
-                    if moved {
-                        // The moves made while it was away are not named: the list stops short
-                        // of them until the export names them.
-                        frame.fen = fen;
-                        frame.last_move = None;
-                        match missed.filter(|missed| *missed > 0) {
-                            Some(missed) if frame.moves.is_some() => {
-                                frame.moves_behind = Some(frame.moves_behind.unwrap_or(0) + missed);
-                            }
-                            _ => {
-                                frame.moves = None;
-                                frame.moves_behind = None;
-                            }
-                        }
-                    }
-                    state.current = Some(frame.clone());
-                    self.report_connected(session);
-                    self.emit_tv(channel, frame);
-                    drop(state);
-                    if moved {
-                        self.line_up(channel, live, &follow, &game_id, session, token);
-                    }
-                    return Ok(());
+                if let Some(game) = Featured::read(data) {
+                    self.tv_featured(channel, session, token, live, game);
                 }
-                if let Some(previous) = state.current.as_ref()
-                    && previous.game_id != game_id
-                {
-                    let previous = previous.clone();
-                    self.remember(channel, &previous, token);
-                }
-                let frame = WatchFrame {
-                    session,
-                    source: WatchSource::Tv,
-                    channel: Some(channel.to_string()),
-                    game_id: game_id.clone(),
-                    white: player_of(white.as_ref()),
-                    black: player_of(black.as_ref()),
-                    orientation: if data.orientation.0.as_deref() == Some("black") {
-                        Color::Black
-                    } else {
-                        Color::White
-                    },
-                    fen: fen.clone(),
-                    last_move: None,
-                    white_clock,
-                    black_clock,
-                    // A variant's channel shows that variant; any other (a speed, the best
-                    // players, bots) shows standard chess until the export says otherwise.
-                    variant: kchess_domain::variant::Variant::from_key(channel)
-                        .unwrap_or_default()
-                        .as_str()
-                        .to_string(),
-                    speed: None,
-                    rated: None,
-                    clock: None,
-                    status: None,
-                    winner: None,
-                    finished: false,
-                    start_fen: None,
-                    moves: None,
-                    moves_behind: None,
-                    moves_error: None,
-                    previous: None,
-                };
-                let follow = Arc::new(TvFollow::default());
-                {
-                    let mut track = lock(&follow.track);
-                    track.feed.push(position_key(&fen));
-                    track.raw.push(raw);
-                }
-                state.current = Some(frame.clone());
-                state.follow = Some(Arc::clone(&follow));
-                self.report_connected(session);
-                self.emit_tv(channel, frame);
-                drop(state);
-                self.line_up(channel, live, &follow, &game_id, session, token);
                 Ok(())
             }
             TvRecord::Fen(data) => {
-                let Some(fen) = fen_of(&data.fen) else {
-                    return Ok(());
-                };
-                let raw = data.fen.0.clone().unwrap_or_default();
-                let last_move = uci_or_none(data.lm.as_ref());
-                let mut state = lock(live);
-                let (Some(current), Some(follow)) = (state.current.clone(), state.follow.clone())
-                else {
-                    return Ok(());
-                };
-                {
-                    let mut track = lock(&follow.track);
-                    track.feed.push(position_key(&fen));
-                    track.raw.push(raw);
-                    track.live.push(last_move.clone());
-                }
-                let behind = current.moves_behind.unwrap_or(0);
-                // A move follows the list when it reaches the board and the feed named the move;
-                // otherwise the list stops one more ply short, never takes a wrong one.
-                let (moves, moves_behind) = match (current.moves.clone(), last_move.as_ref()) {
-                    (Some(mut moves), Some(last)) if behind == 0 => {
-                        moves.push(last.clone());
-                        (Some(moves), None)
-                    }
-                    (Some(moves), _) => (Some(moves), Some(behind + 1)),
-                    (None, _) => (None, None),
-                };
-                let frame = WatchFrame {
-                    fen,
-                    last_move: last_move.clone(),
-                    white_clock: data.wc.0.or(current.white_clock),
-                    black_clock: data.bc.0.or(current.black_clock),
-                    moves,
-                    moves_behind,
-                    ..current
-                };
-                let game_id = frame.game_id.clone();
-                let lined_up = frame.moves.is_some() && frame.moves_behind.is_none();
-                state.current = Some(frame.clone());
-                // Sent under the lock, so a line-up's frame never overtakes a newer move.
-                self.report_connected(session);
-                self.emit_tv(channel, frame);
-                drop(state);
-                if !lined_up {
-                    self.line_up(channel, live, &follow, &game_id, session, token);
-                }
+                self.tv_move(channel, session, token, live, &data);
                 Ok(())
             }
             TvRecord::Other => Ok(()),
+        }
+    }
+
+    /// The channel's featured game: the game shown goes on when it is the same, as after the
+    /// feed reconnected, or the next game replaces it.
+    fn tv_featured(
+        self: &Arc<Self>,
+        channel: &str,
+        session: u64,
+        token: &CancellationToken,
+        live: &Arc<Mutex<TvLive>>,
+        game: Featured,
+    ) {
+        let game_id = game.game_id.clone();
+        let mut state = lock(live);
+        // The feed has no keep-alive, so it reconnects after a long think and sends its
+        // game again: the game goes on, with its moves and details.
+        if let (Some(mut frame), Some(follow)) = (state.current.clone(), state.follow.clone())
+            && frame.game_id == game_id
+        {
+            let moved = game.go_on(&mut frame, &follow);
+            state.current = Some(frame.clone());
+            self.report_connected(session);
+            self.emit_tv(channel, frame);
+            drop(state);
+            if moved {
+                self.line_up(channel, live, &follow, &game_id, session, token);
+            }
+            return;
+        }
+        if let Some(previous) = state.current.as_ref()
+            && previous.game_id != game_id
+        {
+            let previous = previous.clone();
+            self.remember(channel, &previous, token);
+        }
+        let frame = game.frame(session, channel);
+        let follow = Arc::new(TvFollow::default());
+        {
+            let mut track = lock(&follow.track);
+            track.feed.push(position_key(&game.fen));
+            track.raw.push(game.raw);
+        }
+        state.current = Some(frame.clone());
+        state.follow = Some(Arc::clone(&follow));
+        self.report_connected(session);
+        self.emit_tv(channel, frame);
+        drop(state);
+        self.line_up(channel, live, &follow, &game_id, session, token);
+    }
+
+    /// A move of the featured game, which the move list follows when the feed names it.
+    fn tv_move(
+        self: &Arc<Self>,
+        channel: &str,
+        session: u64,
+        token: &CancellationToken,
+        live: &Arc<Mutex<TvLive>>,
+        data: &FeedMove,
+    ) {
+        let Some(fen) = display_fen(data.fen.0.as_deref().unwrap_or("")) else {
+            return;
+        };
+        let raw = data.fen.0.clone().unwrap_or_default();
+        let last_move = uci_or_none(data.lm.as_ref());
+        let mut state = lock(live);
+        let (Some(current), Some(follow)) = (state.current.clone(), state.follow.clone()) else {
+            return;
+        };
+        {
+            let mut track = lock(&follow.track);
+            track.feed.push(position_key(&fen));
+            track.raw.push(raw);
+            track.live.push(last_move.clone());
+        }
+        let behind = current.moves_behind.unwrap_or(0);
+        // A move follows the list when it reaches the board and the feed named the move;
+        // otherwise the list stops one more ply short, never takes a wrong one.
+        let (moves, moves_behind) = match (current.moves.clone(), last_move.as_ref()) {
+            (Some(mut moves), Some(last)) if behind == 0 => {
+                moves.push(last.clone());
+                (Some(moves), None)
+            }
+            (Some(moves), _) => (Some(moves), Some(behind + 1)),
+            (None, _) => (None, None),
+        };
+        let frame = WatchFrame {
+            fen,
+            last_move: last_move.clone(),
+            white_clock: data.wc.0.or(current.white_clock),
+            black_clock: data.bc.0.or(current.black_clock),
+            moves,
+            moves_behind,
+            ..current
+        };
+        let game_id = frame.game_id.clone();
+        let lined_up = frame.moves.is_some() && frame.moves_behind.is_none();
+        state.current = Some(frame.clone());
+        // Sent under the lock, so a line-up's frame never overtakes a newer move.
+        self.report_connected(session);
+        self.emit_tv(channel, frame);
+        drop(state);
+        if !lined_up {
+            self.line_up(channel, live, &follow, &game_id, session, token);
         }
     }
 

@@ -96,6 +96,35 @@ fn unwrap_free_roots(metadata: &serde_json::Value) -> Vec<String> {
     roots
 }
 
+/// The attribute every headless crate's root holds (`headless_roots`): a function over
+/// `too-many-lines-threshold` (`clippy.toml`) lines of code fails the clippy runs, outside tests.
+#[cfg(test)]
+const WARN_LONG: &str = "#![cfg_attr(not(test), warn(clippy::too_many_lines))]";
+
+/// The roots of the headless crates (`members::headless`): each library's, and a shipped
+/// program's programs. The app, its UI crates and libraries, and tooling leave the lint off.
+#[cfg(test)]
+fn headless_roots(metadata: &serde_json::Value) -> Vec<String> {
+    let repo = Path::new(metadata["workspace_root"].as_str().unwrap_or_default());
+    let mut roots = Vec::new();
+    for package in metadata["packages"].as_array().into_iter().flatten() {
+        let name = package["name"].as_str().unwrap_or_default();
+        if !members::headless(name) {
+            continue;
+        }
+        let program = members::role(name) == members::Role::Program;
+        for target in package["targets"].as_array().into_iter().flatten() {
+            let kind = target["kind"][0].as_str().unwrap_or_default();
+            if kind == "lib" || (kind == "bin" && program) {
+                let path = Path::new(target["src_path"].as_str().unwrap_or_default());
+                let relative = path.strip_prefix(repo).unwrap_or(path);
+                roots.push(relative.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    roots
+}
+
 /// Whether cargo-nextest is installed (CI installs it). It runs every test in its own process and
 /// every test binary at once, where `cargo test` runs one binary at a time (2026-11-06: the core's
 /// tests in 7 s against 19 s); `.config/nextest.toml` holds its profiles.
@@ -1489,6 +1518,53 @@ checksum = "aa"
         assert!(with_app_tests(&[]));
         assert!(with_app_tests(&["--other".to_string()]));
         assert!(!with_app_tests(&["--without-app-tests".to_string()]));
+    }
+
+    /// Every headless crate's root warns on functions over the line limit outside its tests, so
+    /// the clippy runs `check-fast` and `check` share keep the core's functions short.
+    #[test]
+    fn every_headless_root_warns_on_long_functions() {
+        let text = output(
+            "cargo",
+            &["metadata", "--no-deps", "--format-version", "1", "--locked"],
+        )
+        .unwrap();
+        let metadata: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let roots = headless_roots(&metadata);
+        for expected in [
+            "crates/kchess-core/src/lib.rs",
+            "crates/kchess-core-store/src/lib.rs",
+            "crates/kchess-contracts/src/lib.rs",
+            "crates/kchess-client/src/lib.rs",
+            "crates/kchess-domain/src/lib.rs",
+            "crates/kchess-service/src/bin/kchess-service.rs",
+            "apps/cli/src/main.rs",
+        ] {
+            assert!(
+                roots.iter().any(|path| path == expected),
+                "{expected}: {roots:?}"
+            );
+        }
+        // The app, its UI, tooling and the core's test helpers are not held to it.
+        for left in [
+            "apps/gpui/src/main.rs",
+            "crates/kchess-ui/src/lib.rs",
+            "crates/kchess-books/src/lib.rs",
+            "tooling/xtask/src/main.rs",
+            "crates/kchess-core/tests/support/fake_uci.rs",
+        ] {
+            assert!(!roots.iter().any(|path| path == left), "{left}");
+        }
+        let missing: Vec<&String> = roots
+            .iter()
+            .filter(|path| {
+                !std::fs::read_to_string(root().join(path))
+                    .unwrap()
+                    .lines()
+                    .any(|line| line == WARN_LONG)
+            })
+            .collect();
+        assert!(missing.is_empty(), "{missing:?} lack {WARN_LONG:?}");
     }
 
     /// Every library and shipped program but the app denies `unwrap` and `expect` outside its

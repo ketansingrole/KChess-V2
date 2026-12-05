@@ -163,24 +163,9 @@ impl OnlineSession {
             return Err(crate::lichess::accounts::login_unavailable(&account));
         };
         if correspondence {
-            // Correspondence games run for days: nothing waits here; the idle stream reports acceptance.
-            let created = self
-                .create_correspondence(options, &auth, &handle.token, target)
-                .await?;
-            handle.token.cancel();
-            {
-                let mut st = self.st();
-                if st.controller.as_ref().is_some_and(|c| c.id == handle.id) {
-                    st.controller = None;
-                }
-            }
-            self.start_lobby();
-            return Ok(StartResult {
-                id: created.id,
-                url: created.url,
-                seeking: None,
-                correspondence: Some(true),
-            });
+            return self
+                .start_correspondence(options, &auth, handle, target)
+                .await;
         }
         self.start_event_stream(auth.clone(), handle.clone());
         // Lichess's computer starts its game at once; a player is challenged. Either way the
@@ -203,85 +188,133 @@ impl OnlineSession {
             None
         };
         if let Some((path, form)) = direct_request {
-            // Cancellation does not cut the creation short: Lichess may already have created the
-            // challenge, and its id is cancelled once the answer arrives. The creation runs on its
-            // own task, so a start dropped by its caller still withdraws it.
-            let creation = {
-                let this = self.clone();
-                let auth = auth.clone();
-                let cancelled = handle.token.clone();
-                let created = Arc::clone(created);
-                crate::tasks::spawn(async move {
-                    let reply = this
-                        .post_form(&path, &form, &auth, &CancellationToken::new())
-                        .await;
-                    if let Ok(challenge) = &reply {
-                        let id = challenge["id"].as_str().unwrap_or("").to_string();
-                        // Withdrawn here once cancelled, else left for the start to claim; one
-                        // abandoned before it claims it withdraws it (`Abandoned`).
-                        let cancel = {
-                            let mut unclaimed = crate::tasks::lock(&created);
-                            if cancelled.is_cancelled() {
-                                true
-                            } else {
-                                *unclaimed = Some((id.clone(), auth.clone()));
-                                false
-                            }
-                        };
-                        if cancel {
-                            this.cancel_challenge(&id, &auth).await;
+            return self
+                .challenge(path, form, &auth, (handle, created), (perf, label))
+                .await;
+        }
+        Ok(self.seek(options, auth))
+    }
+
+    /// A correspondence game: created, then left to the idle stream, which reports when it is
+    /// accepted, since such games run for days.
+    async fn start_correspondence(
+        &self,
+        options: &OnlineOptions,
+        auth: &Auth,
+        handle: &Handle,
+        target: &str,
+    ) -> CoreResult<StartResult> {
+        // Correspondence games run for days: nothing waits here; the idle stream reports acceptance.
+        let created = self
+            .create_correspondence(options, auth, &handle.token, target)
+            .await?;
+        handle.token.cancel();
+        {
+            let mut st = self.st();
+            if st.controller.as_ref().is_some_and(|c| c.id == handle.id) {
+                st.controller = None;
+            }
+        }
+        self.start_lobby();
+        Ok(StartResult {
+            id: created.id,
+            url: created.url,
+            seeking: None,
+            correspondence: Some(true),
+        })
+    }
+
+    /// A challenge to a player or to Lichess's computer, posted to `path` with `form`, named in
+    /// `created` once Lichess names it. A refusal names the time control (`perf`, `label`).
+    async fn challenge(
+        &self,
+        path: String,
+        form: Vec<(&'static str, String)>,
+        auth: &Auth,
+        (handle, created): (&Handle, &Created),
+        (perf, label): (&str, &str),
+    ) -> CoreResult<StartResult> {
+        // Cancellation does not cut the creation short: Lichess may already have created the
+        // challenge, and its id is cancelled once the answer arrives. The creation runs on its
+        // own task, so a start dropped by its caller still withdraws it.
+        let creation = {
+            let this = self.clone();
+            let auth = auth.clone();
+            let cancelled = handle.token.clone();
+            let created = Arc::clone(created);
+            crate::tasks::spawn(async move {
+                let reply = this
+                    .post_form(&path, &form, &auth, &CancellationToken::new())
+                    .await;
+                if let Ok(challenge) = &reply {
+                    let id = challenge["id"].as_str().unwrap_or("").to_string();
+                    // Withdrawn here once cancelled, else left for the start to claim; one
+                    // abandoned before it claims it withdraws it (`Abandoned`).
+                    let cancel = {
+                        let mut unclaimed = crate::tasks::lock(&created);
+                        if cancelled.is_cancelled() {
+                            true
+                        } else {
+                            *unclaimed = Some((id.clone(), auth.clone()));
+                            false
                         }
+                    };
+                    if cancel {
+                        this.cancel_challenge(&id, &auth).await;
                     }
-                    reply
-                })
-            };
-            let reply = creation
-                .await
-                .map_err(|_| CoreError::new("The challenge could not be sent."))?;
-            // Claimed: from here this start withdraws it, or the session keeps it pending.
-            let unclaimed = crate::tasks::lock(created).take();
-            let challenge = match reply {
-                Ok(challenge) => challenge,
-                Err(_) if handle.token.is_cancelled() => {
-                    return Err(crate::lichess::aborted());
                 }
-                Err(cause) => {
-                    if cause.kind == Some(ErrorKind::Refused) {
-                        return Err(CoreError::new(format!(
-                            "Lichess rejected this {perf} ({label}) challenge: {}. The Board API allows Blitz and slower for direct challenges.",
-                            cause.message
-                        )));
-                    }
-                    return Err(cause);
-                }
-            };
-            let id = challenge["id"].as_str().unwrap_or("").to_string();
-            // A server may finish creating the challenge just as cancellation arrives. Checked
-            // and kept under one lock: Cancel cancels the start's token under it and withdraws
-            // the pending challenge, so a challenge kept after a separate check was missed.
-            let kept = {
-                let mut st = self.st();
-                let kept = !handle.token.is_cancelled();
-                if kept && st.live.is_none() {
-                    st.pending_challenge = Some(id.clone()).filter(|id| !id.is_empty());
-                }
-                kept
-            };
-            if !kept {
-                if let Some((id, auth)) = unclaimed {
-                    let this = self.clone();
-                    crate::tasks::spawn(async move { this.cancel_challenge(&id, &auth).await });
-                }
+                reply
+            })
+        };
+        let reply = creation
+            .await
+            .map_err(|_| CoreError::new("The challenge could not be sent."))?;
+        // Claimed: from here this start withdraws it, or the session keeps it pending.
+        let unclaimed = crate::tasks::lock(created).take();
+        let challenge = match reply {
+            Ok(challenge) => challenge,
+            Err(_) if handle.token.is_cancelled() => {
                 return Err(crate::lichess::aborted());
             }
-            return Ok(StartResult {
-                id: Some(id),
-                url: challenge["url"].as_str().map(str::to_string),
-                seeking: None,
-                correspondence: None,
-            });
+            Err(cause) => {
+                if cause.kind == Some(ErrorKind::Refused) {
+                    return Err(CoreError::new(format!(
+                        "Lichess rejected this {perf} ({label}) challenge: {}. The Board API allows Blitz and slower for direct challenges.",
+                        cause.message
+                    )));
+                }
+                return Err(cause);
+            }
+        };
+        let id = challenge["id"].as_str().unwrap_or("").to_string();
+        // A server may finish creating the challenge just as cancellation arrives. Checked
+        // and kept under one lock: Cancel cancels the start's token under it and withdraws
+        // the pending challenge, so a challenge kept after a separate check was missed.
+        let kept = {
+            let mut st = self.st();
+            let kept = !handle.token.is_cancelled();
+            if kept && st.live.is_none() {
+                st.pending_challenge = Some(id.clone()).filter(|id| !id.is_empty());
+            }
+            kept
+        };
+        if !kept {
+            if let Some((id, auth)) = unclaimed {
+                let this = self.clone();
+                crate::tasks::spawn(async move { this.cancel_challenge(&id, &auth).await });
+            }
+            return Err(crate::lichess::aborted());
         }
-        // A public seek: its stream is the game controller's, and it does not reconnect.
+        Ok(StartResult {
+            id: Some(id),
+            url: challenge["url"].as_str().map(str::to_string),
+            seeking: None,
+            correspondence: None,
+        })
+    }
+
+    /// A public seek: its stream is the game controller's, and it does not reconnect.
+    fn seek(&self, options: &OnlineOptions, auth: Auth) -> StartResult {
         let seek = {
             let mut st = self.st();
             let seek = self.next_handle(&mut st);
@@ -312,12 +345,12 @@ impl OnlineSession {
                 .listen(request, seek.token, emit, options_listen)
                 .await;
         });
-        Ok(StartResult {
+        StartResult {
             id: None,
             url: None,
             seeking: Some(true),
             correspondence: None,
-        })
+        }
     }
 
     async fn create_correspondence(
