@@ -426,7 +426,7 @@ fn serving_through(
     provider.start(
         "provider-secret".to_string(),
         ProviderParts {
-            host: EngineHost::new(LichessClient::with_base(base, policy)),
+            host: Arc::new(EngineHost::new(LichessClient::with_base(base, policy))),
             configured: Arc::new(|| Box::pin(async { Ok(support::fake_path()) })),
             blocked,
         },
