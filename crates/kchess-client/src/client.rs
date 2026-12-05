@@ -147,7 +147,7 @@ impl Client {
 
     /// Says `hello` with `token` on `stream`, a connection to a core already made (the socket's,
     /// or a pipe to a core served in this process), and speaks the protocol on it from then on.
-    pub async fn over(
+    pub(crate) async fn over(
         stream: transport::Stream,
         token: String,
         hello: &Hello,

@@ -216,7 +216,7 @@ mod imp {
         }
 
         /// A security descriptor owned by this user that grants this user alone full access.
-        pub struct OwnerOnly {
+        pub(crate) struct OwnerOnly {
             descriptor: PSECURITY_DESCRIPTOR,
         }
 
@@ -226,7 +226,7 @@ mod imp {
         unsafe impl Sync for OwnerOnly {}
 
         impl OwnerOnly {
-            pub fn new() -> std::io::Result<OwnerOnly> {
+            pub(crate) fn new() -> std::io::Result<OwnerOnly> {
                 let sid = User::current()?.sid_text()?;
                 // Owner this user; a protected DACL with one entry: this user, all access.
                 let sddl: Vec<u16> = format!("O:{sid}D:P(A;;GA;;;{sid})")
@@ -250,7 +250,7 @@ mod imp {
             }
 
             /// A pipe instance of `options` at `name` with this descriptor.
-            pub fn create(
+            pub(crate) fn create(
                 &self,
                 options: &ServerOptions,
                 name: &str,
@@ -277,7 +277,7 @@ mod imp {
         }
 
         /// Whether `pipe` is owned by this process's user.
-        pub fn owned_by_this_user(pipe: &impl AsRawHandle) -> std::io::Result<bool> {
+        pub(crate) fn owned_by_this_user(pipe: &impl AsRawHandle) -> std::io::Result<bool> {
             let user = User::current()?;
             let (mut owner, mut descriptor): (PSID, PSECURITY_DESCRIPTOR) =
                 (null_mut(), null_mut());

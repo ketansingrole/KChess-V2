@@ -13,7 +13,7 @@ use crate::protocol;
 /// This release's copy of `bundled` in the runtime folder, made (or remade, if it differs) from
 /// the app's own binary. The copy is written under a temporary name and renamed into place, so
 /// two apps copying at once never leave a broken file.
-pub fn install(bundled: &Path) -> std::io::Result<PathBuf> {
+pub(crate) fn install(bundled: &Path) -> std::io::Result<PathBuf> {
     let dir = discovery::runtime_dir()
         .ok_or_else(|| std::io::Error::other("no runtime folder"))?
         .join(protocol::release());
