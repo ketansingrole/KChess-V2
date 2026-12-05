@@ -683,7 +683,16 @@ impl Core {
             database: Arc::clone(&self.database),
             host: Arc::clone(&self.host),
             capabilities: Arc::clone(&self.capabilities),
-            lichess: Arc::clone(self.services.lichess()),
+            fetch_lichess: {
+                let lichess = Arc::clone(self.services.lichess());
+                Arc::new(move |account: String, ids: Vec<String>| {
+                    let lichess = Arc::clone(&lichess);
+                    Box::pin(async move {
+                        crate::lichess::reviews::fetch_lichess_reviews(&lichess, &account, &ids)
+                            .await
+                    })
+                })
+            },
             search: self.search.clone(),
             analysis: self.analysis.clone(),
             // Help blocked pauses the reviews too, until a check says no game is live: the flag the
