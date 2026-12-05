@@ -4680,7 +4680,6 @@ dependencies = [
  "getrandom 0.4.3",
  "kchess-contracts",
  "kchess-core-base",
- "kchess-core-lichess",
  "kchess-core-store",
  "kchess-delta",
  "kchess-domain",
