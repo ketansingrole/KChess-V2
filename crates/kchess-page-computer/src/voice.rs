@@ -41,21 +41,9 @@ impl ComputerPage {
         }
     }
 
-    /// `text` said clearly, with voice on: as the recognizer's phrase reaches the page.
-    #[cfg(test)]
-    pub(crate) fn hear_for_test(
-        &mut self,
-        text: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let heard = self.voice.control.hear_clearly(text);
-        self.voice_heard(&heard, window, cx);
-    }
-
     pub(super) fn voice_heard(
         &mut self,
-        event: &crate::voice::VoiceEvent,
+        event: &kchess_ui_board::voice::VoiceEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -74,14 +62,14 @@ impl ComputerPage {
         let asked = self.asked;
         let mut run: Option<Deferred> = None;
         let action = {
-            let command = |text: &str| -> Option<crate::voice::moves::Reply> {
-                let reply = |said: &str, feedback: &str| crate::voice::moves::Reply {
+            let command = |text: &str| -> Option<kchess_ui_board::voice::moves::Reply> {
+                let reply = |said: &str, feedback: &str| kchess_ui_board::voice::moves::Reply {
                     said: said.into(),
                     feedback: feedback.into(),
                     understood: true,
                 };
                 if let Some(question) = asked {
-                    let answer = crate::voice::moves::spoken_move(text, &setup);
+                    let answer = kchess_ui_board::voice::moves::spoken_move(text, &setup);
                     return Some(match answer {
                         kchess_domain::voice::SpokenMove::Confirm => {
                             run = Some(Box::new(move |this, window, cx| {
@@ -99,7 +87,7 @@ impl ComputerPage {
                             }));
                             reply("cancel", "Cancelled")
                         }
-                        _ => crate::voice::moves::Reply {
+                        _ => kchess_ui_board::voice::moves::Reply {
                             said: "expected confirm or cancel".into(),
                             feedback: "Say “confirm” or “cancel”".into(),
                             understood: false,
@@ -142,7 +130,7 @@ impl ComputerPage {
             self.voice.hear(
                 &heard,
                 &setup,
-                crate::voice::moves::Turn {
+                kchess_ui_board::voice::moves::Turn {
                     taking,
                     idle: Some(idle),
                     immediate: false,
@@ -154,7 +142,7 @@ impl ComputerPage {
         if let Some(run) = run {
             run(self, window, cx);
         }
-        if let crate::voice::moves::Action::Play(uci) = action {
+        if let kchess_ui_board::voice::moves::Action::Play(uci) = action {
             self.play(&uci, cx);
         }
         cx.notify();

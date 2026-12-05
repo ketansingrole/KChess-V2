@@ -3,7 +3,7 @@
 
 pub use kchess_page_analysis as analysis;
 pub mod books;
-pub mod computer;
+pub use kchess_page_computer as computer;
 pub use kchess_page_database as database;
 pub mod editor;
 pub use kchess_page_friends as friends;
