@@ -110,8 +110,9 @@ const COMMANDS: &[Command] = &[
         name: "ui-tests",
         forms: &[(
             "",
-            "The tests of the app's UI crates, which `check --without-app-tests` leaves out \
-             (CI's gpui job on Linux)",
+            "The tests of the app's UI crates, which `check --without-app-tests` leaves out, \
+             under their own coverage gate when cargo-llvm-cov is installed (CI's gpui job on \
+             Linux)",
         )],
         run: check::ui_tests,
     },
