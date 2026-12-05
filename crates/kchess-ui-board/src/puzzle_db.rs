@@ -284,12 +284,7 @@ fn install(handle: &Entity<PuzzleDb>) -> impl Fn(&ClickEvent, &mut Window, &mut 
 pub fn row(cx: &App) -> widgets::DownloadRow {
     let handle = cx.global::<PuzzleDbHandle>().0.clone();
     let this = handle.read(cx);
-    let act = |run: fn(&mut PuzzleDb, &mut Window, &mut Context<PuzzleDb>)| {
-        let handle = handle.downgrade();
-        move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-            handle.update(cx, |db, cx| run(db, window, cx)).ok();
-        }
-    };
+    let act = |run| act(&handle, run);
     let row = |detail: String| {
         widgets::DownloadRow::new("storage-puzzles", icon("puzzle"), "Puzzles", detail)
             .error("storage-puzzles-error", this.shown_error(cx))
@@ -335,17 +330,62 @@ pub fn row(cx: &App) -> widgets::DownloadRow {
     )
 }
 
+/// A press that runs `run` on the puzzle database.
+fn act(
+    handle: &Entity<PuzzleDb>,
+    run: fn(&mut PuzzleDb, &mut Window, &mut Context<PuzzleDb>),
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + use<> {
+    let handle = handle.downgrade();
+    move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+        handle.update(cx, |db, cx| run(db, window, cx)).ok();
+    }
+}
+
+/// The installed database: what it holds (`line`), a fresh sample and Delete.
+fn installed(handle: &Entity<PuzzleDb>, line: String, palette: &Palette) -> AnyElement {
+    v_flex()
+        .gap(px(8.))
+        .child(
+            h_flex()
+                .gap(px(8.))
+                .text_size(px(14.))
+                .child(
+                    icon("circle-check")
+                        .size(px(16.))
+                        .text_color(palette.success),
+                )
+                .child(line),
+        )
+        .child(
+            h_flex()
+                .gap(px(8.))
+                .flex_wrap()
+                .child(
+                    Button::new("db-refresh")
+                        .outline()
+                        .small()
+                        .icon(icon("refresh-cw"))
+                        .label("Download a fresh sample (~300 MB)")
+                        .on_click(install(handle)),
+                )
+                .child(
+                    Button::new("db-delete")
+                        .danger()
+                        .small()
+                        .icon(icon("trash-2"))
+                        .label("Delete")
+                        .on_click(act(handle, |db, window, cx| db.ask_delete(window, cx))),
+                ),
+        )
+        .into_any_element()
+}
+
 /// Download, see and delete the puzzles Downloaded mode plays from; `compact`
 /// leaves out its title and frame, for a page that names it already.
 pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + use<> {
     let handle = cx.global::<PuzzleDbHandle>().0.clone();
     let this = handle.read(cx);
-    let act = |run: fn(&mut PuzzleDb, &mut Window, &mut Context<PuzzleDb>)| {
-        let handle = handle.downgrade();
-        move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-            handle.update(cx, |db, cx| run(db, window, cx)).ok();
-        }
-    };
+    let act = |run| act(&handle, run);
     let hint = |text: String| {
         div()
             .text_size(px(12.))
@@ -370,42 +410,7 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
             )
             .into_any_element()
     } else if this.status(cx).installed {
-        let line = this.installed_line(cx);
-        v_flex()
-            .gap(px(8.))
-            .child(
-                h_flex()
-                    .gap(px(8.))
-                    .text_size(px(14.))
-                    .child(
-                        icon("circle-check")
-                            .size(px(16.))
-                            .text_color(palette.success),
-                    )
-                    .child(line),
-            )
-            .child(
-                h_flex()
-                    .gap(px(8.))
-                    .flex_wrap()
-                    .child(
-                        Button::new("db-refresh")
-                            .outline()
-                            .small()
-                            .icon(icon("refresh-cw"))
-                            .label("Download a fresh sample (~300 MB)")
-                            .on_click(install(&handle)),
-                    )
-                    .child(
-                        Button::new("db-delete")
-                            .danger()
-                            .small()
-                            .icon(icon("trash-2"))
-                            .label("Delete")
-                            .on_click(act(|db, window, cx| db.ask_delete(window, cx))),
-                    ),
-            )
-            .into_any_element()
+        installed(&handle, this.installed_line(cx), palette)
     } else {
         v_flex()
             .gap(px(8.))

@@ -20,40 +20,7 @@ impl ComputerPage {
 
     fn render_banner(&self, cx: &mut Context<Self>) -> impl IntoElement {
         if self.engine == Engine::Missing {
-            let checking = self.engine == Engine::Checking;
-            let standard = self.setup_variant().standard_rules();
-            let banner = widgets::StatusBanner::new(
-                Tone::Alert,
-                icon("triangle-alert"),
-                if standard {
-                    "Stockfish not found"
-                } else {
-                    "Fairy-Stockfish not found"
-                }
-                .into(),
-            );
-            // Fairy-Stockfish comes with KChess; Settings cannot install it.
-            let banner = if standard {
-                banner.detail("Install or choose an engine in Settings to play".into())
-            } else {
-                banner
-            };
-            return banner
-                .extra(
-                    h_flex()
-                        .gap(px(12.))
-                        .child(
-                            Button::new("check-engine")
-                                .link()
-                                .small()
-                                .icon(icon("rotate-cw"))
-                                .label("Check again")
-                                .loading(checking)
-                                .on_click(cx.listener(|this, _, _, cx| this.check_engine(cx))),
-                        )
-                        .into_any_element(),
-                )
-                .into_any_element();
+            return self.render_missing_engine(cx);
         }
         // The computer waits for a check for a Lichess game that failed: say so, not nothing.
         use kchess_ui_board::live_game::{Pause, check_again_button};
@@ -124,38 +91,208 @@ impl ComputerPage {
         .when(check, |banner| banner.detail("Check".into()))
         .into_any_element()
     }
-}
 
-impl Render for ComputerPage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *cx.global::<Palette>();
-        let board_size = self.layout.board_size(window);
-        let max_width = if crate::settings::frontend(cx).zen_mode {
-            PANEL_ZEN
+    /// The banner when the engine is missing, with a way to look for it again.
+    fn render_missing_engine(&self, cx: &Context<Self>) -> AnyElement {
+        let checking = self.engine == Engine::Checking;
+        let standard = self.setup_variant().standard_rules();
+        let banner = widgets::StatusBanner::new(
+            Tone::Alert,
+            icon("triangle-alert"),
+            if standard {
+                "Stockfish not found"
+            } else {
+                "Fairy-Stockfish not found"
+            }
+            .into(),
+        );
+        // Fairy-Stockfish comes with KChess; Settings cannot install it.
+        let banner = if standard {
+            banner.detail("Install or choose an engine in Settings to play".into())
         } else {
-            PANEL_MAX
+            banner
         };
-        let narrow = widgets::is_narrow(self.layout.panel_width(board_size, max_width, window));
+        banner
+            .extra(
+                h_flex()
+                    .gap(px(12.))
+                    .child(
+                        Button::new("check-engine")
+                            .link()
+                            .small()
+                            .icon(icon("rotate-cw"))
+                            .label("Check again")
+                            .loading(checking)
+                            .on_click(cx.listener(|this, _, _, cx| this.check_engine(cx))),
+                    )
+                    .into_any_element(),
+            )
+            .into_any_element()
+    }
+
+    /// The opponent's avatar, name, level and material.
+    fn render_opponent_identity(&self, turn: Color, fen: &str, palette: &Palette, cx: &App) -> Div {
+        let user = self.user_color();
+        let live = self.game.result().is_none();
+        let untimed = !self.game.timed();
+        let piece_set = crate::settings::frontend(cx).piece_set.clone();
+        h_flex()
+            .min_w_0()
+            .gap(px(8.))
+            .child(widgets::avatar(
+                icon("cpu"),
+                side_of(!user),
+                live && turn != user && untimed,
+                palette,
+            ))
+            .child(self.opponent_name())
+            // Whether the moves still come from their games, or Stockfish took over.
+            .children(self.out_of_their_games().map(|out| {
+                div()
+                    .flex_none()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .font_weight(FontWeight::NORMAL)
+                    .child(if out {
+                        SharedString::new_static("Out of their games")
+                    } else {
+                        SharedString::new_static("Their openings")
+                    })
+            }))
+            // People of a band play at their own strength: no level to choose.
+            .when(self.opponent().people().is_none(), |line| {
+                line.child(
+                    h_flex()
+                        .w(px(196.))
+                        .min_w_0()
+                        .pl(px(8.))
+                        .gap(px(4.))
+                        .rounded(radii::BOX)
+                        .bg(palette.elevated)
+                        .text_color(palette.highlighted)
+                        .font_weight(FontWeight::NORMAL)
+                        .child(icon("gauge").size(px(14.)).text_color(palette.text_muted))
+                        .child(
+                            div().flex_1().min_w_0().child(
+                                Select::new(&self.level)
+                                    .small()
+                                    .appearance(false)
+                                    // Wider than its trigger: every level's name and rating
+                                    // in full ("International Master · ~2400").
+                                    .menu_width(px(260.))
+                                    .accessibility_label("Difficulty"),
+                            ),
+                        ),
+                )
+            })
+            .children(widgets::material(
+                fen,
+                user != Color::White,
+                &piece_set,
+                palette,
+            ))
+    }
+
+    /// The game's setup and clock, its options, export and view toggles.
+    fn render_panel_head(&self, palette: &Palette, cx: &Context<Self>) -> Div {
+        let clock_label = self
+            .game
+            .clock()
+            .map(|clock| widgets::time_control(clock.minutes, clock.increment));
+        let zen = crate::settings::frontend(cx).zen_mode;
+        let setup_label = crate::game::setup_label(self.game.setup());
+        h_flex()
+            .flex_wrap()
+            .gap(px(8.))
+            .text_size(px(12.))
+            .text_color(palette.text_muted)
+            .children(setup_label.map(|label| div().font_weight(FontWeight::MEDIUM).child(label)))
+            .children(clock_label)
+            .child(div().flex_1())
+            .child(
+                Button::new("game-options")
+                    .ghost()
+                    .small()
+                    .icon(icon("settings-2"))
+                    .label("Game options")
+                    .on_click(cx.listener(|this, _, window, cx| this.open_options(window, cx))),
+            )
+            .when(!zen, |row| {
+                row.child(crate::export::export_menu(
+                    "computer-export",
+                    &self.exporter,
+                    self.game_export(),
+                    Anchor::TopRight,
+                    true,
+                    cx,
+                ))
+            })
+            .child(widgets::view_toggles(cx))
+    }
+
+    /// Taking back, resigning and starting a new game.
+    fn render_game_actions(&self, narrow: bool, palette: &Palette, cx: &Context<Self>) -> Div {
+        let in_progress = self.in_progress();
+        let result = self.game.result();
+        div()
+            .pt(px(12.))
+            .border_t_1()
+            .border_color(palette.border)
+            .child(widgets::panel_actions(
+                narrow,
+                [
+                    Some(
+                        Button::new("takeback")
+                            .outline()
+                            .w_full()
+                            .icon(icon("undo-2"))
+                            .label("Take back")
+                            .disabled(!self.can_takeback())
+                            .on_click(cx.listener(|this, _, _, cx| this.takeback(cx))),
+                    ),
+                    in_progress.then(|| {
+                        Button::new("resign")
+                            .outline()
+                            .w_full()
+                            .icon(icon("flag"))
+                            .label("Resign")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.ask(Question::Resign, window, cx)
+                            }))
+                    }),
+                    Some(
+                        Button::new("new-game")
+                            .when(result.is_some(), |button| button.primary())
+                            .when(result.is_none(), |button| button.outline())
+                            .w_full()
+                            .icon(icon("plus"))
+                            .label("New game")
+                            .tooltip_with_action("New game", &crate::menu::New, None)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.ask(Question::NewGame, window, cx)
+                            })),
+                    ),
+                ]
+                .into_iter()
+                .flatten()
+                .map(|button| button.into_any_element().into()),
+            ))
+    }
+
+    /// The board between the players' lines, with the voice bar and the move box's message.
+    fn render_board_column(
+        &self,
+        board_size: Pixels,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let user = self.user_color();
         let position = self.position_at(self.ply());
         let turn = position
             .as_ref()
             .map_or(Color::White, shakmaty::Position::turn);
         let live = self.game.result().is_none();
-        let sans = self.sans();
-        let moves = self.moves();
-        let ply = self.ply();
         let interactive = self.interactive();
-        let first = view::first_move(self.game.setup());
-        let in_progress = self.in_progress();
-        let result = self.game.result();
-        let side_of = |color: Color| {
-            if color == Color::White {
-                Side::White
-            } else {
-                Side::Black
-            }
-        };
         let fen = position
             .as_ref()
             .map(kchess_domain::rules::make_fen)
@@ -164,67 +301,13 @@ impl Render for ComputerPage {
         // A running clock says whose turn it is; only an untimed game needs the outline.
         let untimed = !self.game.timed();
         let computer_line = widgets::player_line(
-            h_flex()
-                .min_w_0()
-                .gap(px(8.))
-                .child(widgets::avatar(
-                    icon("cpu"),
-                    side_of(!user),
-                    live && turn != user && untimed,
-                    &palette,
-                ))
-                .child(self.opponent_name())
-                // Whether the moves still come from their games, or Stockfish took over.
-                .children(self.out_of_their_games().map(|out| {
-                    div()
-                        .flex_none()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .font_weight(FontWeight::NORMAL)
-                        .child(if out {
-                            SharedString::new_static("Out of their games")
-                        } else {
-                            SharedString::new_static("Their openings")
-                        })
-                }))
-                // People of a band play at their own strength: no level to choose.
-                .when(self.opponent().people().is_none(), |line| {
-                    line.child(
-                        h_flex()
-                            .w(px(196.))
-                            .min_w_0()
-                            .pl(px(8.))
-                            .gap(px(4.))
-                            .rounded(radii::BOX)
-                            .bg(palette.elevated)
-                            .text_color(palette.highlighted)
-                            .font_weight(FontWeight::NORMAL)
-                            .child(icon("gauge").size(px(14.)).text_color(palette.text_muted))
-                            .child(
-                                div().flex_1().min_w_0().child(
-                                    Select::new(&self.level)
-                                        .small()
-                                        .appearance(false)
-                                        // Wider than its trigger: every level's name and rating
-                                        // in full ("International Master · ~2400").
-                                        .menu_width(px(260.))
-                                        .accessibility_label("Difficulty"),
-                                ),
-                            ),
-                    )
-                })
-                .children(widgets::material(
-                    &fen,
-                    user != Color::White,
-                    &piece_set,
-                    &palette,
-                )),
+            self.render_opponent_identity(turn, &fen, palette, cx),
             None,
             self.clock_text(!user).map(|text| {
-                widgets::clock(text, live && turn != user && !untimed, &palette).into_any_element()
+                widgets::clock(text, live && turn != user && !untimed, palette).into_any_element()
             }),
         );
-        let entry = widgets::move_entry(&self.moves.input, interactive, &palette);
+        let entry = widgets::move_entry(&self.moves.input, interactive, palette);
         let (voice, voice_line) = crate::voice::moves::board_bar(
             &self.voice,
             cx.entity().downgrade(),
@@ -249,18 +332,18 @@ impl Render for ComputerPage {
                     icon("user"),
                     side_of(user),
                     live && turn == user && untimed,
-                    &palette,
+                    palette,
                 ))
                 .child("You")
                 .children(widgets::material(
                     &fen,
                     user == Color::White,
                     &piece_set,
-                    &palette,
+                    palette,
                 )),
             Some(widgets::move_row(entry, voice)),
             self.clock_text(user).map(|text| {
-                widgets::clock(text, live && turn == user && !untimed, &palette).into_any_element()
+                widgets::clock(text, live && turn == user && !untimed, palette).into_any_element()
             }),
         );
         // The lines stay with their sides when the board turns.
@@ -269,7 +352,7 @@ impl Render for ComputerPage {
         } else {
             (computer_line, you_line)
         };
-        let board_column = v_flex()
+        v_flex()
             .w(board_size)
             .flex_none()
             .gap(widgets::STACK_GAP)
@@ -280,7 +363,26 @@ impl Render for ComputerPage {
             ))
             .child(bottom)
             .children(voice_line)
-            .children(self.moves.message(&palette));
+            .children(self.moves.message(palette))
+    }
+}
+
+impl Render for ComputerPage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = *cx.global::<Palette>();
+        let board_size = self.layout.board_size(window);
+        let max_width = if crate::settings::frontend(cx).zen_mode {
+            PANEL_ZEN
+        } else {
+            PANEL_MAX
+        };
+        let narrow = widgets::is_narrow(self.layout.panel_width(board_size, max_width, window));
+        let user = self.user_color();
+        let sans = self.sans();
+        let moves = self.moves();
+        let ply = self.ply();
+        let first = view::first_move(self.game.setup());
+        let board_column = self.render_board_column(board_size, &palette, cx);
 
         let page = cx.entity().downgrade();
         let select = move |ply: usize, _: &mut Window, cx: &mut App| {
@@ -297,14 +399,8 @@ impl Render for ComputerPage {
                 .update(cx, |page, cx| page.ask(Question::SwitchSides, window, cx))
                 .ok();
         });
-        let clock_label = self
-            .game
-            .clock()
-            .map(|clock| widgets::time_control(clock.minutes, clock.increment));
         let frontend = crate::settings::frontend(cx);
-        let zen = frontend.zen_mode;
         let show_opening = frontend.show_opening_name && self.setup_variant() == Variant::Standard;
-        let setup_label = crate::game::setup_label(self.game.setup());
         let opening = show_opening.then(|| self.opening()).flatten();
         let panel = widgets::side_panel(&palette)
             .relative()
@@ -312,39 +408,7 @@ impl Render for ComputerPage {
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(max_width)
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .children(
-                        setup_label.map(|label| div().font_weight(FontWeight::MEDIUM).child(label)),
-                    )
-                    .children(clock_label)
-                    .child(div().flex_1())
-                    .child(
-                        Button::new("game-options")
-                            .ghost()
-                            .small()
-                            .icon(icon("settings-2"))
-                            .label("Game options")
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.open_options(window, cx)),
-                            ),
-                    )
-                    .when(!zen, |row| {
-                        row.child(crate::export::export_menu(
-                            "computer-export",
-                            &self.exporter,
-                            self.game_export(),
-                            Anchor::TopRight,
-                            true,
-                            cx,
-                        ))
-                    })
-                    .child(widgets::view_toggles(cx)),
-            )
+            .child(self.render_panel_head(&palette, cx))
             .child(self.render_banner(cx))
             .children(self.errors(cx).into_iter().map(|error| {
                 div()
@@ -376,51 +440,7 @@ impl Render for ComputerPage {
                 widgets::TurnButton::Named(format!("Switch sides (play {other})").into(), flip),
                 cx,
             ))
-            .child(
-                div()
-                    .pt(px(12.))
-                    .border_t_1()
-                    .border_color(palette.border)
-                    .child(widgets::panel_actions(
-                        narrow,
-                        [
-                            Some(
-                                Button::new("takeback")
-                                    .outline()
-                                    .w_full()
-                                    .icon(icon("undo-2"))
-                                    .label("Take back")
-                                    .disabled(!self.can_takeback())
-                                    .on_click(cx.listener(|this, _, _, cx| this.takeback(cx))),
-                            ),
-                            in_progress.then(|| {
-                                Button::new("resign")
-                                    .outline()
-                                    .w_full()
-                                    .icon(icon("flag"))
-                                    .label("Resign")
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.ask(Question::Resign, window, cx)
-                                    }))
-                            }),
-                            Some(
-                                Button::new("new-game")
-                                    .when(result.is_some(), |button| button.primary())
-                                    .when(result.is_none(), |button| button.outline())
-                                    .w_full()
-                                    .icon(icon("plus"))
-                                    .label("New game")
-                                    .tooltip_with_action("New game", &crate::menu::New, None)
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.ask(Question::NewGame, window, cx)
-                                    })),
-                            ),
-                        ]
-                        .into_iter()
-                        .flatten()
-                        .map(|button| button.into_any_element().into()),
-                    )),
-            );
+            .child(self.render_game_actions(narrow, &palette, cx));
 
         let page = self
             .layout
@@ -442,5 +462,14 @@ impl ComputerPage {
             .into_iter()
             .chain(self.saver.problems(cx))
             .collect()
+    }
+}
+
+/// The side a player's color plays.
+fn side_of(color: Color) -> Side {
+    if color == Color::White {
+        Side::White
+    } else {
+        Side::Black
     }
 }

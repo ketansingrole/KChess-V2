@@ -258,53 +258,7 @@ impl SettingsPage {
                 widgets::time_ago(checked as f64, kchess_games::now_ms())
             ));
         }
-        let page = updates.release_page();
-        let act = |run: fn(&mut Updates, &mut Context<Updates>)| {
-            let handle = handle.downgrade();
-            move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
-                handle.update(cx, run).ok();
-            }
-        };
-        let primary = match phase {
-            Phase::Available => Some(
-                Button::new("update-download")
-                    .primary()
-                    .icon(icon("download"))
-                    .label("Download update")
-                    .on_click(act(|updates, cx| updates.download(cx))),
-            ),
-            Phase::Downloaded => Some(
-                Button::new("update-install")
-                    .primary()
-                    .icon(icon("rotate-cw"))
-                    .label("Restart and install")
-                    .on_click(|_, window, cx| ask_restart(window, cx)),
-            ),
-            // The download is kept when its install failed: retrying installs it again.
-            Phase::Error if updates.retries_install() => Some(
-                Button::new("update-retry")
-                    .primary()
-                    .icon(icon("rotate-ccw"))
-                    .label("Retry install")
-                    .on_click(|_, window, cx| ask_restart(window, cx)),
-            ),
-            Phase::Error if target.is_some() => Some(
-                Button::new("update-retry")
-                    .primary()
-                    .icon(icon("rotate-ccw"))
-                    .label("Retry download")
-                    .on_click(act(|updates, cx| updates.download(cx))),
-            ),
-            Phase::Disabled => Some({
-                let page = page.clone();
-                Button::new("update-releases")
-                    .primary()
-                    .icon(icon("external-link"))
-                    .label("Get latest release")
-                    .on_click(move |_, _, cx| cx.open_url(&page))
-            }),
-            _ => None,
-        };
+        let primary = primary_button(updates, target.is_some(), &handle);
         let check = (updates.can_check()
             && !matches!(
                 phase,
@@ -318,146 +272,11 @@ impl SettingsPage {
                 .label("Check for updates")
                 .loading(phase == Phase::Checking)
                 .disabled(phase == Phase::Checking)
-                .on_click(act(|updates, cx| updates.check(cx)))
+                .on_click(act(&handle, |updates, cx| updates.check(cx)))
         });
-        let link = |id: &'static str, label: &'static str| {
-            div()
-                .id(id)
-                .role(Role::Link)
-                .keyboard_focus(palette.primary)
-                .aria_label(label)
-                .flex()
-                .items_center()
-                // A 24 px target, as every control's.
-                .min_h(px(24.))
-                .gap(px(2.))
-                .text_size(px(12.))
-                .text_color(palette.text_muted)
-                .cursor_pointer()
-                .pressable_text(palette.text)
-                .child(label)
-        };
-        // This build's own notes, in the app; a newer release's are on its page until installed.
-        let whats_new = || {
-            link("whats-new-open", "What's new")
-                .on_click(|_, window, cx| crate::whats_new::open(window, cx))
-                .test_support()
-        };
-        // A page outside KChess, marked with an arrow.
-        let external = |id: &'static str, label: &'static str, url: String| {
-            link(id, label)
-                .on_click(move |_, _, cx| cx.open_url(&url))
-                .child(icon("arrow-up-right").size(px(12.)))
-                .test_support()
-        };
-        let notes = || {
-            let page = page.clone();
-            link("update-notes", "Release notes")
-                .on_click(move |_, _, cx| cx.open_url(&page))
-                .child(icon("arrow-up-right").size(px(12.)))
-        };
-        let head = h_flex()
-            .gap(px(16.))
-            .flex_wrap()
-            .child(img("icon.png").size(px(52.)).flex_none())
-            .child(
-                // As wide as its title and badge, so the buttons wrap below them rather than
-                // over them; it still grows into the space left.
-                v_flex()
-                    .flex_auto()
-                    .min_w(px(200.))
-                    .gap(px(4.))
-                    .child(
-                        // On a narrow window the badge goes under the version.
-                        h_flex()
-                            .flex_wrap()
-                            .gap(px(8.))
-                            .gap_y(px(4.))
-                            .child(
-                                div()
-                                    .text_size(px(18.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(palette.highlighted)
-                                    .child(format!(
-                                        "KChess {}",
-                                        crate::updates::client_version(&updates.current)
-                                    )),
-                            )
-                            .children(badge(phase).map(|(label, look, glyph)| {
-                                widgets::icon_badge(icon(glyph), label, look, palette)
-                                    .id("update-badge")
-                                    .test_support()
-                                    .role(Role::Status)
-                                    .aria_label(label)
-                            })),
-                    )
-                    .child(
-                        h_flex()
-                            .gap(px(8.))
-                            .flex_wrap()
-                            .text_size(px(13.))
-                            .text_color(palette.text_muted)
-                            .when(!line.is_empty(), |row| row.child(line.clone()))
-                            .when(target.is_none(), |row| row.child(whats_new())),
-                    ),
-            )
-            .child(h_flex().gap(px(8.)).children(primary).children(check));
-        let percent = updates
-            .progress
-            .filter(|(_, total)| *total > 0)
-            .map(|(received, total)| (received as f32 / total as f32).min(1.));
-        let target_block = target.map(|version| {
-            v_flex()
-                .gap(px(8.))
-                .pt(px(14.))
-                .border_t_1()
-                .border_color(palette.border)
-                .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .text_size(px(13.))
-                        .child(widgets::badge(
-                            updates.current.clone(),
-                            Look::NeutralSoft,
-                            palette,
-                        ))
-                        .child(icon("arrow-right").size(px(14.)))
-                        .child(widgets::badge(version, Look::Primary, palette)),
-                )
-                .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .children(updates.released.as_ref().and_then(|date| {
-                            crate::dates::written_date(date)
-                                .map(|date| format!("Released {}", date.strftime("%b %-d, %Y")))
-                        }))
-                        .child(notes()),
-                )
-                .when(phase == Phase::Downloading, |block| {
-                    block.child(widgets::progress_bar("update-progress", percent, palette))
-                })
-        });
-        let about = h_flex()
-            .gap(px(16.))
-            .flex_wrap()
-            .pt(px(14.))
-            .border_t_1()
-            .border_color(palette.border)
-            .child(external("about-website", "Website", WEBSITE.into()))
-            .child(external("about-source", "Source code", SOURCE.into()))
-            .child(external("about-issues", "Report a problem", ISSUES.into()))
-            .children(self.lichess_server.as_ref().map(|server| {
-                let line = lichess_server_line(server);
-                div()
-                    .id("about-lichess-server")
-                    .test_support()
-                    .aria_label(line.clone())
-                    .text_size(px(13.))
-                    .text_color(palette.text_muted)
-                    .child(line)
-            }));
+        let head = update_head(updates, &line, target.is_some(), (primary, check), palette);
+        let target_block = target.map(|version| target_block(updates, version, palette));
+        let about = self.about_row(palette);
         let status = widgets::card(palette)
             .gap(px(14.))
             .child(head)
@@ -486,6 +305,242 @@ impl SettingsPage {
             .child(status)
             .child(rows.card(palette))
     }
+
+    /// The links About gives: the website, the source, reporting a problem, and the Lichess
+    /// server running now.
+    fn about_row(&self, palette: &Palette) -> Div {
+        h_flex()
+            .gap(px(16.))
+            .flex_wrap()
+            .pt(px(14.))
+            .border_t_1()
+            .border_color(palette.border)
+            .child(external_link(
+                "about-website",
+                "Website",
+                WEBSITE.into(),
+                palette,
+            ))
+            .child(external_link(
+                "about-source",
+                "Source code",
+                SOURCE.into(),
+                palette,
+            ))
+            .child(external_link(
+                "about-issues",
+                "Report a problem",
+                ISSUES.into(),
+                palette,
+            ))
+            .children(self.lichess_server.as_ref().map(|server| {
+                let line = lichess_server_line(server);
+                div()
+                    .id("about-lichess-server")
+                    .test_support()
+                    .aria_label(line.clone())
+                    .text_size(px(13.))
+                    .text_color(palette.text_muted)
+                    .child(line)
+            }))
+    }
+}
+
+/// What a click asks of the updater.
+fn act(
+    handle: &Entity<Updates>,
+    run: fn(&mut Updates, &mut Context<Updates>),
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    let handle = handle.downgrade();
+    move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+        handle.update(cx, run).ok();
+    }
+}
+
+/// The update's next step: download it, install it, retry, or get the latest release.
+fn primary_button(updates: &Updates, target: bool, handle: &Entity<Updates>) -> Option<Button> {
+    match updates.phase {
+        Phase::Available => Some(
+            Button::new("update-download")
+                .primary()
+                .icon(icon("download"))
+                .label("Download update")
+                .on_click(act(handle, |updates, cx| updates.download(cx))),
+        ),
+        Phase::Downloaded => Some(
+            Button::new("update-install")
+                .primary()
+                .icon(icon("rotate-cw"))
+                .label("Restart and install")
+                .on_click(|_, window, cx| ask_restart(window, cx)),
+        ),
+        // The download is kept when its install failed: retrying installs it again.
+        Phase::Error if updates.retries_install() => Some(
+            Button::new("update-retry")
+                .primary()
+                .icon(icon("rotate-ccw"))
+                .label("Retry install")
+                .on_click(|_, window, cx| ask_restart(window, cx)),
+        ),
+        Phase::Error if target => Some(
+            Button::new("update-retry")
+                .primary()
+                .icon(icon("rotate-ccw"))
+                .label("Retry download")
+                .on_click(act(handle, |updates, cx| updates.download(cx))),
+        ),
+        Phase::Disabled => Some({
+            let page = updates.release_page();
+            Button::new("update-releases")
+                .primary()
+                .icon(icon("external-link"))
+                .label("Get latest release")
+                .on_click(move |_, _, cx| cx.open_url(&page))
+        }),
+        _ => None,
+    }
+}
+
+/// A small link under the version.
+fn update_link(id: &'static str, label: &'static str, palette: &Palette) -> Stateful<Div> {
+    div()
+        .id(id)
+        .role(Role::Link)
+        .keyboard_focus(palette.primary)
+        .aria_label(label)
+        .flex()
+        .items_center()
+        // A 24 px target, as every control's.
+        .min_h(px(24.))
+        .gap(px(2.))
+        .text_size(px(12.))
+        .text_color(palette.text_muted)
+        .cursor_pointer()
+        .pressable_text(palette.text)
+        .child(label)
+}
+
+/// This build's own notes, in the app; a newer release's are on its page until installed.
+fn whats_new(palette: &Palette) -> impl IntoElement {
+    update_link("whats-new-open", "What's new", palette)
+        .on_click(|_, window, cx| crate::whats_new::open(window, cx))
+        .test_support()
+}
+
+/// A page outside KChess, marked with an arrow.
+fn external_link(
+    id: &'static str,
+    label: &'static str,
+    url: String,
+    palette: &Palette,
+) -> impl IntoElement {
+    update_link(id, label, palette)
+        .on_click(move |_, _, cx| cx.open_url(&url))
+        .child(icon("arrow-up-right").size(px(12.)))
+        .test_support()
+}
+
+/// The newer release's notes, on its page.
+fn release_notes(updates: &Updates, palette: &Palette) -> Stateful<Div> {
+    let page = updates.release_page();
+    update_link("update-notes", "Release notes", palette)
+        .on_click(move |_, _, cx| cx.open_url(&page))
+        .child(icon("arrow-up-right").size(px(12.)))
+}
+
+/// KChess's icon and version, its update's state, and the buttons for its next step.
+fn update_head(
+    updates: &Updates,
+    line: &str,
+    has_target: bool,
+    (primary, check): (Option<Button>, Option<Button>),
+    palette: &Palette,
+) -> Div {
+    h_flex()
+        .gap(px(16.))
+        .flex_wrap()
+        .child(img("icon.png").size(px(52.)).flex_none())
+        .child(
+            // As wide as its title and badge, so the buttons wrap below them rather than
+            // over them; it still grows into the space left.
+            v_flex()
+                .flex_auto()
+                .min_w(px(200.))
+                .gap(px(4.))
+                .child(
+                    // On a narrow window the badge goes under the version.
+                    h_flex()
+                        .flex_wrap()
+                        .gap(px(8.))
+                        .gap_y(px(4.))
+                        .child(
+                            div()
+                                .text_size(px(18.))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(palette.highlighted)
+                                .child(format!(
+                                    "KChess {}",
+                                    crate::updates::client_version(&updates.current)
+                                )),
+                        )
+                        .children(badge(updates.phase).map(|(label, look, glyph)| {
+                            widgets::icon_badge(icon(glyph), label, look, palette)
+                                .id("update-badge")
+                                .test_support()
+                                .role(Role::Status)
+                                .aria_label(label)
+                        })),
+                )
+                .child(
+                    h_flex()
+                        .gap(px(8.))
+                        .flex_wrap()
+                        .text_size(px(13.))
+                        .text_color(palette.text_muted)
+                        .when(!line.is_empty(), |row| row.child(line.to_string()))
+                        .when(!has_target, |row| row.child(whats_new(palette))),
+                ),
+        )
+        .child(h_flex().gap(px(8.)).children(primary).children(check))
+}
+
+/// The version an update brings, when it was released, and its download's progress.
+fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
+    let percent = updates
+        .progress
+        .filter(|(_, total)| *total > 0)
+        .map(|(received, total)| (received as f32 / total as f32).min(1.));
+    v_flex()
+        .gap(px(8.))
+        .pt(px(14.))
+        .border_t_1()
+        .border_color(palette.border)
+        .child(
+            h_flex()
+                .gap(px(8.))
+                .text_size(px(13.))
+                .child(widgets::badge(
+                    updates.current.clone(),
+                    Look::NeutralSoft,
+                    palette,
+                ))
+                .child(icon("arrow-right").size(px(14.)))
+                .child(widgets::badge(version, Look::Primary, palette)),
+        )
+        .child(
+            h_flex()
+                .gap(px(8.))
+                .text_size(px(12.))
+                .text_color(palette.text_muted)
+                .children(updates.released.as_ref().and_then(|date| {
+                    crate::dates::written_date(date)
+                        .map(|date| format!("Released {}", date.strftime("%b %-d, %Y")))
+                }))
+                .child(release_notes(updates, palette)),
+        )
+        .when(updates.phase == Phase::Downloading, |block| {
+            block.child(widgets::progress_bar("update-progress", percent, palette))
+        })
 }
 
 /// The Lichess server running now, as About shows it: "Lichess server Nov 30, 2026 · 090c812".

@@ -101,23 +101,7 @@ impl Render for LocalPage {
             };
         let interactive = self.interactive();
         let entry = widgets::move_entry(&self.moves.input, interactive, &palette);
-        let (voice, voice_line) = crate::voice::moves::board_bar(
-            &self.voice,
-            cx.entity().downgrade(),
-            crate::voice::moves::Access {
-                write: |this: &mut Self| &mut this.voice,
-                play: |this: &mut Self, uci, _, cx| this.play(uci, cx),
-            },
-            crate::voice::moves::BoardBar {
-                id: "local-voice",
-                hint: "Either player can say “E four” or “Knight F three”",
-                active: self.voice_taking(),
-                listening: self.voice_taking(),
-                grammar: kchess_domain::voice::grammar(kchess_domain::voice::Grammar::Move)
-                    .to_vec(),
-            },
-            cx,
-        );
+        let (voice, voice_line) = self.voice_bar(cx);
         let board_column = v_flex()
             .w(board_size)
             .flex_none()
@@ -135,22 +119,7 @@ impl Render for LocalPage {
             }));
         let board_column = surface::wheel(board_column, cx);
 
-        let panel = if self.layout.is_stacked() {
-            self.render_panel(window, cx)
-        } else {
-            let max_width = if frontend.zen_mode {
-                PANEL_ZEN
-            } else {
-                PANEL_MAX
-            };
-            self.panel
-                .clone()
-                .cached(panel_style(
-                    self.layout.panel_height_px(board_size),
-                    max_width,
-                ))
-                .into_any_element()
-        };
+        let panel = self.board_panel(board_size, frontend.zen_mode, window, cx);
         let tabs = mode_tabs(Mode::Board, &palette, cx).into_any_element();
         let page = self
             .layout
@@ -164,37 +133,62 @@ impl Render for LocalPage {
 }
 
 impl LocalPage {
+    /// The voice button beside the move box, and the line of what it heard.
+    fn voice_bar(&self, cx: &mut Context<Self>) -> (AnyElement, Option<AnyElement>) {
+        crate::voice::moves::board_bar(
+            &self.voice,
+            cx.entity().downgrade(),
+            crate::voice::moves::Access {
+                write: |this: &mut Self| &mut this.voice,
+                play: |this: &mut Self, uci, _, cx| this.play(uci, cx),
+            },
+            crate::voice::moves::BoardBar {
+                id: "local-voice",
+                hint: "Either player can say “E four” or “Knight F three”",
+                active: self.voice_taking(),
+                listening: self.voice_taking(),
+                grammar: kchess_domain::voice::grammar(kchess_domain::voice::Grammar::Move)
+                    .to_vec(),
+            },
+            cx,
+        )
+    }
+
+    /// The panel beside the board, kept while only a clock face redraws; drawn afresh under
+    /// the board when stacked.
+    fn board_panel(
+        &mut self,
+        board_size: Pixels,
+        zen: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if self.layout.is_stacked() {
+            self.render_panel(window, cx)
+        } else {
+            let max_width = if zen { PANEL_ZEN } else { PANEL_MAX };
+            self.panel
+                .clone()
+                .cached(panel_style(
+                    self.layout.panel_height_px(board_size),
+                    max_width,
+                ))
+                .into_any_element()
+        }
+    }
+}
+
+impl LocalPage {
     /// The board's side, under the mode tabs.
     pub(super) fn board_size(&self, window: &Window) -> Pixels {
         self.layout.board_size_in(px(0.), MODE_BAR, window)
     }
 
-    /// The panel beside (or under) the board: the game's setup and status, its moves and the
-    /// actions. Beside the board it is the page's `Part`, kept while only a clock face redraws.
-    pub(super) fn render_panel(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let palette = *cx.global::<Palette>();
-        let board_size = self.board_size(window);
-        let max_width = if crate::settings::frontend(cx).zen_mode {
-            PANEL_ZEN
-        } else {
-            PANEL_MAX
-        };
-        let narrow = widgets::is_narrow(self.layout.panel_width(board_size, max_width, window));
-        let moves = self.moves();
-        let sans = self.game.board().sans();
-        let shown = self.shown_ply();
-        let over = self.game.over();
-        let result = self.game.result();
-        let display = view::board_position_at(self.game.board(), shown);
-        let frontend = crate::settings::frontend(cx).clone();
+    /// What the line over the moves says: the result, an earlier position shown, or whose move
+    /// it is when there is a check (`check`) or the clocks are paused.
+    fn status_banner(&self, check: bool, cx: &Context<Self>) -> Option<widgets::StatusBanner> {
         let (timed, paused) = (self.game.timed(), self.game.paused());
-        let variant_label = crate::game::setup_label(self.setup());
-        let clock_label = self.game.clock().map(clock_label);
-        let banner = match &result {
+        match &self.game.result() {
             Some(result) => {
                 let winner = result.winner;
                 Some(
@@ -224,24 +218,188 @@ impl LocalPage {
             ))),
             // The board says whose turn it is (the last move, the clocks, and its description
             // for a screen reader): the line speaks only for a check or a paused clock.
-            None => {
-                let check = display.as_ref().is_some_and(shakmaty::Position::is_check);
-                turn_detail(timed && paused && !moves.is_empty(), check).map(|detail| {
-                    widgets::StatusBanner::turn(
-                        format!(
-                            "{} to move",
-                            if self.turn() == Color::White {
-                                "White"
-                            } else {
-                                "Black"
-                            }
-                        )
-                        .into(),
+            None => turn_detail(timed && paused && !self.moves().is_empty(), check).map(|detail| {
+                widgets::StatusBanner::turn(
+                    format!(
+                        "{} to move",
+                        if self.turn() == Color::White {
+                            "White"
+                        } else {
+                            "Black"
+                        }
                     )
-                    .detail(SharedString::new_static(detail))
-                })
-            }
+                    .into(),
+                )
+                .detail(SharedString::new_static(detail))
+            }),
+        }
+    }
+
+    /// Take back, Pause, Draw, Resign and New game, as the game allows.
+    fn render_actions(&self, narrow: bool, cx: &Context<Self>) -> Div {
+        let palette = *cx.global::<Palette>();
+        let moves = self.moves();
+        let over = self.game.over();
+        let (timed, paused) = (self.game.timed(), self.game.paused());
+        let in_progress = !over && !moves.is_empty();
+        h_flex()
+            .flex_wrap()
+            .gap(px(8.))
+            .pt(px(14.))
+            .border_t_1()
+            .border_color(palette.border)
+            .child(
+                Button::new("local-takeback")
+                    .outline()
+                    .flex_1()
+                    .when(narrow, |button| button.min_w(relative(0.45)))
+                    .icon(icon("undo-2"))
+                    .label("Take back")
+                    .disabled(moves.is_empty() || self.timed_out())
+                    .on_click(cx.listener(|this, _, _, cx| this.takeback(cx))),
+            )
+            .when(timed && !over, |row| {
+                row.child(
+                    Button::new("local-pause")
+                        .outline()
+                        .flex_1()
+                        .when(narrow, |button| button.min_w(relative(0.45)))
+                        .icon(if paused { icon("play") } else { icon("pause") })
+                        .label(if paused { "Resume" } else { "Pause" })
+                        .disabled(moves.is_empty())
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_pause(cx))),
+                )
+            })
+            .when(in_progress, |row| {
+                row.child(
+                    Button::new("local-draw")
+                        .outline()
+                        .flex_1()
+                        .when(narrow, |button| button.min_w(relative(0.45)))
+                        .icon(icon("handshake"))
+                        .label("Draw")
+                        .on_click(cx.listener(|this, _, _, cx| this.agree_draw(cx))),
+                )
+                .child(
+                    Button::new("local-resign")
+                        .outline()
+                        .danger()
+                        .flex_1()
+                        .when(narrow, |button| button.min_w(relative(0.45)))
+                        .icon(icon("flag"))
+                        .label("Resign")
+                        .on_click(cx.listener(|this, _, window, cx| this.ask_resign(window, cx))),
+                )
+            })
+            .child(
+                Button::new("local-new")
+                    .primary()
+                    .flex_1()
+                    .when(narrow, |button| button.min_w(relative(0.45)))
+                    .icon(icon("plus"))
+                    .label("New game")
+                    .tooltip_with_action("New game", &kchess_ui_nav::page::New, None)
+                    .on_click(cx.listener(|this, _, window, cx| this.open_new_game(window, cx))),
+            )
+    }
+
+    /// The panel's head: the variant and clock, Flip after each move and the view's toggles.
+    fn render_panel_head(&self, cx: &Context<Self>) -> Div {
+        let palette = *cx.global::<Palette>();
+        let auto_flip = self.auto_flip(cx);
+        h_flex()
+            .gap(px(8.))
+            .flex_wrap()
+            .text_size(px(12.))
+            .text_color(palette.text_muted)
+            .children(
+                crate::game::setup_label(self.setup())
+                    .map(|label| div().font_weight(FontWeight::MEDIUM).child(label)),
+            )
+            .children(self.game.clock().map(clock_label))
+            .child(div().flex_1())
+            .child({
+                let page = cx.entity().downgrade();
+                widgets::labelled_switch(
+                    "auto-flip",
+                    "Flip after each move",
+                    auto_flip,
+                    false,
+                    move |on, _, cx| {
+                        page.update(cx, |this, cx| this.set_auto_flip(*on, cx)).ok();
+                    },
+                )
+                .text_size(px(12.))
+            })
+            .child(widgets::view_toggles(cx))
+    }
+
+    /// Copy PGN, Export and Analyse, which share a row.
+    fn render_panel_actions(&self, narrow: bool, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let moves = self.moves();
+        widgets::panel_actions(
+            narrow,
+            [
+                Button::new("copy-pgn")
+                    .ghost()
+                    .small()
+                    .w_full()
+                    .icon(icon("copy"))
+                    .label("Copy PGN")
+                    .disabled(moves.is_empty())
+                    .on_click(cx.listener(|this, _, window, cx| this.copy_pgn(window, cx)))
+                    .into_any_element()
+                    .into(),
+                crate::export::export_menu(
+                    "local-export",
+                    &self.exporter,
+                    self.played_game(cx),
+                    Anchor::BottomCenter,
+                    false,
+                    cx,
+                )
+                .into_any_element()
+                .into(),
+            ]
+            .into_iter()
+            .chain([Button::new("local-analyse")
+                .ghost()
+                .small()
+                .w_full()
+                .icon(icon("microscope"))
+                .label("Analyse")
+                .disabled(moves.is_empty())
+                .on_click(cx.listener(|this, _, window, cx| this.analyse(window, cx)))
+                .into_any_element()
+                .into()]),
+        )
+    }
+
+    /// The panel beside (or under) the board: the game's setup and status, its moves and the
+    /// actions. Beside the board it is the page's `Part`, kept while only a clock face redraws.
+    pub(super) fn render_panel(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let palette = *cx.global::<Palette>();
+        let board_size = self.board_size(window);
+        let max_width = if crate::settings::frontend(cx).zen_mode {
+            PANEL_ZEN
+        } else {
+            PANEL_MAX
         };
+        let narrow = widgets::is_narrow(self.layout.panel_width(board_size, max_width, window));
+        let moves = self.moves();
+        let sans = self.game.board().sans();
+        let shown = self.shown_ply();
+        let display = view::board_position_at(self.game.board(), shown);
+        let frontend = crate::settings::frontend(cx).clone();
+        let timed = self.game.timed();
+        let banner = self.status_banner(
+            display.as_ref().is_some_and(shakmaty::Position::is_check),
+            cx,
+        );
         let opening = (frontend.show_opening_name && self.setup().variant == Variant::Standard)
             .then(|| {
                 let opening = crate::game::opening_at(self.setup(), &moves, shown)?;
@@ -255,41 +413,13 @@ impl LocalPage {
         let flip: widgets::ClickHandler = Box::new(move |_, _, cx| {
             flip_page.update(cx, |page, cx| page.flip(cx)).ok();
         });
-        let auto_flip = self.auto_flip(cx);
-        let in_progress = !over && !moves.is_empty();
         widgets::side_panel(&palette)
             .relative()
             .h(self.layout.panel_height(board_size))
             .flex_1()
             .min_w(PANEL_MIN)
             .max_w(max_width)
-            .child(
-                h_flex()
-                    .gap(px(8.))
-                    .flex_wrap()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .children(
-                        variant_label
-                            .map(|label| div().font_weight(FontWeight::MEDIUM).child(label)),
-                    )
-                    .children(clock_label)
-                    .child(div().flex_1())
-                    .child({
-                        let page = cx.entity().downgrade();
-                        widgets::labelled_switch(
-                            "auto-flip",
-                            "Flip after each move",
-                            auto_flip,
-                            false,
-                            move |on, _, cx| {
-                                page.update(cx, |this, cx| this.set_auto_flip(*on, cx)).ok();
-                            },
-                        )
-                        .text_size(px(12.))
-                    })
-                    .child(widgets::view_toggles(cx)),
-            )
+            .child(self.render_panel_head(cx))
             // An empty line where it has nothing to say: Earlier position or a check takes it
             // without pushing the moves under the pointer down.
             .child(match banner {
@@ -324,109 +454,10 @@ impl LocalPage {
                 widgets::TurnButton::Flip(flip),
                 cx,
             ))
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .pt(px(14.))
-                    .border_t_1()
-                    .border_color(palette.border)
-                    .child(
-                        Button::new("local-takeback")
-                            .outline()
-                            .flex_1()
-                            .when(narrow, |button| button.min_w(relative(0.45)))
-                            .icon(icon("undo-2"))
-                            .label("Take back")
-                            .disabled(moves.is_empty() || self.timed_out())
-                            .on_click(cx.listener(|this, _, _, cx| this.takeback(cx))),
-                    )
-                    .when(timed && !over, |row| {
-                        row.child(
-                            Button::new("local-pause")
-                                .outline()
-                                .flex_1()
-                                .when(narrow, |button| button.min_w(relative(0.45)))
-                                .icon(if paused { icon("play") } else { icon("pause") })
-                                .label(if paused { "Resume" } else { "Pause" })
-                                .disabled(moves.is_empty())
-                                .on_click(cx.listener(|this, _, _, cx| this.toggle_pause(cx))),
-                        )
-                    })
-                    .when(in_progress, |row| {
-                        row.child(
-                            Button::new("local-draw")
-                                .outline()
-                                .flex_1()
-                                .when(narrow, |button| button.min_w(relative(0.45)))
-                                .icon(icon("handshake"))
-                                .label("Draw")
-                                .on_click(cx.listener(|this, _, _, cx| this.agree_draw(cx))),
-                        )
-                        .child(
-                            Button::new("local-resign")
-                                .outline()
-                                .danger()
-                                .flex_1()
-                                .when(narrow, |button| button.min_w(relative(0.45)))
-                                .icon(icon("flag"))
-                                .label("Resign")
-                                .on_click(
-                                    cx.listener(|this, _, window, cx| this.ask_resign(window, cx)),
-                                ),
-                        )
-                    })
-                    .child(
-                        Button::new("local-new")
-                            .primary()
-                            .flex_1()
-                            .when(narrow, |button| button.min_w(relative(0.45)))
-                            .icon(icon("plus"))
-                            .label("New game")
-                            .tooltip_with_action("New game", &kchess_ui_nav::page::New, None)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.open_new_game(window, cx)),
-                            ),
-                    ),
-            )
+            .child(self.render_actions(narrow, cx))
             .when(!frontend.zen_mode, |panel| {
                 // Copy PGN, Export and Analyse share the row.
-                panel.child(widgets::panel_actions(
-                    narrow,
-                    [
-                        Button::new("copy-pgn")
-                            .ghost()
-                            .small()
-                            .w_full()
-                            .icon(icon("copy"))
-                            .label("Copy PGN")
-                            .disabled(moves.is_empty())
-                            .on_click(cx.listener(|this, _, window, cx| this.copy_pgn(window, cx)))
-                            .into_any_element()
-                            .into(),
-                        crate::export::export_menu(
-                            "local-export",
-                            &self.exporter,
-                            self.played_game(cx),
-                            Anchor::BottomCenter,
-                            false,
-                            cx,
-                        )
-                        .into_any_element()
-                        .into(),
-                    ]
-                    .into_iter()
-                    .chain([Button::new("local-analyse")
-                        .ghost()
-                        .small()
-                        .w_full()
-                        .icon(icon("microscope"))
-                        .label("Analyse")
-                        .disabled(moves.is_empty())
-                        .on_click(cx.listener(|this, _, window, cx| this.analyse(window, cx)))
-                        .into_any_element()
-                        .into()]),
-                ))
+                panel.child(self.render_panel_actions(narrow, cx))
             })
             .into_any_element()
     }
