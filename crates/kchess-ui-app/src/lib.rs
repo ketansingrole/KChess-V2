@@ -48,7 +48,7 @@ pub mod settings;
 pub mod slow_calls;
 pub mod studies;
 pub mod timer;
-pub mod writer;
+pub(crate) mod writer;
 
 /// What the tests of the crates the app is built from share (`test-support`), and a real core for
 /// those that need one (`real-core`).
