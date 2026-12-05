@@ -71,7 +71,7 @@ impl VoiceModel {
 }
 
 /// The archive and model this core prepares: the official download, or the test switches' model.
-pub(crate) fn active_model(test: Option<&crate::host::TestVoiceModel>) -> (Archive, VoiceModel) {
+pub fn active_model(test: Option<&crate::host::TestVoiceModel>) -> (Archive, VoiceModel) {
     if let Some(test) = test {
         let model = VoiceModel {
             name: test.name.clone(),
@@ -99,7 +99,7 @@ pub type Listener = Arc<dyn Fn(&Progress) + Send + Sync>;
 
 /// The voice folder of the profile whose data directory is `data_dir`, which the model cache
 /// prepares the model in.
-pub(crate) fn cache_dir(data_dir: &Path) -> PathBuf {
+pub fn cache_dir(data_dir: &Path) -> PathBuf {
     data_dir.join("voice")
 }
 
@@ -275,7 +275,7 @@ impl VoiceModelCache {
     /// starts no other. The core calls it before releasing the profile: a preparation that
     /// outlived it once went on writing the voice folder while another process opened the
     /// profile and prepared the model too.
-    pub(crate) async fn shutdown(&self) {
+    pub async fn shutdown(&self) {
         self.inner.closing.cancel();
         let pending = self.lock().pending.clone();
         if let Some(pending) = pending {
@@ -287,7 +287,7 @@ impl VoiceModelCache {
     /// the next `ensure` downloads it again. Refused while a preparation runs. The removal holds
     /// the preparation's place, so an `ensure` meanwhile fails rather than publishing into a
     /// folder being removed.
-    pub(crate) async fn delete(&self) -> Result<()> {
+    pub async fn delete(&self) -> Result<()> {
         let removal = {
             let mut state = self.lock();
             if state.pending.is_some() {

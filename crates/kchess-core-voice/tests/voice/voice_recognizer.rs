@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use kchess_core::test_host::TestHost;
-use kchess_core::voice::recognizer::{Heard, Utterance, VoiceRecognizer, VoiceWord};
+use kchess_core_base::test_host::TestHost;
+use kchess_core_voice::voice::recognizer::{Heard, Utterance, VoiceRecognizer, VoiceWord};
 
 fn helper() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_kchess-fake-voice"))
@@ -57,7 +57,7 @@ async fn recognizes_in_order_and_reuses_one_helper() {
     let (voice, _) = recognizer(folder.path());
     voice.start(&grammar(), 16_000.0).await.expect("start");
     let silence = voice.accept(&pcm(&[0; 160])).await.expect("silence");
-    crate::support::wire::assert_wire("voiceAccept.partial", &silence);
+    crate::wire::assert_wire("voiceAccept.partial", &silence);
     assert_eq!(
         silence,
         Heard {
@@ -66,7 +66,7 @@ async fn recognizes_in_order_and_reuses_one_helper() {
         }
     );
     let speech = voice.accept(&pcm(&[0, 1200, -800])).await.expect("speech");
-    crate::support::wire::assert_wire("voiceAccept.result", &speech);
+    crate::wire::assert_wire("voiceAccept.result", &speech);
     assert_eq!(
         speech,
         Heard {
@@ -87,7 +87,7 @@ async fn recognizes_in_order_and_reuses_one_helper() {
         }
     );
     let finished = voice.finish().await.expect("finish");
-    crate::support::wire::assert_wire("voiceFinish.empty", &finished);
+    crate::wire::assert_wire("voiceFinish.empty", &finished);
     assert_eq!(
         finished.result.map(|result| result.text),
         Some(String::new())

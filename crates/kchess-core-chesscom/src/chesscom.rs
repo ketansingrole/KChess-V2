@@ -18,18 +18,18 @@ use serde_json::{Value, json};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
-use crate::host::{Host, Level};
-use crate::store::Database;
-use crate::store::StoreContext;
-use crate::store::chesscom as store;
-use crate::store::games::MAX_GAMES;
-use crate::tasks::lock;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{ChesscomAccount, ChesscomPlayer, ChesscomRating, ChesscomSpeed};
+use kchess_core_base::host::{Host, Level};
+use kchess_core_base::net::{Builder, Http, read_bounded, retry_after};
+use kchess_core_base::tasks::{SingleFlight, lock};
+use kchess_core_store::store::chesscom as store;
+use kchess_core_store::store::games::MAX_GAMES;
+use kchess_core_store::store::{Database, StoreContext};
 use kchess_domain::chesscom::{archive_month, game_row};
 
 /// Chess.com's public API.
-pub const BASE_URL: &str = crate::sources::CHESSCOM.url;
+const BASE_URL: &str = kchess_core_base::sources::CHESSCOM.url;
 
 /// The longest a rate-limited request waits before it is tried again.
 const MAX_RETRY_WAIT: Duration = Duration::from_secs(60);
@@ -42,7 +42,7 @@ const MAX_BODY: usize = 64 * 1024 * 1024;
 
 /// The Chess.com sync of one core.
 pub struct Chesscom {
-    http: crate::net::Http,
+    http: Http,
     base: String,
     database: Arc<Database>,
     host: Arc<dyn Host>,
@@ -50,7 +50,7 @@ pub struct Chesscom {
     /// One request at a time, as Chess.com asks.
     turn: tokio::sync::Mutex<()>,
     /// The sync running per player (lowercase name), which a second request joins.
-    syncs: crate::tasks::SingleFlight<Result<usize>>,
+    syncs: SingleFlight<Result<usize>>,
     /// Bumped when a player is removed, so an add or sync that started before stops and writes
     /// nothing after.
     epochs: Mutex<HashMap<String, u64>>,
@@ -105,7 +105,7 @@ fn spelled(profile: &Value, name: &str) -> String {
 
 /// The player a profile and its stats describe; a speed without a current rating is left out.
 /// Chess.com's times are in seconds.
-pub(crate) fn player_of(name: &str, profile: &Value, stats: &Value) -> ChesscomPlayer {
+fn player_of(name: &str, profile: &Value, stats: &Value) -> ChesscomPlayer {
     let text = |key: &str| {
         profile
             .get(key)
@@ -161,7 +161,7 @@ pub(crate) fn player_of(name: &str, profile: &Value, stats: &Value) -> ChesscomP
 
 /// The current month (UTC) as an archive names it, `2024/03`.
 fn this_month() -> String {
-    let days = crate::time::now_ms().div_euclid(86_400_000);
+    let days = kchess_core_base::time::now_ms().div_euclid(86_400_000);
     let (year, month, _) = kchess_domain::calendar::civil_from_days(days).unwrap_or((1970, 1, 1));
     format!("{year:04}/{month:02}")
 }
@@ -173,18 +173,16 @@ impl Chesscom {
         host: Arc<dyn Host>,
         origin: Option<String>,
         lifetime: CancellationToken,
-    ) -> kchess_contracts::error::Result<Chesscom> {
-        let http = crate::net::Http::build(
+    ) -> Result<Chesscom> {
+        let http = Http::build(
             kchess_host::http::client()
-                .user_agent(format!("{} (game sync)", crate::USER_AGENT))
+                .user_agent(format!("{} (game sync)", kchess_contracts::USER_AGENT))
                 .connect_timeout(Duration::from_secs(15)),
             Some(REQUEST_TIMEOUT),
             None,
             host.transport(),
         )
-        .map_err(|cause| {
-            kchess_contracts::error::CoreError::wrap("Could not start a connection.", cause)
-        })?;
+        .map_err(|cause| CoreError::wrap("Could not start a connection.", cause))?;
         Ok(Chesscom {
             http,
             base: origin.unwrap_or_else(|| BASE_URL.to_string()),
@@ -192,14 +190,14 @@ impl Chesscom {
             host,
             lifetime,
             turn: tokio::sync::Mutex::new(()),
-            syncs: crate::tasks::SingleFlight::default(),
+            syncs: SingleFlight::default(),
             epochs: Mutex::new(HashMap::new()),
             removals: watch::Sender::new(()),
         })
     }
 
     /// Cancels the requests in flight; called when the core closes.
-    pub(crate) fn abort(&self) {
+    pub fn abort(&self) {
         self.lifetime.cancel();
     }
 
@@ -278,7 +276,7 @@ impl Chesscom {
     }
 
     /// Sends a request and reads its answer, bounded.
-    async fn read(request: crate::net::Builder) -> Result<Answer> {
+    async fn read(request: Builder) -> Result<Answer> {
         let mut response = request.send().await.map_err(|_| unreachable())?;
         let status = response.status();
         let header = |name| {
@@ -289,11 +287,11 @@ impl Chesscom {
                 .map(str::to_string)
         };
         let (etag, last_modified, retry_after) = if status == StatusCode::TOO_MANY_REQUESTS {
-            (None, None, crate::net::retry_after(response.headers()))
+            (None, None, retry_after(response.headers()))
         } else {
             (header(ETAG), header(LAST_MODIFIED), None)
         };
-        let body = crate::net::read_bounded(&mut response, MAX_BODY)
+        let body = read_bounded(&mut response, MAX_BODY)
             .await
             .map_err(|_| unreachable())?
             .ok_or_else(|| CoreError::new("Chess.com sent more than KChess reads."))?;
@@ -446,7 +444,7 @@ impl Chesscom {
 
     async fn run(&self, name: &str, epoch: u64) -> Result<usize> {
         let current = || self.current(name, epoch);
-        let started_at = crate::time::now_ms();
+        let started_at = kchess_core_base::time::now_ms();
         let months = self.listed_months(name, &current).await?;
         let owner = name.to_string();
         let stored = self
@@ -602,7 +600,7 @@ impl Chesscom {
     /// Every game of `name`'s monthly archives, from the month `from` (`YYYY/MM`) on when given,
     /// oldest first, each given to `on_game` as Chess.com sent it; nothing is stored. The
     /// requests wait their turn with the sync's. `cancel` stops it at once.
-    pub(crate) async fn player_games(
+    pub async fn player_games(
         &self,
         name: &str,
         from: Option<&str>,
