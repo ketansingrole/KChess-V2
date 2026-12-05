@@ -4,6 +4,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
 #![cfg_attr(
     test,
@@ -229,8 +230,9 @@ impl StudiesPage {
         let library = cx.global::<StudyHandle>().0.clone();
         let (lichess, lichess_subscriptions) = lichess::new_tab(window, cx);
         let mut subscriptions = vec![
-            cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
+            cx.subscribe(&search, |this, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
+                    this.let_go(cx);
                     cx.notify();
                 }
             }),
@@ -247,7 +249,10 @@ impl StudiesPage {
                 );
                 cx.notify();
             }),
-            cx.observe(&library, |_, _, cx| cx.notify()),
+            cx.observe(&library, |this, _, cx| {
+                this.let_go(cx);
+                cx.notify();
+            }),
             cx.observe_in(
                 &crate::accounts::handle(cx),
                 window,
@@ -490,67 +495,12 @@ impl StudiesPage {
                     .ok()
                     .flatten()
                     .ok_or("The study is gone")?;
-                let pgn = document_pgn(&study);
                 let uploaded: Vec<String> = study
                     .chapters
                     .iter()
                     .map(|chapter| chapter.id.clone())
                     .collect();
-                let linked = study.cloud.as_ref().filter(|cloud| {
-                    !copy
-                        && !cloud.structure_changed
-                        && cloud.account.eq_ignore_ascii_case(&account)
-                });
-                let reconnect = || format!("Connect @{account} again to allow study access.");
-                let (remote, synced) = if let Some(cloud) = linked {
-                    let remote = cloud.id.clone();
-                    let synced = core
-                        .request(calls::SyncLichessStudy {
-                            request: StudySyncRequest {
-                                account: account.clone(),
-                                study_id: remote.clone(),
-                                baseline: cloud.downloaded_pgn.clone(),
-                                pgn,
-                            },
-                        })
-                        .await
-                        .map_err(|cause| cause.message)?;
-                    match synced {
-                        Reply::Done(chapters) => (remote, Some(chapters)),
-                        Reply::NeedsReconnect => return Err(reconnect()),
-                    }
-                } else {
-                    let name: String = study.name.chars().take(100).collect();
-                    let exported = core
-                        .request(calls::ExportToLichessStudy {
-                            account: Username(account.clone()),
-                            study_id: StudyId::default(),
-                            name: ChapterName(name),
-                            pgn: PgnText(pgn),
-                        })
-                        .await
-                        .map_err(|cause| cause.message)?;
-                    match exported {
-                        Reply::Done(StudyExport { id }) => (id, None),
-                        Reply::NeedsReconnect => return Err(reconnect()),
-                    }
-                };
-                let chapters = match synced {
-                    Some(chapters) => chapters,
-                    None => match core
-                        .request(calls::LichessStudyChapters {
-                            account: Username(account.clone()),
-                            id: LichessId(remote.clone()),
-                        })
-                        .await
-                        .map_err(|cause| cause.message)?
-                    {
-                        Reply::Done(download) => download.chapters,
-                        Reply::NeedsReconnect => {
-                            return Err("Uploaded, but study access needs reconnection".into());
-                        }
-                    },
-                };
+                let (remote, chapters) = push_to_lichess(&core, &study, &account, copy).await?;
                 let baseline = chapters
                     .iter()
                     .map(|chapter| chapter.pgn.as_str())
@@ -770,6 +720,34 @@ impl StudiesPage {
         self.kept(study, |kept| kept.summary.clone())
     }
 
+    /// Let go of what is kept for studies no longer listed, as the library or the search
+    /// changes: the summaries of studies no longer in the library (an edited study's are made
+    /// again when next asked for), and the pictures of studies not found (those of found studies
+    /// scrolled out of view are kept for when they come back).
+    fn let_go(&mut self, cx: &App) {
+        let items = Self::library(cx).read(cx).shared_items();
+        let listed: std::collections::HashSet<&str> =
+            items.iter().map(|study| study.id.as_str()).collect();
+        self.summaries
+            .get_mut()
+            .retain(|id, _| listed.contains(id.as_str()));
+        let query = self.search.read(cx).value().to_lowercase();
+        let words: Vec<&str> = query.split_whitespace().collect();
+        let found: Vec<&Study> = items
+            .iter()
+            .filter(|study| self.kept(study, |kept| found_in(&kept.text, &words)))
+            .collect();
+        // With none found, no pictures are drawn, and those kept stay for when the search clears.
+        if found.is_empty() {
+            return;
+        }
+        let pictured: std::collections::HashSet<String> = found
+            .iter()
+            .filter_map(|study| self.summary(study).map(|summary| summary.fen))
+            .collect();
+        self.previews.retain(|fen| pictured.contains(fen));
+    }
+
     fn render_device(
         &mut self,
         width: Pixels,
@@ -792,53 +770,13 @@ impl StudiesPage {
         if items.is_empty() {
             return v_flex()
                 .children(error_line)
-                .when(error.is_none(), |page| {
-                    page.child(
-                        widgets::card(palette).child(
-                            widgets::empty_state(
-                                icon("library-big"),
-                                "No studies yet",
-                                None,
-                                palette,
-                            )
-                            .child(
-                                h_flex()
-                                    .justify_center()
-                                    .gap(px(8.))
-                                    .mt(px(8.))
-                                    .child(
-                                        Button::new("empty-new-study")
-                                            .primary()
-                                            .icon(icon("plus"))
-                                            .label("New study")
-                                            .on_click(|_, window, cx| Self::create(window, cx)),
-                                    )
-                                    .child(
-                                        Button::new("empty-import")
-                                            .outline()
-                                            .icon(icon("import"))
-                                            .label("Import PGN")
-                                            .on_click(|_, window, cx| {
-                                                Self::open_import(window, cx)
-                                            }),
-                                    ),
-                            ),
-                        ),
-                    )
-                })
+                .when(error.is_none(), |page| page.child(no_studies(palette)))
                 .into_any_element();
         }
         let query = self.search.read(cx).value().to_lowercase();
         let words: Vec<&str> = query.split_whitespace().collect();
         let found: Vec<String> = words.iter().map(|word| word.to_string()).collect();
         let by_name = crate::prefs::get(cx).studies_sort.as_deref() == Some("name");
-        // Summaries of studies no longer in the library are let go; an edited study's are made
-        // again when next asked for.
-        let listed: std::collections::HashSet<&str> =
-            items.iter().map(|study| study.id.as_str()).collect();
-        self.summaries
-            .borrow_mut()
-            .retain(|id, _| listed.contains(id.as_str()));
         let mut studies: Vec<&Study> = items
             .iter()
             .filter(|study| self.kept(study, |kept| found_in(&kept.text, &words)))
@@ -885,6 +823,98 @@ impl StudiesPage {
             .child(body)
             .into_any_element()
     }
+}
+
+/// No studies yet: make one, or import a PGN.
+fn no_studies(palette: &Palette) -> impl IntoElement + use<> {
+    widgets::card(palette).child(
+        widgets::empty_state(icon("library-big"), "No studies yet", None, palette).child(
+            h_flex()
+                .justify_center()
+                .gap(px(8.))
+                .mt(px(8.))
+                .child(
+                    Button::new("empty-new-study")
+                        .primary()
+                        .icon(icon("plus"))
+                        .label("New study")
+                        .on_click(|_, window, cx| StudiesPage::create(window, cx)),
+                )
+                .child(
+                    Button::new("empty-import")
+                        .outline()
+                        .icon(icon("import"))
+                        .label("Import PGN")
+                        .on_click(|_, window, cx| StudiesPage::open_import(window, cx)),
+                ),
+        ),
+    )
+}
+
+/// Upload `study` to Lichess as `account`: its edits to the cloud study it is linked to, or as a
+/// new one (`copy`, or when it has none or its chapters changed). Answers the study's id there
+/// and its chapters as Lichess holds them.
+async fn push_to_lichess(
+    core: &AppCore,
+    study: &Study,
+    account: &str,
+    copy: bool,
+) -> Result<(String, Vec<kchess_contracts::types::ChapterInput>), String> {
+    let pgn = document_pgn(study);
+    let linked = study.cloud.as_ref().filter(|cloud| {
+        !copy && !cloud.structure_changed && cloud.account.eq_ignore_ascii_case(account)
+    });
+    let reconnect = || format!("Connect @{account} again to allow study access.");
+    let (remote, synced) = if let Some(cloud) = linked {
+        let remote = cloud.id.clone();
+        let synced = core
+            .request(calls::SyncLichessStudy {
+                request: StudySyncRequest {
+                    account: account.to_string(),
+                    study_id: remote.clone(),
+                    baseline: cloud.downloaded_pgn.clone(),
+                    pgn,
+                },
+            })
+            .await
+            .map_err(|cause| cause.message)?;
+        match synced {
+            Reply::Done(chapters) => (remote, Some(chapters)),
+            Reply::NeedsReconnect => return Err(reconnect()),
+        }
+    } else {
+        let name: String = study.name.chars().take(100).collect();
+        let exported = core
+            .request(calls::ExportToLichessStudy {
+                account: Username(account.to_string()),
+                study_id: StudyId::default(),
+                name: ChapterName(name),
+                pgn: PgnText(pgn),
+            })
+            .await
+            .map_err(|cause| cause.message)?;
+        match exported {
+            Reply::Done(StudyExport { id }) => (id, None),
+            Reply::NeedsReconnect => return Err(reconnect()),
+        }
+    };
+    let chapters = match synced {
+        Some(chapters) => chapters,
+        None => match core
+            .request(calls::LichessStudyChapters {
+                account: Username(account.to_string()),
+                id: LichessId(remote.clone()),
+            })
+            .await
+            .map_err(|cause| cause.message)?
+        {
+            Reply::Done(download) => download.chapters,
+            Reply::NeedsReconnect => {
+                return Err("Uploaded, but study access needs reconnection".into());
+            }
+        },
+    };
+    Ok((remote, chapters))
 }
 
 impl Render for StudiesPage {

@@ -23,10 +23,10 @@ const LIVE_TTL_MS: i64 = 30 * 60_000;
 /// A correspondence challenge, after this long.
 const CORRESPONDENCE_TTL_MS: i64 = 14 * 86_400_000;
 /// The inbox keeps this many; the oldest sighting goes first.
-pub const MAX_CHALLENGES: usize = 50;
+pub(crate) const MAX_CHALLENGES: usize = 50;
 
 /// A Lichess game id: `^[a-zA-Z0-9]{8,12}$`.
-pub fn is_game_id(text: &str) -> bool {
+pub(crate) fn is_game_id(text: &str) -> bool {
     (8..=12).contains(&text.len()) && text.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
 
@@ -49,7 +49,10 @@ use crate::tasks::lock;
 
 impl ChallengeInbox {
     /// `now` is the clock; tests pass their own.
-    pub fn new(host: Arc<dyn Host>, now: Arc<dyn Fn() -> i64 + Send + Sync>) -> ChallengeInbox {
+    pub(crate) fn new(
+        host: Arc<dyn Host>,
+        now: Arc<dyn Fn() -> i64 + Send + Sync>,
+    ) -> ChallengeInbox {
         ChallengeInbox {
             entries: Mutex::new(Vec::new()),
             shown: Mutex::new(Vec::new()),
@@ -112,7 +115,7 @@ impl ChallengeInbox {
     /// challenge already known keeps its first sighting; one no longer listed was answered or
     /// withdrawn elsewhere. Returns the incoming ones not seen before, or None when the listing is
     /// malformed (the inbox is left as it was).
-    pub fn sync(&self, account: &str, listed: &Value) -> Option<Vec<ChallengeInfo>> {
+    pub(crate) fn sync(&self, account: &str, listed: &Value) -> Option<Vec<ChallengeInfo>> {
         let now = (self.now)();
         let mut read = Vec::new();
         for direction in ["in", "out"] {

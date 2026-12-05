@@ -59,7 +59,7 @@ impl OnlineState {
                 })
                 .ok();
             }
-            Err(cause) => log(&format!("reading engine help failed: {}", cause.message)),
+            Err(cause) => log(&format!("reading engine help failed: {cause:#}")),
         })
         .detach();
     }

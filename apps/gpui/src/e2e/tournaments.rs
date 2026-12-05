@@ -496,3 +496,61 @@ fn a_bulk_pairing_not_yet_paired_is_cancelled(cx: &mut gpui_kit::TestAppContext)
     });
     app.wait_gone(("bulk-cancel", 0usize));
 }
+
+/// The schedule opens on now, once its width is known, not at the hour before it: the scroll was
+/// set while drawing the schedule, and is set now where its width is measured.
+#[gpui_kit::test]
+fn the_arena_schedule_opens_on_now(cx: &mut gpui_kit::TestAppContext) {
+    use crate::pages::tournaments::TournamentsPage;
+    use kchess_contracts::types::TournamentList;
+    let mut app = Harness::start(cx);
+    let _list = app.hold_answers::<kchess_contracts::calls::Tournaments>();
+    app.open("Tournaments");
+    let now = kchess_games::now_ms() as i64;
+    let arena = |id: &str, starts: i64| {
+        serde_json::json!({
+            "id": id, "system": "arena", "name": format!("Hourly {id}"), "status": "started",
+            "variant": "standard", "variantName": "Standard", "rated": true,
+            "clock": { "limit": 180, "increment": 0 }, "minutes": 90, "nbPlayers": 40,
+            "startsAt": starts, "playable": true, "perf": "blitz", "freq": "hourly",
+        })
+    };
+    let list: TournamentList = serde_json::from_value(serde_json::json!({
+        "arenas": [arena("a1", now - 50 * 60_000), arena("a2", now + 60 * 60_000)],
+        "swiss": [],
+        "problems": [],
+    }))
+    .expect("a list");
+    let offset = |app: &mut Harness| {
+        app.with_window(|_, cx| {
+            crate::shell::view::<TournamentsPage>(cx)
+                .expect("the page")
+                .read(cx)
+                .schedule_offset()
+        })
+    };
+    assert_eq!(offset(&mut app), gpui_kit::px(0.));
+    app.with_window(|_, cx| {
+        crate::shell::view::<TournamentsPage>(cx)
+            .expect("the page")
+            .update(cx, |page, cx| page.show_list(list, cx));
+    });
+    app.wait_for("the schedule to open on now", |_, cx| {
+        crate::shell::view::<TournamentsPage>(cx)
+            .expect("the page")
+            .read(cx)
+            .schedule_offset()
+            < gpui_kit::px(0.)
+    });
+    // Once: scrolled back to its start, the schedule stays there.
+    app.with_window(|_, cx| {
+        crate::shell::view::<TournamentsPage>(cx)
+            .expect("the page")
+            .update(cx, |page, cx| {
+                page.scroll_schedule_to_start();
+                cx.notify();
+            });
+    });
+    app.settle();
+    assert_eq!(offset(&mut app), gpui_kit::px(0.));
+}

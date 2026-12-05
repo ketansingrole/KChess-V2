@@ -29,11 +29,11 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{DatabaseSource, GameDbImported, GameDbPhase as Phase, UsageKind};
 
 /// The broadcast games database's id.
-pub const ID: &str = "master";
+pub(crate) const ID: &str = "master";
 /// Its name as first listed; the person may rename it.
-pub const NAME: &str = "Broadcast games";
+pub(crate) const NAME: &str = "Broadcast games";
 /// Whose games they are and on what terms, as the licence asks to be shown.
-pub const ATTRIBUTION: &str = "Lichess broadcast games, database.lichess.org, CC BY-SA 4.0";
+pub(crate) const ATTRIBUTION: &str = "Lichess broadcast games, database.lichess.org, CC BY-SA 4.0";
 
 /// How long a download may go without a byte before it fails.
 pub(super) const SILENCE: Duration = Duration::from_secs(60);
@@ -49,7 +49,7 @@ const SUFFIX: &str = ".pgn.zst";
 
 /// One month of an archive.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Month {
+pub(crate) struct Month {
     /// `YYYY-MM`.
     pub month: String,
     /// The file's name (`lichess_db_broadcast_YYYY-MM.pgn.zst`), as its import records it.
@@ -75,7 +75,7 @@ pub(super) fn month_of<'a>(file: &'a str, prefix: &str) -> Option<&'a str> {
 
 /// The months of the broadcast games `list` names that `sums` gives a digest for, oldest first,
 /// and how many it names without one.
-pub fn months(list: &str, sums: &str) -> (Vec<Month>, usize) {
+pub(crate) fn months(list: &str, sums: &str) -> (Vec<Month>, usize) {
     archive_months(list, sums, PREFIX)
 }
 
@@ -182,7 +182,7 @@ pub(super) async fn fetch_file(
     usage: download::Usage<'_>,
     reporter: &mut Reporter,
 ) -> Result<()> {
-    let staging = |cause| CoreError::wrap("Could not save the download", cause);
+    let staging = |cause| CoreError::wrap("Could not save the download.", cause);
     let limits = download::Limits {
         max_bytes: expected.max_bytes,
         deadline: None,
@@ -293,7 +293,7 @@ impl GameDbService {
             HashSet::new()
         };
         std::fs::create_dir_all(&inner.dir)
-            .map_err(|e| CoreError::wrap("Could not create the databases folder", e))?;
+            .map_err(|e| CoreError::wrap("Could not create the databases folder.", e))?;
         let mut total = import::Count::default();
         for month in months.into_iter().filter(|m| !held.contains(&m.file)) {
             let partial = Partial(

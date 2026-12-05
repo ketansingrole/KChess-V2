@@ -13,7 +13,7 @@ pub enum Side {
 }
 
 impl Side {
-    pub fn other(self) -> Side {
+    pub(crate) fn other(self) -> Side {
         match self {
             Side::Top => Side::Bottom,
             Side::Bottom => Side::Top,
@@ -36,7 +36,7 @@ impl<T: Copy> Faces<T> {
         }
     }
 
-    pub fn set(&mut self, side: Side, value: T) {
+    pub(crate) fn set(&mut self, side: Side, value: T) {
         match side {
             Side::Top => self.top = value,
             Side::Bottom => self.bottom = value,

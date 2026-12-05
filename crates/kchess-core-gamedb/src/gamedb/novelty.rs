@@ -22,7 +22,7 @@ use kchess_domain::gamedb;
 use kchess_domain::rules;
 
 /// The plies of a line looked at: a game known past its hundredth move is known.
-pub const PLIES: usize = 200;
+pub(crate) const PLIES: usize = 200;
 /// The other moves an answer names.
 const PLAYED: usize = 3;
 
@@ -107,7 +107,7 @@ fn own_games(
 }
 
 /// The line's first move no game of `databases` (each its id and connection) played.
-pub fn find(
+pub(crate) fn find(
     databases: &[(String, Connection)],
     line: &Line,
     stop: &AtomicBool,

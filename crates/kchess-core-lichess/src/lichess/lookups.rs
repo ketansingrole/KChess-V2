@@ -102,7 +102,7 @@ impl CloudCache {
     }
 
     /// Forgets every cached evaluation (`lichess.reset`, when the core closes).
-    pub fn clear(&self) {
+    pub(crate) fn clear(&self) {
         lock(&self.entries).clear();
     }
 }
@@ -247,7 +247,7 @@ pub struct Endpoints {
 impl Endpoints {
     /// The endpoints under a test origin (`KCHESS_TEST_LICHESS_BASE`), with the same paths as
     /// production.
-    pub fn at(origin: &str) -> Endpoints {
+    pub(crate) fn at(origin: &str) -> Endpoints {
         Endpoints {
             explorer: format!("{origin}/explorer"),
             tablebase: format!("{origin}/tablebase"),
@@ -515,7 +515,7 @@ impl PositionLookups {
                 .write(
                     key,
                     &serde_json::to_value(&result).map_err(|cause| {
-                        CoreError::new(format!("Position lookup could not be saved: {cause}"))
+                        CoreError::wrap("Position lookup could not be saved.", cause)
                     })?,
                 )
                 .await?;

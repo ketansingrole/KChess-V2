@@ -14,9 +14,9 @@ const HISTORY: &str = "notifications:history";
 /// The document's shape: a later one is never written over by this release.
 const VERSION: u32 = 1;
 /// The most notifications kept.
-pub const MAX_ENTRIES: usize = 100;
+pub(crate) const MAX_ENTRIES: usize = 100;
 /// How long one is kept: 30 days, in milliseconds.
-pub const RETENTION: f64 = 30. * 24. * 60. * 60. * 1000.;
+pub(crate) const RETENTION: f64 = 30. * 24. * 60. * 60. * 1000.;
 const TOO_LARGE: &str = "Too many notifications are kept.";
 
 #[derive(Serialize, Deserialize)]
@@ -76,8 +76,8 @@ fn change(
             version: VERSION,
             entries: entries.clone(),
         };
-        let value =
-            serde_json::to_value(&history).map_err(|e| CoreError::wrap("notifications", e))?;
+        let value = serde_json::to_value(&history)
+            .map_err(|e| CoreError::wrap("Could not save the notifications.", e))?;
         write_document(db, HISTORY, &value, TOO_LARGE)?;
     }
     Ok(entries)

@@ -20,7 +20,7 @@ use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{LichessServer, LoginCheck, UsageKind};
 
 /// The OAuth client id KChess sends to Lichess.
-pub const OAUTH_CLIENT_ID: &str = "kchess-desktop";
+pub(crate) const OAUTH_CLIENT_ID: &str = "kchess-desktop";
 
 /// Permissions asked for at login. Accounts connected before one was added are asked to
 /// reconnect: Settings lists them up front (`loginChecks`), and a feature that needs it asks the
@@ -49,7 +49,7 @@ pub const OAUTH_SCOPES: [&str; 20] = [
 ];
 
 /// How long the browser has to come back to the callback (`Lichess login timed out.`).
-pub const CALLBACK_TIMEOUT: Duration = Duration::from_secs(300);
+pub(crate) const CALLBACK_TIMEOUT: Duration = Duration::from_secs(300);
 /// How long a connection may take to send its request line before it is dropped.
 const HEAD_TIMEOUT: Duration = Duration::from_secs(5);
 /// The most of a request head that is read.
@@ -65,7 +65,7 @@ pub struct Pkce {
 fn random_bytes<const N: usize>() -> CoreResult<[u8; N]> {
     let mut bytes = [0u8; N];
     getrandom::fill(&mut bytes)
-        .map_err(|cause| CoreError::new(format!("Random bytes are unavailable: {cause}")))?;
+        .map_err(|cause| CoreError::wrap("Random bytes are unavailable.", cause))?;
     Ok(bytes)
 }
 
@@ -85,14 +85,14 @@ pub fn new_state() -> CoreResult<String> {
 }
 
 /// The address the browser opens: `{base}/oauth` with the parameters in this order.
-pub fn authorize_url(
+pub(crate) fn authorize_url(
     base: &str,
     redirect: &str,
     challenge: &str,
     state: &str,
 ) -> CoreResult<String> {
     let mut url = reqwest::Url::parse(&format!("{base}/oauth"))
-        .map_err(|cause| CoreError::new(format!("Invalid Lichess URL: {cause}")))?;
+        .map_err(|cause| CoreError::wrap("Invalid Lichess URL.", cause))?;
     url.query_pairs_mut()
         .append_pair("response_type", "code")
         .append_pair("client_id", OAUTH_CLIENT_ID)
@@ -218,7 +218,7 @@ pub async fn wait_for_redirect(
             _ = &mut deadline => return Err(CoreError::new(timed_out)),
             accepted = listener.accept(), if heads.len() < PENDING_HEADS => {
                 let (mut socket, _) = accepted.map_err(|cause| {
-                    CoreError::new(format!("Could not open OAuth callback: {cause}"))
+                    CoreError::wrap("Could not start the Lichess sign-in.", cause)
                 })?;
                 heads.spawn(async move {
                     let head = tokio::time::timeout(HEAD_TIMEOUT, read_head(&mut socket)).await;
@@ -334,10 +334,10 @@ impl Lichess {
         let state = new_state()?;
         let listener = TcpListener::bind("127.0.0.1:0")
             .await
-            .map_err(|cause| CoreError::new(format!("Could not open OAuth callback: {cause}")))?;
+            .map_err(|cause| CoreError::wrap("Could not start the Lichess sign-in.", cause))?;
         let port = listener
             .local_addr()
-            .map_err(|cause| CoreError::new(format!("Could not open OAuth callback: {cause}")))?
+            .map_err(|cause| CoreError::wrap("Could not start the Lichess sign-in.", cause))?
             .port();
         let redirect = format!("http://127.0.0.1:{port}/callback");
         let url = authorize_url(self.client().base(), &redirect, &pkce.challenge, &state)?;

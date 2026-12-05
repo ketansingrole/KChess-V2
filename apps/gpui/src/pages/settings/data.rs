@@ -103,6 +103,86 @@ fn total(usage: &UsageReport, field: fn(&UsageCell) -> i64) -> f64 {
         .sum()
 }
 
+/// A muted line of the usage table.
+fn muted(text: String, palette: &Palette) -> Div {
+    div()
+        .text_size(px(12.))
+        .text_color(palette.text_muted)
+        .child(text)
+}
+
+/// A heading of the usage table.
+fn head(text: &'static str, palette: &Palette) -> AnyElement {
+    muted(text.into(), palette).into_any_element()
+}
+
+/// A number's column of the usage table.
+fn number_cell(child: AnyElement) -> Div {
+    v_flex()
+        .w(px(130.))
+        .flex_shrink_0()
+        .items_end()
+        .child(child)
+}
+
+/// A row of the usage table: the account, then what is stored, downloaded and asked.
+fn table_row(account: AnyElement, cells: [AnyElement; 3], palette: &Palette) -> Div {
+    let [kept, down, count] = cells;
+    h_flex()
+        .gap(px(12.))
+        .py(px(8.))
+        .border_b_1()
+        .border_color(palette.border)
+        .text_size(px(13.))
+        .child(div().flex_1().min_w_0().child(account))
+        .child(number_cell(kept))
+        .child(number_cell(down))
+        .child(number_cell(count))
+}
+
+/// What each account keeps here and downloaded, under the table's headings.
+fn usage_table(rows: Vec<DataRow>, palette: &Palette) -> Div {
+    v_flex()
+        .child(table_row(
+            head("Account", palette),
+            [
+                head("Stored here", palette),
+                head("Downloaded", palette),
+                head("Requests", palette),
+            ],
+            palette,
+        ))
+        .children(rows.into_iter().map(|row| {
+            table_row(
+                v_flex()
+                    .child(
+                        h_flex()
+                            .gap(px(8.))
+                            .child(div().font_weight(FontWeight::MEDIUM).child(row.label))
+                            .children(
+                                row.badge
+                                    .map(|badge| widgets::badge(badge, Look::NeutralSoft, palette)),
+                            ),
+                    )
+                    .children(row.detail.map(|detail| muted(detail.into(), palette)))
+                    .into_any_element(),
+                [
+                    v_flex()
+                        .items_end()
+                        .child(format_bytes(row.stored))
+                        .child(muted(
+                            widgets::format_counted(row.games, "game", "games"),
+                            palette,
+                        ))
+                        .into_any_element(),
+                    div().child(format_bytes(row.downloaded)).into_any_element(),
+                    div().child(format_count(row.requests)).into_any_element(),
+                ],
+                palette,
+            )
+        }))
+}
+
 impl SettingsPage {
     fn ask_reset_usage(window: &mut Window, cx: &mut App) {
         crate::widgets::open_alert_dialog(window, cx, |dialog: AlertDialog, _, _| {
@@ -234,33 +314,6 @@ impl SettingsPage {
             .and_then(crate::dates::local)
             .map(|date| format!(" since {}", date.strftime("%-m/%-d/%Y")))
             .unwrap_or_default();
-        let muted = |text: String| {
-            div()
-                .text_size(px(12.))
-                .text_color(palette.text_muted)
-                .child(text)
-        };
-        let number_cell = |child: AnyElement| {
-            v_flex()
-                .w(px(130.))
-                .flex_shrink_0()
-                .items_end()
-                .child(child)
-        };
-        let table_row = |account: AnyElement, cells: [AnyElement; 3]| {
-            let [kept, down, count] = cells;
-            h_flex()
-                .gap(px(12.))
-                .py(px(8.))
-                .border_b_1()
-                .border_color(palette.border)
-                .text_size(px(13.))
-                .child(div().flex_1().min_w_0().child(account))
-                .child(number_cell(kept))
-                .child(number_cell(down))
-                .child(number_cell(count))
-        };
-        let head = |text: &'static str| muted(text.into()).into_any_element();
         let downloads = format!(
             "{} downloaded from Lichess · {}{since}",
             format_bytes(downloaded),
@@ -281,7 +334,7 @@ impl SettingsPage {
                                     .id("storage-downloaded")
                                     .test_support()
                                     .aria_label(downloads.clone())
-                                    .child(muted(downloads)),
+                                    .child(muted(downloads, palette)),
                             ),
                     )
                     .child(
@@ -302,43 +355,7 @@ impl SettingsPage {
                         palette,
                     ));
                 }
-                card.child(
-                    v_flex()
-                        .child(table_row(
-                            head("Account"),
-                            [head("Stored here"), head("Downloaded"), head("Requests")],
-                        ))
-                        .children(rows.into_iter().map(|row| {
-                            table_row(
-                                v_flex()
-                                    .child(
-                                        h_flex()
-                                            .gap(px(8.))
-                                            .child(
-                                                div()
-                                                    .font_weight(FontWeight::MEDIUM)
-                                                    .child(row.label),
-                                            )
-                                            .children(row.badge.map(|badge| {
-                                                widgets::badge(badge, Look::NeutralSoft, palette)
-                                            })),
-                                    )
-                                    .children(row.detail.map(|detail| muted(detail.into())))
-                                    .into_any_element(),
-                                [
-                                    v_flex()
-                                        .items_end()
-                                        .child(format_bytes(row.stored))
-                                        .child(muted(widgets::format_counted(
-                                            row.games, "game", "games",
-                                        )))
-                                        .into_any_element(),
-                                    div().child(format_bytes(row.downloaded)).into_any_element(),
-                                    div().child(format_count(row.requests)).into_any_element(),
-                                ],
-                            )
-                        })),
-                )
+                card.child(usage_table(rows, palette))
             })
     }
 

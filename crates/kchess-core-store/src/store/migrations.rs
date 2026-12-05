@@ -7,7 +7,7 @@ use super::sql;
 use kchess_contracts::error::Result;
 
 /// Ordered schema migrations. Append only: an earlier entry is never edited.
-pub const MIGRATIONS: &[&str] = &[
+pub(crate) const MIGRATIONS: &[&str] = &[
     r#"
   CREATE TABLE IF NOT EXISTS settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),

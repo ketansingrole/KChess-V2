@@ -3,7 +3,7 @@
 
 use crate::js;
 
-pub const FILES: [char; 8] = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+pub(crate) const FILES: [char; 8] = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
 /// Every square, file by file: a1, a2, … h8.
 pub fn all_squares() -> Vec<String> {
@@ -14,7 +14,7 @@ pub fn all_squares() -> Vec<String> {
 }
 
 /// `Number(unit)` for one UTF-16 code unit of a square name (NaN when absent).
-pub fn unit_number(unit: Option<&u16>) -> f64 {
+pub(crate) fn unit_number(unit: Option<&u16>) -> f64 {
     match unit {
         None => f64::NAN,
         Some(unit) => js::string_to_number(&String::from_utf16_lossy(&[*unit])),
@@ -22,7 +22,7 @@ pub fn unit_number(unit: Option<&u16>) -> f64 {
 }
 
 /// A square name's first UTF-16 unit minus `a`'s (so `a` is 0); None when empty.
-pub fn file_offset(square: &str) -> Option<i64> {
+pub(crate) fn file_offset(square: &str) -> Option<i64> {
     square
         .encode_utf16()
         .next()

@@ -470,7 +470,7 @@ impl OnlineSession {
                 || {},
                 |line| {
                     full = Some(serde_json::from_str(line).map_err(|cause| {
-                        CoreError::new(format!("Lichess sent an unreadable game record: {cause}"))
+                        CoreError::wrap("Lichess sent an unreadable game record.", cause)
                     })?);
                     Err(CoreError::new("read"))
                 },

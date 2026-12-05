@@ -25,11 +25,11 @@ use kchess_domain::gamedb;
 use kchess_domain::rules;
 
 /// The main lines a report gives, one from each of the most played moves.
-pub const LINES: usize = 5;
+pub(crate) const LINES: usize = 5;
 /// A main line's longest, in plies.
-pub const PLIES: usize = 12;
+pub(crate) const PLIES: usize = 12;
 /// The strongest games a report lists.
-pub const BEST: usize = 5;
+pub(crate) const BEST: usize = 5;
 
 /// One move from a position, through every database.
 struct Merged {
@@ -97,7 +97,7 @@ fn played(pos: &VariantPosition, mv: u16, games: u64) -> Option<(NoveltyMove, Va
 }
 
 /// The report on `fen` through `databases`; empty for a position that is not standard chess.
-pub fn report(
+pub(crate) fn report(
     databases: &[(String, Connection)],
     fen: &str,
     stop: &AtomicBool,

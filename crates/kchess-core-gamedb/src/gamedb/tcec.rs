@@ -25,13 +25,13 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{DatabaseSource, GameDbImported, GameDbPhase as Phase, UsageKind};
 
 /// The engine games database's id.
-pub const ID: &str = "tcec";
+pub(crate) const ID: &str = "tcec";
 /// Its name as first listed; the person may rename it.
-pub const NAME: &str = "TCEC engine games";
+pub(crate) const NAME: &str = "TCEC engine games";
 /// Whose games they are and on what terms, as the licence asks to be shown.
-pub const ATTRIBUTION: &str = "TCEC games, tcec-chess.com, CC BY-SA 3.0";
+pub(crate) const ATTRIBUTION: &str = "TCEC games, tcec-chess.com, CC BY-SA 3.0";
 /// The release file KChess reads: every game, its comments replaced by book exits.
-pub const ASSET: &str = crate::sources::TCEC_ASSET;
+pub(crate) const ASSET: &str = crate::sources::TCEC_ASSET;
 /// The file of it KChess keeps: the standard-chess competitions.
 const ENTRY: &str = "TCEC-everything-compet-traditional.pgn";
 /// The most the zip may bring: 27 MB in 2026, growing some 3 MB a season.
@@ -158,7 +158,7 @@ impl GameDbService {
             return Ok(import::Count::default());
         }
         std::fs::create_dir_all(&inner.dir)
-            .map_err(|e| CoreError::wrap("Could not create the databases folder", e))?;
+            .map_err(|e| CoreError::wrap("Could not create the databases folder.", e))?;
         let partial = Partial(inner.dir.join(format!("{ID}-{}.zip.partial", release.tag)));
         let expected = Expected {
             sha256: &release.sha256,

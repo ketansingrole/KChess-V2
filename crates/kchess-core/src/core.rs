@@ -140,7 +140,7 @@ pub struct Core {
 }
 
 fn json<T: serde::Serialize>(value: T) -> Result<Value> {
-    serde_json::to_value(value).map_err(|e| CoreError::wrap("core result encoding", e))
+    serde_json::to_value(value).map_err(|e| CoreError::wrap("Could not send the answer.", e))
 }
 
 /// Where a managed engine change works: a test's directory and release endpoint, or the core's.

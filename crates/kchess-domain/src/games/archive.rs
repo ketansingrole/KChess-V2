@@ -55,7 +55,7 @@ pub struct Host<'a> {
 
 impl Host<'_> {
     /// The game already in history with this id, if any.
-    pub fn stored(&self, id: &str) -> Option<&PlayedGame> {
+    pub(crate) fn stored(&self, id: &str) -> Option<&PlayedGame> {
         self.games.iter().find(|game| game.id == id)
     }
 }

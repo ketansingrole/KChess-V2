@@ -105,7 +105,7 @@ fn spelled(profile: &Value, name: &str) -> String {
 
 /// The player a profile and its stats describe; a speed without a current rating is left out.
 /// Chess.com's times are in seconds.
-pub fn player_of(name: &str, profile: &Value, stats: &Value) -> ChesscomPlayer {
+pub(crate) fn player_of(name: &str, profile: &Value, stats: &Value) -> ChesscomPlayer {
     let text = |key: &str| {
         profile
             .get(key)
@@ -183,7 +183,7 @@ impl Chesscom {
             host.transport(),
         )
         .map_err(|cause| {
-            kchess_contracts::error::CoreError::new(format!("Could not start HTTP: {cause}"))
+            kchess_contracts::error::CoreError::wrap("Could not start a connection.", cause)
         })?;
         Ok(Chesscom {
             http,
@@ -199,7 +199,7 @@ impl Chesscom {
     }
 
     /// Cancels the requests in flight; called when the core closes.
-    pub fn abort(&self) {
+    pub(crate) fn abort(&self) {
         self.lifetime.cancel();
     }
 
@@ -602,7 +602,7 @@ impl Chesscom {
     /// Every game of `name`'s monthly archives, from the month `from` (`YYYY/MM`) on when given,
     /// oldest first, each given to `on_game` as Chess.com sent it; nothing is stored. The
     /// requests wait their turn with the sync's. `cancel` stops it at once.
-    pub async fn player_games(
+    pub(crate) async fn player_games(
         &self,
         name: &str,
         from: Option<&str>,

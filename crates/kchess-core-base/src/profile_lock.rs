@@ -32,7 +32,7 @@ impl ProfileClaim {
     /// Claims the profile at `data_dir` (its real path), or fails when a core already runs there.
     pub fn claim(data_dir: &Path) -> Result<ProfileClaim> {
         let path = std::fs::canonicalize(data_dir)
-            .map_err(|cause| CoreError::wrap("profile path", cause))?;
+            .map_err(|cause| CoreError::wrap("Could not open the profile folder.", cause))?;
         let token = CLAIMS.fetch_add(1, Ordering::SeqCst);
         let mut profiles = lock(&PROFILES);
         if profiles.contains_key(&path) {
@@ -45,13 +45,15 @@ impl ProfileClaim {
         // Unix, `LockFileEx` on Windows: both conflict across open file descriptions, which
         // is exactly how a second process opens the same file).
         let lock = std::fs::File::create(path.join(PROFILE_LOCK))
-            .map_err(|cause| CoreError::wrap("profile lock", cause))?;
+            .map_err(|cause| CoreError::wrap("Could not lock the profile.", cause))?;
         if let Err(cause) = lock.try_lock() {
             return Err(match cause {
                 std::fs::TryLockError::WouldBlock => {
                     CoreError::new("A KChess core is already running for this profile.")
                 }
-                std::fs::TryLockError::Error(locked) => CoreError::wrap("profile lock", locked),
+                std::fs::TryLockError::Error(locked) => {
+                    CoreError::wrap("Could not lock the profile.", locked)
+                }
             });
         }
         profiles.insert(path.clone(), token);

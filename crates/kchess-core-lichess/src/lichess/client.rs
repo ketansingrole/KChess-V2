@@ -49,7 +49,7 @@ pub struct LichessError {
 
 impl LichessError {
     /// What kind of failure Lichess's answer is.
-    pub fn kind(&self) -> ErrorKind {
+    pub(crate) fn kind(&self) -> ErrorKind {
         match self.status {
             401 => ErrorKind::Login,
             403 if self.mentions_login() => ErrorKind::Login,
@@ -195,7 +195,7 @@ impl Auth {
     /// The same caller with `token`'s login.
     #[must_use]
     /// Whether the requests go with a login.
-    pub fn signed(&self) -> bool {
+    pub(crate) fn signed(&self) -> bool {
         self.token.is_some()
     }
 
@@ -236,7 +236,7 @@ pub struct Request<'c> {
 }
 
 impl<'c> Request<'c> {
-    pub fn query<K: AsRef<str>, V: AsRef<str>>(mut self, pairs: &[(K, V)]) -> Self {
+    pub(crate) fn query<K: AsRef<str>, V: AsRef<str>>(mut self, pairs: &[(K, V)]) -> Self {
         self.query.extend(
             pairs
                 .iter()
@@ -266,7 +266,7 @@ impl<'c> Request<'c> {
     }
 
     /// A JSON body; the answer is asked for as JSON too.
-    pub fn json(mut self, body: &Value) -> Self {
+    pub(crate) fn json(mut self, body: &Value) -> Self {
         self.body = Body::Json(serde_json::to_vec(body).unwrap_or_default());
         self.accept.get_or_insert("application/json");
         self
@@ -295,7 +295,7 @@ impl<'c> Request<'c> {
     }
 
     /// The most an answer read whole may hold, and what is said when it holds more.
-    pub fn max_bytes(mut self, bytes: usize, message: &'static str) -> Self {
+    pub(crate) fn max_bytes(mut self, bytes: usize, message: &'static str) -> Self {
         self.max_bytes = Some((bytes, message));
         self
     }
@@ -346,7 +346,7 @@ impl<'c> Request<'c> {
         };
         let request = builder
             .build()
-            .map_err(|cause| CoreError::new(format!("Invalid Lichess request: {cause}")))?;
+            .map_err(|cause| CoreError::wrap("Invalid Lichess request.", cause))?;
         policy
             .send(request, self.lane, &self.auth.usage, &self.cancel)
             .await
@@ -485,7 +485,7 @@ impl<'c> Request<'c> {
     }
 
     /// Sends the request; the answer's body is not read for data (Lichess answers `204`).
-    pub async fn send(self) -> Result<()> {
+    pub(crate) async fn send(self) -> Result<()> {
         self.read_text(None).await.map(|_| ())
     }
 
@@ -529,7 +529,7 @@ impl<'c> Request<'c> {
     /// The records of an NDJSON answer, each read as a `T` as it arrives: one that is not
     /// stops the read with "Lichess sent an unreadable {what} record". `keep` turns a record into
     /// what is kept, or skips it; at most `max` are kept, and the rest are still checked.
-    pub async fn records<T, U>(
+    pub(crate) async fn records<T, U>(
         self,
         what: &str,
         max: usize,
@@ -543,7 +543,7 @@ impl<'c> Request<'c> {
             || {},
             |line| {
                 let record = serde_json::from_str::<T>(line).map_err(|cause| {
-                    CoreError::new(format!("Lichess sent an unreadable {what} record: {cause}"))
+                    CoreError::wrap(format!("Lichess sent an unreadable {what} record."), cause)
                 })?;
                 if kept.len() < max
                     && let Some(item) = keep(record)
@@ -558,7 +558,7 @@ impl<'c> Request<'c> {
     }
 
     /// The answer read in chunks as it arrives (a PGN feed).
-    pub async fn chunks<F>(mut self, on_chunk: F) -> Result<()>
+    pub(crate) async fn chunks<F>(mut self, on_chunk: F) -> Result<()>
     where
         F: FnMut(&str) -> Result<()>,
     {
@@ -587,7 +587,7 @@ pub struct LichessClient {
 }
 
 impl LichessClient {
-    pub fn new(policy: Arc<Policy>) -> LichessClient {
+    pub(crate) fn new(policy: Arc<Policy>) -> LichessClient {
         LichessClient::with_base(BASE_URL, policy)
     }
 
@@ -607,12 +607,12 @@ impl LichessClient {
         self
     }
 
-    pub fn policy(&self) -> &Arc<Policy> {
+    pub(crate) fn policy(&self) -> &Arc<Policy> {
         &self.policy
     }
 
     /// No trailing slash.
-    pub fn base(&self) -> &str {
+    pub(crate) fn base(&self) -> &str {
         &self.base
     }
 
@@ -632,10 +632,10 @@ impl LichessClient {
 
     fn url(&self, path: &str) -> Result<reqwest::Url> {
         reqwest::Url::parse(&format!("{}{path}", self.base))
-            .map_err(|cause| CoreError::new(format!("Invalid Lichess URL: {cause}")))
+            .map_err(|cause| CoreError::wrap("Invalid Lichess URL.", cause))
     }
 
-    pub fn request(&self, method: reqwest::Method, path: &str, auth: &Auth) -> Request<'_> {
+    pub(crate) fn request(&self, method: reqwest::Method, path: &str, auth: &Auth) -> Request<'_> {
         Request {
             client: self,
             method,
@@ -659,7 +659,7 @@ impl LichessClient {
         self.request(reqwest::Method::POST, path, auth)
     }
 
-    pub fn delete(&self, path: &str, auth: &Auth) -> Request<'_> {
+    pub(crate) fn delete(&self, path: &str, auth: &Auth) -> Request<'_> {
         self.request(reqwest::Method::DELETE, path, auth)
     }
 }

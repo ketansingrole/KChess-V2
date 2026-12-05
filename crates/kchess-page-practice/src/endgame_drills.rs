@@ -4,7 +4,7 @@
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -412,13 +412,104 @@ impl Render for EndgameDrills {
         let palette = *cx.global::<Palette>();
         let status = self.status();
         let over = status.over;
-        let success = status.success == Some(true);
         let thinking = self.engine.thinking;
         let missing = self.engine.ready == Some(false);
         let your_turn = self.your_turn();
         let (board_size, panel_height) = self.layout.board_and_panel(widgets::MOVE_BOX_ROW, window);
         let sans = san_from(&self.drill.fen, &self.moves);
-        let (tone, glyph, title, detail) = if missing {
+        let (tone, glyph, title, detail) = self.banner(&status, missing, thinking);
+        let groups = self.training_groups();
+        let page = cx.entity().downgrade();
+        let set = self.set.clone();
+        let panel = widgets::side_panel(&palette)
+            .h(panel_height)
+            .flex_1()
+            .min_w(PANEL_MIN)
+            .max_w(PANEL_MAX)
+            .id("endgame-drill-panel")
+            .test_support()
+            .overflow_y_scroll()
+            .child(self.render_head(&palette, cx))
+            .child(widgets::hint(
+                format!(
+                    "{} {}",
+                    if self.drill.goal == "win" {
+                        "Checkmate within 50 moves."
+                    } else {
+                        "Hold the draw."
+                    },
+                    self.drill.idea
+                ),
+                &palette,
+            ))
+            .child(
+                widgets::StatusBanner::new(tone, glyph, title.into())
+                    .busy(thinking && !missing && !over)
+                    .announce()
+                    .when_some(detail.map(SharedString::from), |banner, value| {
+                        banner.detail(value)
+                    }),
+            )
+            .children(self.engine.error.clone().map(|error| {
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.error)
+                    .child(error)
+            }))
+            .child(self.render_actions((over, thinking, your_turn), cx))
+            .when(!self.moves.is_empty(), |panel| {
+                panel.child(widgets::hint(
+                    format!(
+                        "{} moves · {}",
+                        self.moves.len().div_ceil(2),
+                        sans.join(" ")
+                    ),
+                    &palette,
+                ))
+            })
+            .child(div().h(px(1.)).flex_none().bg(palette.border))
+            .child(run::training_list(
+                groups,
+                &self.drill.id,
+                move |id, _, cx| {
+                    let next = set.iter().find(|drill| drill.id == id).cloned();
+                    page.update(cx, |page, cx| page.restart(next, cx)).ok();
+                },
+                &palette,
+            ));
+        let entry = widgets::move_entry(&self.move_box.input, your_turn, &palette);
+        let (voice, voice_line) = self.voice_bar(cx);
+        let board_column = v_flex()
+            .id("drill-column")
+            .test_support()
+            .w(board_size)
+            .flex_none()
+            .gap(widgets::STACK_GAP)
+            .child(crate::board::resizable(&self.board))
+            .child(widgets::input_row(entry, voice))
+            .children(voice_line)
+            .children(self.move_box.message(&palette));
+        div().size_full().child(self.layout.render(
+            "endgame-drills",
+            board_column,
+            panel,
+            window,
+            cx,
+        ))
+    }
+}
+
+impl EndgameDrills {
+    /// The banner's tone, icon, title and detail: a missing engine, the end, or whose move.
+    fn banner(
+        &self,
+        status: &Status,
+        missing: bool,
+        thinking: bool,
+    ) -> (Tone, Icon, String, Option<String>) {
+        let over = status.over;
+        let success = status.success == Some(true);
+        if missing {
             (
                 Tone::Alert,
                 icon("triangle-alert"),
@@ -450,9 +541,12 @@ impl Render for EndgameDrills {
                 status.title.clone(),
                 status.detail.map(str::to_string),
             )
-        };
-        let groups = self
-            .groups
+        }
+    }
+
+    /// The drills by group, each marked when finished.
+    fn training_groups(&self) -> Vec<(Option<&'static str>, Vec<TrainingItem>)> {
+        self.groups
             .iter()
             .map(|label| {
                 (
@@ -471,126 +565,81 @@ impl Render for EndgameDrills {
             })
             // A group with nothing in it (your games let no draw slip, say) is left out.
             .filter(|(_, items)| !items.is_empty())
-            .collect();
-        let page = cx.entity().downgrade();
-        let set = self.set.clone();
-        let panel = widgets::side_panel(&palette)
-            .h(panel_height)
-            .flex_1()
-            .min_w(PANEL_MIN)
-            .max_w(PANEL_MAX)
-            .id("endgame-drill-panel")
-            .test_support()
-            .overflow_y_scroll()
+            .collect()
+    }
+
+    /// Back to the courses, the drill's title, and the view toggles.
+    fn render_head(&self, palette: &Palette, cx: &Context<Self>) -> impl IntoElement + use<> {
+        h_flex()
+            .items_start()
+            .justify_between()
+            .gap(px(8.))
             .child(
                 h_flex()
-                    .items_start()
-                    .justify_between()
-                    .gap(px(8.))
+                    .gap(px(4.))
+                    .min_w_0()
                     .child(
-                        h_flex()
-                            .gap(px(4.))
-                            .min_w_0()
-                            .child(
-                                Button::new("drills-back")
-                                    .ghost()
-                                    .small()
-                                    .icon(icon("chevron-left"))
-                                    .accessibility_label("All courses")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.engine.cancel(cx);
-                                        cx.emit(TrainerEvent::Back);
-                                    })),
-                            )
-                            .child(widgets::heading(self.drill.title.clone(), &palette)),
+                        Button::new("drills-back")
+                            .ghost()
+                            .small()
+                            .icon(icon("chevron-left"))
+                            .accessibility_label("All courses")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.engine.cancel(cx);
+                                cx.emit(TrainerEvent::Back);
+                            })),
                     )
-                    .child(widgets::view_toggles(cx)),
+                    .child(widgets::heading(self.drill.title.clone(), palette)),
             )
-            .child(widgets::hint(
-                format!(
-                    "{} {}",
-                    if self.drill.goal == "win" {
-                        "Checkmate within 50 moves."
-                    } else {
-                        "Hold the draw."
-                    },
-                    self.drill.idea
-                ),
-                &palette,
-            ))
+            .child(widgets::view_toggles(cx))
+    }
+
+    /// Hint, Take back, Flip board and Restart.
+    fn render_actions(
+        &self,
+        (over, thinking, your_turn): (bool, bool, bool),
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        h_flex()
+            .flex_wrap()
+            .gap(px(8.))
             .child(
-                widgets::StatusBanner::new(tone, glyph, title.into())
-                    .busy(thinking && !missing && !over)
-                    .announce()
-                    .when_some(detail.map(SharedString::from), |banner, value| {
-                        banner.detail(value)
-                    }),
+                Button::new("drill-hint")
+                    .outline()
+                    .icon(icon("lightbulb"))
+                    .label("Hint")
+                    .disabled(!your_turn || thinking)
+                    .on_click(cx.listener(|this, _, _, cx| this.show_hint(cx))),
             )
-            .children(self.engine.error.clone().map(|error| {
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.error)
-                    .child(error)
-            }))
             .child(
-                h_flex()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .child(
-                        Button::new("drill-hint")
-                            .outline()
-                            .icon(icon("lightbulb"))
-                            .label("Hint")
-                            .disabled(!your_turn || thinking)
-                            .on_click(cx.listener(|this, _, _, cx| this.show_hint(cx))),
-                    )
-                    .child(
-                        Button::new("drill-takeback")
-                            .outline()
-                            .icon(icon("undo-2"))
-                            .label("Take back")
-                            .disabled(self.moves.is_empty() || thinking)
-                            .on_click(cx.listener(|this, _, _, cx| this.takeback(cx))),
-                    )
-                    .child(
-                        Button::new("drill-flip")
-                            .outline()
-                            .icon(icon("arrow-up-down"))
-                            .tooltip(kchess_ui_board::flip_label(cx))
-                            .accessibility_label("Flip board")
-                            .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
-                    )
-                    .child(
-                        Button::new("drill-restart")
-                            .when(over, |button| button.primary())
-                            .when(!over, |button| button.outline())
-                            .icon(icon("rotate-ccw"))
-                            .label("Restart")
-                            .on_click(cx.listener(|this, _, _, cx| this.restart(None, cx))),
-                    ),
+                Button::new("drill-takeback")
+                    .outline()
+                    .icon(icon("undo-2"))
+                    .label("Take back")
+                    .disabled(self.moves.is_empty() || thinking)
+                    .on_click(cx.listener(|this, _, _, cx| this.takeback(cx))),
             )
-            .when(!self.moves.is_empty(), |panel| {
-                panel.child(widgets::hint(
-                    format!(
-                        "{} moves · {}",
-                        self.moves.len().div_ceil(2),
-                        sans.join(" ")
-                    ),
-                    &palette,
-                ))
-            })
-            .child(div().h(px(1.)).flex_none().bg(palette.border))
-            .child(run::training_list(
-                groups,
-                &self.drill.id,
-                move |id, _, cx| {
-                    let next = set.iter().find(|drill| drill.id == id).cloned();
-                    page.update(cx, |page, cx| page.restart(next, cx)).ok();
-                },
-                &palette,
-            ));
-        let entry = widgets::move_entry(&self.move_box.input, your_turn, &palette);
-        let (voice, voice_line) = board_bar(
+            .child(
+                Button::new("drill-flip")
+                    .outline()
+                    .icon(icon("arrow-up-down"))
+                    .tooltip(kchess_ui_board::flip_label(cx))
+                    .accessibility_label("Flip board")
+                    .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
+            )
+            .child(
+                Button::new("drill-restart")
+                    .when(over, |button| button.primary())
+                    .when(!over, |button| button.outline())
+                    .icon(icon("rotate-ccw"))
+                    .label("Restart")
+                    .on_click(cx.listener(|this, _, _, cx| this.restart(None, cx))),
+            )
+    }
+
+    /// The voice button beside the move box, and the line of what it heard.
+    fn voice_bar(&self, cx: &Context<Self>) -> (AnyElement, Option<AnyElement>) {
+        board_bar(
             &self.voice,
             cx.entity().downgrade(),
             Access {
@@ -605,23 +654,6 @@ impl Render for EndgameDrills {
                 grammar: offered_grammar(&self.voice_offers()),
             },
             cx,
-        );
-        let board_column = v_flex()
-            .id("drill-column")
-            .test_support()
-            .w(board_size)
-            .flex_none()
-            .gap(widgets::STACK_GAP)
-            .child(crate::board::resizable(&self.board))
-            .child(widgets::input_row(entry, voice))
-            .children(voice_line)
-            .children(self.move_box.message(&palette));
-        div().size_full().child(self.layout.render(
-            "endgame-drills",
-            board_column,
-            panel,
-            window,
-            cx,
-        ))
+        )
     }
 }

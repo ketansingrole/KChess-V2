@@ -168,11 +168,6 @@ impl Http {
         }
     }
 
-    /// Whether requests stay in the process.
-    pub fn simulated(&self) -> bool {
-        self.transport.is_some()
-    }
-
     pub fn request(&self, method: reqwest::Method, url: impl reqwest::IntoUrl) -> Builder {
         Builder {
             http: self.clone(),
@@ -190,10 +185,6 @@ impl Http {
 
     pub fn head(&self, url: impl reqwest::IntoUrl) -> Builder {
         self.request(reqwest::Method::HEAD, url)
-    }
-
-    pub fn delete(&self, url: impl reqwest::IntoUrl) -> Builder {
-        self.request(reqwest::Method::DELETE, url)
     }
 
     /// Send `request`, with the client's deadline, or the request's own.
@@ -287,10 +278,6 @@ impl Builder {
         <reqwest::header::HeaderValue as TryFrom<V>>::Error: Into<http::Error>,
     {
         self.with(|inner| inner.header(key, value))
-    }
-
-    pub fn headers(self, headers: reqwest::header::HeaderMap) -> Self {
-        self.with(|inner| inner.headers(headers))
     }
 
     pub fn bearer_auth<T: fmt::Display>(self, token: T) -> Self {

@@ -20,7 +20,7 @@ use std::sync::Mutex;
 use kchess_contracts::error::{CoreError, Result};
 
 /// What every sealed credential starts with.
-pub const SEALED: &str = "kcs1:";
+pub(crate) const SEALED: &str = "kcs1:";
 /// The credential store's service name for every KChess key.
 const SERVICE: &str = "KChess";
 /// The profile file that names its key.
@@ -39,7 +39,7 @@ pub(crate) fn is_sealed(text: &str) -> bool {
 }
 
 /// Where a profile's key is kept.
-pub trait KeyStore: Send + Sync {
+pub(crate) trait KeyStore: Send + Sync {
     /// Whether the store can be used at all. Never prompts.
     fn available(&self) -> bool;
     /// The stored key, or `None` only when the store answers that there is none. A locked, denied
@@ -67,7 +67,7 @@ impl Credentials {
         }))
     }
 
-    pub fn new(keys: Box<dyn KeyStore>) -> Credentials {
+    pub(crate) fn new(keys: Box<dyn KeyStore>) -> Credentials {
         Credentials {
             keys,
             key: Mutex::new(None),
@@ -75,18 +75,19 @@ impl Credentials {
     }
 
     /// Whether tokens can be sealed here.
-    pub fn available(&self) -> bool {
+    pub(crate) fn available(&self) -> bool {
         self.keys.available()
     }
 
     /// Seal a token; creates the profile's key on first use.
-    pub fn seal(&self, plain: &str) -> Result<String> {
+    pub(crate) fn seal(&self, plain: &str) -> Result<String> {
         if !self.available() {
             return Err(CoreError::new("OS credential encryption is unavailable."));
         }
         let key = self.key(true)?;
         let mut nonce = [0u8; NONCE];
-        getrandom::fill(&mut nonce).map_err(|e| CoreError::wrap("credential nonce", e))?;
+        getrandom::fill(&mut nonce)
+            .map_err(|e| CoreError::wrap("The credential could not be encrypted.", e))?;
         let sealed = cipher(&key)
             .encrypt(&nonce.into(), plain.as_bytes())
             .map_err(|_| CoreError::new("The credential could not be encrypted."))?;
@@ -96,7 +97,7 @@ impl Credentials {
     }
 
     /// Open a token `seal` made; never creates a key.
-    pub fn open(&self, sealed: &str) -> Result<String> {
+    pub(crate) fn open(&self, sealed: &str) -> Result<String> {
         let invalid = || CoreError::new("Invalid encrypted credential.");
         let data = sealed
             .strip_prefix(SEALED)
@@ -132,7 +133,8 @@ impl Credentials {
             }
             None => {
                 let mut bytes = [0u8; 32];
-                getrandom::fill(&mut bytes).map_err(|e| CoreError::wrap("credential key", e))?;
+                getrandom::fill(&mut bytes)
+                    .map_err(|e| CoreError::wrap("Could not create the credential key.", e))?;
                 let created = kchess_delta::hex(&bytes);
                 self.keys.write(&created)?;
                 // A store that dropped the key silently would leave the token unreadable.
@@ -170,14 +172,17 @@ fn unhex(text: &str) -> Option<[u8; 32]> {
 /// left the profile's id empty, and every saved login unreadable.
 fn write_private(path: &Path, text: &str) -> Result<()> {
     kchess_host::disk::write_private(path, text.as_bytes())
-        .map_err(|e| CoreError::wrap("credential file", e))
+        .map_err(|e| CoreError::wrap("Could not read or save the credential key.", e))
 }
 
 fn read_optional(path: &Path) -> Result<Option<String>> {
     match std::fs::read_to_string(path) {
         Ok(text) => Ok(Some(text.trim().to_string())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(CoreError::wrap("credential file", e)),
+        Err(e) => Err(CoreError::wrap(
+            "Could not read or save the credential key.",
+            e,
+        )),
     }
 }
 
@@ -195,7 +200,8 @@ impl SystemKeys {
             None if !create => return Ok(None),
             None => {
                 let mut bytes = [0u8; 16];
-                getrandom::fill(&mut bytes).map_err(|e| CoreError::wrap("credential id", e))?;
+                getrandom::fill(&mut bytes)
+                    .map_err(|e| CoreError::wrap("Could not create the credential key.", e))?;
                 let id = kchess_delta::hex(&bytes);
                 write_private(&path, &id)?;
                 id

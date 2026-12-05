@@ -161,6 +161,16 @@ impl Measured {
     /// Put this, absolutely positioned to fill it, in the element to measure; a change of size
     /// redraws the view.
     pub fn probe<V: 'static>(&self, cx: &mut Context<V>) -> impl IntoElement + use<V> {
+        self.probe_then(cx, |_, _| {})
+    }
+
+    /// As `probe`, and a change of size is given to `changed` before the view redraws: what
+    /// follows from the size is set there, where it is learned, not while drawing.
+    pub fn probe_then<V: 'static>(
+        &self,
+        cx: &mut Context<V>,
+        changed: fn(&mut V, &mut Context<V>),
+    ) -> impl IntoElement + use<V> {
         let bounds = Rc::clone(&self.bounds);
         let page = Rc::clone(&self.page);
         let above = self.above;
@@ -178,7 +188,12 @@ impl Measured {
                     // step, unlike a resize) would otherwise leave the old layout up.
                     let entity = entity.clone();
                     window.on_next_frame(move |_, cx| {
-                        entity.update(cx, |_, cx| cx.notify()).ok();
+                        entity
+                            .update(cx, |view, cx| {
+                                changed(view, cx);
+                                cx.notify();
+                            })
+                            .ok();
                     });
                 }
             },

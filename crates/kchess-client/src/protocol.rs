@@ -90,14 +90,17 @@ pub enum Answer {
     /// The method's answer, `null` included.
     Value { value: Value },
     /// The core's failure as it crosses: its message, its kind (so the client picks its action
-    /// without reading the message), and whether it was a cancellation (`CoreError::aborted`),
-    /// which a page that asked for something since says nothing about.
+    /// without reading the message), whether it was a cancellation (`CoreError::aborted`),
+    /// which a page that asked for something since says nothing about, and the cause behind it
+    /// (`CoreError::detail`), which the client's log keeps and a person is never shown.
     Failed {
         error: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         kind: Option<ErrorKind>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         aborted: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        detail: Option<String>,
     },
 }
 
@@ -110,12 +113,13 @@ impl Answer {
                 error,
                 kind,
                 aborted,
-            } => {
-                let mut cause = CoreError::new(error);
-                cause.kind = kind;
-                cause.aborted = aborted;
-                Err(cause)
-            }
+                detail,
+            } => Err(CoreError {
+                message: error,
+                aborted,
+                kind,
+                detail,
+            }),
         }
     }
 }
@@ -135,6 +139,7 @@ impl From<CoreError> for Answer {
             error: cause.message,
             kind: cause.kind,
             aborted: cause.aborted,
+            detail: cause.detail,
         }
     }
 }
@@ -362,6 +367,54 @@ mod tests {
             panic!("a result");
         };
         assert_eq!(answer.into_result(), Err(CoreError::new("No.")));
+    }
+
+    /// The cause behind a failure crosses the service for the client's log, apart from the
+    /// message a person reads, and reads back from its JSON unchanged.
+    #[test]
+    fn a_failures_cause_crosses_apart_from_its_message() {
+        let failed = Frame::Result {
+            id: 5,
+            answer: CoreError::wrap(
+                "Could not save the games.",
+                "No space left on device (os error 28)",
+            )
+            .with_kind(ErrorKind::Unavailable)
+            .into(),
+        };
+        let text = serde_json::to_value(&failed).expect("json");
+        assert_eq!(
+            text,
+            json!({
+                "type": "result",
+                "id": 5,
+                "error": "Could not save the games.",
+                "kind": "unavailable",
+                "detail": "No space left on device (os error 28)",
+            })
+        );
+        let read: Frame = serde_json::from_value(text).expect("frame");
+        assert_eq!(read, failed);
+        let Frame::Result { answer, .. } = read else {
+            panic!("a result");
+        };
+        let cause = answer.into_result().unwrap_err();
+        assert_eq!(
+            cause,
+            CoreError::wrap(
+                "Could not save the games.",
+                "No space left on device (os error 28)"
+            )
+            .with_kind(ErrorKind::Unavailable)
+        );
+        assert_eq!(cause.to_string(), "Could not save the games.");
+        // A failure without a cause sends none.
+        let plain = serde_json::to_value(Frame::Result {
+            id: 6,
+            answer: CoreError::new("No.").into(),
+        })
+        .expect("json");
+        assert_eq!(plain, json!({ "type": "result", "id": 6, "error": "No." }));
     }
 
     /// A cancellation crosses the service as one, so a page can tell it from a failure (an

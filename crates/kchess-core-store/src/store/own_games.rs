@@ -27,7 +27,7 @@ const FINISHED: &str = "CASE WHEN json_valid(body) THEN json_extract(body, '$.fi
 const FORMAT: &str = "own-games 1";
 
 /// The triggers that count changes to the own games in `own_games_changes`.
-pub fn watch(db: &Connection) -> Result<()> {
+pub(crate) fn watch(db: &Connection) -> Result<()> {
     let finished = |row: &str| FINISHED.replace("body", &format!("{row}.body"));
     let bump = "BEGIN UPDATE own_games_changes SET n = n + 1; END;";
     db.execute_batch(&format!(

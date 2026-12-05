@@ -118,6 +118,51 @@ impl Focusable for OnlinePage {
 }
 
 impl OnlinePage {
+    /// The challenge form's fields write the form: the player to challenge, the variant, and the
+    /// account to play from.
+    fn follow_form(
+        target: &Entity<InputState>,
+        variant_select: &Entity<SelectState<Vec<Choice>>>,
+        account_select: &Entity<SelectState<Vec<Choice>>>,
+        cx: &mut Context<Self>,
+    ) -> [Subscription; 3] {
+        [
+            cx.subscribe(target, |_, input, event: &InputEvent, cx| {
+                if let InputEvent::Change = event {
+                    let text = input.read(cx).value().to_string();
+                    crate::online::handle(cx).update(cx, |online, cx| {
+                        online.form.target = text;
+                        cx.notify();
+                    });
+                }
+            }),
+            cx.subscribe(
+                variant_select,
+                |_, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                    if let SelectEvent::Confirm(Some(variant)) = event
+                        && let Some(variant) = Variant::from_key(variant)
+                    {
+                        crate::online::handle(cx).update(cx, |online, cx| {
+                            online.form.variant = variant;
+                            cx.notify();
+                        });
+                    }
+                },
+            ),
+            cx.subscribe(
+                account_select,
+                |_, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                    if let SelectEvent::Confirm(Some(account)) = event {
+                        crate::online::set_active_account(account, cx);
+                        crate::accounts::handle(cx).update(cx, |_, cx| cx.notify());
+                        crate::online::handle(cx)
+                            .update(cx, |online, cx| online.stay_connected(cx));
+                    }
+                },
+            ),
+        ]
+    }
+
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> OnlinePage {
         let online = cx.global::<OnlineHandle>().0.clone();
         let accounts = crate::accounts::handle(cx);
@@ -153,14 +198,21 @@ impl OnlinePage {
         let chat_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("Message your opponent"));
         let settings = cx.global::<crate::settings::SettingsHandle>().0.clone();
+        let [target_sub, variant_sub, account_sub] =
+            Self::follow_form(&target, &variant_select, &account_select, cx);
         let subscriptions = vec![
             // Blindfold and premoves change the board.
             cx.subscribe(
                 &settings,
                 |this, _, _: &crate::settings::SettingsChanged, cx| this.redraw(cx),
             ),
-            cx.observe(&online, |this, _, cx| {
+            cx.observe(&online, |this, online, cx| {
+                // Boards of games no longer ongoing are let go.
+                let games = &online.read(cx).ongoing;
+                this.previews
+                    .retain(|id| games.iter().any(|game| game.game_id == *id));
                 this.redraw(cx);
+                this.read_chat(cx);
                 cx.notify();
             }),
             cx.observe_in(&accounts, window, |this, _, window, cx| {
@@ -171,39 +223,9 @@ impl OnlinePage {
                     this.board_move(uci.clone(), cx);
                 }
             }),
-            cx.subscribe(&target, |_, input, event: &InputEvent, cx| {
-                if let InputEvent::Change = event {
-                    let text = input.read(cx).value().to_string();
-                    crate::online::handle(cx).update(cx, |online, cx| {
-                        online.form.target = text;
-                        cx.notify();
-                    });
-                }
-            }),
-            cx.subscribe(
-                &variant_select,
-                |_, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    if let SelectEvent::Confirm(Some(variant)) = event
-                        && let Some(variant) = Variant::from_key(variant)
-                    {
-                        crate::online::handle(cx).update(cx, |online, cx| {
-                            online.form.variant = variant;
-                            cx.notify();
-                        });
-                    }
-                },
-            ),
-            cx.subscribe(
-                &account_select,
-                |_, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    if let SelectEvent::Confirm(Some(account)) = event {
-                        crate::online::set_active_account(account, cx);
-                        crate::accounts::handle(cx).update(cx, |_, cx| cx.notify());
-                        crate::online::handle(cx)
-                            .update(cx, |online, cx| online.stay_connected(cx));
-                    }
-                },
-            ),
+            target_sub,
+            variant_sub,
+            account_sub,
             cx.subscribe_in(
                 &chat_input,
                 window,
@@ -238,6 +260,7 @@ impl OnlinePage {
         };
         page.sync_accounts(window, cx);
         page.redraw(cx);
+        page.read_chat(cx);
         page
     }
 
@@ -453,171 +476,46 @@ impl OnlinePage {
         let targeted = !form.target.trim().is_empty() && !form.computer;
         let direct = targeted || form.computer;
         let allowed = form.correspondence || can_play_online(form.minutes, form.increment, direct);
-        let blitz_needs_target = !direct
-            && !can_play_online(form.minutes, form.increment, false)
-            && can_direct_challenge(form.minutes, form.increment);
-        let perf = perf_for(form.minutes, form.increment);
-        let (variant_label, variant_hint) = (form.variant.label(), form.variant.hint());
-        let estimated = total_seconds(form.minutes, form.increment) / 60.;
-        let set = |change: fn(&mut crate::online::Form, f64), value: f64| {
-            move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
-                crate::online::handle(cx).update(cx, |online, cx| {
-                    change(&mut online.form, value);
-                    cx.notify();
-                });
-            }
-        };
-        let pills = |id: &'static str,
-                     labels: Vec<(Option<gpui_kit::component::Icon>, String)>,
-                     selected: usize,
-                     choose: fn(&mut crate::online::Form, usize)| {
-            widgets::pills(
-                id,
-                labels
-                    .into_iter()
-                    .map(|(glyph, label)| Pill {
-                        icon: glyph,
-                        label: label.into(),
-                        badge: None,
-                        disabled: false,
-                    })
-                    .collect(),
-                selected,
-                move |index, _, cx| {
-                    crate::online::handle(cx).update(cx, |online, cx| {
-                        choose(&mut online.form, index);
-                        cx.notify();
-                    })
-                },
-                false,
-                palette,
-            )
-        };
-        let field = |label: &str, hint: Option<String>, control: AnyElement| {
-            v_flex()
-                .gap(px(8.))
-                .child(
-                    h_flex()
-                        .gap(px(4.))
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(label.to_string())
-                        .children(hint.map(|hint| {
-                            div()
-                                .font_weight(FontWeight::NORMAL)
-                                .text_color(palette.text_muted)
-                                .child(format!("— {hint}"))
-                        })),
-                )
-                .child(control)
-        };
-        // The six presets in rows of three (the form's card is never under 340px).
-        let columns = 3;
-        let cells: Vec<AnyElement> = TIME_CONTROLS
-            .iter()
-            .enumerate()
-            .map(|(index, (minutes, label))| {
-                let chosen = form.minutes == *minutes;
-                v_flex()
-                    .id(("time-control", index))
-                    .role(Role::Button)
-                    .keyboard_focus(palette.primary)
-                    .aria_label(label.to_string())
-                    .aria_selected(chosen)
-                    .flex_1()
-                    .min_w_0()
-                    .items_start()
-                    .gap(px(2.))
-                    .px(px(12.))
-                    .py(px(8.))
-                    .rounded(radii::BOX)
-                    .border_1()
-                    .border_color(if chosen {
-                        palette.primary
-                    } else {
-                        palette.border
-                    })
-                    .bg(if chosen {
-                        crate::theme::tint(palette.primary, 12.)
-                    } else {
-                        palette.bg
-                    })
-                    .text_color(palette.text)
-                    .cursor_pointer()
-                    .when(!chosen, |cell| cell.pressable_tile(palette))
-                    .on_click(set(|form, value| form.minutes = value, *minutes))
-                    .child(
-                        div()
-                            .text_size(px(14.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(format!("{minutes} min")),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(11.))
-                            .text_color(palette.text_muted)
-                            .child(*label),
-                    )
-                    .into_any_element()
-            })
-            .collect();
-        let mut rows = Vec::new();
-        let mut cells = cells.into_iter().peekable();
-        while cells.peek().is_some() {
-            rows.push(h_flex().gap(px(8.)).children(cells.by_ref().take(columns)));
-        }
-        let time_grid = v_flex().gap(px(8.)).children(rows);
         let mut card = widgets::card(palette)
             .gap(px(16.))
             .flex_1()
             .min_w(px(340.))
             // Who to play, beside the heading: a row of its own pushed Start below a 880 px
             // window.
-            .child(
-                h_flex()
-                    .justify_between()
-                    .gap(px(12.))
-                    .child(widgets::heading("Find a game", palette))
-                    .child(widgets::pills(
-                        "online-opponent",
-                        vec![
-                            Pill {
-                                icon: Some(icon("users")),
-                                label: SharedString::new_static("A person"),
-                                badge: None,
-                                disabled: false,
-                            },
-                            Pill {
-                                icon: Some(icon("cpu")),
-                                label: SharedString::new_static("Lichess AI"),
-                                badge: None,
-                                disabled: false,
-                            },
-                        ],
-                        usize::from(form.computer),
-                        |index, _, cx| {
-                            crate::online::handle(cx).update(cx, |online, cx| {
-                                online.form.computer = index == 1;
-                                cx.notify();
-                            })
-                        },
-                        true,
-                        palette,
-                    )),
-            );
+            .child(opponent_head(form.computer, palette));
         if connected.len() > 1 {
-            card = card.child(field(
+            card = card.child(form_field(
                 "Account",
                 None,
                 Select::new(&self.account_select)
                     .accessibility_label("Account")
                     .into_any_element(),
+                palette,
             ));
         }
-        card = card.child(field(
+        card = self.with_clock_fields(card, &form, palette);
+        card = self.with_side_fields(card, &form, palette);
+        card = card.children(limit_banner(&form, direct));
+        card.child(form_footer(
+            online,
+            (targeted, allowed),
+            &active,
+            palette,
+            cx,
+        ))
+    }
+
+    /// The kind of game, the computer's level, the variant and the clock.
+    fn with_clock_fields(
+        &self,
+        mut card: Div,
+        form: &crate::online::Form,
+        palette: &Palette,
+    ) -> Div {
+        card = card.child(form_field(
             "Kind of game",
             None,
-            pills(
+            form_pills(
                 "online-mode",
                 vec![
                     (Some(icon("timer")), "Real time".into()),
@@ -625,34 +523,37 @@ impl OnlinePage {
                 ],
                 usize::from(form.correspondence),
                 |form, index| form.correspondence = index == 1,
-            )
-            .into_any_element(),
+                palette,
+            ),
+            palette,
         ));
         if form.computer {
-            card = card.child(field(
+            card = card.child(form_field(
                 "Level",
                 None,
-                pills(
+                form_pills(
                     "online-level",
                     (1..=8).map(|level| (None, level.to_string())).collect(),
                     usize::from(form.level.clamp(1, 8) - 1),
                     |form, index| form.level = index as u8 + 1,
-                )
-                .into_any_element(),
+                    palette,
+                ),
+                palette,
             ));
         }
-        card = card.child(field(
+        card = card.child(form_field(
             "Variant",
-            Some(variant_hint.to_string()),
+            Some(form.variant.hint().to_string()),
             Select::new(&self.variant_select)
                 .accessibility_label("Variant")
                 .into_any_element(),
+            palette,
         ));
         if form.correspondence {
-            card = card.child(field(
+            card = card.child(form_field(
                 "Days per move",
                 None,
-                pills(
+                form_pills(
                     "online-days",
                     CORRESPONDENCE_DAYS
                         .iter()
@@ -668,16 +569,22 @@ impl OnlinePage {
                         .position(|days| *days == form.days)
                         .unwrap_or(2),
                     |form, index| form.days = CORRESPONDENCE_DAYS[index],
-                )
-                .into_any_element(),
+                    palette,
+                ),
+                palette,
             ));
         } else {
             card = card
-                .child(field("Time control", None, time_grid.into_any_element()))
-                .child(field(
+                .child(form_field(
+                    "Time control",
+                    None,
+                    time_grid(form.minutes, palette).into_any_element(),
+                    palette,
+                ))
+                .child(form_field(
                     "Increment per move",
                     None,
-                    pills(
+                    form_pills(
                         "online-increment",
                         INCREMENTS.iter().map(|s| (None, format!("{s}s"))).collect(),
                         INCREMENTS
@@ -685,14 +592,25 @@ impl OnlinePage {
                             .position(|s| *s == form.increment)
                             .unwrap_or(0),
                         |form, index| form.increment = INCREMENTS[index],
-                    )
-                    .into_any_element(),
+                        palette,
+                    ),
+                    palette,
                 ));
         }
-        card = card.child(field(
+        card
+    }
+
+    /// The side to play, and for a person, rated or casual and whom to challenge.
+    fn with_side_fields(
+        &self,
+        mut card: Div,
+        form: &crate::online::Form,
+        palette: &Palette,
+    ) -> Div {
+        card = card.child(form_field(
             "Play as",
             None,
-            pills(
+            form_pills(
                 "online-color",
                 vec![
                     (Some(icon("shuffle")), "Random".into()),
@@ -704,16 +622,17 @@ impl OnlinePage {
                     .position(|color| *color == form.color)
                     .unwrap_or_default(),
                 |form, index| form.color = ChallengeColor::ALL[index],
-            )
-            .into_any_element(),
+                palette,
+            ),
+            palette,
         ));
         // The computer's games are casual, and it is the opponent: neither is asked.
         if !form.computer {
             card = card
-                .child(field(
+                .child(form_field(
                     "Game type",
                     None,
-                    pills(
+                    form_pills(
                         "online-rated",
                         vec![
                             (Some(icon("coffee")), "Casual".into()),
@@ -721,94 +640,20 @@ impl OnlinePage {
                         ],
                         usize::from(form.rated),
                         |form, index| form.rated = index == 1,
-                    )
-                    .into_any_element(),
+                        palette,
+                    ),
+                    palette,
                 ))
-                .child(field(
+                .child(form_field(
                     "Challenge a specific player",
                     Some("optional, unlocks Blitz".into()),
                     Input::new(&self.target)
                         .prefix(icon("user-search").size(px(14.)))
                         .into_any_element(),
+                    palette,
                 ));
         }
-        if !allowed {
-            card = card.child(widgets::StatusBanner::new(widgets::Tone::Alert, icon("triangle-alert"), format!(
-                    "Lichess blocks {perf} ({}+{}) here",
-                    form.minutes, form.increment
-                )
-                .into()).detail(if blitz_needs_target {
-                        "Add a username above to send it as a direct challenge, or pick a longer control"
-                    } else {
-                        "Pick Blitz or slower for a direct challenge, Rapid or slower for the public pool"
-                    }
-                    .into(),));
-        } else if form.correspondence && !direct {
-            card = card.child(widgets::StatusBanner::new(widgets::Tone::Plain, icon("info"), "A public correspondence seek stays open on Lichess".into()).detail("Lichess has no way for apps to withdraw it; it closes when someone joins. Add a username to send a challenge you can withdraw instead.".into()));
-        }
-        let downloaded = crate::accounts::handle(cx).read(cx).downloaded(&active);
-        let summary_line = summary(&form, Some(variant_label));
-        card.child(
-            h_flex()
-                .justify_between()
-                .gap(px(12.))
-                .pt(px(16.))
-                .border_t_1()
-                .border_color(palette.border)
-                .child(
-                    // The summary wraps before Start is pushed out of the card.
-                    v_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .text_size(px(13.))
-                        .child(div().font_weight(FontWeight::MEDIUM).child(summary_line))
-                        .when(!form.correspondence, |column| {
-                            column.child(
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child(format!("~{estimated:.1} min estimated")),
-                            )
-                        })
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(palette.text_muted)
-                                .child(format!(
-                                    "Data used so far by @{active}: {}",
-                                    widgets::format_bytes(downloaded)
-                                )),
-                        ),
-                )
-                .child(
-                    Button::new("online-start")
-                        .primary()
-                        .large()
-                        .flex_none()
-                        .icon(if form.computer {
-                            icon("cpu")
-                        } else if targeted {
-                            icon("send")
-                        } else {
-                            icon("search")
-                        })
-                        .label(if form.computer {
-                            "Play Lichess AI"
-                        } else if targeted {
-                            "Send challenge"
-                        } else if form.correspondence {
-                            "Create seek"
-                        } else {
-                            "Find opponent"
-                        })
-                        .loading(online.busy)
-                        .disabled(!allowed || online.busy)
-                        .on_click(|_, _, cx| {
-                            crate::online::handle(cx)
-                                .update(cx, |online, cx| online.start(None, cx))
-                        }),
-                ),
-        )
+        card
     }
 
     fn seeking(&self, online: &OnlineState, palette: &Palette) -> Div {
@@ -1105,6 +950,261 @@ pub fn challenge_rated(username: &str, rated: bool, window: &mut Window, cx: &mu
     crate::shell::show::<OnlinePage>(window, cx, move |page, window, cx| {
         page.challenge_rated(&username, rated, window, cx)
     });
+}
+
+/// What a click sets in the form.
+fn set_form(
+    change: fn(&mut crate::online::Form, f64),
+    value: f64,
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+        crate::online::handle(cx).update(cx, |online, cx| {
+            change(&mut online.form, value);
+            cx.notify();
+        });
+    }
+}
+
+/// A choice in the form as pills.
+fn form_pills(
+    id: &'static str,
+    labels: Vec<(Option<gpui_kit::component::Icon>, String)>,
+    selected: usize,
+    choose: fn(&mut crate::online::Form, usize),
+    palette: &Palette,
+) -> AnyElement {
+    widgets::pills(
+        id,
+        labels
+            .into_iter()
+            .map(|(glyph, label)| Pill {
+                icon: glyph,
+                label: label.into(),
+                badge: None,
+                disabled: false,
+            })
+            .collect(),
+        selected,
+        move |index, _, cx| {
+            crate::online::handle(cx).update(cx, |online, cx| {
+                choose(&mut online.form, index);
+                cx.notify();
+            })
+        },
+        false,
+        palette,
+    )
+    .into_any_element()
+}
+
+/// A form field: its label, a hint after it, and its control.
+fn form_field(label: &str, hint: Option<String>, control: AnyElement, palette: &Palette) -> Div {
+    v_flex()
+        .gap(px(8.))
+        .child(
+            h_flex()
+                .gap(px(4.))
+                .text_size(px(14.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(label.to_string())
+                .children(hint.map(|hint| {
+                    div()
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(palette.text_muted)
+                        .child(format!("— {hint}"))
+                })),
+        )
+        .child(control)
+}
+
+/// The six time-control presets in rows of three (the form's card is never under 340px).
+fn time_grid(minutes_now: f64, palette: &Palette) -> Div {
+    let columns = 3;
+    let cells: Vec<AnyElement> = TIME_CONTROLS
+        .iter()
+        .enumerate()
+        .map(|(index, (minutes, label))| {
+            let chosen = minutes_now == *minutes;
+            v_flex()
+                .id(("time-control", index))
+                .role(Role::Button)
+                .keyboard_focus(palette.primary)
+                .aria_label(label.to_string())
+                .aria_selected(chosen)
+                .flex_1()
+                .min_w_0()
+                .items_start()
+                .gap(px(2.))
+                .px(px(12.))
+                .py(px(8.))
+                .rounded(radii::BOX)
+                .border_1()
+                .border_color(if chosen {
+                    palette.primary
+                } else {
+                    palette.border
+                })
+                .bg(if chosen {
+                    crate::theme::tint(palette.primary, 12.)
+                } else {
+                    palette.bg
+                })
+                .text_color(palette.text)
+                .cursor_pointer()
+                .when(!chosen, |cell| cell.pressable_tile(palette))
+                .on_click(set_form(|form, value| form.minutes = value, *minutes))
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(format!("{minutes} min")),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(palette.text_muted)
+                        .child(*label),
+                )
+                .into_any_element()
+        })
+        .collect();
+    let mut rows = Vec::new();
+    let mut cells = cells.into_iter().peekable();
+    while cells.peek().is_some() {
+        rows.push(h_flex().gap(px(8.)).children(cells.by_ref().take(columns)));
+    }
+    v_flex().gap(px(8.)).children(rows)
+}
+
+/// The form's heading, and whom to play beside it.
+fn opponent_head(computer: bool, palette: &Palette) -> Div {
+    h_flex()
+        .justify_between()
+        .gap(px(12.))
+        .child(widgets::heading("Find a game", palette))
+        .child(widgets::pills(
+            "online-opponent",
+            vec![
+                Pill {
+                    icon: Some(icon("users")),
+                    label: SharedString::new_static("A person"),
+                    badge: None,
+                    disabled: false,
+                },
+                Pill {
+                    icon: Some(icon("cpu")),
+                    label: SharedString::new_static("Lichess AI"),
+                    badge: None,
+                    disabled: false,
+                },
+            ],
+            usize::from(computer),
+            |index, _, cx| {
+                crate::online::handle(cx).update(cx, |online, cx| {
+                    online.form.computer = index == 1;
+                    cx.notify();
+                })
+            },
+            true,
+            palette,
+        ))
+}
+
+/// Why Lichess would refuse the game as set, or what a public correspondence seek does.
+fn limit_banner(form: &crate::online::Form, direct: bool) -> Option<widgets::StatusBanner> {
+    let allowed = form.correspondence || can_play_online(form.minutes, form.increment, direct);
+    let blitz_needs_target = !direct
+        && !can_play_online(form.minutes, form.increment, false)
+        && can_direct_challenge(form.minutes, form.increment);
+    let perf = perf_for(form.minutes, form.increment);
+    if !allowed {
+        Some(widgets::StatusBanner::new(widgets::Tone::Alert, icon("triangle-alert"), format!(
+                    "Lichess blocks {perf} ({}+{}) here",
+                    form.minutes, form.increment
+                )
+                .into()).detail(if blitz_needs_target {
+                        "Add a username above to send it as a direct challenge, or pick a longer control"
+                    } else {
+                        "Pick Blitz or slower for a direct challenge, Rapid or slower for the public pool"
+                    }
+                    .into(),))
+    } else if form.correspondence && !direct {
+        Some(widgets::StatusBanner::new(widgets::Tone::Plain, icon("info"), "A public correspondence seek stays open on Lichess".into()).detail("Lichess has no way for apps to withdraw it; it closes when someone joins. Add a username to send a challenge you can withdraw instead.".into()))
+    } else {
+        None
+    }
+}
+
+/// What the form will start and what has been downloaded, and Start.
+fn form_footer(
+    online: &OnlineState,
+    (targeted, allowed): (bool, bool),
+    active: &str,
+    palette: &Palette,
+    cx: &App,
+) -> Div {
+    let form = &online.form;
+    let estimated = total_seconds(form.minutes, form.increment) / 60.;
+    let downloaded = crate::accounts::handle(cx).read(cx).downloaded(active);
+    let summary_line = summary(form, Some(form.variant.label()));
+    h_flex()
+        .justify_between()
+        .gap(px(12.))
+        .pt(px(16.))
+        .border_t_1()
+        .border_color(palette.border)
+        .child(
+            // The summary wraps before Start is pushed out of the card.
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .text_size(px(13.))
+                .child(div().font_weight(FontWeight::MEDIUM).child(summary_line))
+                .when(!form.correspondence, |column| {
+                    column.child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(palette.text_muted)
+                            .child(format!("~{estimated:.1} min estimated")),
+                    )
+                })
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .child(format!(
+                            "Data used so far by @{active}: {}",
+                            widgets::format_bytes(downloaded)
+                        )),
+                ),
+        )
+        .child(
+            Button::new("online-start")
+                .primary()
+                .large()
+                .flex_none()
+                .icon(if form.computer {
+                    icon("cpu")
+                } else if targeted {
+                    icon("send")
+                } else {
+                    icon("search")
+                })
+                .label(if form.computer {
+                    "Play Lichess AI"
+                } else if targeted {
+                    "Send challenge"
+                } else if form.correspondence {
+                    "Create seek"
+                } else {
+                    "Find opponent"
+                })
+                .loading(online.busy)
+                .disabled(!allowed || online.busy)
+                .on_click(|_, _, cx| {
+                    crate::online::handle(cx).update(cx, |online, cx| online.start(None, cx))
+                }),
+        )
 }
 
 #[cfg(test)]

@@ -39,7 +39,7 @@ pub fn client(host: &dyn crate::host::Host, silence: Option<Duration>) -> Result
         .connect_timeout(CONNECT_TIMEOUT)
         .no_gzip();
     crate::net::Http::build(builder, None, silence, host.transport())
-        .map_err(|cause| CoreError::wrap("Could not start the download", cause))
+        .map_err(|cause| CoreError::wrap("Could not start the download.", cause))
 }
 
 /// How long a download may take to connect.
@@ -266,7 +266,7 @@ const RESUME_WAITS: [Duration; 3] = [
 const RESUME_WAITS: [Duration; 3] = [Duration::from_millis(1); 3];
 
 /// A download body read chunk by chunk, resumed after a dropped connection.
-pub struct Resumable {
+pub(crate) struct Resumable {
     client: crate::net::Http,
     url: reqwest::Url,
     response: reqwest::Response,
@@ -280,7 +280,7 @@ pub struct Resumable {
 impl Resumable {
     /// Read `response`, the answer to a plain GET of `response.url()` by `client`. `deadline`
     /// bounds the resumed requests as a request timeout bounds the first.
-    pub fn new(
+    pub(crate) fn new(
         client: &crate::net::Http,
         response: reqwest::Response,
         deadline: Option<Instant>,
@@ -300,12 +300,12 @@ impl Resumable {
     }
 
     /// How many times the download has resumed (each one a request).
-    pub fn resumed(&self) -> usize {
+    pub(crate) fn resumed(&self) -> usize {
         self.resumed
     }
 
     /// The next chunk of the body; `None` once it has all arrived.
-    pub async fn chunk(&mut self) -> reqwest::Result<Option<bytes::Bytes>> {
+    pub(crate) async fn chunk(&mut self) -> reqwest::Result<Option<bytes::Bytes>> {
         loop {
             match self.response.chunk().await {
                 Ok(chunk) => {

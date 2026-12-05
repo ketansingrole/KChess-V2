@@ -61,14 +61,6 @@ impl TestHost {
             .map(|(_, payload)| payload.clone())
             .collect()
     }
-
-    /// The `host:request` payloads of one capability kind so far.
-    pub fn requests(&self, kind: &str) -> Vec<Value> {
-        self.named("host:request")
-            .into_iter()
-            .filter(|payload| payload["kind"] == kind)
-            .collect()
-    }
 }
 
 impl Default for TestHost {
@@ -115,7 +107,6 @@ mod tests {
             host.events(),
             vec![("host:request".into(), ask().into_payload().unwrap())]
         );
-        assert_eq!(host.requests("focus").len(), 1);
         assert!(host.logged("kept"));
         let quiet = TestHost::quiet();
         quiet.emit(ask());

@@ -16,11 +16,11 @@ pub const BANDS: [u32; 8] = [1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
 /// The opening, in moves made by both sides, in which people's moves are looked up: to move 20.
 pub const OPENING_PLIES: usize = 40;
 /// Fewer games than this from a position are too rare to copy: from there the search plays.
-pub const MIN_GAMES: u64 = 10;
+pub(crate) const MIN_GAMES: u64 = 10;
 /// How many lines a search compares (MultiPV).
 pub const LINES: u32 = 5;
 /// From this rating on, a move that lets the opponent mate at once is never played.
-pub const SEES_MATE_IN_ONE: u32 = 1800;
+pub(crate) const SEES_MATE_IN_ONE: u32 = 1800;
 /// The temperature of people rated 1000 and 2500; others lie on the geometric curve between
 /// (and beyond) them.
 const TEMPERATURE_AT_1000: f64 = 0.12;
@@ -35,7 +35,7 @@ pub fn name(band: u32) -> String {
 }
 
 /// Whether `band` is one of the bands offered.
-pub fn is_band(band: u32) -> bool {
+pub(crate) fn is_band(band: u32) -> bool {
     BANDS.contains(&band)
 }
 
@@ -73,7 +73,7 @@ pub struct Candidate {
 
 impl Candidate {
     /// The expected score of the line for the side to move, from 0 (lost) to 1 (won).
-    pub fn expected_score(&self) -> f64 {
+    pub(crate) fn expected_score(&self) -> f64 {
         (winning_chances(self.cp, self.mate) + 1.0) / 2.0
     }
 
@@ -89,7 +89,7 @@ impl Candidate {
 
 /// How freely people of `rating` stray from the best line: the higher, the more often they play
 /// a worse one.
-pub fn temperature(rating: u32) -> f64 {
+pub(crate) fn temperature(rating: u32) -> f64 {
     let rating = f64::from(rating.clamp(LOWEST, HIGHEST));
     let along = (rating - 1000.0) / 1500.0;
     TEMPERATURE_AT_1000 * (TEMPERATURE_AT_2500 / TEMPERATURE_AT_1000).powf(along)
@@ -97,7 +97,7 @@ pub fn temperature(rating: u32) -> f64 {
 
 /// Each candidate's chance of being played by people of `rating`, in order; they add up to 1
 /// unless there are none. A move that appears twice is played by its first line only.
-pub fn chances(candidates: &[Candidate], rating: u32) -> Vec<f64> {
+pub(crate) fn chances(candidates: &[Candidate], rating: u32) -> Vec<f64> {
     let playable: Vec<bool> = candidates
         .iter()
         .enumerate()

@@ -37,11 +37,11 @@ pub enum Verdict {
 /// The fewest games a position needs before a move of it is judged.
 pub const ENOUGH: u64 = 20;
 /// The share of a position's games under which a move is rare.
-pub const RARE: f64 = 0.05;
+pub(crate) const RARE: f64 = 0.05;
 /// The fewest games a move needs for its score to count.
-pub const SCORED: u64 = 10;
+pub(crate) const SCORED: u64 = 10;
 /// How far below the main alternative's score a move's must be to be weaker.
-pub const WEAKER: f64 = 0.08;
+pub(crate) const WEAKER: f64 = 0.08;
 
 /// The verdict on a move with `yours` of a position's `total` games, played by White when
 /// `white`, beside `main`, the most played of the others.

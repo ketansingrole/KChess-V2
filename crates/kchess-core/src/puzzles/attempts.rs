@@ -72,10 +72,10 @@ CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_day ON puzzle_attempts(day);",
 }
 
 /// How many attempts a recorded attempt's progress lists: the training page's strip.
-pub const RECENT: u32 = 10;
+pub(crate) const RECENT: u32 = 10;
 
 /// Keep `attempt` (classified here, as the session did), at `at` ms since the epoch.
-pub fn record(db: &Connection, attempt: &PuzzleAttemptInput, at: i64) -> Result<()> {
+pub(crate) fn record(db: &Connection, attempt: &PuzzleAttemptInput, at: i64) -> Result<()> {
     let verdict = Verdict {
         win: attempt.win,
         revealed: attempt.revealed,
@@ -239,7 +239,7 @@ fn totals(db: &Connection, day: Option<&str>) -> Result<PuzzleTotals> {
 }
 
 /// `PuzzleProgress`: the newest `limit` attempts, the day streak as of `today`, and the totals.
-pub fn progress(db: &Connection, query: &PuzzleProgressQuery) -> Result<PuzzleProgress> {
+pub(crate) fn progress(db: &Connection, query: &PuzzleProgressQuery) -> Result<PuzzleProgress> {
     let mut statement = db
         .prepare("SELECT * FROM puzzle_attempts ORDER BY id DESC LIMIT ?1")
         .sql()?;
@@ -267,7 +267,7 @@ pub fn progress(db: &Connection, query: &PuzzleProgressQuery) -> Result<PuzzlePr
 /// Every puzzle missed at least once (an attempt, first or retried, not solved), with the card
 /// its attempts leave in order and the puzzle as its latest attempt kept it, the one due
 /// soonest first.
-pub fn schedule(db: &Connection) -> Result<Vec<PuzzleCard>> {
+pub(crate) fn schedule(db: &Connection) -> Result<Vec<PuzzleCard>> {
     let mut statement = db.prepare(MISSED_PUZZLES).sql()?;
     let rows = statement
         .query_map([], |row| {
