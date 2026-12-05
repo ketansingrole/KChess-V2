@@ -32,6 +32,8 @@ use kchess_contracts::types::{
 use kchess_domain::gamedb::patterns;
 use kchess_domain::js;
 use kchess_domain::js::truthy;
+use kchess_domain::named::Named;
+use kchess_domain::perf::Speed;
 use kchess_domain::pgn::parse_pgn;
 use kchess_domain::position::starting_position;
 use kchess_domain::review::MoveVerdict;
@@ -243,7 +245,7 @@ pub fn insights(
                 });
             Ok(Row {
                 color: row.get(1)?,
-                speed: Some(row.get(2)?),
+                speed: Some(row.get::<_, String>(2)?.into()),
                 opening: row.get(4)?,
                 opponent_rating: row.get(5)?,
                 player_rating: row.get(6)?,
@@ -356,7 +358,10 @@ impl Tally {
         };
         add(&mut self.by_color[side], &row.result);
         if let Some(speed) = &row.speed {
-            add(self.speeds.slot(speed, GameRecord::default), &row.result);
+            add(
+                self.speeds.slot(speed.as_str(), GameRecord::default),
+                &row.result,
+            );
         }
         if let Some(opening) = row.opening.as_deref().filter(|o| !o.is_empty()) {
             // Group variations under their opening family: "Sicilian Defense: Najdorf" → "Sicilian Defense".
@@ -428,7 +433,10 @@ impl Tally {
             },
             by_speed: by_speed
                 .into_iter()
-                .map(|(speed, record)| SpeedRecord { speed, record })
+                .map(|(speed, record)| SpeedRecord {
+                    speed: speed.into(),
+                    record,
+                })
                 .collect(),
             by_opening: by_opening
                 .into_iter()
@@ -676,8 +684,8 @@ fn replayed(pgn: Option<&str>, sans: &str) -> Option<(Chess, Vec<Move>)> {
 pub struct Row {
     /// The player's colour: `white` or `black`.
     pub color: String,
-    /// Its speed's Lichess key (`blitz`); none when its time control is unknown.
-    pub speed: Option<String>,
+    /// Its speed as Lichess names it; none when its time control is unknown.
+    pub speed: Option<Named<Speed>>,
     /// How it ended, as Lichess's status names it (`mate`, `resign`).
     pub status: String,
     pub opening: Option<String>,
@@ -949,13 +957,14 @@ fn time_use_report(
 ) -> Result<Option<TimeUseReport>> {
     let (clauses, params) = clauses(query, "g.", now)?;
     let where_sql = clauses.join(" AND ");
+    const CORRESPONDENCE: &str = Speed::Correspondence.as_str();
     let sql = format!(
         "SELECT g.color, g.pgn,
            (CASE WHEN g.winner IS NULL THEN 'draw' WHEN g.winner = g.color THEN 'win' ELSE 'loss' END),
            (SELECT r.data FROM game_reviews gr JOIN reviews r ON r.key = gr.reviewKey
             WHERE gr.gameId = g.id AND r.complete = 1 ORDER BY r.updatedAt DESC LIMIT 1)
          FROM games g
-         WHERE {where_sql} AND g.pgn LIKE '%[%clk %' AND g.speed != 'correspondence'
+         WHERE {where_sql} AND g.pgn LIKE '%[%clk %' AND g.speed != '{CORRESPONDENCE}'
          ORDER BY g.createdAt DESC LIMIT {CLOCK_LIMIT}"
     );
     let mut statement = db.prepare(&sql).sql()?;

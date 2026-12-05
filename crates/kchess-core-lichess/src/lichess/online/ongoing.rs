@@ -65,7 +65,7 @@ pub(crate) fn ongoing_game(game: &Value, account: &str) -> OngoingGame {
             .as_str()
             .unwrap_or("standard")
             .to_string(),
-        speed: game["speed"].as_str().unwrap_or("").to_string(),
+        speed: game["speed"].as_str().unwrap_or("").into(),
         rated: game["rated"].as_bool().unwrap_or(false),
         tournament_id: game["tournamentId"].as_str().map(str::to_string),
         playable: GameRef::read(game).board_compatible(),

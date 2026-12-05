@@ -76,7 +76,7 @@ pub struct OngoingGame {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seconds_left: Option<Number>,
     pub variant: String,
-    pub speed: String,
+    pub speed: Named<Speed>,
     pub rated: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tournament_id: Option<String>,
@@ -91,7 +91,7 @@ fn playable_by_default() -> bool {
 
 impl OngoingGame {
     pub fn correspondence(&self) -> bool {
-        self.speed == kchess_domain::perf::Speed::Correspondence.as_str()
+        self.speed == Speed::Correspondence
     }
 }
 

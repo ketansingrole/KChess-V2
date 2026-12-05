@@ -6,6 +6,7 @@ use gpui_kit::component::Disableable as _;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_contracts::Speed;
 use kchess_contracts::types::{TournamentStatus, TournamentSummary};
 
 use super::{TournamentsPage, control};
@@ -27,7 +28,13 @@ const AXIS: f32 = 30.;
 const ROW: f32 = 46.;
 const ROW_GAP: f32 = 8.;
 
-const SPEEDS: [&str; 5] = ["bullet", "blitz", "rapid", "classical", "ultraBullet"];
+const SPEEDS: [Speed; 5] = [
+    Speed::Bullet,
+    Speed::Blitz,
+    Speed::Rapid,
+    Speed::Classical,
+    Speed::UltraBullet,
+];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Category {
@@ -48,8 +55,10 @@ pub fn category_of(arena: &TournamentSummary) -> Category {
     if max_rating(arena).is_some() {
         return Category::Capped;
     }
-    if let Some(perf) = arena.perf.as_deref()
-        && !SPEEDS.contains(&perf)
+    if arena
+        .perf
+        .as_ref()
+        .is_some_and(|perf| !perf.speed().is_some_and(|speed| SPEEDS.contains(&speed)))
     {
         return Category::Variant;
     }
@@ -74,7 +83,8 @@ fn group_of(arena: &TournamentSummary) -> u8 {
 fn perf_order(arena: &TournamentSummary) -> usize {
     arena
         .perf
-        .as_deref()
+        .as_ref()
+        .and_then(|perf| perf.speed())
         .and_then(|perf| SPEEDS.iter().position(|speed| *speed == perf))
         .unwrap_or(10)
 }
@@ -108,7 +118,7 @@ fn minute_of(time: f64) -> f64 {
 fn series_of(arena: &TournamentSummary) -> String {
     format!(
         "{}:{}:{}",
-        arena.perf.as_deref().unwrap_or_default(),
+        arena.perf.as_ref().map_or("", |perf| perf.as_str()),
         max_rating(arena).unwrap_or_default(),
         arena.freq.as_deref().unwrap_or_default()
     )
@@ -201,8 +211,8 @@ fn perf_icon(arena: &TournamentSummary) -> gpui_kit::component::Icon {
     if arena.freq.as_deref() == Some("shield") {
         return icon("shield");
     }
-    match arena.perf.as_deref() {
-        Some(perf) => crate::pages::watch::channel_icon(perf),
+    match &arena.perf {
+        Some(perf) => crate::pages::watch::channel_icon(perf.as_str()),
         None => icon("trophy"),
     }
 }
