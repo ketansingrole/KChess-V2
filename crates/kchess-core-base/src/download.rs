@@ -21,7 +21,6 @@ use kchess_contracts::types::UsageKind;
 use reqwest::StatusCode;
 use reqwest::header::{
     ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, ETAG, HeaderMap, IF_RANGE, LAST_MODIFIED, RANGE,
-    RETRY_AFTER,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -251,17 +250,9 @@ fn retry_wait(
     }
 }
 
-/// A 429's `Retry-After` in seconds, when it is short enough to wait out.
+/// A 429's `Retry-After`, when it is short enough to wait out.
 fn retry_after(headers: &HeaderMap) -> Option<Duration> {
-    let seconds: u64 = headers
-        .get(RETRY_AFTER)?
-        .to_str()
-        .ok()?
-        .trim()
-        .parse()
-        .ok()?;
-    let wait = Duration::from_secs(seconds);
-    (wait <= MAX_RETRY_AFTER).then_some(wait)
+    crate::net::retry_after(headers).filter(|wait| *wait <= MAX_RETRY_AFTER)
 }
 
 /// How often one download may resume, and how long it waits before each attempt.
@@ -398,6 +389,7 @@ fn resume_terms(headers: &HeaderMap) -> Option<(u64, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use reqwest::header::RETRY_AFTER;
     use std::sync::{Arc, Mutex};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
