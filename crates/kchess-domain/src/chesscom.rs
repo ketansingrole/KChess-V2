@@ -9,6 +9,7 @@
 
 use serde_json::{Value, json};
 
+use crate::perf::Speed;
 use crate::pgn::{Game, parse_pgn};
 use crate::review::san_to_uci;
 use crate::rules;
@@ -86,27 +87,17 @@ pub fn game_id(url: &str) -> Option<String> {
     is_game_id(&id).then_some(id)
 }
 
-/// Lichess's speed for a time control: the estimated duration (base + 40 × increment, in seconds),
-/// as Lichess names its speeds. A daily game (`1/86400`) is correspondence.
+/// Lichess's speed for a Chess.com game, by its time control (`crate::time_control::speed_of`:
+/// `1/86400`, a day a move, is correspondence). Chess.com's own class has the last word on a
+/// daily game, and names the speed of a control KChess cannot read; failing both, classical.
 pub(crate) fn speed(time_control: &str, time_class: &str) -> &'static str {
-    if time_class == "daily" || time_control.contains('/') {
-        return "correspondence";
+    if time_class == "daily" {
+        return Speed::Correspondence.as_str();
     }
-    let mut parts = time_control.split('+');
-    let base: f64 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
-    let increment: f64 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
-    let total = base + 40.0 * increment;
-    if total < 30.0 {
-        "ultraBullet"
-    } else if total < 180.0 {
-        "bullet"
-    } else if total < 480.0 {
-        "blitz"
-    } else if total < 1500.0 {
-        "rapid"
-    } else {
-        "classical"
-    }
+    crate::time_control::speed_of(time_control)
+        .or_else(|| Speed::from_key(time_class))
+        .unwrap_or(Speed::Classical)
+        .as_str()
 }
 
 /// Lichess's variant key for Chess.com's rules; standard chess is `standard`. None for rules KChess
@@ -412,6 +403,15 @@ mod tests {
         assert_eq!(speed("479", "blitz"), "blitz");
         assert_eq!(speed("480", "blitz"), "rapid");
         assert_eq!(speed("1499", "rapid"), "rapid");
+    }
+
+    /// A control KChess cannot read was zero seconds, so every such game was UltraBullet.
+    #[test]
+    fn an_unreadable_control_takes_chess_com_s_class() {
+        assert_eq!(speed("", "blitz"), "blitz");
+        assert_eq!(speed("abc", "rapid"), "rapid");
+        assert_eq!(speed("60+0.5", "bullet"), "bullet");
+        assert_eq!(speed("?", ""), "classical");
     }
 
     #[test]

@@ -41,6 +41,7 @@ pub mod rules;
 pub mod squares;
 pub mod tactics;
 pub mod theme;
+pub mod time_control;
 pub mod time_use;
 pub mod trainer;
 pub mod training;

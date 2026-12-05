@@ -1,26 +1,17 @@
 //! Lichess Board API time-control rules.
 
 use crate::perf::Speed;
+use crate::time_control;
 
-/// Lichess perf formula: estimated game length = initial time + 40 × increment.
+/// Lichess perf formula: estimated game length = initial time + 40 × increment
+/// (`crate::time_control::estimated_seconds`), for a clock set in minutes.
 pub fn total_seconds(minutes: f64, increment: f64) -> f64 {
-    minutes * 60.0 + 40.0 * increment
+    time_control::estimated_seconds(minutes * 60.0, increment)
 }
 
-/// The Lichess speed of a time control.
+/// The Lichess speed of a time control set in minutes (`crate::time_control::speed`).
 pub(crate) fn speed_for(minutes: f64, increment: f64) -> Speed {
-    let total = total_seconds(minutes, increment);
-    if total < 30.0 {
-        Speed::UltraBullet
-    } else if total < 180.0 {
-        Speed::Bullet
-    } else if total < 480.0 {
-        Speed::Blitz
-    } else if total < 1500.0 {
-        Speed::Rapid
-    } else {
-        Speed::Classical
-    }
+    time_control::speed(minutes * 60.0, increment)
 }
 
 /// The name of a time control's Lichess perf: "Blitz".
@@ -30,12 +21,12 @@ pub fn perf_for(minutes: f64, increment: f64) -> &'static str {
 
 /// Public matchmaking (`POST /api/board/seek`): Rapid and slower only.
 pub fn can_board_seek(minutes: f64, increment: f64) -> bool {
-    total_seconds(minutes, increment) >= 480.0
+    time_control::at_least(minutes * 60.0, increment, Speed::Rapid)
 }
 
 /// Direct challenge (`POST /api/challenge/{username}`): Blitz and slower.
 pub fn can_direct_challenge(minutes: f64, increment: f64) -> bool {
-    total_seconds(minutes, increment) >= 180.0
+    time_control::at_least(minutes * 60.0, increment, Speed::Blitz)
 }
 
 /// Whether the Board API plays this clock: a challenge to someone (`targeted`) from Blitz, a

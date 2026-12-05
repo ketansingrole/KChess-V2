@@ -75,17 +75,13 @@ impl TimeUse {
     }
 }
 
-/// `TimeControl` as Lichess and Chess.com write it (`180+2`, or `600`): the start and increment
-/// in seconds. None for correspondence (`-`, `1/259200`) or anything else.
+/// `TimeControl` as Lichess and Chess.com write it (`180+2`, or `600`), read by
+/// `crate::time_control::parse`: the start and increment in seconds. None for correspondence
+/// (`-`, `1/259200`), periods, a clock that starts at nothing, or anything else.
 pub(crate) fn time_control(text: &str) -> Option<(f64, f64)> {
-    let (base, increment) = text.split_once('+').unwrap_or((text, "0"));
-    let parse = |part: &str| {
-        (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
-            .then(|| part.parse::<f64>().ok())
-            .flatten()
-    };
-    let (base, increment) = (parse(base)?, parse(increment)?);
-    (base > 0.0).then_some((base, increment))
+    let (base, increment) = crate::time_control::parse(text)?.clock()?;
+    // Seconds as written: far under f64's exact range in any real control.
+    (base > 0).then_some((base as f64, increment as f64))
 }
 
 /// A game's clock use from its PGN; None without a real-time control, without a clock on any
@@ -146,6 +142,7 @@ mod tests {
         assert_eq!(time_control("1/259200"), None);
         assert_eq!(time_control("0+1"), None);
         assert_eq!(time_control("+2"), None);
+        assert_eq!(time_control("40/7200:1800+30"), None);
     }
 
     #[test]
