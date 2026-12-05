@@ -44,6 +44,18 @@ pub fn panic_message(info: &std::panic::PanicHookInfo<'_>) -> String {
     }
 }
 
+/// The value behind `mutex`, even when a holder panicked. Google's Rust style guide says never to
+/// reach inside a poisoned mutex; KChess does on purpose. A panic in spawned work is logged and
+/// reported as a failure and the process keeps serving, so a lock that every later request shares
+/// (the Lichess counters, an engine's pipes, the online state, a frontend's connection) must not
+/// fail them all. Every holder leaves its data whole between statements, so what a panic leaves is
+/// usable.
+pub fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// Whether this is the Mac App Store's KChess. Only that build runs in the App Sandbox, which
 /// sets `APP_SANDBOX_CONTAINER_ID` for the app and every program it starts. The App Store updates
 /// it and forbids downloading programs, so its updater and the Stockfish download stay off.

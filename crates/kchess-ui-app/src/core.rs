@@ -69,8 +69,7 @@ type Held = Arc<std::sync::Mutex<Option<(&'static str, tokio::sync::watch::Recei
 fn held(
     held: &Held,
 ) -> std::sync::MutexGuard<'_, Option<(&'static str, tokio::sync::watch::Receiver<bool>)>> {
-    held.lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    kchess_host::lock(held)
 }
 
 /// The answers `CoreBridge::hold` holds back: the core has answered, the app is not told until
@@ -511,10 +510,7 @@ struct Order<E> {
 impl<E> Order<E> {
     /// The events the core has sent so far, delivered or not.
     fn sent(&self) -> u64 {
-        let source = self
-            .source
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let source = kchess_host::lock(&self.source);
         self.taken.load(Ordering::SeqCst) + source.len() as u64
     }
 
@@ -561,9 +557,7 @@ fn delayed<E: Send + 'static>(
             // Taken and counted under the lock `Order::sent` reads them under.
             let next = || {
                 std::future::poll_fn(|cx| {
-                    let mut source = source
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let mut source = kchess_host::lock(&source);
                     source.poll_recv(cx).map(|event| {
                         event.map(|event| (event, taken.fetch_add(1, Ordering::SeqCst) + 1))
                     })

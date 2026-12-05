@@ -56,16 +56,8 @@ pub async fn caught<T>(work: impl Future<Output = T>) -> Result<T, Panicked> {
         .map_err(|_| Panicked)
 }
 
-/// The value behind `mutex`, even when a holder panicked. Google's Rust style guide says never to
-/// reach inside a poisoned mutex; the core does on purpose. A panic in spawned work is logged and
-/// reported as a failure (`caught`) and the core keeps serving, so a lock that every later request
-/// shares (the Lichess counters, an engine's pipes, the online state) must not fail them all.
-/// Every holder leaves its data whole between statements, so what a panic leaves is usable.
-pub fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
+/// The value behind a mutex, even when a holder panicked (`kchess_host::lock`, which says why).
+pub use kchess_host::lock;
 
 /// One async lock per key, made when first asked for and forgotten once no one holds it: work on
 /// one thing (a folder, a study) takes turns, work on two runs side by side. Usually a `static`,

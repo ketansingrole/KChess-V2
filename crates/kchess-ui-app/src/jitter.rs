@@ -9,7 +9,7 @@
 //! their order. The delays come from `SEED` when it is set, else from a seed the test prints, so
 //! `SEED=<n>` gives a failing test the same delays again (the machine's own timing still varies).
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kchess_testkit::random::Rng;
@@ -55,7 +55,7 @@ impl Jitter {
     }
 
     fn draw(&self, rng: &Mutex<Rng>) -> Duration {
-        let mut rng = rng.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut rng = kchess_host::lock(rng);
         Duration::from_millis(rng.below(self.max + 1) as u64)
     }
 }
