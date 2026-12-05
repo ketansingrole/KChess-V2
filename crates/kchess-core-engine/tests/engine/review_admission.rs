@@ -1,5 +1,5 @@
 use crate::support;
-use kchess_core::engine::review::{ReviewRequest, Reviews};
+use kchess_core_engine::engine::review::{ReviewRequest, Reviews};
 use std::task::Poll;
 use std::time::Duration;
 use support::reviews::ReviewDb;

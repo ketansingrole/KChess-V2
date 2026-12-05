@@ -3,7 +3,7 @@
 use crate::support;
 
 use kchess_contracts::types::{InsightsQuery, InsightsReport};
-use kchess_core::store::{games, insights};
+use kchess_core_store::store::{games, insights};
 use serde_json::{Value, json};
 use support::store::{Store, game, insights_query, list, profile};
 
@@ -49,7 +49,7 @@ fn insights(store: &Store) -> Value {
                 c.host,
                 c.db,
                 &insights_query(&json!({ "account": "Alice" })),
-                kchess_core::time::now_ms() as f64,
+                kchess_core_store::time::now_ms() as f64,
             )
         })
         .expect("insights")
@@ -279,7 +279,7 @@ fn variant_games_are_counted_apart_from_standard_chess() {
                     c.host,
                     c.db,
                     &insights_query(&json!({ "account": "Alice", "variant": variant })),
-                    kchess_core::time::now_ms() as f64,
+                    kchess_core_store::time::now_ms() as f64,
                 )
             })
             .expect("insights")
@@ -508,8 +508,7 @@ fn endgames_count_the_won_and_drawn_positions_by_their_pieces() {
     let mut tables = Tablebase::<Chess>::new();
     tables
         .add_directory(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../kchess-core-store/src/tablebase/fixtures"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tablebase/fixtures"),
         )
         .expect("the fixture tables");
     let endgames = |query: Value, tables: Option<&Tablebase<Chess>>| {
@@ -717,7 +716,7 @@ fn tactics_count_the_kinds_behind_the_players_mistakes() {
 #[test]
 fn practising_a_tactic_adds_drills_of_that_kind_alone() {
     use kchess_contracts::types::MissedTactic;
-    use kchess_core::store::library;
+    use kchess_core_store::store::library;
     let store = fresh();
     save_games(
         &store,
@@ -766,7 +765,7 @@ fn practising_a_tactic_adds_drills_of_that_kind_alone() {
 #[test]
 fn a_saved_drill_learns_the_tactic_behind_it() {
     use kchess_contracts::types::MissedTactic;
-    use kchess_core::store::library;
+    use kchess_core_store::store::library;
     let store = fresh();
     save_games(&store, vec![game("Forked01", &[("createdAt", json!(NOW))])]);
     store_fork_review(&store, "Forked01");
@@ -787,7 +786,7 @@ fn a_saved_drill_learns_the_tactic_behind_it() {
     ));
     let stored = store
         .db
-        .read(|c| kchess_core::store::library_import::library(c.host, c.db, NOW))
+        .read(|c| kchess_core_store::store::library_import::library(c.host, c.db, NOW))
         .expect("library");
     assert_eq!(
         stored.mistakes[0].tactic, None,
