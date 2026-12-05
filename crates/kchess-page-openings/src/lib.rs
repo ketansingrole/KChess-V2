@@ -3,15 +3,33 @@
 //! on a board to explore, with its moves, its Wikibooks description and
 //! the ways to train it. The names and the tree are the shared rules'.
 
-use crate::pages::PageView;
-use crate::prefs::ViewPreference;
+// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
+
+// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_hack as _;
+
+// The app's services, the design system, the board and the explorer, under the names this
+// page's modules use.
+use kchess_ui::{chart, quick_pick, theme};
+use kchess_ui_app::{core, log, prefs};
+use kchess_ui_board::{board, game, notation, widgets};
+use kchess_ui_explorer as explorer;
+use kchess_ui_nav::play_layout;
+
 use kchess_contracts::calls;
 use kchess_contracts::check::Moves;
 use kchess_contracts::types::{DescriptionBlock, OpeningDescription, PopularityMonth};
+use kchess_ui_app::prefs::ViewPreference;
+use kchess_ui_nav::link::Link;
+use kchess_ui_nav::page::{ActionInfo, NavGroup, Page, PageAction, PageInfo, PageView};
 use std::collections::HashSet;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
@@ -20,23 +38,21 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_domain::training::openings::{OpeningNode, opening_tree};
 use kchess_domain::variant::Variant;
+use kchess_ui::icon;
 use shakmaty::{Color, Position as _};
 
-use crate::assets::icon;
 use crate::board::{BoardEvent, BoardState, ChessBoard};
 use crate::chart::{ChartPoint, LineChart};
 use crate::core::AppCore;
 use crate::explorer::{ExplorerEvent, PositionExplorer};
 use crate::game::STANDARD_FEN;
 use crate::game::surface::TakesKeys as _;
-use crate::pages::Page;
 use crate::play_layout::{
     Measured, PAGE_BOTTOM, PAGE_TOP, PANEL_MAX, PANEL_MIN, PlayLayout, side_padding,
 };
-use crate::quick_pick;
 use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
-use crate::widgets::{self, KeyboardFocus as _, Pill};
+use crate::widgets::{KeyboardFocus as _, Pill};
 
 const RECENT_LIMIT: usize = 6;
 /// Search results shown at once.
@@ -72,8 +88,8 @@ const GROUPS: [(&str, &str, &[&str]); 4] = [
     ("other", "Other", &[]),
 ];
 
-// An opening chosen to drill or opened lately, as Practice keeps it too (`kchess_ui_board::game`).
-pub use crate::game::OpeningChoice;
+// An opening chosen to drill or opened lately, as Practice keeps it too (`kchess_contracts`).
+pub use kchess_contracts::types::OpeningChoice;
 
 mod catalog;
 mod draw;
@@ -81,7 +97,7 @@ use catalog::*;
 
 /// The popular openings the page lists first, each as its name and position, for the board
 /// editor to set up.
-pub(crate) fn popular_positions() -> Vec<(String, String)> {
+pub fn popular_positions() -> Vec<(String, String)> {
     catalog()
         .popular
         .iter()
@@ -215,29 +231,9 @@ impl OpeningsPage {
         }
     }
 
-    /// The corners of each preview board kept, by position and whether it sits in a card.
-    #[cfg(test)]
-    pub(crate) fn preview_corners(&self, cx: &App) -> Vec<(bool, Corners<Pixels>)> {
-        self.previews
-            .kept()
-            .map(|((_, in_card), board)| (*in_card, board.read(cx).state().corners))
-            .collect()
-    }
-
-    /// The preview boards kept, by position and whether each sits in a card.
-    #[cfg(test)]
-    pub(crate) fn kept_previews(
-        &self,
-    ) -> std::collections::BTreeMap<(String, bool), gpui_kit::EntityId> {
-        self.previews
-            .kept()
-            .map(|(key, board)| (key.clone(), board.entity_id()))
-            .collect()
-    }
-
     /// Show `description` and `months` of popularity as though they had come from the web.
-    #[cfg(test)]
-    pub(crate) fn arrive(
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn arrive(
         &mut self,
         description: OpeningDescription,
         months: &[PopularityMonth],
@@ -454,7 +450,7 @@ impl OpeningsPage {
             ),
             Action::Puzzles => {
                 if let Some((name, _)) = opening {
-                    crate::pages::puzzles::open_opening(&name, window, cx);
+                    kchess_ui_nav::link::follow(Link::OpeningPuzzles(name), window, cx);
                 }
             }
             Action::Flip => self.flip(cx),
@@ -469,7 +465,7 @@ impl OpeningsPage {
 
     /// Practice → Repertoire on an opening.
     fn train(choice: OpeningChoice, window: &mut Window, cx: &mut App) {
-        crate::pages::practice::train_opening(&choice, window, cx);
+        kchess_ui_nav::link::follow(Link::TrainOpening(choice), window, cx);
     }
 }
 
@@ -522,9 +518,8 @@ impl Render for OpeningsPage {
     }
 }
 
-impl crate::pages::PageAction for Action {
-    fn info(&self) -> crate::pages::ActionInfo {
-        use crate::pages::ActionInfo;
+impl PageAction for Action {
+    fn info(&self) -> ActionInfo {
         match self {
             Action::Train => ActionInfo::new(
                 "openings:train",
@@ -550,12 +545,12 @@ impl crate::pages::PageAction for Action {
 }
 
 impl PageView for OpeningsPage {
-    const INFO: crate::pages::PageInfo = crate::pages::PageInfo {
+    const INFO: PageInfo = PageInfo {
         page: Page::Openings,
         label: "Openings",
         short: "Openings",
         icon: "book-database",
-        group: Some(crate::pages::NavGroup::Train),
+        group: Some(NavGroup::Train),
         keywords: "eco gambit defense variation explorer repertoire",
     };
 
@@ -596,7 +591,10 @@ impl PageView for OpeningsPage {
 }
 
 #[cfg(test)]
-mod tests {
+mod tests;
+
+#[cfg(test)]
+mod catalog_tests {
     use std::sync::Arc;
 
     use super::{OpeningNode, catalog, entry, fold, fold_char, group_of, opening_tree};

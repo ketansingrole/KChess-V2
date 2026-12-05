@@ -417,7 +417,7 @@ impl PuzzlesPage {
         Tab::Train.store(cx);
     }
 
-    /// The opening chosen with [`Self::choose_opening`], on a page made before it.
+    /// The opening chosen with [`Self::choose_opening`], shown on the page.
     pub(crate) fn opening_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.theme_list = theme_items(cx);
         let choices = theme_choices(cx);

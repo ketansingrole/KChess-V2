@@ -39,8 +39,6 @@ kchess-ui-app.workspace = true
 kchess-ui-board.workspace = true
 # The pages as the shell drives them (`crates/kchess-ui-nav`).
 kchess-ui-nav.workspace = true
-# The opening explorer and tablebases (`crates/kchess-ui-explorer`).
-kchess-ui-explorer.workspace = true
 # Positions read from a picture of a board and from a chess book's pages (`crates/kchess-ui-reader`).
 kchess-ui-reader.workspace = true
 # The Puzzles page (`crates/kchess-page-puzzles`).
@@ -57,6 +55,8 @@ kchess-page-database.workspace = true
 kchess-page-home.workspace = true
 # The Over the board page (`crates/kchess-page-local`).
 kchess-page-local.workspace = true
+# The Openings page (`crates/kchess-page-openings`).
+kchess-page-openings.workspace = true
 # The Practice page (`crates/kchess-page-practice`).
 kchess-page-practice.workspace = true
 # The Studies page (`crates/kchess-page-studies`).
@@ -152,6 +152,8 @@ kchess-page-database = { workspace = true, features = ["test-support"] }
 kchess-page-home = { workspace = true, features = ["test-support"] }
 # The Over the board page's turned faces and saved game, which the end-to-end tests read.
 kchess-page-local = { workspace = true, features = ["test-support"] }
+# The Openings page's description and popularity, which the end-to-end tests set.
+kchess-page-openings = { workspace = true, features = ["test-support"] }
 # The Practice page's trainers, which the end-to-end tests read.
 kchess-page-practice = { workspace = true, features = ["test-support"] }
 # The Studies page's grid and summaries, which the end-to-end tests read.
