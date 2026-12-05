@@ -55,7 +55,7 @@ pub fn name(min_rating: u32) -> String {
 }
 
 /// The floor of the database `id`, when it is one of these.
-pub fn rating_of(id: &str) -> Option<u32> {
+pub(crate) fn rating_of(id: &str) -> Option<u32> {
     id.strip_prefix(ID_PREFIX)?.parse().ok()
 }
 

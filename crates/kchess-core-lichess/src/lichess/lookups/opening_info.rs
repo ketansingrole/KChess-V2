@@ -66,7 +66,7 @@ fn legal_line(moves: &[String]) -> CoreResult<&[String]> {
 
 /// The blocks of a Wikibooks plain-text extract: paragraphs, and the section headings between
 /// them (a short line after a blank gap), until the reference sections.
-pub fn description_blocks(extract: &str) -> Vec<DescriptionBlock> {
+pub(crate) fn description_blocks(extract: &str) -> Vec<DescriptionBlock> {
     let mut blocks = Vec::new();
     for (index, section) in extract.split("\n\n\n").enumerate() {
         let mut lines = section

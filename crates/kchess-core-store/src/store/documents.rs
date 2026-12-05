@@ -24,7 +24,7 @@ pub(crate) fn read_document_text(db: &Connection, key: &str) -> Result<Option<St
 }
 
 /// The parsed document; None when it is missing or not JSON.
-pub fn read_document(host: &dyn Host, db: &Connection, key: &str) -> Result<Option<Value>> {
+pub(crate) fn read_document(host: &dyn Host, db: &Connection, key: &str) -> Result<Option<Value>> {
     let Some(body) = read_document_text(db, key)? else {
         return Ok(None);
     };

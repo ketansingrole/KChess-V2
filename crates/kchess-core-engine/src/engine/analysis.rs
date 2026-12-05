@@ -486,7 +486,7 @@ impl AnalysisEngine {
     /// `stop_analysis`, from `client` when it says which of its searches it stops: then a newer
     /// search of the connection (a later client id) carries on, engine and all, and a start for
     /// `client` or an older one that the core runs after this stop is refused.
-    pub fn stop_client(&self, kill: bool, client: Option<u64>) {
+    pub(crate) fn stop_client(&self, kill: bool, client: Option<u64>) {
         let mut state = lock(&self.shared.state);
         if let Some(client) = client {
             let newer = state

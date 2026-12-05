@@ -50,7 +50,7 @@ pub fn watch(db: &Connection) -> Result<()> {
 }
 
 /// Whether the own games changed since the last time this was asked.
-pub fn take_changes(db: &Connection) -> Result<bool> {
+pub(crate) fn take_changes(db: &Connection) -> Result<bool> {
     let changed = db
         .execute("UPDATE own_games_changes SET n = 0 WHERE n != 0", [])
         .sql()?;
