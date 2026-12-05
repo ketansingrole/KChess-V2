@@ -1,60 +1,33 @@
-//! App updates: the GPUI app checks the release feed
-//! (GitHub releases of KChess), downloads the package it was installed from, checks it against the release's
-//! `SHA256SUMS.txt` (itself signed with the release key, `update-key.pub`) and against the
-//! running app's signature, and installs it on restart or when
-//! KChess quits: a new bundle on macOS, the installer run silently on Windows, a new AppImage, or the .deb through the package manager.
+//! App updates: the GPUI app checks the release feed (GitHub releases of KChess) on startup and
+//! every six hours, downloads the update in the background or when asked, and installs it on
+//! restart or when KChess quits.
 //!
 //! Only an installed package updates: a development build reports updates as manual, unless
 //! `KCHESS_UPDATE_FEED` points it at another feed (tests serve one locally).
 //!
-//! Here: what an update is and the `Updates` entity the Settings page drives. Its parts:
-//! `download` (the feed and the package), `signing` (whose build it is), `install` (putting it
-//! in place) and `patch` (a smaller download made from the installed version).
+//! Here: the `Updates` entity the Settings page drives, and what only the app knows: its version,
+//! the release key it carries and its settings. What an update is, and fetching, checking and
+//! installing one, is `kchess_updater`'s, whose log lines go to the app's log.
 
-use std::future::Future;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use futures::StreamExt as _;
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
 use kchess_contracts::Level;
-use serde::Deserialize;
-use sha2::{Digest, Sha256};
 
-use crate::log::{IoResultExt as _, ResultExt as _};
 use crate::settings::{SettingsChanged, SettingsHandle};
 
-/// Where the running KChess is installed (its bundle, its folder or its AppImage), when it was
-/// installed from a KChess package, for Settings → Storage to measure.
-pub fn install_path() -> Option<PathBuf> {
-    let install = install::installed()?;
-    match install.package {
-        // The .deb's executable sits in `/opt/KChess` with everything it installed.
-        Package::Deb => install.path.parent().map(Path::to_path_buf),
-        Package::MacZip | Package::WindowsInstaller | Package::AppImage => Some(install.path),
-    }
-}
+use kchess_updater::{
+    Downloaded, Install, InstallLock, Package, Release, Workspace, apply, apply_on_quit,
+    asset_name, downloads_root, fetch_update, installed, kept_folder, last_install_error, latest,
+    offer, on_runtime, prune_kept, recent, skipped, tidy,
+};
+pub use kchess_updater::{install_path, parse_version};
 
-mod download;
-mod install;
-mod patch;
-mod signing;
-
-use download::*;
-pub use install::leave_bridge_folder;
-use install::*;
-use signing::*;
-
-use kchess_delta::{PREFIX, REPOSITORY, Version, sums};
+use kchess_delta::{REPOSITORY, sums};
 
 const FEED: &str = "https://api.github.com";
-/// How long a download waits for the server's next bytes before it counts as stopped.
-const IDLE: Duration = if cfg!(test) {
-    Duration::from_millis(500)
-} else {
-    Duration::from_secs(30)
-};
 /// On startup and every six hours.
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 /// The waits before checking again after a check failed, one after each failure in a row: a
@@ -81,65 +54,6 @@ pub enum Phase {
     Disabled,
     /// The Mac App Store updates this installation.
     Store,
-}
-
-/// The kind of package KChess was installed from, which is the kind its updates come in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Package {
-    /// The macOS .zip (the .dmg holds the same bundle): its `.app` takes the running one's place.
-    MacZip,
-    /// The Windows per-user installer, run silently over the installation.
-    WindowsInstaller,
-    /// The Linux AppImage: the new file replaces the running one.
-    AppImage,
-    /// The Linux .deb, installed by the package manager.
-    Deb,
-}
-
-impl Package {
-    /// What a build for this platform updates from when it is not installed (a test feed).
-    fn for_platform() -> Option<Self> {
-        match std::env::consts::OS {
-            "macos" => Some(Self::MacZip),
-            "windows" => Some(Self::WindowsInstaller),
-            "linux" => Some(Self::AppImage),
-            _ => None,
-        }
-    }
-}
-
-/// Where the running app is installed, and from which kind of package.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Install {
-    pub package: Package,
-    /// The `.app` bundle, the Windows install folder, the AppImage file, or the .deb's executable.
-    pub path: PathBuf,
-}
-
-#[derive(Clone, Deserialize)]
-pub struct Asset {
-    name: String,
-    browser_download_url: String,
-    #[serde(default)]
-    size: u64,
-}
-
-#[derive(Clone, Deserialize)]
-pub struct Release {
-    tag_name: String,
-    #[serde(default)]
-    published_at: Option<String>,
-    #[serde(default)]
-    html_url: Option<String>,
-    /// Its notes: its `WHATS_NEW.md` section's Markdown.
-    #[serde(default)]
-    body: Option<String>,
-    #[serde(default)]
-    assets: Vec<Asset>,
-    #[serde(default)]
-    draft: bool,
-    #[serde(default)]
-    prerelease: bool,
 }
 
 pub struct Updates {
@@ -182,11 +96,6 @@ pub struct UpdatesHandle(pub Entity<Updates>);
 
 impl Global for UpdatesHandle {}
 
-/// `vYYYY.M.C` or `YYYY.M.C` as a release, to compare releases.
-pub fn parse_version(text: &str) -> Option<Version> {
-    Version::of_tag(text)
-}
-
 /// This app's name in version labels, so a report says which KChess app it came from.
 pub const CLIENT: &str = "GPUI";
 
@@ -200,67 +109,31 @@ pub fn current_version() -> String {
     env!("KCHESS_VERSION").to_string()
 }
 
-/// This platform's `package` of a release, as the release names it
-/// (`KChess-2026.10.12-linux-x86_64.AppImage`, `…-linux-amd64.deb`).
-pub fn asset_name(version: &str, package: Package) -> Option<String> {
-    use kchess_delta::Asset;
-    let asset = match package {
-        Package::MacZip => Asset::MacZip,
-        Package::WindowsInstaller => Asset::WindowsInstaller,
-        Package::AppImage => Asset::AppImage,
-        Package::Deb => Asset::Deb,
-    };
-    Some(asset.name(version, kchess_delta::Arch::current()?))
-}
-
 /// The release key's public half (`update-key.pub`). `None` until a key is made
 /// (`cargo xtask update-key`).
 pub fn update_key() -> Option<Vec<u8>> {
     sums::parse_key(include_str!("../update-key.pub"))
 }
 
-/// Whether `signature` is `key`'s signature of the release's checksums `sums`.
-pub fn sums_signed_by(key: &[u8], sums: &[u8], signature: &str) -> Result<(), String> {
-    sums::verify(key, sums, signature).map_err(|unsigned| {
-        match unsigned {
-            sums::Unsigned::Unreadable => "The release's checksum signature could not be read",
-            sums::Unsigned::NotTheKeys => "The release's checksums are not signed by KChess",
-        }
-        .to_string()
-    })
-}
-
-/// The release to offer, with its version: one newer than `current` that has `package`.
-pub fn offer(release: &Release, current: &str, package: Option<Package>) -> Option<String> {
-    let version = release.tag_name.trim_start_matches('v');
-    let newer = parse_version(version)
-        .zip(parse_version(current))
-        .is_some_and(|(latest, current)| latest > current);
-    let name = asset_name(version, package?)?;
-    (newer && release.assets.iter().any(|asset| asset.name == name)).then(|| version.to_string())
-}
-
-/// The published releases of `releases` after `current` and before `update`, newest first.
-pub fn skipped(releases: Vec<Release>, current: &str, update: &str) -> Vec<Release> {
-    let (Some(current), Some(update)) = (parse_version(current), parse_version(update)) else {
-        return Vec::new();
-    };
-    let mut skipped: Vec<(Version, Release)> = releases
-        .into_iter()
-        .filter(|release| !release.draft && !release.prerelease)
-        .filter_map(|release| Some((parse_version(&release.tag_name)?, release)))
-        .filter(|(version, _)| current < *version && *version < update)
-        .collect();
-    skipped.sort_by_key(|(version, _)| std::cmp::Reverse(*version));
-    skipped.dedup_by(|a, b| a.0 == b.0);
-    skipped.into_iter().map(|(_, release)| release).collect()
-}
-
 fn log(message: &str) {
     crate::log::write(Level::Info, "updates", message);
 }
 
+/// The updater's log lines go to the app's log; before the first thing it does
+/// (`leave_bridge_folder`, `init`).
+fn connect_log() {
+    kchess_updater::log::set(crate::log::write);
+}
+
+/// Move an installation in the Electron bridge's folder to `KChess.app` and reopen it from there;
+/// whether this process should exit before it starts anything.
+pub fn leave_bridge_folder() -> bool {
+    connect_log();
+    kchess_updater::leave_bridge_folder()
+}
+
 pub fn init(cx: &mut App) {
+    connect_log();
     let store = kchess_host::app_store();
     let install = (!cfg!(debug_assertions) && !store)
         .then(installed)

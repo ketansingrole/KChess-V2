@@ -35,6 +35,8 @@ const REFRESH_MARGIN_MS: f64 = 60_000.0;
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(90);
 /// More text than any explanation.
 const ANSWER_LIMIT: usize = 16 * 1024;
+/// More than any answer read whole: a token, an account, a refusal's reasons.
+const BODY_LIMIT: usize = 1024 * 1024;
 
 /// A new host id, kept for as long as this profile lives: a UUIDv4 URI, the form OpenAI accepts.
 pub(crate) fn new_host_id() -> Result<String> {
@@ -254,14 +256,17 @@ async fn answered_in_time(
     sent: impl std::future::Future<Output = std::result::Result<reqwest::Response, NetError>>,
 ) -> std::result::Result<(u16, String), Refusal> {
     let read = async {
-        let response = sent.await?;
+        let mut response = sent.await?;
         let status = response.status().as_u16();
-        Ok::<_, NetError>((status, response.text().await?))
+        let body = crate::net::read_bounded(&mut response, BODY_LIMIT).await?;
+        Ok::<_, NetError>((status, body))
     };
-    tokio::time::timeout(ANSWER_TIMEOUT, read)
+    let (status, body) = tokio::time::timeout(ANSWER_TIMEOUT, read)
         .await
         .map_err(|_| Refusal::new(Problem::Unavailable, "timeout"))?
-        .map_err(|cause| Refusal::new(Problem::Unavailable, cause.without_url().to_string()))
+        .map_err(|cause| Refusal::new(Problem::Unavailable, cause.without_url().to_string()))?;
+    let body = body.ok_or_else(|| Refusal::new(Problem::Unavailable, "answer too long"))?;
+    Ok((status, String::from_utf8_lossy(&body).into_owned()))
 }
 
 /// The HTTP side of ChatGPT plan usage.
@@ -545,7 +550,14 @@ impl Ai {
                 })?;
             let status = response.status().as_u16();
             if status != 200 {
-                let text = response.text().await.unwrap_or_default();
+                // Only its reasons are read, and only the log reads them: past the limit, the
+                // status alone says what went wrong.
+                let text = crate::net::read_bounded(&mut response, BODY_LIMIT)
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|body| String::from_utf8_lossy(&body).into_owned())
+                    .unwrap_or_default();
                 return Err(refused(status, &text));
             }
             let mut stream = Stream::default();

@@ -352,6 +352,23 @@ fn built(
     Ok(reqwest::Response::from(response))
 }
 
+/// Reads `response`'s whole body, up to `limit` bytes: `None` once it sends more, without
+/// reading the rest. Every body the core reads whole is read this way (`Lichess`'s client has its
+/// own, and streams read line by line), so a server cannot make it hold more than it asked for.
+pub async fn read_bounded(
+    response: &mut reqwest::Response,
+    limit: usize,
+) -> Result<Option<Vec<u8>>, NetError> {
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await? {
+        if body.len() + chunk.len() > limit {
+            return Ok(None);
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(Some(body))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -369,6 +386,46 @@ mod tests {
                 || line.contains("Http::from(")
         });
         assert!(found.is_empty(), "a client of its own: {found:#?}");
+    }
+
+    /// No source of the core reads a body whole without a limit (`text()`, `bytes()`, `json()`
+    /// on a response): a server, or anything posing as one, could send it gigabytes. Use
+    /// `read_bounded`.
+    #[test]
+    fn the_core_reads_a_body_only_within_a_limit() {
+        let found = crate::source_scan::lines_matching(&["net.rs"], |line| {
+            [
+                ".text().await",
+                ".bytes().await",
+                ".json().await",
+                ".json::<",
+            ]
+            .iter()
+            .any(|read| line.contains(read))
+        });
+        assert!(found.is_empty(), "a body read without a limit: {found:#?}");
+    }
+
+    /// A body is read whole up to its limit, and refused past it.
+    #[tokio::test]
+    async fn a_body_is_read_up_to_its_limit() {
+        let answered = |text: &'static str| {
+            let chunks = futures_util::stream::iter(
+                text.as_bytes()
+                    .chunks(3)
+                    .map(|chunk| Ok(bytes::Bytes::copy_from_slice(chunk)))
+                    .collect::<Vec<_>>(),
+            );
+            let url = reqwest::Url::parse("http://127.0.0.1/body").expect("a url");
+            answer(url, 200, &[], chunks).expect("an answer")
+        };
+        let mut response = answered("twelve bytes");
+        assert_eq!(
+            read_bounded(&mut response, 12).await.expect("read"),
+            Some(b"twelve bytes".to_vec())
+        );
+        let mut response = answered("thirteen byte");
+        assert_eq!(read_bounded(&mut response, 12).await.expect("read"), None);
     }
 
     struct Echo;
