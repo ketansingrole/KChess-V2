@@ -94,7 +94,6 @@ pub struct CreateArena {
     rated: bool,
     /// The tournament's creation, while Lichess answers.
     creating: crate::loading::Loading,
-    reconnect: bool,
     editing: Option<Editing>,
     _subscriptions: Vec<Subscription>,
 }
@@ -235,7 +234,6 @@ impl CreateArena {
             }),
             rated: summary.is_none_or(|summary| summary.rated),
             creating: Default::default(),
-            reconnect: false,
             editing: summary.map(|summary| Editing {
                 id: summary.id.clone(),
                 started: summary.status != TournamentStatus::Created,
@@ -321,7 +319,6 @@ impl CreateArena {
             return;
         }
         let turn = self.creating.start();
-        self.reconnect = false;
         cx.notify();
         let account = Username(self.account.clone());
         let arena = self.arena(cx);
@@ -344,23 +341,19 @@ impl CreateArena {
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.creating.settle(turn, "tournaments", &answer) {
+                if !this.creating.settle_reply(turn, "tournaments", &answer) {
                     return;
                 }
-                match answer {
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Ok(Reply::Done(created)) => {
-                        window.close_dialog(cx);
-                        page.update(cx, |page, cx| {
-                            if editing {
-                                page.edited(window, cx)
-                            } else {
-                                page.created(&created, window, cx)
-                            }
-                        })
-                        .ok();
-                    }
-                    Err(_) => {}
+                if let Ok(Reply::Done(created)) = answer {
+                    window.close_dialog(cx);
+                    page.update(cx, |page, cx| {
+                        if editing {
+                            page.edited(window, cx)
+                        } else {
+                            page.created(&created, window, cx)
+                        }
+                    })
+                    .ok();
                 }
                 cx.notify();
             })
@@ -444,7 +437,7 @@ impl Render for CreateArena {
                         )),
                 )
             })
-            .when(self.reconnect, |form| {
+            .when(self.creating.needs_reconnect(), |form| {
                 form.child(widgets::reconnect_banner(
                     "arena-reconnect",
                     format!("Connect @{} again to allow creating tournaments", self.account),
