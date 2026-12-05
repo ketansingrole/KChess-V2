@@ -15,15 +15,15 @@ use crate::keyed::Keyed;
 
 pub const DAY_MS: f64 = 86_400_000.0;
 /// A new line's ease, and the most it recovers to.
-pub const START_EASE: f64 = 2.5;
-pub const MIN_EASE: f64 = 1.3;
-pub const MAX_INTERVAL_DAYS: f64 = 365.0;
+pub(crate) const START_EASE: f64 = 2.5;
+pub(crate) const MIN_EASE: f64 = 1.3;
+pub(crate) const MAX_INTERVAL_DAYS: f64 = 365.0;
 pub const SCHEDULE_VERSION: u64 = 1;
 /// Repertoires (keys) kept, lines per repertoire, and a key's and a line's longest text.
-pub const MAX_KEYS: usize = 200;
-pub const MAX_LINES: usize = 2000;
-pub const MAX_KEY_CHARS: usize = 200;
-pub const MAX_LINE_CHARS: usize = 1300;
+pub(crate) const MAX_KEYS: usize = 200;
+pub(crate) const MAX_LINES: usize = 2000;
+pub(crate) const MAX_KEY_CHARS: usize = 200;
+pub(crate) const MAX_LINE_CHARS: usize = 1300;
 
 /// Every repertoire's schedule: `key` → line → card.
 pub type RepertoireSchedule = Keyed<Keyed<Card>>;
@@ -56,7 +56,7 @@ impl Card {
     /// ease falls. A right answer on a due (or new) line moves it out 1 day, then 6, then by its
     /// ease; a right answer before the line is due leaves the schedule as it was, so drilling
     /// at will does not push lines out.
-    pub fn review(previous: Option<&Card>, correct: bool, now: f64) -> Card {
+    pub(crate) fn review(previous: Option<&Card>, correct: bool, now: f64) -> Card {
         let card = previous.copied().unwrap_or(Card {
             interval: 0.0,
             ease: START_EASE,
@@ -147,7 +147,7 @@ pub fn valid_line(line: &str) -> bool {
 }
 
 /// The tag a line from a non-standard start carries: FNV-1a of the root FEN, as 8 hex digits.
-pub fn root_tag(fen: &str) -> String {
+pub(crate) fn root_tag(fen: &str) -> String {
     let hash = fen.bytes().fold(0x811c_9dc5_u32, |hash, byte| {
         (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
     });
@@ -155,7 +155,7 @@ pub fn root_tag(fen: &str) -> String {
 }
 
 /// A line's name from its root position and its moves' path.
-pub fn line_id(root_fen: &str, standard: bool, path: &str) -> String {
+pub(crate) fn line_id(root_fen: &str, standard: bool, path: &str) -> String {
     if standard {
         path.to_string()
     } else {

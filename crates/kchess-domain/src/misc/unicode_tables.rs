@@ -2,7 +2,7 @@
 //! `patterns::tests::unicode_tables_match_regex_syntax`; do not edit by hand.
 
 #[rustfmt::skip]
-pub const LETTERS: &[(char, char)] = &[
+pub(crate) const LETTERS: &[(char, char)] = &[
     ('\u{41}', '\u{5a}'),
     ('\u{61}', '\u{7a}'),
     ('\u{aa}', '\u{aa}'),
@@ -683,7 +683,7 @@ pub const LETTERS: &[(char, char)] = &[
 ];
 
 #[rustfmt::skip]
-pub const NUMBERS: &[(char, char)] = &[
+pub(crate) const NUMBERS: &[(char, char)] = &[
     ('\u{30}', '\u{39}'),
     ('\u{b2}', '\u{b3}'),
     ('\u{b9}', '\u{b9}'),

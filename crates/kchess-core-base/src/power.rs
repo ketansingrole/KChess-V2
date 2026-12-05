@@ -36,7 +36,7 @@ mod os {
     }
 
     /// IOKit names the source the computer draws from: "AC Power", "Battery Power" or "UPS Power".
-    pub fn on_battery() -> bool {
+    pub(crate) fn on_battery() -> bool {
         // SAFETY: the snapshot is an owned CF object (the Copy rule), checked for null and
         // released once, after its last use.
         let snapshot = unsafe { IOPSCopyPowerSourcesInfo() };
@@ -65,7 +65,7 @@ mod os {
     use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 
     /// `ACLineStatus` is 0 off the mains, 1 on it and 255 when Windows cannot tell.
-    pub fn on_battery() -> bool {
+    pub(crate) fn on_battery() -> bool {
         // SAFETY: SYSTEM_POWER_STATUS is plain data, so all zeros is a valid value.
         let mut status: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
         // SAFETY: `status` is a valid, writable SYSTEM_POWER_STATUS for the whole call.
@@ -76,14 +76,14 @@ mod os {
 
 #[cfg(target_os = "linux")]
 mod os {
-    pub fn on_battery() -> bool {
+    pub(crate) fn on_battery() -> bool {
         super::supplies_on_battery(std::path::Path::new("/sys/class/power_supply"))
     }
 }
 
 #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
 mod os {
-    pub fn on_battery() -> bool {
+    pub(crate) fn on_battery() -> bool {
         false
     }
 }

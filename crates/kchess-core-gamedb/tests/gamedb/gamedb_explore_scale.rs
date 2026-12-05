@@ -7,8 +7,8 @@
 use std::time::{Duration, Instant};
 
 use kchess_contracts::types::{DatabaseSource, LookupOptions};
+use kchess_core_base::host::Config;
 use kchess_core_gamedb::gamedb::{GameDbService, schema};
-use kchess_core_gamedb::host::Config;
 
 use crate::support;
 

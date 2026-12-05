@@ -37,7 +37,7 @@ pub fn trim(s: &str) -> &str {
 }
 
 /// `/^\s*$/.test(s)`
-pub fn is_blank(s: &str) -> bool {
+pub(crate) fn is_blank(s: &str) -> bool {
     s.chars().all(is_space)
 }
 
@@ -60,7 +60,7 @@ pub fn slice_utf16(s: &str, max: usize) -> &str {
 }
 
 /// `typeof v === 'string' && v.length <= max`
-pub fn text(v: Option<&Value>, max: usize) -> Option<&str> {
+pub(crate) fn text(v: Option<&Value>, max: usize) -> Option<&str> {
     match v {
         Some(Value::String(s)) if utf16_len(s) <= max => Some(s),
         _ => None,
@@ -75,7 +75,7 @@ pub fn string(v: Option<&Value>) -> Option<&str> {
 }
 
 /// `Number.isFinite(v)`: a number (JSON numbers are always finite).
-pub fn finite(v: Option<&Value>) -> Option<f64> {
+pub(crate) fn finite(v: Option<&Value>) -> Option<f64> {
     match v {
         Some(Value::Number(n)) => n.as_f64(),
         _ => None,
@@ -83,7 +83,7 @@ pub fn finite(v: Option<&Value>) -> Option<f64> {
 }
 
 /// `Number.isInteger(v)`
-pub fn integer(v: Option<&Value>) -> Option<f64> {
+pub(crate) fn integer(v: Option<&Value>) -> Option<f64> {
     finite(v).filter(|n| n.fract() == 0.0)
 }
 
@@ -120,7 +120,7 @@ pub fn round(x: f64) -> f64 {
 }
 
 /// `Math.max(a, b)`: NaN wins, and +0 is larger than −0.
-pub fn max(a: f64, b: f64) -> f64 {
+pub(crate) fn max(a: f64, b: f64) -> f64 {
     if a.is_nan() || b.is_nan() {
         f64::NAN
     } else if a > b || (a == b && a.is_sign_positive()) {
@@ -131,7 +131,7 @@ pub fn max(a: f64, b: f64) -> f64 {
 }
 
 /// `Math.min(a, b)`: NaN wins, and −0 is smaller than +0.
-pub fn min(a: f64, b: f64) -> f64 {
+pub(crate) fn min(a: f64, b: f64) -> f64 {
     if a.is_nan() || b.is_nan() {
         f64::NAN
     } else if a < b || (a == b && a.is_sign_negative()) {
@@ -270,7 +270,7 @@ pub fn number_to_json(n: f64) -> Value {
 
 /// `JSON.stringify(value)`: compact, with JavaScript's number text and key order (integer-like
 /// keys first, in order, then the rest as they were written).
-pub fn stringify(value: &Value) -> String {
+pub(crate) fn stringify(value: &Value) -> String {
     let mut out = String::new();
     write_json(value, &mut out);
     out

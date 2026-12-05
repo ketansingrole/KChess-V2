@@ -229,7 +229,7 @@ pub struct Policy {
 }
 
 /// A clock in milliseconds.
-pub type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
+pub(crate) type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 
 /// Milliseconds of a monotonic clock.
 fn monotonic_ms() -> i64 {
@@ -349,21 +349,21 @@ impl Policy {
         })
     }
 
-    pub fn timeout(&self) -> Duration {
+    pub(crate) fn timeout(&self) -> Duration {
         self.timeout
     }
 
-    pub fn http(&self) -> &crate::net::Http {
+    pub(crate) fn http(&self) -> &crate::net::Http {
         &self.http
     }
 
     /// Ends with the core: requests are cancelled by it unless given another token.
-    pub fn lifetime(&self) -> &CancellationToken {
+    pub(crate) fn lifetime(&self) -> &CancellationToken {
         &self.lifetime
     }
 
     /// The epoch of `account` (lowercase). Usage started under an older epoch is dropped.
-    pub fn epoch(&self, account: &str) -> u64 {
+    pub(crate) fn epoch(&self, account: &str) -> u64 {
         lock(&self.accounting)
             .epochs
             .get(&account.to_lowercase())
@@ -401,7 +401,7 @@ impl Policy {
     }
 
     /// The body of a response, passed through with its bytes counted against `usage`.
-    pub fn metered<S, B, E>(
+    pub(crate) fn metered<S, B, E>(
         self: &Arc<Self>,
         body: S,
         usage: &Usage,

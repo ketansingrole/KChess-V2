@@ -120,7 +120,10 @@ pub struct Spectators {
 }
 
 impl Spectators {
-    pub fn new(lichess: Arc<crate::lichess::accounts::Lichess>, host: Arc<dyn Host>) -> Spectators {
+    pub(crate) fn new(
+        lichess: Arc<crate::lichess::accounts::Lichess>,
+        host: Arc<dyn Host>,
+    ) -> Spectators {
         Spectators {
             games: GameStreams::new(Arc::clone(&lichess), Arc::clone(&host)),
             lichess,

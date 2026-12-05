@@ -12,7 +12,7 @@ use serde_json::Value;
 
 /// A string of at most `MAX` UTF-16 code units.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Text<const MAX: usize>(pub String);
+pub(crate) struct Text<const MAX: usize>(pub String);
 
 impl<'de, const MAX: usize> Deserialize<'de> for Text<MAX> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -39,7 +39,7 @@ impl<const MAX: usize> std::ops::Deref for Text<MAX> {
 
 /// A whole number of milliseconds read from any JSON number (the fraction is dropped).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Millis(pub i64);
+pub(crate) struct Millis(pub i64);
 
 impl<'de> Deserialize<'de> for Millis {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -49,7 +49,7 @@ impl<'de> Deserialize<'de> for Millis {
 
 /// A value that reads as `T` when it has that shape, and as None otherwise (never an error).
 #[derive(Clone, Debug, PartialEq)]
-pub struct Loose<T>(pub Option<T>);
+pub(crate) struct Loose<T>(pub Option<T>);
 
 impl<T> Default for Loose<T> {
     fn default() -> Self {
@@ -65,16 +65,16 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Loose<T> {
 
 /// A list whose entries are read one by one: absent or of another shape, it is empty, and an
 /// entry that does not read is skipped by [`each`].
-pub type List<T> = Loose<Vec<Loose<T>>>;
+pub(crate) type List<T> = Loose<Vec<Loose<T>>>;
 
 /// The entries of `list` that read.
-pub fn each<T>(list: &List<T>) -> impl Iterator<Item = &T> {
+pub(crate) fn each<T>(list: &List<T>) -> impl Iterator<Item = &T> {
     list.0.iter().flatten().filter_map(|entry| entry.0.as_ref())
 }
 
 /// A JSON object as its entries, in the order Lichess sent them.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Entries<T>(pub Vec<(String, T)>);
+pub(crate) struct Entries<T>(pub Vec<(String, T)>);
 
 impl<T> Default for Entries<T> {
     fn default() -> Self {
@@ -90,7 +90,7 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Entries<T> {
 
 /// For an optional key that must not be null: with `#[serde(default)]` an absent key is None,
 /// a present one must read as `T`.
-pub fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+pub(crate) fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: Deserializer<'de>,
     T: Deserialize<'de>,
@@ -99,7 +99,7 @@ where
 }
 
 /// `value` read as `T`, or None when it does not have that shape.
-pub fn read<T: DeserializeOwned>(value: &Value) -> Option<T> {
+pub(crate) fn read<T: DeserializeOwned>(value: &Value) -> Option<T> {
     T::deserialize(value).ok()
 }
 

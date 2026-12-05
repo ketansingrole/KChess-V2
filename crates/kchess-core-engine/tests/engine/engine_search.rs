@@ -206,7 +206,7 @@ async fn windows_play_their_own_computer_games_side_by_side() {
     // taken its turn by the time this returns.
     let in_window = |connection: u64, movetime: u64| {
         let search = search.clone();
-        let mut asked = Box::pin(kchess_core_engine::connection::scope(
+        let mut asked = Box::pin(kchess_core_base::connection::scope(
             connection,
             async move {
                 search
@@ -471,7 +471,7 @@ async fn stopping_a_human_move_stops_its_search() {
         },
     )
     .await;
-    search.stop_connection(kchess_core_engine::connection::current_or_app());
+    search.stop_connection(kchess_core_base::connection::current_or_app());
     let stopped = running
         .await
         .expect("the task finishes")
@@ -540,7 +540,7 @@ async fn stopping_a_best_line_stops_its_search() {
         },
     )
     .await;
-    search.stop_connection(kchess_core_engine::connection::current_or_app());
+    search.stop_connection(kchess_core_base::connection::current_or_app());
     let stopped = running
         .await
         .expect("the task finishes")

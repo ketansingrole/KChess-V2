@@ -25,7 +25,7 @@ pub struct Rgb(pub f64, pub f64, pub f64);
 
 impl Rgb {
     /// `#rgb` or `#rrggbb`.
-    pub fn parse(text: &str) -> Option<Rgb> {
+    pub(crate) fn parse(text: &str) -> Option<Rgb> {
         let hex = text.trim().strip_prefix('#')?;
         let digit = |i: usize, width: usize| -> Option<f64> {
             let part = hex.get(i..i + width)?;
@@ -40,7 +40,7 @@ impl Rgb {
     }
 
     /// `color-mix(in srgb, self share%, other)`.
-    pub fn mix(self, share: f64, other: Rgb) -> Rgb {
+    pub(crate) fn mix(self, share: f64, other: Rgb) -> Rgb {
         let p = share / 100.0;
         let blend = |a: f64, b: f64| a * p + b * (1.0 - p);
         Rgb(
@@ -71,7 +71,7 @@ impl Rgb {
 
     /// This color, or the least mix of it toward `toward` that reaches `ratio` against `against`
     /// (`toward` itself when nothing short of it does).
-    pub fn at_least(self, ratio: f64, toward: Rgb, against: Rgb) -> Rgb {
+    pub(crate) fn at_least(self, ratio: f64, toward: Rgb, against: Rgb) -> Rgb {
         (0..=100)
             .map(|share| toward.mix(f64::from(share), self))
             .find(|mixed| mixed.contrast(against) >= ratio)
@@ -79,7 +79,7 @@ impl Rgb {
     }
 
     /// `#rrggbb`, each channel rounded to the nearest step.
-    pub fn hex(self) -> String {
+    pub(crate) fn hex(self) -> String {
         let channel = |value: f64| value.round().clamp(0.0, 255.0) as u8;
         format!(
             "#{:02x}{:02x}{:02x}",
@@ -91,9 +91,9 @@ impl Rgb {
 }
 
 /// The least contrast with the background muted text (`--ui-text-muted`) has.
-pub const MUTED_CONTRAST: f64 = 7.0;
+pub(crate) const MUTED_CONTRAST: f64 = 7.0;
 /// The least contrast with the background dimmed text (`--ui-text-dimmed`) has: WCAG AA.
-pub const DIMMED_CONTRAST: f64 = 4.5;
+pub(crate) const DIMMED_CONTRAST: f64 = 4.5;
 
 /// The color names `colors` resolves, as the CSS variables they set.
 pub const NAMES: &[&str] = &[

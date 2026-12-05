@@ -6,7 +6,7 @@ use super::Outcome;
 /// Games of one event name more than this many days apart belong to different editions: the
 /// longest pause a single event takes, a month between a team league's rounds included, stays
 /// well inside it, while the next year's edition is far beyond it.
-pub const EDITION_GAP: u32 = 60;
+pub(crate) const EDITION_GAP: u32 = 60;
 
 /// A day number for a `YYYYMMDD` date key, close enough to the calendar to measure gaps of weeks:
 /// every month counts 31 days, an unknown month or day its first. `None` when the year is unknown.
@@ -155,7 +155,7 @@ const DP: [i32; 51] = [
 ];
 
 /// The FIDE performance rating of a score `fraction` (0 to 1) against opponents rated `average`.
-pub fn performance(average: f64, fraction: f64) -> i32 {
+pub(crate) fn performance(average: f64, fraction: f64) -> i32 {
     let percent = (fraction.clamp(0.0, 1.0) * 100.0).round() as i32;
     let difference = if percent >= 50 {
         DP[(percent - 50) as usize]

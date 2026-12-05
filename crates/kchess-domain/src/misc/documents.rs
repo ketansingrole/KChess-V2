@@ -12,9 +12,6 @@ use crate::training::repetition::RepertoireMisses;
 use crate::tree::{self, TreeNode};
 use crate::variant::Variant;
 
-/// A document check: the arguments, normalized, or the message it rejected them with.
-pub type Check = fn(Vec<J>) -> Result<J, String>;
-
 fn arg(args: &[J], i: usize) -> &J {
     args.get(i).unwrap_or(&J::Undef)
 }

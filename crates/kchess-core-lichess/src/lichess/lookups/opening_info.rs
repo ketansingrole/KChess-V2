@@ -116,7 +116,7 @@ pub(crate) fn description_blocks(extract: &str) -> Vec<DescriptionBlock> {
 
 /// Monthly shares of a line's last move: its games over the games at the position before it.
 /// Months with fewer than `MIN_MONTH_GAMES` games at the earlier position are left out.
-pub fn popularity(parent: &Value, child: &Value) -> Vec<PopularityMonth> {
+pub(crate) fn popularity(parent: &Value, child: &Value) -> Vec<PopularityMonth> {
     let months = |raw: &Value| -> Vec<(String, i64)> {
         raw.get("history")
             .and_then(Value::as_array)

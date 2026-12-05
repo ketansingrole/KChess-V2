@@ -44,7 +44,7 @@ impl Validate for ChapterName {
 }
 
 /// The messages of a move list as sent: the list's own, and `Invalid move.` for an item.
-pub fn move_list_messages(keys: &[&str]) -> Msg {
+pub(crate) fn move_list_messages(keys: &[&str]) -> Msg {
     match keys {
         [] => Some("Invalid move list."),
         _ => Some("Invalid move."),
@@ -52,7 +52,7 @@ pub fn move_list_messages(keys: &[&str]) -> Msg {
 }
 
 /// UCI moves, no more than a game holds.
-pub fn move_list(moves: &[String]) -> Result<(), Refusal> {
+pub(crate) fn move_list(moves: &[String]) -> Result<(), Refusal> {
     for played in moves {
         uci(played)?;
     }
