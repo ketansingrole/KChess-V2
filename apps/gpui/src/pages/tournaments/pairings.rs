@@ -101,7 +101,6 @@ pub struct BulkPairings {
     loading: Loading,
     /// An action on a pairing or a game, or the scheduling of one, while Lichess answers.
     acting: Loading,
-    reconnect: bool,
     form: Option<Form>,
     _subscriptions: Vec<Subscription>,
 }
@@ -114,7 +113,6 @@ impl BulkPairings {
                 list: None,
                 loading: Loading::default(),
                 acting: Loading::default(),
-                reconnect: false,
                 form: None,
                 _subscriptions: Vec::new(),
             };
@@ -138,18 +136,15 @@ impl BulkPairings {
         let request = cx.global::<AppCore>().request(calls::BulkPairings {
             account: Username(self.account.clone()),
         });
-        self.loading.load(
+        self.loading.load_reply(
             cx,
             "bulk-pairings",
             |view: &mut BulkPairings| &mut view.loading,
             request,
-            |view, answer, _| match answer {
-                Ok(Reply::Done(list)) => {
-                    view.reconnect = false;
+            |view, answer, _| {
+                if let Ok(Reply::Done(list)) = answer {
                     view.list = Some(list);
                 }
-                Ok(Reply::NeedsReconnect) => view.reconnect = true,
-                Err(_) => {}
             },
         );
     }
@@ -172,7 +167,7 @@ impl BulkPairings {
         cx.spawn_in(window, async move |this, cx| {
             let answer = request.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.acting.settle(turn, "bulk-pairings", &answer) {
+                if !this.acting.settle_reply(turn, "bulk-pairings", &answer) {
                     return;
                 }
                 match answer {
@@ -180,7 +175,8 @@ impl BulkPairings {
                         done(this, value, window, cx);
                         this.refresh(cx);
                     }
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
+                    // Asked to reconnect: `reconnect_notice` says so.
+                    Ok(_) => {}
                     Err(_) => this.refresh(cx),
                 }
                 cx.notify();
@@ -439,29 +435,17 @@ impl BulkPairings {
         );
     }
 
+    /// Reading the list or acting on it asked the account to connect again.
+    fn needs_reconnect(&self) -> bool {
+        self.loading.needs_reconnect() || self.acting.needs_reconnect()
+    }
+
     fn reconnect_notice(&self) -> Option<AnyElement> {
-        self.reconnect.then(|| {
-            widgets::StatusBanner::new(
-                widgets::Tone::Alert,
-                icon("key-round"),
-                "Lichess needs a new permission".into(),
-            )
-            .detail(format!("Connect @{} again to allow bulk pairings", self.account).into())
-            .extra(
-                h_flex()
-                    .child(
-                        Button::new("bulk-reconnect")
-                            .small()
-                            .outline()
-                            .icon(icon("log-in"))
-                            .label("Reconnect")
-                            .on_click(|_, window, cx| {
-                                window.close_dialog(cx);
-                                crate::accounts::handle(cx)
-                                    .update(cx, |accounts, cx| accounts.connect(window, cx))
-                            }),
-                    )
-                    .into_any_element(),
+        self.needs_reconnect().then(|| {
+            widgets::reconnect_banner(
+                "bulk-reconnect",
+                format!("Connect @{} again to allow bulk pairings", self.account),
+                true,
             )
             .into_any_element()
         })
@@ -642,7 +626,7 @@ impl BulkPairings {
         let players = Self::players(cx);
         let bulks = self.list.clone().unwrap_or_default();
         let status = if self.list.is_none() {
-            (!self.reconnect).then_some("Loading…")
+            (!self.needs_reconnect()).then_some("Loading…")
         } else if bulks.is_empty() {
             Some("None scheduled")
         } else {
@@ -680,7 +664,7 @@ impl BulkPairings {
                         .icon(icon("plus"))
                         .label("New bulk pairing")
                         // Two players at least, each a connected account.
-                        .disabled(players.len() < 2 || self.reconnect)
+                        .disabled(players.len() < 2 || self.needs_reconnect())
                         .on_click(cx.listener(|this, _, window, cx| this.new_pairing(window, cx)))
                         .into_any_element(),
                 ],
