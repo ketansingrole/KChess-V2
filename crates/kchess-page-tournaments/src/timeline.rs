@@ -10,12 +10,12 @@ use kchess_contracts::Speed;
 use kchess_contracts::types::{TournamentStatus, TournamentSummary};
 
 use super::{TournamentsPage, control};
-use crate::assets::icon;
-use crate::theme::{Palette, radii, tint};
-use crate::widgets;
-use crate::widgets::KeyboardFocus as _;
-use crate::widgets::Pressable as _;
+use kchess_ui::icon;
+use kchess_ui::theme::{Palette, radii, tint};
 use kchess_ui_board::event_rows::{describe, event_row, perf_icon};
+use kchess_ui_board::widgets;
+use kchess_ui_board::widgets::KeyboardFocus as _;
+use kchess_ui_board::widgets::Pressable as _;
 
 const MINUTE: f64 = 60_000.;
 /// About this much of the schedule fits across the box, so the scale follows the window.
@@ -38,7 +38,7 @@ const SPEEDS: [Speed; 5] = [
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Category {
+pub(crate) enum Category {
     Standard,
     Special,
     Capped,
@@ -52,7 +52,7 @@ const CATEGORIES: [(Category, &str, u32); 4] = [
     (Category::Variant, "Variants", 0x7f5232),
 ];
 
-pub fn category_of(arena: &TournamentSummary) -> Category {
+pub(crate) fn category_of(arena: &TournamentSummary) -> Category {
     if max_rating(arena).is_some() {
         return Category::Capped;
     }
@@ -127,7 +127,7 @@ fn series_of(arena: &TournamentSummary) -> String {
 
 /// The times the schedule spans: an hour before now to the last arena (3 to 8 hours ahead),
 /// on ten-minute marks.
-pub fn range(arenas: &[TournamentSummary], now: f64) -> (f64, f64) {
+pub(crate) fn range(arenas: &[TournamentSummary], now: f64) -> (f64, f64) {
     let ten = 10. * MINUTE;
     let start = ((now - BEFORE_NOW) / ten).floor() * ten;
     let latest = arenas.iter().map(end_of).fold(now + MIN_AHEAD, f64::max);
@@ -137,7 +137,10 @@ pub fn range(arenas: &[TournamentSummary], now: f64) -> (f64, f64) {
 
 /// Packs arenas into rows the way Lichess does: by group, in start order, each on the row that
 /// last held the same series when it fits, otherwise on the first row with room.
-pub fn rows(arenas: &[TournamentSummary], (start, end): (f64, f64)) -> Vec<Vec<TournamentSummary>> {
+pub(crate) fn rows(
+    arenas: &[TournamentSummary],
+    (start, end): (f64, f64),
+) -> Vec<Vec<TournamentSummary>> {
     let mut visible: Vec<&TournamentSummary> = arenas
         .iter()
         .filter(|arena| end_of(arena) > start && start_of(arena) < end)
@@ -192,7 +195,7 @@ pub fn rows(arenas: &[TournamentSummary], (start, end): (f64, f64)) -> Vec<Vec<T
 }
 
 /// The colour key, beside the page's controls.
-pub fn legend(palette: &Palette) -> impl IntoElement {
+pub(crate) fn legend(palette: &Palette) -> impl IntoElement {
     h_flex()
         .id("tournaments-legend")
         .test_support()
@@ -399,6 +402,7 @@ impl TournamentsPage {
         );
         h_flex()
             .id(("arena", index))
+            .test_support()
             .role(Role::Button)
             .keyboard_focus(palette.primary)
             .aria_label(describe(arena))
@@ -503,7 +507,7 @@ fn ticks((start, end): (f64, f64), x: impl Fn(f64) -> f32) -> Vec<(f32, bool, St
     let mut ticks = Vec::new();
     let mut time = start;
     while time <= end {
-        let local = crate::dates::local(time);
+        let local = kchess_ui::dates::local(time);
         let hour = local.as_ref().is_some_and(|local| local.minute() == 0);
         let label = local
             .map(|local| {

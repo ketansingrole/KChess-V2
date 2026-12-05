@@ -812,6 +812,7 @@ impl PageView for OnlinePage {
         match link {
             Link::Challenge(id) => open_challenge(&id, window, cx),
             Link::ChallengePlayer(username) => self.challenge(&username, window, cx),
+            Link::OnlineGame(id) => open_game(&id, cx),
             _ => {}
         }
     }
@@ -839,8 +840,10 @@ impl PageView for OnlinePage {
     }
 }
 
-/// A live Lichess game of the account's on Play on Lichess.
-pub fn open_game(id: &str, window: &mut Window, cx: &mut App) {
+/// A live Lichess game of the account's on Play on Lichess, as `Link::OnlineGame` asks. The
+/// shell has opened the page before it follows the link: opening it again from here, inside the
+/// page's own update, read the page while it was being updated and panicked.
+fn open_game(id: &str, cx: &mut App) {
     let online = crate::online::handle(cx);
     let (shown, account) = {
         let online = online.read(cx);
@@ -857,7 +860,6 @@ pub fn open_game(id: &str, window: &mut Window, cx: &mut App) {
         let id = id.to_string();
         online.update(cx, |online, cx| online.open(&account, &id, cx));
     }
-    crate::shell::open(Page::Online, window, cx);
 }
 
 /// Look for a real-time game on Lichess, from Quick Pick.
