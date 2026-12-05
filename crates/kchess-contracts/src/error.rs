@@ -153,7 +153,8 @@ mod tests {
                 "conflict",
                 "elsewhere",
                 "noPuzzleDatabase",
-                "withheld"
+                "withheld",
+                "damaged"
             ]
         );
         for &kind in ErrorKind::ALL {
