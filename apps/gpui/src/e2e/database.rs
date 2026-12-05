@@ -674,6 +674,22 @@ fn the_broadcast_games_are_downloaded_and_listed(cx: &mut gpui_kit::TestAppConte
     });
 }
 
+/// Every test's disk has room, whatever the disk running it has: one filled by a build made a
+/// download ask first, and the test waited for an answer it never gave.
+#[gpui_kit::test]
+fn a_test_has_room_whatever_the_real_disk_has(cx: &mut gpui_kit::TestAppContext) {
+    let app = Harness::start(cx);
+    let free = app.cx.update(|cx| {
+        cx.try_global::<kchess_ui_board::room::PinnedFreeSpace>()
+            .map(|pinned| pinned.0)
+    });
+    let broadcasts = 100 * 1024 * 1024 * 1024;
+    assert_eq!(
+        kchess_ui_board::room::short_of_room(free, Some(broadcasts)),
+        None
+    );
+}
+
 /// With the disk almost full, a download asks first, saying how much is free: Cancel leaves
 /// everything as it was, and Download anyway downloads.
 #[gpui_kit::test]

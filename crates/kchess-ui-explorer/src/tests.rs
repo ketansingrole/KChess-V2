@@ -1,7 +1,11 @@
-use super::{Layout, PositionExplorer, Prefs, category, toggled};
+use super::{
+    Layout, PositionExplorer, Prefs, answers, category, database_heading, holds_variant,
+    looked_up_variant, toggled, variants_only,
+};
 use crate::widgets::speed_label;
 use gpui_kit::AppContext as _;
 use kchess_contracts::types::{PositionLookupKind, Speed};
+use kchess_domain::variant::Variant;
 use kchess_ui_board::testing::Started;
 use shakmaty::Color;
 
@@ -182,6 +186,77 @@ fn stored_preferences_still_load() {
 }
 
 #[test]
+fn chess960_is_looked_up_as_standard_chess() {
+    assert!(!variants_only(None));
+    assert!(!variants_only(Some(Variant::Chess960)));
+    assert!(variants_only(Some(Variant::Atomic)));
+    for kind in [
+        PositionLookupKind::Masters,
+        PositionLookupKind::Tablebase,
+        PositionLookupKind::Database,
+    ] {
+        assert!(answers(kind, Some(Variant::Chess960)), "{kind:?}");
+        assert!(answers(kind, None), "{kind:?}");
+    }
+}
+
+#[test]
+fn a_variants_positions_are_answered_only_by_the_databases_that_hold_it() {
+    assert!(answers(PositionLookupKind::Opening, Some(Variant::Horde)));
+    assert!(answers(PositionLookupKind::Player, Some(Variant::Horde)));
+    assert!(!answers(PositionLookupKind::Masters, Some(Variant::Horde)));
+    assert!(!answers(PositionLookupKind::Database, Some(Variant::Horde)));
+    // The tablebase has Atomic and Antichess endings, and no others.
+    assert!(answers(
+        PositionLookupKind::Tablebase,
+        Some(Variant::Atomic)
+    ));
+    assert!(answers(
+        PositionLookupKind::Tablebase,
+        Some(Variant::Antichess)
+    ));
+    assert!(!answers(
+        PositionLookupKind::Tablebase,
+        Some(Variant::Crazyhouse)
+    ));
+    assert!(!holds_variant(
+        PositionLookupKind::Masters,
+        Variant::Chess960
+    ));
+}
+
+#[test]
+fn a_lookup_names_the_variant_only_where_the_database_holds_it() {
+    assert_eq!(
+        looked_up_variant(PositionLookupKind::Opening, Some(Variant::Crazyhouse)),
+        Some(Variant::Crazyhouse)
+    );
+    assert_eq!(
+        looked_up_variant(PositionLookupKind::Masters, Some(Variant::Chess960)),
+        None
+    );
+    assert_eq!(looked_up_variant(PositionLookupKind::Player, None), None);
+}
+
+#[test]
+fn a_game_databases_heading_names_it_and_the_player_searched_for() {
+    assert_eq!(database_heading(Some("Mine".into()), "  "), "Mine");
+    assert_eq!(
+        database_heading(Some("Mine".into()), " Carlsen "),
+        "Mine · Carlsen"
+    );
+    assert_eq!(database_heading(None, ""), "Game database");
+}
+
+#[test]
+fn the_grid_follows_every_move_and_offers_no_tablebase() {
+    assert!(Layout::Grid.always_follows() && !Layout::List.always_follows());
+    assert!(!Layout::Grid.offers(PositionLookupKind::Tablebase));
+    assert!(Layout::Grid.offers(PositionLookupKind::Masters));
+    assert!(Layout::List.offers(PositionLookupKind::Tablebase));
+}
+
+#[test]
 fn a_tablebase_result_reads_from_either_side() {
     assert_eq!(category("cursed-win", false), "cursed win");
     assert_eq!(category("win", true), "loss");
@@ -302,6 +377,34 @@ fn only_the_game_opened_last_reaches_the_analysis_board(cx: &mut gpui_kit::TestA
     held.release_one(0);
     app.cx().run_until_parked();
     assert_eq!(*asked.opened.borrow(), ["[Site \"gameB\"] *"]);
+}
+
+/// Two listed games guessed one after the other: only the later is guessed, whichever PGN
+/// arrives first. Game A asked for, then game B, opened Guess the move on B and then on A.
+#[gpui_kit::test]
+fn only_the_game_guessed_last_opens(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, script) = Started::scripted(cx);
+    script.on::<calls::ExportGame>(|call| Ok(call.id.0));
+    let (explorer, asked) = explorer_with_pages(&mut app);
+    let held = script.hold::<calls::ExportGame>();
+    app.with_window(|window, cx| {
+        explorer.update(cx, |explorer, cx| {
+            explorer.guess_game(listed("gameA", None), window, cx);
+            explorer.guess_game(listed("gameB", None), window, cx);
+        })
+    });
+    app.cx().run_until_parked();
+    held.release_one(1);
+    app.cx().run_until_parked();
+    held.release_one(0);
+    app.cx().run_until_parked();
+    assert_eq!(
+        *asked.followed.borrow(),
+        [Link::GuessMoves {
+            pgn: "gameB".into(),
+            side: Some(Color::White),
+        }]
+    );
 }
 
 /// Guessing a listed game's moves follows a link to Guess the move, as the side that won and

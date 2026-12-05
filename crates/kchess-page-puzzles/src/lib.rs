@@ -38,7 +38,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{
-    Puzzle, PuzzleAttempt, PuzzleAttemptOutcome, PuzzleProgress, PuzzleProgressQuery,
+    Puzzle, PuzzleAttempt, PuzzleAttemptOutcome, PuzzleColor, PuzzleDifficulty, PuzzleProgress,
+    PuzzleProgressQuery, PuzzleTrainMode,
 };
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
 use shakmaty::Color;
@@ -131,27 +132,45 @@ impl PageTab for Tab {
 /// A pause on the final position before the next puzzle replaces it.
 const AUTO_NEXT_DELAY: Duration = Duration::from_millis(800);
 
-const MODES: [(&str, &str); 3] = [
-    ("practice", "Practice"),
-    ("offline", "Downloaded"),
-    ("rated", "Rated"),
+const MODES: [(PuzzleTrainMode, &str); 3] = [
+    (PuzzleTrainMode::Practice, "Practice"),
+    (PuzzleTrainMode::Offline, "Downloaded"),
+    (PuzzleTrainMode::Rated, "Rated"),
 ];
-const DIFFICULTIES: [(&str, &str); 5] = [
-    ("easiest", "Easiest"),
-    ("easier", "Easier"),
-    ("normal", "Normal"),
-    ("harder", "Harder"),
-    ("hardest", "Hardest"),
+const DIFFICULTIES: [(PuzzleDifficulty, &str); 5] = [
+    (PuzzleDifficulty::Easiest, "Easiest"),
+    (PuzzleDifficulty::Easier, "Easier"),
+    (PuzzleDifficulty::Normal, "Normal"),
+    (PuzzleDifficulty::Harder, "Harder"),
+    (PuzzleDifficulty::Hardest, "Hardest"),
 ];
-const COLORS: [(&str, &str); 3] = [("random", "Random"), ("white", "White"), ("black", "Black")];
+const COLORS: [(PuzzleColor, &str); 3] = [
+    (PuzzleColor::Random, "Random"),
+    (PuzzleColor::White, "White"),
+    (PuzzleColor::Black, "Black"),
+];
 
 /// What each mode means for the result, where the choice is made.
-fn mode_hint(mode: &str) -> &'static str {
+fn mode_hint(mode: PuzzleTrainMode) -> &'static str {
     match mode {
-        "offline" => "Puzzles downloaded to this computer",
-        "rated" => "Results affect your Lichess rating",
-        _ => "Lichess puzzles, unrated",
+        PuzzleTrainMode::Offline => "Puzzles downloaded to this computer",
+        PuzzleTrainMode::Rated => "Results affect your Lichess rating",
+        PuzzleTrainMode::Practice => "Lichess puzzles, unrated",
     }
+}
+
+/// The difficulty chosen; Normal until one is.
+fn difficulty(cx: &App) -> PuzzleDifficulty {
+    crate::prefs::get(cx)
+        .puzzle_difficulty
+        .unwrap_or(PuzzleDifficulty::Normal)
+}
+
+/// The side chosen; either until one is.
+fn color(cx: &App) -> PuzzleColor {
+    crate::prefs::get(cx)
+        .puzzle_color
+        .unwrap_or(PuzzleColor::Random)
 }
 
 /// What the puzzle panel's buttons do, for Quick Pick to offer the same.
@@ -222,14 +241,8 @@ impl PuzzlesPage {
             .puzzle_angle
             .clone()
             .unwrap_or_else(|| "mix".into());
-        let difficulty = crate::prefs::get(cx)
-            .puzzle_difficulty
-            .clone()
-            .unwrap_or_else(|| "normal".into());
-        let color = crate::prefs::get(cx)
-            .puzzle_color
-            .clone()
-            .unwrap_or_else(|| "random".into());
+        let difficulty = difficulty(cx);
+        let color = color(cx);
         let theme_select = cx.new(|cx| {
             let choices = theme_choices(cx);
             let chosen = choices
@@ -242,10 +255,7 @@ impl PuzzlesPage {
                 .iter()
                 .map(|(_, label)| SharedString::from(*label))
                 .collect(),
-            DIFFICULTIES
-                .iter()
-                .position(|(key, _)| *key == difficulty)
-                .or(Some(2)),
+            DIFFICULTIES.iter().position(|(key, _)| *key == difficulty),
             window,
             cx,
         );
@@ -254,7 +264,7 @@ impl PuzzlesPage {
                 .iter()
                 .map(|(_, label)| SharedString::from(*label))
                 .collect(),
-            COLORS.iter().position(|(key, _)| *key == color).or(Some(0)),
+            COLORS.iter().position(|(key, _)| *key == color),
             window,
             cx,
         );
@@ -317,9 +327,7 @@ impl PuzzlesPage {
                         .map_or(2, |index| index.row);
                     crate::prefs::set(
                         cx,
-                        ViewPreference::PuzzleDifficulty(Some(
-                            DIFFICULTIES[row.min(4)].0.to_string(),
-                        )),
+                        ViewPreference::PuzzleDifficulty(Some(DIFFICULTIES[row.min(4)].0)),
                     );
                     this.load_next(cx);
                 },
@@ -331,10 +339,7 @@ impl PuzzlesPage {
                         .read(cx)
                         .selected_index(cx)
                         .map_or(0, |index| index.row);
-                    crate::prefs::set(
-                        cx,
-                        ViewPreference::PuzzleColor(Some(COLORS[row.min(2)].0.to_string())),
-                    );
+                    crate::prefs::set(cx, ViewPreference::PuzzleColor(Some(COLORS[row.min(2)].0)));
                     this.load_next(cx);
                 },
             ),

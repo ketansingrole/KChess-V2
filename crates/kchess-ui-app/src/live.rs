@@ -183,6 +183,30 @@ where
         cx.notify();
     }
 
+    /// Send `write`, whose answer is this call's own as the write left the profile, and show that
+    /// answer unless a change was made here since (`edit`, `send`, `adopt`, or a later `write`):
+    /// the later change's answer is newer. Two writes answered the other way round once left the
+    /// first one's answer shown, without the second's change. Reads asked before it no longer
+    /// count. The task answers the write's failure, for whoever shows it; the answer shown stays.
+    pub fn write<W>(&mut self, write: W, cx: &mut Context<Self>) -> Task<Result<(), CoreError>>
+    where
+        W: CoreCall<Answer = C::Answer> + Send + 'static,
+    {
+        self.reads.edited();
+        let since = self.reads.edits();
+        let sent = cx.global::<AppCore>().request(write);
+        cx.spawn(async move |this, cx| {
+            let value = sent.await?;
+            this.update(cx, |live, cx| {
+                if !live.reads.edited_since(since) {
+                    live.adopt(value, cx);
+                }
+            })
+            .ok();
+            Ok(())
+        })
+    }
+
     /// Send `write`, showing `change` at once, then read the profile's own answer whether the
     /// write worked or not: a refused one puts back what the profile keeps. A failure is logged
     /// under the live call's area; the task answers the write's answer for whoever wants it.
@@ -410,5 +434,59 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         panic!("timed out waiting for {what}");
+    }
+
+    /// Two writes answered the other way round: the later write's answer shows, and the earlier
+    /// one's, arriving after it, does not put back the alerts it left; a read from before them
+    /// is not shown either.
+    #[gpui_kit::test]
+    fn an_earlier_writes_answer_does_not_replace_a_later_ones(cx: &mut TestAppContext) {
+        use kchess_contracts::check::LichessId;
+        use kchess_contracts::types::BroadcastAlert;
+        let alert = |tour: &str| BroadcastAlert {
+            tour_id: tour.into(),
+            tour_name: tour.into(),
+            round_id: None,
+            round_name: None,
+            told: Vec::new(),
+        };
+        let script = cx.update(crate::scripted::start);
+        let kept = std::sync::Mutex::new(Vec::new());
+        script.on::<calls::SetBroadcastAlert>(move |call| {
+            let mut kept = kept.lock().expect("the alerts");
+            kept.push(alert(&call.tour_id.0));
+            Ok(kept.clone())
+        });
+        let live = cx.update(|cx| {
+            Live::with_source(
+                calls::BroadcastAlerts {},
+                "live-test",
+                |_, _| Box::pin(async { Ok(Vec::new()) }),
+                cx,
+            )
+        });
+        let held = script.hold::<calls::SetBroadcastAlert>();
+        let writes: Vec<_> = ["first", "second"]
+            .into_iter()
+            .map(|tour| {
+                let call = calls::SetBroadcastAlert {
+                    tour_id: LichessId(tour.into()),
+                    on: true,
+                    round_id: None,
+                };
+                live.update(cx, |live, cx| live.write(call, cx))
+            })
+            .collect();
+        cx.run_until_parked();
+        held.release_one(1);
+        cx.run_until_parked();
+        held.release_one(0);
+        cx.run_until_parked();
+        for written in writes {
+            assert!(futures::executor::block_on(written).is_ok());
+        }
+        live.read_with(cx, |live, _| {
+            assert_eq!(live.value(), Some(&vec![alert("first"), alert("second")]));
+        });
     }
 }

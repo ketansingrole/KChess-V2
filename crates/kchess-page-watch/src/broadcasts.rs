@@ -465,29 +465,26 @@ impl WatchPage {
         on: bool,
         cx: &mut Context<Self>,
     ) {
-        let call = cx.global::<AppCore>().request(calls::SetBroadcastAlert {
+        let call = calls::SetBroadcastAlert {
             tour_id: LichessId(tour),
             on,
             round_id: round.map(LichessId),
-        });
+        };
         self.broadcasts.alert_error = None;
+        // The alerts as this write left them show unless a later bell's answer is newer.
+        let written = self
+            .broadcasts
+            .alerts
+            .update(cx, |live, cx| live.write(call, cx));
         cx.spawn(async move |this, cx| {
-            let answer = call.await;
-            // The page may have closed meanwhile.
-            this.update(cx, |this, cx| {
-                match answer {
-                    // Newer than every read asked before it.
-                    Ok(alerts) => this
-                        .broadcasts
-                        .alerts
-                        .update(cx, |live, cx| live.adopt(alerts, cx)),
-                    Err(cause) => {
-                        this.broadcasts.alert_error = Some(crate::loading::failure("watch", &cause))
-                    }
-                }
-                cx.notify();
-            })
-            .ok();
+            if let Err(cause) = written.await {
+                // The page may have closed meanwhile.
+                this.update(cx, |this, cx| {
+                    this.broadcasts.alert_error = Some(crate::loading::failure("watch", &cause));
+                    cx.notify();
+                })
+                .ok();
+            }
         })
         .detach();
     }

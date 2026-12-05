@@ -166,6 +166,9 @@ pub struct DatabasePage {
     typing: Option<Task<()>>,
     /// Its games were refused while help was held back: listed once it is lent.
     refused: Refused,
+    /// The game asked for last to guess the moves of, until it opens: replaced, an earlier one
+    /// asked for answers to no one. Game A asked for, then game B, once opened B and then A.
+    guessing: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -249,6 +252,73 @@ fn year(text: &str) -> Option<i32> {
     (text.len() == 4)
         .then(|| text.parse::<i32>().ok())
         .flatten()
+}
+
+/// A field's text, trimmed; none when it is blank.
+fn typed(text: &str) -> Option<String> {
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+/// The offset and the number of the games on page `page` (from 0) of `page_size` games.
+fn page_window(page: usize, page_size: usize) -> (u32, u32) {
+    (
+        u32::try_from(page.saturating_mul(page_size)).unwrap_or(u32::MAX),
+        u32::try_from(page_size).unwrap_or(20),
+    )
+}
+
+/// What the filters' fields hold, as typed.
+#[derive(Default)]
+struct TypedFilters {
+    player: String,
+    event: String,
+    from: String,
+    to: String,
+    min_moves: String,
+    max_moves: String,
+    material: String,
+    pieces: String,
+}
+
+impl TypedFilters {
+    /// `query` narrowed by what is typed, a player's games on `side`; a field that does not yet
+    /// read as its filter (a year half typed) narrows nothing.
+    fn applied(&self, side: GameDbSide, query: GameDbQuery) -> GameDbQuery {
+        let player = typed(&self.player);
+        GameDbQuery {
+            side: player.as_ref().map(|_| side),
+            player,
+            event: typed(&self.event),
+            year_from: typed(&self.from).and_then(|text| year(&text)),
+            year_to: typed(&self.to).and_then(|text| year(&text)),
+            min_moves: typed(&self.min_moves).and_then(|text| moves(&text)),
+            max_moves: typed(&self.max_moves).and_then(|text| moves(&text)),
+            material: typed(&self.material).and_then(|text| material(&text)),
+            pieces: typed(&self.pieces).and_then(|text| pieces(&text)),
+            ..query
+        }
+    }
+
+    /// Whether anything is typed in a field.
+    fn any(&self) -> bool {
+        [&self.player, &self.event, &self.from, &self.to]
+            .iter()
+            .any(|text| typed(text).is_some())
+            || self.more()
+    }
+
+    /// Whether anything is typed in a field under More filters.
+    fn more(&self) -> bool {
+        [
+            &self.min_moves,
+            &self.max_moves,
+            &self.material,
+            &self.pieces,
+        ]
+        .iter()
+        .any(|text| typed(text).is_some())
+    }
 }
 
 impl DatabasePage {
@@ -461,6 +531,7 @@ impl DatabasePage {
             total: 0,
             loading: Loading::default(),
             refused: Refused::default(),
+            guessing: None,
             _subscriptions: subscriptions,
         };
         page.sync_databases(window, cx);
@@ -522,46 +593,41 @@ impl DatabasePage {
         self.reload(cx);
     }
 
-    fn text(input: &Entity<InputState>, cx: &App) -> Option<String> {
-        let value = input.read(cx).value().trim().to_string();
-        (!value.is_empty()).then_some(value)
+    /// What the filters' fields hold now.
+    fn typed_filters(&self, cx: &App) -> TypedFilters {
+        let read = |input: &Entity<InputState>| input.read(cx).value().to_string();
+        TypedFilters {
+            player: read(&self.player_input),
+            event: read(&self.event_input),
+            from: read(&self.from_input),
+            to: read(&self.to_input),
+            min_moves: read(&self.min_moves_input),
+            max_moves: read(&self.max_moves_input),
+            material: read(&self.material_input),
+            pieces: read(&self.pieces_input),
+        }
     }
 
     /// The search the filters make of database `database`, for the page shown.
     fn query(&self, database: String, cx: &App) -> GameDbQuery {
-        let player = Self::text(&self.player_input, cx);
-        GameDbQuery {
+        let (offset, limit) = page_window(self.page, self.page_size);
+        let query = GameDbQuery {
             database,
-            side: player.as_ref().map(|_| self.side),
-            player,
-            event: Self::text(&self.event_input, cx),
-            year_from: Self::text(&self.from_input, cx).and_then(|text| year(&text)),
-            year_to: Self::text(&self.to_input, cx).and_then(|text| year(&text)),
             min_elo: self.min_elo,
             result: self.result,
             position: self.position.clone(),
-            min_moves: Self::text(&self.min_moves_input, cx).and_then(|text| moves(&text)),
-            max_moves: Self::text(&self.max_moves_input, cx).and_then(|text| moves(&text)),
             speed: self.speed,
-            material: Self::text(&self.material_input, cx).and_then(|text| material(&text)),
             structure: self.structure,
-            pieces: Self::text(&self.pieces_input, cx).and_then(|text| pieces(&text)),
             sort: Some(self.sort),
-            offset: u32::try_from(self.page * self.page_size).unwrap_or(u32::MAX),
-            limit: u32::try_from(self.page_size).unwrap_or(20),
+            offset,
+            limit,
             ..GameDbQuery::default()
-        }
+        };
+        self.typed_filters(cx).applied(self.side, query)
     }
 
     fn filtered(&self, cx: &App) -> bool {
-        [
-            &self.player_input,
-            &self.event_input,
-            &self.from_input,
-            &self.to_input,
-        ]
-        .iter()
-        .any(|input| Self::text(input, cx).is_some())
+        self.typed_filters(cx).any()
             || self.min_elo.is_some()
             || self.result.is_some()
             || self.position.is_some()
@@ -570,16 +636,7 @@ impl DatabasePage {
 
     /// Whether a filter under More filters is set.
     fn more_filtered(&self, cx: &App) -> bool {
-        [
-            &self.min_moves_input,
-            &self.max_moves_input,
-            &self.material_input,
-            &self.pieces_input,
-        ]
-        .iter()
-        .any(|input| Self::text(input, cx).is_some())
-            || self.speed.is_some()
-            || self.structure.is_some()
+        self.typed_filters(cx).more() || self.speed.is_some() || self.structure.is_some()
     }
 
     /// The first page of what the filters now match. The last search's games go at once: kept
@@ -928,7 +985,7 @@ impl DatabasePage {
         } else {
             shakmaty::Color::White
         };
-        cx.spawn_in(window, async move |_, cx| {
+        self.guessing = Some(cx.spawn_in(window, async move |_, cx| {
             let pgn = request.await;
             cx.update(|window, cx| match pgn {
                 Ok(pgn) => {
@@ -945,8 +1002,7 @@ impl DatabasePage {
                 ),
             })
             .ok();
-        })
-        .detach();
+        }));
     }
 
     fn about(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
@@ -970,7 +1026,7 @@ impl DatabasePage {
     }
 
     fn render_toolbar(&self, cx: &mut Context<Self>, palette: &Palette) -> impl IntoElement {
-        let player = Self::text(&self.player_input, cx).is_some();
+        let player = typed(self.player_input.read(cx).value().as_ref()).is_some();
         let chosen = match self.result {
             None => 0,
             Some(GameDbResult::White) => 1,
@@ -1780,9 +1836,131 @@ pub(crate) fn install_tcec(window: &mut Window, cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    use super::DatabasePage;
+    use super::{
+        DatabasePage, GameDbQuery, GameDbSide, GameDbSort, MOST_MOVES, STRUCTURES, TypedFilters,
+        moves, page_window, sort_key, sort_of, speed_of, structure_name, structure_of, year,
+    };
     use gpui_kit::AppContext as _;
+    use kchess_contracts::types::Speed;
     use kchess_ui_nav::link::Link;
+
+    #[test]
+    fn a_year_is_four_digits() {
+        assert_eq!(year(" 1999 "), Some(1999));
+        for not_yet in ["199", "19999", "", "abcd", "20 4"] {
+            assert_eq!(year(not_yet), None, "{not_yet:?}");
+        }
+    }
+
+    #[test]
+    fn a_number_of_moves_is_whole_and_at_most_the_most_a_field_takes() {
+        assert_eq!(moves(" 40 "), Some(40));
+        assert_eq!(moves("0"), Some(0));
+        assert_eq!(moves(&MOST_MOVES.to_string()), Some(MOST_MOVES));
+        assert_eq!(moves(&(MOST_MOVES + 1).to_string()), None);
+        assert_eq!(moves("-1"), None);
+        assert_eq!(moves("4.5"), None);
+    }
+
+    #[test]
+    fn the_sort_is_kept_by_its_key_and_an_unknown_one_is_newest_first() {
+        for sort in [GameDbSort::Newest, GameDbSort::Oldest, GameDbSort::Rating] {
+            assert_eq!(sort_of(sort_key(sort)), sort);
+        }
+        assert_eq!(sort_of("longest"), GameDbSort::Newest);
+    }
+
+    #[test]
+    fn a_speed_filter_reads_its_key_and_any_other_is_any_speed() {
+        assert_eq!(speed_of("ultraBullet"), Some(Speed::UltraBullet));
+        assert_eq!(speed_of("correspondence"), Some(Speed::Correspondence));
+        assert_eq!(speed_of("any"), None);
+    }
+
+    #[test]
+    fn every_pawn_structure_listed_reads_back_with_its_name() {
+        for (key, name) in STRUCTURES.iter().skip(1) {
+            let structure = structure_of(key);
+            assert_eq!(structure.map(|structure| structure.as_str()), Some(*key));
+            assert_eq!(structure.map(structure_name), Some(*name));
+        }
+        assert_eq!(structure_of("any"), None);
+    }
+
+    #[test]
+    fn a_page_starts_after_the_pages_before_it() {
+        assert_eq!(page_window(0, 50), (0, 50));
+        assert_eq!(page_window(3, 20), (60, 20));
+        assert_eq!(page_window(usize::MAX, 200).0, u32::MAX);
+    }
+
+    #[test]
+    fn blank_fields_filter_nothing() {
+        let blank = TypedFilters {
+            player: "  ".into(),
+            event: " ".into(),
+            ..TypedFilters::default()
+        };
+        assert!(!blank.any());
+        assert_eq!(
+            blank.applied(GameDbSide::White, GameDbQuery::default()),
+            GameDbQuery::default()
+        );
+    }
+
+    #[test]
+    fn a_player_is_searched_on_the_side_chosen() {
+        let typed = TypedFilters {
+            player: " Carlsen ".into(),
+            ..TypedFilters::default()
+        };
+        let query = typed.applied(GameDbSide::Black, GameDbQuery::default());
+        assert_eq!(query.player.as_deref(), Some("Carlsen"));
+        assert_eq!(query.side, Some(GameDbSide::Black));
+        assert!(typed.any() && !typed.more());
+    }
+
+    #[test]
+    fn a_field_half_typed_counts_as_a_filter_but_narrows_nothing_yet() {
+        let typed = TypedFilters {
+            from: "19".into(),
+            min_moves: "x".into(),
+            material: "R".into(),
+            ..TypedFilters::default()
+        };
+        assert!(typed.any() && typed.more());
+        let query = typed.applied(GameDbSide::Either, GameDbQuery::default());
+        assert_eq!(query.year_from, None);
+        assert_eq!(query.min_moves, None);
+        assert_eq!(query.material, None);
+    }
+
+    #[test]
+    fn the_typed_filters_narrow_the_search_and_keep_the_rest() {
+        let typed = TypedFilters {
+            event: "Hastings".into(),
+            from: "2001".into(),
+            to: "2010".into(),
+            min_moves: "20".into(),
+            max_moves: "60".into(),
+            material: " R vs B ".into(),
+            ..TypedFilters::default()
+        };
+        let asked = GameDbQuery {
+            database: "own".into(),
+            min_elo: Some(2400),
+            ..GameDbQuery::default()
+        };
+        let query = typed.applied(GameDbSide::Either, asked);
+        assert_eq!(query.database, "own");
+        assert_eq!(query.min_elo, Some(2400));
+        assert_eq!(query.event.as_deref(), Some("Hastings"));
+        assert_eq!((query.year_from, query.year_to), (Some(2001), Some(2010)));
+        assert_eq!((query.min_moves, query.max_moves), (Some(20), Some(60)));
+        assert_eq!(query.material.as_deref(), Some("R vs B"));
+        // No player: no side either.
+        assert_eq!(query.side, None);
+    }
 
     /// Another page's "Games with this position" (the analysis board's) follows a link that
     /// opens this page on the games that reached the position, without naming this crate.
@@ -1804,6 +1982,62 @@ mod tests {
         assert_eq!(
             *shell.opened.borrow(),
             [format!("Database:GamesAt({fen:?})")]
+        );
+    }
+
+    /// Two games guessed one after the other: only the later opens on Guess the move, whichever
+    /// PGN the core reads first. Game A asked for, then game B, opened B and then A.
+    #[gpui_kit::test]
+    fn only_the_game_guessed_last_opens(cx: &mut gpui_kit::TestAppContext) {
+        use kchess_contracts::calls;
+        use kchess_contracts::types::GameDbRow;
+        let (mut app, script) = kchess_ui_board::testing::Started::scripted(cx);
+        script.on::<calls::GameDbGame>(|call| Ok(format!("game {}", call.game.0)));
+        let (page, shell) = app.with_window(|window, cx| {
+            let page = cx.new(|cx| DatabasePage::new(window, cx));
+            let shell = std::rc::Rc::new(kchess_ui_nav::testing::OnlyPage::of(page.clone()));
+            cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone()));
+            (page, shell)
+        });
+        app.cx().run_until_parked();
+        let held = script.hold::<calls::GameDbGame>();
+        let row = |id: u64| GameDbRow {
+            id,
+            white: "A".into(),
+            black: "B".into(),
+            white_elo: None,
+            black_elo: None,
+            result: "1-0".into(),
+            event: None,
+            site: None,
+            date: None,
+            round: None,
+            eco: None,
+            opening: None,
+            plies: 2,
+        };
+        app.with_window(|window, cx| {
+            page.update(cx, |page, cx| {
+                page.database = Some("db".into());
+                page.guess(&row(1), window, cx);
+                page.guess(&row(2), window, cx);
+            })
+        });
+        app.cx().run_until_parked();
+        held.release_one(1);
+        app.cx().run_until_parked();
+        held.release_one(0);
+        app.cx().run_until_parked();
+        let guessed: Vec<String> = shell
+            .opened
+            .borrow()
+            .iter()
+            .filter(|opened| opened.starts_with("Practice:"))
+            .cloned()
+            .collect();
+        assert_eq!(
+            guessed,
+            [r#"Practice:GuessMoves { pgn: "game 2", side: Some(White) }"#]
         );
     }
 }

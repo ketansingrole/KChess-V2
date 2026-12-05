@@ -84,6 +84,62 @@ enum Filter {
     Unfinished,
 }
 
+impl Filter {
+    /// Whether a game of `outcome` is listed under the filter.
+    fn shows(self, outcome: &str) -> bool {
+        self == Filter::All || filter_of(outcome) == Some(self)
+    }
+
+    /// How many of the games of `outcomes` are listed under the filter.
+    fn count(self, outcomes: &[String]) -> usize {
+        outcomes
+            .iter()
+            .filter(|outcome| self.shows(outcome))
+            .count()
+    }
+}
+
+/// The filters a source's list offers, with their labels: yours against the computer, by
+/// colour over the board.
+fn filters(source: Source) -> Vec<(Filter, &'static str)> {
+    if source == Source::Computer {
+        vec![
+            (Filter::All, "All"),
+            (Filter::Win, "Wins"),
+            (Filter::Loss, "Losses"),
+            (Filter::Draw, "Draws"),
+            (Filter::Unfinished, "Unfinished"),
+        ]
+    } else {
+        vec![
+            (Filter::All, "All"),
+            (Filter::White, "White won"),
+            (Filter::Black, "Black won"),
+            (Filter::Draw, "Draws"),
+            (Filter::Unfinished, "Unfinished"),
+        ]
+    }
+}
+
+/// The pages a list of `games` takes; one when it is empty.
+fn page_count(games: usize) -> usize {
+    games.div_ceil(PAGE_SIZE).max(1)
+}
+
+/// The place in `listed` of the game `step` rows from `open` (-1 the one above, newer; 1 below),
+/// skipping clock sessions, which have no moves to go through.
+fn neighbour_at(listed: &[&PlayedGame], open: &str, step: isize) -> Option<usize> {
+    let at = listed.iter().position(|game| game.id == open)?;
+    let mut index = at as isize;
+    loop {
+        index += step;
+        let game = listed.get(usize::try_from(index).ok()?)?;
+        if game.source != HistoryKind::Clock {
+            return Some(index as usize);
+        }
+    }
+}
+
 /// The filter a game falls under; clock-only sessions show only under All.
 fn filter_of(outcome: &str) -> Option<Filter> {
     Some(match outcome {
@@ -372,10 +428,7 @@ impl HistoryPage {
     fn listed<'a>(&self, cx: &'a App) -> Vec<&'a PlayedGame> {
         self.games(cx)
             .into_iter()
-            .filter(|game| {
-                self.filter == Filter::All
-                    || filter_of(&self.outcome_of(game, cx)) == Some(self.filter)
-            })
+            .filter(|game| self.filter.shows(&self.outcome_of(game, cx)))
             .collect()
     }
 
@@ -384,15 +437,8 @@ impl HistoryPage {
     fn neighbour(&self, step: isize, cx: &App) -> Option<(usize, PlayedGame)> {
         let (open, _) = self.open.as_ref()?;
         let listed = self.listed(cx);
-        let at = listed.iter().position(|game| game.id == open.id)?;
-        let mut index = at as isize;
-        loop {
-            index += step;
-            let game = listed.get(usize::try_from(index).ok()?)?;
-            if game.source != HistoryKind::Clock {
-                return Some((index as usize, (*game).clone()));
-            }
-        }
+        let index = neighbour_at(&listed, &open.id, step)?;
+        Some((index, (*listed.get(index)?).clone()))
     }
 
     /// Open the game `step` rows away, the list's page following it.
@@ -957,9 +1003,148 @@ pub fn open_lichess(window: &mut Window, cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    use super::{PlayedGame, move_count, time_label};
+    use super::{
+        Filter, PlayedGame, Source, date_header, details, filters, move_count, neighbour_at,
+        page_count, pgn, time_label,
+    };
     use kchess_ui_nav::link::{Link, follow};
     use serde_json::json;
+
+    /// A saved game of `source` with `id`, the rest as given in `fields`.
+    fn saved(id: &str, source: &str, fields: serde_json::Value) -> PlayedGame {
+        let mut game = json!({
+            "id": id, "source": source, "white": "Ann", "black": "Bo", "result": "1-0",
+            "finished": true, "reason": "Checkmate", "startedAt": 1, "updatedAt": 2,
+            "timeControl": "-", "moves": ["e2e4", "e7e5"],
+            "setup": { "variant": "standard", "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" },
+        });
+        if let (Some(game), serde_json::Value::Object(fields)) = (game.as_object_mut(), fields) {
+            game.extend(fields);
+        }
+        serde_json::from_value(game).expect("a played game")
+    }
+
+    #[test]
+    fn a_filter_lists_its_games_and_all_lists_every_one() {
+        let outcomes: Vec<String> = ["win", "loss", "ongoing", "unfinished", "clock"]
+            .map(String::from)
+            .to_vec();
+        assert_eq!(Filter::All.count(&outcomes), 5);
+        assert_eq!(Filter::Win.count(&outcomes), 1);
+        // A game still on is unfinished too.
+        assert_eq!(Filter::Unfinished.count(&outcomes), 2);
+        assert_eq!(Filter::Draw.count(&outcomes), 0);
+        // A clock session shows only under All.
+        assert!(Filter::All.shows("clock"));
+        for filter in [Filter::Win, Filter::White, Filter::Unfinished] {
+            assert!(!filter.shows("clock"), "{filter:?}");
+        }
+    }
+
+    #[test]
+    fn games_against_the_computer_filter_by_your_result_and_others_by_colour() {
+        let of = |source| -> Vec<Filter> {
+            filters(source)
+                .into_iter()
+                .map(|(filter, _)| filter)
+                .collect()
+        };
+        assert!(of(Source::Computer).contains(&Filter::Win));
+        assert!(!of(Source::Computer).contains(&Filter::White));
+        assert!(of(Source::Board).contains(&Filter::White));
+        assert!(!of(Source::Board).contains(&Filter::Loss));
+        assert_eq!(filters(Source::Board)[0], (Filter::All, "All"));
+    }
+
+    #[test]
+    fn the_list_takes_a_page_per_twenty_games_and_one_when_empty() {
+        assert_eq!(page_count(0), 1);
+        assert_eq!(page_count(20), 1);
+        assert_eq!(page_count(21), 2);
+        assert_eq!(page_count(60), 3);
+    }
+
+    #[test]
+    fn stepping_through_games_skips_clock_sessions() {
+        let games = [
+            saved("a", "computer", json!({})),
+            saved("clock", "clock", json!({})),
+            saved("b", "board", json!({})),
+        ];
+        let listed: Vec<&PlayedGame> = games.iter().collect();
+        assert_eq!(neighbour_at(&listed, "a", 1), Some(2));
+        assert_eq!(neighbour_at(&listed, "b", -1), Some(0));
+        // Past either end, or from a game no longer listed, there is none.
+        assert_eq!(neighbour_at(&listed, "a", -1), None);
+        assert_eq!(neighbour_at(&listed, "b", 1), None);
+        assert_eq!(neighbour_at(&listed, "gone", 1), None);
+    }
+
+    #[test]
+    fn a_game_still_on_says_nothing_under_its_opponent() {
+        let on = saved("g", "computer", json!({ "result": "*", "finished": false }));
+        assert_eq!(details(&on), "");
+        let left = saved(
+            "g",
+            "computer",
+            json!({ "result": "*", "reason": "Abandoned" }),
+        );
+        assert_eq!(details(&left), "Abandoned");
+        assert_eq!(details(&saved("g", "computer", json!({}))), "Checkmate");
+    }
+
+    #[test]
+    fn a_clock_session_says_its_summary_or_how_it_ended() {
+        let summed = saved(
+            "c",
+            "clock",
+            json!({ "clockSummary": "Bottom: 3 moves", "reason": "Clock session" }),
+        );
+        assert_eq!(details(&summed), "Bottom: 3 moves");
+        let bare = saved("c", "clock", json!({ "reason": "Clock session" }));
+        assert_eq!(details(&bare), "Clock session");
+    }
+
+    #[test]
+    fn a_saved_games_pgn_names_its_kind_and_its_clock() {
+        let computer = saved(
+            "g",
+            "computer",
+            json!({ "timeControl": "300+3 / 300+3", "startedAt": 0 }),
+        );
+        let text = pgn(&computer).expect("the PGN");
+        assert!(text.contains("[Event \"KChess computer game\"]"), "{text}");
+        assert!(text.contains("[TimeControl \"300+3\"]"), "{text}");
+        assert!(text.contains("[Date \"1970.01.01\"]"), "{text}");
+        assert!(text.contains("[Termination \"Checkmate\"]"), "{text}");
+        assert!(!text.contains("WhiteTimeControl"), "{text}");
+    }
+
+    #[test]
+    fn a_split_clock_is_written_for_each_side() {
+        let odds = saved("g", "board", json!({ "timeControl": "180+2 / 600+2" }));
+        let text = pgn(&odds).expect("the PGN");
+        assert!(
+            text.contains("[Event \"KChess over-the-board game\"]"),
+            "{text}"
+        );
+        assert!(text.contains("[TimeControl \"-\"]"), "{text}");
+        assert!(text.contains("[WhiteTimeControl \"180+2\"]"), "{text}");
+        assert!(text.contains("[BlackTimeControl \"600+2\"]"), "{text}");
+    }
+
+    #[test]
+    fn an_unfinished_games_pgn_is_unterminated() {
+        let on = saved("g", "board", json!({ "result": "*", "finished": false }));
+        let text = pgn(&on).expect("the PGN");
+        assert!(text.contains("[Termination \"unterminated\"]"), "{text}");
+    }
+
+    #[test]
+    fn a_date_out_of_range_is_written_unknown() {
+        assert_eq!(date_header(86_400_000.), "1970.01.02");
+        assert_eq!(date_header(f64::MAX), "????.??.??");
+    }
 
     /// Another page opens History at what it asked for: the Lichess tab, an account's games or
     /// one Lichess game there, or a game played here; each asks the shell to open History. The
