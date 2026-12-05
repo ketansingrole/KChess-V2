@@ -454,6 +454,7 @@ impl PositionExplorer {
     /// The connected accounts, offered as players; the first is the player when none is set.
     fn load_accounts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let data = cx.global::<AppCore>().request(calls::LoadData {});
+        // gpui-lints: allow(unguarded_answer) asked once, as the view is built
         cx.spawn_in(window, async move |this, cx| {
             let Some(data) = data.await.warn_on_err() else {
                 return;

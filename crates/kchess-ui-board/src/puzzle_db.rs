@@ -119,6 +119,7 @@ impl PuzzleDb {
         });
         cx.notify();
         let install = cx.global::<AppCore>().request(calls::PuzzleDbInstall {});
+        // gpui-lints: allow(unguarded_answer) one install at a time: `progress` hides the button until it ends
         cx.spawn(async move |this, cx| {
             let result = install.await;
             this.update(cx, |this, cx| {
@@ -168,6 +169,7 @@ impl PuzzleDb {
     fn delete(&mut self, cx: &mut Context<Self>) {
         self.error = None;
         let delete = cx.global::<AppCore>().request(calls::PuzzleDbDelete {});
+        // gpui-lints: allow(unguarded_answer) a delete the person asked for; its answer is the database's status, never stale
         cx.spawn(async move |this, cx| {
             let result = delete.await;
             this.update(cx, |this, cx| {
