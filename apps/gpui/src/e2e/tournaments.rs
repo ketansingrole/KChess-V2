@@ -1,6 +1,9 @@
-//! A Lichess tournament, signed in to the stand-in Lichess: joining, a finished arena's results,
-//! a team battle's teams, downloading an event's games, the organiser's tools (Edit, Teams, Next
-//! round, Cancel event), Swiss events of the account's teams and a player's tournaments.
+//! A Lichess tournament in the whole app, over the real core and the stand-in Lichess: what
+//! joining, downloading an event's games, the organiser's tools (Edit, Teams, Next round, Cancel
+//! event), a Swiss event's TRF and bulk pairings send to Lichess, a join made in another window,
+//! and a player's tournaments on Players. The page's own behaviour (the schedule, an event's
+//! standings, results and teams, its forms, and its failures) is tested in its crate,
+//! `kchess-page-tournaments`, over a scripted core.
 
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 
@@ -61,87 +64,6 @@ fn return_in_the_entry_code_joins(cx: &mut gpui_kit::TestAppContext) {
     });
 }
 
-/// The entry code's eye button shows the code and hides it again, and is a full-size target
-/// (GPUI Kit's own reveal button is 12 px).
-#[gpui_kit::test]
-fn the_entry_code_shows_and_hides(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, _) = Harness::signed_in(cx, false);
-    app.with_window(|window, cx| crate::pages::tournaments::open_tournament(ARENA, window, cx));
-    app.find("tournament-join");
-    let role = |app: &mut Harness| {
-        app.with_window(|window, _| window.find_by_label("Tournament entry code").role())
-    };
-    assert_eq!(role(&mut app), Some(gpui_kit::Role::PasswordInput));
-    let show = app.with_window(|window, _| window.find_by_label("Show tournament entry code"));
-    assert!(f32::from(show.bounds().size.height) >= 24.);
-    app.click_label("Show tournament entry code");
-    assert_eq!(role(&mut app), Some(gpui_kit::Role::TextInput));
-    app.click_label("Hide tournament entry code");
-    assert_eq!(role(&mut app), Some(gpui_kit::Role::PasswordInput));
-}
-
-/// Escape goes back from an event to the list, as All tournaments does.
-#[gpui_kit::test]
-fn escape_goes_back_to_all_tournaments(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.with_window(|window, cx| crate::pages::tournaments::open_tournament(ARENA, window, cx));
-    app.find("tournament-join");
-    app.press("escape");
-    app.wait_gone("tournament-join");
-    app.find(("tournaments-filter", 0usize));
-}
-
-/// A tournament left before its details came: they arrive late, while another is open, and are
-/// not shown as that one's (each tournament opened counts its requests from 1).
-#[gpui_kit::test]
-fn a_late_reply_for_another_tournament_is_not_shown(cx: &mut gpui_kit::TestAppContext) {
-    use super::fake_lichess::{
-        HELD_ARENA, HELD_ARENA_ASKED, HELD_ARENA_B, HELD_ARENA_B_ASKED, HELD_ARENA_B_RELEASED,
-        HELD_ARENA_RELEASED,
-    };
-    use std::sync::atomic::Ordering;
-    let mut app = Harness::start(cx);
-    app.online();
-    let shown = |app: &mut Harness| {
-        app.with_window(|_, cx| {
-            crate::shell::view::<crate::pages::tournaments::TournamentsPage>(cx)
-                .and_then(|page| page.read(cx).shown_name())
-        })
-    };
-    app.with_window(|window, cx| {
-        crate::pages::tournaments::open_tournament(HELD_ARENA, window, cx)
-    });
-    app.wait_for("the first arena to be asked for", |_, _| {
-        HELD_ARENA_ASKED.load(Ordering::SeqCst)
-    });
-    app.with_window(|window, cx| {
-        crate::pages::tournaments::open_tournament(HELD_ARENA_B, window, cx)
-    });
-    // The first arena's details come while the second is open.
-    HELD_ARENA_RELEASED.store(true, Ordering::SeqCst);
-    app.wait_for("the second arena to be asked for", |_, _| {
-        HELD_ARENA_B_ASKED.load(Ordering::SeqCst)
-    });
-    let mut frames = 0;
-    app.wait_for("the first arena's reply to be handled", |_, _| {
-        frames += 1;
-        frames > 120
-    });
-    let late = shown(&mut app);
-    HELD_ARENA_B_RELEASED.store(true, Ordering::SeqCst);
-    assert_ne!(
-        late.as_deref(),
-        Some("Late Arena"),
-        "the first arena shown as the second"
-    );
-    app.wait_for("the second arena's details", |_, cx| {
-        crate::shell::view::<crate::pages::tournaments::TournamentsPage>(cx)
-            .and_then(|page| page.read(cx).shown_name())
-            .as_deref()
-            == Some("Second Arena")
-    });
-}
-
 /// Another window joined the open tournament: this one shows it joined too. It kept offering
 /// Join until the page was opened again.
 ///
@@ -178,32 +100,6 @@ fn a_tournament_joined_in_another_window_shows_joined_here(cx: &mut gpui_kit::Te
         app.shows("tournament-leave"),
         "a read from before the join was shown over the one after it"
     );
-}
-
-/// A finished arena shows its results, best first, a page of 25 at a time: the 26th player is on
-/// the second page. It showed only the first ten of its last standings.
-#[gpui_kit::test]
-fn a_finished_arena_shows_its_results_by_page(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.online();
-    open_event(&mut app, "arena", DONE_ARENA);
-    wait_for_label(&mut app, ("standing", 0), "Finisher1");
-    wait_for_label(&mut app, ("standing", 24), "Finisher25");
-    assert!(!app.shows(("standing", 25usize)));
-    app.click("standings-page-2");
-    wait_for_label(&mut app, ("standing", 0), "Finisher26");
-    wait_for_label(&mut app, ("standing", 4), "Finisher30");
-    assert!(!app.shows(("standing", 5usize)));
-}
-
-/// A team battle lists its teams, best first, by their names.
-#[gpui_kit::test]
-fn a_team_battle_shows_its_teams(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.online();
-    open_event(&mut app, "arena", BATTLE);
-    wait_for_label(&mut app, ("team", 0), "KChess Club");
-    wait_for_label(&mut app, ("team", 1), "Rivals");
 }
 
 /// A team battle is joined with the team chosen of the account's battle teams: Lichess refuses a
@@ -297,52 +193,6 @@ fn teams_saves_a_team_battles_teams(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// The Swiss events of the account's teams are listed beside the arenas, and Create Swiss makes
-/// one for a team the account leads. Only arenas were drawn, though the list held Swiss events.
-#[gpui_kit::test]
-fn a_teams_swiss_events_are_listed_and_create_swiss_makes_one(cx: &mut gpui_kit::TestAppContext) {
-    use crate::pages::tournaments::TournamentsPage;
-    use kchess_contracts::types::TournamentList;
-    let (mut app, lichess) = Harness::signed_in(cx, false);
-    // The stand-in answers the public arena list to nobody; the list is the core's (its team
-    // events are `lichess_tournaments`' in kchess-core).
-    let _list = app.hold_answers::<kchess_contracts::calls::Tournaments>();
-    app.open("Tournaments");
-    let list: TournamentList = serde_json::from_value(serde_json::json!({
-        "arenas": [],
-        "swiss": [{
-            "id": SWISS, "system": "swiss", "name": "KChess Club Swiss", "status": "started",
-            "variant": "standard", "variantName": "Standard", "rated": true,
-            "clock": { "limit": 600, "increment": 5 }, "nbPlayers": 4,
-            "startsAt": 1_793_556_000_000i64, "playable": true,
-            "team": { "id": "kc-club", "name": "KChess Club" },
-        }],
-        "problems": [],
-        "ledTeams": [{ "id": "kc-club", "name": "KChess Club" }],
-    }))
-    .expect("a list");
-    app.with_window(|_, cx| {
-        crate::shell::view::<TournamentsPage>(cx)
-            .expect("the page")
-            .update(cx, |page, cx| page.show_list(list, cx));
-    });
-    app.wait_for("the team's Swiss event", |window, _| {
-        window.try_find(("swiss-event", 0usize)).is_some_and(|row| {
-            row.label()
-                .is_some_and(|label| label.starts_with("KChess Club Swiss"))
-        })
-    });
-    app.click("tournaments-create-swiss");
-    app.fill_in_dialog("Name", "Thursday Swiss");
-    app.click(("swiss", 2usize));
-    wait_for_write(
-        &mut app,
-        &lichess,
-        "POST /api/swiss/new/kc-club",
-        &["name=Thursday+Swiss", "clock.limit=600", "nbRounds=7"],
-    );
-}
-
 /// The account's own Swiss event can be edited and its next round started at a time.
 #[gpui_kit::test]
 fn edit_and_next_round_save_the_accounts_own_swiss(cx: &mut gpui_kit::TestAppContext) {
@@ -365,21 +215,6 @@ fn edit_and_next_round_save_the_accounts_own_swiss(cx: &mut gpui_kit::TestAppCon
         &format!("POST /api/swiss/{SWISS}/schedule-next-round"),
         &["date="],
     );
-}
-
-/// A link to a tournament from another page, as a team's events on Teams follow one, opens it on
-/// Tournaments.
-#[gpui_kit::test]
-fn a_link_to_a_tournament_opens_it(cx: &mut gpui_kit::TestAppContext) {
-    use kchess_ui_nav::link::{Link, follow};
-    let (mut app, _lichess) = Harness::signed_in(cx, false);
-    app.with_window(|window, cx| {
-        let system = kchess_contracts::types::TournamentSystem::Swiss;
-        let id = SWISS.to_string();
-        follow(Link::Tournament { system, id }, window, cx)
-    });
-    app.wait_for_page(crate::pages::Page::Tournaments);
-    app.find("tournament-edit");
 }
 
 /// Save TRF writes a Swiss event's report file where the person picks.
@@ -510,62 +345,4 @@ fn a_bulk_pairing_not_yet_paired_is_cancelled(cx: &mut gpui_kit::TestAppContext)
             .any(|write| write == "DELETE /api/bulk-pairing/BulkLate")
     });
     app.wait_gone(("bulk-cancel", 0usize));
-}
-
-/// The schedule opens on now, once its width is known, not at the hour before it: the scroll was
-/// set while drawing the schedule, and is set now where its width is measured.
-#[gpui_kit::test]
-fn the_arena_schedule_opens_on_now(cx: &mut gpui_kit::TestAppContext) {
-    use crate::pages::tournaments::TournamentsPage;
-    use kchess_contracts::types::TournamentList;
-    let mut app = Harness::start(cx);
-    let _list = app.hold_answers::<kchess_contracts::calls::Tournaments>();
-    app.open("Tournaments");
-    let now = kchess_games::now_ms();
-    let arena = |id: &str, starts: i64| {
-        serde_json::json!({
-            "id": id, "system": "arena", "name": format!("Hourly {id}"), "status": "started",
-            "variant": "standard", "variantName": "Standard", "rated": true,
-            "clock": { "limit": 180, "increment": 0 }, "minutes": 90, "nbPlayers": 40,
-            "startsAt": starts, "playable": true, "perf": "blitz", "freq": "hourly",
-        })
-    };
-    let list: TournamentList = serde_json::from_value(serde_json::json!({
-        "arenas": [arena("a1", now - 50 * 60_000), arena("a2", now + 60 * 60_000)],
-        "swiss": [],
-        "problems": [],
-    }))
-    .expect("a list");
-    let offset = |app: &mut Harness| {
-        app.with_window(|_, cx| {
-            crate::shell::view::<TournamentsPage>(cx)
-                .expect("the page")
-                .read(cx)
-                .schedule_offset()
-        })
-    };
-    assert_eq!(offset(&mut app), gpui_kit::px(0.));
-    app.with_window(|_, cx| {
-        crate::shell::view::<TournamentsPage>(cx)
-            .expect("the page")
-            .update(cx, |page, cx| page.show_list(list, cx));
-    });
-    app.wait_for("the schedule to open on now", |_, cx| {
-        crate::shell::view::<TournamentsPage>(cx)
-            .expect("the page")
-            .read(cx)
-            .schedule_offset()
-            < gpui_kit::px(0.)
-    });
-    // Once: scrolled back to its start, the schedule stays there.
-    app.with_window(|_, cx| {
-        crate::shell::view::<TournamentsPage>(cx)
-            .expect("the page")
-            .update(cx, |page, cx| {
-                page.scroll_schedule_to_start();
-                cx.notify();
-            });
-    });
-    app.settle();
-    assert_eq!(offset(&mut app), gpui_kit::px(0.));
 }

@@ -14,9 +14,9 @@ use kchess_contracts::types::{NewSwiss, Reply, TournamentDetail, TournamentTeam}
 
 use super::TournamentsPage;
 use super::create::next_round_hour;
-use crate::core::AppCore;
-use crate::theme::Palette;
-use crate::widgets::{self, Choice};
+use kchess_ui::theme::Palette;
+use kchess_ui_app::core::AppCore;
+use kchess_ui_board::widgets::{self, Choice};
 
 /// Increments offered, in seconds (Lichess takes 0 to 120).
 const INCREMENTS: [u32; 13] = [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
@@ -36,7 +36,7 @@ const WAITS: [i64; 12] = [
 fn clock_label(seconds: u32) -> String {
     format!(
         "{} min",
-        crate::widgets::clock_minutes(f64::from(seconds) / 60.)
+        kchess_ui_board::widgets::clock_minutes(f64::from(seconds) / 60.)
     )
 }
 
@@ -60,7 +60,7 @@ enum Target {
     Event(String),
 }
 
-pub struct SwissForm {
+pub(crate) struct SwissForm {
     account: String,
     page: WeakEntity<TournamentsPage>,
     target: Target,
@@ -77,13 +77,13 @@ pub struct SwissForm {
     rated: bool,
     /// An event being edited that has begun: its start is not offered.
     started: bool,
-    saving: crate::loading::Loading,
+    saving: kchess_ui_app::loading::Loading,
     _subscriptions: Vec<Subscription>,
 }
 
 impl SwissForm {
     /// A new Swiss event for one of `teams`, which the account leads.
-    pub fn create(
+    pub(crate) fn create(
         account: String,
         teams: Vec<TournamentTeam>,
         page: WeakEntity<TournamentsPage>,
@@ -100,7 +100,7 @@ impl SwissForm {
     }
 
     /// A Swiss event the account made, its form filled in with its settings.
-    pub fn edit(
+    pub(crate) fn edit(
         account: String,
         page: WeakEntity<TournamentsPage>,
         detail: &TournamentDetail,
@@ -184,7 +184,9 @@ impl SwissForm {
             summary.map_or("standard".into(), |summary| summary.variant.to_string()),
         );
         let start = match summary {
-            Some(summary) => crate::dates::local_format(summary.starts_at as f64, "%Y-%m-%d %H:%M"),
+            Some(summary) => {
+                kchess_ui::dates::local_format(summary.starts_at as f64, "%Y-%m-%d %H:%M")
+            }
             None => next_round_hour(&jiff::ZonedDateTime::now()),
         };
         let start_at = cx.new(|cx| {
@@ -239,7 +241,7 @@ impl SwissForm {
             return None;
         }
         let soon = kchess_games::now_ms() as f64 + 60_000.;
-        crate::dates::parse_start(&self.start_at.read(cx).value()).filter(|at| *at >= soon)
+        kchess_ui::dates::parse_start(&self.start_at.read(cx).value()).filter(|at| *at >= soon)
     }
 
     fn start_problem(&self, cx: &App) -> Option<SharedString> {

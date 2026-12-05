@@ -4897,6 +4897,7 @@ dependencies = [
  "kchess-page-puzzles",
  "kchess-page-studies",
  "kchess-page-teams",
+ "kchess-page-tournaments",
  "kchess-page-watch",
  "kchess-service",
  "kchess-standin",
@@ -5243,6 +5244,25 @@ dependencies = [
  "kchess-ui-board",
  "kchess-ui-nav",
  "serde_json",
+]
+
+[[package]]
+name = "kchess-page-tournaments"
+version = "2026.11.11"
+dependencies = [
+ "futures",
+ "gpui-kit",
+ "jiff",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-games",
+ "kchess-hack",
+ "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-nav",
+ "serde_json",
+ "shakmaty",
 ]
 
 [[package]]

@@ -13,10 +13,10 @@ use kchess_contracts::check::{TournamentId, Username};
 use kchess_contracts::types::{NewArena, Reply, TournamentDetail, TournamentStatus};
 
 use super::TournamentsPage;
-use crate::assets::icon;
-use crate::core::AppCore;
-use crate::theme::{Palette, radii};
-use crate::widgets::{self, Choice};
+use kchess_ui::icon;
+use kchess_ui::theme::{Palette, radii};
+use kchess_ui_app::core::AppCore;
+use kchess_ui_board::widgets::{self, Choice};
 
 /// `ARENA_CLOCK_MINUTES` (without 0), `ARENA_INCREMENTS`, `ARENA_DURATIONS`, `ARENA_WAIT_MINUTES`.
 pub(super) const CLOCKS: [f64; 20] = [
@@ -33,7 +33,7 @@ const WAITS: [f64; 10] = [1., 2., 3., 5., 10., 15., 20., 30., 45., 60.];
 const LATER: &str = "later";
 
 fn minutes_label(minutes: f64) -> String {
-    format!("{} min", crate::widgets::clock_minutes(minutes))
+    format!("{} min", kchess_ui_board::widgets::clock_minutes(minutes))
 }
 
 fn duration_label(minutes: f64) -> String {
@@ -78,7 +78,7 @@ fn given_name(full: &str) -> &str {
     full.strip_suffix(" Arena").unwrap_or(full)
 }
 
-pub struct CreateArena {
+pub(crate) struct CreateArena {
     account: String,
     page: WeakEntity<TournamentsPage>,
     name: Entity<InputState>,
@@ -92,14 +92,14 @@ pub struct CreateArena {
     description: Entity<TextareaState>,
     rated: bool,
     /// The tournament's creation, while Lichess answers.
-    creating: crate::loading::Loading,
+    creating: kchess_ui_app::loading::Loading,
     editing: Option<Editing>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl CreateArena {
     /// Edit an arena the account made, its form filled in with the arena's settings.
-    pub fn edit(
+    pub(crate) fn edit(
         account: String,
         page: WeakEntity<TournamentsPage>,
         detail: &TournamentDetail,
@@ -107,19 +107,19 @@ impl CreateArena {
         cx: &mut App,
     ) {
         let view = cx.new(|cx| CreateArena::new(account, page, Some(detail), window, cx));
-        crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
+        kchess_ui_board::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog.title("Edit arena").w(px(560.)).child(view.clone())
         });
     }
 
-    pub fn open(
+    pub(crate) fn open(
         account: String,
         page: WeakEntity<TournamentsPage>,
         window: &mut Window,
         cx: &mut App,
     ) {
         let view = cx.new(|cx| CreateArena::new(account, page, None, window, cx));
-        crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
+        kchess_ui_board::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
                 .title("Create an arena")
                 .w(px(560.))
@@ -188,7 +188,9 @@ impl CreateArena {
         );
         // A set start defaults to the next round hour, or an edited arena's own.
         let next_hour = match summary {
-            Some(summary) => crate::dates::local_format(summary.starts_at as f64, "%Y-%m-%d %H:%M"),
+            Some(summary) => {
+                kchess_ui::dates::local_format(summary.starts_at as f64, "%Y-%m-%d %H:%M")
+            }
             None => next_round_hour(&jiff::ZonedDateTime::now()),
         };
         let start_at = cx.new(|cx| {
@@ -251,7 +253,7 @@ impl CreateArena {
             return None;
         }
         let soon = kchess_games::now_ms() as f64 + 60_000.;
-        match crate::dates::parse_start(&self.start_at.read(cx).value()) {
+        match kchess_ui::dates::parse_start(&self.start_at.read(cx).value()) {
             Some(at) if at >= soon => None,
             _ => Some("Pick a start time in the future"),
         }
@@ -286,7 +288,7 @@ impl CreateArena {
             wait_minutes: (!later && kept_start.is_none()).then(|| Self::number(&self.start, cx)),
             start_date: kept_start.or_else(|| {
                 later
-                    .then(|| crate::dates::parse_start(&self.start_at.read(cx).value()))
+                    .then(|| kchess_ui::dates::parse_start(&self.start_at.read(cx).value()))
                     .flatten()
                     .map(|at| at as i64)
             }),
@@ -359,7 +361,7 @@ impl CreateArena {
         palette: &Palette,
         cx: &Context<Self>,
     ) -> impl IntoElement {
-        crate::widgets::dialog_footer(
+        kchess_ui_board::widgets::dialog_footer(
             self.creating
                 .error()
                 .cloned()

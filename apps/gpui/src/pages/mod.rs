@@ -19,7 +19,7 @@ pub use kchess_page_puzzles as puzzles;
 pub mod settings;
 pub use kchess_page_studies as studies;
 pub use kchess_page_teams as teams;
-pub mod tournaments;
+pub use kchess_page_tournaments as tournaments;
 pub use kchess_page_watch as watch;
 
 pub use kchess_ui_nav::page::*;
