@@ -257,11 +257,7 @@ fn game_over(position: Option<&VariantPosition>) -> Option<&'static str> {
 /// The result of a position that ends the game: "1-0", "0-1" or "½-½".
 fn result_of(position: &VariantPosition) -> &'static str {
     let info = kchess_domain::position::info(position);
-    match info
-        .outcome
-        .as_ref()
-        .and_then(|outcome| outcome["winner"].as_str())
-    {
+    match info.outcome.and_then(|outcome| outcome.winner) {
         Some("white") => "1-0",
         Some("black") => "0-1",
         _ => "½-½",

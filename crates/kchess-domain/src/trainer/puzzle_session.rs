@@ -7,7 +7,6 @@
 //! (`YYYY-MM-DD`), for an attempt that ends in the step.
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 
 use super::puzzle_progress::{Outcome, Verdict, classify, moves};
 use crate::js;
@@ -150,12 +149,32 @@ struct Attempt {
     verdict: Option<VerdictFacts>,
 }
 
-/// A wrong first try: the index in the solution of the move it replaced, and the move played.
-#[derive(Clone, Debug, Serialize, Deserialize, schemars::JsonSchema)]
+/// A finished attempt as the host keeps it in the local log (`recordPuzzleAttempt`'s attempt,
+/// which the host checks as the core does before sending it).
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct WrongMove {
-    index: usize,
-    uci: String,
+pub struct AttemptRecord {
+    pub puzzle: Puzzle,
+    pub mode: String,
+    pub retry: bool,
+    pub win: bool,
+    pub revealed: bool,
+    pub hinted: bool,
+    pub found: u32,
+    pub wrong: u32,
+    pub total: u32,
+    pub day: String,
+    /// What was played at each wrong first try; left out when there was none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub wrong_moves: Vec<WrongMove>,
+}
+
+/// A wrong first try: the index in the solution of the move it replaced, and the move played.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WrongMove {
+    pub index: usize,
+    pub uci: String,
 }
 
 /// What the board knew at the first verdict.
@@ -281,7 +300,7 @@ pub struct Solve {
 pub struct Step {
     pub call: Option<Call>,
     /// An attempt for the host to keep in the local log (`recordPuzzleAttempt`).
-    pub record: Option<Value>,
+    pub record: Option<AttemptRecord>,
     /// The step failed in a way worth a warning in the log.
     pub warn: bool,
 }
@@ -298,7 +317,7 @@ struct Session<'a> {
     state: &'a mut State,
     internal: &'a mut Internal,
     call: Option<Call>,
-    record: Option<Value>,
+    record: Option<AttemptRecord>,
     warn: bool,
     day: &'a str,
 }
@@ -680,22 +699,19 @@ impl Session<'_> {
         let wrong_moves = std::mem::take(&mut attempt.wrong_moves);
         let outcome = classify(&verdict);
         let (found, tried) = moves(outcome, &verdict);
-        let mut record = json!({
-            "puzzle": puzzle,
-            "mode": mode,
-            "retry": retry,
-            "win": verdict.win,
-            "revealed": verdict.revealed,
-            "hinted": verdict.hinted,
-            "found": verdict.found,
-            "wrong": verdict.wrong,
-            "total": verdict.total,
-            "day": self.day,
+        self.record = Some(AttemptRecord {
+            puzzle,
+            mode,
+            retry,
+            win: verdict.win,
+            revealed: verdict.revealed,
+            hinted: verdict.hinted,
+            found: verdict.found,
+            wrong: verdict.wrong,
+            total: verdict.total,
+            day: self.day.to_string(),
+            wrong_moves,
         });
-        if !wrong_moves.is_empty() {
-            record["wrongMoves"] = json!(wrong_moves);
-        }
-        self.record = Some(record);
         if !retry {
             self.state.session.count(outcome, found, tried);
         }
@@ -987,6 +1003,7 @@ impl PuzzleSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn selection() -> Selection {
         Selection {

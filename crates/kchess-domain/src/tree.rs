@@ -4,11 +4,12 @@
 //! thread's stack holds the deepest one.
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 use shakmaty::Position;
 use shakmaty::variant::VariantPosition;
 
 use crate::js;
+use crate::keyed::Keyed;
 use crate::pgn::{Game, PgnNode, make_pgn, parse_pgn};
 use crate::position::starting_position;
 use crate::rules;
@@ -16,6 +17,62 @@ use crate::trainer::analysis_tree::{self, moves_of, path_of};
 use crate::variant::Variant;
 
 pub mod merge;
+
+/// A game's PGN headers by name, in their order, each text. Read leniently: a stored header that
+/// is not text, which no release wrote, is left out rather than refusing the whole document.
+#[derive(Debug, Default, Clone, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct Headers(Keyed<String>);
+
+impl Headers {
+    /// The header `name`.
+    pub fn get(&self, name: &str) -> Option<&str> {
+        self.0.get(name).map(String::as_str)
+    }
+
+    /// Sets `name` to `value`: in its place when it is there, else last.
+    pub fn insert(&mut self, name: &str, value: &str) {
+        self.0.insert(name.to_string(), value.to_string());
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.0.iter().map(|(name, value)| (name, value.as_str()))
+    }
+}
+
+impl FromIterator<(String, String)> for Headers {
+    fn from_iter<I: IntoIterator<Item = (String, String)>>(headers: I) -> Headers {
+        let mut keyed = Keyed::default();
+        for (name, value) in headers {
+            keyed.insert(name, value);
+        }
+        Headers(keyed)
+    }
+}
+
+impl<'de> Deserialize<'de> for Headers {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let stored = Keyed::<Value>::deserialize(deserializer)?;
+        Ok(stored
+            .0
+            .into_iter()
+            .filter_map(|(name, value)| match value {
+                Value::String(value) => Some((name, value)),
+                _ => None,
+            })
+            .collect())
+    }
+}
+
+impl schemars::JsonSchema for Headers {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        Keyed::<String>::schema_name()
+    }
+
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        Keyed::<String>::json_schema(generator)
+    }
+}
 
 #[derive(Debug, Default, Serialize, Deserialize, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -29,7 +86,7 @@ pub struct TreeNode {
     pub children: Vec<TreeNode>,
     /// PGN headers, on the root.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub headers: Option<Map<String, Value>>,
+    pub headers: Option<Headers>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comments: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -86,12 +143,7 @@ pub fn tree_from_game(game: &Game) -> Option<TreeNode> {
         fen: rules::make_fen(&root_pos),
         ply: rules::ply_of(&root_pos),
         children: Vec::new(),
-        headers: Some(
-            game.headers
-                .iter()
-                .map(|(k, v)| (k.clone(), serde_json::Value::String(v.clone())))
-                .collect(),
-        ),
+        headers: Some(game.headers.iter().cloned().collect()),
         comments: game.comments.clone(),
         starting_comments: None,
         nags: None,
@@ -401,16 +453,10 @@ pub fn pv_san<S: AsRef<str>>(fen: &str, pv: &[S], max: usize, variant: Variant) 
     moves
 }
 
-/// The tree as one PGN document with `headers`, which must be strings.
-pub fn tree_to_pgn(
-    root: &TreeNode,
-    headers: Option<&Map<String, Value>>,
-) -> Result<String, String> {
+/// The tree as one PGN document with `headers`.
+pub fn tree_to_pgn(root: &TreeNode, headers: Option<&Headers>) -> Result<String, String> {
     let mut game = Game::empty();
-    for (key, value) in headers.into_iter().flatten() {
-        let value = value
-            .as_str()
-            .ok_or_else(|| "header values must be strings".to_string())?;
+    for (key, value) in headers.into_iter().flat_map(Headers::iter) {
         game.put_header(key, value.to_string());
     }
     game.comments = root.comments.clone();
@@ -469,14 +515,14 @@ pub fn tree_to_pgn(
 impl TreeNode {
     /// The PGN header `name` (on the root), when it is text.
     pub fn header(&self, name: &str) -> Option<&str> {
-        self.headers.as_ref()?.get(name)?.as_str()
+        self.headers.as_ref()?.get(name)
     }
 
     /// Set the PGN header `name` (on the root).
     pub fn set_header(&mut self, name: &str, value: &str) {
         self.headers
             .get_or_insert_with(Default::default)
-            .insert(name.to_string(), Value::String(value.to_string()));
+            .insert(name, value);
     }
 
     /// A tree holding only its start; an unusable FEN starts from the usual position.
@@ -507,11 +553,7 @@ impl TreeNode {
 
     /// The variant the tree is played in (its `Variant` header), standard without one.
     pub fn variant(&self) -> crate::variant::Variant {
-        let name = self
-            .headers
-            .as_ref()
-            .and_then(|headers| headers.get("Variant"))
-            .and_then(Value::as_str);
+        let name = self.header("Variant");
         crate::variant::Variant::from_pgn_name(name).unwrap_or(crate::variant::Variant::Standard)
     }
 
@@ -545,10 +587,8 @@ impl TreeNode {
         }
         let mut root = alone(self, line);
         root.headers = self
-            .headers
-            .as_ref()
-            .and_then(|headers| headers.get("Variant"))
-            .map(|variant| Map::from_iter([("Variant".to_string(), variant.clone())]));
+            .header("Variant")
+            .map(|variant| Headers::from_iter([("Variant".to_string(), variant.to_string())]));
         root
     }
 
@@ -700,6 +740,25 @@ fn continues_line(children: &mut [TreeNode]) {
 
 #[cfg(test)]
 mod tests {
+    /// Headers read back in their order, text each; one stored as something else is left out
+    /// rather than refusing the whole tree.
+    #[test]
+    fn headers_read_back_in_order_and_leave_out_what_is_not_text() {
+        let tree: super::TreeNode = serde_json::from_str(
+            r#"{"uci":"","san":"","fen":"8/8/8/8/8/8/8/8 w - - 0 1","ply":0,"children":[],
+                "headers":{"White":"A","Round":3,"Black":"B"}}"#,
+        )
+        .expect("a stored tree");
+        let headers: Vec<_> = tree.headers.iter().flat_map(super::Headers::iter).collect();
+        assert_eq!(headers, [("White", "A"), ("Black", "B")]);
+        assert_eq!(tree.header("Black"), Some("B"));
+        assert_eq!(tree.header("Round"), None);
+        let written = serde_json::to_value(&tree).expect("the tree as JSON");
+        assert_eq!(
+            written["headers"],
+            serde_json::json!({ "White": "A", "Black": "B" })
+        );
+    }
 
     /// Books, the repertoire check and the Visualise drill each numbered a line their own way;
     /// one numbering now serves them, a line from Black's move opening "12…".
@@ -972,7 +1031,10 @@ mod tests {
         assert_eq!(e4.fen, tree.children[0].fen);
         assert_eq!(e5.ply, tree.children[0].children[0].ply);
         assert_eq!(line.variant(), Variant::Atomic);
-        assert_eq!(line.headers.as_ref().map(|headers| headers.len()), Some(1));
+        assert_eq!(
+            line.headers.as_ref().map(|headers| headers.iter().count()),
+            Some(1)
+        );
         // A side line is followed by its own moves.
         let side = tree.line_to("e2e4 c7c5 g1f3");
         let c5 = &side.children[0].children[0];
