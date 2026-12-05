@@ -204,7 +204,7 @@ impl Render for GameReplay {
             .child(widgets::section_title(
                 "Moves",
                 (!self.moves.is_empty())
-                    .then(|| format!("{count} {}", if count == 1 { "move" } else { "moves" })),
+                    .then(|| widgets::format_counted(count as f64, "move", "moves")),
                 &palette,
             ))
             .child(div().flex_1().min_h(px(120.)).child(widgets::moves_list(

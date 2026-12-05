@@ -260,7 +260,7 @@ impl RatingSpeeds {
         if days == 0. {
             0.
         } else {
-            kchess_games::now_ms() - days * DAY_MS
+            kchess_games::now_ms() as f64 - days * DAY_MS
         }
     }
 

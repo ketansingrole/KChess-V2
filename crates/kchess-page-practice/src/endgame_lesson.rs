@@ -78,7 +78,7 @@ fn outcome(status: &Status) -> String {
 
 /// What the step asks, while it is yours to play.
 fn goal(task: &lessons::Task, side: &str) -> String {
-    let moves = |within: u32| format!("{within} {}", if within == 1 { "move" } else { "moves" });
+    let moves = |within: u32| widgets::format_counted(f64::from(within), "move", "moves");
     match task {
         lessons::Task::Read => String::new(),
         lessons::Task::Line { .. } => format!("Find the best move for {side}"),

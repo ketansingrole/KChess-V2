@@ -212,8 +212,9 @@ pub fn mishearings(entries: &[Entry]) -> Vec<(String, String, usize)> {
     groups
 }
 
-fn percent(value: f64) -> String {
-    format!("{}%", (value * 100.).round())
+/// A confidence, 0 to 1, in percent.
+fn percent(confidence: f64) -> String {
+    widgets::format_percent(confidence * 100.)
 }
 
 fn when(at: f64) -> String {

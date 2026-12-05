@@ -15,6 +15,8 @@ kchess-ui-app.workspace = true
 kchess-ui-board.workspace = true
 kchess-contracts.workspace = true
 kchess-domain.workspace = true
+# This computer's clock (`kchess_host::now_ms`).
+kchess-host.workspace = true
 kchess-ui-nav.workspace = true
 kchess-ui.workspace = true
 # Pinned with the app's (apps/gpui/Cargo.toml).

@@ -10,6 +10,8 @@ publish.workspace = true
 [dependencies]
 kchess-contracts.workspace = true
 kchess-domain.workspace = true
+# The wall clock (`now_ms`).
+kchess-host.workspace = true
 shakmaty.workspace = true
 getrandom = "0.4"
 kchess-hack = { version = "0.1", path = "../kchess-hack" }

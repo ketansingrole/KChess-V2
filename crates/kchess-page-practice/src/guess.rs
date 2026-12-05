@@ -141,7 +141,7 @@ fn grade_text(grade: Grade) -> &'static str {
 }
 
 fn points_text(points: u32) -> String {
-    format!("{points} {}", if points == 1 { "point" } else { "points" })
+    widgets::format_counted(f64::from(points), "point", "points")
 }
 
 pub struct GuessMoves {

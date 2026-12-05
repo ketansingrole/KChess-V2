@@ -3,7 +3,6 @@
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -136,21 +135,18 @@ fn synced_line(last_synced_at: Option<i64>) -> String {
 /// An account's kid mode, on Lichess.
 fn kid_switch(username: &str, kid: bool) -> Div {
     let name = username.to_string();
-    h_flex()
-        .gap(px(6.))
-        .text_size(px(13.))
-        .child(
-            Switch::new(SharedString::from(format!("account-kid-{username}")))
-                .large()
-                .checked(kid)
-                .accessibility_label("Kid mode")
-                .on_click(move |on, window, cx| {
-                    let (name, on) = (name.clone(), *on);
-                    crate::accounts::handle(cx)
-                        .update(cx, |accounts, cx| accounts.set_kid(name, on, window, cx));
-                }),
-        )
-        .child("Kid mode")
+    widgets::labelled_switch(
+        format!("account-kid-{username}"),
+        "Kid mode",
+        kid,
+        false,
+        move |on, window, cx| {
+            let (name, on) = (name.clone(), *on);
+            crate::accounts::handle(cx)
+                .update(cx, |accounts, cx| accounts.set_kid(name, on, window, cx));
+        },
+    )
+    .text_size(px(13.))
 }
 
 /// What can be done with an account: play online with it, reconnect it, take its Lichess

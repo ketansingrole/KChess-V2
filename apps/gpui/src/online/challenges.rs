@@ -67,7 +67,7 @@ impl OnlineState {
             if !current {
                 return;
             }
-            let now = kchess_games::now_ms();
+            let now = kchess_games::now_ms() as f64;
             let current: Vec<_> = joined.iter().filter(|entry| entry.until > now).collect();
             let participant = current
                 .iter()

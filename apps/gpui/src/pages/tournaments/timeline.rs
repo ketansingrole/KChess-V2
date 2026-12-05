@@ -326,7 +326,7 @@ impl TournamentsPage {
             return;
         }
         self.scrolled_to_now = true;
-        let now = kchess_games::now_ms();
+        let now = kchess_games::now_ms() as f64;
         let (start, _) = range(&arenas, now);
         let per_minute = self.per_minute();
         let x = ((minute_of(now) - start) / MINUTE * per_minute) as f32;
@@ -374,7 +374,7 @@ impl TournamentsPage {
             }
             .into_any_element();
         }
-        let now = kchess_games::now_ms();
+        let now = kchess_games::now_ms() as f64;
         let (start, end) = range(&arenas, now);
         let per_minute = self.per_minute();
         let x = move |time: f64| ((minute_of(time) - start) / MINUTE * per_minute) as f32;

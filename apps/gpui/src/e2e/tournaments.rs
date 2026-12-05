@@ -475,7 +475,7 @@ fn bulk_pairings_schedule_games_between_connected_accounts(cx: &mut gpui_kit::Te
 #[gpui_kit::test]
 fn a_bulk_pairing_not_yet_paired_is_cancelled(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, _) = Harness::signed_in(cx, false);
-    let later = kchess_games::now_ms() as i64 + 3_600_000;
+    let later = kchess_games::now_ms() + 3_600_000;
     let second = app.connect_with("Second", false, |session| {
         session.bulks.push(serde_json::json!({
             "id": "BulkLate", "games": [{ "id": "kcLateG0", "white": "tester", "black": "second" }],
@@ -506,7 +506,7 @@ fn the_arena_schedule_opens_on_now(cx: &mut gpui_kit::TestAppContext) {
     let mut app = Harness::start(cx);
     let _list = app.hold_answers::<kchess_contracts::calls::Tournaments>();
     app.open("Tournaments");
-    let now = kchess_games::now_ms() as i64;
+    let now = kchess_games::now_ms();
     let arena = |id: &str, starts: i64| {
         serde_json::json!({
             "id": id, "system": "arena", "name": format!("Hourly {id}"), "status": "started",

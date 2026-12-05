@@ -1228,7 +1228,7 @@ impl WatchPage {
         // The page's width inside its padding: the grids share it out.
         let width = self.layout.width(window) - side_padding(window) * 2.;
         let disabled = Self::playing_own_game(cx);
-        let now = kchess_games::now_ms();
+        let now = kchess_games::now_ms() as f64;
         let status = status_line(
             searching,
             broadcasts.searching.busy(),

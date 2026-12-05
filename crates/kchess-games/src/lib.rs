@@ -44,12 +44,8 @@ pub fn draw_color(choice: &str) -> Result<Color, String> {
     })
 }
 
-/// Milliseconds since the epoch.
-pub fn now_ms() -> f64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0., |elapsed| elapsed.as_secs_f64() * 1000.)
-}
+/// The wall clock, in whole milliseconds since the epoch (`kchess_host::now_ms`).
+pub use kchess_host::now_ms;
 
 #[cfg(test)]
 mod tests {
@@ -68,17 +64,6 @@ mod tests {
         distinct.dedup();
         assert!(distinct.len() > 8, "{draws:?}");
         assert!(draws.iter().any(|&draw| draw > 1), "{draws:?}");
-    }
-
-    /// The clock reads milliseconds since the epoch, as the system clock does.
-    #[test]
-    fn now_is_milliseconds_since_the_epoch() {
-        let before = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_millis() as f64;
-        let now = now_ms();
-        assert!(now >= before && now < before + 60_000., "{now} vs {before}");
     }
 
     #[test]

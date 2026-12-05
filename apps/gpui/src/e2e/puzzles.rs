@@ -1199,7 +1199,7 @@ fn missed_puzzles_come_back_on_todays_practice(cx: &mut gpui_kit::TestAppContext
     let due = |app: &mut Harness| {
         app.request(kchess_contracts::calls::PuzzleSchedule {})
             .into_iter()
-            .filter(|card| card.card.is_due(kchess_games::now_ms()))
+            .filter(|card| card.card.is_due(kchess_games::now_ms() as f64))
             .count()
     };
     // Missed just now: back tomorrow, not yet.

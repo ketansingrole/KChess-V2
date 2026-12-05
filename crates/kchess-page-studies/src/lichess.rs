@@ -22,6 +22,7 @@ use crate::widgets::time_ago;
 use crate::widgets::{self, Choice};
 use kchess_games::now_ms;
 use kchess_ui::icon;
+use kchess_ui_app::loading::Loading;
 
 /// A list fetched this recently is shown without asking again; a failure waits this long.
 const FRESH_FOR: f64 = 5. * 60_000.;
@@ -29,14 +30,13 @@ const RETRY_AFTER: f64 = 60_000.;
 const NEW_STUDY: &str = "new-study";
 
 /// One account's list (`Entry`).
-#[derive(Default, Clone)]
+#[derive(Default)]
 struct Entry {
     items: Option<Vec<LichessStudy>>,
     fetched_at: f64,
     attempted_at: f64,
-    loading: bool,
-    error: String,
-    needs_reconnect: bool,
+    /// Its load: whether it waits, what failed, and whether the account must connect again.
+    loading: Loading,
 }
 
 /// The Lichess tab's state on the Studies page.
@@ -110,17 +110,16 @@ impl StudiesPage {
         }
         let key = account.to_lowercase();
         let entry = self.lichess.entries.entry(key.clone()).or_default();
-        let at = now_ms();
-        if entry.loading
+        let at = now_ms() as f64;
+        if entry.loading.busy()
             || (!force
-                && (entry.needs_reconnect
+                && (entry.loading.needs_reconnect()
                     || (entry.items.is_some() && at - entry.fetched_at < FRESH_FOR)
                     || (entry.attempted_at > 0. && at - entry.attempted_at < RETRY_AFTER)))
         {
             return;
         }
-        entry.loading = true;
-        entry.error.clear();
+        let turn = entry.loading.start();
         entry.attempted_at = at;
         cx.notify();
         let studies = cx.global::<AppCore>().request(calls::LichessStudies {
@@ -132,15 +131,13 @@ impl StudiesPage {
                 let Some(entry) = this.lichess.entries.get_mut(&key) else {
                     return;
                 };
-                entry.loading = false;
-                match result {
-                    Ok(Reply::NeedsReconnect) => entry.needs_reconnect = true,
-                    Ok(Reply::Done(studies)) => {
-                        entry.items = Some(studies);
-                        entry.fetched_at = now_ms();
-                        entry.needs_reconnect = false;
-                    }
-                    Err(cause) => entry.error = kchess_ui_app::loading::failure("studies", &cause),
+                if !entry.loading.settle_reply(turn, "studies", &result) {
+                    return;
+                }
+                // Asked to reconnect, or failed: its `loading` says so.
+                if let Ok(Reply::Done(studies)) = result {
+                    entry.items = Some(studies);
+                    entry.fetched_at = now_ms() as f64;
                 }
                 this.sync_targets(window, cx);
                 cx.notify();
@@ -673,18 +670,26 @@ impl StudiesPage {
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> AnyElement {
-        let entry = self.entry().cloned().unwrap_or_default();
+        let (error, needs_reconnect, loading, items) =
+            self.entry().map_or((None, false, false, None), |entry| {
+                (
+                    entry.loading.error().cloned(),
+                    entry.loading.needs_reconnect(),
+                    entry.loading.busy(),
+                    entry.items.clone(),
+                )
+            });
         let several = crate::accounts::handle(cx).read(cx).connected().len() > 1;
         let status = if !self.lichess.message.is_empty() {
             self.lichess.message.clone()
-        } else if !entry.error.is_empty() {
-            entry.error.clone()
-        } else if entry.needs_reconnect {
+        } else if let Some(error) = error {
+            error.to_string()
+        } else if needs_reconnect {
             format!(
                 "Connect @{} again in Settings → My accounts to allow study access",
                 self.lichess.account
             )
-        } else if entry.items.as_ref().is_some_and(Vec::is_empty) {
+        } else if items.as_ref().is_some_and(Vec::is_empty) {
             "No studies on this account yet".into()
         } else {
             String::new()
@@ -711,7 +716,7 @@ impl StudiesPage {
                     .small()
                     .icon(icon("refresh-cw"))
                     .label("Refresh")
-                    .loading(entry.loading)
+                    .loading(loading)
                     .on_click(
                         cx.listener(|this, _, window, cx| this.load_lichess(true, window, cx)),
                     ),
@@ -723,14 +728,14 @@ impl StudiesPage {
                     .icon(icon("download"))
                     .label("Make all available offline")
                     .loading(busy)
-                    .disabled(busy || entry.items.as_ref().is_none_or(Vec::is_empty))
+                    .disabled(busy || items.as_ref().is_none_or(Vec::is_empty))
                     .on_click(cx.listener(|this, _, window, cx| this.download_all(window, cx))),
             )
             .child(div().flex_1())
             .child(send);
-        let items = entry.items.unwrap_or_default();
+        let items = items.unwrap_or_default();
         let (count, card_width) = widgets::columns(width, CARD_MIN, CARD_GAP);
-        let at = now_ms();
+        let at = now_ms() as f64;
         let cards: Vec<AnyElement> = items
             .iter()
             .map(|item| self.lichess_card(item, busy, card_width, at, cx))
@@ -786,8 +791,8 @@ fn location(offline: bool, chapters: Option<usize>) -> String {
         },
         chapters
             .map(|count| format!(
-                " · {count} {}",
-                if count == 1 { "chapter" } else { "chapters" }
+                " · {}",
+                widgets::format_counted(count as f64, "chapter", "chapters")
             ))
             .unwrap_or_default()
     )
@@ -860,7 +865,7 @@ mod tests {
             page.update(cx, |page, cx| {
                 page.load_lichess(true, window, cx);
                 assert!(
-                    page.entry().is_some_and(|entry| entry.loading),
+                    page.entry().is_some_and(|entry| entry.loading.busy()),
                     "asked, not yet answered"
                 );
             })
@@ -868,7 +873,7 @@ mod tests {
         app.wait_for("the answer", |_, cx| {
             page.read(cx)
                 .entry()
-                .is_some_and(|entry| !entry.loading && entry.needs_reconnect)
+                .is_some_and(|entry| !entry.loading.busy() && entry.loading.needs_reconnect())
         });
     }
 

@@ -413,10 +413,9 @@ impl Render for KnightPaths {
         let palette = *cx.global::<Palette>();
         let running = self.run.running();
         let target = format!(
-            "Reach {} in {} {}",
+            "Reach {} in {}",
             self.goal,
-            self.best,
-            if self.best == 1 { "jump" } else { "jumps" }
+            widgets::format_counted(self.best as f64, "jump", "jumps")
         );
         let (board_size, panel_height) = self.layout.board_and_panel(under_board::height(), window);
         let length = Self::length(cx);

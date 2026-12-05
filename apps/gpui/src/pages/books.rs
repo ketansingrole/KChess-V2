@@ -502,7 +502,7 @@ impl BooksPage {
                                 path: key.clone(),
                                 page,
                                 pages: count,
-                                opened: kchess_games::now_ms(),
+                                opened: kchess_games::now_ms() as f64,
                                 diagram,
                             },
                         );
@@ -1247,7 +1247,7 @@ impl BooksPage {
                 .child(open)
                 .into_any_element();
         }
-        let now = kchess_games::now_ms();
+        let now = kchess_games::now_ms() as f64;
         let add = widgets::add_card(
             "books-add",
             "Open book",

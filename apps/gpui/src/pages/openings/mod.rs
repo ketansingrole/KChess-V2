@@ -205,7 +205,7 @@ impl OpeningsPage {
             description: None,
             full_description: false,
             description_task: None,
-            popularity: cx.new(|_| LineChart::new(px(110.), percent)),
+            popularity: cx.new(|_| LineChart::new(px(110.), widgets::format_percent)),
             popularity_months: 0,
             popularity_san: String::new(),
             popularity_task: None,
@@ -393,8 +393,8 @@ impl OpeningsPage {
         let last_month = &months[points.len() - 1].month;
         let summary = format!(
             "{san} was chosen in {} of games in {first_month} and {} in {last_month}",
-            percent(first.value),
-            percent(last.value)
+            widgets::format_percent(first.value),
+            widgets::format_percent(last.value)
         );
         self.popularity_san = san.to_string();
         self.popularity.update(cx, |chart, cx| {

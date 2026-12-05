@@ -31,7 +31,7 @@ pub(crate) enum Whose {
 
 /// A score in percent from `points` of `decided` games; none without one.
 fn percent(points: f64, decided: u64) -> Option<String> {
-    (decided > 0).then(|| format!("{}%", (points * 100. / decided as f64).round()))
+    (decided > 0).then(|| widgets::format_percent(points * 100. / decided as f64))
 }
 
 /// Why `gap` is listed: whose move it was, how its games went, the repertoire's move instead when

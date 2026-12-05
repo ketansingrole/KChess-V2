@@ -91,7 +91,7 @@ impl PlayersPage {
         if notes.is_empty() {
             return Some(card.child(widgets::hint("Only you see notes", palette)));
         }
-        let now = js_now();
+        let now = kchess_games::now_ms() as f64;
         Some(card.children(notes.iter().enumerate().map(|(index, note)| {
             v_flex()
                 .id(("players-note", index))
@@ -122,18 +122,11 @@ impl PlayersPage {
                 0,
                 PlayerNote {
                     text,
-                    date: js_now() as i64,
+                    date: kchess_games::now_ms(),
                 },
             );
         }
     }
-}
-
-/// Milliseconds since 1970, as Lichess dates notes.
-fn js_now() -> f64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0., |since| since.as_millis() as f64)
 }
 
 /// The dialog that writes a note.

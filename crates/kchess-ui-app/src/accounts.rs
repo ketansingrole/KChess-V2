@@ -822,8 +822,8 @@ impl Accounts {
                             window,
                             cx,
                             format!(
-                                "Added {count} {} to Following. Their games aren't downloaded until you sync them.",
-                                if count == 1 { "player" } else { "players" }
+                                "Added {} to Following. Their games aren't downloaded until you sync them.",
+                                kchess_ui::widgets::format_counted(count as f64, "player", "players")
                             ),
                         );
                     }

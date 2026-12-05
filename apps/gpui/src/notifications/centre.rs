@@ -169,7 +169,7 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
     let entries = centre.read(cx).entries().to_vec();
     let unread = centre.read(cx).unread();
     let palette = *cx.global::<Palette>();
-    let now = kchess_games::now_ms();
+    let now = kchess_games::now_ms() as f64;
     let standing = standing(cx);
     let header = h_flex()
         .gap(px(4.))

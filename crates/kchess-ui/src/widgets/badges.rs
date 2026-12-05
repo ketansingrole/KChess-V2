@@ -38,6 +38,17 @@ pub fn format_counted(count: f64, one: &str, many: &str) -> String {
     format!("{shown} {}", if shown == "1" { one } else { many })
 }
 
+/// A percentage, `percent` out of 100: whole, "42%", but to one decimal under 10%, "7.5%",
+/// where rounding would hide a small share.
+pub fn format_percent(percent: f64) -> String {
+    let tenths = (percent * 10.).round() / 10.;
+    if tenths < 10. && tenths.fract() != 0. {
+        format!("{tenths:.1}%")
+    } else {
+        format!("{}%", percent.round())
+    }
+}
+
 /// "312 MB", "1.5 GB".
 pub fn format_bytes(bytes: f64) -> String {
     if !bytes.is_finite() || bytes <= 0. {
@@ -230,7 +241,18 @@ pub fn result_row(
 
 #[cfg(test)]
 mod tests {
-    use super::time_ago;
+    use super::{format_percent, time_ago};
+
+    #[test]
+    fn percentages_are_whole_but_keep_a_decimal_under_ten() {
+        assert_eq!(format_percent(87.), "87%");
+        assert_eq!(format_percent(42.6), "43%");
+        assert_eq!(format_percent(7.25), "7.3%");
+        assert_eq!(format_percent(5.), "5%");
+        assert_eq!(format_percent(9.97), "10%");
+        assert_eq!(format_percent(0.), "0%");
+        assert_eq!(format_percent(100.), "100%");
+    }
 
     #[test]
     fn edits_read_as_how_long_ago() {
