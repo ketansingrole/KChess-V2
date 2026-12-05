@@ -15,9 +15,9 @@ use fixtures::{
     MemoryStore, MemoryTokens, Recording, Reply, capabilities_for, default_answers, http_client,
     serve,
 };
-use kchess_core::lichess::accounts::Lichess;
-use kchess_core::lichess::client::LichessClient;
-use kchess_core::lichess::policy::Policy;
+use kchess_core_lichess::lichess::accounts::Lichess;
+use kchess_core_lichess::lichess::client::LichessClient;
+use kchess_core_lichess::lichess::policy::Policy;
 use sha2::{Digest, Sha256};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -33,8 +33,8 @@ fn query_of(url: &str) -> HashMap<String, String> {
 /// A Lichess service over the fixture origin, with the given host and stores.
 fn service(base: &str, host: &Arc<Recording>, store: Arc<MemoryStore>) -> Arc<Lichess> {
     let policy = Policy::with_timeout(
-        Arc::clone(host) as Arc<dyn kchess_core::host::Host>,
-        Arc::clone(host) as Arc<dyn kchess_core::usage::Meter>,
+        Arc::clone(host) as Arc<dyn kchess_core_lichess::host::Host>,
+        Arc::clone(host) as Arc<dyn kchess_core_lichess::usage::Meter>,
         http_client(),
         CancellationToken::new(),
         Duration::from_secs(5),
@@ -46,7 +46,7 @@ fn service(base: &str, host: &Arc<Recording>, store: Arc<MemoryStore>) -> Arc<Li
         capabilities,
         store,
         MemoryTokens::with(&[]),
-        Arc::clone(host) as Arc<dyn kchess_core::host::Host>,
+        Arc::clone(host) as Arc<dyn kchess_core_lichess::host::Host>,
     ))
 }
 
