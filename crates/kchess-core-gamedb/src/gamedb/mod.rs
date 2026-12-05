@@ -315,14 +315,7 @@ impl Inner {
     }
 
     fn logged<T>(&self, method: &str, result: Result<T>) -> Result<T> {
-        if let Err(error) = &result {
-            self.host.log(
-                Level::Warn,
-                "gamedb",
-                &format!("Game database {method} failed {}", error.message),
-            );
-        }
-        result
+        crate::host::logged(&*self.host, "gamedb", "Game database", method, result)
     }
 
     /// What an earlier run left when it was stopped mid-import: partial files and run files.
