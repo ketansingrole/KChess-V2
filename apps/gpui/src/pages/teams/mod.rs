@@ -39,7 +39,6 @@ pub struct TeamsPage {
     updates_page: usize,
     updates_loading: Loading,
     /// The account must connect again to read its teams' messages.
-    updates_reconnect: bool,
     /// The team open in place of the lists, when one is.
     view: TeamView,
     focus: FocusHandle,
@@ -173,7 +172,6 @@ impl TeamsPage {
             updates: None,
             updates_page: 0,
             updates_loading: Loading::default(),
-            updates_reconnect: false,
             view: TeamView::default(),
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
@@ -202,7 +200,6 @@ impl TeamsPage {
             self.updates_loading.stop();
             self.mine = None;
             self.updates = None;
-            self.updates_reconnect = false;
             return;
         };
         let teams = cx.global::<AppCore>().request(calls::TeamsOf {
@@ -232,13 +229,12 @@ impl TeamsPage {
             team: None,
             page: Some(Bounded(page as u64 + 1)),
         });
-        self.updates_loading.load(
+        self.updates_loading.load_reply(
             cx,
             "teams",
             |this: &mut Self| &mut this.updates_loading,
             updates,
             |this, answer, _| {
-                this.updates_reconnect = matches!(answer, Ok(Reply::NeedsReconnect));
                 this.updates = match answer {
                     Ok(Reply::Done(updates)) => Some(updates),
                     _ => None,
@@ -332,7 +328,7 @@ impl TeamsPage {
         let card = widgets::card(palette)
             .gap(px(8.))
             .child(widgets::heading("Messages", palette));
-        if self.updates_reconnect {
+        if self.updates_loading.needs_reconnect() {
             return Some(card.child(crate::widgets::reconnect_banner(
                 "teams-updates-reconnect",
                 format!("Connect @{account} again to allow reading your teams’ messages"),
