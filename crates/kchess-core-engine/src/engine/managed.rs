@@ -293,9 +293,10 @@ async fn delete(location: &ManagedLocation) -> Result<()> {
         match std::fs::remove_dir_all(&dir) {
             Ok(()) => Ok(()),
             Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(cause) => Err(CoreError::new(format!(
-                "Could not delete the Stockfish folder: {cause}"
-            ))),
+            Err(cause) => Err(CoreError::wrap(
+                "Could not delete the Stockfish folder.",
+                cause,
+            )),
         }
     })
     .await

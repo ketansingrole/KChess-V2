@@ -40,10 +40,10 @@ pub trait CoreCall: Send + Sized + 'static {
 /// The core's answer to `C` in its shape, or an error that names the method.
 pub fn decode<C: CoreCall>(answer: Value) -> Result<C::Answer, CoreError> {
     serde_json::from_value(answer).map_err(|cause| {
-        CoreError::new(format!(
-            "The core's answer to {} could not be read: {cause}",
-            C::METHOD
-        ))
+        CoreError::wrap(
+            format!("The core's answer to {} could not be read.", C::METHOD),
+            cause,
+        )
     })
 }
 
@@ -61,9 +61,10 @@ pub fn arg(method: &str, value: impl Serialize) -> Result<Value, CoreError> {
 }
 
 fn unwritten(method: &str, cause: impl std::fmt::Display) -> CoreError {
-    CoreError::new(format!(
-        "An argument of {method} could not be written: {cause}"
-    ))
+    CoreError::wrap(
+        format!("An argument of {method} could not be written."),
+        cause,
+    )
 }
 
 /// A typed call's argument as the checks read it: what `arg` sends, from a borrowed call.
@@ -384,7 +385,7 @@ macro_rules! core_api {
                     ) -> impl ::std::future::Future<Output = Result<$answer, CoreError>> + Send {
                         ::std::future::ready(self.answer_method($method).and_then(|answer| {
                             serde_json::from_value(answer).map_err(|cause| {
-                                CoreError::new(format!("Invalid answer of {}: {cause}", $method))
+                                CoreError::wrap(format!("Invalid answer of {}.", $method), cause)
                             })
                         }))
                     }
