@@ -12,7 +12,7 @@ use gpui_kit::App;
 use crate::quit::{BoxedSave, Saved};
 
 /// What a service's writes are, and how it keeps their answers. Runs on the writer's task.
-pub trait Store: Send + 'static {
+pub(crate) trait Store: Send + 'static {
     type Write: Send + 'static;
 
     /// Send `write` to the core, and keep how it went: a refused write is kept to try again,
@@ -25,7 +25,7 @@ pub trait Store: Send + 'static {
 }
 
 /// What the writer's queue carries.
-pub enum Queued<W> {
+pub(crate) enum Queued<W> {
     Write(W),
     Flush {
         retry: bool,
@@ -34,7 +34,7 @@ pub enum Queued<W> {
 }
 
 /// Sends a service's writes to its writer's task.
-pub struct Writer<W> {
+pub(crate) struct Writer<W> {
     queue: mpsc::UnboundedSender<Queued<W>>,
     /// What a flush answers once the task has stopped.
     closed: &'static str,
@@ -52,7 +52,7 @@ impl<W> Clone for Writer<W> {
 impl<W: Send + 'static> Writer<W> {
     /// Start writing for `store` on a background task; `closed` is what a flush answers once
     /// the task has stopped.
-    pub fn start<S: Store<Write = W>>(store: S, closed: &'static str, cx: &App) -> Self {
+    pub(crate) fn start<S: Store<Write = W>>(store: S, closed: &'static str, cx: &App) -> Self {
         let (writer, queue) = Self::queued(closed);
         cx.background_executor()
             .spawn(write_in_order(store, queue))
@@ -62,26 +62,26 @@ impl<W: Send + 'static> Writer<W> {
 
     /// A writer and its queue, nothing reading it yet: for `write_in_order`, or a test that
     /// reads the queue itself. Dropping the queue closes the writer.
-    pub fn queued(closed: &'static str) -> (Self, mpsc::UnboundedReceiver<Queued<W>>) {
+    pub(crate) fn queued(closed: &'static str) -> (Self, mpsc::UnboundedReceiver<Queued<W>>) {
         let (queue, receiver) = mpsc::unbounded();
         (Writer { queue, closed }, receiver)
     }
 
     /// Queue `write` after every write sent before it; false once the writer has stopped.
-    pub fn send(&self, write: W) -> bool {
+    pub(crate) fn send(&self, write: W) -> bool {
         self.queue.unbounded_send(Queued::Write(write)).is_ok()
     }
 
     /// Done once every write sent so far is answered, the refused ones tried again: with why
     /// one is still unsaved. What the app waits for before it quits.
-    pub fn flushed(&self) -> BoxedSave {
+    pub(crate) fn flushed(&self) -> BoxedSave {
         self.flush(true)
     }
 
     /// Done once every write sent so far is answered, refused ones left as they are: what a
     /// read of the profile waits for, so it never shows the profile from before this app's
     /// writes. A failure's own reload waits for this, and so never retries in a loop.
-    pub fn written(&self) -> BoxedSave {
+    pub(crate) fn written(&self) -> BoxedSave {
         self.flush(false)
     }
 
@@ -102,7 +102,7 @@ impl<W: Send + 'static> Writer<W> {
 }
 
 /// Write each queued write in turn, until every `Writer` is dropped.
-pub async fn write_in_order<S: Store>(
+pub(crate) async fn write_in_order<S: Store>(
     mut store: S,
     mut queue: mpsc::UnboundedReceiver<Queued<S::Write>>,
 ) {
