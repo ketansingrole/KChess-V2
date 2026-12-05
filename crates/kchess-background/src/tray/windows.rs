@@ -49,7 +49,7 @@ thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
 }
 
-pub struct Tray {
+pub(super) struct Tray {
     window: HWND,
 }
 
@@ -87,7 +87,7 @@ fn tip(text: &str) -> [u16; 128] {
 }
 
 impl Tray {
-    pub fn new(
+    pub(super) fn new(
         tooltip: &str,
         _icon: &Icon,
         menu: Vec<Item>,
@@ -154,7 +154,7 @@ impl Tray {
         Ok(Tray { window })
     }
 
-    pub fn set_menu(&mut self, menu: Vec<Item>) {
+    pub(super) fn set_menu(&mut self, menu: Vec<Item>) {
         STATE.with_borrow_mut(|state| {
             if let Some(state) = state.as_mut().filter(|state| state.window == self.window) {
                 state.menu = menu;

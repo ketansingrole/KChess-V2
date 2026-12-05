@@ -103,7 +103,7 @@ pub(crate) fn cells(picture: &Picture, grid: &Grid, size: usize, blur: f32) -> V
 }
 
 impl Cell {
-    pub fn new(size: usize, rgb: Vec<[f32; 3]>, blur: f32) -> Cell {
+    pub(crate) fn new(size: usize, rgb: Vec<[f32; 3]>, blur: f32) -> Cell {
         let in_band = band(size, blur);
         let ring = || {
             rgb.iter()
