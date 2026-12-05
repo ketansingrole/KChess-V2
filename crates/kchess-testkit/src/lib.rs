@@ -9,6 +9,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![warn(unreachable_pub)]
 #![allow(
     clippy::disallowed_types,
     reason = "tests write their fixtures as JSON"
@@ -34,7 +35,7 @@ use serde_json::Value;
 /// core's own servers do (`kchess_core::loopback::close_after_client`): a server that closes
 /// first loses its response on some Windows PCs, whose 127.0.0.1 filter turns the close into a
 /// reset.
-pub const HANG_UP_WAIT: Duration = Duration::from_secs(10);
+pub(crate) const HANG_UP_WAIT: Duration = Duration::from_secs(10);
 
 /// One request, as the client sent it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -68,7 +69,7 @@ impl Request {
 
     /// Reads one request: its head, then the `Content-Length` bytes of its body. `None` when the
     /// client hung up before a whole request.
-    pub fn read(reader: &mut impl BufRead) -> Option<Request> {
+    pub(crate) fn read(reader: &mut impl BufRead) -> Option<Request> {
         let mut head = String::new();
         loop {
             let mut line = String::new();
@@ -122,7 +123,7 @@ impl Request {
 }
 
 /// The reason phrase of `status`.
-pub fn status_text(status: u16) -> &'static str {
+pub(crate) fn status_text(status: u16) -> &'static str {
     match status {
         200 => "OK",
         206 => "Partial Content",
@@ -247,7 +248,7 @@ pub fn ndjson_stream(
 }
 
 /// What a server does with each request: answers it on `out`.
-pub type Handler = dyn Fn(Request, &mut TcpStream) -> std::io::Result<()> + Send + Sync;
+pub(crate) type Handler = dyn Fn(Request, &mut TcpStream) -> std::io::Result<()> + Send + Sync;
 
 /// A server on a free 127.0.0.1 port, each connection on a thread of its own, until it is
 /// dropped.
