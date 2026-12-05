@@ -1,9 +1,31 @@
 //! Play with computer: a game against
 //! Stockfish at a chosen level. The rules run the game (`game::computer`); this page answers their
 //! reads, runs the engine searches the game asks for, keeps the clocks moving and saves the
-//! unfinished game in the profile, to resume it.
+//! unfinished game in the profile, to resume it. Another page sends a position to play from as a
+//! link (`kchess_ui_nav::link::Link::PlayComputerFrom`), and Review game opens the analysis board
+//! (`kchess_ui_board::analysis`), neither naming the other's crate.
 
-use crate::pages::PageView;
+// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
+
+// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_hack as _;
+
+// The app's services, the design system and the board, under the names this page's modules use.
+use kchess_ui::theme;
+use kchess_ui_app::{loading, log, played, settings, timer};
+use kchess_ui_board::{board, export, game, game_db, notation, sound, widgets};
+use kchess_ui_nav::play_layout;
+
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, Fen, Moves};
 use kchess_contracts::types::{
@@ -14,6 +36,7 @@ use kchess_domain::training::clock::format_clock;
 use kchess_domain::variant::{Setup, Variant};
 use kchess_ui_app::log::ResultExt as _;
 use kchess_ui_nav::link::Link;
+use kchess_ui_nav::page::PageView;
 use std::time::Instant;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -30,9 +53,7 @@ use kchess_contracts::types::{HistoryKind, SessionDocument, SessionKind, Session
 use kchess_domain::games::archive::Identity;
 use shakmaty::Color;
 
-use crate::assets::icon;
 use crate::board::{BoardEvent, ChessBoard};
-use crate::core::AppCore;
 use crate::export::Exporter;
 use crate::game::history::HistoryPlace;
 use crate::game::played::PlayedGame;
@@ -43,16 +64,20 @@ use crate::play_layout::{PANEL_MAX, PANEL_MIN, PANEL_ZEN, PlayLayout};
 use crate::played::PlayedHandle;
 use crate::settings::SettingsHandle;
 use crate::theme::{Palette, radii};
-use crate::widgets::{self, Side, Tone};
 use kchess_domain::games::Host;
 use kchess_domain::games::computer::{
     self, ComputerGame, Effect, Opponent, SearchRequest, Sparring,
 };
 use kchess_domain::games::human;
+use kchess_ui::icon;
+use kchess_ui_app::core::AppCore;
 use options::{Chosen, Current, GameOptions};
+use widgets::{Side, Tone};
 
 mod draw;
-pub mod options;
+mod options;
+#[cfg(test)]
+mod tests;
 mod voice;
 
 /// The engine as last checked.
@@ -123,7 +148,7 @@ pub struct ComputerPage {
     /// The game's place in Game history, once the saved game has been read.
     history: Option<HistoryPlace>,
     /// Spoken moves and commands, and the question voice can answer.
-    voice: crate::voice::moves::VoiceMoves,
+    voice: kchess_ui_board::voice::moves::VoiceMoves,
     asked: Option<Question>,
     /// The board turned (F) to face the computer's side.
     flipped: bool,
@@ -211,16 +236,13 @@ impl ComputerPage {
 
     /// Assistance allowed or paused by a Lichess game: the engine follows.
     fn follow_assistance(cx: &mut Context<Self>) -> Subscription {
-        cx.observe(
-            &cx.global::<crate::online::OnlineHandle>().0.clone(),
-            |this, online, cx| {
-                let allowed = online.read(cx).assistance_allowed();
-                if allowed != this.allowed {
-                    this.allowed = allowed;
-                    this.availability(cx);
-                }
-            },
-        )
+        cx.observe(&kchess_ui_board::live_game::handle(cx), |this, live, cx| {
+            let allowed = live.read(cx).assistance_allowed();
+            if allowed != this.allowed {
+                this.allowed = allowed;
+                this.availability(cx);
+            }
+        })
     }
 
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> ComputerPage {
@@ -240,7 +262,7 @@ impl ComputerPage {
         let selected = levels.iter().position(|id| id == game.level());
         let level = cx.new(|cx| SelectState::new(labels, selected.map(IndexPath::new), window, cx));
         let (moves, typed) = MoveBox::new(Self::typed_move, window, cx);
-        let voice = crate::voice::handle(cx);
+        let voice = kchess_ui_board::voice::handle(cx);
         let subscriptions = vec![
             cx.subscribe_in(&board, window, |this, _, event: &BoardEvent, _, cx| {
                 if let BoardEvent::Move(uci) = event {
@@ -250,7 +272,7 @@ impl ComputerPage {
             cx.subscribe_in(
                 &voice,
                 window,
-                |this, _, event: &crate::voice::VoiceEvent, window, cx| {
+                |this, _, event: &kchess_ui_board::voice::VoiceEvent, window, cx| {
                     this.voice_heard(event, window, cx)
                 },
             ),
@@ -278,9 +300,7 @@ impl ComputerPage {
             started,
             engine: Engine::Checking,
             engine_checks: crate::loading::Epoch::default(),
-            allowed: cx
-                .global::<crate::online::OnlineHandle>()
-                .0
+            allowed: kchess_ui_board::live_game::handle(cx)
                 .read(cx)
                 .assistance_allowed(),
             saver: SessionSaver::start(
@@ -297,7 +317,10 @@ impl ComputerPage {
             error: None,
             pending: None,
             history: None,
-            voice: crate::voice::moves::VoiceMoves::new(crate::voice::VoiceSource::Computer, cx),
+            voice: kchess_ui_board::voice::moves::VoiceMoves::new(
+                kchess_ui_board::voice::VoiceSource::Computer,
+                cx,
+            ),
             asked: None,
             flipped: false,
             layout: PlayLayout::default(),
@@ -386,27 +409,9 @@ impl ComputerPage {
         self.availability(cx);
     }
 
-    /// Two engine checks under way, the earlier first, for a test to answer in either order.
-    #[cfg(test)]
-    pub(crate) fn two_engine_checks(&mut self) -> (crate::loading::Turn, crate::loading::Turn) {
-        self.engine = Engine::Checking;
-        (self.engine_checks.start(), self.engine_checks.start())
-    }
-
-    /// Answer the engine check `check` as a test says.
-    #[cfg(test)]
-    pub(crate) fn answer_engine_check(
-        &mut self,
-        check: crate::loading::Turn,
-        ready: bool,
-        cx: &mut Context<Self>,
-    ) {
-        self.engine_checked(check, ready, cx);
-    }
-
     /// The player may move now: the saved game is restored and the engine ready.
-    #[cfg(test)]
-    pub(crate) fn takes_moves(&self) -> bool {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn takes_moves(&self) -> bool {
         self.interactive()
     }
 
@@ -444,10 +449,14 @@ impl ComputerPage {
                     crate::sound::move_sound_in(&san, self.game.setup().variant, cx);
                     // Settings decide whether this reaches the player, and how.
                     if computer {
-                        crate::notifications::desktop(
-                            kchess_contracts::types::NotificationKind::ComputerMove,
-                            &format!("{} moved", self.opponent_name()),
-                            &format!("{san}. Your move."),
+                        kchess_ui_app::notifications::announce(
+                            kchess_ui_app::notifications::Announcement {
+                                kind: kchess_contracts::types::NotificationKind::ComputerMove,
+                                title: format!("{} moved", self.opponent_name()),
+                                body: format!("{san}. Your move."),
+                                link: kchess_contracts::types::NotificationLink::ComputerGame,
+                                key: None,
+                            },
                             cx,
                         );
                     }
@@ -675,7 +684,7 @@ impl ComputerPage {
 
     /// Who the computer's side is: Stockfish, the player whose openings it plays, or the people
     /// it plays like ("Players rated 1600").
-    pub(crate) fn opponent_name(&self) -> SharedString {
+    pub fn opponent_name(&self) -> SharedString {
         match self.game.opponent() {
             Opponent::Player(sparring) => sparring.player.into(),
             Opponent::People(band) => human::name(band).into(),
@@ -684,12 +693,12 @@ impl ComputerPage {
     }
 
     /// Who the computer plays as.
-    pub(crate) fn opponent(&self) -> Opponent {
+    pub fn opponent(&self) -> Opponent {
         self.game.opponent()
     }
 
     /// Whether the imitated player's games ran out at the move shown; none without one.
-    pub(crate) fn out_of_their_games(&self) -> Option<bool> {
+    pub fn out_of_their_games(&self) -> Option<bool> {
         self.game.opponent().sparring()?;
         Some(self.out_of_games.is_some_and(|at| at <= self.moves().len()))
     }
@@ -749,13 +758,13 @@ impl ComputerPage {
         }
     }
 
-    pub(crate) fn setup_variant(&self) -> Variant {
+    pub fn setup_variant(&self) -> Variant {
         self.game.setup().variant
     }
 
     /// The FEN the game started from.
-    #[cfg(test)]
-    pub(crate) fn setup_fen(&self) -> String {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn setup_fen(&self) -> String {
         self.game.setup().fen.clone()
     }
 
@@ -1193,9 +1202,9 @@ fn level_choices(cx: &App) -> (Vec<String>, Vec<SharedString>) {
     (ids, labels)
 }
 
-impl crate::pages::PageAction for Action {
-    fn info(&self) -> crate::pages::ActionInfo {
-        use crate::pages::{ActionInfo, ActionRole};
+impl kchess_ui_nav::page::PageAction for Action {
+    fn info(&self) -> kchess_ui_nav::page::ActionInfo {
+        use kchess_ui_nav::page::{ActionInfo, ActionRole};
         match self {
             Action::TakeBack => ActionInfo::new("computer:takeback", "Take back", "undo-2", "undo"),
             Action::Resign => ActionInfo::new("computer:resign", "Resign", "flag", "give up"),
@@ -1228,12 +1237,12 @@ impl crate::pages::PageAction for Action {
 }
 
 impl PageView for ComputerPage {
-    const INFO: crate::pages::PageInfo = crate::pages::PageInfo {
-        page: crate::pages::Page::Computer,
+    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
+        page: kchess_ui_nav::page::Page::Computer,
         label: "Play with computer",
         short: "Computer",
         icon: "bot",
-        group: Some(crate::pages::NavGroup::Play),
+        group: Some(kchess_ui_nav::page::NavGroup::Play),
         keywords: "stockfish bot ai engine vs",
     };
 
@@ -1283,7 +1292,7 @@ impl PageView for ComputerPage {
 /// Play Stockfish at a level and side, from Quick Pick.
 pub fn play_level(level: &str, color: &'static str, window: &mut Window, cx: &mut App) {
     let level = level.to_string();
-    crate::shell::show::<ComputerPage>(window, cx, move |page, window, cx| {
+    kchess_ui_nav::shell::show::<ComputerPage>(window, cx, move |page, window, cx| {
         page.play_level(&level, color, window, cx)
     });
 }

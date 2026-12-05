@@ -61,6 +61,8 @@ crates/
   kchess-page-home/      The Home page
   kchess-page-analysis/  The Analysis page: the analysis board, its engine, reviews, studies,
                          practice and the study bar
+  kchess-page-computer/  The Play with computer page: a game against Stockfish, people of a rating
+                         or a downloaded player
   kchess-page-history/   The History page
   kchess-page-insights/  The Insights page: an account's or a downloaded player's games broken down
   kchess-page-database/  The Database page: a game database's games, searched and opened
