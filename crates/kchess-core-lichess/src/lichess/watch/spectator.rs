@@ -18,7 +18,7 @@ use crate::host::Level;
 use crate::lichess::accounts::{Lichess, path_segment};
 use crate::lichess::client::{Auth, Lane};
 use crate::lichess::decode::{Loose, read};
-use crate::lichess::stream::STALLED;
+use crate::lichess::stream::Followed;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{UsageKind, WatchPhase, WatchSource};
 use kchess_domain::color::Color;
@@ -455,7 +455,7 @@ impl Inner {
                 .get(&path, &self.watcher())
                 .lane(Lane::Live)
                 .cancel(token)
-                .lines(
+                .follow(
                     || {},
                     move |line| {
                         if token_for_lines.is_cancelled() || !inner.is_current(session) {
@@ -476,11 +476,8 @@ impl Inner {
             match followed {
                 // The TV feed has no keep-alive: it is silent while a player thinks. A new
                 // request answers with the featured game at once.
-                Err(cause)
-                    if cause.message == STALLED
-                        && !token.is_cancelled()
-                        && self.is_current(session) => {}
-                other => return other,
+                Ok(Followed::Stalled) if !token.is_cancelled() && self.is_current(session) => {}
+                other => return other.and_then(Followed::ended),
             }
         }
     }
@@ -979,11 +976,12 @@ impl Inner {
                 .follow_game_once(&path, session, token, &mut current)
                 .await;
             match followed {
-                Err(cause)
-                    if cause.message == STALLED
-                        && !token.is_cancelled()
-                        && self.is_current(session) => {}
-                other => return other.map(|()| current.is_some_and(|frame| frame.finished)),
+                Ok(Followed::Stalled) if !token.is_cancelled() && self.is_current(session) => {}
+                other => {
+                    return other
+                        .and_then(Followed::ended)
+                        .map(|()| current.is_some_and(|frame| frame.finished));
+                }
             }
         }
     }
@@ -995,13 +993,13 @@ impl Inner {
         session: u64,
         token: &CancellationToken,
         current: &mut Option<WatchFrame>,
-    ) -> CoreResult<()> {
+    ) -> CoreResult<Followed> {
         self.lichess
             .client()
             .get(path, &self.watcher())
             .lane(Lane::Live)
             .cancel(token)
-            .lines(
+            .follow(
                 || {},
                 |line| {
                     // Its token is cancelled as its session stops being current (`Control`).
