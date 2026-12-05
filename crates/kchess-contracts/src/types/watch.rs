@@ -80,7 +80,7 @@ pub struct WatchFrame {
     pub black_clock: Option<f64>,
     pub variant: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub speed: Option<String>,
+    pub speed: Option<Named<Speed>>,
     /// Rated on Lichess; unknown until the game's details arrive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rated: Option<bool>,
@@ -329,7 +329,7 @@ pub struct LiveGame {
     /// Lichess's variant key (`standard`, `chess960`, …).
     pub variant: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub speed: Option<String>,
+    pub speed: Option<Named<Speed>>,
     pub finished: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
