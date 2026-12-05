@@ -1,6 +1,7 @@
 //! What the core and its frontends share about failures and logging: a core error as it crosses
-//! to a frontend (a message, whether it was a cancellation, and its kind), and the level of a log
-//! line. Frontends that only talk to the core use these without depending on `kchess-core`.
+//! to a frontend (a message, whether it was a cancellation, its kind and the cause behind it for
+//! the log), and the level of a log line. Frontends that only talk to the core use these without
+//! depending on `kchess-core`.
 
 use std::fmt;
 
@@ -32,9 +33,11 @@ pub struct CoreError {
     pub message: String,
     pub aborted: bool,
     pub kind: Option<ErrorKind>,
-    /// What only the log is told: the low-level failure behind `message`, such as SQLite's own
-    /// words. It never crosses to a frontend (`kchess_client::protocol` sends `message`, `kind`
-    /// and `aborted`), and the core logs it when a call fails with one (`CoreApi::failed`).
+    /// What only the log is told: the low-level failure behind `message`, such as SQLite's or the
+    /// file system's own words. It is never shown to a person, but it crosses to a frontend with
+    /// the rest (`kchess_client::protocol::Answer`) so the app's and the CLI's logs keep it; the
+    /// core logs it too when a call fails with one (`CoreApi::failed`). `{:#}` writes the error
+    /// with it, as a log line does.
     pub detail: Option<String>,
 }
 
@@ -63,31 +66,45 @@ impl CoreError {
         self
     }
 
-    /// This error with the low-level failure behind it, for the log alone.
+    /// This error with the low-level failure behind it, for the log alone. A cause that has a
+    /// cause of its own (a `CoreError` with its detail, an error chain) keeps it: the cause is
+    /// written as a log line writes it (`{:#}`).
     #[must_use]
     pub fn with_detail(mut self, detail: impl std::fmt::Display) -> CoreError {
-        self.detail = Some(detail.to_string());
+        self.detail = Some(format!("{detail:#}"));
         self
     }
 
-    /// A low-level failure with what was being attempted: `"{message}: {err}"`.
-    /// Use it at `map_err` sites so host logs name the operation, not just the cause.
+    /// A low-level failure with what was being attempted: `message` is what a person is told, in
+    /// plain words ("Could not save the games."), and `err` goes to the log alone (`detail`).
+    /// Use it at `map_err` sites, so the person reads what failed and the log reads why.
     pub fn wrap(message: impl Into<String>, err: impl std::fmt::Display) -> CoreError {
-        CoreError::new(format!("{}: {err}", message.into()))
+        CoreError::new(message).with_detail(err)
     }
 
-    /// This error with a failed `ROLLBACK` appended, so the host log that reports the error
-    /// also shows the connection may still be inside the transaction.
+    /// This error with a failed `ROLLBACK` added to its cause, so the log that reports the error
+    /// also shows the connection may still be inside the transaction. The person is told what
+    /// failed, as before.
     #[must_use]
     pub fn with_rollback_failure(mut self, rollback: impl std::fmt::Display) -> CoreError {
-        self.message = format!("{}; rollback failed: {rollback}", self.message);
+        let rollback = format!("rollback failed: {rollback:#}");
+        self.detail = Some(match self.detail.take() {
+            Some(detail) => format!("{detail}; {rollback}"),
+            None => rollback,
+        });
         self
     }
 }
 
+/// `{}` is what a person is told, the message alone; `{:#}` is what a log line says, the message
+/// with the cause behind it: `"{message} ({detail})"`.
 impl fmt::Display for CoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
+        f.write_str(&self.message)?;
+        match &self.detail {
+            Some(detail) if f.alternate() => write!(f, " ({detail})"),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -164,15 +181,54 @@ mod tests {
         assert_eq!(kinded.message, "Lichess is busy");
     }
 
+    /// A wrapped failure tells the person what failed in plain words; the low-level cause is the
+    /// log's, and a failed rollback joins it there.
     #[test]
-    fn wrapping_names_the_operation_then_the_cause() {
-        let error = CoreError::wrap("Could not open the database", "disk full");
-        assert_eq!(error.message, "Could not open the database: disk full");
-        assert!(!error.aborted);
-        let rolled = error.with_rollback_failure("busy");
+    fn a_wrapped_error_shows_plain_words_and_keeps_its_cause_for_the_log() {
+        let error = CoreError::wrap(
+            "Could not open the database.",
+            "unable to open database file: /home/ann/.kchess/data.db",
+        );
+        assert_eq!(error.message, "Could not open the database.");
+        assert_eq!(error.to_string(), "Could not open the database.");
         assert_eq!(
-            rolled.message,
-            "Could not open the database: disk full; rollback failed: busy"
+            error.detail.as_deref(),
+            Some("unable to open database file: /home/ann/.kchess/data.db")
+        );
+        assert!(!error.aborted);
+        assert_eq!(
+            format!("{error:#}"),
+            "Could not open the database. (unable to open database file: /home/ann/.kchess/data.db)"
+        );
+
+        let rolled = error.with_rollback_failure("database is locked");
+        assert_eq!(rolled.message, "Could not open the database.");
+        assert_eq!(
+            rolled.detail.as_deref(),
+            Some(
+                "unable to open database file: /home/ann/.kchess/data.db; \
+                 rollback failed: database is locked"
+            )
+        );
+        let alone = CoreError::new("Could not save the games").with_rollback_failure("busy");
+        assert_eq!(alone.message, "Could not save the games");
+        assert_eq!(alone.detail.as_deref(), Some("rollback failed: busy"));
+    }
+
+    /// Wrapping a core error keeps the cause behind it: the log reads the whole chain.
+    #[test]
+    fn wrapping_a_core_error_keeps_its_cause() {
+        let inner =
+            CoreError::new("KChess's data file is damaged.").with_detail("file is not a database");
+        let outer = CoreError::wrap("Could not copy the games.", inner);
+        assert_eq!(outer.to_string(), "Could not copy the games.");
+        assert_eq!(
+            outer.detail.as_deref(),
+            Some("KChess's data file is damaged. (file is not a database)")
+        );
+        assert_eq!(
+            format!("{outer:#}"),
+            "Could not copy the games. (KChess's data file is damaged. (file is not a database))"
         );
     }
 
@@ -194,6 +250,11 @@ mod tests {
         let error = CoreError::new("KChess couldn't save its data.").with_detail("disk I/O error");
         assert_eq!(error.detail.as_deref(), Some("disk I/O error"));
         assert_eq!(error.to_string(), "KChess couldn't save its data.");
+        assert_eq!(
+            format!("{error:#}"),
+            "KChess couldn't save its data. (disk I/O error)"
+        );
         assert_eq!(CoreError::new("plain").detail, None);
+        assert_eq!(format!("{:#}", CoreError::new("plain")), "plain");
     }
 }

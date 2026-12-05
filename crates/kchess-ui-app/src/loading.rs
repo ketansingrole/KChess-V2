@@ -208,7 +208,7 @@ impl Loading {
 
     /// The request failed: logged under `area`, and shown as its message.
     pub fn failed(&mut self, area: &str, cause: &CoreError) {
-        crate::log::write(Level::Warn, area, &cause.message);
+        crate::log::write(Level::Warn, area, &format!("{cause:#}"));
         self.error = Some(cause.message.clone().into());
     }
 
@@ -236,7 +236,7 @@ impl Loading {
 /// A failure the page shows outside a `Loading` (an action's, a stream's): logged under `area`,
 /// and its message to show.
 pub fn failure(area: &str, cause: &CoreError) -> String {
-    crate::log::write(Level::Warn, area, &cause.message);
+    crate::log::write(Level::Warn, area, &format!("{cause:#}"));
     cause.message.clone()
 }
 
@@ -262,7 +262,7 @@ pub fn fetch<V: 'static, T: 'static>(
             })
             .ok();
         }
-        Err(cause) => crate::log::write(Level::Warn, area, &cause.message),
+        Err(cause) => crate::log::write(Level::Warn, area, &format!("{cause:#}")),
     })
     .detach();
 }
@@ -272,6 +272,41 @@ mod tests {
     use super::Loading;
     use kchess_contracts::CoreError;
     use kchess_contracts::types::Reply;
+
+    /// A failed load shows the person its plain words, and the log keeps the cause behind them.
+    #[test]
+    fn a_failure_is_shown_in_plain_words_and_logged_with_its_cause() {
+        crate::log::testing::logged();
+        let mut loading = Loading::default();
+        let turn = loading.start();
+        let cause = CoreError::wrap(
+            "Could not open the game database.",
+            "unable to open database file",
+        );
+        assert!(loading.settle(turn, "loading-cause-test", &Err::<u32, _>(cause)));
+        assert_eq!(
+            loading.error().map(|error| error.as_ref()),
+            Some("Could not open the game database.")
+        );
+        let shown = super::failure(
+            "failure-cause-test",
+            &CoreError::wrap("Could not save the games there.", "permission denied"),
+        );
+        assert_eq!(shown, "Could not save the games there.");
+        let log = crate::log::testing::logged();
+        assert!(
+            log.contains(
+                "[loading-cause-test] Could not open the game database. (unable to open database file)"
+            ),
+            "{log}"
+        );
+        assert!(
+            log.contains(
+                "[failure-cause-test] Could not save the games there. (permission denied)"
+            ),
+            "{log}"
+        );
+    }
 
     /// An answer that the account must connect again is recorded until the next request or a
     /// later answer; a failure of another kind never asks for it, nor does a stale answer.
