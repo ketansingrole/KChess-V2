@@ -1,5 +1,6 @@
 # Docs
 
+- [Architecture scorecard](architecture-scorecard.md): each dimension scored, its evidence and the work that raises it.
 - [Lichess parity](lichess-parity.md)
 - [Shared core](shared-core.md): one core per profile, any number of KChess windows.
 - [The app's crates](app-crates.md): splitting `apps/gpui` into crates, measured, and the plan.
