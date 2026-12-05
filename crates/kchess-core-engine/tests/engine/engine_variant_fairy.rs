@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use kchess_core_engine::engine::EngineContext;
 use kchess_core_engine::engine::analysis::{Analysis, AnalysisSink, AnalysisUpdate};
+use kchess_domain::variant::Variant;
 use serde_json::json;
 
 /// The first update of the search that `done` accepts.
@@ -148,7 +149,7 @@ async fn a_crazyhouse_game_is_reviewed_with_its_drops() {
             moves: moves.clone(),
             game_id: None,
             account: None,
-            variant: Some("crazyhouse".into()),
+            variant: Some(Variant::Crazyhouse),
         })
         .await
         .expect("the request");
@@ -167,7 +168,7 @@ async fn a_crazyhouse_game_is_reviewed_with_its_drops() {
     assert_ne!(done.key, standard);
     // The stored review is found again by its variant.
     let found = reviews
-        .get_review(fen, &moves, Some("crazyhouse"))
+        .get_review(fen, &moves, Some(Variant::Crazyhouse))
         .await
         .expect("the lookup");
     assert_eq!(found.map(|review| review.key), Some(done.key));

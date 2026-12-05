@@ -186,7 +186,8 @@ async fn a_game_described_without_its_position_is_shown_from_the_next_one() {
             .starts_with("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b")
     );
     assert_eq!(
-        first.variant, "standard",
+        first.variant,
+        kchess_domain::variant::Variant::Standard,
         "a game from a position plays standard rules"
     );
     let last = frames.last().unwrap();
@@ -417,7 +418,7 @@ async fn a_tv_frame_plays_standard_chess_or_its_channels_variant_before_the_expo
         .await;
         let first = sink.frames.lock().unwrap()[0].clone();
         assert_eq!(first.channel.as_deref(), Some(channel));
-        assert_eq!(first.variant, variant, "on the {channel} channel");
+        assert_eq!(first.variant.as_str(), variant, "on the {channel} channel");
         spectator.stop();
     }
 }

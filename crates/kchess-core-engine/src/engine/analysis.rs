@@ -23,7 +23,6 @@ use super::EngineContext;
 use super::job::{self, Line, Place};
 use super::scheduler::Priority;
 use super::slot::EngineSlot;
-use super::status::fairy_variant;
 use super::uci::truncate_for_log;
 use crate::external_engine::{Analysed, AnalysedPv, ExternalEngineHost, Work};
 use crate::tasks::{aborted as signal_aborted, lock};
@@ -32,6 +31,7 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::AnalysisRequest;
 pub use kchess_contracts::types::{AnalysisReason as Reason, AnalysisUpdate, EngineLine};
 use kchess_domain::training::uci_info::parse_info;
+use kchess_domain::variant::Variant;
 
 /// Depth a bounded analysis searches to.
 pub(crate) const DEPTH_LIMIT: u32 = 26;
@@ -530,7 +530,7 @@ async fn analyse(
         return Err(signal_aborted());
     }
     // Variants other than Chess960 go to the bundled Fairy-Stockfish, whatever engine is chosen.
-    let fairy = request.variant.as_deref().and_then(fairy_variant);
+    let fairy = request.variant.and_then(Variant::fairy_name);
     let located = shared.engine.locate(configured, fairy.is_some()).await;
     if token.is_cancelled() {
         return Err(signal_aborted());
@@ -615,8 +615,7 @@ async fn analyse_remote(
         multi_pv: request.lines.clamp(1, 5),
         variant: request
             .variant
-            .as_deref()
-            .and_then(fairy_variant)
+            .and_then(Variant::fairy_name)
             .unwrap_or("chess")
             .to_string(),
         initial_fen: root.to_string(),

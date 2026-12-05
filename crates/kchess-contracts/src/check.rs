@@ -233,20 +233,15 @@ pub(crate) fn engine_position(text: &str) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// The variant a key names when its rules are not standard chess's; `Invalid variant.` for a key
-/// KChess does not play.
-pub(crate) fn other_variant(key: Option<&str>) -> Result<Option<Variant>, Refusal> {
-    match key.map(Variant::from_key) {
-        None => Ok(None),
-        Some(None) => Err("Invalid variant.".into()),
-        Some(Some(variant)) => Ok((!variant.standard_rules()).then_some(variant)),
-    }
+/// The variant when its rules are not standard chess's.
+pub(crate) fn other_variant(variant: Option<Variant>) -> Option<Variant> {
+    variant.filter(|variant| !variant.standard_rules())
 }
 
 /// A position to analyse in `variant` (standard chess without one), as an analysis request of it
 /// alone checks it.
-pub(crate) fn analysis_position(text: &str, variant: Option<&str>) -> Result<(), Refusal> {
-    if let Some(variant) = other_variant(variant)? {
+pub(crate) fn analysis_position(text: &str, variant: Option<Variant>) -> Result<(), Refusal> {
+    if let Some(variant) = other_variant(variant) {
         max_chars(text, 120, None, "fen")?;
         return match replay::replay_setup::<&str>(variant, text, &[]) {
             Some(_) => Ok(()),
@@ -481,12 +476,8 @@ mod tests {
     #[test]
     fn a_position_is_checked_by_its_variant_s_rules() {
         let zh = "rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR[Pp] w KQkq - 0 3";
-        assert_eq!(analysis_position(zh, Some("crazyhouse")), Ok(()));
+        assert_eq!(analysis_position(zh, Some(Variant::Crazyhouse)), Ok(()));
         assert_eq!(analysis_position(zh, None), Err("Invalid position.".into()));
-        assert_eq!(
-            analysis_position(zh, Some("bughouse")),
-            Err("Invalid variant.".into())
-        );
         assert_eq!(check::<Position>(json!(1)), Err("Invalid position.".into()));
     }
 }

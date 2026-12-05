@@ -33,7 +33,7 @@ use kchess_ui_nav::play_layout::{LAYOUT_GAP, PANEL_MAX, PANEL_MIN, panel_style};
 
 /// Whether KChess plays the variant of a game Lichess sends (standard chess when it names none).
 fn plays_variant(frame: &WatchFrame) -> bool {
-    Variant::from_key(&frame.variant).is_some()
+    frame.variant.known().is_some()
 }
 
 fn speed_icon(speed: Speed) -> gpui_kit::component::Icon {
@@ -97,9 +97,7 @@ pub(crate) fn info_line(
             })
     } else {
         // A game's variant comes as Lichess's key ("kingOfTheHill"): shown by its name.
-        Some(frame.variant.as_str())
-            .filter(|variant| *variant != "standard")
-            .map(|variant| crate::game::variant_label(variant).to_string())
+        (frame.variant != Variant::Standard).then(|| frame.variant.label().to_string())
     };
     let mut parts = Vec::new();
     if let Some(clock) = frame.clock {
@@ -296,7 +294,7 @@ impl Live {
     fn setup(&self) -> Option<Setup> {
         let frame = self.frame.as_ref()?;
         let fen = frame.start_fen.clone()?;
-        let variant = Variant::from_key(&frame.variant)?;
+        let variant = frame.variant.known()?;
         frame.moves.is_some().then_some(Setup { variant, fen })
     }
 
@@ -354,7 +352,7 @@ impl Live {
         };
         let orientation = self.orientation();
         let fen = frame.fen.as_str();
-        let crazyhouse = frame.variant == "crazyhouse";
+        let crazyhouse = frame.variant == Variant::Crazyhouse;
         let moves = self.moves();
         let replayed = self
             .setup()
@@ -373,7 +371,7 @@ impl Live {
         let state = replayed.unwrap_or_else(|| {
             let mut state = BoardState::shown(
                 fen,
-                Variant::from_lichess(Some(&frame.variant)).unwrap_or_default(),
+                frame.variant.played().unwrap_or_default(),
                 orientation,
                 frame.last_move.as_deref(),
             );
@@ -790,7 +788,7 @@ impl WatchPage {
         let connected = self.phase == Some(WatchPhase::Connected);
         let orientation = self.live.orientation();
         let fen = frame.fen.clone();
-        let crazyhouse = frame.variant == "crazyhouse";
+        let crazyhouse = frame.variant == Variant::Crazyhouse;
         let turn = kchess_domain::rules::fen_turn(&frame.fen);
         let finished = frame.finished;
         let mut pockets = [

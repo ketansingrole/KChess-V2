@@ -61,9 +61,9 @@ pub struct BestMoveOptions {
     /// Chess960 rules: castling is king-takes-rook in UCI.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chess960: Option<bool>,
-    /// The Lichess key of a variant with rules of its own; Fairy-Stockfish plays it.
+    /// A variant with rules of its own; Fairy-Stockfish plays it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub variant: Option<String>,
+    pub variant: Option<Variant>,
 }
 
 impl From<&kchess_domain::games::computer::SearchOptions> for BestMoveOptions {
@@ -72,7 +72,7 @@ impl From<&kchess_domain::games::computer::SearchOptions> for BestMoveOptions {
             fen: options.fen.clone(),
             movetime: options.movetime.map(|ms| ms as u64),
             chess960: options.chess960.then_some(true),
-            variant: options.variant.map(|variant| variant.as_str().to_string()),
+            variant: options.variant,
         }
     }
 }
@@ -104,10 +104,10 @@ pub struct AnalysisRequest {
     pub moves: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_id: Option<u64>,
-    /// The Lichess variant key (`crazyhouse`, `atomic`…) when the position is not standard chess;
-    /// those go to Fairy-Stockfish.
+    /// The variant (`crazyhouse`, `atomic`…) when the position is not standard chess; those go
+    /// to Fairy-Stockfish.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub variant: Option<String>,
+    pub variant: Option<Variant>,
     /// Analyse with an engine registered on Lichess instead of this computer's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lichess_engine: Option<LichessEngineChoice>,

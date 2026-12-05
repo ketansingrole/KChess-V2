@@ -172,7 +172,7 @@ pub async fn run(
     let request = ReviewRequest {
         fen: line.fen.clone(),
         moves: line.moves.clone(),
-        variant: line.variant.map(|variant| variant.as_str().to_string()),
+        variant: line.variant,
         game_id: None,
         account: None,
     };

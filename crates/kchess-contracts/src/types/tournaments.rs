@@ -26,7 +26,8 @@ pub struct TournamentSummary {
     pub system: TournamentSystem,
     pub name: String,
     pub status: TournamentStatus,
-    pub variant: String,
+    /// Lichess's variant key; one KChess does not play is kept as Lichess sent it.
+    pub variant: Named<Variant>,
     pub variant_name: String,
     pub rated: bool,
     pub clock: TournamentClock,
@@ -375,8 +376,8 @@ pub struct BulkGame {
 pub struct BulkPairing {
     pub id: String,
     pub games: Vec<BulkGame>,
-    /// Lichess's variant key.
-    pub variant: String,
+    /// Lichess's variant key; one KChess does not play is kept as Lichess sent it.
+    pub variant: Named<Variant>,
     /// Seconds on each clock and added each move; none for correspondence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clock: Option<BulkClock>,

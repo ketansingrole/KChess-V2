@@ -171,7 +171,7 @@ impl CreateArena {
                 .iter()
                 .map(|variant| Choice::new(variant.as_str(), variant.label()))
                 .collect(),
-            summary.map_or("standard".into(), |summary| summary.variant.clone()),
+            summary.map_or("standard".into(), |summary| summary.variant.to_string()),
         );
         let start = select(
             WAITS
