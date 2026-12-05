@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kchess_contracts::CoreEvent;
+use kchess_contracts::{CoreError, CoreEvent};
 use kchess_core::connection::ClientInfo;
 use kchess_core::{Config, Core, Host, Level};
 use tokio::sync::{Notify, Semaphore, mpsc};
@@ -541,21 +541,9 @@ pub(crate) async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
                     if !still_ours {
                         return;
                     }
-                    let frame = match answer {
-                        Ok(value) => Frame::Result {
-                            id,
-                            value: Some(value),
-                            error: None,
-                            kind: None,
-                            aborted: false,
-                        },
-                        Err(error) => Frame::Result {
-                            id,
-                            value: None,
-                            kind: error.kind.map(|kind| kind.as_str().to_string()),
-                            aborted: error.aborted,
-                            error: Some(error.message),
-                        },
+                    let frame = Frame::Result {
+                        id,
+                        answer: answer.into(),
                     };
                     let _ = sender.send(frame).await;
                 });
@@ -575,10 +563,7 @@ pub(crate) async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
                     stop(task, &mut stopped);
                     let cancelled = sender.try_send(Frame::Result {
                         id,
-                        value: None,
-                        error: Some("The call was cancelled.".into()),
-                        kind: None,
-                        aborted: true,
+                        answer: CoreError::aborted("The call was cancelled.").into(),
                     });
                     if cancelled.is_err() {
                         behind = true;
@@ -649,10 +634,7 @@ async fn send<W: tokio::io::AsyncWrite + Unpin>(
         {
             let refused = Frame::Result {
                 id: *id,
-                value: None,
-                error: Some("The answer was too large to send.".into()),
-                kind: None,
-                aborted: false,
+                answer: CoreError::new("The answer was too large to send.").into(),
             };
             write_frame(writer, &refused).await
         }
@@ -672,10 +654,7 @@ mod tests {
         let mut written = Vec::new();
         let large = Frame::Result {
             id: 7,
-            value: Some(json!("x".repeat(protocol::MAX_FRAME + 1))),
-            error: None,
-            kind: None,
-            aborted: false,
+            answer: Ok(json!("x".repeat(protocol::MAX_FRAME + 1))).into(),
         };
         send(&mut written, &large).await.expect("sent");
         let mut reader = written.as_slice();
