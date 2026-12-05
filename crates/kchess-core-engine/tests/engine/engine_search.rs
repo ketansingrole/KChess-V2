@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kchess_core::engine::search::{RandomSource, SUPERSEDED, Search};
+use kchess_core_engine::engine::search::{RandomSource, SUPERSEDED, Search};
 use serde_json::json;
 use support::{context, fake_path, host, log_path, received, scheduler, wait_until};
 
@@ -206,16 +206,19 @@ async fn windows_play_their_own_computer_games_side_by_side() {
     // taken its turn by the time this returns.
     let in_window = |connection: u64, movetime: u64| {
         let search = search.clone();
-        let mut asked = Box::pin(kchess_core::connection::scope(connection, async move {
-            search
-                .best_move(
-                    json!(["e2e4"]),
-                    "max",
-                    &fake_path(),
-                    json!({ "movetime": movetime }),
-                )
-                .await
-        }));
+        let mut asked = Box::pin(kchess_core_engine::connection::scope(
+            connection,
+            async move {
+                search
+                    .best_move(
+                        json!(["e2e4"]),
+                        "max",
+                        &fake_path(),
+                        json!({ "movetime": movetime }),
+                    )
+                    .await
+            },
+        ));
         let mut first_poll = std::task::Context::from_waker(futures_util::task::noop_waker_ref());
         assert!(
             asked.as_mut().poll(&mut first_poll).is_pending(),
@@ -468,7 +471,7 @@ async fn stopping_a_human_move_stops_its_search() {
         },
     )
     .await;
-    search.stop_connection(kchess_core::connection::current_or_app());
+    search.stop_connection(kchess_core_engine::connection::current_or_app());
     let stopped = running
         .await
         .expect("the task finishes")
@@ -537,7 +540,7 @@ async fn stopping_a_best_line_stops_its_search() {
         },
     )
     .await;
-    search.stop_connection(kchess_core::connection::current_or_app());
+    search.stop_connection(kchess_core_engine::connection::current_or_app());
     let stopped = running
         .await
         .expect("the task finishes")

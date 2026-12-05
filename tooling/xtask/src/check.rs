@@ -1512,7 +1512,8 @@ checksum = "aa"
                 "kchess-ui-audio".to_string(),
                 "kchess-ui-board".to_string(),
                 "kchess-ui-explorer".to_string(),
-                "kchess-ui-nav".to_string()
+                "kchess-ui-nav".to_string(),
+                "kchess-ui-reader".to_string()
             ])
         );
     }
@@ -1603,7 +1604,7 @@ checksum = "aa"
         for allowed in [
             "apps/gpui/src/main.rs",
             "tooling/xtask/src/main.rs",
-            "crates/kchess-core/tests/support/fake_uci.rs",
+            "crates/kchess-core-engine/tests/support/fake_uci.rs",
         ] {
             assert!(!roots.iter().any(|path| path == allowed), "{allowed}");
         }
@@ -1635,6 +1636,7 @@ checksum = "aa"
                 "kchess-ui-board",
                 "kchess-ui-nav",
                 "kchess-ui-explorer",
+                "kchess-ui-reader",
                 "kchess-page-analysis",
                 "kchess-page-puzzles",
                 "kchess-page-history",
