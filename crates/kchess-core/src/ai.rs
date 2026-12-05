@@ -317,19 +317,13 @@ impl Ai {
         F: std::future::Future + Send + 'static,
         F::Output: Send + 'static,
     {
-        let open = self
-            .renewals_open
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let open = crate::tasks::lock(&self.renewals_open);
         open.then(|| self.renewals.spawn(renewal))
     }
 
     /// No renewal starts from now on; those started end before `renewals.wait()` does.
     pub fn close_renewals(&self) {
-        *self
-            .renewals_open
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = false;
+        *crate::tasks::lock(&self.renewals_open) = false;
         self.renewals.close();
     }
 
