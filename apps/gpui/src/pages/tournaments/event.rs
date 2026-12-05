@@ -162,7 +162,7 @@ impl TournamentsPage {
                         .primary()
                         .icon(icon("log-in"))
                         .label("Join")
-                        .loading(self.busy)
+                        .loading(self.acting.busy())
                         .disabled(!self.may_join(cx))
                         .on_click(cx.listener(|this, _, window, cx| this.join(window, cx))),
                 )
@@ -189,7 +189,7 @@ impl TournamentsPage {
                     Button::new("tournament-leave")
                         .outline()
                         .label(if arena { "Pause" } else { "Withdraw" })
-                        .disabled(self.busy)
+                        .disabled(self.acting.busy())
                         .on_click(cx.listener(|this, _, window, cx| this.leave(window, cx))),
                 )
         }

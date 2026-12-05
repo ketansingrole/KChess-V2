@@ -973,7 +973,7 @@ mod tests {
             })
         });
         app.wait_for("the reconnect asked", |_, cx| {
-            page.read(cx).bookmarks.reconnect
+            page.read(cx).bookmarks.loading.needs_reconnect()
         });
         let idle = app.with_window(|_, cx| !page.read(cx).bookmarks.loading.busy());
         assert!(idle);

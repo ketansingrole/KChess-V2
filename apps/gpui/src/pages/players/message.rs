@@ -7,9 +7,9 @@ pub struct MessageDialog {
     account: String,
     username: String,
     pub(super) text: Entity<TextareaState>,
+    /// Sending, and its answer: a failure, or that the account was connected before messaging
+    /// was asked for and must connect again (`needs_reconnect`).
     sending: Loading,
-    /// The account was connected before messaging was asked for, and must connect again.
-    reconnect: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -31,7 +31,6 @@ impl MessageDialog {
             username,
             text,
             sending: Loading::default(),
-            reconnect: false,
             _subscriptions: subscriptions,
         }
     }
@@ -41,10 +40,9 @@ impl MessageDialog {
         if text.is_empty() || self.sending.busy() {
             return;
         }
-        let turn = self.sending.start();
         // Each try says for itself whether the account must reconnect (as creating a
         // tournament does): an earlier banner stayed over a later, different failure.
-        self.reconnect = false;
+        let turn = self.sending.start();
         cx.notify();
         let send = cx.global::<AppCore>().request(calls::SendMessage {
             account: Username(self.account.clone()),
@@ -54,16 +52,12 @@ impl MessageDialog {
         cx.spawn_in(window, async move |this, cx| {
             let answer = send.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.sending.settle(turn, "players", &answer) {
+                if !this.sending.settle_reply(turn, "players", &answer) {
                     return;
                 }
-                match answer {
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Ok(Reply::Done(_)) => {
-                        window.close_dialog(cx);
-                        window.push_notification(format!("Message sent to {}", this.username), cx);
-                    }
-                    Err(_) => {}
+                if let Ok(Reply::Done(_)) = answer {
+                    window.close_dialog(cx);
+                    window.push_notification(format!("Message sent to {}", this.username), cx);
                 }
                 cx.notify();
             })
@@ -83,7 +77,7 @@ impl Render for MessageDialog {
                 format!("Sent from @{} as a Lichess private message", self.account),
                 &palette,
             ))
-            .when(self.reconnect, |dialog| {
+            .when(self.sending.needs_reconnect(), |dialog| {
                 dialog.child(widgets::reconnect_banner(
                     "message-reconnect",
                     format!("Connect @{} again to allow sending messages", self.account),
@@ -131,12 +125,12 @@ mod tests {
             let dialog =
                 cx.new(|cx| super::MessageDialog::new("Alice".into(), "Bob".into(), window, cx));
             dialog.update(cx, |dialog, cx| {
-                dialog.reconnect = true;
+                dialog.sending.show_reconnect();
                 dialog
                     .text
                     .update(cx, |text, cx| text.set_value("Good game!", window, cx));
                 dialog.send(window, cx);
-                dialog.reconnect
+                dialog.sending.needs_reconnect()
             })
         });
         assert!(!reconnect);

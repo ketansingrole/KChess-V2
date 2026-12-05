@@ -8,6 +8,7 @@
 
 use std::sync::Mutex;
 
+use kchess_contracts::CoreError;
 use kchess_contracts::calls::{self, CoreCall};
 use kchess_contracts::core_api::{self, Assist, METHODS, check_arguments, dispatch};
 use kchess_contracts::types::Assistance::{self, Allowed, LiveGame, Unverified};
@@ -316,6 +317,9 @@ struct Recorder {
     blocked: Mutex<Vec<Assistance>>,
     refused: Mutex<Vec<String>>,
     changed: Mutex<Vec<&'static [ProfileArea]>>,
+    /// The failure the next method runs into, if any.
+    failing: Mutex<Option<CoreError>>,
+    failed: Mutex<Vec<String>>,
 }
 
 impl Recorder {
@@ -379,6 +383,31 @@ fn the_dispatch_gates_assistance_before_and_after_and_reports_writes() {
         api.0.changed.lock().unwrap().as_slice(),
         [&[ProfileArea::PlayedGames][..]]
     );
+}
+
+/// A method that ran and failed is reported with its failure, detail and all, and changed
+/// nothing; a refusal before it ran is not a failure of the method.
+#[test]
+fn the_dispatch_reports_a_failed_call_to_the_core() {
+    let api = recorder::Api::default();
+    *api.0.failing.lock().unwrap() =
+        Some(CoreError::new("KChess couldn't save its data.").with_detail("disk I/O error"));
+    let failed = futures_lite_block_on(dispatch(&api, "removeArchivedGame", vec![json!("game-1")]));
+    let failed = failed.unwrap_err();
+    assert_eq!(failed.message, "KChess couldn't save its data.");
+    assert_eq!(failed.detail.as_deref(), Some("disk I/O error"));
+    assert_eq!(
+        api.0.failed.lock().unwrap().as_slice(),
+        ["removeArchivedGame: KChess couldn't save its data."]
+    );
+    assert!(api.0.changed.lock().unwrap().is_empty());
+
+    api.0.failed.lock().unwrap().clear();
+    let fen = json!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    api.0.blocked_after(&[LiveGame]);
+    assert!(futures_lite_block_on(dispatch(&api, "reviewGet", vec![fen, json!([])])).is_err());
+    assert!(futures_lite_block_on(dispatch(&api, "answerMistake", vec![json!(1)])).is_err());
+    assert!(api.0.failed.lock().unwrap().is_empty());
 }
 
 /// A typed argument is refused with its type's message, reported as a refused call.
@@ -649,7 +678,10 @@ mod recorder {
         /// Every method answers `null`, which reads as any answer that may be nothing.
         fn ran(&self, method: &str) -> Result<Value, CoreError> {
             self.1.lock().unwrap().push(method.into());
-            Ok(Value::Null)
+            match self.0.failing.lock().unwrap().take() {
+                Some(cause) => Err(cause),
+                None => Ok(Value::Null),
+            }
         }
     }
 
@@ -666,6 +698,13 @@ mod recorder {
         }
         fn changed(&self, areas: &'static [ProfileArea]) {
             self.0.changed.lock().unwrap().push(areas);
+        }
+        fn failed(&self, method: &str, cause: &CoreError) {
+            self.0
+                .failed
+                .lock()
+                .unwrap()
+                .push(format!("{method}: {}", cause.message));
         }
     }
 

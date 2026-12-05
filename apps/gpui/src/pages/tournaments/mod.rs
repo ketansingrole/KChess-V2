@@ -189,8 +189,9 @@ pub struct TournamentsPage {
     joined: Entity<Live<calls::JoinedTournaments>>,
     open: Option<Open>,
     password: Entity<InputState>,
-    busy: bool,
-    needs_reconnect: bool,
+    /// A join, leave or cancel while Lichess answers, and whether it asked the account to
+    /// connect again (`needs_reconnect`); a failure is said in a notification.
+    acting: crate::loading::Loading,
     /// The open Swiss event's TRF, while Lichess sends it.
     saving_trf: bool,
     featured_board: Option<Entity<crate::board::ChessBoard>>,
@@ -328,8 +329,7 @@ impl TournamentsPage {
             joined,
             open: None,
             password,
-            busy: false,
-            needs_reconnect: false,
+            acting: Default::default(),
             saving_trf: false,
             featured_board: None,
             schedule: ScrollHandle::new(),
@@ -612,7 +612,7 @@ impl TournamentsPage {
         let Some(detail) = self.open.as_ref().and_then(|open| open.detail.as_ref()) else {
             return false;
         };
-        !self.busy
+        !self.acting.busy()
             && detail.summary.status != TournamentStatus::Finished
             && !self.joined_now(detail, cx)
             && open_to_join(detail)
@@ -683,19 +683,19 @@ impl TournamentsPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.busy {
+        if self.acting.busy() {
             return;
         }
-        self.busy = true;
-        self.needs_reconnect = false;
+        let turn = self.acting.start();
         cx.notify();
         let call = cx.global::<AppCore>().request(call);
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             this.update_in(cx, |this, window, cx| {
-                this.busy = false;
+                if !this.acting.settle_reply(turn, "tournaments", &answer) {
+                    return;
+                }
                 match answer {
-                    Ok(Reply::NeedsReconnect) => this.needs_reconnect = true,
                     Ok(Reply::Done(_)) => {
                         this.password
                             .update(cx, |input, cx| input.set_value("", window, cx));
@@ -705,10 +705,15 @@ impl TournamentsPage {
                         this.reload_joined(cx);
                         this.load_event(cx);
                     }
-                    Err(cause) => window.push_notification(
-                        kchess_ui_app::loading::failure("tournaments", &cause),
-                        cx,
-                    ),
+                    // Asked to reconnect: `reconnect_notice` says so.
+                    Ok(_) => {}
+                    // Logged by `settle_reply`; the event shows no failure, so a notification
+                    // says it.
+                    Err(_) => {
+                        if let Some(error) = this.acting.error() {
+                            window.push_notification(error.to_string(), cx);
+                        }
+                    }
                 }
                 cx.notify();
             })
@@ -742,7 +747,7 @@ impl TournamentsPage {
         let Some(detail) = detail else {
             return Vec::new();
         };
-        if detail.summary.status == TournamentStatus::Finished || self.busy {
+        if detail.summary.status == TournamentStatus::Finished || self.acting.busy() {
             return Vec::new();
         }
         if !self.joined_now(detail, cx) {
@@ -837,7 +842,7 @@ impl TournamentsPage {
     }
 
     fn reconnect_notice(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.needs_reconnect {
+        if !self.acting.needs_reconnect() {
             return None;
         }
         let account = Self::account(cx).unwrap_or_default();

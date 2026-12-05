@@ -92,7 +92,7 @@ impl TournamentsPage {
                     let busy = match action {
                         Action::Download => downloading,
                         Action::SaveTrf => self.saving_trf,
-                        Action::End => self.busy,
+                        Action::End => self.acting.busy(),
                         _ => false,
                     };
                     Button::new(id)
@@ -283,7 +283,6 @@ pub struct TeamBattleForm {
     teams: Entity<TextareaState>,
     leaders: Entity<SelectState<Vec<Choice>>>,
     saving: crate::loading::Loading,
-    reconnect: bool,
 }
 
 impl TeamBattleForm {
@@ -327,7 +326,6 @@ impl TeamBattleForm {
             teams,
             leaders,
             saving: Default::default(),
-            reconnect: false,
         }
     }
 
@@ -362,7 +360,6 @@ impl TeamBattleForm {
             .and_then(|value| value.parse().ok())
             .unwrap_or(5);
         let turn = self.saving.start();
-        self.reconnect = false;
         cx.notify();
         let call = cx.global::<AppCore>().request(calls::UpdateTeamBattle {
             account: Username(self.account.clone()),
@@ -374,16 +371,12 @@ impl TeamBattleForm {
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.saving.settle(turn, "tournaments", &answer) {
+                if !this.saving.settle_reply(turn, "tournaments", &answer) {
                     return;
                 }
-                match answer {
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Ok(Reply::Done(_)) => {
-                        window.close_dialog(cx);
-                        page.update(cx, |page, cx| page.edited(window, cx)).ok();
-                    }
-                    Err(_) => {}
+                if let Ok(Reply::Done(_)) = answer {
+                    window.close_dialog(cx);
+                    page.update(cx, |page, cx| page.edited(window, cx)).ok();
                 }
                 cx.notify();
             })
@@ -410,7 +403,7 @@ impl Render for TeamBattleForm {
                 None,
                 &palette,
             ))
-            .when(self.reconnect, |form| {
+            .when(self.saving.needs_reconnect(), |form| {
                 form.child(widgets::reconnect_banner(
                     "team-battle-reconnect",
                     format!(
@@ -471,7 +464,6 @@ pub struct NextRound {
     page: WeakEntity<TournamentsPage>,
     at: Entity<InputState>,
     saving: crate::loading::Loading,
-    reconnect: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -496,7 +488,6 @@ impl NextRound {
             page,
             at,
             saving: Default::default(),
-            reconnect: false,
             _subscriptions: subscriptions,
         }
     }
@@ -515,7 +506,6 @@ impl NextRound {
             return;
         }
         let turn = self.saving.start();
-        self.reconnect = false;
         cx.notify();
         let call = cx.global::<AppCore>().request(calls::ScheduleSwissRound {
             account: Username(self.account.clone()),
@@ -526,16 +516,12 @@ impl NextRound {
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.saving.settle(turn, "tournaments", &answer) {
+                if !this.saving.settle_reply(turn, "tournaments", &answer) {
                     return;
                 }
-                match answer {
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Ok(Reply::Done(_)) => {
-                        window.close_dialog(cx);
-                        page.update(cx, |page, cx| page.edited(window, cx)).ok();
-                    }
-                    Err(_) => {}
+                if let Ok(Reply::Done(_)) = answer {
+                    window.close_dialog(cx);
+                    page.update(cx, |page, cx| page.edited(window, cx)).ok();
                 }
                 cx.notify();
             })
@@ -561,7 +547,7 @@ impl Render for NextRound {
                 problem,
                 &palette,
             ))
-            .when(self.reconnect, |form| {
+            .when(self.saving.needs_reconnect(), |form| {
                 form.child(widgets::reconnect_banner(
                     "next-round-reconnect",
                     format!(

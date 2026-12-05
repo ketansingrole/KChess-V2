@@ -1,9 +1,11 @@
 //! A page's requests to the core: the latest answer alone counts, the page says it is loading
-//! until then, and a failure is logged as well as shown.
+//! until then, and a failure is logged as well as shown, as is an answer that the Lichess account
+//! must connect again.
 
 use std::future::Future;
 
 use gpui_kit::*;
+use kchess_contracts::types::Reply;
 use kchess_contracts::{CoreError, Level};
 
 /// One request of a page's: its answer is the page's only while no later one was sent.
@@ -43,12 +45,15 @@ impl std::fmt::Display for Turn {
     }
 }
 
-/// Where a page's loading of something is: whether it waits for an answer, and what failed.
+/// Where a page's loading of something is: whether it waits for an answer, what failed, and
+/// whether Lichess answered that the account must connect again.
 #[derive(Default)]
 pub struct Loading {
     epoch: Epoch,
     busy: bool,
     error: Option<SharedString>,
+    /// The latest answer was `Reply::NeedsReconnect`: the page offers to reconnect the account.
+    reconnect: bool,
     /// The latest `load`'s wait for its answer. Replaced, the earlier request's future is
     /// dropped: one made with `AppCore::lookup` is then cancelled in the core, not left to run.
     work: Option<Task<()>>,
@@ -60,6 +65,7 @@ impl std::fmt::Debug for Loading {
             .field("epoch", &self.epoch)
             .field("busy", &self.busy)
             .field("error", &self.error)
+            .field("reconnect", &self.reconnect)
             .finish_non_exhaustive()
     }
 }
@@ -69,6 +75,7 @@ impl Loading {
     pub fn start(&mut self) -> Turn {
         self.busy = true;
         self.error = None;
+        self.reconnect = false;
         self.epoch.start()
     }
 
@@ -85,11 +92,37 @@ impl Loading {
         request: impl Future<Output = Result<T, CoreError>> + 'static,
         done: impl FnOnce(&mut V, Result<T, CoreError>, &mut Context<V>) + 'static,
     ) {
+        self.spawn_load(cx, area, slot, Loading::settle, request, done);
+    }
+
+    /// `load` for a call made as a Lichess account: an answer that the account must connect
+    /// again is recorded (`needs_reconnect`) until the next request, and `done` still hears it.
+    pub fn load_reply<V: 'static, T: 'static>(
+        &mut self,
+        cx: &mut Context<V>,
+        area: &'static str,
+        slot: fn(&mut V) -> &mut Loading,
+        request: impl Future<Output = Result<Reply<T>, CoreError>> + 'static,
+        done: impl FnOnce(&mut V, Result<Reply<T>, CoreError>, &mut Context<V>) + 'static,
+    ) {
+        self.spawn_load(cx, area, slot, Loading::settle_reply, request, done);
+    }
+
+    /// `load`'s and `load_reply`'s wait: `settle` ends the loading with the answer.
+    fn spawn_load<V: 'static, T: 'static>(
+        &mut self,
+        cx: &mut Context<V>,
+        area: &'static str,
+        slot: fn(&mut V) -> &mut Loading,
+        settle: fn(&mut Loading, Turn, &str, &Result<T, CoreError>) -> bool,
+        request: impl Future<Output = Result<T, CoreError>> + 'static,
+        done: impl FnOnce(&mut V, Result<T, CoreError>, &mut Context<V>) + 'static,
+    ) {
         let turn = self.start();
         self.work = Some(cx.spawn(async move |this, cx| {
             let answer = request.await;
             this.update(cx, |view, cx| {
-                if slot(view).settle(turn, area, &answer) {
+                if settle(slot(view), turn, area, &answer) {
                     done(view, answer, cx);
                     cx.notify();
                 }
@@ -110,6 +143,21 @@ impl Loading {
         true
     }
 
+    /// `settle` for a call made as a Lichess account: whether the account must connect again is
+    /// the latest answer's to say (`needs_reconnect`).
+    pub fn settle_reply<T>(
+        &mut self,
+        turn: Turn,
+        area: &str,
+        answer: &Result<Reply<T>, CoreError>,
+    ) -> bool {
+        if !self.settle(turn, area, answer) {
+            return false;
+        }
+        self.reconnect = needs_reconnect(answer);
+        true
+    }
+
     /// Nothing is asked after all (no account to ask for): earlier answers no longer count, and
     /// no failure is shown.
     pub fn stop(&mut self) {
@@ -117,6 +165,7 @@ impl Loading {
         self.work = None;
         self.busy = false;
         self.error = None;
+        self.reconnect = false;
     }
 
     /// Nothing is asked because what would be asked is wrong (a name that cannot be one): earlier
@@ -126,9 +175,10 @@ impl Loading {
         self.error = Some(message.into());
     }
 
-    /// What failed is fine now (a later save worked): no failure is shown.
+    /// What failed is fine now (a later save worked): no failure is shown, nor a reconnect.
     pub fn clear_error(&mut self) {
         self.error = None;
+        self.reconnect = false;
     }
 
     /// Show `message` in place of the failure's own (the logged one stays the core's).
@@ -162,8 +212,20 @@ impl Loading {
         self.error = Some(cause.message.clone().into());
     }
 
+    /// A request that followed from this one's answer (or an action on what it read) answered
+    /// that the account must connect again: shown as `needs_reconnect` until the next request.
+    pub fn show_reconnect(&mut self) {
+        self.reconnect = true;
+    }
+
     pub fn busy(&self) -> bool {
         self.busy
+    }
+
+    /// Whether Lichess answered that the account must connect again: the page offers to
+    /// reconnect it (`widgets::reconnect_banner`).
+    pub fn needs_reconnect(&self) -> bool {
+        self.reconnect
     }
 
     pub fn error(&self) -> Option<&SharedString> {
@@ -176,6 +238,12 @@ impl Loading {
 pub fn failure(area: &str, cause: &CoreError) -> String {
     crate::log::write(Level::Warn, area, &cause.message);
     cause.message.clone()
+}
+
+/// Whether a call made as a Lichess account answered that the account must connect again, for
+/// an answer read outside a `Loading` (one of several writes under way at once).
+pub fn needs_reconnect<T>(answer: &Result<Reply<T>, CoreError>) -> bool {
+    matches!(answer, Ok(Reply::NeedsReconnect))
 }
 
 /// Ask the core for something the page shows when it can: its answer goes to `done`, and a
@@ -203,6 +271,107 @@ pub fn fetch<V: 'static, T: 'static>(
 mod tests {
     use super::Loading;
     use kchess_contracts::CoreError;
+    use kchess_contracts::types::Reply;
+
+    /// An answer that the account must connect again is recorded until the next request or a
+    /// later answer; a failure of another kind never asks for it, nor does a stale answer.
+    #[test]
+    fn a_reconnect_answer_is_recorded_until_the_next_request() {
+        let mut loading = Loading::default();
+        let turn = loading.start();
+        assert!(loading.settle_reply(turn, "loading-test", &Ok(Reply::<u32>::NeedsReconnect)));
+        assert!(loading.needs_reconnect() && !loading.busy());
+        assert!(
+            loading.error().is_none(),
+            "asking to reconnect is not a failure"
+        );
+
+        loading.start();
+        assert!(!loading.needs_reconnect(), "a new request clears it");
+
+        let turn = loading.current();
+        loading.settle_reply(turn, "loading-test", &Ok(Reply::<u32>::NeedsReconnect));
+        assert!(loading.needs_reconnect());
+        // A success arriving for the same request (a write after a read) clears it too.
+        loading.settle_reply(turn, "loading-test", &Ok(Reply::Done(7)));
+        assert!(!loading.needs_reconnect(), "a success clears it");
+
+        let turn = loading.start();
+        loading.settle_reply(
+            turn,
+            "loading-test",
+            &Err::<Reply<u32>, _>(CoreError::new("offline")),
+        );
+        assert!(
+            !loading.needs_reconnect(),
+            "another failure does not ask to reconnect"
+        );
+        assert_eq!(loading.error().map(|error| error.as_ref()), Some("offline"));
+
+        let stale = loading.start();
+        let latest = loading.start();
+        assert!(!loading.settle_reply(stale, "loading-test", &Ok(Reply::<u32>::NeedsReconnect)));
+        assert!(!loading.needs_reconnect(), "a stale answer does not count");
+        loading.settle_reply(latest, "loading-test", &Ok(Reply::Done(1)));
+
+        loading.show_reconnect();
+        assert!(loading.needs_reconnect());
+        loading.clear_error();
+        assert!(!loading.needs_reconnect());
+        loading.show_reconnect();
+        loading.stop();
+        assert!(!loading.needs_reconnect(), "nothing asked asks nothing");
+
+        assert!(super::needs_reconnect(&Ok::<_, CoreError>(
+            Reply::<u32>::NeedsReconnect
+        )));
+        assert!(!super::needs_reconnect(&Ok::<_, CoreError>(Reply::Done(1))));
+        assert!(!super::needs_reconnect(&Err::<Reply<u32>, _>(
+            CoreError::new("x")
+        )));
+    }
+
+    /// `load_reply`: the latest answer's reconnect shows, and `done` still hears it.
+    #[gpui_kit::test]
+    fn load_reply_records_a_reconnect(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+
+        #[derive(Default)]
+        struct Page {
+            loading: Loading,
+            heard: Option<bool>,
+        }
+        let page = cx.new(|_| Page::default());
+        page.update(cx, |page, cx| {
+            page.loading.load_reply(
+                cx,
+                "loading-test",
+                |page: &mut Page| &mut page.loading,
+                async { Ok::<_, CoreError>(Reply::<u32>::NeedsReconnect) },
+                |page, answer, _| page.heard = Some(super::needs_reconnect(&answer)),
+            );
+        });
+        cx.run_until_parked();
+        page.read_with(cx, |page, _| {
+            assert!(page.loading.needs_reconnect() && !page.loading.busy());
+            assert_eq!(page.heard, Some(true));
+        });
+        page.update(cx, |page, cx| {
+            page.loading.load_reply(
+                cx,
+                "loading-test",
+                |page: &mut Page| &mut page.loading,
+                async { Ok::<_, CoreError>(Reply::Done(3u32)) },
+                |page, answer, _| page.heard = Some(super::needs_reconnect(&answer)),
+            );
+            assert!(!page.loading.needs_reconnect(), "loading again clears it");
+        });
+        cx.run_until_parked();
+        page.read_with(cx, |page, _| {
+            assert!(!page.loading.needs_reconnect());
+            assert_eq!(page.heard, Some(false));
+        });
+    }
 
     /// An answer to a request made before the latest one is dropped, and loading goes on.
     #[test]

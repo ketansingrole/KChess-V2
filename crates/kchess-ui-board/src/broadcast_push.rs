@@ -60,7 +60,6 @@ pub struct PushDialog {
     reading: Loading,
     pgn: Entity<TextareaState>,
     sending: Loading,
-    reconnect: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -88,7 +87,6 @@ impl PushDialog {
             reading: Loading::default(),
             pgn,
             sending: Loading::default(),
-            reconnect: false,
             _subscriptions: subscriptions,
         };
         if dialog.round.is_none() {
@@ -105,26 +103,22 @@ impl PushDialog {
         cx.spawn_in(window, async move |this, cx| {
             let answer = read.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.reading.settle(turn, "watch", &answer) {
+                if !this.reading.settle_reply(turn, "watch", &answer) {
                     return;
                 }
-                match answer {
-                    Ok(Reply::Done(rounds)) => {
-                        let choices = open_rounds(&rounds);
-                        this.none_open = choices.is_empty();
-                        let first = choices.first().map(|choice| choice.value.clone());
-                        let select = cx.new(|cx| SelectState::new(choices, None, window, cx));
-                        if let Some(first) = first {
-                            select.update(cx, |select, cx| {
-                                select.set_selected_value(&first, window, cx)
-                            });
-                        }
-                        this._subscriptions
-                            .push(cx.observe(&select, |_, _, cx| cx.notify()));
-                        this.rounds = Some(select);
+                if let Ok(Reply::Done(rounds)) = answer {
+                    let choices = open_rounds(&rounds);
+                    this.none_open = choices.is_empty();
+                    let first = choices.first().map(|choice| choice.value.clone());
+                    let select = cx.new(|cx| SelectState::new(choices, None, window, cx));
+                    if let Some(first) = first {
+                        select.update(cx, |select, cx| {
+                            select.set_selected_value(&first, window, cx)
+                        });
                     }
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Err(_) => {}
+                    this._subscriptions
+                        .push(cx.observe(&select, |_, _, cx| cx.notify()));
+                    this.rounds = Some(select);
                 }
                 cx.notify();
             })
@@ -153,7 +147,6 @@ impl PushDialog {
             return;
         }
         let turn = self.sending.start();
-        self.reconnect = false;
         cx.notify();
         let send = cx.global::<AppCore>().request(calls::PushBroadcastRound {
             account: Username(self.account.clone()),
@@ -163,12 +156,11 @@ impl PushDialog {
         cx.spawn_in(window, async move |this, cx| {
             let answer = send.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.sending.settle(turn, "watch", &answer) {
+                if !this.sending.settle_reply(turn, "watch", &answer) {
                     return;
                 }
                 let games = |count: u32| widgets::format_counted(count as f64, "game", "games");
                 match answer {
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
                     Ok(Reply::Done(pushed)) if pushed.errors.is_empty() => {
                         window.close_dialog(cx);
                         window.push_notification(format!("{} sent", games(pushed.games)), cx);
@@ -178,7 +170,8 @@ impl PushDialog {
                         games(pushed.games),
                         pushed.errors.join("; ")
                     )),
-                    Err(_) => {}
+                    // Asked to reconnect, or failed: shown through `Loading`.
+                    _ => {}
                 }
                 cx.notify();
             })
@@ -215,16 +208,19 @@ impl Render for PushDialog {
                 })
             })
             .child(Textarea::new(&self.pgn).aria_label("PGN"))
-            .when(self.reconnect, |dialog| {
-                dialog.child(widgets::reconnect_banner(
-                    "broadcast-push-reconnect",
-                    format!(
-                        "Connect @{} again to allow running broadcasts",
-                        self.account
-                    ),
-                    true,
-                ))
-            })
+            .when(
+                self.reading.needs_reconnect() || self.sending.needs_reconnect(),
+                |dialog| {
+                    dialog.child(widgets::reconnect_banner(
+                        "broadcast-push-reconnect",
+                        format!(
+                            "Connect @{} again to allow running broadcasts",
+                            self.account
+                        ),
+                        true,
+                    ))
+                },
+            )
             .child(widgets::dialog_footer(
                 self.sending
                     .error()

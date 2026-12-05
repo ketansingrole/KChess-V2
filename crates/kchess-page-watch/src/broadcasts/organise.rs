@@ -37,8 +37,8 @@ pub(super) struct Directory {
     /// The active account's broadcasts, a page at a time, with the rounds it may edit.
     mine: Option<BroadcastPage>,
     my_rounds: Vec<MyBroadcastRound>,
-    /// Lichess asked the account to connect again before it lists its rounds.
-    mine_reconnect: bool,
+    /// The lists' reads; for Mine, whether Lichess asked the account to connect again before it
+    /// lists its rounds (`needs_reconnect`).
     reads: Loading,
     /// The tournaments the active account runs, and which account that is.
     owned: HashSet<String>,
@@ -202,7 +202,6 @@ impl WatchPage {
                 }
                 match answer {
                     Ok(Reply::Done(rounds)) => {
-                        directory.mine_reconnect = false;
                         directory.owned.extend(
                             rounds
                                 .iter()
@@ -211,7 +210,7 @@ impl WatchPage {
                         );
                         directory.my_rounds = rounds;
                     }
-                    Ok(Reply::NeedsReconnect) => directory.mine_reconnect = true,
+                    Ok(Reply::NeedsReconnect) => directory.reads.show_reconnect(),
                     Err(cause) => directory
                         .reads
                         .show_error(kchess_ui_app::loading::failure("watch", &cause)),
@@ -276,7 +275,7 @@ impl WatchPage {
         palette: &Palette,
     ) -> Option<AnyElement> {
         let directory = &self.broadcasts.directory;
-        if directory.mine_reconnect {
+        if directory.reads.needs_reconnect() {
             let account = account(cx).unwrap_or_default();
             return Some(
                 widgets::reconnect_banner(
@@ -641,7 +640,6 @@ pub struct EventDialog {
     show_rating_diffs: bool,
     team_table: bool,
     saving: Loading,
-    reconnect: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -707,7 +705,6 @@ impl EventDialog {
             show_scores: true,
             show_rating_diffs: true,
             saving: Loading::default(),
-            reconnect: false,
             _subscriptions: subscriptions,
         }
     }
@@ -752,7 +749,6 @@ impl EventDialog {
             return;
         }
         let turn = self.saving.start();
-        self.reconnect = false;
         cx.notify();
         let core = cx.global::<AppCore>().clone();
         let account = Username(self.account.clone());
@@ -782,18 +778,14 @@ impl EventDialog {
         cx.spawn_in(window, async move |this, cx| {
             let answer = save.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.saving.settle(turn, "watch", &answer) {
+                if !this.saving.settle_reply(turn, "watch", &answer) {
                     return;
                 }
-                match answer {
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Ok(Reply::Done(tour)) => {
-                        window.close_dialog(cx);
-                        this.page
-                            .update(cx, |page, cx| page.adopt_tour(tour, None, window, cx))
-                            .ok();
-                    }
-                    Err(_) => {}
+                if let Ok(Reply::Done(tour)) = answer {
+                    window.close_dialog(cx);
+                    this.page
+                        .update(cx, |page, cx| page.adopt_tour(tour, None, window, cx))
+                        .ok();
                 }
                 cx.notify();
             })
@@ -858,7 +850,7 @@ impl Render for EventDialog {
                 |this, on| this.team_table = on,
                 cx,
             ))
-            .when(self.reconnect, |form| {
+            .when(self.saving.needs_reconnect(), |form| {
                 form.child(widgets::reconnect_banner(
                     "broadcast-event-reconnect",
                     format!(
@@ -909,7 +901,6 @@ pub struct RoundDialog {
     starts: Entity<InputState>,
     delay: Entity<InputState>,
     saving: Loading,
-    reconnect: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -976,7 +967,6 @@ impl RoundDialog {
             starts,
             delay,
             saving: Loading::default(),
-            reconnect: false,
             _subscriptions: subscriptions,
         }
     }
@@ -1033,7 +1023,6 @@ impl RoundDialog {
             return;
         }
         let turn = self.saving.start();
-        self.reconnect = false;
         cx.notify();
         let core = cx.global::<AppCore>().clone();
         let account = Username(self.account.clone());
@@ -1057,20 +1046,16 @@ impl RoundDialog {
         cx.spawn_in(window, async move |this, cx| {
             let answer = save.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.saving.settle(turn, "watch", &answer) {
+                if !this.saving.settle_reply(turn, "watch", &answer) {
                     return;
                 }
-                match answer {
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Ok(Reply::Done(round)) => {
-                        window.close_dialog(cx);
-                        this.page
-                            .update(cx, |page, cx| {
-                                page.adopt_tour(tour.clone(), Some(round.id), window, cx)
-                            })
-                            .ok();
-                    }
-                    Err(_) => {}
+                if let Ok(Reply::Done(round)) = answer {
+                    window.close_dialog(cx);
+                    this.page
+                        .update(cx, |page, cx| {
+                            page.adopt_tour(tour.clone(), Some(round.id), window, cx)
+                        })
+                        .ok();
                 }
                 cx.notify();
             })
@@ -1130,7 +1115,7 @@ impl Render for RoundDialog {
                     &palette,
                 ),
             ))
-            .when(self.reconnect, |form| {
+            .when(self.saving.needs_reconnect(), |form| {
                 form.child(widgets::reconnect_banner(
                     "broadcast-round-reconnect",
                     format!(
