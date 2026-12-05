@@ -2,7 +2,7 @@
 //! own native Stockfish, the core service, the command line and the voice runtime beside it, in the
 //! formats KChess has always shipped: macOS a .dmg and a .zip (Apple Silicon); Windows the per-user
 //! NSIS installer (.exe); Linux an .AppImage and a .deb. The updater installs each kind
-//! (`apps/gpui/src/updates.rs`). Every file gets a line in SHA256SUMS.txt. Output:
+//! (`crates/kchess-updater`). Every file gets a line in SHA256SUMS.txt. Output:
 //! `apps/gpui/dist/`, where `--snap` (and the App Store's `--mas`) adds its package beside the
 //! others: CI packs the Snap from the build that made the AppImage and .deb (`--skip-build`).
 //! `--build-only` compiles what packaging ships and packages nothing: CI keeps that build's

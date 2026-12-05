@@ -27,7 +27,6 @@ pub struct JoinDialog {
     pub(super) message: Option<Entity<TextareaState>>,
     pub(super) password: Entity<InputState>,
     sending: Loading,
-    reconnect: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -68,7 +67,6 @@ impl JoinDialog {
             message,
             password,
             sending,
-            reconnect: false,
             _subscriptions: subscriptions,
         }
     }
@@ -83,7 +81,6 @@ impl JoinDialog {
             .map(|message| message.read(cx).value().trim().to_string());
         let password = self.password.read(cx).value().to_string();
         let turn = self.sending.start();
-        self.reconnect = false;
         cx.notify();
         let join = cx.global::<AppCore>().request(calls::JoinTeam {
             account: Username(self.account.clone()),
@@ -95,18 +92,14 @@ impl JoinDialog {
         cx.spawn_in(window, async move |this, cx| {
             let answer = join.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.sending.settle(turn, "teams", &answer) {
+                if !this.sending.settle_reply(turn, "teams", &answer) {
                     return;
                 }
-                match answer {
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Ok(Reply::Done(_)) => {
-                        window.close_dialog(cx);
-                        this.page
-                            .update(cx, |page, cx| page.joined(requested, window, cx))
-                            .ok();
-                    }
-                    Err(_) => {}
+                if let Ok(Reply::Done(_)) = answer {
+                    window.close_dialog(cx);
+                    this.page
+                        .update(cx, |page, cx| page.joined(requested, window, cx))
+                        .ok();
                 }
                 cx.notify();
             })
@@ -144,7 +137,7 @@ impl Render for JoinDialog {
         ];
         v_flex()
             .gap(px(12.))
-            .when(self.reconnect, |dialog| {
+            .when(self.sending.needs_reconnect(), |dialog| {
                 dialog.child(crate::widgets::reconnect_banner(
                     "team-join-reconnect",
                     format!("Connect @{} again to allow joining teams", self.account),
@@ -175,7 +168,6 @@ pub struct MessageMembersDialog {
     team: LichessTeam,
     pub(super) text: Entity<TextareaState>,
     sending: Loading,
-    reconnect: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -197,7 +189,6 @@ impl MessageMembersDialog {
             team,
             text,
             sending: Loading::default(),
-            reconnect: false,
             _subscriptions: subscriptions,
         }
     }
@@ -230,7 +221,6 @@ impl MessageMembersDialog {
             return;
         }
         let turn = self.sending.start();
-        self.reconnect = false;
         cx.notify();
         let send = cx.global::<AppCore>().request(calls::MessageTeam {
             account: Username(self.account.clone()),
@@ -240,16 +230,12 @@ impl MessageMembersDialog {
         cx.spawn_in(window, async move |this, cx| {
             let answer = send.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.sending.settle(turn, "teams", &answer) {
+                if !this.sending.settle_reply(turn, "teams", &answer) {
                     return;
                 }
-                match answer {
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Ok(Reply::Done(_)) => {
-                        window.close_dialog(cx);
-                        window.push_notification(format!("Message sent to {}", this.team.name), cx);
-                    }
-                    Err(_) => {}
+                if let Ok(Reply::Done(_)) = answer {
+                    window.close_dialog(cx);
+                    window.push_notification(format!("Message sent to {}", this.team.name), cx);
                 }
                 cx.notify();
             })
@@ -280,7 +266,7 @@ impl Render for MessageMembersDialog {
         ];
         v_flex()
             .gap(px(12.))
-            .when(self.reconnect, |dialog| {
+            .when(self.sending.needs_reconnect(), |dialog| {
                 dialog.child(crate::widgets::reconnect_banner(
                     "team-message-reconnect",
                     format!(

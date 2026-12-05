@@ -20,6 +20,7 @@ use kchess_core_lichess::lichess::watch::{
     WatchTarget, align_tv_moves, broadcast_game, broadcast_summaries, parse_game_details,
     parse_tv_game, tv_moves, tv_moves_since,
 };
+use kchess_domain::perf::Speed;
 use kchess_domain::replay;
 use kchess_domain::variant::{Setup, Variant};
 use serde_json::{Value, json};
@@ -675,7 +676,7 @@ async fn a_tv_feed_lines_up_its_moves_with_the_first_export_however_far_it_lags(
     );
     assert_eq!(lined.moves_behind, None);
     assert_eq!(lined.start_fen.as_deref(), Some(INITIAL));
-    assert_eq!(lined.speed.as_deref(), Some("rapid"));
+    assert_eq!(lined.speed, Some(Speed::Rapid.into()));
     // The moves that follow join the list as they come, with no export.
     for ply in 4..=6 {
         feed_ply.store(ply, Ordering::SeqCst);
@@ -1046,7 +1047,7 @@ fn keeps_the_time_control_and_rated_flag_the_tv_feed_leaves_out() {
         "clock": { "initial": 60, "increment": 0, "totalTime": 60 }
     }));
     assert_eq!(details.rated, Some(true));
-    assert_eq!(details.speed.as_deref(), Some("bullet"));
+    assert_eq!(details.speed, Some(Speed::Bullet.into()));
     assert_eq!(
         details.clock.map(|c| (c.initial, c.increment)),
         Some((60.0, 0.0))

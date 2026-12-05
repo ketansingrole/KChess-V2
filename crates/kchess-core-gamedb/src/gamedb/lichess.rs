@@ -31,6 +31,7 @@ use kchess_contracts::types::{
     DatabaseSource, GameDbImported, GameDbPhase as Phase, LichessArchive, LichessGames,
     LichessHeld, UsageKind,
 };
+use kchess_domain::perf::Speed;
 
 const PREFIX: &str = "lichess_db_standard_rated_";
 /// The most one month may bring: the largest was some 33 GB (2026).
@@ -63,16 +64,6 @@ fn file_of(month: &str) -> String {
 
 /// The speed Lichess gives a time control (`180+2`, or `-` for correspondence), by its estimated
 /// duration: the base time plus forty increments.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Speed {
-    UltraBullet,
-    Bullet,
-    Blitz,
-    Rapid,
-    Classical,
-    Correspondence,
-}
-
 fn speed(time_control: &str) -> Option<Speed> {
     if time_control == "-" {
         return Some(Speed::Correspondence);

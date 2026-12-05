@@ -139,7 +139,7 @@ impl Run<'_> {
         m.online_initial = 0.0;
         m.online_setup = Setup::standard();
         m.online_unsupported = String::new();
-        m.online_speed = String::new();
+        m.online_speed = None;
         m.online_clock_config = None;
         m.online_days_per_turn = None;
         m.online_tournament = String::new();
@@ -438,7 +438,10 @@ impl Run<'_> {
         });
         self.m.online_initial = clock.initial.unwrap_or(0.0) / 1000.0;
         self.m.online_game_rated = event.rated.unwrap_or(false);
-        self.m.online_speed = event.speed.clone().unwrap_or_default();
+        self.m.online_speed = event
+            .speed
+            .clone()
+            .filter(|speed| !speed.as_str().is_empty());
         self.m.online_days_per_turn = event.days_per_turn;
         self.m.online_tournament = event.tournament_id.clone().unwrap_or_default();
         let key = event

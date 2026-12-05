@@ -45,7 +45,7 @@ pub struct Clock {
 
 impl Clock {
     /// Whether a saved session may keep it: 0 to 180 minutes and seconds.
-    pub(crate) fn fits(self) -> bool {
+    pub fn fits(self) -> bool {
         let fits = |value: f64| (0.0..=180.0).contains(&value);
         fits(self.minutes) && fits(self.increment)
     }

@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 
-use crate::Variant;
+use crate::{Perf, Variant};
 use kchess_domain::color::Color;
 
 use kchess_domain::{union, wire_enum};
@@ -32,6 +32,7 @@ pub use kchess_domain::misc::constants::{
     APPEARANCES, Appearance, ENGINE_LEVELS, EngineLevel, HistoryKind, NotificationKind,
     SESSION_KINDS, SessionKind, TournamentSystem,
 };
+pub use kchess_domain::named::Named;
 pub use kchess_domain::online_game::connection::{Lane, OnlineConnection, OnlinePhase};
 pub use kchess_domain::online_game::model::{
     CHAT_ROOMS, ChatRoom, ONLINE_ACTIONS, OnlineAction, Resumed,
@@ -45,7 +46,9 @@ pub use kchess_domain::records::review::{
     Judgment, ReviewAccuracy, ReviewEval, ReviewSide, ReviewSource, ReviewSummary, StoredReview,
 };
 pub use kchess_domain::tactics::MissedTactic;
-pub use kchess_domain::training::puzzle::Puzzle;
+pub use kchess_domain::training::puzzle::{
+    PUZZLE_DIFFICULTIES, PUZZLE_TRAIN_MODES, Puzzle, PuzzleColor, PuzzleDifficulty, PuzzleTrainMode,
+};
 pub use kchess_domain::training::repetition::{RepertoireMisses, RepertoireSchedule};
 
 mod accounts;

@@ -65,8 +65,28 @@ impl Default for LineOptions {
 }
 
 const OVERSIZED: &str = "Lichess sent an oversized stream record.";
-/// The error of a stream silent past its idle deadline.
-pub(crate) const STALLED: &str = "Lichess stream stalled. Reconnecting…";
+/// What a stall says once it is a failure (`Followed::ended`).
+const STALLED: &str = "Lichess stream stalled. Reconnecting…";
+
+/// How a stream that did not fail stopped: its body ended, or it was silent past its idle
+/// deadline. A feed with no keep-alive (TV, a watched game) is silent while a player thinks, and
+/// its reader asks again on a stall; every other reader takes a stall as a failure
+/// (`LichessClient`'s `lines`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Followed {
+    Ended,
+    Stalled,
+}
+
+impl Followed {
+    /// The stream's end as a reader that does not ask again takes it: a stall is a failure.
+    pub fn ended(self) -> kchess_contracts::error::Result<()> {
+        match self {
+            Followed::Ended => Ok(()),
+            Followed::Stalled => Err(CoreError::new(STALLED)),
+        }
+    }
+}
 
 /// The error of a connection that broke while Lichess was sending.
 fn dropped() -> CoreError {
@@ -75,7 +95,8 @@ fn dropped() -> CoreError {
 }
 
 /// Read `body` to its end, calling `on_line` for every non-empty trimmed line as it arrives, and
-/// with an empty line for each blank one when `options.heartbeats` says so.
+/// with an empty line for each blank one when `options.heartbeats` says so. A body silent past
+/// `options.idle` stops the read as `Followed::Stalled`.
 ///
 /// `on_line` may fail: the read stops at that line, so a malformed record surfaces when it
 /// arrives rather than at the end of the stream.
@@ -86,7 +107,7 @@ pub(crate) async fn read_lines<S, B, E, F, Err>(
     cancel: Option<&CancellationToken>,
     options: &LineOptions,
     mut on_line: F,
-) -> std::result::Result<(), Err>
+) -> std::result::Result<Followed, Err>
 where
     S: Stream<Item = std::result::Result<B, E>> + Unpin,
     B: AsRef<[u8]>,
@@ -112,7 +133,7 @@ where
             None => tokio::time::timeout(options.idle, body.next()).await,
         };
         let chunk = match next {
-            Err(_) => return Err(CoreError::new(STALLED).into()),
+            Err(_) => return Ok(Followed::Stalled),
             Ok(None) => break,
             Ok(Some(Err(_))) => return Err(dropped().into()),
             Ok(Some(Ok(chunk))) => chunk,
@@ -142,7 +163,7 @@ where
     if !tail.is_empty() {
         emit(&tail, options.heartbeats, &mut on_line)?;
     }
-    Ok(())
+    Ok(Followed::Ended)
 }
 
 /// Read `body` as it arrives in chunks, handing each decoded piece to `on_chunk`.
@@ -261,6 +282,8 @@ mod tests {
         assert!(error.message.contains("oversized"));
     }
 
+    /// A silent stream stops as a stall, which a reader can tell from its end without reading a
+    /// message; one that does not ask again fails with "Reconnecting…".
     #[tokio::test]
     async fn an_idle_stream_is_a_stall() {
         let body = futures_util::stream::pending::<std::result::Result<Vec<u8>, String>>();
@@ -268,11 +291,18 @@ mod tests {
             idle: Duration::from_millis(20),
             ..LineOptions::default()
         };
-        let error: CoreError =
-            read_lines(Box::pin(body), None, &options, |_| Ok::<(), CoreError>(()))
-                .await
-                .unwrap_err();
-        assert_eq!(error.message, STALLED);
+        let followed = read_lines(Box::pin(body), None, &options, |_| Ok::<(), CoreError>(()))
+            .await
+            .unwrap();
+        assert_eq!(followed, Followed::Stalled);
+        assert_eq!(followed.ended().unwrap_err().message, STALLED);
+        let ended = read_lines(stream_of(vec![b"a\n"]), None, &options, |_| {
+            Ok::<(), CoreError>(())
+        })
+        .await
+        .unwrap();
+        assert_eq!(ended, Followed::Ended);
+        assert_eq!(ended.ended(), Ok(()));
     }
 
     /// A malformed record fails the read when it arrives: the second chunk never comes, yet the

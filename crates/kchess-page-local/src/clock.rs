@@ -86,22 +86,11 @@ impl LocalPage {
     }
 
     pub(super) fn configure_clock(&mut self, cx: &mut Context<Self>) {
-        let read = |input: &Entity<InputState>, cx: &App| {
-            input.read(cx).value().trim().parse::<f64>().ok()
-        };
-        let [top, bottom, increment] = &self.clock_inputs;
-        let (top, bottom, increment) = (read(top, cx), read(bottom, cx), read(increment, cx));
-        let config = Config {
-            minutes: top
-                .filter(|m| *m >= 1.)
-                .unwrap_or(self.clock.config.minutes),
-            bottom_minutes: bottom
-                .filter(|m| *m >= 1.)
-                .unwrap_or(self.clock.config.bottom_minutes),
-            increment: increment
-                .filter(|s| *s >= 0.)
-                .unwrap_or(self.clock.config.increment),
-        };
+        let typed = self
+            .clock_inputs
+            .each_ref()
+            .map(|input| input.read(cx).value().to_string());
+        let config = clock_config(self.clock.config, typed.each_ref().map(String::as_str));
         self.clock.configure(config);
         cx.notify();
     }
@@ -140,18 +129,17 @@ impl LocalPage {
     /// reads it the right way up.
     fn rotation(side: Side, cx: &App) -> u16 {
         let turned = crate::prefs::get(cx).clock_rotation.unwrap_or_default();
-        let degrees = if side == Side::Top {
+        quarter_turn(if side == Side::Top {
             turned.top
         } else {
             turned.bottom
-        };
-        (degrees as u16 / 90 * 90) % 360
+        })
     }
 
     /// A quarter turn clockwise.
     fn rotate(side: Side, cx: &mut App) {
         let mut turned = crate::prefs::get(cx).clock_rotation.unwrap_or_default();
-        let degrees = f64::from((Self::rotation(side, cx) + 90) % 360);
+        let degrees = f64::from(next_quarter_turn(Self::rotation(side, cx)));
         if side == Side::Top {
             turned.top = degrees;
         } else {
@@ -185,30 +173,14 @@ impl LocalPage {
         } else {
             size((area.width - FACE_GAP) / 2., area.height)
         };
-        // As large as the face holds "10:00" with its lines above and below.
-        let digits = ((face_size.width - px(32.)) / 3.2)
-            .min((face_size.height - px(120.)) / 1.2)
-            .clamp(px(36.), px(180.));
+        let digits = digit_size(face_size);
         let mut face = |side: Side, index: usize, cx: &mut Context<Self>| {
-            let running = self.clock.running == Some(side);
-            let flagged = self.clock.flagged == Some(side);
             let time = format_clock(self.clock.left(side, now));
-            let state = if flagged {
-                "Time up"
-            } else if running {
-                "Your turn"
-            } else if self.clock.running.is_some() {
-                "Waiting"
-            } else {
-                "Ready"
-            };
-            // Red when time is up, and while the last ten seconds run.
-            let (background, foreground) = if flagged || (running && widgets::low_time(&time)) {
-                (palette.error, palette.bg)
-            } else if running {
-                (palette.primary, palette.bg)
-            } else {
-                (palette.elevated, palette.text)
+            let state = face_state(&self.clock, side);
+            let (background, foreground) = match face_tone(&self.clock, side, &time) {
+                FaceTone::Alarm => (palette.error, palette.bg),
+                FaceTone::Running => (palette.primary, palette.bg),
+                FaceTone::Idle => (palette.elevated, palette.text),
             };
             let moves = self.clock.moves.get(side);
             let rotation = Self::rotation(side, cx);
@@ -424,5 +396,204 @@ impl LocalPage {
         self.layout
             .render_under("local-clock", tabs, faces, panel, window, cx)
             .into_any_element()
+    }
+}
+
+/// The chess clock's times as typed into its fields (Player 1's minutes, Player 2's, the
+/// increment in seconds): a field that does not read as a time keeps the one set before. Minutes
+/// are at least one, the increment is not negative, and neither is endless.
+fn clock_config(current: Config, [top, bottom, increment]: [&str; 3]) -> Config {
+    let read = |text: &str| {
+        text.trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|value| (value * 60_000.).is_finite())
+    };
+    Config {
+        minutes: read(top).filter(|m| *m >= 1.).unwrap_or(current.minutes),
+        bottom_minutes: read(bottom)
+            .filter(|m| *m >= 1.)
+            .unwrap_or(current.bottom_minutes),
+        increment: read(increment)
+            .filter(|s| *s >= 0.)
+            .unwrap_or(current.increment),
+    }
+}
+
+/// A face's stored turn as whole quarter turns, in degrees below 360.
+fn quarter_turn(degrees: f64) -> u16 {
+    (degrees as u16 / 90 * 90) % 360
+}
+
+/// The turn after `degrees`, a quarter clockwise.
+fn next_quarter_turn(degrees: u16) -> u16 {
+    (degrees + 90) % 360
+}
+
+/// The clock's digits, as large as a face of `face` holds "10:00" with its lines above and below.
+fn digit_size(face: Size<Pixels>) -> Pixels {
+    ((face.width - px(32.)) / 3.2)
+        .min((face.height - px(120.)) / 1.2)
+        .clamp(px(36.), px(180.))
+}
+
+/// What a face says under its time.
+fn face_state(clock: &OtbClock, side: Side) -> &'static str {
+    if clock.flagged == Some(side) {
+        "Time up"
+    } else if clock.running == Some(side) {
+        "Your turn"
+    } else if clock.running.is_some() {
+        "Waiting"
+    } else {
+        "Ready"
+    }
+}
+
+/// How a face is coloured.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum FaceTone {
+    /// Red: time is up, or the last ten seconds run.
+    Alarm,
+    Running,
+    Idle,
+}
+
+/// How `side`'s face is coloured while it shows `time`.
+fn face_tone(clock: &OtbClock, side: Side, time: &str) -> FaceTone {
+    let running = clock.running == Some(side);
+    if clock.flagged == Some(side) || (running && widgets::low_time(time)) {
+        FaceTone::Alarm
+    } else if running {
+        FaceTone::Running
+    } else {
+        FaceTone::Idle
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        Config, FaceTone, OtbClock, Side, clock_config, digit_size, face_state, face_tone,
+        next_quarter_turn, quarter_turn,
+    };
+    use gpui_kit::{px, size};
+    use kchess_domain::training::clock::format_clock;
+
+    const SET: Config = Config {
+        minutes: 5.,
+        bottom_minutes: 5.,
+        increment: 3.,
+    };
+
+    #[test]
+    fn typed_times_set_the_clock() {
+        let config = clock_config(SET, [" 10 ", "3.5", "0"]);
+        assert_eq!(
+            config,
+            Config {
+                minutes: 10.,
+                bottom_minutes: 3.5,
+                increment: 0.,
+            }
+        );
+    }
+
+    #[test]
+    fn a_field_that_is_not_a_time_keeps_the_time_set_before() {
+        assert_eq!(clock_config(SET, ["", "five", "-1"]), SET);
+    }
+
+    #[test]
+    fn minutes_under_one_keep_the_time_set_before() {
+        let config = clock_config(SET, ["0.5", "0", "2"]);
+        assert_eq!((config.minutes, config.bottom_minutes), (5., 5.));
+        assert_eq!(config.increment, 2.);
+    }
+
+    #[test]
+    fn exactly_one_minute_is_a_time() {
+        assert_eq!(clock_config(SET, ["1", "1", "0"]).minutes, 1.);
+    }
+
+    /// "inf" and "NaN" read as numbers in Rust: an endless time showed "Infinityd NaNh" on the
+    /// face and never let its flag fall.
+    #[test]
+    fn an_endless_or_undefined_time_keeps_the_time_set_before() {
+        assert_eq!(clock_config(SET, ["inf", "infinity", "inf"]), SET);
+        assert_eq!(clock_config(SET, ["NaN", "-inf", "nan"]), SET);
+        // Finite, but endless once counted in milliseconds.
+        assert_eq!(clock_config(SET, ["1e306", "1e306", "1e306"]), SET);
+    }
+
+    #[test]
+    fn a_turn_is_kept_to_whole_quarters_below_a_full_turn() {
+        assert_eq!(quarter_turn(0.), 0);
+        assert_eq!(quarter_turn(90.), 90);
+        assert_eq!(quarter_turn(135.), 90);
+        assert_eq!(quarter_turn(270.), 270);
+        assert_eq!(quarter_turn(360.), 0);
+        assert_eq!(quarter_turn(450.), 90);
+        assert_eq!(quarter_turn(-90.), 0);
+    }
+
+    #[test]
+    fn turning_a_face_goes_a_quarter_clockwise_and_back_to_upright() {
+        assert_eq!(next_quarter_turn(0), 90);
+        assert_eq!(next_quarter_turn(180), 270);
+        assert_eq!(next_quarter_turn(270), 0);
+    }
+
+    #[test]
+    fn the_digits_grow_with_the_face_between_their_bounds() {
+        let digits = |width: f32, height: f32| f32::from(digit_size(size(px(width), px(height))));
+        assert_eq!(digits(10., 10.), 36.);
+        assert_eq!(digits(4000., 4000.), 180.);
+        // A wide, short face: its height decides.
+        assert!((digits(1000., 240.) - 100.).abs() < 0.01);
+        // A tall, narrow face: its width decides.
+        assert!((digits(352., 1000.) - 100.).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_face_says_whose_turn_it_is() {
+        let mut clock = OtbClock::default();
+        assert_eq!(face_state(&clock, Side::Top), "Ready");
+        assert_eq!(face_state(&clock, Side::Bottom), "Ready");
+
+        // Player 1 presses: Player 2's time runs.
+        clock.press(Side::Top, 0.);
+        assert_eq!(face_state(&clock, Side::Bottom), "Your turn");
+        assert_eq!(face_state(&clock, Side::Top), "Waiting");
+
+        clock.pause(1000.);
+        assert_eq!(face_state(&clock, Side::Bottom), "Ready");
+    }
+
+    #[test]
+    fn the_face_whose_flag_fell_says_time_up() {
+        let mut clock = OtbClock::default();
+        clock.press(Side::Top, 0.);
+        assert!(clock.expire(5. * 60_000.));
+        assert_eq!(face_state(&clock, Side::Bottom), "Time up");
+        assert_eq!(face_state(&clock, Side::Top), "Ready");
+        assert_eq!(face_tone(&clock, Side::Bottom, "0:00.0"), FaceTone::Alarm);
+    }
+
+    #[test]
+    fn the_running_face_turns_red_only_in_its_last_ten_seconds() {
+        let mut clock = OtbClock::default();
+        clock.press(Side::Top, 0.);
+        let at = |millis: f64| format_clock(millis);
+        assert_eq!(
+            face_tone(&clock, Side::Bottom, &at(10_000.)),
+            FaceTone::Running
+        );
+        assert_eq!(
+            face_tone(&clock, Side::Bottom, &at(9_900.)),
+            FaceTone::Alarm
+        );
+        // A waiting face low on time is not the one running down.
+        assert_eq!(face_tone(&clock, Side::Top, &at(9_900.)), FaceTone::Idle);
     }
 }

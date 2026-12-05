@@ -35,7 +35,7 @@ use serde_json::Value;
 /// core's own servers do (`kchess_core::loopback::close_after_client`): a server that closes
 /// first loses its response on some Windows PCs, whose 127.0.0.1 filter turns the close into a
 /// reset.
-pub(crate) const HANG_UP_WAIT: Duration = Duration::from_secs(10);
+pub const HANG_UP_WAIT: Duration = Duration::from_secs(10);
 
 /// One request, as the client sent it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

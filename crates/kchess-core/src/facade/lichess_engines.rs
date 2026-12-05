@@ -52,7 +52,7 @@ impl Core {
     fn provider_parts(&self) -> ProviderParts {
         let database = Arc::clone(&self.database);
         ProviderParts {
-            host: self.services.engine_host().clone(),
+            host: Arc::new(self.services.engine_host().clone()),
             configured: Arc::new(move || {
                 let database = Arc::clone(&database);
                 Box::pin(async move {
@@ -263,7 +263,7 @@ impl Core {
             );
         };
         Ok(Remote {
-            host: self.services.engine_host().clone(),
+            host: Arc::new(self.services.engine_host().clone()),
             id: registered.engine.id,
             client_secret: registered.client_secret,
             max_threads: registered.engine.max_threads,

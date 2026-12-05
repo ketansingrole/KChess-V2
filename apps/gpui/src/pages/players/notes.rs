@@ -8,20 +8,19 @@ impl PlayersPage {
     /// The active account's notes about the open player.
     pub(super) fn load_notes(&mut self, account: String, username: &str, cx: &mut Context<Self>) {
         self.notes = None;
-        self.notes_reconnect = false;
         let notes = cx.global::<AppCore>().request(calls::PlayerNotes {
             account: Username(account),
             username: Username(username.to_string()),
         });
-        self.notes_loading.load(
+        self.notes_loading.load_reply(
             cx,
             "players",
             |this: &mut Self| &mut this.notes_loading,
             notes,
-            |this, answer, _| match answer {
-                Ok(Reply::Done(notes)) => this.notes = Some(notes),
-                Ok(Reply::NeedsReconnect) => this.notes_reconnect = true,
-                Err(_) => {}
+            |this, answer, _| {
+                if let Ok(Reply::Done(notes)) = answer {
+                    this.notes = Some(notes);
+                }
             },
         );
     }
@@ -66,7 +65,7 @@ impl PlayersPage {
                         .on_click(cx.listener(|this, _, window, cx| this.open_note(window, cx))),
                 ),
         );
-        if self.notes_reconnect {
+        if self.notes_loading.needs_reconnect() {
             return Some(card.child(widgets::reconnect_banner(
                 "players-notes-reconnect",
                 format!("Connect @{account} again to allow notes"),
@@ -146,7 +145,6 @@ pub struct NoteDialog {
     username: String,
     pub(super) text: Entity<TextareaState>,
     saving: Loading,
-    reconnect: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -170,7 +168,6 @@ impl NoteDialog {
             username,
             text,
             saving: Loading::default(),
-            reconnect: false,
             _subscriptions: subscriptions,
         }
     }
@@ -181,7 +178,6 @@ impl NoteDialog {
             return;
         }
         let turn = self.saving.start();
-        self.reconnect = false;
         cx.notify();
         let save = cx.global::<AppCore>().request(calls::AddPlayerNote {
             account: Username(self.account.clone()),
@@ -191,21 +187,17 @@ impl NoteDialog {
         cx.spawn_in(window, async move |this, cx| {
             let answer = save.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.saving.settle(turn, "players", &answer) {
+                if !this.saving.settle_reply(turn, "players", &answer) {
                     return;
                 }
-                match answer {
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Ok(Reply::Done(_)) => {
-                        this.page
-                            .update(cx, |page, cx| {
-                                page.note_added(text);
-                                cx.notify();
-                            })
-                            .ok();
-                        window.close_dialog(cx);
-                    }
-                    Err(_) => {}
+                if let Ok(Reply::Done(_)) = answer {
+                    this.page
+                        .update(cx, |page, cx| {
+                            page.note_added(text);
+                            cx.notify();
+                        })
+                        .ok();
+                    window.close_dialog(cx);
                 }
                 cx.notify();
             })
@@ -221,7 +213,7 @@ impl Render for NoteDialog {
         let empty = self.text.read(cx).value().trim().is_empty();
         v_flex()
             .gap(px(12.))
-            .when(self.reconnect, |dialog| {
+            .when(self.saving.needs_reconnect(), |dialog| {
                 dialog.child(widgets::reconnect_banner(
                     "players-note-reconnect",
                     format!("Connect @{} again to allow notes", self.account),

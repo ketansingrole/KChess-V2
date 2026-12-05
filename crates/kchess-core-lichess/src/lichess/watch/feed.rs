@@ -10,6 +10,8 @@ use crate::lichess::decode::{Loose, Text, present, read};
 use crate::lichess::reviews::split_whitespace;
 use kchess_contracts::types::LiveGame;
 use kchess_domain::color::Color;
+use kchess_domain::named::Named;
+use kchess_domain::perf::Speed;
 use kchess_domain::variant::{Setup, Variant};
 use kchess_domain::{js, position, rules};
 
@@ -180,7 +182,7 @@ pub(super) fn player_of(raw: Option<&Value>) -> WatchPlayer {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GameDetails {
     pub rated: Option<bool>,
-    pub speed: Option<String>,
+    pub speed: Option<Named<Speed>>,
     pub clock: Option<WatchClock>,
 }
 
@@ -208,7 +210,7 @@ pub fn parse_game_details(raw: &Value) -> GameDetails {
     }
     read::<RawDetails>(raw).map_or_else(GameDetails::default, |details| GameDetails {
         rated: details.rated,
-        speed: details.speed.map(String::from),
+        speed: details.speed.map(|speed| Named::from(speed.0)),
         clock: details.clock.map(|clock| WatchClock {
             initial: clock.initial,
             increment: clock.increment,
@@ -313,7 +315,7 @@ struct RawListed {
     #[serde(default)]
     variant: Loose<String>,
     #[serde(default)]
-    speed: Loose<String>,
+    speed: Loose<Named<Speed>>,
 }
 
 /// A game as Lichess exports it (JSON): its players, result and position as far as the moves
@@ -381,7 +383,7 @@ struct RawStreamed {
     #[serde(default)]
     variant: Loose<String>,
     #[serde(default)]
-    speed: Loose<String>,
+    speed: Loose<Named<Speed>>,
     #[serde(default)]
     winner: Loose<String>,
 }

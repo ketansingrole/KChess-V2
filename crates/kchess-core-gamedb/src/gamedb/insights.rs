@@ -25,6 +25,7 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{InsightsQuery, InsightsReport};
 use kchess_domain::calendar::days_from_civil;
 use kchess_domain::gamedb::{self, Outcome, Stored, patterns};
+use kchess_domain::named::Named;
 use kchess_domain::review::pgn_review;
 use kchess_domain::time_use::time_use_of;
 use kchess_domain::variant::Variant;
@@ -202,14 +203,8 @@ fn read(
             continue;
         };
         let header = |name: &str| gamedb::stored_header(&stored, name);
-        let speed = header("TimeControl")
-            .as_deref()
-            .and_then(patterns::speed)
-            .map(kchess_domain::perf::Speed::as_str);
-        if query
-            .speed
-            .is_some_and(|wanted| speed != Some(wanted.as_str()))
-        {
+        let speed = header("TimeControl").as_deref().and_then(patterns::speed);
+        if query.speed.is_some_and(|wanted| speed != Some(wanted)) {
             continue;
         }
         if let Some(wanted) = query.rated
@@ -260,7 +255,7 @@ fn read(
                 "black"
             }
             .to_string(),
-            speed: speed.map(str::to_string),
+            speed: speed.map(Named::Known),
             status: ending(&stored, header("Termination").as_deref()).to_string(),
             opening: (opening != "Other").then_some(opening),
             opponent_rating: elo(!you).map(f64::from),

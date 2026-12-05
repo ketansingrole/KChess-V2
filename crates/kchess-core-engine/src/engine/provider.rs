@@ -18,8 +18,8 @@ use super::EngineContext;
 use super::job;
 use super::scheduler::Priority;
 use super::slot::EngineSlot;
+use crate::external_engine::{Acquired, ExternalEngineHost, Work};
 use crate::host::Level;
-use crate::lichess::external_engine::{Acquired, EngineHost, Work};
 use crate::tasks::lock;
 use kchess_contracts::error::{CoreError, Result};
 
@@ -68,7 +68,8 @@ pub(crate) type Configured =
 /// What a provider needs from the core.
 #[derive(Clone)]
 pub struct ProviderParts {
-    pub host: EngineHost,
+    /// Lichess's engine host, which the requests come from and the searches go up to.
+    pub host: Arc<dyn ExternalEngineHost>,
     pub configured: Configured,
     /// Whether the person is in a live game, when no engine may help.
     pub blocked: Arc<dyn Fn() -> bool + Send + Sync>,
@@ -325,9 +326,9 @@ async fn answer(
             // An interrupted job's upload still waits for its turn and Lichess's answer, but not
             // for ever: serving goes on without it once the request deadline passes.
             let uploaded = if job.is_cancelled() {
-                tokio::time::timeout(crate::lichess::policy::REQUEST_TIMEOUT, upload)
+                tokio::time::timeout(parts.host.request_timeout(), upload)
                     .await
-                    .unwrap_or_else(|_| Err(crate::lichess::policy::timed_out()))
+                    .unwrap_or_else(|_| Err(parts.host.timed_out()))
             } else {
                 upload.await
             };

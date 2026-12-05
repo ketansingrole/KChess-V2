@@ -139,15 +139,20 @@ impl Power for Arc<Battery> {
     }
 }
 
+/// Asks Lichess for its analysis of these games of an account (`ReviewHost::fetch_lichess`):
+/// the core's Lichess client, which this crate does not build.
+pub type FetchLichess =
+    Arc<dyn Fn(String, Vec<String>) -> BoxFuture<'static, Result<Vec<StoredReview>>> + Send + Sync>;
+
 /// The review queue's host: settings and accounts from the store, the busy
-/// state from the engines and online play, Lichess through the host, and updates and status as
+/// state from the engines and online play, Lichess through the core, and updates and status as
 /// `review:update` and `review:status` events.
 pub struct ReviewBridge {
     pub database: Arc<Database>,
     pub host: Arc<dyn Host>,
     pub capabilities: Arc<Capabilities>,
-    /// The Lichess service, which fetches the analysis of games to review.
-    pub lichess: Arc<crate::lichess::accounts::Lichess>,
+    /// Fetches Lichess's analysis of games to review.
+    pub fetch_lichess: FetchLichess,
     pub search: Search,
     pub analysis: Analysis,
     /// Whether a live online game (or its recovery) is in progress, read when the queue works.
@@ -221,11 +226,7 @@ impl ReviewHost for ReviewBridge {
         account: &str,
         ids: &[String],
     ) -> BoxFuture<'_, Result<Vec<StoredReview>>> {
-        let account = account.to_string();
-        let ids = ids.to_vec();
-        Box::pin(async move {
-            crate::lichess::reviews::fetch_lichess_reviews(&self.lichess, &account, &ids).await
-        })
+        (self.fetch_lichess)(account.to_string(), ids.to_vec())
     }
 
     fn update(&self, update: ReviewUpdate) {

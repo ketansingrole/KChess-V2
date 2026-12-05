@@ -67,6 +67,49 @@ pub fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// One async lock per key, made when first asked for and forgotten once no one holds it: work on
+/// one thing (a folder, a study) takes turns, work on two runs side by side. Usually a `static`,
+/// since the thing is shared by every core of the process.
+pub struct KeyedLocks<K> {
+    locks: std::sync::Mutex<std::collections::BTreeMap<K, std::sync::Weak<tokio::sync::Mutex<()>>>>,
+}
+
+impl<K: Ord> KeyedLocks<K> {
+    pub const fn new() -> KeyedLocks<K> {
+        KeyedLocks {
+            locks: std::sync::Mutex::new(std::collections::BTreeMap::new()),
+        }
+    }
+
+    /// The lock of `key`: the one already held or waited for, or a new one. Keep it for as long
+    /// as the turn lasts; the map keeps only locks someone still has.
+    pub fn of(&self, key: K) -> std::sync::Arc<tokio::sync::Mutex<()>> {
+        let mut locks = lock(&self.locks);
+        locks.retain(|_, held| held.strong_count() > 0);
+        if let Some(held) = locks.get(&key).and_then(std::sync::Weak::upgrade) {
+            return held;
+        }
+        let made = std::sync::Arc::new(tokio::sync::Mutex::new(()));
+        locks.insert(key, std::sync::Arc::downgrade(&made));
+        made
+    }
+
+    /// How many keys have a lock someone still has.
+    #[cfg(test)]
+    fn held(&self) -> usize {
+        lock(&self.locks)
+            .values()
+            .filter(|held| held.strong_count() > 0)
+            .count()
+    }
+}
+
+impl<K: Ord> Default for KeyedLocks<K> {
+    fn default() -> KeyedLocks<K> {
+        KeyedLocks::new()
+    }
+}
+
 /// Runs its closure when dropped: bookkeeping a call adds before an `.await` and must undo after
 /// it, on every path. A call whose future is dropped (a socket client cancels it or disconnects,
 /// which aborts its task) never reaches the code after the `.await`.
@@ -328,6 +371,37 @@ mod tests {
                 "{ending:?}"
             );
         }
+    }
+
+    /// One key's work takes turns, two keys' run side by side, and a key no one holds is
+    /// forgotten.
+    #[tokio::test]
+    async fn keyed_locks_take_turns_per_key() {
+        let locks = KeyedLocks::<String>::new();
+        let first = locks.of("a".into());
+        let held = first.lock().await;
+        assert!(
+            locks.of("a".into()).try_lock().is_err(),
+            "the same key waits"
+        );
+        assert!(locks.of("b".into()).try_lock().is_ok(), "another key runs");
+        drop(held);
+        assert!(locks.of("a".into()).try_lock().is_ok());
+        assert_eq!(locks.held(), 1);
+        drop(first);
+        assert_eq!(locks.held(), 0);
+    }
+
+    /// A poisoned lock is reached one way, `lock`, which says why the core does it: no source of
+    /// the core reaches inside one itself.
+    #[test]
+    fn the_core_reaches_a_poisoned_lock_only_through_lock() {
+        let found =
+            crate::source_scan::lines_matching(&["tasks.rs"], |line| line.contains("PoisonError"));
+        assert!(
+            found.is_empty(),
+            "a poisoned lock reached by hand: {found:#?}"
+        );
     }
 
     /// Every task the core spawns belongs to its scope: no source of the core spawns with

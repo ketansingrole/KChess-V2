@@ -37,8 +37,8 @@ pub(super) struct Directory {
     /// The active account's broadcasts, a page at a time, with the rounds it may edit.
     mine: Option<BroadcastPage>,
     my_rounds: Vec<MyBroadcastRound>,
-    /// Lichess asked the account to connect again before it lists its rounds.
-    mine_reconnect: bool,
+    /// The lists' reads; for Mine, whether Lichess asked the account to connect again before it
+    /// lists its rounds (`needs_reconnect`).
     reads: Loading,
     /// The tournaments the active account runs, and which account that is.
     owned: HashSet<String>,
@@ -182,7 +182,9 @@ impl WatchPage {
         );
     }
 
-    /// Reads which rounds the account may edit, once they are answered.
+    /// Reads which rounds the account may edit, once they are answered: only while the list they
+    /// came with is still the latest one asked for. Asked for one account, then another, the first
+    /// account's rounds once arrived last and were listed and editable as the second's.
     fn adopt_my_rounds(
         &mut self,
         rounds: impl std::future::Future<
@@ -190,13 +192,16 @@ impl WatchPage {
         > + 'static,
         cx: &mut Context<Self>,
     ) {
+        let turn = self.broadcasts.directory.reads.current();
         cx.spawn(async move |this, cx| {
             let answer = rounds.await;
             this.update(cx, |this, cx| {
                 let directory = &mut this.broadcasts.directory;
+                if !directory.reads.is_current(turn) {
+                    return;
+                }
                 match answer {
                     Ok(Reply::Done(rounds)) => {
-                        directory.mine_reconnect = false;
                         directory.owned.extend(
                             rounds
                                 .iter()
@@ -205,7 +210,7 @@ impl WatchPage {
                         );
                         directory.my_rounds = rounds;
                     }
-                    Ok(Reply::NeedsReconnect) => directory.mine_reconnect = true,
+                    Ok(Reply::NeedsReconnect) => directory.reads.show_reconnect(),
                     Err(cause) => directory
                         .reads
                         .show_error(kchess_ui_app::loading::failure("watch", &cause)),
@@ -270,7 +275,7 @@ impl WatchPage {
         palette: &Palette,
     ) -> Option<AnyElement> {
         let directory = &self.broadcasts.directory;
-        if directory.mine_reconnect {
+        if directory.reads.needs_reconnect() {
             let account = account(cx).unwrap_or_default();
             return Some(
                 widgets::reconnect_banner(
@@ -635,7 +640,6 @@ pub struct EventDialog {
     show_rating_diffs: bool,
     team_table: bool,
     saving: Loading,
-    reconnect: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -701,7 +705,6 @@ impl EventDialog {
             show_scores: true,
             show_rating_diffs: true,
             saving: Loading::default(),
-            reconnect: false,
             _subscriptions: subscriptions,
         }
     }
@@ -746,7 +749,6 @@ impl EventDialog {
             return;
         }
         let turn = self.saving.start();
-        self.reconnect = false;
         cx.notify();
         let core = cx.global::<AppCore>().clone();
         let account = Username(self.account.clone());
@@ -776,18 +778,14 @@ impl EventDialog {
         cx.spawn_in(window, async move |this, cx| {
             let answer = save.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.saving.settle(turn, "watch", &answer) {
+                if !this.saving.settle_reply(turn, "watch", &answer) {
                     return;
                 }
-                match answer {
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Ok(Reply::Done(tour)) => {
-                        window.close_dialog(cx);
-                        this.page
-                            .update(cx, |page, cx| page.adopt_tour(tour, None, window, cx))
-                            .ok();
-                    }
-                    Err(_) => {}
+                if let Ok(Reply::Done(tour)) = answer {
+                    window.close_dialog(cx);
+                    this.page
+                        .update(cx, |page, cx| page.adopt_tour(tour, None, window, cx))
+                        .ok();
                 }
                 cx.notify();
             })
@@ -852,7 +850,7 @@ impl Render for EventDialog {
                 |this, on| this.team_table = on,
                 cx,
             ))
-            .when(self.reconnect, |form| {
+            .when(self.saving.needs_reconnect(), |form| {
                 form.child(widgets::reconnect_banner(
                     "broadcast-event-reconnect",
                     format!(
@@ -903,7 +901,6 @@ pub struct RoundDialog {
     starts: Entity<InputState>,
     delay: Entity<InputState>,
     saving: Loading,
-    reconnect: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -970,7 +967,6 @@ impl RoundDialog {
             starts,
             delay,
             saving: Loading::default(),
-            reconnect: false,
             _subscriptions: subscriptions,
         }
     }
@@ -1027,7 +1023,6 @@ impl RoundDialog {
             return;
         }
         let turn = self.saving.start();
-        self.reconnect = false;
         cx.notify();
         let core = cx.global::<AppCore>().clone();
         let account = Username(self.account.clone());
@@ -1051,20 +1046,16 @@ impl RoundDialog {
         cx.spawn_in(window, async move |this, cx| {
             let answer = save.await;
             this.update_in(cx, |this, window, cx| {
-                if !this.saving.settle(turn, "watch", &answer) {
+                if !this.saving.settle_reply(turn, "watch", &answer) {
                     return;
                 }
-                match answer {
-                    Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                    Ok(Reply::Done(round)) => {
-                        window.close_dialog(cx);
-                        this.page
-                            .update(cx, |page, cx| {
-                                page.adopt_tour(tour.clone(), Some(round.id), window, cx)
-                            })
-                            .ok();
-                    }
-                    Err(_) => {}
+                if let Ok(Reply::Done(round)) = answer {
+                    window.close_dialog(cx);
+                    this.page
+                        .update(cx, |page, cx| {
+                            page.adopt_tour(tour.clone(), Some(round.id), window, cx)
+                        })
+                        .ok();
                 }
                 cx.notify();
             })
@@ -1124,7 +1115,7 @@ impl Render for RoundDialog {
                     &palette,
                 ),
             ))
-            .when(self.reconnect, |form| {
+            .when(self.saving.needs_reconnect(), |form| {
                 form.child(widgets::reconnect_banner(
                     "broadcast-round-reconnect",
                     format!(
@@ -1157,5 +1148,89 @@ impl Render for RoundDialog {
                 ],
                 &palette,
             ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use gpui_kit::AppContext as _;
+    use kchess_contracts::calls;
+    use kchess_contracts::types::{Account, AppData, BroadcastPage, MyBroadcastRound, Reply};
+
+    use crate::WatchPage;
+
+    fn round(tour: String) -> MyBroadcastRound {
+        MyBroadcastRound {
+            tour_id: tour.clone(),
+            tour_name: tour,
+            round_id: "round".into(),
+            round_name: "Round 1".into(),
+            writeable: true,
+            ongoing: false,
+            finished: false,
+            starts_at: None,
+        }
+    }
+
+    /// The rounds the account may edit are those read with the list shown: the rounds of a list
+    /// asked for earlier, answered after a later list's, neither replace them nor become editable.
+    #[gpui_kit::test]
+    fn an_earlier_read_of_my_rounds_does_not_replace_a_later_one(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        let (mut app, script) = kchess_ui_board::testing::Started::scripted(cx);
+        script.answer::<calls::UserBroadcasts>(BroadcastPage::default());
+        let reads = AtomicUsize::new(0);
+        script.on::<calls::MyBroadcastRounds>(move |_| {
+            let read = reads.fetch_add(1, Ordering::SeqCst);
+            Ok(Reply::Done(vec![round(format!("tour{read}"))]))
+        });
+        let page = app.with_window(|window, cx| {
+            let settings = kchess_contracts::defaults::default_settings()
+                .expect("the default settings")
+                .core;
+            crate::accounts::handle(cx).update(cx, |accounts, cx| {
+                accounts.data = Some(AppData {
+                    settings,
+                    accounts: vec![Account {
+                        username: "alice".into(),
+                        connected: true,
+                        last_synced_at: None,
+                        synced_play_time: None,
+                        game_alerts: true,
+                    }],
+                    game_count: 0,
+                });
+                cx.notify();
+            });
+            cx.new(|cx| WatchPage::new(window, cx))
+        });
+        app.cx().run_until_parked();
+        let before = script.count::<calls::MyBroadcastRounds>();
+        let held = script.hold::<calls::MyBroadcastRounds>();
+        // Each list is answered at once, its rounds only when released.
+        for list in [1, 2] {
+            app.with_window(|_, cx| page.update(cx, |page, cx| page.load_mine(list, cx)));
+            app.cx().run_until_parked();
+        }
+        assert_eq!(held.held(), 2);
+        held.release_one(1);
+        app.cx().run_until_parked();
+        held.release_one(0);
+        app.cx().run_until_parked();
+        let (shown, owned) = app.with_window(|_, cx| {
+            let directory = &page.read(cx).broadcasts.directory;
+            let shown: Vec<String> = directory
+                .my_rounds
+                .iter()
+                .map(|round| round.tour_id.clone())
+                .collect();
+            (shown, directory.owned.clone())
+        });
+        let later = format!("tour{}", before + 1);
+        assert_eq!(shown, std::slice::from_ref(&later));
+        assert_eq!(owned, [later].into_iter().collect());
     }
 }

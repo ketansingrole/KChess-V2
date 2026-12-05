@@ -3,6 +3,9 @@
 //! work (acquire a request, stream the search up) and a client's analysis with a registered
 //! engine.
 
+use std::time::Duration;
+
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -13,6 +16,10 @@ use super::decode::Loose;
 use super::policy::Lane;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{LichessEngine, UsageKind};
+// The protocol's shapes, below both this client and the engines that serve and use them.
+pub use kchess_core_base::external_engine::{
+    Acquired, Analysed, AnalysedPv, ExternalEngineHost, Work,
+};
 
 /// An engine as Lichess sends it. Its client secret lets anyone holding it request analysis, so
 /// it stays in the core.
@@ -158,71 +165,12 @@ fn registration_body(registration: &Registration) -> CoreResult<Value> {
         .map_err(|_| CoreError::new("The engine could not be registered."))
 }
 
-/// A search Lichess asks a provider for (`ExternalEngineWork`): one of `movetime`, `depth` or
-/// `nodes`, from `initial_fen` after `moves`.
-#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct Work {
-    #[serde(default)]
-    pub session_id: String,
-    #[serde(default = "one")]
-    pub threads: u32,
-    #[serde(default = "one")]
-    pub hash: u32,
-    #[serde(default = "one")]
-    pub multi_pv: u32,
-    #[serde(default)]
-    pub variant: String,
-    #[serde(default)]
-    pub initial_fen: String,
-    #[serde(default)]
-    pub moves: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub movetime: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub depth: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub nodes: Option<u64>,
-}
-
-fn one() -> u32 {
-    1
-}
-
-/// A request acquired from the engine host: its id, the search, and which engine it is for.
-#[derive(Clone, Debug)]
-pub struct Acquired {
-    pub id: String,
-    pub work: Work,
-    pub engine_id: String,
-}
-
 #[derive(Deserialize)]
 struct AcquiredRaw {
     id: String,
     work: Work,
     #[serde(default)]
     engine: EngineRaw,
-}
-
-/// One progress report of an analysis with a registered engine.
-#[derive(Deserialize, Clone, Debug, PartialEq, Default)]
-#[serde(default)]
-pub struct Analysed {
-    pub time: u64,
-    pub depth: u32,
-    pub nodes: u64,
-    pub pvs: Vec<AnalysedPv>,
-}
-
-/// One line of it, scored from White's side.
-#[derive(Deserialize, Clone, Debug, PartialEq, Default)]
-#[serde(default)]
-pub struct AnalysedPv {
-    pub depth: u32,
-    pub cp: Option<i64>,
-    pub mate: Option<i64>,
-    pub moves: Vec<String>,
 }
 
 /// Lichess's engine host (`engine.lichess.ovh`), which carries no login: its secrets say who asks.
@@ -316,5 +264,51 @@ impl EngineHost {
                 },
             )
             .await
+    }
+}
+
+/// The engines reach the engine host through this, without building the Lichess client.
+impl ExternalEngineHost for EngineHost {
+    fn acquire<'a>(
+        &'a self,
+        provider_secret: &'a str,
+        cancel: &'a CancellationToken,
+    ) -> BoxFuture<'a, CoreResult<Option<Acquired>>> {
+        Box::pin(EngineHost::acquire(self, provider_secret, cancel))
+    }
+
+    fn submit<'a>(
+        &'a self,
+        id: &'a str,
+        body: reqwest::Body,
+        cancel: &'a CancellationToken,
+    ) -> BoxFuture<'a, CoreResult<()>> {
+        Box::pin(EngineHost::submit(self, id, body, cancel))
+    }
+
+    fn analyse<'a>(
+        &'a self,
+        id: &'a str,
+        client_secret: &'a str,
+        work: &'a Work,
+        cancel: &'a CancellationToken,
+        on_report: &'a mut (dyn FnMut(Analysed) + Send),
+    ) -> BoxFuture<'a, CoreResult<()>> {
+        Box::pin(EngineHost::analyse(
+            self,
+            id,
+            client_secret,
+            work,
+            cancel,
+            on_report,
+        ))
+    }
+
+    fn request_timeout(&self) -> Duration {
+        super::policy::REQUEST_TIMEOUT
+    }
+
+    fn timed_out(&self) -> CoreError {
+        super::policy::timed_out()
     }
 }

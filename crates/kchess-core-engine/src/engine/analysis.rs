@@ -25,7 +25,7 @@ use super::scheduler::Priority;
 use super::slot::EngineSlot;
 use super::status::fairy_variant;
 use super::uci::truncate_for_log;
-use crate::lichess::external_engine::{Analysed, AnalysedPv, EngineHost, Work};
+use crate::external_engine::{Analysed, AnalysedPv, ExternalEngineHost, Work};
 use crate::tasks::{aborted as signal_aborted, lock};
 use kchess_contracts::check::check;
 use kchess_contracts::error::{CoreError, Result};
@@ -46,7 +46,7 @@ const EMIT_EVERY: Duration = Duration::from_millis(120);
 /// the secret that asks it, and how much it takes.
 #[derive(Clone)]
 pub struct Remote {
-    pub host: EngineHost,
+    pub host: Arc<dyn ExternalEngineHost>,
     pub id: String,
     pub client_secret: String,
     pub max_threads: u32,
@@ -632,7 +632,7 @@ async fn analyse_remote(
             &remote.client_secret,
             &work,
             token,
-            |report: Analysed| {
+            &mut |report: Analysed| {
                 for (index, pv) in report.pvs.iter().enumerate() {
                     let line = info_line(&report, index, pv, white_to_move);
                     session.on_info(&line, white_to_move, wanted, token);

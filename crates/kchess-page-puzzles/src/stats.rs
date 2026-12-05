@@ -14,6 +14,7 @@ use kchess_contracts::check::{Days, Username};
 use kchess_contracts::types::{
     LichessUser, PuzzleDashboard, RatingSeries, Reply, StormDashboard, StormHighs,
 };
+use kchess_ui_app::log::ResultExt as _;
 
 use super::{Theme, ViewPreference, theme_name};
 use crate::chart::{ChartPoint, LineChart};
@@ -110,7 +111,6 @@ pub struct PuzzleStats {
     dashboard: Option<PuzzleDashboard>,
     storm: Option<StormDashboard>,
     loading: crate::loading::Loading,
-    reconnect: bool,
     sort: &'static str,
     themes: Vec<Theme>,
     chart: Entity<LineChart>,
@@ -194,7 +194,6 @@ impl PuzzleStats {
             dashboard: None,
             storm: None,
             loading: Default::default(),
-            reconnect: false,
             sort: "weak",
             themes,
             chart: cx.new(|_| LineChart::new(CHART_HEIGHT, |rating| format!("{}", rating.round()))),
@@ -243,7 +242,6 @@ impl PuzzleStats {
             return;
         }
         let turn = self.loading.start();
-        self.reconnect = false;
         cx.notify();
         let days = crate::prefs::get(cx).puzzle_dashboard_days.unwrap_or(30);
         let core = cx.global::<AppCore>().clone();
@@ -267,23 +265,18 @@ impl PuzzleStats {
             let (profile, history, dashboard, storm) =
                 (calls.0.await, calls.1.await, calls.2.await, calls.3.await);
             this.update(cx, |this, cx| {
-                if !this.loading.answered(turn) {
+                if !this.loading.settle_reply(turn, "puzzles", &dashboard) {
                     return;
                 }
-                this.profile = profile.unwrap_or_default();
-                this.history = history.unwrap_or_default();
-                this.storm = storm.ok();
-                match dashboard {
-                    Ok(Reply::NeedsReconnect) => {
-                        this.dashboard = None;
-                        this.reconnect = true;
-                    }
-                    Ok(Reply::Done(board)) => this.dashboard = Some(board),
-                    Err(cause) => {
-                        this.dashboard = None;
-                        this.loading.failed("puzzles", &cause);
-                    }
-                }
+                // The dashboard is the page's answer (settled above); these fill in beside it, so a
+                // failure leaves its part empty and is logged.
+                this.profile = profile.warn_on_err().unwrap_or_default();
+                this.history = history.warn_on_err().unwrap_or_default();
+                this.storm = storm.warn_on_err();
+                this.dashboard = match dashboard {
+                    Ok(Reply::Done(board)) => Some(board),
+                    _ => None,
+                };
                 this.draw(cx);
             })
             .ok();
@@ -662,7 +655,7 @@ impl Render for PuzzleStats {
             .as_ref()
             .map(|dashboard| theme_rows(dashboard, self.sort))
             .unwrap_or_default();
-        let themes_body: AnyElement = if self.reconnect {
+        let themes_body: AnyElement = if self.loading.needs_reconnect() {
             widgets::empty_state(
                 icon("key-round"),
                 "Lichess needs your permission",

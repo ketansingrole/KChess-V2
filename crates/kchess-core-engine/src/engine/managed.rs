@@ -10,13 +10,12 @@
 mod tests;
 
 use kchess_contracts::CoreEvent;
-use std::collections::HashMap;
 use std::fs;
 use std::future::Future;
 use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -262,16 +261,8 @@ fn absent(path: &Path) -> ManagedEngine {
 /// while the first core replaces it (Windows rename failure). Do not point two
 /// live profiles at the same `managed_engine_dir` with a warm engine running.
 fn dir_lock(dir: &Path) -> Arc<AsyncMutex<()>> {
-    static LOCKS: OnceLock<Mutex<HashMap<PathBuf, Weak<AsyncMutex<()>>>>> = OnceLock::new();
-    let locks = LOCKS.get_or_init(Default::default);
-    let mut locks = crate::tasks::lock(locks);
-    locks.retain(|_, lock| lock.strong_count() > 0);
-    if let Some(lock) = locks.get(dir).and_then(Weak::upgrade) {
-        return lock;
-    }
-    let lock = Arc::new(AsyncMutex::new(()));
-    locks.insert(dir.to_path_buf(), Arc::downgrade(&lock));
-    lock
+    static LOCKS: crate::tasks::KeyedLocks<PathBuf> = crate::tasks::KeyedLocks::new();
+    LOCKS.of(dir.to_path_buf())
 }
 
 /// Remove the downloaded engine. Bundled and user-picked engines are never touched.

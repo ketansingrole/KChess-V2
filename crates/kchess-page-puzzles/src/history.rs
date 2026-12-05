@@ -77,16 +77,6 @@ fn badge_of(outcome: &str) -> (&'static str, Look) {
     }
 }
 
-fn mode_of(mode: &str) -> &'static str {
-    match mode {
-        "offline" => "offline",
-        "rated" => "rated",
-        "retry" => "retry",
-        "lichess" => "lichess",
-        _ => "practice",
-    }
-}
-
 /// A mode's label, icon and tip.
 fn mode_look(mode: &str) -> (&'static str, Icon, &'static str) {
     match mode {
@@ -126,7 +116,7 @@ fn rows_of(local: &[PuzzleAttempt], lichess: &[PuzzleActivityEntry]) -> Vec<Row>
                     String::new()
                 }
             );
-            let mode = mode_of(attempt.mode.as_str());
+            let mode = attempt.mode.as_str();
             let outcome = attempt.outcome.as_str();
             Row {
                 at: attempt.at as f64,
@@ -201,7 +191,6 @@ pub struct PuzzleHistory {
     pub(crate) account: String,
     /// `puzzleActivity`'s load.
     loading: Loading,
-    reconnect: bool,
     loaded: String,
     themes: Vec<Theme>,
     filter: Entity<SelectState<Vec<Choice>>>,
@@ -249,7 +238,6 @@ impl PuzzleHistory {
             activity: Vec::new(),
             account: String::new(),
             loading: Loading::default(),
-            reconnect: false,
             loaded: String::new(),
             themes,
             filter,
@@ -295,29 +283,25 @@ impl PuzzleHistory {
         if who.is_empty() {
             // Activity still on its way for the previous account must not land once there is none.
             self.loading.stop();
-            self.reconnect = false;
             return;
         }
         if !force && self.loaded == who {
             return;
         }
-        self.reconnect = false;
         let activity = cx.global::<AppCore>().request(calls::PuzzleActivity {
             account: Username(who.clone()),
             max: ActivityMax(100),
         });
-        self.loading.load(
+        self.loading.load_reply(
             cx,
             "puzzles",
             |this: &mut Self| &mut this.loading,
             activity,
-            |this, answer, _| match answer {
-                Ok(Reply::NeedsReconnect) => this.reconnect = true,
-                Ok(Reply::Done(activity)) => {
+            |this, answer, _| {
+                if let Ok(Reply::Done(activity)) = answer {
                     this.activity = activity;
                     this.loaded = who;
                 }
-                Err(_) => {}
             },
         );
         cx.notify();
@@ -649,7 +633,7 @@ impl Render for PuzzleHistory {
             });
             v_flex().children(head).children(list).into_any_element()
         };
-        let notes = if has_account && self.reconnect {
+        let notes = if has_account && self.loading.needs_reconnect() {
             Some(
                 h_flex()
                     .justify_between()

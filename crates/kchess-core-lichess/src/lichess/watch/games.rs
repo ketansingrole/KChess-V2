@@ -21,7 +21,7 @@ use super::feed::{live_game, streamed_game};
 use crate::host::{Host, Level};
 use crate::lichess::accounts::{Lichess, path_segment};
 use crate::lichess::client::Lane;
-use crate::lichess::stream::STALLED;
+use crate::lichess::stream::Followed;
 use crate::tasks::lock;
 use kchess_contracts::CoreEvent;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
@@ -312,7 +312,7 @@ impl GameStreams {
                 .text(names.join(","))
                 .lane(Lane::Live)
                 .cancel(token)
-                .lines(
+                .follow(
                     || {
                         // It opens with the games in progress: what was known before is not.
                         lock(games).clear();
@@ -340,8 +340,8 @@ impl GameStreams {
                 )
                 .await;
             match followed {
-                Err(cause) if cause.message == STALLED && !token.is_cancelled() => {}
-                other => return other,
+                Ok(Followed::Stalled) if !token.is_cancelled() => {}
+                other => return other.and_then(Followed::ended),
             }
         }
     }
@@ -365,7 +365,7 @@ impl GameStreams {
                 .text(ids)
                 .lane(Lane::Live)
                 .cancel(token)
-                .lines(
+                .follow(
                     || {
                         boards.opened.send_replace(true);
                     },
@@ -387,8 +387,8 @@ impl GameStreams {
                 .await;
             boards.opened.send_replace(false);
             match followed {
-                Err(cause) if cause.message == STALLED && !token.is_cancelled() => {}
-                other => return other,
+                Ok(Followed::Stalled) if !token.is_cancelled() => {}
+                other => return other.and_then(Followed::ended),
             }
         }
     }

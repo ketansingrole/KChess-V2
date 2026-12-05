@@ -29,6 +29,7 @@ pub use kchess_contracts::types::{
 use kchess_contracts::types::{TournamentStatus, TournamentSystem, UsageKind};
 use kchess_domain::color::Color;
 use kchess_domain::js;
+use kchess_domain::named::Named;
 use tokio_util::sync::CancellationToken;
 
 /* ── Lichess's shapes (see `decode` for the key rules) ─────────────────── */
@@ -527,7 +528,7 @@ fn arena_summary(arena: RawArena) -> TournamentSummary {
         team: None,
         playable,
         problem,
-        perf: arena.perf.map(|perf| perf.key.into()),
+        perf: arena.perf.map(|perf| Named::from(perf.key.0)),
         freq: arena
             .schedule
             .and_then(|schedule| schedule.freq)

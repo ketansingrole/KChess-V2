@@ -43,9 +43,7 @@ pub fn answered(method: &str, args: &[Value], answer: &Value) {
         return;
     };
     let line = json!({ "method": method, "args": args, "answer": answer });
-    let mut file = file
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut file = crate::tasks::lock(file);
     // A sample lost is no failure of the call.
     writeln!(file, "{line}").ok();
 }

@@ -333,7 +333,13 @@ macro_rules! core_api {
                     )?
                     // Boxed: the futures of all the methods would make the dispatch too large
                     // for a worker's stack.
-                    let answered = Box::pin(api.$fn($($arg,)* $($($opt,)+)?)).await?;
+                    let answered = match Box::pin(api.$fn($($arg,)* $($($opt,)+)?)).await {
+                        Ok(answered) => answered,
+                        Err(cause) => {
+                            api.failed($method, &cause);
+                            return Err(cause);
+                        }
+                    };
                     $(
                         let why = api.assistance();
                         if why != Assistance::Allowed {
@@ -353,6 +359,9 @@ macro_rules! core_api {
             fn assistance(&self) -> Assistance;
             /// A call was refused before it ran: its arguments did not pass their checks.
             fn refused_arguments(&self, method: &str, cause: &str);
+            /// A call ran and failed (a refusal by its checks or its assistance gate is not
+            /// this): the core logs what the person is not told (`CoreError::detail`).
+            fn failed(&self, method: &str, cause: &CoreError);
             /// A call changed these parts of the profile.
             fn changed(&self, areas: &'static [ProfileArea]);
         }
