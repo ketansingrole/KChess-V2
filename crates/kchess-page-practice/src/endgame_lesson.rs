@@ -1,7 +1,6 @@
 //! One endgame course: its chapters, each a few steps to read, follow or
 //! solve, against scripted replies or Stockfish. A finished chapter is saved as a `lesson` run.
 
-use kchess_contracts::calls;
 use std::time::Duration;
 
 use gpui_kit::base::TestSupportExt as _;
@@ -12,6 +11,7 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{RunKind, RunSummary};
 use kchess_domain::training::lessons::{self, Goal, Reason, Status};
+use kchess_ui_app::runs::Records;
 use shakmaty::Color;
 
 use super::endgame_board::{Shown, taken_back};
@@ -19,7 +19,6 @@ use super::endgames::{Chapter, Course, Step, TrainerEvent, finished};
 use super::engine_move::{EngineMove, HasEngine};
 use super::run::{self, TrainingItem};
 use crate::board::{Arrow, BoardEvent, BoardState, ChessBoard, Circle};
-use crate::core::AppCore;
 use crate::settings::{SettingsChanged, SettingsHandle};
 use crate::theme::{Palette, radii};
 use crate::voice::moves::{
@@ -137,7 +136,7 @@ pub struct EndgameLesson {
     /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     course: Course,
-    summary: Option<RunSummary>,
+    records: Records,
     chapter: usize,
     step: usize,
     moves: Vec<String>,
@@ -199,7 +198,7 @@ impl EndgameLesson {
         let mut lesson = EndgameLesson {
             list_scroll: widgets::NestedScroll::new(),
             course,
-            summary,
+            records: Records::new(summary),
             chapter,
             step: 0,
             moves: Vec::new(),
@@ -592,37 +591,26 @@ impl EndgameLesson {
             return;
         }
         self.saved = Some(id.clone());
-        let saved = cx.global::<AppCore>().request(calls::SaveRun {
-            run: run::input(
-                RunKind::Lesson,
-                id,
-                1.,
-                [
-                    ("course", self.course.id.as_str().into()),
-                    ("steps", self.chapter().steps.len().into()),
-                ],
-            ),
-        });
-        cx.spawn(async move |this, cx| {
-            let saved = saved.await;
-            this.update(cx, |this, cx| match saved {
-                Ok(saved) => {
-                    cx.emit(TrainerEvent::Saved(saved.summary.clone()));
-                    this.summary = Some(saved.summary);
-                    cx.notify();
-                }
-                Err(cause) => {
-                    crate::log::write(
-                        Level::Warn,
-                        "endgame-lesson",
-                        &format!("Could not save progress: {}", cause.message),
-                    );
-                    this.saved = None;
-                }
-            })
-            .ok();
-        })
-        .detach();
+        let run = run::input(
+            RunKind::Lesson,
+            id,
+            1.,
+            [
+                ("course", self.course.id.as_str().into()),
+                ("steps", self.chapter().steps.len().into()),
+            ],
+        );
+        self.records.save(
+            run,
+            "endgame-lesson",
+            |this: &mut Self| &mut this.records,
+            |this, saved, cx| match saved {
+                Ok(saved) => cx.emit(TrainerEvent::Saved(saved.summary)),
+                // Saved again when the chapter is finished again.
+                Err(_) => this.saved = None,
+            },
+            cx,
+        );
     }
 
     fn redraw(&mut self, cx: &mut Context<Self>) {
@@ -672,7 +660,7 @@ impl EndgameLesson {
             .map(|chapter| TrainingItem {
                 id: chapter.id.clone(),
                 title: chapter.title.clone(),
-                done: finished(self.summary.as_ref(), &chapter.id),
+                done: finished(self.records.summary(), &chapter.id),
                 aside: None,
             })
             .collect();

@@ -129,10 +129,9 @@ impl KnightPaths {
                 },
             ),
         ];
-        DrillRun::load(RunKind::KnightPath, cx);
         let mut drill = KnightPaths {
             level: 1,
-            run: DrillRun::default(),
+            run: DrillRun::loaded(RunKind::KnightPath, cx),
             // The idle board: a knight in the centre.
             knight: "e4".into(),
             goal: "e4".into(),
@@ -371,7 +370,7 @@ impl Drill for KnightPaths {
                 ("skipped", self.missed.into()),
             ],
         );
-        DrillRun::save(run, cx);
+        self.run.save(run, cx);
     }
 }
 
