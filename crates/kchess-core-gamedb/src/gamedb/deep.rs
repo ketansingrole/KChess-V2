@@ -30,7 +30,7 @@ pub const CAPACITY: usize = 8 << 20;
 const BUILD_CAPACITY: usize = 16 << 20;
 
 fn io(error: std::io::Error) -> CoreError {
-    CoreError::wrap("Could not write the position index", error)
+    CoreError::wrap("Could not write the position index.", error)
 }
 
 /// An entry as the builder sorts it: the key above the game, so that entries sort by bucket,

@@ -2,7 +2,7 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::h_flex;
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -89,109 +89,128 @@ pub fn menu_button(expanded: bool, cx: &App) -> AnyElement {
                 } else {
                     px(192.)
                 });
-                let act = |run: fn(
-                    &mut crate::accounts::Accounts,
-                    &mut Window,
-                    &mut Context<crate::accounts::Accounts>,
-                )| {
-                    let target = target.clone();
-                    move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                        target
-                            .update(cx, |accounts, cx| run(accounts, window, cx))
-                            .ok();
-                    }
-                };
-                let mut menu = menu;
-                // Several accounts: which one plays, then the account's pages, then signing out.
-                // One account: the trigger already names it, so the menu opens on its pages.
-                let several = connected.len() > 1;
-                if let Some(active) = &active {
-                    if several {
-                        menu = menu.label("Play as");
-                        for name in &connected {
-                            let (name, target) = (name.clone(), target.clone());
-                            menu = menu.item(
-                                PopupMenuItem::new(format!("@{name}"))
-                                    .checked(&name == active)
-                                    .on_click(move |_, _, cx| {
-                                        target
-                                            .update(cx, |accounts, cx| {
-                                                accounts.set_active(&name, cx)
-                                            })
-                                            .ok();
-                                    }),
-                            );
-                        }
-                        menu = menu.separator();
-                    }
-                    let profile = active.clone();
-                    // The Settings button sits beside this one; the menu goes to its accounts.
-                    menu = menu
-                        .item(PopupMenuItem::new("Profile").icon(icon("user")).on_click(
-                            move |_, window, cx| {
-                                crate::pages::players::open_player(&profile, window, cx)
-                            },
-                        ))
-                        .item(
-                            PopupMenuItem::new("Manage accounts")
-                                .icon(icon("users"))
-                                .on_click(|_, window, cx| {
-                                    crate::shell::open_settings(
-                                        crate::pages::settings::Section::Accounts,
-                                        window,
-                                        cx,
-                                    )
-                                }),
-                        );
-                }
-                menu = menu
-                    .item(
-                        PopupMenuItem::new(if active.is_none() {
-                            "Connect Lichess account"
-                        } else {
-                            "Connect another account"
-                        })
-                        .icon(icon("user-plus"))
-                        .disabled(!can_connect)
-                        .on_click(act(|accounts, window, cx| accounts.connect(window, cx))),
-                    )
-                    .separator()
-                    .item(
-                        PopupMenuItem::new("What's new")
-                            .icon(icon("rocket"))
-                            .on_click(|_, window, cx| crate::whats_new::open(window, cx)),
-                    )
-                    .item(
-                        PopupMenuItem::new("Report a problem")
-                            .icon(icon("message-circle"))
-                            .on_click(|_, _, cx| {
-                                cx.open_url(crate::pages::settings::updates::ISSUES)
-                            }),
-                    );
-                if let Some(active) = &active {
-                    menu = menu.separator().item(
-                        PopupMenuItem::new(if several {
-                            format!("Log out @{active}")
-                        } else {
-                            "Log out".into()
-                        })
-                        .icon(icon("log-out"))
-                        .on_click(act(|accounts, window, cx| {
-                            accounts.logout(false, window, cx)
-                        })),
-                    );
-                    if several {
-                        menu = menu.item(
-                            PopupMenuItem::new("Log out all accounts")
-                                .icon(icon("log-out"))
-                                .on_click(act(|accounts, window, cx| {
-                                    accounts.logout(true, window, cx)
-                                })),
-                        );
-                    }
-                }
-                menu
+                account_items(menu, &target, active.as_ref(), &connected, can_connect)
             },
         )
         .into_any_element()
+}
+
+/// The menu's items: the account's pages, connecting, What's new, reporting a problem and
+/// logging out.
+fn account_items(
+    mut menu: PopupMenu,
+    target: &WeakEntity<crate::accounts::Accounts>,
+    active: Option<&String>,
+    connected: &[String],
+    can_connect: bool,
+) -> PopupMenu {
+    // Several accounts: which one plays, then the account's pages, then signing out.
+    // One account: the trigger already names it, so the menu opens on its pages.
+    let several = connected.len() > 1;
+    if let Some(active) = active {
+        menu = account_pages(menu, target, active, connected);
+    }
+    menu = menu
+        .item(
+            PopupMenuItem::new(if active.is_none() {
+                "Connect Lichess account"
+            } else {
+                "Connect another account"
+            })
+            .icon(icon("user-plus"))
+            .disabled(!can_connect)
+            .on_click(account_action(target, |accounts, window, cx| {
+                accounts.connect(window, cx)
+            })),
+        )
+        .separator()
+        .item(
+            PopupMenuItem::new("What's new")
+                .icon(icon("rocket"))
+                .on_click(|_, window, cx| crate::whats_new::open(window, cx)),
+        )
+        .item(
+            PopupMenuItem::new("Report a problem")
+                .icon(icon("message-circle"))
+                .on_click(|_, _, cx| cx.open_url(crate::pages::settings::updates::ISSUES)),
+        );
+    if let Some(active) = active {
+        menu = menu.separator().item(
+            PopupMenuItem::new(if several {
+                format!("Log out @{active}")
+            } else {
+                "Log out".into()
+            })
+            .icon(icon("log-out"))
+            .on_click(account_action(target, |accounts, window, cx| {
+                accounts.logout(false, window, cx)
+            })),
+        );
+        if several {
+            menu = menu.item(
+                PopupMenuItem::new("Log out all accounts")
+                    .icon(icon("log-out"))
+                    .on_click(account_action(target, |accounts, window, cx| {
+                        accounts.logout(true, window, cx)
+                    })),
+            );
+        }
+    }
+    menu
+}
+
+/// With an account: which one plays (with several), its profile, and managing accounts.
+fn account_pages(
+    mut menu: PopupMenu,
+    target: &WeakEntity<crate::accounts::Accounts>,
+    active: &String,
+    connected: &[String],
+) -> PopupMenu {
+    if connected.len() > 1 {
+        menu = menu.label("Play as");
+        for name in connected {
+            let (name, target) = (name.clone(), target.clone());
+            menu = menu.item(
+                PopupMenuItem::new(format!("@{name}"))
+                    .checked(&name == active)
+                    .on_click(move |_, _, cx| {
+                        target
+                            .update(cx, |accounts, cx| accounts.set_active(&name, cx))
+                            .ok();
+                    }),
+            );
+        }
+        menu = menu.separator();
+    }
+    let profile = active.clone();
+    // The Settings button sits beside this one; the menu goes to its accounts.
+    menu =
+        menu.item(PopupMenuItem::new("Profile").icon(icon("user")).on_click(
+            move |_, window, cx| crate::pages::players::open_player(&profile, window, cx),
+        ))
+        .item(
+            PopupMenuItem::new("Manage accounts")
+                .icon(icon("users"))
+                .on_click(|_, window, cx| {
+                    crate::shell::open_settings(
+                        crate::pages::settings::Section::Accounts,
+                        window,
+                        cx,
+                    )
+                }),
+        );
+    menu
+}
+
+/// A menu item's handler that runs `run` on the accounts.
+fn account_action(
+    target: &WeakEntity<crate::accounts::Accounts>,
+    run: fn(&mut crate::accounts::Accounts, &mut Window, &mut Context<crate::accounts::Accounts>),
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    let target = target.clone();
+    move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+        target
+            .update(cx, |accounts, cx| run(accounts, window, cx))
+            .ok();
+    }
 }

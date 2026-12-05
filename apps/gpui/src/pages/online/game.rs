@@ -529,6 +529,25 @@ impl OnlinePage {
             .into_any_element()
     }
 
+    /// Return confirms a move waiting to be confirmed, and Escape cancels it.
+    fn pending_keys(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if !crate::board::page_has_keys(&self.focus, window, cx)
+            || event.keystroke.modifiers.modified()
+        {
+            return;
+        }
+        if self.pending.is_some() {
+            match event.keystroke.key.as_str() {
+                "enter" => self.confirm_move(cx),
+                "escape" => self.cancel_move(cx),
+                _ => {}
+            }
+            if matches!(event.keystroke.key.as_str(), "enter" | "escape") {
+                cx.stop_propagation();
+            }
+        }
+    }
+
     pub(super) fn game_view(
         &mut self,
         window: &mut Window,
@@ -580,29 +599,7 @@ impl OnlinePage {
                 } else {
                     model.online_opponent_rating
                 };
-                let name = match (mine, rating) {
-                    (true, Some(rating)) => format!("You ({rating})"),
-                    (true, None) => "You".into(),
-                    (false, Some(rating)) => format!("{opponent} ({rating})"),
-                    (false, None) => opponent.clone(),
-                };
-                let shown: AnyElement = if !mine && !opponent_id.is_empty() {
-                    let link = opponent.clone();
-                    div()
-                        .id("online-opponent-name")
-                        .role(Role::Link)
-                        .keyboard_focus(palette.primary)
-                        .aria_label(link.clone())
-                        .cursor_pointer()
-                        .pressable_link()
-                        .on_click(move |_, window, cx| {
-                            crate::pages::players::open_player(&link, window, cx)
-                        })
-                        .child(name)
-                        .into_any_element()
-                } else {
-                    div().child(name).into_any_element()
-                };
+                let shown = player_name(mine, rating, &opponent, &opponent_id, &palette);
                 let running = playing && live_turn == side;
                 widgets::player_line(
                     h_flex()
@@ -654,23 +651,7 @@ impl OnlinePage {
             .render("online-game", board_column, panel, window, cx);
         // A move waiting to be confirmed takes Return and Escape first.
         surface::keys(page, &self.focus, cx)
-            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                if !crate::board::page_has_keys(&this.focus, window, cx)
-                    || event.keystroke.modifiers.modified()
-                {
-                    return;
-                }
-                if this.pending.is_some() {
-                    match event.keystroke.key.as_str() {
-                        "enter" => this.confirm_move(cx),
-                        "escape" => this.cancel_move(cx),
-                        _ => {}
-                    }
-                    if matches!(event.keystroke.key.as_str(), "enter" | "escape") {
-                        cx.stop_propagation();
-                    }
-                }
-            }))
+            .capture_key_down(cx.listener(Self::pending_keys))
             .children(self.chat_dock(cx, &palette))
     }
 
@@ -764,45 +745,8 @@ impl OnlinePage {
         let status = model.online_status.clone();
         // While the game is on, one plain line says whose move it is or that an earlier one is
         // looked at: the same height either way, so stepping back leaves the moves in place.
-        let turn_line = playing.then(|| {
-            if reviewing {
-                let last = moves.len();
-                widgets::StatusBanner::reviewing(move |_, _, cx| {
-                    crate::online::handle(cx).update(cx, |online, cx| online.view_ply(last, cx));
-                })
-            } else {
-                let turn = view::turn(view::position_at(setup, &moves, moves.len()).as_ref());
-                widgets::StatusBanner::turn(if turn == online.color() {
-                    SharedString::new_static("Your move")
-                } else {
-                    format!("{}'s move", model.online_opponent).into()
-                })
-            }
-        });
-        let banner: Option<(&'static str, String, String)> = if playing {
-            None
-        } else if online.phase == Phase::Disconnected {
-            let failure = connection_failure(online);
-            Some((
-                "triangle-alert",
-                failure.title().into(),
-                if matches!(failure, Failure::Interrupted | Failure::Checking) {
-                    format!("{status} Clocks are paused until a fresh server update arrives")
-                } else {
-                    status.clone()
-                },
-            ))
-        } else {
-            Some((
-                "flag",
-                if status.is_empty() {
-                    "Game over".into()
-                } else {
-                    status.clone()
-                },
-                String::new(),
-            ))
-        };
+        let turn_line = playing.then(|| turn_line(online, model, reviewing));
+        let banner = end_banner(online, &status);
         let notices = self.notices(online, model, page, palette);
         let select = move |ply: usize, _: &mut Window, cx: &mut App| {
             crate::online::handle(cx).update(cx, |online, cx| online.view_ply(ply, cx));
@@ -874,6 +818,50 @@ impl OnlinePage {
             )
     }
 
+    /// A move waiting to be confirmed, with Confirm and Cancel.
+    fn pending_notice(
+        &self,
+        online: &OnlineState,
+        page: WeakEntity<OnlinePage>,
+        palette: &Palette,
+    ) -> Option<AnyElement> {
+        let pending = self.pending()?;
+        let moves = online.moves();
+        let setup = online.setup();
+        let mut shown = moves.clone();
+        shown.push(pending.uci.clone());
+        let san = view::sans(setup, &shown).pop().unwrap_or_default();
+        let (confirm, cancel) = (page.clone(), page);
+        Some(
+            offer(
+                "check",
+                format!("Play {san}?"),
+                vec![
+                    Button::new("move-confirm")
+                        .small()
+                        .primary()
+                        .label("Confirm")
+                        .tooltip("Return")
+                        .on_click(move |_, _, cx| {
+                            confirm.update(cx, |page, cx| page.confirm_move(cx)).ok();
+                        })
+                        .into_any_element(),
+                    Button::new("move-cancel")
+                        .small()
+                        .outline()
+                        .label("Cancel")
+                        .tooltip("Esc")
+                        .on_click(move |_, _, cx| {
+                            cancel.update(cx, |page, cx| page.cancel_move(cx)).ok();
+                        })
+                        .into_any_element(),
+                ],
+                palette,
+            )
+            .into_any_element(),
+        )
+    }
+
     /// What waits on a player above the moves: a move to confirm, the first move's deadline, a
     /// draw or takeback offered either way, a gone opponent's claim and a rematch offered.
     fn notices(
@@ -884,8 +872,6 @@ impl OnlinePage {
         palette: &Palette,
     ) -> Vec<AnyElement> {
         let playing = online.phase == Phase::Playing;
-        let moves = online.moves();
-        let setup = online.setup();
         let opponent = model.online_opponent.clone();
         let now = crate::online::now();
         let seconds_until = |at: Option<f64>| at.map(|at| ((at - now) / 1000.).ceil().max(0.));
@@ -893,43 +879,8 @@ impl OnlinePage {
         let claim_in = (playing && model.opponent_gone)
             .then(|| seconds_until(model.claim_at))
             .flatten();
-        let draw = model.draw_offer;
-        let takeback = model.takeback_offer;
         let mut notices: Vec<AnyElement> = Vec::new();
-        if let Some(pending) = self.pending() {
-            let mut shown = moves.clone();
-            shown.push(pending.uci.clone());
-            let san = view::sans(setup, &shown).pop().unwrap_or_default();
-            let (confirm, cancel) = (page.clone(), page);
-            notices.push(
-                offer(
-                    "check",
-                    format!("Play {san}?"),
-                    vec![
-                        Button::new("move-confirm")
-                            .small()
-                            .primary()
-                            .label("Confirm")
-                            .tooltip("Return")
-                            .on_click(move |_, _, cx| {
-                                confirm.update(cx, |page, cx| page.confirm_move(cx)).ok();
-                            })
-                            .into_any_element(),
-                        Button::new("move-cancel")
-                            .small()
-                            .outline()
-                            .label("Cancel")
-                            .tooltip("Esc")
-                            .on_click(move |_, _, cx| {
-                                cancel.update(cx, |page, cx| page.cancel_move(cx)).ok();
-                            })
-                            .into_any_element(),
-                    ],
-                    palette,
-                )
-                .into_any_element(),
-            );
-        }
+        notices.extend(self.pending_notice(online, page, palette));
         if let Some(seconds) = first_move_in {
             notices.push(
                 offer(
@@ -941,79 +892,8 @@ impl OnlinePage {
                 .into_any_element(),
             );
         }
-        let small = |id: &'static str, label: &'static str, primary: bool, run: OnlineAction| {
-            Button::new(id)
-                .small()
-                .when(primary, |button| button.primary())
-                .when(!primary, |button| button.outline())
-                .label(label)
-                .on_click(action(run))
-                .into_any_element()
-        };
         if playing {
-            match draw {
-                Offer::Theirs => notices.push(
-                    offer(
-                        "handshake",
-                        format!("{opponent} offers a draw"),
-                        vec![
-                            small("draw-accept", "Accept", true, OnlineAction::AcceptDraw),
-                            small("draw-decline", "Decline", false, OnlineAction::DeclineDraw),
-                        ],
-                        palette,
-                    )
-                    .into_any_element(),
-                ),
-                Offer::Mine => notices.push(
-                    offer(
-                        "handshake",
-                        "You offered a draw".into(),
-                        vec![small(
-                            "draw-cancel",
-                            "Cancel offer",
-                            false,
-                            OnlineAction::DeclineDraw,
-                        )],
-                        palette,
-                    )
-                    .into_any_element(),
-                ),
-                Offer::None => {}
-            }
-            match takeback {
-                Offer::Theirs => notices.push(
-                    offer(
-                        "undo-2",
-                        format!("{opponent} asks to take back a move"),
-                        vec![
-                            small("takeback-accept", "Accept", true, OnlineAction::Takeback),
-                            small(
-                                "takeback-decline",
-                                "Decline",
-                                false,
-                                OnlineAction::DeclineTakeback,
-                            ),
-                        ],
-                        palette,
-                    )
-                    .into_any_element(),
-                ),
-                Offer::Mine => notices.push(
-                    offer(
-                        "undo-2",
-                        "Takeback requested".into(),
-                        vec![small(
-                            "takeback-cancel",
-                            "Cancel",
-                            false,
-                            OnlineAction::DeclineTakeback,
-                        )],
-                        palette,
-                    )
-                    .into_any_element(),
-                ),
-                Offer::None => {}
-            }
+            notices.extend(offer_notices(model, palette));
         }
         if let Some(seconds) = claim_in {
             notices.push(
@@ -1047,39 +927,8 @@ impl OnlinePage {
                 .into_any_element(),
             );
         }
-        if !playing && let Some(rematch) = online.rematch_offer() {
-            let (accept, decline) = (rematch.clone(), rematch.clone());
-            notices.push(
-                offer(
-                    "repeat",
-                    format!("{} wants a rematch", rematch.opponent.name),
-                    vec![
-                        Button::new("rematch-accept")
-                            .small()
-                            .primary()
-                            .label("Accept")
-                            .on_click(move |_, _, cx| {
-                                let challenge = accept.clone();
-                                crate::online::handle(cx)
-                                    .update(cx, |online, cx| online.accept(&challenge, cx).detach())
-                            })
-                            .into_any_element(),
-                        Button::new("rematch-decline")
-                            .small()
-                            .outline()
-                            .label("Decline")
-                            .on_click(move |_, _, cx| {
-                                let challenge = decline.clone();
-                                crate::online::handle(cx).update(cx, |online, cx| {
-                                    online.decline(&challenge, DeclineReason::Generic, cx)
-                                })
-                            })
-                            .into_any_element(),
-                    ],
-                    palette,
-                )
-                .into_any_element(),
-            );
+        if !playing {
+            notices.extend(rematch_notice(online, palette));
         }
         notices
     }
@@ -1094,73 +943,7 @@ impl OnlinePage {
         let tournament = model.online_tournament.clone();
         let last_game = model.last_game.is_some();
         if playing {
-            h_flex()
-                .flex_wrap()
-                .justify_center()
-                .gap(px(8.))
-                .when(live.contains(&LiveAction::Berserk), |row| {
-                    row.child(
-                        action_button("online-berserk")
-                            .warning()
-                            .icon(icon("flame"))
-                            .label("Berserk")
-                            .on_click(action(OnlineAction::Berserk)),
-                    )
-                })
-                // Takeback and Offer draw keep their places, off while they cannot be asked
-                // (before the second move, or with an offer waiting above): leaving the row,
-                // they let Resign slide under the pointer that had just offered a draw.
-                .child(
-                    action_button("online-takeback")
-                        .outline()
-                        .icon(icon("undo-2"))
-                        .label("Takeback")
-                        .disabled(!live.contains(&LiveAction::Takeback))
-                        .on_click(action(OnlineAction::Takeback)),
-                )
-                .child(
-                    action_button("online-draw")
-                        .outline()
-                        .icon(icon("handshake"))
-                        .label("Offer draw")
-                        .disabled(!live.contains(&LiveAction::OfferDraw))
-                        .on_click(action(OnlineAction::OfferDraw)),
-                )
-                .when(live.contains(&LiveAction::AddTime), |row| {
-                    row.child(
-                        action_button("online-add-time")
-                            .outline()
-                            .icon(icon("timer"))
-                            .label("+15 seconds")
-                            .on_click(action(OnlineAction::AddTime)),
-                    )
-                })
-                .child(if live.contains(&LiveAction::Resign) {
-                    action_button("online-resign")
-                        .outline()
-                        .danger()
-                        .icon(icon("flag"))
-                        .label("Resign")
-                        .on_click(|_, window, cx| ask_resign(window, cx))
-                } else {
-                    action_button("online-abort")
-                        .outline()
-                        .danger()
-                        .icon(icon("ban"))
-                        .label("Abort")
-                        .on_click(action(OnlineAction::Abort))
-                })
-                .when(online.correspondence(), |row| {
-                    row.child(
-                        action_button("online-close")
-                            .ghost()
-                            .icon(icon("x"))
-                            .label("Close game")
-                            .on_click(|_, _, cx| {
-                                crate::online::handle(cx).update(cx, |online, cx| online.stop(cx))
-                            }),
-                    )
-                })
+            live_row(online, &live)
         } else {
             let export = finished.then(|| self.game_export(online, model));
             h_flex()
@@ -1322,6 +1105,273 @@ fn connection_failure(online: &OnlineState) -> Failure {
         (_, Some(ErrorKind::Elsewhere)) => Failure::Elsewhere,
         _ => Failure::Interrupted,
     }
+}
+
+/// A player's name with their rating; the opponent's opens their profile.
+fn player_name(
+    mine: bool,
+    rating: Option<f64>,
+    opponent: &str,
+    opponent_id: &str,
+    palette: &Palette,
+) -> AnyElement {
+    let name = match (mine, rating) {
+        (true, Some(rating)) => format!("You ({rating})"),
+        (true, None) => "You".into(),
+        (false, Some(rating)) => format!("{opponent} ({rating})"),
+        (false, None) => opponent.to_string(),
+    };
+    if !mine && !opponent_id.is_empty() {
+        let link = opponent.to_string();
+        div()
+            .id("online-opponent-name")
+            .role(Role::Link)
+            .keyboard_focus(palette.primary)
+            .aria_label(link.clone())
+            .cursor_pointer()
+            .pressable_link()
+            .on_click(move |_, window, cx| crate::pages::players::open_player(&link, window, cx))
+            .child(name)
+            .into_any_element()
+    } else {
+        div().child(name).into_any_element()
+    }
+}
+
+/// While the game is on: whose move it is, or that an earlier one is looked at.
+fn turn_line(online: &OnlineState, model: &Model, reviewing: bool) -> widgets::StatusBanner {
+    let moves = online.moves();
+    let setup = online.setup();
+    if reviewing {
+        let last = moves.len();
+        widgets::StatusBanner::reviewing(move |_, _, cx| {
+            crate::online::handle(cx).update(cx, |online, cx| online.view_ply(last, cx));
+        })
+    } else {
+        let turn = view::turn(view::position_at(setup, &moves, moves.len()).as_ref());
+        widgets::StatusBanner::turn(if turn == online.color() {
+            SharedString::new_static("Your move")
+        } else {
+            format!("{}'s move", model.online_opponent).into()
+        })
+    }
+}
+
+/// Once the game is not on: the dropped connection or the game's end, with what it says.
+fn end_banner(online: &OnlineState, status: &str) -> Option<(&'static str, String, String)> {
+    if online.phase == Phase::Playing {
+        None
+    } else if online.phase == Phase::Disconnected {
+        let failure = connection_failure(online);
+        Some((
+            "triangle-alert",
+            failure.title().into(),
+            if matches!(failure, Failure::Interrupted | Failure::Checking) {
+                format!("{status} Clocks are paused until a fresh server update arrives")
+            } else {
+                status.to_string()
+            },
+        ))
+    } else {
+        Some((
+            "flag",
+            if status.is_empty() {
+                "Game over".into()
+            } else {
+                status.to_string()
+            },
+            String::new(),
+        ))
+    }
+}
+
+/// A small offer button.
+fn small(id: &'static str, label: &'static str, primary: bool, run: OnlineAction) -> AnyElement {
+    Button::new(id)
+        .small()
+        .when(primary, |button| button.primary())
+        .when(!primary, |button| button.outline())
+        .label(label)
+        .on_click(action(run))
+        .into_any_element()
+}
+
+/// A draw or takeback offered, either way.
+fn offer_notices(model: &Model, palette: &Palette) -> Vec<AnyElement> {
+    let opponent = model.online_opponent.clone();
+    let mut notices = Vec::new();
+    match model.draw_offer {
+        Offer::Theirs => notices.push(
+            offer(
+                "handshake",
+                format!("{opponent} offers a draw"),
+                vec![
+                    small("draw-accept", "Accept", true, OnlineAction::AcceptDraw),
+                    small("draw-decline", "Decline", false, OnlineAction::DeclineDraw),
+                ],
+                palette,
+            )
+            .into_any_element(),
+        ),
+        Offer::Mine => notices.push(
+            offer(
+                "handshake",
+                "You offered a draw".into(),
+                vec![small(
+                    "draw-cancel",
+                    "Cancel offer",
+                    false,
+                    OnlineAction::DeclineDraw,
+                )],
+                palette,
+            )
+            .into_any_element(),
+        ),
+        Offer::None => {}
+    }
+    match model.takeback_offer {
+        Offer::Theirs => notices.push(
+            offer(
+                "undo-2",
+                format!("{opponent} asks to take back a move"),
+                vec![
+                    small("takeback-accept", "Accept", true, OnlineAction::Takeback),
+                    small(
+                        "takeback-decline",
+                        "Decline",
+                        false,
+                        OnlineAction::DeclineTakeback,
+                    ),
+                ],
+                palette,
+            )
+            .into_any_element(),
+        ),
+        Offer::Mine => notices.push(
+            offer(
+                "undo-2",
+                "Takeback requested".into(),
+                vec![small(
+                    "takeback-cancel",
+                    "Cancel",
+                    false,
+                    OnlineAction::DeclineTakeback,
+                )],
+                palette,
+            )
+            .into_any_element(),
+        ),
+        Offer::None => {}
+    }
+    notices
+}
+
+/// A rematch the opponent offers, to accept or decline.
+fn rematch_notice(online: &OnlineState, palette: &Palette) -> Option<AnyElement> {
+    let rematch = online.rematch_offer()?;
+    let (accept, decline) = (rematch.clone(), rematch.clone());
+    Some(
+        offer(
+            "repeat",
+            format!("{} wants a rematch", rematch.opponent.name),
+            vec![
+                Button::new("rematch-accept")
+                    .small()
+                    .primary()
+                    .label("Accept")
+                    .on_click(move |_, _, cx| {
+                        let challenge = accept.clone();
+                        crate::online::handle(cx)
+                            .update(cx, |online, cx| online.accept(&challenge, cx).detach())
+                    })
+                    .into_any_element(),
+                Button::new("rematch-decline")
+                    .small()
+                    .outline()
+                    .label("Decline")
+                    .on_click(move |_, _, cx| {
+                        let challenge = decline.clone();
+                        crate::online::handle(cx).update(cx, |online, cx| {
+                            online.decline(&challenge, DeclineReason::Generic, cx)
+                        })
+                    })
+                    .into_any_element(),
+            ],
+            palette,
+        )
+        .into_any_element(),
+    )
+}
+
+/// A live game's Berserk, Takeback, Offer draw, +15 seconds, Resign or Abort, and Close game.
+fn live_row(online: &OnlineState, live: &[LiveAction]) -> Div {
+    h_flex()
+        .flex_wrap()
+        .justify_center()
+        .gap(px(8.))
+        .when(live.contains(&LiveAction::Berserk), |row| {
+            row.child(
+                action_button("online-berserk")
+                    .warning()
+                    .icon(icon("flame"))
+                    .label("Berserk")
+                    .on_click(action(OnlineAction::Berserk)),
+            )
+        })
+        // Takeback and Offer draw keep their places, off while they cannot be asked
+        // (before the second move, or with an offer waiting above): leaving the row,
+        // they let Resign slide under the pointer that had just offered a draw.
+        .child(
+            action_button("online-takeback")
+                .outline()
+                .icon(icon("undo-2"))
+                .label("Takeback")
+                .disabled(!live.contains(&LiveAction::Takeback))
+                .on_click(action(OnlineAction::Takeback)),
+        )
+        .child(
+            action_button("online-draw")
+                .outline()
+                .icon(icon("handshake"))
+                .label("Offer draw")
+                .disabled(!live.contains(&LiveAction::OfferDraw))
+                .on_click(action(OnlineAction::OfferDraw)),
+        )
+        .when(live.contains(&LiveAction::AddTime), |row| {
+            row.child(
+                action_button("online-add-time")
+                    .outline()
+                    .icon(icon("timer"))
+                    .label("+15 seconds")
+                    .on_click(action(OnlineAction::AddTime)),
+            )
+        })
+        .child(if live.contains(&LiveAction::Resign) {
+            action_button("online-resign")
+                .outline()
+                .danger()
+                .icon(icon("flag"))
+                .label("Resign")
+                .on_click(|_, window, cx| ask_resign(window, cx))
+        } else {
+            action_button("online-abort")
+                .outline()
+                .danger()
+                .icon(icon("ban"))
+                .label("Abort")
+                .on_click(action(OnlineAction::Abort))
+        })
+        .when(online.correspondence(), |row| {
+            row.child(
+                action_button("online-close")
+                    .ghost()
+                    .icon(icon("x"))
+                    .label("Close game")
+                    .on_click(|_, _, cx| {
+                        crate::online::handle(cx).update(cx, |online, cx| online.stop(cx))
+                    }),
+            )
+        })
 }
 
 #[cfg(test)]

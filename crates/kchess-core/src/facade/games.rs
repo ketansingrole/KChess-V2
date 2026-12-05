@@ -70,7 +70,9 @@ impl GamesApi for Core {
             .tracker
             .spawn_blocking(move || insights::replay(rows.as_deref(), tables.as_deref()))
             .await
-            .map_err(|cause| CoreError::wrap("Insights replay failed", cause))??;
+            .map_err(|cause| {
+                CoreError::wrap("Could not replay your games for insights.", cause)
+            })??;
         self.database.cache().remember_insights(
             read.stamp,
             read.key,

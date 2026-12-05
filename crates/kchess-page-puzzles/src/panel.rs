@@ -107,18 +107,83 @@ pub(crate) fn status_panel(
     let puzzle = board.puzzle.clone();
     let player = board.player_color();
     let status = shown.status();
-    let (outcome, feedback, waiting, hinted) = (
-        shown.outcome(),
-        shown.feedback(),
-        shown.waiting(),
-        shown.hinted(),
-    );
+    let hinted = shown.hinted();
+    let (tone, glyph, title) = status_look(shown, player);
+    let playing = status == PuzzleStatus::Playing;
+    let finished = status.is_over();
+    let facts = finished.then(|| puzzle_facts(&puzzle, themes, palette));
+    v_flex()
+        .gap(px(12.))
+        .child(widgets::StatusBanner::new(tone, glyph, title.into()).announce())
+        .children(hinted.then(|| clue(&puzzle)).flatten())
+        .when(rated && playing && shown.hint_used(), |panel| {
+            panel.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child("Unrated: a hint was used"),
+            )
+        })
+        .children(coach_block(
+            board_entity,
+            &puzzle,
+            status,
+            playing,
+            rated,
+            cx,
+            palette,
+        ))
+        // Hint, Solution, Flip and Next share the row; once the puzzle is over,
+        // Hint and Solution give way to the analysis board, its wrong tries as side lines.
+        .child(widgets::panel_actions(
+            false,
+            (if finished {
+                finished_actions(&puzzle, shown.wrong_moves())
+            } else {
+                playing_actions(board_entity, hinted, rated, playing)
+            })
+            .into_iter()
+            .map(Into::into)
+            .chain([widgets::fit(
+                Button::new("puzzle-flip")
+                    .ghost()
+                    .icon(icon("arrow-up-down"))
+                    .tooltip(kchess_ui_board::flip_label(cx))
+                    .accessibility_label("Flip board")
+                    .on_click({
+                        let board = board_entity.downgrade();
+                        move |_, _, cx| {
+                            board.update(cx, |board, cx| board.flip(cx)).ok();
+                        }
+                    }),
+            )])
+            .chain(next.map(|next| {
+                widgets::trailing_icon(
+                    Button::new("puzzle-next")
+                        .w_full()
+                        .when(finished, |button| button.primary())
+                        .when(!finished, |button| button.outline()),
+                    "Next",
+                    "arrow-right",
+                )
+                .on_click(move |_, window, cx| next(window, cx))
+                .into_any_element()
+                .into()
+            })),
+        ))
+        .children(facts)
+        .into_any_element()
+}
+
+/// The banner's tone, icon and title for how the puzzle stands.
+fn status_look(shown: &PuzzleBoard, player: Color) -> (Tone, Icon, String) {
+    let (outcome, feedback, waiting) = (shown.outcome(), shown.feedback(), shown.waiting());
     let color = if player == Color::White {
         "white"
     } else {
         "black"
     };
-    let (tone, glyph, title) = match status {
+    match shown.status() {
         PuzzleStatus::Revealed => (
             Tone::Loss,
             icon("eye"),
@@ -152,175 +217,140 @@ pub(crate) fn status_panel(
             icon("mouse-pointer-click"),
             format!("Find the best move for {color}"),
         ),
-    };
-    let playing = status == PuzzleStatus::Playing;
-    let finished = status.is_over();
-    let facts = finished.then(|| {
-        v_flex()
-            .gap(px(8.))
-            .text_size(px(13.))
-            .child(
-                h_flex()
-                    .gap(px(8.))
-                    .child(
-                        div()
-                            .w(px(64.))
-                            .text_color(palette.text_muted)
-                            .child("Rating"),
-                    )
-                    .child(format!("{}", puzzle.rating)),
-            )
-            .child(
-                h_flex()
-                    .items_start()
-                    .gap(px(8.))
-                    .child(
-                        div()
-                            .w(px(64.))
-                            .text_color(palette.text_muted)
-                            .child("Themes"),
-                    )
-                    .child(h_flex().flex_1().flex_wrap().gap(px(4.)).children(
-                        puzzle.themes.iter().map(String::as_str).enumerate().map(
-                            |(index, theme)| {
-                                let name = theme_name(theme, themes);
-                                // A theme Train offers is a way to train it, as on Lichess.
-                                let trainable = themes.iter().any(|known| known.key == theme);
-                                let key = theme.to_string();
-                                div()
-                                    .id(("puzzle-theme", index))
-                                    .test_support()
-                                    .px(px(6.))
-                                    .py(px(1.))
-                                    .rounded(radii::BOX)
-                                    .border_1()
-                                    .border_color(palette.border_accented)
-                                    .bg(palette.elevated)
-                                    .text_size(px(12.))
-                                    .when(trainable, |pill| {
-                                        pill.role(gpui_kit::Role::Button)
-                                            .aria_label(format!("Train {name}"))
-                                            .cursor_pointer()
-                                            .pressable(palette)
-                                            .on_click(move |_, window, cx| {
-                                                train_theme(key.clone(), window, cx)
-                                            })
-                                    })
-                                    .child(name)
-                            },
-                        ),
-                    )),
-            )
-    });
+    }
+}
+
+/// The finished puzzle's rating and themes.
+fn puzzle_facts(puzzle: &Puzzle, themes: &[Theme], palette: &Palette) -> Div {
     v_flex()
-        .gap(px(12.))
-        .child(widgets::StatusBanner::new(tone, glyph, title.into()).announce())
-        .children(hinted.then(|| clue(&puzzle)).flatten())
-        .when(rated && playing && shown.hint_used(), |panel| {
-            panel.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child("Unrated: a hint was used"),
-            )
-        })
-        .children(coach_block(
-            board_entity,
-            &puzzle,
-            status,
-            playing,
-            rated,
-            cx,
-            palette,
-        ))
-        // Hint, Solution, Flip and Next share the row; once the puzzle is over,
-        // Hint and Solution give way to the analysis board, its wrong tries as side lines.
-        .child(widgets::panel_actions(
-            false,
-            (if finished {
-                let (studied, wrong) = (puzzle.clone(), shown.wrong_moves().to_vec());
-                vec![
-                    Button::new("puzzle-analyse")
-                        .w_full()
-                        .outline()
-                        .icon(icon("microscope"))
-                        .label("Analyse")
-                        .tooltip("Analysis board")
-                        .on_click(move |_, window, cx| {
-                            kchess_ui_board::analysis::open(
-                                kchess_ui_board::analysis::Open::Puzzle {
-                                    puzzle: studied.clone(),
-                                    wrong_moves: wrong.clone(),
-                                },
-                                window,
-                                cx,
-                            )
-                        })
-                        .into_any_element()
-                        .into(),
-                ]
-            } else {
-                vec![
-                    Button::new("puzzle-hint")
-                        .w_full()
-                        .when(hinted, |button| button.primary())
-                        .when(!hinted, |button| button.outline())
-                        .icon(icon("lightbulb"))
-                        .label("Hint")
-                        .when(rated, |button| button.tooltip("Makes this puzzle unrated"))
-                        .disabled(!playing)
-                        .on_click({
-                            let board = board_entity.downgrade();
-                            move |_, _, cx| {
-                                board.update(cx, |board, cx| board.hint(cx)).ok();
-                            }
-                        })
-                        .into_any_element()
-                        .into(),
-                    Button::new("puzzle-solution")
-                        .w_full()
-                        .outline()
-                        .icon(icon("eye"))
-                        .label("Solution")
-                        .disabled(!playing)
-                        .on_click({
-                            let board = board_entity.downgrade();
-                            move |_, _, cx| {
-                                board.update(cx, |board, cx| board.show_solution(cx)).ok();
-                            }
-                        })
-                        .into_any_element()
-                        .into(),
-                ]
-            })
-            .into_iter()
-            .chain([widgets::fit(
-                Button::new("puzzle-flip")
-                    .ghost()
-                    .icon(icon("arrow-up-down"))
-                    .tooltip(kchess_ui_board::flip_label(cx))
-                    .accessibility_label("Flip board")
-                    .on_click({
-                        let board = board_entity.downgrade();
-                        move |_, _, cx| {
-                            board.update(cx, |board, cx| board.flip(cx)).ok();
-                        }
-                    }),
-            )])
-            .chain(next.map(|next| {
-                widgets::trailing_icon(
-                    Button::new("puzzle-next")
-                        .w_full()
-                        .when(finished, |button| button.primary())
-                        .when(!finished, |button| button.outline()),
-                    "Next",
-                    "arrow-right",
+        .gap(px(8.))
+        .text_size(px(13.))
+        .child(
+            h_flex()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .w(px(64.))
+                        .text_color(palette.text_muted)
+                        .child("Rating"),
                 )
-                .on_click(move |_, window, cx| next(window, cx))
-                .into_any_element()
-                .into()
-            })),
-        ))
-        .children(facts)
-        .into_any_element()
+                .child(format!("{}", puzzle.rating)),
+        )
+        .child(
+            h_flex()
+                .items_start()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .w(px(64.))
+                        .text_color(palette.text_muted)
+                        .child("Themes"),
+                )
+                .child(
+                    h_flex().flex_1().flex_wrap().gap(px(4.)).children(
+                        puzzle
+                            .themes
+                            .iter()
+                            .map(String::as_str)
+                            .enumerate()
+                            .map(|(index, theme)| theme_pill(index, theme, themes, palette)),
+                    ),
+                ),
+        )
+}
+
+/// One of the puzzle's themes; a theme Train offers is a way to train it, as on Lichess.
+fn theme_pill(
+    index: usize,
+    theme: &str,
+    themes: &[Theme],
+    palette: &Palette,
+) -> impl IntoElement + use<> {
+    let name = theme_name(theme, themes);
+    let trainable = themes.iter().any(|known| known.key == theme);
+    let key = theme.to_string();
+    div()
+        .id(("puzzle-theme", index))
+        .test_support()
+        .px(px(6.))
+        .py(px(1.))
+        .rounded(radii::BOX)
+        .border_1()
+        .border_color(palette.border_accented)
+        .bg(palette.elevated)
+        .text_size(px(12.))
+        .when(trainable, |pill| {
+            pill.role(gpui_kit::Role::Button)
+                .aria_label(format!("Train {name}"))
+                .cursor_pointer()
+                .pressable(palette)
+                .on_click(move |_, window, cx| train_theme(key.clone(), window, cx))
+        })
+        .child(name)
+}
+
+/// Once over: the analysis board, the wrong tries as side lines.
+fn finished_actions(
+    puzzle: &Puzzle,
+    wrong: &[kchess_contracts::types::PuzzleWrongMove],
+) -> Vec<AnyElement> {
+    let (studied, wrong) = (puzzle.clone(), wrong.to_vec());
+    vec![
+        Button::new("puzzle-analyse")
+            .w_full()
+            .outline()
+            .icon(icon("microscope"))
+            .label("Analyse")
+            .tooltip("Analysis board")
+            .on_click(move |_, window, cx| {
+                kchess_ui_board::analysis::open(
+                    kchess_ui_board::analysis::Open::Puzzle {
+                        puzzle: studied.clone(),
+                        wrong_moves: wrong.clone(),
+                    },
+                    window,
+                    cx,
+                )
+            })
+            .into_any_element(),
+    ]
+}
+
+/// While playing: Hint and Solution.
+fn playing_actions(
+    board_entity: &Entity<PuzzleBoard>,
+    hinted: bool,
+    rated: bool,
+    playing: bool,
+) -> Vec<AnyElement> {
+    vec![
+        Button::new("puzzle-hint")
+            .w_full()
+            .when(hinted, |button| button.primary())
+            .when(!hinted, |button| button.outline())
+            .icon(icon("lightbulb"))
+            .label("Hint")
+            .when(rated, |button| button.tooltip("Makes this puzzle unrated"))
+            .disabled(!playing)
+            .on_click({
+                let board = board_entity.downgrade();
+                move |_, _, cx| {
+                    board.update(cx, |board, cx| board.hint(cx)).ok();
+                }
+            })
+            .into_any_element(),
+        Button::new("puzzle-solution")
+            .w_full()
+            .outline()
+            .icon(icon("eye"))
+            .label("Solution")
+            .disabled(!playing)
+            .on_click({
+                let board = board_entity.downgrade();
+                move |_, _, cx| {
+                    board.update(cx, |board, cx| board.show_solution(cx)).ok();
+                }
+            })
+            .into_any_element(),
+    ]
 }

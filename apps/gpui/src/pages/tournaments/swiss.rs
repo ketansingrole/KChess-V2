@@ -195,6 +195,7 @@ impl SwissForm {
         });
         let name = summary.map_or(String::new(), |summary| summary.name.clone());
         let subscriptions = vec![cx.observe(&start_at, |_, _, cx| cx.notify())];
+        let (name, password, description) = text_fields(name, window, cx);
         SwissForm {
             account,
             page,
@@ -203,23 +204,15 @@ impl SwissForm {
                 None => Target::Team,
             },
             team,
-            name: cx.new(|cx| {
-                InputState::new(window, cx)
-                    .placeholder("Leave empty for a random name")
-                    .default_value(name)
-            }),
+            name,
             clock,
             increment,
             rounds,
             wait,
             variant,
             start_at,
-            password: cx.new(|cx| {
-                InputState::new(window, cx)
-                    .masked(true)
-                    .placeholder("Players need it to join")
-            }),
-            description: cx.new(|cx| TextareaState::new(window, cx).rows(2)),
+            password,
+            description,
             rated: summary.is_none_or(|summary| summary.rated),
             started: summary.is_some_and(|summary| {
                 summary.status != kchess_contracts::types::TournamentStatus::Created
@@ -326,12 +319,83 @@ impl SwissForm {
     }
 }
 
+impl SwissForm {
+    /// The variant, and the start time until the tournament has started.
+    fn render_variant_start(&self, problem: Option<SharedString>, palette: &Palette) -> Div {
+        let started = self.started;
+        h_flex()
+            .gap(px(16.))
+            .child(
+                widgets::field(
+                    "Variant",
+                    Select::new(&self.variant).accessibility_label("Variant"),
+                    None,
+                    palette,
+                )
+                .flex_1(),
+            )
+            .when(!started, |row| {
+                row.child(
+                    widgets::field(
+                        "Start time",
+                        Input::new(&self.start_at).aria_label("Start time"),
+                        problem,
+                        palette,
+                    )
+                    .flex_1(),
+                )
+            })
+    }
+
+    /// Rated or casual.
+    fn render_rated(&self, cx: &Context<Self>) -> Div {
+        h_flex()
+            .justify_between()
+            .text_size(px(14.))
+            .child("Rated")
+            .child(
+                Switch::new("swiss-rated")
+                    .large()
+                    .checked(self.rated)
+                    .accessibility_label("Rated")
+                    .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                        this.rated = *checked;
+                        cx.notify();
+                    })),
+            )
+    }
+}
+
+/// The Swiss's name, entry code and description fields.
+fn text_fields(
+    name: String,
+    window: &mut Window,
+    cx: &mut Context<SwissForm>,
+) -> (
+    Entity<InputState>,
+    Entity<InputState>,
+    Entity<TextareaState>,
+) {
+    (
+        cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("Leave empty for a random name")
+                .default_value(name)
+        }),
+        cx.new(|cx| {
+            InputState::new(window, cx)
+                .masked(true)
+                .placeholder("Players need it to join")
+        }),
+        cx.new(|cx| TextareaState::new(window, cx).rows(2)),
+    )
+}
+
 impl Render for SwissForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let problem = self.start_problem(cx);
         let invalid = problem.is_some();
-        let started = self.started;
         let creating = matches!(self.target, Target::Team);
         let pair = |a: Div, b: Div| h_flex().gap(px(16.)).child(a.flex_1()).child(b.flex_1());
         v_flex()
@@ -378,30 +442,7 @@ impl Render for SwissForm {
                     &palette,
                 ),
             ))
-            .child(
-                h_flex()
-                    .gap(px(16.))
-                    .child(
-                        widgets::field(
-                            "Variant",
-                            Select::new(&self.variant).accessibility_label("Variant"),
-                            None,
-                            &palette,
-                        )
-                        .flex_1(),
-                    )
-                    .when(!started, |row| {
-                        row.child(
-                            widgets::field(
-                                "Start time",
-                                Input::new(&self.start_at).aria_label("Start time"),
-                                problem,
-                                &palette,
-                            )
-                            .flex_1(),
-                        )
-                    }),
-            )
+            .child(self.render_variant_start(problem, &palette))
             .child(widgets::field(
                 "Entry code",
                 widgets::secret_input(&self.password, "Entry code", cx),
@@ -414,22 +455,7 @@ impl Render for SwissForm {
                 None,
                 &palette,
             ))
-            .child(
-                h_flex()
-                    .justify_between()
-                    .text_size(px(14.))
-                    .child("Rated")
-                    .child(
-                        Switch::new("swiss-rated")
-                            .large()
-                            .checked(self.rated)
-                            .accessibility_label("Rated")
-                            .on_click(cx.listener(|this, checked: &bool, _, cx| {
-                                this.rated = *checked;
-                                cx.notify();
-                            })),
-                    ),
-            )
+            .child(self.render_rated(cx))
             .when(self.saving.needs_reconnect(), |form| {
                 form.child(widgets::reconnect_banner(
                     "swiss-reconnect",

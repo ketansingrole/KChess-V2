@@ -616,6 +616,7 @@ impl ChessBoard {
     /// The board's keys, made the first time they are asked for.
     pub fn focus_handle(&mut self, cx: &mut App) -> FocusHandle {
         self.focus
+            // gpui-lints: allow(assign_in_render) made once, by the first draw that takes keys: a preview never makes one
             .get_or_insert_with(|| cx.focus_handle().tab_index(0).tab_stop(true))
             .clone()
     }

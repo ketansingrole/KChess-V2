@@ -260,8 +260,8 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 async fn reply_to(client: Option<Client>, id: u64, reply: HostReply) -> Result<(), CoreError> {
     let client = client.ok_or_else(|| CoreError::new(STOPPED))?;
-    let reply =
-        serde_json::to_value(reply).map_err(|cause| CoreError::wrap("host reply", cause))?;
+    let reply = serde_json::to_value(reply)
+        .map_err(|cause| CoreError::wrap("Could not answer the core.", cause))?;
     client
         .call(kchess_contracts::host::REPLY_METHOD, vec![json!(id), reply])
         .await

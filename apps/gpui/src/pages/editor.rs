@@ -185,7 +185,8 @@ pub struct EditorPage {
     /// The en passant squares the select offers, after `None`.
     ep_squares: Vec<String>,
     layout: PlayLayout,
-    /// The FEN box and the select are refilled on the next frame, where there is a window.
+    /// The FEN box and the selects are to be refilled as the update under way ends, where there
+    /// is a window (`refresh_fields_soon`).
     stale_fields: bool,
     focus: FocusHandle,
     /// “white knight F three”, “remove E four”, “clear board”, “black to move”.
@@ -213,6 +214,51 @@ impl Focusable for EditorPage {
 }
 
 impl EditorPage {
+    /// The en-passant square picked is the position's.
+    fn follow_ep(
+        ep_select: &Entity<SelectState<Vec<SharedString>>>,
+        cx: &mut Context<Self>,
+    ) -> Subscription {
+        cx.subscribe(
+            ep_select,
+            |this, state, _: &SelectEvent<Vec<SharedString>>, cx| {
+                let row = state
+                    .read(cx)
+                    .selected_index(cx)
+                    .map_or(0, |index| index.row);
+                let ep = row
+                    .checked_sub(1)
+                    .and_then(|index| this.ep_squares.get(index))
+                    .cloned()
+                    .unwrap_or_default();
+                this.setup.ep = ep;
+                this.changed(cx);
+            },
+        )
+    }
+
+    /// The variant picked is the position's.
+    fn follow_variant(
+        variant_select: &Entity<SelectState<Vec<SharedString>>>,
+        cx: &mut Context<Self>,
+    ) -> Subscription {
+        cx.subscribe(
+            variant_select,
+            |this, state, _: &SelectEvent<Vec<SharedString>>, cx| {
+                let row = state
+                    .read(cx)
+                    .selected_index(cx)
+                    .map_or(0, |index| index.row);
+                if let Some(&variant) = Variant::ALL.get(row)
+                    && variant != this.variant
+                {
+                    this.variant = variant;
+                    this.changed(cx);
+                }
+            },
+        )
+    }
+
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> EditorPage {
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let fen_input = cx.new(|cx| InputState::new(window, cx));
@@ -242,37 +288,8 @@ impl EditorPage {
                     this.apply_fen(cx);
                 }
             }),
-            cx.subscribe(
-                &ep_select,
-                |this, state, _: &SelectEvent<Vec<SharedString>>, cx| {
-                    let row = state
-                        .read(cx)
-                        .selected_index(cx)
-                        .map_or(0, |index| index.row);
-                    let ep = row
-                        .checked_sub(1)
-                        .and_then(|index| this.ep_squares.get(index))
-                        .cloned()
-                        .unwrap_or_default();
-                    this.setup.ep = ep;
-                    this.changed(cx);
-                },
-            ),
-            cx.subscribe(
-                &variant_select,
-                |this, state, _: &SelectEvent<Vec<SharedString>>, cx| {
-                    let row = state
-                        .read(cx)
-                        .selected_index(cx)
-                        .map_or(0, |index| index.row);
-                    if let Some(&variant) = Variant::ALL.get(row)
-                        && variant != this.variant
-                    {
-                        this.variant = variant;
-                        this.changed(cx);
-                    }
-                },
-            ),
+            Self::follow_ep(&ep_select, cx),
+            Self::follow_variant(&variant_select, cx),
             cx.subscribe_in(
                 &preset_select,
                 window,
@@ -309,7 +326,7 @@ impl EditorPage {
             ep_select,
             ep_squares: Vec::new(),
             layout: PlayLayout::default(),
-            stale_fields: true,
+            stale_fields: false,
             focus: cx.focus_handle(),
             voice: Control::new(true, cx),
             last_color: "white",
@@ -321,6 +338,7 @@ impl EditorPage {
             _subscriptions: subscriptions,
         };
         page.shown = page.snapshot();
+        page.refresh_fields(window, cx);
         page.redraw(cx);
         page
     }
@@ -466,8 +484,21 @@ impl EditorPage {
 
     fn show_changed(&mut self, cx: &mut Context<Self>) {
         self.fen_error = None;
-        self.stale_fields = true;
+        self.refresh_fields_soon(cx);
         self.redraw(cx);
+    }
+
+    /// Catch the FEN box and the selects up with the position once the update under way ends,
+    /// once for however many changes it makes: they need the window, which a board event or a
+    /// voice command does not bring.
+    fn refresh_fields_soon(&mut self, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.stale_fields, true) {
+            return;
+        }
+        kchess_ui::with_window(cx, |this, window, cx| {
+            this.stale_fields = false;
+            this.refresh_fields(window, cx);
+        });
     }
 
     /// The position as Undo keeps it: its variant and FEN.
@@ -766,6 +797,74 @@ impl EditorPage {
         cx.notify();
     }
 
+    /// A spare piece: chosen by a press, or dragged onto the board.
+    fn render_spare_piece(
+        &self,
+        piece: Piece,
+        set: &str,
+        (across, cell): (Pixels, Pixels),
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (color, role) = (piece.color, piece.role);
+        let selected = self.tool == EditTool::Place(piece);
+        let image = SharedString::from(looks::piece_path(set, piece));
+        let ghost = image.clone();
+        let label = format!(
+            "{} {}",
+            if color == Color::White {
+                "White"
+            } else {
+                "Black"
+            },
+            kchess_domain::material::name(role)
+        );
+        div()
+            .id(SharedString::from(format!("spare-{color:?}-{role:?}")))
+            .test_support()
+            .role(gpui_kit::Role::Button)
+            .keyboard_focus(palette.primary)
+            .aria_label(label.clone())
+            .aria_selected(selected)
+            .flex_1()
+            .h(cell)
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(radii::BOX)
+            .cursor_pointer()
+            .map(|spare| chosen(spare, selected, palette))
+            .tooltip(move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(label.clone()).build(window, cx)
+            })
+            // Pressing a spare piece chooses it, and dragging it puts a new one on the board.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, cx| this.choose_tool(EditTool::Place(piece), cx)),
+            )
+            // Enter or Space on the focused piece chooses it too.
+            .on_click(
+                cx.listener(move |this, _, _, cx| this.choose_tool(EditTool::Place(piece), cx)),
+            )
+            .on_drag(SparePiece(piece), move |_, _, _, cx| {
+                cx.new(|_| PieceGhost {
+                    image: ghost.clone(),
+                })
+            })
+            .child(
+                // A stable light square keeps both piece colors legible in every theme.
+                // 86% of the cell, the piece contained in it.
+                h_flex()
+                    .w(across * 0.86)
+                    .h(cell * 0.86)
+                    .justify_center()
+                    .rounded(radii::BOX)
+                    .bg(rgb(0xf0d9b5))
+                    .child(img(image).size(cell * 0.86)),
+            )
+            .into_any_element()
+    }
+
     /// A spare row: the move tool, the six pieces of one side, and the bin.
     fn render_spares(
         &self,
@@ -812,63 +911,7 @@ impl EditorPage {
                 .child(glyph.size(px(20.)))
         };
         let pieces = ROLES.map(|role| {
-            let piece = Piece { color, role };
-            let selected = self.tool == EditTool::Place(piece);
-            let image = SharedString::from(looks::piece_path(set, piece));
-            let ghost = image.clone();
-            let label = format!(
-                "{} {}",
-                if color == Color::White {
-                    "White"
-                } else {
-                    "Black"
-                },
-                kchess_domain::material::name(role)
-            );
-            div()
-                .id(SharedString::from(format!("spare-{color:?}-{role:?}")))
-                .test_support()
-                .role(gpui_kit::Role::Button)
-                .keyboard_focus(palette.primary)
-                .aria_label(label.clone())
-                .aria_selected(selected)
-                .flex_1()
-                .h(cell)
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(radii::BOX)
-                .cursor_pointer()
-                .map(|spare| chosen(spare, selected, palette))
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(label.clone()).build(window, cx)
-                })
-                // Pressing a spare piece chooses it, and dragging it puts a new one on the board.
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _, _, cx| this.choose_tool(EditTool::Place(piece), cx)),
-                )
-                // Enter or Space on the focused piece chooses it too.
-                .on_click(
-                    cx.listener(move |this, _, _, cx| this.choose_tool(EditTool::Place(piece), cx)),
-                )
-                .on_drag(SparePiece(piece), move |_, _, _, cx| {
-                    cx.new(|_| PieceGhost {
-                        image: ghost.clone(),
-                    })
-                })
-                .child(
-                    // A stable light square keeps both piece colors legible in every theme.
-                    // 86% of the cell, the piece contained in it.
-                    h_flex()
-                        .w(across * 0.86)
-                        .h(cell * 0.86)
-                        .justify_center()
-                        .rounded(radii::BOX)
-                        .bg(rgb(0xf0d9b5))
-                        .child(img(image).size(cell * 0.86)),
-                )
-                .into_any_element()
+            self.render_spare_piece(Piece { color, role }, set, (across, cell), palette, cx)
         });
         h_flex()
             .gap(px(4.))
@@ -893,46 +936,27 @@ impl EditorPage {
                 cx,
             ))
     }
-}
 
-/// A spare piece's or tool's cell, lit while it is the one chosen. Every cell has the border, clear
-/// but on the chosen one: the chosen one's alone made it 4 px wider and slid the row under the
-/// pointer that chose it.
-fn chosen<E: StatefulInteractiveElement + Styled>(cell: E, selected: bool, palette: &Palette) -> E {
-    let cell = cell.border_2().border_color(transparent_black());
-    if selected {
-        cell.bg(tint(palette.primary, 30.))
-            .border_color(palette.primary)
-    } else {
-        cell.pressable(palette)
-    }
-}
-
-impl Render for EditorPage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if std::mem::take(&mut self.stale_fields) {
-            self.refresh_fields(window, cx);
-        }
-        let palette = *cx.global::<Palette>();
-        let set = looks::piece_set(&crate::settings::frontend(cx).piece_set).to_string();
-        let problem = self.problem();
-        let turn = self.setup.turn;
-        let available = editor::castling_available(&self.setup.board);
-        let board_size = self
-            .layout
-            .board_size_in(px(0.), SPARE_ROWS + VOICE_BAR, window);
+    /// The board between the spare rows of its two sides, and the voice bar.
+    fn render_board_column(
+        &self,
+        board_size: Pixels,
+        set: &str,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let (top, bottom) = if self.orientation == Color::White {
             (Color::Black, Color::White)
         } else {
             (Color::White, Color::Black)
         };
-        let board_column = v_flex()
+        v_flex()
             .w(board_size)
             .flex_none()
             .gap(px(8.))
-            .child(self.render_spares(top, &set, board_size, cx, &palette))
+            .child(self.render_spares(top, set, board_size, cx, palette))
             .child(crate::board::resizable(&self.board))
-            .child(self.render_spares(bottom, &set, board_size, cx, &palette))
+            .child(self.render_spares(bottom, set, board_size, cx, palette))
             // Voice sits at the end of its row.
             .child(
                 // At the row's start, as the trainers place it: the line that appears once
@@ -954,14 +978,46 @@ impl Render for EditorPage {
                         cx,
                     ),
                 ),
-            );
-        let label = |text: &'static str| {
-            div()
-                .text_size(px(12.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(palette.text_muted)
-                .child(text)
-        };
+            )
+    }
+
+    /// The side to move.
+    fn render_turn(&self, palette: &Palette, cx: &Context<Self>) -> Div {
+        let turn = self.setup.turn;
+        v_flex()
+            .gap(px(8.))
+            .child(field_label("Side to move", palette))
+            .child(widgets::pills(
+                "editor-turn",
+                ["White", "Black"]
+                    .into_iter()
+                    .map(|text| Pill {
+                        icon: None,
+                        label: text.into(),
+                        badge: None,
+                        disabled: false,
+                    })
+                    .collect(),
+                usize::from(turn == Color::Black),
+                {
+                    let page = cx.entity().downgrade();
+                    move |index, _, cx| {
+                        let turn = if index == 1 {
+                            Color::Black
+                        } else {
+                            Color::White
+                        };
+                        page.update(cx, |page, cx| page.set_turn(turn, cx)).ok();
+                    }
+                },
+                false,
+                palette,
+            ))
+    }
+
+    /// The castling rights, each allowed only where the king and rook stand for it.
+    fn render_castling(&self, palette: &Palette, cx: &Context<Self>) -> Div {
+        let available = editor::castling_available(&self.setup.board);
         let castling = CASTLING.map(|(key, text)| {
             let allowed = available.has(key);
             Checkbox::new(SharedString::from(format!("castling-{key}")))
@@ -980,9 +1036,33 @@ impl Render for EditorPage {
                 .into_any_element()
         });
         let [k, q, bk, bq] = castling;
-        let fen_box = v_flex()
+        v_flex()
             .gap(px(8.))
-            .child(label("FEN"))
+            .child(field_label("Castling", palette))
+            .child(
+                v_flex()
+                    .gap(px(8.))
+                    .text_size(px(13.))
+                    .child(
+                        h_flex()
+                            .gap(px(12.))
+                            .child(div().flex_1().child(k))
+                            .child(div().flex_1().child(q)),
+                    )
+                    .child(
+                        h_flex()
+                            .gap(px(12.))
+                            .child(div().flex_1().child(bk))
+                            .child(div().flex_1().child(bq)),
+                    ),
+            )
+    }
+
+    /// The position as FEN, to edit or copy, and what is wrong with what was typed.
+    fn render_fen_box(&self, palette: &Palette, cx: &Context<Self>) -> Div {
+        v_flex()
+            .gap(px(8.))
+            .child(field_label("FEN", palette))
             .child(
                 h_flex()
                     .gap(px(8.))
@@ -1012,7 +1092,109 @@ impl Render for EditorPage {
                     .text_size(px(12.))
                     .text_color(palette.error)
                     .child(error)
-            }));
+            }))
+    }
+
+    /// What to do with the position: analyse it, or play it.
+    fn render_panel_actions(&self, blocked: bool, palette: &Palette, cx: &Context<Self>) -> Div {
+        v_flex()
+            .flex_none()
+            .pt(px(14.))
+            .border_t_1()
+            .border_color(palette.border)
+            .gap(px(8.))
+            .child(
+                Button::new("analyse-position")
+                    .primary()
+                    .w_full()
+                    .icon(icon("microscope"))
+                    .label("Analyse this position")
+                    .disabled(blocked)
+                    .on_click(cx.listener(|this, _, window, cx| this.analyse(window, cx))),
+            )
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .gap(px(8.))
+                    .child(
+                        Button::new("play-stockfish")
+                            .outline()
+                            .flex_1()
+                            .icon(icon("cpu"))
+                            .label("Play Stockfish")
+                            .disabled(blocked)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                crate::pages::computer::play_from(
+                                    crate::game::setup_from_fen(&this.fen()),
+                                    window,
+                                    cx,
+                                )
+                            })),
+                    )
+                    .child(
+                        Button::new("play-friend")
+                            .outline()
+                            .flex_1()
+                            .icon(icon("users"))
+                            .label("Play a friend here")
+                            .disabled(blocked)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                crate::pages::local::play_from(
+                                    crate::game::setup_from_fen(&this.fen()),
+                                    window,
+                                    cx,
+                                )
+                            })),
+                    ),
+            )
+    }
+
+    /// Setting the board to a known position, and flipping it.
+    fn render_board_tools(&self, cx: &Context<Self>) -> Div {
+        h_flex()
+            .flex_wrap()
+            .gap(px(8.))
+            .child(
+                div().flex_1().min_w(px(160.)).child(
+                    Select::new(&self.preset_select)
+                        .placeholder("Set the board")
+                        .search_placeholder("Search positions")
+                        .menu_max_h(px(360.))
+                        .accessibility_label("Set the board"),
+                ),
+            )
+            .child(
+                Button::new("flip-board")
+                    .outline()
+                    .icon(icon("arrow-up-down"))
+                    .label("Flip board")
+                    .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
+            )
+    }
+}
+
+/// A spare piece's or tool's cell, lit while it is the one chosen. Every cell has the border, clear
+/// but on the chosen one: the chosen one's alone made it 4 px wider and slid the row under the
+/// pointer that chose it.
+fn chosen<E: StatefulInteractiveElement + Styled>(cell: E, selected: bool, palette: &Palette) -> E {
+    let cell = cell.border_2().border_color(transparent_black());
+    if selected {
+        cell.bg(tint(palette.primary, 30.))
+            .border_color(palette.primary)
+    } else {
+        cell.pressable(palette)
+    }
+}
+
+impl Render for EditorPage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = *cx.global::<Palette>();
+        let set = looks::piece_set(&crate::settings::frontend(cx).piece_set).to_string();
+        let problem = self.problem();
+        let board_size = self
+            .layout
+            .board_size_in(px(0.), SPARE_ROWS + VOICE_BAR, window);
+        let board_column = self.render_board_column(board_size, &set, &palette, cx);
         // The position's settings scroll; what to do with it stays in view below them.
         let settings = v_flex()
             .id("editor-settings")
@@ -1054,95 +1236,33 @@ impl Render for EditorPage {
                 )
             })
             .child(
-                v_flex().gap(px(8.)).child(label("Variant")).child(
-                    Select::new(&self.variant_select)
-                        .small()
-                        .accessibility_label("Choose a variant"),
-                ),
-            )
-            .child(
                 v_flex()
                     .gap(px(8.))
-                    .child(label("Side to move"))
-                    .child(widgets::pills(
-                        "editor-turn",
-                        ["White", "Black"]
-                            .into_iter()
-                            .map(|text| Pill {
-                                icon: None,
-                                label: text.into(),
-                                badge: None,
-                                disabled: false,
-                            })
-                            .collect(),
-                        usize::from(turn == Color::Black),
-                        {
-                            let page = cx.entity().downgrade();
-                            move |index, _, cx| {
-                                let turn = if index == 1 {
-                                    Color::Black
-                                } else {
-                                    Color::White
-                                };
-                                page.update(cx, |page, cx| page.set_turn(turn, cx)).ok();
-                            }
-                        },
-                        false,
-                        &palette,
-                    )),
+                    .child(field_label("Variant", &palette))
+                    .child(
+                        Select::new(&self.variant_select)
+                            .small()
+                            .accessibility_label("Choose a variant"),
+                    ),
             )
-            .child(
-                v_flex().gap(px(8.)).child(label("Castling")).child(
-                    v_flex()
-                        .gap(px(8.))
-                        .text_size(px(13.))
-                        .child(
-                            h_flex()
-                                .gap(px(12.))
-                                .child(div().flex_1().child(k))
-                                .child(div().flex_1().child(q)),
-                        )
-                        .child(
-                            h_flex()
-                                .gap(px(12.))
-                                .child(div().flex_1().child(bk))
-                                .child(div().flex_1().child(bq)),
-                        ),
-                ),
-            )
+            .child(self.render_turn(&palette, cx))
+            .child(self.render_castling(&palette, cx))
             .when(!self.ep_squares.is_empty(), |panel| {
                 panel.child(
-                    v_flex().gap(px(8.)).child(label("En passant")).child(
-                        div().w(px(128.)).child(
-                            Select::new(&self.ep_select)
-                                .small()
-                                .accessibility_label("En passant"),
+                    v_flex()
+                        .gap(px(8.))
+                        .child(field_label("En passant", &palette))
+                        .child(
+                            div().w(px(128.)).child(
+                                Select::new(&self.ep_select)
+                                    .small()
+                                    .accessibility_label("En passant"),
+                            ),
                         ),
-                    ),
                 )
             })
-            .child(fen_box)
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .child(
-                        div().flex_1().min_w(px(160.)).child(
-                            Select::new(&self.preset_select)
-                                .placeholder("Set the board")
-                                .search_placeholder("Search positions")
-                                .menu_max_h(px(360.))
-                                .accessibility_label("Set the board"),
-                        ),
-                    )
-                    .child(
-                        Button::new("flip-board")
-                            .outline()
-                            .icon(icon("arrow-up-down"))
-                            .label("Flip board")
-                            .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
-                    ),
-            );
+            .child(self.render_fen_box(&palette, cx))
+            .child(self.render_board_tools(cx));
         let panel = widgets::side_panel(&palette)
             .id("editor-panel")
             .test_support()
@@ -1154,58 +1274,7 @@ impl Render for EditorPage {
             .max_w(PANEL_MAX)
             .gap(px(14.))
             .child(settings)
-            .child(
-                v_flex()
-                    .flex_none()
-                    .pt(px(14.))
-                    .border_t_1()
-                    .border_color(palette.border)
-                    .gap(px(8.))
-                    .child(
-                        Button::new("analyse-position")
-                            .primary()
-                            .w_full()
-                            .icon(icon("microscope"))
-                            .label("Analyse this position")
-                            .disabled(problem.is_some())
-                            .on_click(cx.listener(|this, _, window, cx| this.analyse(window, cx))),
-                    )
-                    .child(
-                        h_flex()
-                            .flex_wrap()
-                            .gap(px(8.))
-                            .child(
-                                Button::new("play-stockfish")
-                                    .outline()
-                                    .flex_1()
-                                    .icon(icon("cpu"))
-                                    .label("Play Stockfish")
-                                    .disabled(problem.is_some())
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        crate::pages::computer::play_from(
-                                            crate::game::setup_from_fen(&this.fen()),
-                                            window,
-                                            cx,
-                                        )
-                                    })),
-                            )
-                            .child(
-                                Button::new("play-friend")
-                                    .outline()
-                                    .flex_1()
-                                    .icon(icon("users"))
-                                    .label("Play a friend here")
-                                    .disabled(problem.is_some())
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        crate::pages::local::play_from(
-                                            crate::game::setup_from_fen(&this.fen()),
-                                            window,
-                                            cx,
-                                        )
-                                    })),
-                            ),
-                    ),
-            );
+            .child(self.render_panel_actions(problem.is_some(), &palette, cx));
         div()
             .size_full()
             .track_focus(&self.focus)
@@ -1320,6 +1389,15 @@ pub fn edit_recognised(
         });
     }
     crate::shell::open(crate::pages::Page::Editor, window, cx);
+}
+
+/// A settings field's label.
+fn field_label(text: &'static str, palette: &Palette) -> Div {
+    div()
+        .text_size(px(12.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(palette.text_muted)
+        .child(text)
 }
 
 #[cfg(test)]

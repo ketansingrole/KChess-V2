@@ -705,19 +705,12 @@ impl EndgameLesson {
             ))
     }
 
-    fn render_panel(
-        &self,
-        height: Length,
-        cx: &mut Context<Self>,
-        palette: &Palette,
-    ) -> AnyElement {
-        let status = self.status();
+    /// How the step stands: done, the engine missing, your turn, or the other side's.
+    fn lesson_banner(&self, status: &Status) -> widgets::StatusBanner {
         let over = status.over;
         let success = status.success == Some(true);
         let thinking = self.engine.thinking;
-        let playable = self.playable();
         let your_turn = self.your_turn();
-        let engine_step = status.engine;
         let missing = self.engine.ready == Some(false);
         let side = if self.player() == Color::White {
             "White"
@@ -726,63 +719,71 @@ impl EndgameLesson {
         };
         let other = if side == "White" { "Black" } else { "White" };
         let step = self.step();
+        let mut busy = false;
+        let (tone, glyph, title, detail) = if over {
+            (
+                if success { Tone::Win } else { Tone::Loss },
+                if success {
+                    icon("trophy")
+                } else {
+                    icon("flag")
+                },
+                outcome(status),
+                None,
+            )
+        } else if status.engine && missing {
+            (
+                Tone::Alert,
+                icon("triangle-alert"),
+                "Stockfish not found".to_string(),
+                Some("Install or choose an engine in Settings to play this out".to_string()),
+            )
+        } else if your_turn {
+            (
+                if self.wrong { Tone::Alert } else { Tone::Plain },
+                if self.wrong {
+                    icon("x")
+                } else {
+                    icon("mouse-pointer-click")
+                },
+                if self.wrong {
+                    "Not the move — try again".to_string()
+                } else {
+                    "Your turn".to_string()
+                },
+                Some(goal(&step.task, side)),
+            )
+        } else {
+            busy = thinking;
+            (
+                Tone::Plain,
+                icon("mouse-pointer-click"),
+                if thinking {
+                    "Stockfish is thinking…".to_string()
+                } else {
+                    format!("{other} to move")
+                },
+                None,
+            )
+        };
+        widgets::StatusBanner::new(tone, glyph, title.into())
+            .busy(busy)
+            .announce()
+            .when_some(detail.map(SharedString::from), |banner, value| {
+                banner.detail(value)
+            })
+    }
+
+    /// Hint, Take back, Flip board and Retry while the step plays, then Previous and Next.
+    fn render_lesson_actions(&self, status: &Status, cx: &Context<Self>) -> Div {
+        let over = status.over;
+        let success = status.success == Some(true);
+        let thinking = self.engine.thinking;
+        let your_turn = self.your_turn();
+        let playable = self.playable();
+        let step = self.step();
         let chapters = self.course.chapters.len();
-        let banner = playable.then(|| {
-            let mut busy = false;
-            let (tone, glyph, title, detail) = if over {
-                (
-                    if success { Tone::Win } else { Tone::Loss },
-                    if success {
-                        icon("trophy")
-                    } else {
-                        icon("flag")
-                    },
-                    outcome(&status),
-                    None,
-                )
-            } else if engine_step && missing {
-                (
-                    Tone::Alert,
-                    icon("triangle-alert"),
-                    "Stockfish not found".to_string(),
-                    Some("Install or choose an engine in Settings to play this out".to_string()),
-                )
-            } else if your_turn {
-                (
-                    if self.wrong { Tone::Alert } else { Tone::Plain },
-                    if self.wrong {
-                        icon("x")
-                    } else {
-                        icon("mouse-pointer-click")
-                    },
-                    if self.wrong {
-                        "Not the move — try again".to_string()
-                    } else {
-                        "Your turn".to_string()
-                    },
-                    Some(goal(&step.task, side)),
-                )
-            } else {
-                busy = thinking;
-                (
-                    Tone::Plain,
-                    icon("mouse-pointer-click"),
-                    if thinking {
-                        "Stockfish is thinking…".to_string()
-                    } else {
-                        format!("{other} to move")
-                    },
-                    None,
-                )
-            };
-            widgets::StatusBanner::new(tone, glyph, title.into())
-                .busy(busy)
-                .announce()
-                .when_some(detail.map(SharedString::from), |banner, value| {
-                    banner.detail(value)
-                })
-        });
-        let actions = h_flex()
+        h_flex()
             .flex_wrap()
             .gap(px(8.))
             .when(playable, |actions| {
@@ -854,7 +855,20 @@ impl EndgameLesson {
                         .on_click(cx.listener(|this, _, _, cx| this.next(cx))),
                     )
                 },
-            );
+            )
+    }
+
+    fn render_panel(
+        &self,
+        height: Length,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        let status = self.status();
+        let playable = self.playable();
+        let step = self.step();
+        let banner = playable.then(|| self.lesson_banner(&status));
+        let actions = self.render_lesson_actions(&status, cx);
         widgets::side_panel(palette)
             .h(height)
             .flex_1()

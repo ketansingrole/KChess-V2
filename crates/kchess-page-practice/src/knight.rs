@@ -430,115 +430,11 @@ impl Render for KnightPaths {
                 &palette,
             ))
             .child(div().h(px(1.)).bg(palette.border));
-        if running {
-            panel = panel
-                .child(run::hud(
-                    &self.run.clock,
-                    f64::from(self.optimal),
-                    "shortest paths",
-                    &palette,
-                ))
-                .child(
-                    h_flex()
-                        .items_baseline()
-                        .justify_between()
-                        .gap(px(8.))
-                        .text_size(px(18.))
-                        .child(
-                            div()
-                                .id("knight-target")
-                                .test_support()
-                                .aria_label(target.clone())
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(target),
-                        )
-                        .child(
-                            div()
-                                .text_color(palette.text_muted)
-                                .child(format!("{} so far", self.jumps)),
-                        ),
-                )
-                .children(self.notice.clone().map(|notice| {
-                    div()
-                        .id("knight-notice")
-                        .test_support()
-                        .aria_label(notice.clone())
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(notice)
-                }))
-                .child(
-                    Button::new("knight-skip")
-                        .outline()
-                        .icon(icon("skip-forward"))
-                        .label("Skip")
-                        .on_click(cx.listener(|this, _, _, cx| this.skip(cx))),
-                )
-                .child(
-                    Button::new("knight-end")
-                        .ghost()
-                        .icon(icon("flag"))
-                        .label("End run")
-                        .on_click(cx.listener(|this, _, _, cx| this.finish(cx))),
-                );
+        panel = if running {
+            self.with_run(panel, target, &palette, cx)
         } else {
-            let best = self.run.best(&self.record_variant(cx));
-            if self.run.stage == Stage::Over {
-                let is_best = !self.run.clock.untimed && self.run.is_best;
-                panel = panel.child(
-                    widgets::StatusBanner::new(
-                        if is_best { Tone::Win } else { Tone::Plain },
-                        if is_best {
-                            icon("trophy")
-                        } else {
-                            icon("timer")
-                        },
-                        format!("{} shortest paths · {} reached", self.optimal, self.reached)
-                            .into(),
-                    )
-                    .announce()
-                    .detail(
-                        if self.run.clock.untimed {
-                            format!("in {}", self.run.clock.text())
-                        } else if is_best {
-                            "New personal best".to_string()
-                        } else {
-                            format!("Best so far: {}", best.unwrap_or(f64::from(self.optimal)))
-                        }
-                        .into(),
-                    ),
-                );
-            } else if length != 0 {
-                panel = panel.child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(format!(
-                            "Best ({}, {}): {}",
-                            LEVELS[self.level].0,
-                            run::length_label(length),
-                            best.map_or_else(|| "—".to_string(), |best| best.to_string())
-                        )),
-                );
-            }
-            panel = panel.child(
-                Button::new("knight-start")
-                    .primary()
-                    .large()
-                    .w_full()
-                    .icon(icon("play"))
-                    .label(if self.run.stage == Stage::Over {
-                        "Play again"
-                    } else {
-                        "Start"
-                    })
-                    .loading(self.starting)
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.square_box.clear(window, cx);
-                        this.start(cx)
-                    })),
-            );
-        }
+            self.with_results(panel, length, &palette, cx)
+        };
         let (voice, voice_line) = self.voice.board_bar(
             cx.entity().downgrade(),
             |this: &mut Self| &mut this.voice,
@@ -564,6 +460,135 @@ impl Render for KnightPaths {
             self.layout
                 .render("knight-paths", board_column, panel, window, cx),
         )
+    }
+}
+
+impl KnightPaths {
+    /// The run under way: its clock and score, the square to reach, Skip and End run.
+    fn with_run<E: ParentElement>(
+        &self,
+        mut panel: E,
+        target: String,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> E {
+        panel = panel
+            .child(run::hud(
+                &self.run.clock,
+                f64::from(self.optimal),
+                "shortest paths",
+                palette,
+            ))
+            .child(
+                h_flex()
+                    .items_baseline()
+                    .justify_between()
+                    .gap(px(8.))
+                    .text_size(px(18.))
+                    .child(
+                        div()
+                            .id("knight-target")
+                            .test_support()
+                            .aria_label(target.clone())
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(target),
+                    )
+                    .child(
+                        div()
+                            .text_color(palette.text_muted)
+                            .child(format!("{} so far", self.jumps)),
+                    ),
+            )
+            .children(self.notice.clone().map(|notice| {
+                div()
+                    .id("knight-notice")
+                    .test_support()
+                    .aria_label(notice.clone())
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child(notice)
+            }))
+            .child(
+                Button::new("knight-skip")
+                    .outline()
+                    .icon(icon("skip-forward"))
+                    .label("Skip")
+                    .on_click(cx.listener(|this, _, _, cx| this.skip(cx))),
+            )
+            .child(
+                Button::new("knight-end")
+                    .ghost()
+                    .icon(icon("flag"))
+                    .label("End run")
+                    .on_click(cx.listener(|this, _, _, cx| this.finish(cx))),
+            );
+        panel
+    }
+
+    /// Between runs: the last run's result or the best, and Start.
+    fn with_results<E: ParentElement>(
+        &self,
+        mut panel: E,
+        length: u32,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> E {
+        let best = self.run.best(&self.record_variant(cx));
+        if self.run.stage == Stage::Over {
+            let is_best = !self.run.clock.untimed && self.run.is_best;
+            panel = panel.child(
+                widgets::StatusBanner::new(
+                    if is_best { Tone::Win } else { Tone::Plain },
+                    if is_best {
+                        icon("trophy")
+                    } else {
+                        icon("timer")
+                    },
+                    format!("{} shortest paths · {} reached", self.optimal, self.reached).into(),
+                )
+                .announce()
+                .detail(
+                    if self.run.clock.untimed {
+                        format!("in {}", self.run.clock.text())
+                    } else if is_best {
+                        "New personal best".to_string()
+                    } else {
+                        format!("Best so far: {}", best.unwrap_or(f64::from(self.optimal)))
+                    }
+                    .into(),
+                ),
+            );
+        } else if length != 0 {
+            panel = panel.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child(format!(
+                        "Best ({}, {}): {}",
+                        LEVELS[self.level].0,
+                        run::length_label(length),
+                        best.map_or_else(|| "—".to_string(), |best| best.to_string())
+                    )),
+            );
+        }
+        panel = panel.child(
+            Button::new("knight-start")
+                .primary()
+                .large()
+                .w_full()
+                .icon(icon("play"))
+                .label(if self.run.stage == Stage::Over {
+                    "Play again"
+                } else {
+                    "Start"
+                })
+                .loading(self.starting)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.square_box.clear(window, cx);
+                    this.start(cx)
+                })),
+        );
+        panel
     }
 }
 

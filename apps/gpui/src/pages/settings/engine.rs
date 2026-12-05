@@ -377,57 +377,37 @@ impl SettingsPage {
         }
     }
 
-    pub(super) fn engine(
-        &self,
-        settings: &Settings,
-        cx: &mut Context<Self>,
-        palette: &Palette,
-    ) -> Div {
-        let status = self.engine.as_ref();
-        let ready = status.is_some_and(|status| status.ready);
-        let name = engine_name(status);
-        let source = source(settings, status);
+    /// Using an engine found at `path`; the bundled one's is empty.
+    fn use_button(&self, id: &'static str, path: String, cx: &Context<Self>) -> AnyElement {
         let busy = self.engine_busy;
-        let managed = status.map(|status| status.managed.clone());
-        let installed = managed.as_ref().is_some_and(|managed| managed.installed);
-        let can_download = status.is_some_and(|status| status.can_download);
-        let downloaded = match &managed {
-            Some(managed) if managed.installed => managed.version.as_ref().map_or_else(
-                || "Installed".to_string(),
-                |version| format!("Version {version}"),
-            ),
-            _ if status.is_some() && !can_download => {
-                "No official download is available for this platform".into()
-            }
-            _ => "Official native build".into(),
-        };
-        let custom = if source == Source::Custom {
-            settings.core.engine_path.clone()
-        } else {
-            "Stockfish executable".into()
-        };
-        let use_button = |id: &'static str, path: String| {
-            Button::new(id)
-                .outline()
-                .small()
-                .label("Use")
-                .disabled(busy)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.set_engine_path(path.clone(), false, window, cx)
-                }))
-                .into_any_element()
-        };
-        let mut bundled_buttons = Vec::new();
-        if source != Source::Bundled {
-            bundled_buttons.push(use_button("engine-use-bundled", String::new()));
-        }
+        Button::new(id)
+            .outline()
+            .small()
+            .label("Use")
+            .disabled(busy)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.set_engine_path(path.clone(), false, window, cx)
+            }))
+            .into_any_element()
+    }
+
+    /// The downloaded Stockfish's buttons: use it, download or update it, delete it.
+    fn downloaded_buttons(
+        &self,
+        managed: Option<&kchess_contracts::types::EngineManaged>,
+        source: Source,
+        can_download: bool,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        let busy = self.engine_busy;
+        let installed = managed.is_some_and(|managed| managed.installed);
         let mut downloaded_buttons = Vec::new();
         if installed && source != Source::Downloaded {
             let path = managed
-                .as_ref()
                 .map(|managed| managed.path.clone())
                 .unwrap_or_default();
-            downloaded_buttons.push(use_button("engine-use-downloaded", path));
+            downloaded_buttons.push(self.use_button("engine-use-downloaded", path, cx));
         }
         if can_download {
             downloaded_buttons.push(
@@ -463,6 +443,87 @@ impl SettingsPage {
                     .into_any_element(),
             );
         }
+        downloaded_buttons
+    }
+
+    /// `#settings-review`: game review's title and status above its rows.
+    fn review_card(
+        &self,
+        settings: &Settings,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let review = cx.global::<ReviewHandle>().0.read(cx).status.clone();
+        let auto = settings.core.review_auto;
+        let review_rows = self
+            .rows()
+            .row(
+                "Review my games automatically",
+                Some("Runs in the background after syncing".into()),
+                choice(
+                    "review-auto",
+                    &super::items(&REVIEW_AUTO),
+                    auto,
+                    |s, value| s.core.review_auto = value,
+                    palette,
+                ),
+                Some(super::defaults::Reset::new(
+                    kchess_ui_app::settings::SettingKey::ReviewAuto,
+                    settings,
+                    |d| super::name_of(&REVIEW_AUTO, d.core.review_auto),
+                )),
+                palette,
+            )
+            .switch("review-battery", settings, auto != ReviewAuto::Off, palette);
+        review_rows
+            .card_under(
+                Some(
+                    info(
+                        "Game review",
+                        Some(review_text(&review, auto).into()),
+                        palette,
+                    )
+                    .into_any_element(),
+                ),
+                palette,
+            )
+            .into_any_element()
+    }
+
+    pub(super) fn engine(
+        &self,
+        settings: &Settings,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> Div {
+        let status = self.engine.as_ref();
+        let ready = status.is_some_and(|status| status.ready);
+        let name = engine_name(status);
+        let source = source(settings, status);
+        let busy = self.engine_busy;
+        let managed = status.map(|status| status.managed.clone());
+        let can_download = status.is_some_and(|status| status.can_download);
+        let downloaded = match &managed {
+            Some(managed) if managed.installed => managed.version.as_ref().map_or_else(
+                || "Installed".to_string(),
+                |version| format!("Version {version}"),
+            ),
+            _ if status.is_some() && !can_download => {
+                "No official download is available for this platform".into()
+            }
+            _ => "Official native build".into(),
+        };
+        let custom = if source == Source::Custom {
+            settings.core.engine_path.clone()
+        } else {
+            "Stockfish executable".into()
+        };
+        let mut bundled_buttons = Vec::new();
+        if source != Source::Bundled {
+            bundled_buttons.push(self.use_button("engine-use-bundled", String::new(), cx));
+        }
+        let downloaded_buttons =
+            self.downloaded_buttons(managed.as_ref(), source, can_download, palette, cx);
         let custom_buttons = vec![
             Button::new("engine-choose")
                 .outline()
@@ -516,46 +577,12 @@ impl SettingsPage {
                 palette,
             ));
         }
-        let review = cx.global::<ReviewHandle>().0.read(cx).status.clone();
-        let auto = settings.core.review_auto;
-        let review_rows = self
-            .rows()
-            .row(
-                "Review my games automatically",
-                Some("Runs in the background after syncing".into()),
-                choice(
-                    "review-auto",
-                    &super::items(&REVIEW_AUTO),
-                    auto,
-                    |s, value| s.core.review_auto = value,
-                    palette,
-                ),
-                Some(super::defaults::Reset::new(
-                    kchess_ui_app::settings::SettingKey::ReviewAuto,
-                    settings,
-                    |d| super::name_of(&REVIEW_AUTO, d.core.review_auto),
-                )),
-                palette,
-            )
-            .switch("review-battery", settings, auto != ReviewAuto::Off, palette);
         // `#settings-review`: one card, its title and status above the rows.
         v_flex()
             .gap(px(16.))
             .child(rows.card(palette))
             .children(self.lichess_engines(cx, palette))
-            .child(
-                review_rows.card_under(
-                    Some(
-                        info(
-                            "Game review",
-                            Some(review_text(&review, auto).into()),
-                            palette,
-                        )
-                        .into_any_element(),
-                    ),
-                    palette,
-                ),
-            )
+            .child(self.review_card(settings, palette, cx))
     }
 }
 

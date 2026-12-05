@@ -50,7 +50,7 @@ impl EngineApi for Core {
             .managed_request(id, Mutation::Install, &LocationOverride::default())
             .await?;
         serde_json::from_value(installed)
-            .map_err(|cause| CoreError::new(format!("Invalid install: {cause}")))
+            .map_err(|cause| CoreError::wrap("Could not read the installed engine.", cause))
     }
 
     async fn delete_engine(&self) -> Result<()> {

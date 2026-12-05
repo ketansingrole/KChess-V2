@@ -307,52 +307,6 @@ fn sides(sprites: &[Sprite]) -> Option<Vec<bool>> {
 /// Each sprite's piece (`piece_index`): the choice that costs least, counting each square's
 /// distance and what each side has more or fewer of than a position allows.
 fn assign(sprites: &[Sprite], outlines: &[Vec<f32>]) -> Vec<usize> {
-    let n = sprites.len();
-    let total = |chosen: &[usize]| -> f32 {
-        let mut sum = 0.;
-        let mut kings = [0usize; 2];
-        let mut counts = [[0usize; 6]; 2];
-        for (k, sprite) in sprites.iter().enumerate() {
-            let piece = chosen[k];
-            let members = sprite.members.len();
-            sum += sprite.cost[piece].min(1e6) * members as f32;
-            if let Some(lopsided) = sprite.lopsided {
-                let (even, uneven) = LOPSIDED;
-                let off = if piece % 6 == 1 {
-                    (uneven - lopsided) / (uneven - even)
-                } else {
-                    (lopsided - uneven) / (uneven - even)
-                };
-                sum += KNIGHTS * off.clamp(0., 1.) * members as f32;
-            }
-            if piece % 6 == 5 {
-                kings[piece / 6] += members;
-            }
-            counts[piece / 6][piece % 6] += members;
-        }
-        // A king with more points to its top than a queen of its side.
-        for (k, king) in sprites.iter().enumerate() {
-            for (q, queen) in sprites.iter().enumerate() {
-                if chosen[k] % 6 == 5
-                    && chosen[q] == chosen[k] - 1
-                    && let (Some(king), Some(queen)) = (king.points, queen.points)
-                    && king > queen + 0.5
-                {
-                    sum += CROWN;
-                }
-            }
-        }
-        for side in 0..2 {
-            sum += KINGS * kings[side].abs_diff(1) as f32;
-            let [pawns, knights, bishops, rooks, queens, _] = counts[side];
-            sum += PAWNS * pawns.saturating_sub(8) as f32;
-            sum += MORE
-                * (knights.saturating_sub(2) + bishops.saturating_sub(2) + rooks.saturating_sub(2))
-                    as f32;
-            sum += QUEENS * queens.saturating_sub(1) as f32;
-        }
-        sum
-    };
     let mut chosen: Vec<usize> = sprites
         .iter()
         .map(|sprite| {
@@ -361,78 +315,153 @@ fn assign(sprites: &[Sprite], outlines: &[Vec<f32>]) -> Vec<usize> {
                 .unwrap_or(0)
         })
         .collect();
-    let mut cost = total(&chosen);
-    let allowed = |k: usize, piece: usize| sprites[k].cost[piece] < f32::MAX;
+    let mut cost = total_cost(sprites, &chosen);
     // Better choices one sprite at a time; then a kind for a sprite and every sprite of its
     // outline at once, each keeping its side; then two sprites at once (a king's sprite and the
     // one that should be), until none is better.
     loop {
-        let mut improved = false;
-        for k in 0..n {
-            for piece in 0..12 {
-                if !allowed(k, piece) || piece == chosen[k] {
-                    continue;
-                }
-                let was = chosen[k];
-                chosen[k] = piece;
-                let now = total(&chosen);
-                if now < cost - 1e-4 {
-                    cost = now;
-                    improved = true;
-                } else {
-                    chosen[k] = was;
-                }
-            }
-        }
-        if !improved {
-            for near in outlines {
-                let kind: Vec<usize> = (0..n).filter(|&l| near[l] < ONE_KIND).collect();
-                for role in 0..6 {
-                    let was = chosen.clone();
-                    let mut fits = true;
-                    for &l in &kind {
-                        let piece = chosen[l] / 6 * 6 + role;
-                        fits &= allowed(l, piece);
-                        chosen[l] = piece;
-                    }
-                    let now = total(&chosen);
-                    if fits && now < cost - 1e-4 {
-                        cost = now;
-                        improved = true;
-                    } else {
-                        chosen = was;
-                    }
-                }
-            }
-        }
-        if !improved {
-            for k in 0..n {
-                for l in k + 1..n {
-                    for pk in 0..12 {
-                        for pl in 0..12 {
-                            if !allowed(k, pk) || !allowed(l, pl) {
-                                continue;
-                            }
-                            let (wk, wl) = (chosen[k], chosen[l]);
-                            chosen[k] = pk;
-                            chosen[l] = pl;
-                            let now = total(&chosen);
-                            if now < cost - 1e-4 {
-                                cost = now;
-                                improved = true;
-                            } else {
-                                chosen[k] = wk;
-                                chosen[l] = wl;
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        let improved = improve_singly(sprites, &mut chosen, &mut cost)
+            || improve_by_kind(sprites, outlines, &mut chosen, &mut cost)
+            || improve_in_pairs(sprites, &mut chosen, &mut cost);
         if !improved {
             return chosen;
         }
     }
+}
+
+/// What the choice of a piece for each sprite costs: each square's distance, and what each side
+/// has more or fewer of than a position allows.
+fn total_cost(sprites: &[Sprite], chosen: &[usize]) -> f32 {
+    let mut sum = 0.;
+    let mut kings = [0usize; 2];
+    let mut counts = [[0usize; 6]; 2];
+    for (k, sprite) in sprites.iter().enumerate() {
+        let piece = chosen[k];
+        let members = sprite.members.len();
+        sum += sprite.cost[piece].min(1e6) * members as f32;
+        if let Some(lopsided) = sprite.lopsided {
+            let (even, uneven) = LOPSIDED;
+            let off = if piece % 6 == 1 {
+                (uneven - lopsided) / (uneven - even)
+            } else {
+                (lopsided - uneven) / (uneven - even)
+            };
+            sum += KNIGHTS * off.clamp(0., 1.) * members as f32;
+        }
+        if piece % 6 == 5 {
+            kings[piece / 6] += members;
+        }
+        counts[piece / 6][piece % 6] += members;
+    }
+    // A king with more points to its top than a queen of its side.
+    for (k, king) in sprites.iter().enumerate() {
+        for (q, queen) in sprites.iter().enumerate() {
+            if chosen[k] % 6 == 5
+                && chosen[q] == chosen[k] - 1
+                && let (Some(king), Some(queen)) = (king.points, queen.points)
+                && king > queen + 0.5
+            {
+                sum += CROWN;
+            }
+        }
+    }
+    for side in 0..2 {
+        sum += KINGS * kings[side].abs_diff(1) as f32;
+        let [pawns, knights, bishops, rooks, queens, _] = counts[side];
+        sum += PAWNS * pawns.saturating_sub(8) as f32;
+        sum += MORE
+            * (knights.saturating_sub(2) + bishops.saturating_sub(2) + rooks.saturating_sub(2))
+                as f32;
+        sum += QUEENS * queens.saturating_sub(1) as f32;
+    }
+    sum
+}
+
+/// Whether sprite `k` may be `piece`.
+fn allowed(sprites: &[Sprite], k: usize, piece: usize) -> bool {
+    sprites[k].cost[piece] < f32::MAX
+}
+
+/// Better choices one sprite at a time; whether any was.
+fn improve_singly(sprites: &[Sprite], chosen: &mut [usize], cost: &mut f32) -> bool {
+    let mut improved = false;
+    for k in 0..sprites.len() {
+        for piece in 0..12 {
+            if !allowed(sprites, k, piece) || piece == chosen[k] {
+                continue;
+            }
+            let was = chosen[k];
+            chosen[k] = piece;
+            let now = total_cost(sprites, chosen);
+            if now < *cost - 1e-4 {
+                *cost = now;
+                improved = true;
+            } else {
+                chosen[k] = was;
+            }
+        }
+    }
+    improved
+}
+
+/// A better kind for each outline's sprites at once, each keeping its side; whether any was.
+fn improve_by_kind(
+    sprites: &[Sprite],
+    outlines: &[Vec<f32>],
+    chosen: &mut Vec<usize>,
+    cost: &mut f32,
+) -> bool {
+    let n = sprites.len();
+    let mut improved = false;
+    for near in outlines {
+        let kind: Vec<usize> = (0..n).filter(|&l| near[l] < ONE_KIND).collect();
+        for role in 0..6 {
+            let was = chosen.clone();
+            let mut fits = true;
+            for &l in &kind {
+                let piece = chosen[l] / 6 * 6 + role;
+                fits &= allowed(sprites, l, piece);
+                chosen[l] = piece;
+            }
+            let now = total_cost(sprites, chosen);
+            if fits && now < *cost - 1e-4 {
+                *cost = now;
+                improved = true;
+            } else {
+                *chosen = was;
+            }
+        }
+    }
+    improved
+}
+
+/// Better choices two sprites at a time; whether any was.
+fn improve_in_pairs(sprites: &[Sprite], chosen: &mut [usize], cost: &mut f32) -> bool {
+    let n = sprites.len();
+    let mut improved = false;
+    for k in 0..n {
+        for l in k + 1..n {
+            for pk in 0..12 {
+                for pl in 0..12 {
+                    if !allowed(sprites, k, pk) || !allowed(sprites, l, pl) {
+                        continue;
+                    }
+                    let (wk, wl) = (chosen[k], chosen[l]);
+                    chosen[k] = pk;
+                    chosen[l] = pl;
+                    let now = total_cost(sprites, chosen);
+                    if now < *cost - 1e-4 {
+                        *cost = now;
+                        improved = true;
+                    } else {
+                        chosen[k] = wk;
+                        chosen[l] = wl;
+                    }
+                }
+            }
+        }
+    }
+    improved
 }
 
 /// How unlike two squares' pieces are as drawn, 0 alike: one piece drawn over two square colours

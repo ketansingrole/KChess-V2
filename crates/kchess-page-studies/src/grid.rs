@@ -107,6 +107,94 @@ pub(super) fn rows_in_view(
 }
 
 impl StudiesPage {
+    /// A study's card: its picture, where it is kept, its chapters and when it was edited, its
+    /// menu and its upload.
+    fn study_card(
+        &mut self,
+        study: &Study,
+        card_width: Pixels,
+        found: &[String],
+        now: f64,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (id, name) = (study.id.clone(), study.name.clone());
+        let summary = self.summary(study);
+        let board = summary
+            .as_ref()
+            .map(|summary| self.preview(&summary.fen, cx).into());
+        let event = summary
+            .as_ref()
+            .map(|summary| summary.event.as_str())
+            .filter(|event| *event != name);
+        let players = summary.as_ref().map(|summary| summary.players.as_str());
+        let description = [players, event]
+            .into_iter()
+            .flatten()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let chapters = study.chapters.len();
+        let cloud = study.cloud.as_ref();
+        let location = format!(
+            "{}{}",
+            if cloud.is_none() {
+                "On this device"
+            } else {
+                "Offline · Lichess"
+            },
+            if chapters > 0 {
+                format!(
+                    " · {chapters} {}",
+                    if chapters == 1 { "chapter" } else { "chapters" }
+                )
+            } else {
+                String::new()
+            }
+        );
+        let upload_label = if cloud.is_some_and(|cloud| cloud.structure_changed) {
+            "Upload as new cloud study"
+        } else if cloud.is_none() {
+            "Upload to Lichess"
+        } else {
+            "Upload changes"
+        };
+        let uploading = self.uploading.as_deref() == Some(id.as_str());
+        let page = cx.entity().downgrade();
+        let upload_id = id.clone();
+        let open_id = id.clone();
+        widgets::StudyCard {
+            id: id.clone(),
+            name,
+            picture: board.map(widgets::CardPicture::Board),
+            location,
+            description: (!description.is_empty()).then_some(description),
+            edited: Some(study.updated_at_ms())
+                .filter(|at| *at > 0.)
+                .map(|at| format!("Edited {}", time_ago(at, now))),
+            rows: 3,
+            menu: Some(self.menu(study).into_any_element()),
+            action: Button::new(SharedString::from(format!("upload-{id}")))
+                .outline()
+                .small()
+                .w_full()
+                .icon(icon("cloud-upload"))
+                .label(upload_label)
+                .loading(uploading)
+                .disabled(self.uploading.is_some())
+                .on_click(move |_, window, cx| {
+                    page.update(cx, |page, cx| {
+                        page.upload(upload_id.clone(), false, window, cx)
+                    })
+                    .ok();
+                })
+                .into_any_element(),
+            width: card_width,
+            on_open: std::rc::Rc::new(move |window, cx| Self::open(open_id.clone(), window, cx)),
+            found: found.to_vec(),
+        }
+        .into_any_element()
+    }
+
     pub(super) fn render_cards(
         &mut self,
         studies: Vec<&Study>,
@@ -117,13 +205,7 @@ impl StudiesPage {
     ) -> AnyElement {
         let (count, card_width) = widgets::columns(width, CARD_MIN, CARD_GAP);
         let now = now_ms();
-        // Pictures of studies no longer listed (edited, removed, filtered out) are let go; those
-        // of listed studies scrolled out of view are kept for when they come back.
-        let listed: std::collections::HashSet<String> = studies
-            .iter()
-            .filter_map(|study| self.summary(study).map(|summary| summary.fen))
-            .collect();
-        self.previews.retain(|fen| listed.contains(fen));
+        // Pictures of studies no longer listed are let go as the list changes (`let_go`).
         let rows = studies.len().div_ceil(count);
         let heights = {
             let mut measured = self.row_heights.borrow_mut();
@@ -142,86 +224,7 @@ impl StudiesPage {
                 .iter()
                 .skip(row * count)
                 .take(count)
-                .map(|study| {
-                    let (id, name) = (study.id.clone(), study.name.clone());
-                    let summary = self.summary(study);
-                    let board = summary
-                        .as_ref()
-                        .map(|summary| self.preview(&summary.fen, cx).into());
-                    let event = summary
-                        .as_ref()
-                        .map(|summary| summary.event.as_str())
-                        .filter(|event| *event != name);
-                    let players = summary.as_ref().map(|summary| summary.players.as_str());
-                    let description = [players, event]
-                        .into_iter()
-                        .flatten()
-                        .filter(|part| !part.is_empty())
-                        .collect::<Vec<_>>()
-                        .join(" · ");
-                    let chapters = study.chapters.len();
-                    let cloud = study.cloud.as_ref();
-                    let location = format!(
-                        "{}{}",
-                        if cloud.is_none() {
-                            "On this device"
-                        } else {
-                            "Offline · Lichess"
-                        },
-                        if chapters > 0 {
-                            format!(
-                                " · {chapters} {}",
-                                if chapters == 1 { "chapter" } else { "chapters" }
-                            )
-                        } else {
-                            String::new()
-                        }
-                    );
-                    let upload_label = if cloud.is_some_and(|cloud| cloud.structure_changed) {
-                        "Upload as new cloud study"
-                    } else if cloud.is_none() {
-                        "Upload to Lichess"
-                    } else {
-                        "Upload changes"
-                    };
-                    let uploading = self.uploading.as_deref() == Some(id.as_str());
-                    let page = cx.entity().downgrade();
-                    let upload_id = id.clone();
-                    let open_id = id.clone();
-                    widgets::StudyCard {
-                        id: id.clone(),
-                        name,
-                        picture: board.map(widgets::CardPicture::Board),
-                        location,
-                        description: (!description.is_empty()).then_some(description),
-                        edited: Some(study.updated_at_ms())
-                            .filter(|at| *at > 0.)
-                            .map(|at| format!("Edited {}", time_ago(at, now))),
-                        rows: 3,
-                        menu: Some(self.menu(study).into_any_element()),
-                        action: Button::new(SharedString::from(format!("upload-{id}")))
-                            .outline()
-                            .small()
-                            .w_full()
-                            .icon(icon("cloud-upload"))
-                            .label(upload_label)
-                            .loading(uploading)
-                            .disabled(self.uploading.is_some())
-                            .on_click(move |_, window, cx| {
-                                page.update(cx, |page, cx| {
-                                    page.upload(upload_id.clone(), false, window, cx)
-                                })
-                                .ok();
-                            })
-                            .into_any_element(),
-                        width: card_width,
-                        on_open: std::rc::Rc::new(move |window, cx| {
-                            Self::open(open_id.clone(), window, cx)
-                        }),
-                        found: found.clone(),
-                    }
-                    .into_any_element()
-                })
+                .map(|study| self.study_card(study, card_width, &found, now, cx))
                 .collect();
             let heights = std::rc::Rc::clone(&self.row_heights);
             let entity = cx.entity().downgrade();

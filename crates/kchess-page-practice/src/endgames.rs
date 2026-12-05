@@ -142,14 +142,20 @@ impl Endgames {
             .0
             .clone();
         // Your games added or removed shows or hides its card.
-        let subscriptions = vec![cx.observe(&databases, |this, _, cx| {
-            let own = Self::has_own(cx);
-            if own != this.own {
-                this.own = own;
-                this.load(cx);
-                cx.notify();
-            }
-        })];
+        let subscriptions = vec![
+            cx.observe(&databases, |this, _, cx| {
+                let own = Self::has_own(cx);
+                if own != this.own {
+                    this.own = own;
+                    this.load(cx);
+                    cx.notify();
+                }
+            }),
+            // The view is a view preference: chosen here or from another page.
+            cx.observe_global::<crate::prefs::Preferences>(|_, cx| {
+                kchess_ui::with_window(cx, Self::make_view);
+            }),
+        ];
         let mut hub = Endgames {
             lessons: Records::default(),
             drill_summary: Records::default(),
@@ -167,6 +173,7 @@ impl Endgames {
             child_subscription: None,
         };
         hub.load(cx);
+        kchess_ui::with_window(cx, Self::make_view);
         hub
     }
 
@@ -193,6 +200,7 @@ impl Endgames {
                             return;
                         }
                         this.yours = Some(yours);
+                        kchess_ui::with_window(cx, Self::make_view);
                         cx.notify();
                     })
                     .ok();
@@ -220,6 +228,7 @@ impl Endgames {
                         .filter(|card| card.card.is_due(now))
                         .map(|card| card.variant)
                         .collect();
+                    kchess_ui::with_window(cx, Self::make_view);
                     cx.notify();
                 })
                 .ok();
@@ -277,6 +286,69 @@ impl Endgames {
         );
     }
 
+    /// Make the lesson or drills the view chosen shows, once what they are made of is known:
+    /// as the view is chosen, and as your endgames and the drills due come.
+    fn make_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let view = Self::view(cx);
+        if let Some(course) = courses().iter().find(|course| course.id == view) {
+            let current = self
+                .lesson
+                .as_ref()
+                .is_some_and(|lesson| lesson.read(cx).course_id() == course.id);
+            if !current {
+                let summary = self.lessons.summary().cloned();
+                let lesson = cx.new(|cx| EndgameLesson::new(course.clone(), summary, window, cx));
+                self.child_subscription = Some(cx.subscribe(&lesson, Self::on_event));
+                self.lesson = Some(lesson);
+            }
+            return;
+        }
+        if view == YOURS && self.your_drills.is_none() {
+            let Some(yours) = self
+                .yours
+                .as_ref()
+                .filter(|yours| yours.tables && !yours.endgames.is_empty())
+            else {
+                return;
+            };
+            // Those Insights opened it on, while Your endgames still lists them.
+            let only: Vec<Drill> = yours
+                .endgames
+                .iter()
+                .filter(|endgame| self.only.contains(&endgame.fen))
+                .map(your_drill)
+                .collect();
+            let set: Vec<Drill> = if only.is_empty() {
+                yours.endgames.iter().map(your_drill).collect()
+            } else {
+                only
+            };
+            let drills = cx.new(|cx| EndgameDrills::of(set, vec![WINS, DRAWS], window, cx));
+            self.child_subscription = Some(cx.subscribe(&drills, Self::on_event));
+            self.your_drills = Some(drills);
+        }
+        if view == DUE && self.due_drills.is_none() {
+            let set = self.due_drills();
+            if set.is_empty() {
+                return;
+            }
+            // Their groups in the order the drills and Your endgames list them.
+            let groups: Vec<&'static str> = GROUPS
+                .into_iter()
+                .chain([WINS, DRAWS])
+                .filter(|group| set.iter().any(|drill| drill.group == *group))
+                .collect();
+            let drills = cx.new(|cx| EndgameDrills::of(set, groups, window, cx));
+            self.child_subscription = Some(cx.subscribe(&drills, Self::on_event));
+            self.due_drills = Some(drills);
+        }
+        if view == DRILLS && self.drills.is_none() {
+            let drills = cx.new(|cx| EndgameDrills::new(window, cx));
+            self.child_subscription = Some(cx.subscribe(&drills, Self::on_event));
+            self.drills = Some(drills);
+        }
+    }
+
     /// The missed endgames due again, as they are now.
     pub(crate) fn show_due(&mut self, cx: &mut Context<Self>) {
         Self::open(DUE, cx);
@@ -284,6 +356,7 @@ impl Endgames {
         self.lesson = None;
         self.child_subscription = None;
         self.load(cx);
+        kchess_ui::with_window(cx, Self::make_view);
         cx.notify();
     }
 
@@ -294,6 +367,7 @@ impl Endgames {
         self.your_drills = None;
         self.lesson = None;
         self.child_subscription = None;
+        kchess_ui::with_window(cx, Self::make_view);
         cx.notify();
     }
 
@@ -468,62 +542,8 @@ impl Endgames {
             .into_any_element()
     }
 
-    fn render_courses(
-        &self,
-        window: &Window,
-        cx: &mut Context<Self>,
-        palette: &Palette,
-    ) -> AnyElement {
-        // The page's width inside its padding, so the grid opens with its columns for the
-        // window it opens in rather than settling into them a frame later.
-        let width = column_width(window, Pixels::MAX, self.area.size().width);
-        let (count, card_width) = widgets::columns(width, CARD_MIN, CARD_GAP);
-        let grid = |cards: Vec<AnyElement>| {
-            let mut rows = Vec::new();
-            let mut cards = cards.into_iter().peekable();
-            while cards.peek().is_some() {
-                rows.push(
-                    h_flex()
-                        .items_stretch()
-                        .gap(CARD_GAP)
-                        .children(cards.by_ref().take(count)),
-                );
-            }
-            v_flex().gap(CARD_GAP).children(rows)
-        };
-        let group = |title: &'static str, cards: Vec<AnyElement>| {
-            v_flex()
-                .gap(px(8.))
-                .child(widgets::heading(title, palette))
-                .child(grid(cards))
-        };
-        let mut sections: Vec<AnyElement> = COURSE_GROUPS
-            .iter()
-            .map(|name| {
-                let cards = courses()
-                    .iter()
-                    .filter(|course| course.group == *name)
-                    .map(|course| {
-                        let done = course
-                            .chapters
-                            .iter()
-                            .filter(|chapter| finished(self.lessons.summary(), &chapter.id))
-                            .count();
-                        Self::card(
-                            &course.id,
-                            course_icon(&course.id),
-                            course.title.clone(),
-                            course.subtitle.clone(),
-                            Some((done, course.chapters.len())),
-                            card_width,
-                            palette,
-                        )
-                        .into_any_element()
-                    })
-                    .collect();
-                group(name, cards).into_any_element()
-            })
-            .collect();
+    /// The drills' cards: missed endgames when due, the drills, and your own endgames.
+    fn drill_cards(&self, card_width: Pixels, palette: &Palette) -> Vec<AnyElement> {
         let done = drills()
             .iter()
             .filter(|drill| finished(self.drill_summary.summary(), &drill.id))
@@ -587,6 +607,66 @@ impl Endgames {
                 .into_any_element(),
             );
         }
+        cards
+    }
+
+    fn render_courses(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        // The page's width inside its padding, so the grid opens with its columns for the
+        // window it opens in rather than settling into them a frame later.
+        let width = column_width(window, Pixels::MAX, self.area.size().width);
+        let (count, card_width) = widgets::columns(width, CARD_MIN, CARD_GAP);
+        let grid = |cards: Vec<AnyElement>| {
+            let mut rows = Vec::new();
+            let mut cards = cards.into_iter().peekable();
+            while cards.peek().is_some() {
+                rows.push(
+                    h_flex()
+                        .items_stretch()
+                        .gap(CARD_GAP)
+                        .children(cards.by_ref().take(count)),
+                );
+            }
+            v_flex().gap(CARD_GAP).children(rows)
+        };
+        let group = |title: &'static str, cards: Vec<AnyElement>| {
+            v_flex()
+                .gap(px(8.))
+                .child(widgets::heading(title, palette))
+                .child(grid(cards))
+        };
+        let mut sections: Vec<AnyElement> = COURSE_GROUPS
+            .iter()
+            .map(|name| {
+                let cards = courses()
+                    .iter()
+                    .filter(|course| course.group == *name)
+                    .map(|course| {
+                        let done = course
+                            .chapters
+                            .iter()
+                            .filter(|chapter| finished(self.lessons.summary(), &chapter.id))
+                            .count();
+                        Self::card(
+                            &course.id,
+                            course_icon(&course.id),
+                            course.title.clone(),
+                            course.subtitle.clone(),
+                            Some((done, course.chapters.len())),
+                            card_width,
+                            palette,
+                        )
+                        .into_any_element()
+                    })
+                    .collect();
+                group(name, cards).into_any_element()
+            })
+            .collect();
+        let cards = self.drill_cards(card_width, palette);
         sections.push(group("Drills", cards).into_any_element());
         div()
             .id("endgame-courses")
@@ -613,20 +693,14 @@ impl Render for Endgames {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let view = Self::view(cx);
-        if let Some(course) = courses().iter().find(|course| course.id == view) {
-            let current = self
+        // The lesson or drills shown are made as their view is chosen (`make_view`).
+        if let Some(course) = courses().iter().find(|course| course.id == view)
+            && let Some(lesson) = self
                 .lesson
                 .as_ref()
                 .filter(|lesson| lesson.read(cx).course_id() == course.id)
-                .cloned();
-            let lesson = current.unwrap_or_else(|| {
-                let summary = self.lessons.summary().cloned();
-                let lesson = cx.new(|cx| EndgameLesson::new(course.clone(), summary, window, cx));
-                self.child_subscription = Some(cx.subscribe(&lesson, Self::on_event));
-                self.lesson = Some(lesson.clone());
-                lesson
-            });
-            return div().size_full().child(lesson).into_any_element();
+        {
+            return div().size_full().child(lesson.clone()).into_any_element();
         }
         if view == YOURS
             && let Some(yours) = &self.yours
@@ -634,54 +708,18 @@ impl Render for Endgames {
             if !yours.tables {
                 return self.render_no_tables(window, &palette);
             }
-            if !yours.endgames.is_empty() {
-                let drills = self.your_drills.clone().unwrap_or_else(|| {
-                    // Those Insights opened it on, while Your endgames still lists them.
-                    let only: Vec<Drill> = yours
-                        .endgames
-                        .iter()
-                        .filter(|endgame| self.only.contains(&endgame.fen))
-                        .map(your_drill)
-                        .collect();
-                    let set: Vec<Drill> = if only.is_empty() {
-                        yours.endgames.iter().map(your_drill).collect()
-                    } else {
-                        only
-                    };
-                    let drills = cx.new(|cx| EndgameDrills::of(set, vec![WINS, DRAWS], window, cx));
-                    self.child_subscription = Some(cx.subscribe(&drills, Self::on_event));
-                    self.your_drills = Some(drills.clone());
-                    drills
-                });
+            if !yours.endgames.is_empty()
+                && let Some(drills) = self.your_drills.clone()
+            {
                 return div().size_full().child(drills).into_any_element();
             }
         }
-        if view == DUE {
-            let set = self.due_drills();
-            if let Some(drills) = self.due_drills.clone().or_else(|| {
-                // Their groups in the order the drills and Your endgames list them.
-                let groups: Vec<&'static str> = GROUPS
-                    .into_iter()
-                    .chain([WINS, DRAWS])
-                    .filter(|group| set.iter().any(|drill| drill.group == *group))
-                    .collect();
-                (!set.is_empty()).then(|| {
-                    let drills = cx.new(|cx| EndgameDrills::of(set, groups, window, cx));
-                    self.child_subscription = Some(cx.subscribe(&drills, Self::on_event));
-                    self.due_drills = Some(drills.clone());
-                    drills
-                })
-            }) {
-                return div().size_full().child(drills).into_any_element();
-            }
-        }
-        if view == DRILLS {
-            let drills = self.drills.clone().unwrap_or_else(|| {
-                let drills = cx.new(|cx| EndgameDrills::new(window, cx));
-                self.child_subscription = Some(cx.subscribe(&drills, Self::on_event));
-                self.drills = Some(drills.clone());
-                drills
-            });
+        let made = match view.as_str() {
+            DUE => self.due_drills.clone(),
+            DRILLS => self.drills.clone(),
+            _ => None,
+        };
+        if let Some(drills) = made {
             return div().size_full().child(drills).into_any_element();
         }
         self.render_courses(window, cx, &palette)

@@ -1,8 +1,6 @@
 //! Settings as a dialog over the page it was opened from: its categories in headed groups on the
 //! left, the one chosen on the right.
 
-use std::cell::Cell;
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::sidebar::{SidebarItem as _, SidebarMenu};
 use gpui_kit::component::{ActiveTheme as _, Collapsible as _, Sizable as _, h_flex, v_flex};
@@ -17,9 +15,6 @@ use crate::theme::Palette;
 #[derive(Default)]
 pub(super) struct Sections {
     scroll: ScrollHandle,
-    /// The group to scroll to once the list is drawn: one asked for as the dialog opens comes
-    /// before the list exists.
-    pending: Cell<Option<usize>>,
 }
 
 /// The dialog's rounded corner inside its 1px border.
@@ -33,14 +28,14 @@ impl Sections {
     }
 
     /// Scroll to the group of the category shown, which the palette may have chosen, or Settings
-    /// remembered, out of a short window's sight.
+    /// remembered, out of a short window's sight. One asked for as the dialog opens, before the
+    /// list exists, waits in the handle for the list's first layout.
     pub(super) fn scroll_to(&self, section: Section) {
         let group = SectionGroup::ALL
             .iter()
             .position(|group| *group == section.group())
             .unwrap_or(0);
         self.scroll.scroll_to_item(group);
-        self.pending.set(Some(group));
     }
 }
 
@@ -92,6 +87,44 @@ impl Workspace {
             .collect()
     }
 
+    /// The dialog's title bar: its name, a way back to the section's defaults and close.
+    fn settings_dialog_head(&self, cx: &Context<Self>, palette: &Palette) -> Div {
+        let close = cx.listener(|this, _, window, cx| this.choose(this.back, window, cx));
+        let restore = self.pages.get::<SettingsPage>().and_then(|page| {
+            let settings = &cx
+                .global::<crate::settings::SettingsHandle>()
+                .0
+                .read(cx)
+                .settings;
+            crate::pages::settings::defaults::restore(page.read(cx).section(), settings)
+        });
+        h_flex()
+            .flex_none()
+            .h(px(52.))
+            .px(px(20.))
+            .gap(px(8.))
+            .border_b_1()
+            .border_color(palette.border)
+            .child(
+                div()
+                    .flex_1()
+                    .text_size(px(16.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(palette.highlighted)
+                    .child("Settings"),
+            )
+            .children(restore)
+            .child(
+                Button::new("settings-close")
+                    .ghost()
+                    .small()
+                    .icon(icon("x"))
+                    .accessibility_label("Close settings")
+                    .tooltip("Close (Esc)")
+                    .on_click(close),
+            )
+    }
+
     /// Settings as a dialog over the page it was opened from, below the top bar (whose search
     /// finds settings, and whose window controls stay in reach): its categories on the left,
     /// the one chosen on the right. The close button, Escape or a press outside it closes it.
@@ -117,25 +150,6 @@ impl Workspace {
                     .into_any_element()
             })
             .collect();
-        // GPUI drops a scroll asked for before the list's first layout, when it does not know yet
-        // that the list scrolls: ask again once it has been laid out.
-        if let Some(group) = self.sections.pending.get() {
-            if self.sections.scroll.bounds().size.height > px(0.) {
-                self.sections.pending.set(None);
-                self.sections.scroll.scroll_to_item(group);
-            } else {
-                window.request_animation_frame();
-            }
-        }
-        let close = cx.listener(|this, _, window, cx| this.choose(this.back, window, cx));
-        let restore = self.pages.get::<SettingsPage>().and_then(|page| {
-            let settings = &cx
-                .global::<crate::settings::SettingsHandle>()
-                .0
-                .read(cx)
-                .settings;
-            crate::pages::settings::defaults::restore(page.read(cx).section(), settings)
-        });
         div()
             .id("settings-backdrop")
             .absolute()
@@ -173,33 +187,7 @@ impl Workspace {
                     .overflow_hidden()
                     // A press inside is the dialog's own, not one outside it.
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(
-                        h_flex()
-                            .flex_none()
-                            .h(px(52.))
-                            .px(px(20.))
-                            .gap(px(8.))
-                            .border_b_1()
-                            .border_color(palette.border)
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .text_size(px(16.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(palette.highlighted)
-                                    .child("Settings"),
-                            )
-                            .children(restore)
-                            .child(
-                                Button::new("settings-close")
-                                    .ghost()
-                                    .small()
-                                    .icon(icon("x"))
-                                    .accessibility_label("Close settings")
-                                    .tooltip("Close (Esc)")
-                                    .on_click(close),
-                            ),
-                    )
+                    .child(self.settings_dialog_head(cx, &palette))
                     .child(
                         h_flex()
                             .flex_1()
