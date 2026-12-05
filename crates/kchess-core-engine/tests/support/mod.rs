@@ -16,13 +16,13 @@ use kchess_core_engine::engine::uci::EngineHub;
 use tokio::process::Command;
 
 pub mod reviews;
-// The tests' host lives with the store's tests, the waits and the wire recordings' check with the
-// Lichess service's, which share them.
+// The tests' host lives with the store's tests, the waits with the Lichess service's and the wire
+// recordings' check with the base's, which share them.
 #[path = "../../../kchess-core-store/tests/support/host.rs"]
 mod host;
 #[path = "../../../kchess-core-lichess/tests/support/waits.rs"]
 mod waits;
-#[path = "../../../kchess-core-lichess/tests/support/wire.rs"]
+#[path = "../../../kchess-core-base/tests/support/wire.rs"]
 pub mod wire;
 
 #[allow(

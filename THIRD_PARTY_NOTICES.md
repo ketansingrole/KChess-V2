@@ -142,7 +142,7 @@ code; no Lichess voice application code is copied.
 
 The optionally downloaded `vosk-model-small-en-us-0.15` model is from
 [Alpha Cephei's model catalog](https://alphacephei.com/vosk/models) and is Apache-2.0.
-Its official ZIP archive's SHA-256 is pinned in `crates/kchess-core/src/voice/mod.rs`.
+Its official ZIP archive's SHA-256 is pinned in `crates/kchess-core-voice/src/voice/mod.rs`.
 The app verifies this digest on download and unpacks the unchanged model files into the
 app's data folder, recording each file's SHA-256; the cached files are verified before reuse.
 

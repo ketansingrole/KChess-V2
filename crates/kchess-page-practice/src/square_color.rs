@@ -56,7 +56,6 @@ fn grammar() -> Vec<String> {
 
 impl SquareColors {
     pub(crate) fn new(cx: &mut Context<Self>) -> SquareColors {
-        DrillRun::load(RunKind::SquareColor, cx);
         let voice = crate::voice::handle(cx);
         let subscriptions = vec![
             cx.subscribe(&voice, |this, _, event: &VoiceEvent, cx| {
@@ -70,7 +69,7 @@ impl SquareColors {
             }),
         ];
         SquareColors {
-            run: DrillRun::default(),
+            run: DrillRun::loaded(RunKind::SquareColor, cx),
             tally: Tally::default(),
             square: "e4".into(),
             flash: None,
@@ -198,7 +197,7 @@ impl Drill for SquareColors {
                 ("accuracy", self.tally.accuracy().into()),
             ],
         );
-        DrillRun::save(run, cx);
+        self.run.save(run, cx);
     }
 }
 

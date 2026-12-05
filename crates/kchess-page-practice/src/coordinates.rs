@@ -244,7 +244,7 @@ impl Coordinates {
         ];
         let mut drill = Coordinates {
             mode: Mode::Find,
-            run: DrillRun::default(),
+            run: DrillRun::loaded(RunKind::Coordinates, cx),
             tally: Tally::default(),
             side: "white",
             orientation: Color::White,
@@ -265,7 +265,6 @@ impl Coordinates {
             question: 0,
             _subscriptions: subscriptions,
         };
-        DrillRun::load(RunKind::Coordinates, cx);
         drill.redraw(cx);
         drill
     }
@@ -536,7 +535,7 @@ impl Coordinates {
 
     /// Each side's recent timed runs of this mode and length, oldest first, and their average.
     fn side_scores(&self, cx: &App) -> Vec<(&'static str, Vec<f64>, f64)> {
-        side_scores(self.run.summary.as_ref(), &self.record_variant(cx))
+        side_scores(self.run.records.summary(), &self.record_variant(cx))
     }
 
     fn switch(
@@ -619,7 +618,7 @@ impl Drill for Coordinates {
                 ),
             ],
         );
-        DrillRun::save(run, cx);
+        self.run.save(run, cx);
     }
 }
 

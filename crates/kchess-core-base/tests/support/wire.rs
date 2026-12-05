@@ -1,8 +1,12 @@
 //! What the core answers, byte for byte, as recorded: a method's answer is compared with the JSON
-//! kept in the testing crate's `tests/wire/<name>.json` (this file serves `kchess-core`'s tests
-//! too), so a change of its Rust type (a contract type in place of
-//! `Value` or of a mirror) is shown to leave the bytes a frontend reads as they were: field names
-//! and order, `null` against absent, and integers against `1.0`.
+//! kept in the testing crate's `tests/wire/<name>.json`, so a change of its Rust type (a contract
+//! type in place of `Value` or of a mirror) is shown to leave the bytes a frontend reads as they
+//! were: field names and order, `null` against absent, and integers against `1.0`.
+//!
+//! The tests of the core's crates include this file by `#[path]`, so there is one copy and each
+//! compares with its own `tests/wire` (`kchess-core-lichess`'s `tests/support/mod.rs`,
+//! `kchess-core-engine`'s, which `kchess-core`'s includes, and `kchess-core-voice`'s
+//! `tests/voice/main.rs`).
 //!
 //! `KCHESS_WRITE_WIRE=1` (re)writes the recordings instead of comparing. Record before the change,
 //! on the code being replaced, then change it and run the test again without the variable.

@@ -137,10 +137,9 @@ impl Visualise {
                 },
             ),
         ];
-        DrillRun::load(RunKind::Visualise, cx);
         let mut drill = Visualise {
             level: 0,
-            run: DrillRun::default(),
+            run: DrillRun::loaded(RunKind::Visualise, cx),
             tally: Tally::default(),
             round: None,
             given: None,
@@ -465,7 +464,7 @@ impl Drill for Visualise {
                 ("accuracy", self.tally.accuracy().into()),
             ],
         );
-        DrillRun::save(run, cx);
+        self.run.save(run, cx);
     }
 }
 

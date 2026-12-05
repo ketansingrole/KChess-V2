@@ -5,9 +5,9 @@
 use std::sync::Arc;
 
 use kchess_contracts::types::{ChesscomPlayer, ChesscomRating, ChesscomSpeed};
-use kchess_core::Config;
-use kchess_core::chesscom::Chesscom;
-use kchess_core::store::{Database, chesscom};
+use kchess_core_base::host::Config;
+use kchess_core_chesscom::chesscom::Chesscom;
+use kchess_core_store::store::{Database, chesscom};
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 

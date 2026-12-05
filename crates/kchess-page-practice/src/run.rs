@@ -1,18 +1,16 @@
 //! What the practice drills share:
 //! the length of a run and its clock, a countdown that ends it or a stopwatch for untimed practice,
-//! and the best scores the core keeps for each drill (`runSummary`, `saveRun`).
+//! and the best scores the core keeps for each drill (`kchess_ui_app::runs::Records`).
 
-use kchess_contracts::calls;
-use kchess_contracts::types::{RunInput, RunKind, RunSaved, RunSummary};
+use kchess_contracts::types::{RunInput, RunKind};
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::h_flex;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_contracts::Level;
+use kchess_ui_app::runs::Records;
 
-use crate::core::AppCore;
 use crate::theme::{Palette, radii, tint};
 use crate::voice::VoiceOutcome;
 use crate::widgets::Pressable as _;
@@ -103,7 +101,7 @@ pub(crate) trait Drill: Sized + 'static {
 pub(crate) struct DrillRun {
     pub stage: Stage,
     pub clock: RunClock,
-    pub summary: Option<RunSummary>,
+    pub records: Records,
     pub is_best: bool,
     ticker: Option<Task<()>>,
 }
@@ -147,27 +145,30 @@ impl DrillRun {
         true
     }
 
-    /// Read the drill's saved runs into its `summary`.
-    pub(crate) fn load<V: Drill>(kind: RunKind, cx: &mut Context<V>) {
-        load_summary(kind, cx, |view: &mut V, summary, cx| {
-            view.run().summary = Some(summary);
-            cx.notify();
-        });
+    /// A drill's run before its first, reading its saved runs of `kind` into its `records`.
+    pub(crate) fn loaded<V: Drill>(kind: RunKind, cx: &mut Context<V>) -> Self {
+        let mut run = Self::default();
+        run.records
+            .load(kind, "practice", |view: &mut V| &mut view.run().records, cx);
+        run
     }
 
     /// Save a finished run, and keep whether it is a best.
-    pub(crate) fn save<V: Drill>(run: RunInput, cx: &mut Context<V>) {
-        save_run(run, cx, |view: &mut V, saved, cx| {
-            let run = view.run();
-            run.is_best = saved.is_best;
-            run.summary = Some(saved.summary);
-            cx.notify();
-        });
+    pub(crate) fn save<V: Drill>(&mut self, run: RunInput, cx: &mut Context<V>) {
+        self.records.save(
+            run,
+            "practice",
+            |view: &mut V| &mut view.run().records,
+            |view: &mut V, saved, _| {
+                view.run().is_best = saved.is_ok_and(|saved| saved.is_best);
+            },
+            cx,
+        );
     }
 
     /// The best score of a variant in the saved runs.
     pub(crate) fn best(&self, variant: &str) -> Option<f64> {
-        best(self.summary.as_ref(), variant)
+        self.records.best(variant)
     }
 
     /// Whether the clock is ticking.
@@ -231,47 +232,6 @@ pub(crate) fn record_variant(base: &str, seconds: u32, default_seconds: u32) -> 
     } else {
         format!("{base}-{seconds}s")
     }
-}
-
-/// A drill's saved runs (`RunSummary`), read when it opens.
-pub(crate) fn load_summary<V: 'static>(
-    kind: RunKind,
-    cx: &mut Context<V>,
-    keep: fn(&mut V, RunSummary, &mut Context<V>),
-) {
-    let summary = cx.global::<AppCore>().request(calls::RunSummary { kind });
-    cx.spawn(async move |this, cx| match summary.await {
-        Ok(summary) => {
-            this.update(cx, |view, cx| keep(view, summary, cx)).ok();
-        }
-        Err(cause) => crate::log::write(
-            Level::Warn,
-            "practice",
-            &format!("Could not load saved runs: {}", cause.message),
-        ),
-    })
-    .detach();
-}
-
-/// Save a finished run; `keep` gets the `RunSaved` (its summary, and whether it is a best).
-pub(crate) fn save_run<V: 'static>(
-    run: RunInput,
-    cx: &mut Context<V>,
-    keep: fn(&mut V, RunSaved, &mut Context<V>),
-) {
-    let saved = cx.global::<AppCore>().request(calls::SaveRun { run });
-    cx.spawn(async move |this, cx| match saved.await {
-        Ok(saved) => {
-            this.update(cx, |view, cx| keep(view, saved, cx)).ok();
-        }
-        // The score is still on screen; only the record is lost.
-        Err(cause) => crate::log::write(
-            Level::Warn,
-            "practice",
-            &format!("Could not save run: {}", cause.message),
-        ),
-    })
-    .detach();
 }
 
 pub(crate) use kchess_ui_app::runs::{best, input};
