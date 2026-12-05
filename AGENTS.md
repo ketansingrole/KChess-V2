@@ -237,7 +237,7 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
 - Frontends import `CoreError`, `ErrorKind` and `Level` from `kchess-contracts`. Only the files
   that start, configure or host the core name `kchess_core`: xtask's `boundaries` test holds the
   list (`tooling/xtask/src/boundaries.rs`, run by CI). Add to it only for host wiring, never to
-  reach a service. The app's own HTTP is the updater (`updates.rs`, which replaces the app) and
+  reach a service. The app's own HTTP is the updater (`crates/kchess-updater`, which replaces the app) and
   Lichess's pictures (`remote_image.rs`), neither with a login; any other download (the engine,
   the puzzle database, the voice model) is a core method with a progress event.
 - Pure chess and training rules live in `crates/kchess-domain`, called as typed functions;
