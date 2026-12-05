@@ -47,11 +47,10 @@ pub(super) struct TeamView {
     updates_page: usize,
     requests: Option<Vec<TeamJoinRequest>>,
     requests_loading: Loading,
-    /// The writes under way, by what they do ("kick:bob"): their buttons wait.
+    /// The writes under way, by what they do ("kick:bob"): their buttons wait. They run side by
+    /// side, so they keep no `Loading` of their own: one answered that the account must connect
+    /// again is said by the team's (`loading.show_reconnect`), until it is read again.
     pending: HashSet<String>,
-    /// A write asked that the account connect again. Writes run side by side (`pending`), so
-    /// they keep no `Loading` of their own to say so; the reads say it through theirs.
-    write_reconnect: bool,
 }
 
 impl TeamView {
@@ -67,7 +66,6 @@ impl TeamView {
         self.updates_page = 0;
         self.requests = None;
         self.pending.clear();
-        self.write_reconnect = false;
         for loading in [
             &mut self.loading,
             &mut self.events_loading,
@@ -82,7 +80,7 @@ impl TeamView {
     /// The account must connect again to do what it asked: read the team's requests or
     /// messages, or write.
     pub fn needs_reconnect(&self) -> bool {
-        self.write_reconnect
+        self.loading.needs_reconnect()
             || self.requests_loading.needs_reconnect()
             || self.updates_loading.needs_reconnect()
     }
@@ -239,7 +237,6 @@ impl TeamsPage {
         if !self.view.pending.insert(key.clone()) {
             return;
         }
-        self.view.write_reconnect = false;
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
             let answer = request.await;
@@ -248,8 +245,8 @@ impl TeamsPage {
                 if current {
                     this.view.pending.remove(&key);
                 }
-                if crate::loading::needs_reconnect(&answer) {
-                    this.view.write_reconnect = current;
+                if current && crate::loading::needs_reconnect(&answer) {
+                    this.view.loading.show_reconnect();
                 }
                 match answer {
                     Ok(Reply::Done(value)) if current => done(this, value, window, cx),
@@ -291,7 +288,7 @@ impl TeamsPage {
                 }
                 this.view.pending.remove("join");
                 if crate::loading::needs_reconnect(&answer) {
-                    this.view.write_reconnect = true;
+                    this.view.loading.show_reconnect();
                 }
                 match answer {
                     Ok(Reply::Done(_)) => this.joined(false, window, cx),
@@ -922,4 +919,22 @@ fn player_link(id: (&'static str, usize), name: &str, palette: &Palette) -> AnyE
         .on_click(move |_, window, cx| crate::pages::players::open_player(&name, window, cx))
         .child(shown)
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TeamView;
+
+    /// A write that asks to reconnect is said through the team's own `Loading`, and opening
+    /// another team forgets it.
+    #[test]
+    fn a_writes_reconnect_shows_until_another_team_opens() {
+        let mut view = TeamView::default();
+        view.reset(Some("chess-club".into()));
+        assert!(!view.needs_reconnect());
+        view.loading.show_reconnect();
+        assert!(view.needs_reconnect());
+        view.reset(Some("other-club".into()));
+        assert!(!view.needs_reconnect());
+    }
 }
