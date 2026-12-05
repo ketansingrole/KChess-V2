@@ -23,7 +23,7 @@ use objc2_foundation::{NSData, NSSize, NSString};
 use super::{Event, Events, Icon, Item};
 
 /// What the target reports to.
-pub struct TargetIvars {
+pub(super) struct TargetIvars {
     events: Events,
 }
 
@@ -58,14 +58,14 @@ impl Target {
     }
 }
 
-pub struct Tray {
+pub(super) struct Tray {
     item: Retained<NSStatusItem>,
     target: Retained<Target>,
     main: MainThreadMarker,
 }
 
 impl Tray {
-    pub fn new(
+    pub(super) fn new(
         tooltip: &str,
         icon: &Icon,
         menu: Vec<Item>,
@@ -93,7 +93,7 @@ impl Tray {
         Ok(tray)
     }
 
-    pub fn set_menu(&mut self, menu: Vec<Item>) {
+    pub(super) fn set_menu(&mut self, menu: Vec<Item>) {
         let built = self.menu(&menu);
         self.item.setMenu(Some(&built));
     }
