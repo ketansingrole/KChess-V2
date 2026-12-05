@@ -105,6 +105,34 @@ struct Choices {
     opening: Option<OpeningChoice>,
 }
 
+/// Each player's database (its id, its player's username and its name) with the name its menu
+/// item gives the player: their username, or the database's name when two share one.
+fn player_names(players: &[(&str, &str, &str)]) -> Vec<(String, String)> {
+    players
+        .iter()
+        .map(|&(id, username, name)| {
+            let shared = players
+                .iter()
+                .filter(|(_, other, _)| other.eq_ignore_ascii_case(username))
+                .count()
+                > 1;
+            (
+                id.to_string(),
+                if shared { name } else { username }.to_string(),
+            )
+        })
+        .collect()
+}
+
+/// What a wrong move is told the repertoire expected: its moves there, or that the line ended.
+fn expected_text(expected: &[&str]) -> String {
+    if expected.is_empty() {
+        "Expected nothing (line ended)".to_string()
+    } else {
+        format!("Expected {}", expected.join(" or "))
+    }
+}
+
 pub struct Repertoire {
     studies: Vec<Study>,
     misses: RepertoireMisses,
@@ -430,20 +458,7 @@ impl Repertoire {
                 ))
             })
             .collect();
-        let players = players
-            .iter()
-            .map(|&(id, username, name)| {
-                let shared = players
-                    .iter()
-                    .filter(|(_, other, _)| other.eq_ignore_ascii_case(username))
-                    .count()
-                    > 1;
-                (
-                    id.to_string(),
-                    if shared { name } else { username }.to_string(),
-                )
-            })
-            .collect();
+        let players = player_names(&players);
         (
             databases
                 .iter()
@@ -823,14 +838,7 @@ impl Repertoire {
             self.feedback = Some(Feedback {
                 kind: Kind::Wrong,
                 text: "Not in your repertoire".into(),
-                detail: Some(format!(
-                    "Expected {}",
-                    if expected.is_empty() {
-                        "nothing (line ended)".to_string()
-                    } else {
-                        expected.join(" or ")
-                    }
-                )),
+                detail: Some(expected_text(&expected)),
             });
             self.hint = Self::arrows(node, Arrow::solution);
             self.record_miss(fen, cx);
@@ -1944,9 +1952,120 @@ pub fn train_opening(
 #[cfg(test)]
 mod tests {
     use super::{
-        Chapter, Keyed, TreeNode, due_in, leads_to, pick_weak, same_move_at, schedule_text,
-        study_roots, to_play, weakness,
+        Chapter, Keyed, Kind, RepertoireAction, TreeNode, due_in, expected_text, leads_to,
+        pick_weak, player_names, same_move_at, schedule_text, study_roots, to_play, weakness,
     };
+    use kchess_contracts::calls;
+    use kchess_contracts::types::Library;
+    use serde_json::json;
+
+    /// A player's menu item names them by their username, or by the database's name when another
+    /// database is of the same player, whatever the letter case.
+    #[test]
+    fn players_sharing_a_name_are_told_apart_by_their_databases() {
+        assert_eq!(
+            player_names(&[
+                ("1", "Magnus", "Carlsen blitz"),
+                ("2", "magnus", "Carlsen classical"),
+                ("3", "Hikaru", "Nakamura"),
+            ]),
+            [
+                ("1".to_string(), "Carlsen blitz".to_string()),
+                ("2".to_string(), "Carlsen classical".to_string()),
+                ("3".to_string(), "Hikaru".to_string()),
+            ]
+        );
+        assert!(player_names(&[]).is_empty());
+    }
+
+    #[test]
+    fn a_wrong_move_is_told_what_was_expected() {
+        assert_eq!(expected_text(&["Nf3", "Nc3"]), "Expected Nf3 or Nc3");
+        assert_eq!(expected_text(&[]), "Expected nothing (line ended)");
+    }
+
+    /// A line of a study, drilled as White: the opponent's replies come by themselves, a move
+    /// outside the repertoire is refused, counted and kept as a miss, a shown move marks the line
+    /// missed, and the line ends reviewed in the schedule.
+    #[gpui_kit::test]
+    fn a_study_line_is_drilled_to_its_end(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        let (mut app, script) = kchess_ui_board::testing::Started::scripted(cx);
+        script
+            .answer::<calls::PracticeLibrary>(Library::default())
+            .answer::<calls::RecordRepertoireMiss>(Default::default())
+            .answer::<calls::ReviewRepertoireLine>(Default::default());
+        let library: Library = serde_json::from_value(json!({
+            "studies": [{
+                "id": "s1", "name": "Italian", "pgn": "", "updatedAt": 1,
+                "chapters": [{ "id": "c1", "name": "Main", "pgn": "1. e4 e5 2. Nf3" }],
+            }],
+            "games": [], "mistakes": [], "sessions": {}, "joinedTournaments": [],
+            "repertoireMisses": {}, "repertoireSchedule": {},
+        }))
+        .expect("a library");
+        let trainer = app.with_window(|window, cx| {
+            crate::studies::init(&library, cx);
+            crate::prefs::set(
+                cx,
+                crate::prefs::ViewPreference::RepertoireStudy(Some("s1".into())),
+            );
+            cx.new(|cx| super::Repertoire::new(window, cx))
+        });
+        app.cx().run_until_parked();
+        let wait = |app: &mut kchess_ui_board::testing::Started| {
+            app.cx()
+                .executor()
+                .advance_clock(std::time::Duration::from_secs(2));
+            app.cx().run_until_parked();
+        };
+        app.with_window(|_, cx| {
+            trainer.update(cx, |trainer, cx| {
+                assert_eq!(trainer.roots.len(), 1, "the chapter's line");
+                assert!(trainer.your_turn(cx), "White starts");
+                assert_eq!(
+                    trainer.actions(cx),
+                    [RepertoireAction::ShowMove, RepertoireAction::Restart]
+                );
+                trainer.play("e2e4", cx);
+                assert_eq!(trainer.correct, 1);
+                assert!(!trainer.your_turn(cx), "the reply comes");
+            })
+        });
+        wait(&mut app);
+        app.with_window(|_, cx| {
+            trainer.update(cx, |trainer, cx| {
+                assert!(trainer.your_turn(cx), "Black replied");
+                trainer.play("d2d4", cx);
+                assert_eq!((trainer.correct, trainer.wrong), (1, 1));
+                let feedback = trainer.feedback.as_ref().expect("feedback");
+                assert!(feedback.kind == Kind::Wrong);
+                assert_eq!(feedback.detail.as_deref(), Some("Expected Nf3"));
+                assert_eq!(trainer.hint_shown(), 1, "the expected move is drawn");
+                assert!(trainer.has_misses(cx));
+                assert!(trainer.actions(cx).contains(&RepertoireAction::Forget));
+                trainer.show_answer(cx);
+                assert!(trainer.line_missed);
+                trainer.play("g1f3", cx);
+                assert_eq!((trainer.correct, trainer.lines), (2, 1), "the line ends");
+                let feedback = trainer.feedback.as_ref().expect("feedback");
+                assert_eq!(feedback.text, "End of this line");
+            })
+        });
+        wait(&mut app);
+        assert_eq!(script.count::<calls::RecordRepertoireMiss>(), 1);
+        let reviewed = script.calls::<calls::ReviewRepertoireLine>();
+        assert_eq!(reviewed.len(), 1, "{reviewed:?}");
+        assert_eq!(
+            reviewed[0][2], false,
+            "a line with a miss is answered wrong"
+        );
+        app.with_window(|_, cx| {
+            let trainer = trainer.read(cx);
+            assert!(trainer.your_turn(cx), "the next line starts");
+            assert!(!trainer.line_missed);
+        });
+    }
     use kchess_domain::training::repertoire_lines::merge;
     use kchess_domain::training::repetition::Summary;
     use shakmaty::Color;

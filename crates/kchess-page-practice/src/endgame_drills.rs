@@ -625,3 +625,114 @@ impl Render for EndgameDrills {
         ))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Drill, DrillAction, EndgameDrills};
+    use kchess_contracts::calls;
+    use kchess_contracts::types::{RunKind, RunSaved, RunSummary};
+    use serde_json::json;
+
+    fn summary() -> RunSummary {
+        serde_json::from_value(json!({
+            "kind": RunKind::Endgame, "best": {}, "recent": [], "total": 0,
+        }))
+        .expect("a summary")
+    }
+
+    /// Queen and king against king, mate in two: the black king's one move is forced.
+    fn drill() -> Drill {
+        serde_json::from_value(json!({
+            "id": "kq-vs-k-test", "title": "Mate in two", "group": "Basic mates",
+            "fen": "7k/8/6K1/8/8/8/8/3Q4 w - - 0 1", "player": "white", "goal": "mate",
+            "level": "easy", "idea": "",
+        }))
+        .expect("a drill")
+    }
+
+    /// Stockfish answers your move by itself; the drill offers a hint only on your turn, a
+    /// takeback goes back to your move, and the mate that ends it is saved as solved once.
+    #[gpui_kit::test]
+    fn a_drill_is_played_against_the_engine_to_its_end(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        let (mut app, script) = kchess_ui_board::testing::Started::scripted(cx);
+        script.answer::<calls::RunSummary>(summary());
+        script.answer::<calls::SaveRun>(RunSaved {
+            summary: summary(),
+            is_best: true,
+        });
+        crate::engine_move::script_first_legal_moves(&script);
+        let page = app.with_window(|window, cx| {
+            cx.new(|cx| EndgameDrills::of(vec![drill()], vec!["Basic mates"], window, cx))
+        });
+        app.cx().run_until_parked();
+        app.with_window(|_, cx| {
+            page.update(cx, |page, cx| {
+                assert_eq!(page.drill().id, "kq-vs-k-test");
+                assert!(page.your_turn());
+                assert_eq!(
+                    page.actions(),
+                    [DrillAction::Hint, DrillAction::Flip, DrillAction::Restart]
+                );
+                page.act(DrillAction::TakeBack, cx);
+                assert!(page.moves.is_empty(), "nothing to take back");
+                page.act(DrillAction::Hint, cx);
+            })
+        });
+        app.cx().run_until_parked();
+        app.with_window(|_, cx| {
+            page.update(cx, |page, cx| {
+                assert!(page.hint.is_some(), "the engine's move is shown");
+                page.act(DrillAction::Flip, cx);
+                assert!(page.flipped);
+                page.on_move("d1d2", cx);
+                assert_eq!(page.hint, None, "a move clears the hint");
+                assert!(!page.your_turn(), "Stockfish to move");
+                assert!(page.engine.thinking);
+                page.on_move("d2d8", cx);
+                assert_eq!(page.moves, ["d1d2"], "not your turn");
+            })
+        });
+        app.cx().run_until_parked();
+        app.with_window(|_, cx| {
+            page.update(cx, |page, cx| {
+                assert_eq!(page.moves, ["d1d2", "h8g8"], "the king's one move");
+                page.act(DrillAction::TakeBack, cx);
+                assert!(page.moves.is_empty(), "back to your move");
+            })
+        });
+        app.cx().run_until_parked();
+        app.with_window(|_, cx| {
+            page.update(cx, |page, cx| {
+                page.on_move("d1d2", cx);
+            })
+        });
+        app.cx().run_until_parked();
+        app.with_window(|_, cx| {
+            page.update(cx, |page, cx| {
+                page.on_move("d2d8", cx);
+                let status = page.status();
+                assert!(status.over);
+                assert_eq!(status.success, Some(true));
+                assert!(page.recorded);
+                assert!(!page.actions().contains(&DrillAction::Hint), "over");
+                page.on_move("d8d1", cx);
+                assert_eq!(page.moves.len(), 3, "nothing after the end");
+            })
+        });
+        app.cx().run_until_parked();
+        let saved = script.calls::<calls::SaveRun>();
+        assert_eq!(saved.len(), 1, "{saved:?}");
+        assert_eq!(saved[0][0]["variant"], "kq-vs-k-test");
+        assert_eq!(
+            saved[0][0]["detail"],
+            json!({ "moves": 2, "success": true })
+        );
+        app.with_window(|_, cx| {
+            page.update(cx, |page, cx| {
+                page.act(DrillAction::Restart, cx);
+                assert!(page.moves.is_empty() && !page.recorded && !page.flipped);
+            })
+        });
+    }
+}
