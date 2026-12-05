@@ -18,6 +18,7 @@ pub mod capabilities;
 pub mod connection;
 pub mod disk;
 pub mod download;
+pub mod external_engine;
 pub mod host;
 pub mod ids;
 pub mod loopback;
