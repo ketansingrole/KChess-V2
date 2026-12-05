@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use kchess_contracts::types::{TablebaseProgress, TablebaseStatus};
-use kchess_core::tablebase::{FILES, TableFile, Tablebases, parse_files};
-use kchess_core::usage::Unmetered;
 use kchess_core::{Config, Core, TestSwitches};
+use kchess_core_store::tablebase::{FILES, TableFile, Tablebases, parse_files};
+use kchess_core_store::usage::Unmetered;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 

@@ -4,7 +4,7 @@
 
 use crate::fixtures::{Reply, serve};
 use crate::signed_in::{self, ALICE_LOGIN};
-use kchess_core::store::games;
+use kchess_core_store::store::games;
 use serde_json::{Value, json};
 
 fn bulk() -> Value {

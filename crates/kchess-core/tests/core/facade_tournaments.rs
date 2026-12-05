@@ -531,8 +531,8 @@ async fn two_accounts_joining_one_arena_both_keep_their_place() {
         .core
         .database_for_tests()
         .write(|c| {
-            kchess_core::store::games::add_account(c.db, "Bob", true)?;
-            kchess_core::store::games::import_token_ciphertext(c.db, Some("Bob"), "lip_bob")
+            kchess_core_store::store::games::add_account(c.db, "Bob", true)?;
+            kchess_core_store::store::games::import_token_ciphertext(c.db, Some("Bob"), "lip_bob")
         })
         .unwrap();
     let core = Arc::new(profile.core.clone());
@@ -676,7 +676,7 @@ async fn a_lookup_answered_during_a_join_keeps_the_join() {
                 "until": now + 86_400_000.0,
             }))
             .expect("a joined tournament");
-            kchess_core::store::library::remember_tournament(c.host, c.db, &entry, now)
+            kchess_core_store::store::library::remember_tournament(c.host, c.db, &entry, now)
         })
         .unwrap();
     let join = tokio::spawn({

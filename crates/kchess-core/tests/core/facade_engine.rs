@@ -172,7 +172,7 @@ async fn reviews_are_found_by_variant_reported_and_cancelled() {
     let review = crazyhouse_review();
     let (fen, moves) = (review.fen.clone(), review.moves.clone());
     core.database_for_tests()
-        .write(|c| kchess_core::store::reviews::write_review(c.host, c.db, review))
+        .write(|c| kchess_core_store::store::reviews::write_review(c.host, c.db, review))
         .unwrap();
     let found = core
         .call(
