@@ -17,10 +17,10 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource, PlayerGames};
 
 /// A database file's name: its id and this extension.
-pub const EXTENSION: &str = "kdb";
+pub(crate) const EXTENSION: &str = "kdb";
 
 /// The plies from the start the opening tree covers by default.
-pub const INDEX_DEPTH: u32 = 40;
+pub(crate) const INDEX_DEPTH: u32 = 40;
 
 const MIGRATIONS: &[&str] = &[
     r#"CREATE TABLE meta (
@@ -136,7 +136,7 @@ const MIGRATIONS: &[&str] = &[
 
 /// The games' indexes, built after a new database's games are in: building them once is much
 /// faster than keeping them up to date row by row.
-pub const INDEXES: &str = "
+pub(crate) const INDEXES: &str = "
   CREATE INDEX IF NOT EXISTS games_white ON games (white, date_key);
   CREATE INDEX IF NOT EXISTS games_black ON games (black, date_key);
   CREATE INDEX IF NOT EXISTS games_event ON games (event, date_key);
@@ -148,7 +148,7 @@ pub const INDEXES: &str = "
 
 /// Apply every migration newer than the file's `user_version`, each in its own transaction. A
 /// file a newer release wrote is refused rather than changed.
-pub fn migrate(db: &Connection) -> Result<()> {
+pub(crate) fn migrate(db: &Connection) -> Result<()> {
     sql::migrate(db, MIGRATIONS, NEWER)
 }
 
@@ -204,7 +204,7 @@ pub(crate) fn open_write(path: &Path) -> Result<Connection> {
 
 /// A new file, written alone until it is renamed into place: nothing reads it, and a failure
 /// throws it away, so it needs no journal.
-pub fn create(
+pub(crate) fn create(
     path: &Path,
     name: &str,
     source: DatabaseSource,
@@ -233,7 +233,7 @@ pub fn create(
 }
 
 /// A finished new file made ready to be read: indexed, its journal WAL as every reader expects.
-pub fn finish(db: &Connection) -> Result<()> {
+pub(crate) fn finish(db: &Connection) -> Result<()> {
     db.execute_batch(INDEXES).sql()?;
     db.execute_batch("ANALYZE; PRAGMA journal_mode = WAL;")
         .sql()
@@ -276,7 +276,7 @@ fn player_column(db: &Connection) -> Result<&'static str> {
 
 /// Records the download a player's database was made from, which `info` lists and an update
 /// repeats.
-pub fn set_player(db: &Connection, player: &PlayerGames) -> Result<()> {
+pub(crate) fn set_player(db: &Connection, player: &PlayerGames) -> Result<()> {
     let text = serde_json::to_string(player)
         .map_err(|e| CoreError::wrap("Could not record the player's download", e))?;
     db.execute("UPDATE meta SET player = ?1 WHERE id = 1", [text])
@@ -285,7 +285,7 @@ pub fn set_player(db: &Connection, player: &PlayerGames) -> Result<()> {
 }
 
 /// The database `id` as `gameDbStatus` lists it; None when the file holds no database.
-pub fn info(db: &Connection, id: &str, bytes: u64) -> Result<Option<DatabaseInfo>> {
+pub(crate) fn info(db: &Connection, id: &str, bytes: u64) -> Result<Option<DatabaseInfo>> {
     let meta = db
         .query_row(
             &format!(

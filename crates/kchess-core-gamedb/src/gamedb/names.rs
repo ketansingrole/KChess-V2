@@ -13,7 +13,7 @@ use kchess_contracts::types::{GameDbName, GameDbNameGroup};
 use kchess_domain::gamedb::names::same_players;
 
 /// The most groups a database lists, the most played first.
-pub const GROUPS: usize = 500;
+pub(crate) const GROUPS: usize = 500;
 
 /// Every name the games of `db` hold, with their games.
 fn played(db: &Connection) -> Result<Vec<(String, u64)>> {
@@ -38,7 +38,7 @@ fn played(db: &Connection) -> Result<Vec<(String, u64)>> {
 }
 
 /// The names of `db` that are likely one player's.
-pub fn groups(db: &Connection) -> Result<Vec<GameDbNameGroup>> {
+pub(crate) fn groups(db: &Connection) -> Result<Vec<GameDbNameGroup>> {
     Ok(same_players(&played(db)?)
         .into_iter()
         .take(GROUPS)
@@ -53,7 +53,7 @@ pub fn groups(db: &Connection) -> Result<Vec<GameDbNameGroup>> {
 
 /// Gives the games of each of `names` in the database at `file` the name `into`; answers how
 /// many games changed. The names merged go, with their words.
-pub fn merge(file: &Path, into: &str, names: &[String]) -> Result<u64> {
+pub(crate) fn merge(file: &Path, into: &str, names: &[String]) -> Result<u64> {
     let db = schema::open_write(file)?;
     let id_of = |name: &str| -> Result<Option<i64>> {
         db.query_row("SELECT id FROM players WHERE name = ?1", [name], |row| {

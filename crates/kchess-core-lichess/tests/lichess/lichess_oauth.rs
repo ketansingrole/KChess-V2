@@ -33,8 +33,8 @@ fn query_of(url: &str) -> HashMap<String, String> {
 /// A Lichess service over the fixture origin, with the given host and stores.
 fn service(base: &str, host: &Arc<Recording>, store: Arc<MemoryStore>) -> Arc<Lichess> {
     let policy = Policy::with_timeout(
-        Arc::clone(host) as Arc<dyn kchess_core_lichess::host::Host>,
-        Arc::clone(host) as Arc<dyn kchess_core_lichess::usage::Meter>,
+        Arc::clone(host) as Arc<dyn kchess_core_base::host::Host>,
+        Arc::clone(host) as Arc<dyn kchess_core_store::usage::Meter>,
         http_client(),
         CancellationToken::new(),
         Duration::from_secs(5),
@@ -46,7 +46,7 @@ fn service(base: &str, host: &Arc<Recording>, store: Arc<MemoryStore>) -> Arc<Li
         capabilities,
         store,
         MemoryTokens::with(&[]),
-        Arc::clone(host) as Arc<dyn kchess_core_lichess::host::Host>,
+        Arc::clone(host) as Arc<dyn kchess_core_base::host::Host>,
     ))
 }
 

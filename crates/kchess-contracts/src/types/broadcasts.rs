@@ -129,7 +129,7 @@ pub struct BroadcastInfo {
 
 impl BroadcastInfo {
     /// Nothing said: left out of an answer, as Lichess leaves it out.
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         *self == BroadcastInfo::default()
     }
 }

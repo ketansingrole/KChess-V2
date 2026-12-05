@@ -18,7 +18,7 @@ type ResultText = unsafe extern "C" fn(*mut c_void) -> *const c_char;
 type SetLogLevel = unsafe extern "C" fn(c_int);
 
 /// The loaded library and the functions taken from it.
-pub struct Vosk {
+pub(crate) struct Vosk {
     functions: Functions,
     // Last: the function pointers stay valid only while the library is loaded. `None` for the
     // tests' fakes, which live in this executable.
@@ -87,7 +87,7 @@ impl Functions {
 
 impl Vosk {
     /// Loads libvosk from `path` and silences Kaldi's logging (stdout belongs to the protocol).
-    pub fn load(path: &Path) -> Result<Vosk, String> {
+    pub(crate) fn load(path: &Path) -> Result<Vosk, String> {
         // SAFETY: loading runs the library's initializers; libvosk is the pinned upstream build
         // shipped beside this executable, with no initializers beyond its C++ runtime's.
         let library = unsafe { Library::new(path) }
@@ -100,7 +100,7 @@ impl Vosk {
         })
     }
 
-    pub fn model(&self, path: &Path) -> Result<Model<'_>, String> {
+    pub(crate) fn model(&self, path: &Path) -> Result<Model<'_>, String> {
         let text = path
             .to_str()
             .and_then(|text| CString::new(text).ok())
@@ -116,7 +116,7 @@ impl Vosk {
     }
 }
 
-pub struct Model<'a> {
+pub(crate) struct Model<'a> {
     vosk: &'a Vosk,
     pointer: NonNull<c_void>,
 }
@@ -131,7 +131,11 @@ impl Drop for Model<'_> {
 
 impl Model<'_> {
     /// A recognizer limited to `grammar` (a JSON array of phrases), reporting each word.
-    pub fn recognizer(&self, sample_rate: f32, grammar: &str) -> Result<Recognizer<'_>, String> {
+    pub(crate) fn recognizer(
+        &self,
+        sample_rate: f32,
+        grammar: &str,
+    ) -> Result<Recognizer<'_>, String> {
         let grammar = CString::new(grammar).map_err(|_| "The grammar holds a NUL character.")?;
         // SAFETY: the model pointer is live (borrowed) and `grammar` is NUL-terminated.
         let pointer = unsafe {
@@ -152,7 +156,7 @@ impl Model<'_> {
     }
 }
 
-pub struct Recognizer<'a> {
+pub(crate) struct Recognizer<'a> {
     vosk: &'a Vosk,
     pointer: NonNull<c_void>,
     _model: std::marker::PhantomData<&'a Model<'a>>,
@@ -181,7 +185,7 @@ unsafe fn owned(text: *const c_char) -> String {
 
 impl Recognizer<'_> {
     /// Feeds samples; `Ok(true)` when an utterance ended and `result` holds it.
-    pub fn accept(&mut self, samples: &[i16]) -> Result<bool, String> {
+    pub(crate) fn accept(&mut self, samples: &[i16]) -> Result<bool, String> {
         let length = c_int::try_from(samples.len()).map_err(|_| "Audio chunk too large.")?;
         // SAFETY: `samples` is valid for `length` shorts; the recognizer is live.
         match unsafe {
@@ -197,7 +201,7 @@ impl Recognizer<'_> {
         }
     }
 
-    pub fn result(&mut self) -> String {
+    pub(crate) fn result(&mut self) -> String {
         // SAFETY: the recognizer is live; the string is copied before its next call.
         unsafe {
             owned((self.vosk.functions.recognizer_result)(
@@ -206,7 +210,7 @@ impl Recognizer<'_> {
         }
     }
 
-    pub fn partial(&mut self) -> String {
+    pub(crate) fn partial(&mut self) -> String {
         // SAFETY: as `result`.
         unsafe {
             owned((self.vosk.functions.recognizer_partial_result)(
@@ -215,7 +219,7 @@ impl Recognizer<'_> {
         }
     }
 
-    pub fn finish(&mut self) -> String {
+    pub(crate) fn finish(&mut self) -> String {
         // SAFETY: as `result`.
         unsafe {
             owned((self.vosk.functions.recognizer_final_result)(

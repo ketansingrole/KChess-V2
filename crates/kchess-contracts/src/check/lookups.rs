@@ -146,7 +146,7 @@ impl Validate for LookupOptions {
 
 /// `positionLookup`'s arguments together: the position is one of the filters' variant, by that
 /// variant's rules.
-pub fn position_lookup(
+pub(crate) fn position_lookup(
     (kind, fen, options): &(PositionLookupKind, Fen, Option<LookupOptions>),
 ) -> Result<(), Refusal> {
     let player = options

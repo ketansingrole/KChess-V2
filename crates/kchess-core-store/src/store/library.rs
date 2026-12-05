@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::sql::Sql as _;
 use crate::host::{Host, Level};
 use kchess_contracts::error::{CoreError, ErrorKind, Result};
-use kchess_domain::js::{self, utf16_len};
+use kchess_domain::js::utf16_len;
 use kchess_domain::library::{MAX_ARCHIVED_GAMES, MAX_MISTAKES};
 use kchess_domain::misc::MAX_DOCUMENT;
 use kchess_domain::misc::value::J;
@@ -70,7 +70,7 @@ pub fn remove_archived_game(db: &Connection, id: &str) -> Result<()> {
 }
 
 /// A session save refused because the profile's session changed since the frontend read it.
-pub const STALE_SESSION: &str =
+pub(crate) const STALE_SESSION: &str =
     "This game was continued elsewhere. Open it again to see the latest moves.";
 
 /// Saves a page's unfinished session over `based_on`, the session as the frontend last read or
@@ -104,7 +104,7 @@ fn as_value(session: Option<&SessionDocument>) -> Value {
 }
 
 /// Saves a page's unfinished session (`value`, already validated for `kind`).
-pub fn save_session(db: &Connection, kind: SessionKind, value: Value) -> Result<()> {
+pub(crate) fn save_session(db: &Connection, kind: SessionKind, value: Value) -> Result<()> {
     let kind = kind.as_str();
     let encoded = encode_session(kind, &value);
     write_document(
@@ -123,11 +123,6 @@ fn whole(n: f64) -> serde_json::Number {
     } else {
         serde_json::Number::from_f64(n).unwrap_or_else(|| 0.into())
     }
-}
-
-/// Whether an optional JSON value is set and not false, 0, NaN, an empty string or null.
-pub fn truthy(value: Option<&Value>) -> bool {
-    !js::falsy(value)
 }
 
 pub(crate) fn keep_last<T>(mut items: Vec<T>, n: usize) -> Vec<T> {
@@ -232,7 +227,7 @@ pub fn add_mistakes(
 
 /// The most drills one kind of tactic adds at a time, so practising it never pushes many older
 /// drills out of the library.
-pub const TACTIC_DRILLS: usize = 30;
+pub(crate) const TACTIC_DRILLS: usize = 30;
 
 /// Drills of `tactic` alone from the player's mistakes and blunders in the reviewed games of
 /// `query`, the newest games first and `TACTIC_DRILLS` new ones at most; drills already saved

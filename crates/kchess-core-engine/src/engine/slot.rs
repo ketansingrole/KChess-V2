@@ -44,7 +44,7 @@ pub(crate) struct EngineSlot {
 }
 
 impl EngineSlot {
-    pub fn new(ctx: EngineContext, idle_after: Duration) -> Arc<EngineSlot> {
+    pub(crate) fn new(ctx: EngineContext, idle_after: Duration) -> Arc<EngineSlot> {
         Arc::new(EngineSlot {
             ctx,
             idle_after,
@@ -54,7 +54,7 @@ impl EngineSlot {
 
     /// The engine for `configured`, or the bundled Fairy-Stockfish for a variant other than
     /// Chess960; refused when it is not ready.
-    pub async fn locate(&self, configured: &str, variant: bool) -> Result<Located> {
+    pub(crate) async fn locate(&self, configured: &str, variant: bool) -> Result<Located> {
         let ctx = &self.ctx;
         let status = if variant {
             variant_engine_status(&*ctx.host, &ctx.locations).await
@@ -82,7 +82,11 @@ impl EngineSlot {
     /// left between the work's check and its open had its slot closed with nothing in it, then a
     /// new engine started and an idle countdown that outlived the client. `cancelled` takes no
     /// lock that a stop holds while it closes the slot (`Search::stop_engine` holds its state's).
-    pub fn open(&self, located: &Located, cancelled: impl FnOnce() -> bool) -> Result<OpenEngine> {
+    pub(crate) fn open(
+        &self,
+        located: &Located,
+        cancelled: impl FnOnce() -> bool,
+    ) -> Result<OpenEngine> {
         let mut state = lock(&self.state);
         if cancelled() {
             return Err(aborted());
@@ -106,13 +110,13 @@ impl EngineSlot {
     }
 
     /// Stops the idle countdown: work is about to use the engine.
-    pub fn keep(&self) {
+    pub(crate) fn keep(&self) {
         clear_timer(&mut lock(&self.state).idle);
     }
 
     /// Starts the idle countdown, after which the engine closes. With no engine open there is
     /// nothing to count down.
-    pub fn release(self: &Arc<Self>) {
+    pub(crate) fn release(self: &Arc<Self>) {
         let mut state = lock(&self.state);
         if state.engine.is_none() {
             return;
@@ -128,7 +132,7 @@ impl EngineSlot {
     }
 
     /// Closes the engine and stops the idle countdown.
-    pub fn close(&self) {
+    pub(crate) fn close(&self) {
         let mut state = lock(&self.state);
         clear_timer(&mut state.idle);
         if let Some(engine) = state.engine.take() {
@@ -137,7 +141,7 @@ impl EngineSlot {
     }
 
     /// No engine is open, or the open one has not failed.
-    pub fn healthy(&self) -> bool {
+    pub(crate) fn healthy(&self) -> bool {
         lock(&self.state)
             .engine
             .as_ref()

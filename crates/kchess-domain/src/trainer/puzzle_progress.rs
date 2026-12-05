@@ -49,7 +49,7 @@ impl Outcome {
     }
 
     /// A solved puzzle, with or without a hint: what the day streak counts.
-    pub fn solved(self) -> bool {
+    pub(crate) fn solved(self) -> bool {
         matches!(self, Outcome::Solved | Outcome::Hinted)
     }
 }
@@ -107,7 +107,7 @@ pub fn moves(outcome: Outcome, verdict: &Verdict) -> (u32, u32) {
     (verdict.found, verdict.found + verdict.wrong)
 }
 
-pub use crate::calendar::day_number;
+pub(crate) use crate::calendar::day_number;
 
 /// The day streak: consecutive calendar days with a solved puzzle.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]

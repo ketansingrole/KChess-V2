@@ -30,8 +30,8 @@ pub(crate) fn service(
     tokens: Arc<MemoryTokens>,
 ) -> Arc<Lichess> {
     let policy = Policy::with_timeout(
-        Arc::clone(host) as Arc<dyn kchess_core_lichess::host::Host>,
-        Arc::clone(host) as Arc<dyn kchess_core_lichess::usage::Meter>,
+        Arc::clone(host) as Arc<dyn kchess_core_base::host::Host>,
+        Arc::clone(host) as Arc<dyn kchess_core_store::usage::Meter>,
         http_client(),
         CancellationToken::new(),
         Duration::from_secs(5),
@@ -42,7 +42,7 @@ pub(crate) fn service(
         capabilities_for(host),
         store,
         tokens,
-        Arc::clone(host) as Arc<dyn kchess_core_lichess::host::Host>,
+        Arc::clone(host) as Arc<dyn kchess_core_base::host::Host>,
     ))
 }
 
@@ -817,8 +817,8 @@ async fn a_synced_page_saves_its_reviews_with_its_games() {
     let client = LichessClient::with_base(
         &fixture.base,
         Policy::with_timeout(
-            Arc::clone(&host) as Arc<dyn kchess_core_lichess::host::Host>,
-            Arc::clone(&host) as Arc<dyn kchess_core_lichess::usage::Meter>,
+            Arc::clone(&host) as Arc<dyn kchess_core_base::host::Host>,
+            Arc::clone(&host) as Arc<dyn kchess_core_store::usage::Meter>,
             http_client(),
             CancellationToken::new(),
             Duration::from_secs(5),
@@ -829,7 +829,7 @@ async fn a_synced_page_saves_its_reviews_with_its_games() {
         capabilities_for(&host),
         Arc::new(PageOnly(Arc::clone(&store))),
         tokens,
-        Arc::clone(&host) as Arc<dyn kchess_core_lichess::host::Host>,
+        Arc::clone(&host) as Arc<dyn kchess_core_base::host::Host>,
     );
     lichess.sync_games(Some("Alice")).await.unwrap();
     assert_eq!(store.games.lock().unwrap().len(), 1);
@@ -1150,7 +1150,7 @@ async fn a_failure_that_is_not_about_the_login_is_not_asked_again_anonymously() 
 /// it has a review or ended a day ago, and a game still being played never is.
 #[tokio::test]
 async fn only_finished_games_lichess_has_had_time_to_analyse_are_settled() {
-    let recent = kchess_core_lichess::time::now_ms();
+    let recent = kchess_core_base::time::now_ms();
     let mut playing = game_json("Playing1", 5_000_000, "Alice", "Bob");
     playing["status"] = json!("started");
     let page = [

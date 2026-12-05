@@ -24,7 +24,7 @@ pub enum J {
 
 impl J {
     /// The property `key` of an object, present even when its value is `undefined`.
-    pub fn get(&self, key: &str) -> Option<&J> {
+    pub(crate) fn get(&self, key: &str) -> Option<&J> {
         match self {
             J::Obj(fields) => fields.iter().find(|(k, _)| k == key).map(|(_, v)| v),
             _ => None,
@@ -39,7 +39,7 @@ impl J {
     }
 
     /// JavaScript truthiness (`!!value`).
-    pub fn truthy(&self) -> bool {
+    pub(crate) fn truthy(&self) -> bool {
         match self {
             J::Undef | J::Null => false,
             J::Bool(b) => *b,
@@ -50,7 +50,7 @@ impl J {
     }
 
     /// Whether `typeof value === 'object'` holds (`null` aside, which callers check first).
-    pub fn is_object(&self) -> bool {
+    pub(crate) fn is_object(&self) -> bool {
         matches!(self, J::Arr(_) | J::Obj(_) | J::Bytes { .. })
     }
 
@@ -77,7 +77,7 @@ impl J {
 
 /// A number as JSON. Integral numbers go out as integers, as `JSON.stringify` writes them, so a
 /// consumer reading an integer (an id, a page) accepts the normalized value.
-pub fn number_value(n: f64) -> serde_json::Value {
+pub(crate) fn number_value(n: f64) -> serde_json::Value {
     use serde_json::Value;
     if n.is_finite() && n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0 {
         Value::from(n as i64)
@@ -88,10 +88,10 @@ pub fn number_value(n: f64) -> serde_json::Value {
 
 /// `#[serde(with = "whole")]`: a value written with its integral numbers as integers, as the
 /// stored documents keep them (see [`integral`]); read as it is.
-pub mod whole {
+pub(crate) mod whole {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-    pub fn serialize<T: Serialize, S: Serializer>(
+    pub(crate) fn serialize<T: Serialize, S: Serializer>(
         value: &T,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
@@ -99,7 +99,7 @@ pub mod whole {
         super::integral(value).serialize(serializer)
     }
 
-    pub fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+    pub(crate) fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
         deserializer: D,
     ) -> Result<T, D::Error> {
         T::deserialize(deserializer)
@@ -122,7 +122,7 @@ pub fn integral(value: serde_json::Value) -> serde_json::Value {
 /// The own enumerable entries of a value, as `Object.keys`/spread see them: an object's fields, an
 /// array's items by index, a `Uint8Array`'s bytes by index (the first four are kept, which is all a
 /// key check can see), a string's code units by index.
-pub fn own_entries(v: J) -> Vec<(String, J)> {
+pub(crate) fn own_entries(v: J) -> Vec<(String, J)> {
     match v {
         J::Obj(fields) => fields,
         J::Arr(items) => items

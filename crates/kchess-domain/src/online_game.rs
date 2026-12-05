@@ -4,7 +4,7 @@
 //! host read at that moment (`Ctx`).
 
 pub mod connection;
-pub mod events;
+pub(crate) mod events;
 pub mod model;
 pub mod server;
 

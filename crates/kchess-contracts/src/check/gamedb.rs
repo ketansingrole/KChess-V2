@@ -68,7 +68,7 @@ pub struct RepertoireSteps(pub Vec<crate::types::RepertoireStep>);
 /// The most positions of a repertoire checked at once.
 pub const MOST_STEPS: usize = 2_000;
 /// The most moves a repertoire plays from one position.
-pub const MOST_STEP_MOVES: usize = 32;
+pub(crate) const MOST_STEP_MOVES: usize = 32;
 
 impl Validate for RepertoireSteps {
     fn validate(value: Value) -> Result<Self, Refusal> {

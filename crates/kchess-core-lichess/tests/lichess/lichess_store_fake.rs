@@ -5,10 +5,10 @@
 
 use std::sync::Arc;
 
-use kchess_core_lichess::host::Config;
+use kchess_core_base::host::Config;
 use kchess_core_lichess::lichess::accounts::LichessStore;
 use kchess_core_lichess::lichess::adapters::DbLichessStore;
-use kchess_core_lichess::store::Database;
+use kchess_core_store::store::Database;
 use serde_json::json;
 
 use crate::fixtures::{MemoryStore, Recording};

@@ -103,7 +103,8 @@ impl Today {
     }
 
     /// The repertoire lines due, in every repertoire.
-    pub fn lines(&self) -> usize {
+    #[cfg(test)]
+    pub(crate) fn lines(&self) -> usize {
         self.repertoires
             .iter()
             .map(|repertoire| repertoire.due)
