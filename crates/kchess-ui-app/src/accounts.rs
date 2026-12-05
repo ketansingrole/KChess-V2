@@ -9,6 +9,7 @@ use crate::log::ResultExt as _;
 use crate::prefs::ViewPreference;
 use futures::FutureExt as _;
 use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::select::SelectState;
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, SharedString, Window};
 use kchess_contracts::Level;
 use kchess_contracts::calls;
@@ -18,6 +19,7 @@ use kchess_contracts::types::{
     Reply, UsageReport,
 };
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
+use kchess_ui::widgets::Choice;
 
 use crate::core::{Answer, AppCore, Edits, Reads};
 use crate::loading::{Epoch, Turn};
@@ -148,6 +150,20 @@ impl Accounts {
             .iter()
             .filter(|account| account.connected)
             .map(|account| account.username.clone())
+            .collect()
+    }
+
+    /// Every account kept here, then the Chess.com players (`name@chess.com`): what a picker of
+    /// synced games offers.
+    pub fn with_chesscom(&self) -> Vec<String> {
+        self.all()
+            .iter()
+            .map(|account| account.username.clone())
+            .chain(
+                self.chesscom()
+                    .iter()
+                    .map(|player| kchess_domain::chesscom::account_of(&player.username)),
+            )
             .collect()
     }
 
@@ -983,6 +999,38 @@ pub fn active_account(accounts: &[kchess_contracts::types::Account], cx: &App) -
 /// Which connected account plays.
 pub fn set_active_account(account: &str, cx: &mut App) {
     crate::prefs::set(cx, ViewPreference::OnlineAccount(Some(account.to_string())));
+}
+
+/// An account as a picker names it: `@name`, a Chess.com player's `@name · Chess.com`.
+pub fn account_label(account: &str) -> String {
+    match kchess_domain::chesscom::username_of(account) {
+        Some(player) => format!("@{player} · Chess.com"),
+        None => format!("@{account}"),
+    }
+}
+
+/// An account picker's choices: each of `accounts` by its name, labelled `account_label`.
+pub fn account_choices<'a>(accounts: impl IntoIterator<Item = &'a String>) -> Vec<Choice> {
+    accounts
+        .into_iter()
+        .map(|name| Choice::new(name.clone(), account_label(name)))
+        .collect()
+}
+
+/// Gives an account picker its `choices` and selects `selected`. Done as the accounts change,
+/// never while drawing: a Select told its items asks for its page to be drawn again.
+pub fn fill_account_select(
+    select: &Entity<SelectState<Vec<Choice>>>,
+    choices: Vec<Choice>,
+    selected: &str,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let selected = SharedString::from(selected.to_string());
+    select.update(cx, |state, cx| {
+        state.set_items(choices, window, cx);
+        state.set_selected_value(&selected, window, cx);
+    });
 }
 
 /// What the app does when accounts change, which this crate cannot do itself: tell the online

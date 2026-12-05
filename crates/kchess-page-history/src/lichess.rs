@@ -402,29 +402,16 @@ impl HistoryPage {
 
     /// The accounts the filter offers, kept up to date with the account store (as it changes).
     pub(super) fn sync_account_choices(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let store = crate::accounts::handle(cx).read(cx);
-        let accounts: Vec<String> = store
-            .all()
-            .iter()
-            .map(|account| account.username.clone())
-            .chain(
-                store
-                    .chesscom()
-                    .iter()
-                    .map(|player| kchess_domain::chesscom::account_of(&player.username)),
-            )
-            .collect();
-        let mut items = vec![Choice::new("all", "All accounts")];
-        items.extend(
-            accounts
-                .iter()
-                .map(|name| Choice::new(name.clone(), name.clone())),
+        let accounts = crate::accounts::handle(cx).read(cx).with_chesscom();
+        let mut choices = vec![Choice::new("all", "All accounts")];
+        choices.extend(crate::accounts::account_choices(&accounts));
+        crate::accounts::fill_account_select(
+            &self.lichess.account_select,
+            choices,
+            &self.lichess.account,
+            window,
+            cx,
         );
-        let chosen = self.lichess.account.clone();
-        self.lichess.account_select.update(cx, |state, cx| {
-            state.set_items(items, window, cx);
-            state.set_selected_value(&SharedString::from(chosen), window, cx);
-        });
     }
 
     pub(super) fn render_lichess_open(

@@ -217,17 +217,14 @@ impl PuzzleStats {
         cx: &mut Context<Self>,
     ) {
         if accounts != self.accounts {
-            let items: Vec<Choice> = accounts
-                .iter()
-                .map(|name| Choice::new(name.clone(), name.clone()))
-                .collect();
+            let items = crate::accounts::account_choices(&accounts);
             self.account_select
                 .update(cx, |state, cx| state.set_items(items, window, cx));
             self.accounts = accounts;
         }
-        let chosen = account.clone();
+        let chosen = SharedString::from(account.clone());
         self.account_select.update(cx, |state, cx| {
-            state.set_selected_value(&SharedString::from(chosen), window, cx)
+            state.set_selected_value(&chosen, window, cx)
         });
         self.account = account;
         self.load(cx);

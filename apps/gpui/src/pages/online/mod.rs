@@ -326,16 +326,9 @@ impl OnlinePage {
 
     fn sync_accounts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let accounts = crate::accounts::handle(cx).read(cx);
-        let connected = accounts.connected();
+        let choices = crate::accounts::account_choices(&accounts.connected());
         let active = accounts.active(cx).unwrap_or_default();
-        let items: Vec<Choice> = connected
-            .iter()
-            .map(|name| Choice::new(name.clone(), format!("@{name}")))
-            .collect();
-        self.account_select.update(cx, |select, cx| {
-            select.set_items(items, window, cx);
-            select.set_selected_value(&SharedString::from(active), window, cx);
-        });
+        crate::accounts::fill_account_select(&self.account_select, choices, &active, window, cx);
         cx.notify();
     }
 
