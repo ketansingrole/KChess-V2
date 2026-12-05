@@ -182,7 +182,7 @@ impl Chesscom {
             host.transport(),
         )
         .map_err(|cause| {
-            kchess_contracts::error::CoreError::new(format!("Could not start HTTP: {cause}"))
+            kchess_contracts::error::CoreError::wrap("Could not start a connection.", cause)
         })?;
         Ok(Chesscom {
             http,

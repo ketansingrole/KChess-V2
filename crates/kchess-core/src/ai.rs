@@ -301,7 +301,7 @@ impl Ai {
         transport: Option<std::sync::Arc<dyn crate::net::Transport>>,
     ) -> Result<Ai> {
         let client = crate::net::Http::build(http_client_builder(), None, None, transport)
-            .map_err(|cause| CoreError::new(format!("Could not start HTTP: {cause}")))?;
+            .map_err(|cause| CoreError::wrap("Could not start a connection.", cause))?;
         Ok(Ai {
             client,
             callback_port: if origin.is_some() { 0 } else { FIRST_PORT },
@@ -343,7 +343,7 @@ impl Ai {
     /// The address the browser opens.
     pub fn authorize_url(&self, attempt: &Attempt) -> Result<String> {
         let mut url = reqwest::Url::parse(&format!("{}/api/accounts/authorize", self.auth))
-            .map_err(|cause| CoreError::new(format!("Invalid sign-in address: {cause}")))?;
+            .map_err(|cause| CoreError::wrap("Invalid sign-in address.", cause))?;
         {
             let mut query = url.query_pairs_mut();
             query.append_pair(

@@ -114,11 +114,11 @@ pub(crate) fn write_pgn(
         };
         out.write_all(pgn.trim_end().as_bytes())
             .and_then(|()| out.write_all(b"\n\n"))
-            .map_err(|cause| CoreError::wrap("Could not write the games", cause))?;
+            .map_err(|cause| CoreError::wrap("Could not write the games.", cause))?;
         written += 1;
     }
     out.flush()
-        .map_err(|cause| CoreError::wrap("Could not write the games", cause))?;
+        .map_err(|cause| CoreError::wrap("Could not write the games.", cause))?;
     Ok(written)
 }
 

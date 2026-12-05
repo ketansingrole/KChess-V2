@@ -634,7 +634,7 @@ pub(crate) fn in_memory<T>(work: impl FnOnce(&StoreContext) -> T) -> T {
 /// cache, migrations, then 0600 permissions.
 pub fn open(path: &Path, host: &dyn Host) -> Result<Connection> {
     let db = Connection::open(path)
-        .map_err(|e| kchess_contracts::error::CoreError::wrap("Could not open the database", e))?;
+        .map_err(|e| kchess_contracts::error::CoreError::wrap("Could not open the database.", e))?;
     db.execute_batch(
         "PRAGMA busy_timeout = 5000;
          PRAGMA journal_mode = WAL;

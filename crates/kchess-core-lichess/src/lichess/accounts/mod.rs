@@ -294,7 +294,7 @@ struct PerfRatingRaw {
 /// What Lichess sent (or the cache kept of it) read as `T`.
 fn decoded<T: serde::de::DeserializeOwned>(raw: &Value, what: &str) -> CoreResult<T> {
     T::deserialize(raw)
-        .map_err(|cause| CoreError::new(format!("Lichess sent an unreadable {what}: {cause}")))
+        .map_err(|cause| CoreError::wrap(format!("Lichess sent an unreadable {what}."), cause))
 }
 
 pub(super) fn profile_key(username: &str, kind: &str) -> String {
@@ -1167,7 +1167,7 @@ impl Lichess {
 /// A game record Lichess sent, read as a game.
 pub(crate) fn read_game(value: &Value) -> CoreResult<GameJson> {
     GameJson::deserialize(value)
-        .map_err(|cause| CoreError::new(format!("Lichess sent an unreadable game record: {cause}")))
+        .map_err(|cause| CoreError::wrap("Lichess sent an unreadable game record.", cause))
 }
 
 /// Lichess's generic 404 becomes a message that names the user.

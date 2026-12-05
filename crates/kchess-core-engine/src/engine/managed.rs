@@ -366,7 +366,7 @@ async fn install(
     let staging = tempfile::Builder::new()
         .prefix("kchess-stockfish-")
         .tempdir()
-        .map_err(|cause| CoreError::new(format!("Could not create a staging folder: {cause}")))?;
+        .map_err(|cause| CoreError::wrap("Could not create a staging folder.", cause))?;
     let archive = staging.path().join(&download.name);
     let (digest, received) =
         download_archive(&*location.meter, &client, &download.url, &archive, cancel).await?;
@@ -386,7 +386,7 @@ async fn install(
 
     tokio::fs::create_dir_all(&dir)
         .await
-        .map_err(|cause| CoreError::wrap("Could not create the Stockfish folder", cause))?;
+        .map_err(|cause| CoreError::wrap("Could not create the Stockfish folder.", cause))?;
     let path = dir.join(executable_name());
     let pending = dir.join(format!("{}.pending", executable_name()));
     let pending_version = dir.join(format!("{VERSION_FILE}.pending"));
@@ -394,14 +394,14 @@ async fn install(
     let prepared = async {
         tokio::fs::copy(&source, &pending)
             .await
-            .map_err(|cause| CoreError::wrap("Could not stage the Stockfish executable", cause))?;
+            .map_err(|cause| CoreError::wrap("Could not stage the Stockfish executable.", cause))?;
         set_executable(&pending)?;
         // Verify UCI before replacing the working engine; this catches wrong architecture and
         // broken downloads.
         probe_engine(&pending).await?;
         tokio::fs::write(&pending_version, &version_text)
             .await
-            .map_err(|cause| CoreError::wrap("Could not stage the Stockfish version", cause))
+            .map_err(|cause| CoreError::wrap("Could not stage the Stockfish version.", cause))
     }
     .await;
     if let Err(error) = prepared {
@@ -525,10 +525,10 @@ async fn publish(
         tokio::task::spawn_blocking(move || {
             let _guards = (held, suspended, keep_alive);
             std::fs::rename(&pending, &path).map_err(|cause| {
-                CoreError::wrap("Could not replace the Stockfish executable", cause)
+                CoreError::wrap("Could not replace the Stockfish executable.", cause)
             })?;
             std::fs::rename(&pending_version, &version_path)
-                .map_err(|cause| CoreError::wrap("Could not record the Stockfish version", cause))
+                .map_err(|cause| CoreError::wrap("Could not record the Stockfish version.", cause))
         })
     };
     let committed = renamed
@@ -655,17 +655,17 @@ async fn download_archive(
     .await?;
     let mut file = tokio::fs::File::create(archive)
         .await
-        .map_err(|cause| CoreError::wrap("Could not stage the Stockfish download", cause))?;
+        .map_err(|cause| CoreError::wrap("Could not stage the Stockfish download.", cause))?;
     let mut hasher = Sha256::new();
     while let Some(chunk) = body.next().await? {
         hasher.update(&chunk);
         file.write_all(&chunk)
             .await
-            .map_err(|cause| CoreError::wrap("Could not stage the Stockfish download", cause))?;
+            .map_err(|cause| CoreError::wrap("Could not stage the Stockfish download.", cause))?;
     }
     file.flush()
         .await
-        .map_err(|cause| CoreError::wrap("Could not stage the Stockfish download", cause))?;
+        .map_err(|cause| CoreError::wrap("Could not stage the Stockfish download.", cause))?;
     Ok((hex(&hasher.finalize()), body.received()))
 }
 
@@ -736,9 +736,9 @@ fn extract(
     cancel: Option<&CancellationToken>,
 ) -> Result<()> {
     fs::create_dir_all(root)
-        .map_err(|cause| CoreError::wrap("Could not extract the Stockfish archive", cause))?;
+        .map_err(|cause| CoreError::wrap("Could not extract the Stockfish archive.", cause))?;
     let file = fs::File::open(archive)
-        .map_err(|cause| CoreError::wrap("Could not read the Stockfish archive", cause))?;
+        .map_err(|cause| CoreError::wrap("Could not read the Stockfish archive.", cause))?;
     let to = archive::Unpack {
         root,
         budget: MAX_EXTRACTED_BYTES,
@@ -754,7 +754,7 @@ fn extract(
     };
     unpacked.map(|_| ()).map_err(|refusal| match refusal {
         Refusal::Unreadable(cause) => {
-            CoreError::new(format!("Could not extract the Stockfish archive: {cause}"))
+            CoreError::wrap("Could not extract the Stockfish archive.", cause)
         }
         Refusal::Link => CoreError::new("Stockfish archive contains a link."),
         Refusal::UnsafePath | Refusal::Outside => {
@@ -763,7 +763,7 @@ fn extract(
         Refusal::Unsupported => CoreError::new("Stockfish archive contains an unsupported entry."),
         Refusal::TooLarge => CoreError::new("Stockfish archive is unexpectedly large."),
         Refusal::Cancelled => CoreError::new("Stockfish archive could not be extracted."),
-        Refusal::Io(cause) => CoreError::wrap("Could not extract the Stockfish archive", cause),
+        Refusal::Io(cause) => CoreError::wrap("Could not extract the Stockfish archive.", cause),
     })
 }
 
@@ -771,14 +771,14 @@ fn extract(
 /// documentation. Links are not followed.
 fn find_binary(root: &Path) -> Result<Option<PathBuf>> {
     let entries = fs::read_dir(root).map_err(|cause| {
-        CoreError::wrap("Could not read the extracted Stockfish archive", cause)
+        CoreError::wrap("Could not read the extracted Stockfish archive.", cause)
     })?;
     for entry in entries {
         let entry = entry.map_err(|cause| {
-            CoreError::wrap("Could not read the extracted Stockfish archive", cause)
+            CoreError::wrap("Could not read the extracted Stockfish archive.", cause)
         })?;
         let file_type = entry.file_type().map_err(|cause| {
-            CoreError::wrap("Could not read the extracted Stockfish archive", cause)
+            CoreError::wrap("Could not read the extracted Stockfish archive.", cause)
         })?;
         let path = entry.path();
         if file_type.is_dir() {
@@ -819,7 +819,7 @@ fn set_executable(path: &Path) -> Result<()> {
     {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).map_err(|cause| {
-            CoreError::wrap("Could not make the Stockfish executable runnable", cause)
+            CoreError::wrap("Could not make the Stockfish executable runnable.", cause)
         })?;
     }
     #[cfg(not(unix))]

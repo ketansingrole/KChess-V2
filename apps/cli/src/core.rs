@@ -106,8 +106,16 @@ impl CoreClient {
 }
 
 /// A core error as the command line tells it: the core's advice names the app's Settings, which
-/// share this profile; the command line's own way to the same fix follows it.
+/// share this profile; the command line's own way to the same fix follows it. The cause behind
+/// the message (`CoreError::detail`) goes to the diagnostics on stderr, beside the message.
 fn told(error: &CoreError) -> String {
+    told_with(error, log)
+}
+
+fn told_with(error: &CoreError, log: impl Fn(Level, &str, &str)) -> String {
+    if error.detail.is_some() {
+        log(Level::Warn, "core", &format!("{error:#}"));
+    }
     let fix = match error.kind {
         Some(ErrorKind::Login) => "From the command line: `kchess-cli login`.",
         Some(ErrorKind::NoEngine) => "From the command line: --engine <path>.",
@@ -192,6 +200,36 @@ mod tests {
         assert_eq!(
             answer(HostRequest::Focus, Browser::Open, open),
             HostReply::Error("The command line cannot answer focus.".into())
+        );
+    }
+
+    /// A wrapped failure is told in plain words, and the cause behind it goes to the diagnostics.
+    #[test]
+    fn a_failures_cause_goes_to_the_diagnostics_beside_its_plain_words() {
+        let lines = std::cell::RefCell::new(Vec::new());
+        let log = |level: Level, scope: &str, message: &str| {
+            lines
+                .borrow_mut()
+                .push(format!("{} [{scope}] {message}", level.name()));
+        };
+        let wrapped = CoreError::wrap(
+            "Could not start the engine.",
+            "Permission denied (os error 13)",
+        )
+        .with_kind(ErrorKind::NoEngine);
+        assert_eq!(
+            told_with(&wrapped, log),
+            "Could not start the engine. From the command line: --engine <path>."
+        );
+        assert_eq!(
+            *lines.borrow(),
+            ["warn [core] Could not start the engine. (Permission denied (os error 13))"]
+        );
+        assert_eq!(told_with(&CoreError::new("No."), log), "No.");
+        assert_eq!(
+            lines.borrow().len(),
+            1,
+            "a failure without a cause logs nothing"
         );
     }
 
