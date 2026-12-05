@@ -88,6 +88,7 @@ impl<V: Resumes> SessionSaver<V> {
                 async move { (kind, read.await) }
             })
             .collect();
+        // gpui-lints: allow(unguarded_answer) read once, as the view is built: no later read can overtake it
         cx.spawn_in(window, async move |this, cx| {
             let reads = futures::future::join_all(reads).await;
             let own = reads

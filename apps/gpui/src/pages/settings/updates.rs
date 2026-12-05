@@ -555,6 +555,7 @@ impl SettingsPage {
         let server = cx
             .global::<crate::core::AppCore>()
             .request(kchess_contracts::calls::LichessServer {});
+        // gpui-lints: allow(unguarded_answer) the server's version does not change, so any answer is as good as the latest
         cx.spawn(async move |this, cx| {
             let Some(server) = server.await.warn_on_err() else {
                 return;

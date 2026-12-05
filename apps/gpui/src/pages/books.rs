@@ -168,6 +168,8 @@ pub struct BooksPage {
     board: Entity<ChessBoard>,
     engine: PositionEngine,
     engine_ready: bool,
+    /// The engine's readiness being asked for: replaced, so cancelled, by the next ask.
+    engine_status: Option<Task<()>>,
     split: Entity<ResizableState>,
     stack: Entity<ResizableState>,
     shown: bool,
@@ -250,6 +252,7 @@ impl BooksPage {
             board,
             engine: PositionEngine::default(),
             engine_ready: false,
+            engine_status: None,
             split,
             stack,
             shown: false,
@@ -272,7 +275,7 @@ impl BooksPage {
         let status = cx
             .global::<AppCore>()
             .request(calls::EngineStatus { variant: None });
-        cx.spawn(async move |this, cx| {
+        self.engine_status = Some(cx.spawn(async move |this, cx| {
             let ready = status
                 .await
                 .warn_on_err()
@@ -282,8 +285,7 @@ impl BooksPage {
                 this.engine_changed(cx);
             })
             .ok();
-        })
-        .detach();
+        }));
     }
 
     fn detach(&mut self, cx: &mut Context<Self>) {

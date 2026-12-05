@@ -354,6 +354,7 @@ impl StudiesPage {
             account: Username(account.clone()),
             id: LichessId(item.id.clone()),
         });
+        // gpui-lints: allow(unguarded_answer) one download at a time: `busy` hides the button until it ends
         cx.spawn_in(window, async move |this, cx| {
             let modified = modified.await;
             this.update_in(cx, |this, window, cx| match modified {
