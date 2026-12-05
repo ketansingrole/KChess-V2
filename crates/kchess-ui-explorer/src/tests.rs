@@ -379,6 +379,34 @@ fn only_the_game_opened_last_reaches_the_analysis_board(cx: &mut gpui_kit::TestA
     assert_eq!(*asked.opened.borrow(), ["[Site \"gameB\"] *"]);
 }
 
+/// Two listed games guessed one after the other: only the later is guessed, whichever PGN
+/// arrives first. Game A asked for, then game B, opened Guess the move on B and then on A.
+#[gpui_kit::test]
+fn only_the_game_guessed_last_opens(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, script) = Started::scripted(cx);
+    script.on::<calls::ExportGame>(|call| Ok(call.id.0));
+    let (explorer, asked) = explorer_with_pages(&mut app);
+    let held = script.hold::<calls::ExportGame>();
+    app.with_window(|window, cx| {
+        explorer.update(cx, |explorer, cx| {
+            explorer.guess_game(listed("gameA", None), window, cx);
+            explorer.guess_game(listed("gameB", None), window, cx);
+        })
+    });
+    app.cx().run_until_parked();
+    held.release_one(1);
+    app.cx().run_until_parked();
+    held.release_one(0);
+    app.cx().run_until_parked();
+    assert_eq!(
+        *asked.followed.borrow(),
+        [Link::GuessMoves {
+            pgn: "gameB".into(),
+            side: Some(Color::White),
+        }]
+    );
+}
+
 /// Guessing a listed game's moves follows a link to Guess the move, as the side that won and
 /// as White after a draw, without naming Practice.
 #[gpui_kit::test]
