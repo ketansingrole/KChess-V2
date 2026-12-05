@@ -4,17 +4,17 @@
 //! taking the engine from a running review.
 
 use crate::support;
-use kchess_core::time::now_ms;
+use kchess_core_engine::time::now_ms;
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kchess_core::engine::review::{
+use kchess_core_engine::engine::review::{
     Pause, ReviewEval, ReviewRequest, ReviewStore, Reviews, StoredReview,
 };
-use kchess_core::engine::scheduler::Scheduler;
-use kchess_core::engine::search::Search;
+use kchess_core_engine::engine::scheduler::Scheduler;
+use kchess_core_engine::engine::search::Search;
 use serde_json::{Map, json};
 use support::reviews::{GameRow, ReviewDb, ScriptedHost, settings};
 use support::{Recording, context, fake_path, log_path, received, scheduler, wait_until};
@@ -1209,9 +1209,9 @@ async fn the_tablebases_judge_a_reviews_endgame() {
         std::fs::copy(fixtures.join(name), folder.path().join(name)).expect("a table");
     }
     rig.reviews
-        .use_tablebases(kchess_core::tablebase::Tablebases::new(
+        .use_tablebases(kchess_core_engine::tablebase::Tablebases::new(
             rig.recording.clone(),
-            Arc::new(kchess_core::usage::Unmetered),
+            Arc::new(kchess_core_engine::usage::Unmetered),
             folder.path().to_path_buf(),
             "http://127.0.0.1:9/unused".to_string(),
             Vec::new(),

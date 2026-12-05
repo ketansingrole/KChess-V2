@@ -7,7 +7,7 @@ use crate::support;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kchess_core::engine::analysis::{Analysis, AnalysisSink, AnalysisUpdate, Reason};
+use kchess_core_engine::engine::analysis::{Analysis, AnalysisSink, AnalysisUpdate, Reason};
 use kchess_domain::replay::replay_positions;
 use serde_json::json;
 use support::{context, fake_path, log_path, received, scheduler, wait_until};
@@ -442,7 +442,7 @@ async fn requests_that_are_not_positions_are_refused() {
 /// other window's; a client's stop ends only its own, and a connection going away ends its own.
 #[tokio::test]
 async fn each_connection_has_its_own_analysis() {
-    use kchess_core::connection::scope;
+    use kchess_core_engine::connection::scope;
     let log = log_path("analysis-connections");
     let (analysis, _) = analysis_with("search", &log);
     let (first, first_sink) = recorder();
@@ -511,7 +511,7 @@ async fn a_variant_position_goes_to_the_variant_engine_with_its_variant() {
     let host = support::host();
     let mut locations = support::locations();
     locations.variant = variant.clone();
-    let mut ctx = kchess_core::engine::EngineContext::new(
+    let mut ctx = kchess_core_engine::engine::EngineContext::new(
         host.clone(),
         Arc::new(support::hub(&host)),
         scheduler(4, false),
