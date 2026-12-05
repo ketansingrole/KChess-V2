@@ -9,6 +9,53 @@ use shakmaty::{Position as _, Role};
 use crate::variant::Variant;
 use crate::{js, position, rules};
 
+crate::wire_enum!(#[doc = "How far from your Lichess puzzle rating the next puzzle is aimed."] PuzzleDifficulty, PUZZLE_DIFFICULTIES {
+    Easiest = "easiest",
+    Easier = "easier",
+    Normal = "normal",
+    Harder = "harder",
+    Hardest = "hardest",
+});
+
+impl PuzzleDifficulty {
+    /// How far from the player's rating a downloaded puzzle is drawn.
+    pub const fn offset(self) -> f64 {
+        match self {
+            PuzzleDifficulty::Easiest => -600.0,
+            PuzzleDifficulty::Easier => -300.0,
+            PuzzleDifficulty::Normal => 0.0,
+            PuzzleDifficulty::Harder => 300.0,
+            PuzzleDifficulty::Hardest => 600.0,
+        }
+    }
+}
+
+crate::wire_enum!(#[doc = "Where a training puzzle came from: Lichess unrated, the downloaded database, or Lichess rated."] PuzzleTrainMode, PUZZLE_TRAIN_MODES {
+    Practice = "practice",
+    Offline = "offline",
+    Rated = "rated",
+});
+
+crate::union!(
+    /// The side a training puzzle is asked for: either, or the one named.
+    PuzzleColor {
+        Random = "random",
+        White = "white",
+        Black = "black",
+    }
+);
+
+impl PuzzleColor {
+    /// The side asked for; none when either will do.
+    pub const fn side(self) -> Option<shakmaty::Color> {
+        match self {
+            PuzzleColor::Random => None,
+            PuzzleColor::White => Some(shakmaty::Color::White),
+            PuzzleColor::Black => Some(shakmaty::Color::Black),
+        }
+    }
+}
+
 /// One puzzle, whichever source it came from.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
