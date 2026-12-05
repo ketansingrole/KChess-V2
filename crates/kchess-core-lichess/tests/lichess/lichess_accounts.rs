@@ -13,11 +13,11 @@ use fixtures::{
     serve,
 };
 use kchess_contracts::types::{LichessGame, PerfType, RelationAction, StoredReview};
-use kchess_core::lichess::accounts::{
+use kchess_core_lichess::lichess::accounts::{
     AccountRow, CachedValue, Lichess, LichessStore, Reply as Outcome,
 };
-use kchess_core::lichess::client::LichessClient;
-use kchess_core::lichess::policy::Policy;
+use kchess_core_lichess::lichess::client::LichessClient;
+use kchess_core_lichess::lichess::policy::Policy;
 use kchess_domain::color::Color;
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -30,8 +30,8 @@ pub(crate) fn service(
     tokens: Arc<MemoryTokens>,
 ) -> Arc<Lichess> {
     let policy = Policy::with_timeout(
-        Arc::clone(host) as Arc<dyn kchess_core::host::Host>,
-        Arc::clone(host) as Arc<dyn kchess_core::usage::Meter>,
+        Arc::clone(host) as Arc<dyn kchess_core_lichess::host::Host>,
+        Arc::clone(host) as Arc<dyn kchess_core_lichess::usage::Meter>,
         http_client(),
         CancellationToken::new(),
         Duration::from_secs(5),
@@ -42,7 +42,7 @@ pub(crate) fn service(
         capabilities_for(host),
         store,
         tokens,
-        Arc::clone(host) as Arc<dyn kchess_core::host::Host>,
+        Arc::clone(host) as Arc<dyn kchess_core_lichess::host::Host>,
     ))
 }
 
@@ -557,7 +557,7 @@ async fn a_profile_is_served_from_the_saved_copy_when_lichess_is_unreachable() {
     let store = MemoryStore::with_accounts(&[]);
     store.cache.lock().unwrap().insert(
         "alice:profile".to_string(),
-        kchess_core::lichess::accounts::CachedValue {
+        kchess_core_lichess::lichess::accounts::CachedValue {
             value: json!({"username": "Alice", "title": "IM"}),
             fetched_at: 42,
         },
@@ -817,8 +817,8 @@ async fn a_synced_page_saves_its_reviews_with_its_games() {
     let client = LichessClient::with_base(
         &fixture.base,
         Policy::with_timeout(
-            Arc::clone(&host) as Arc<dyn kchess_core::host::Host>,
-            Arc::clone(&host) as Arc<dyn kchess_core::usage::Meter>,
+            Arc::clone(&host) as Arc<dyn kchess_core_lichess::host::Host>,
+            Arc::clone(&host) as Arc<dyn kchess_core_lichess::usage::Meter>,
             http_client(),
             CancellationToken::new(),
             Duration::from_secs(5),
@@ -829,7 +829,7 @@ async fn a_synced_page_saves_its_reviews_with_its_games() {
         capabilities_for(&host),
         Arc::new(PageOnly(Arc::clone(&store))),
         tokens,
-        Arc::clone(&host) as Arc<dyn kchess_core::host::Host>,
+        Arc::clone(&host) as Arc<dyn kchess_core_lichess::host::Host>,
     );
     lichess.sync_games(Some("Alice")).await.unwrap();
     assert_eq!(store.games.lock().unwrap().len(), 1);
@@ -1150,7 +1150,7 @@ async fn a_failure_that_is_not_about_the_login_is_not_asked_again_anonymously() 
 /// it has a review or ended a day ago, and a game still being played never is.
 #[tokio::test]
 async fn only_finished_games_lichess_has_had_time_to_analyse_are_settled() {
-    let recent = kchess_core::time::now_ms();
+    let recent = kchess_core_lichess::time::now_ms();
     let mut playing = game_json("Playing1", 5_000_000, "Alice", "Bob");
     playing["status"] = json!("started");
     let page = [
@@ -1224,7 +1224,7 @@ async fn a_reset_ends_the_login_and_forgets_the_profiles_in_memory() {
 /// `loginChecks` asks Lichess about every stored login at once and names what each lacks.
 #[tokio::test]
 async fn login_checks_name_the_permissions_each_login_lacks() {
-    use kchess_core::lichess::oauth::OAUTH_SCOPES;
+    use kchess_core_lichess::lichess::oauth::OAUTH_SCOPES;
     let every = OAUTH_SCOPES.join(",");
     let fixture = serve(move |request| {
         assert_eq!(request.path(), "/api/token/test");
