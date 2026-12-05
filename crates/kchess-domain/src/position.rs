@@ -2,7 +2,6 @@
 //! with every question about them answered here, as the original `Position` answered it.
 
 use serde::Serialize;
-use serde_json::{Value, json};
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Bitboard, Color, KnownOutcome, Outcome, Position, Rank, Role, Square};
 
@@ -50,6 +49,13 @@ fn outcome(pos: &VariantPosition, no_moves: bool) -> Option<Option<Color>> {
     }
 }
 
+/// How a finished game ended: its winner, none for a draw.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct GameOutcome {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub winner: Option<&'static str>,
+}
+
 #[derive(Clone, Debug, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Info {
@@ -66,7 +72,7 @@ pub struct Info {
     pub end: bool,
     /// Absent while the game goes on, `{}` for a draw.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub outcome: Option<Value>,
+    pub outcome: Option<GameOutcome>,
     pub halfmoves: u32,
     pub fullmoves: u32,
     /// Any castling rights left.
@@ -99,9 +105,8 @@ pub fn info(pos: &VariantPosition) -> Info {
         },
         variant_end: ended,
         end: ended || pos.is_insufficient_material() || no_moves,
-        outcome: outcome(pos, no_moves).map(|winner| match winner {
-            Some(color) => json!({ "winner": crate::color::name(color) }),
-            None => json!({}),
+        outcome: outcome(pos, no_moves).map(|winner| GameOutcome {
+            winner: winner.map(crate::color::name),
         }),
         halfmoves: pos.halfmoves(),
         fullmoves: pos.fullmoves().get(),
@@ -660,11 +665,14 @@ mod tests {
         let pos = rules::standard_from_fen("k7/1Q6/1K6/8/8/8/8/8 b - - 0 1").unwrap();
         let info = info(&pos);
         assert!(info.checkmate && info.end && info.check);
-        assert_eq!(info.outcome, Some(json!({ "winner": "white" })));
+        assert_eq!(
+            info.outcome.and_then(|outcome| outcome.winner),
+            Some("white")
+        );
         let pos = rules::standard_from_fen("k7/8/1QK5/8/8/8/8/8 b - - 0 1").unwrap();
         let info = super::info(&pos);
         assert!(info.stalemate && !info.check);
-        assert_eq!(info.outcome, Some(json!({})));
+        assert_eq!(info.outcome, Some(GameOutcome { winner: None }));
     }
 
     /// Every legal move's SAN, a Crazyhouse pocket's drops after the board's moves.
@@ -695,7 +703,7 @@ mod tests {
             "{info:?}"
         );
         assert!(!info.stalemate && !info.checkmate);
-        assert_eq!(info.outcome, Some(json!({})));
+        assert_eq!(info.outcome, Some(GameOutcome { winner: None }));
     }
 
     /// Antichess ends when the side to move has no pieces, which wins it: the other side
@@ -713,7 +721,10 @@ mod tests {
         assert!(!info.variant_end && !info.end, "{info:?}");
         let info = super::info(&antichess("8/8/8/8/8/8/8/K7 b - - 0 1"));
         assert!(info.variant_end && info.end, "{info:?}");
-        assert_eq!(info.outcome, Some(json!({ "winner": "black" })));
+        assert_eq!(
+            info.outcome.and_then(|outcome| outcome.winner),
+            Some("black")
+        );
     }
 
     #[test]

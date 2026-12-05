@@ -21,7 +21,7 @@ use kchess_domain::records::review::{Score, is_reviewable_perf};
 use kchess_domain::replay::{ReplayedPosition, replay_positions_in};
 use kchess_domain::variant::Variant;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 use tokio::sync::watch;
 use tokio::task::AbortHandle;
 use tokio_util::sync::CancellationToken;
@@ -609,7 +609,7 @@ fn empty_review(job: &Job) -> StoredReview {
         judgments: None,
         accuracy: None,
         variant: (!job.variant.is_empty()).then(|| job.variant.clone()),
-        rest: Map::new(),
+        rest: kchess_domain::records::review::Unread::default(),
     }
 }
 

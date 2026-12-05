@@ -86,7 +86,11 @@ fn answer(method: &str, args: &[Value]) -> Result<Option<Value>, String> {
                 return Err("header values must be strings".into());
             }
             let root = json_tree(root)?;
-            Value::String(tree::tree_to_pgn(&root, headers)?)
+            let headers: Option<tree::Headers> = headers
+                .map(|headers| serde_json::from_value(Value::Object(headers.clone())))
+                .transpose()
+                .map_err(|cause| cause.to_string())?;
+            Value::String(tree::tree_to_pgn(&root, headers.as_ref())?)
         }
         "replay" => to_value(replay::replay_positions(
             text(args, 0, "fen")?,
