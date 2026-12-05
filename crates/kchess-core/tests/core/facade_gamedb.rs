@@ -281,7 +281,7 @@ async fn closing_the_core_ends_an_import_and_leaves_no_database() {
 /// explorer looks positions up in, and which is never deleted while it has games.
 #[tokio::test]
 async fn your_games_are_a_database_the_core_keeps() {
-    use kchess_core::store::games;
+    use kchess_core_store::store::games;
     use support::store::{library_game, list};
 
     let profile = tempfile::tempdir().expect("profile");

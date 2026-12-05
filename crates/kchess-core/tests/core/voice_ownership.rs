@@ -25,7 +25,7 @@ fn helper() -> PathBuf {
 }
 
 fn open(dir: &tempfile::TempDir) -> Core {
-    std::fs::create_dir_all(kchess_core::voice::model_dir(dir.path())).expect("model folder");
+    std::fs::create_dir_all(kchess_core_voice::voice::model_dir(dir.path())).expect("model folder");
     let mut config = Config::new(dir.path().into());
     config.voice_helper_path = Some(helper());
     Core::open(config, TestHost::quiet()).expect("core")
@@ -173,11 +173,11 @@ async fn the_speech_model_is_kept_while_a_window_listens() {
         "{}",
         refused.message
     );
-    assert!(kchess_core::voice::model_dir(dir.path()).exists());
+    assert!(kchess_core_voice::voice::model_dir(dir.path()).exists());
     core.call_as(a, "voiceStop", vec![]).await.expect("A stops");
     core.call_as(a, "voiceModelDelete", vec![])
         .await
         .expect("deleted");
-    assert!(!kchess_core::voice::model_dir(dir.path()).exists());
+    assert!(!kchess_core_voice::voice::model_dir(dir.path()).exists());
     core.close().await;
 }

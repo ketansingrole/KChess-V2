@@ -294,7 +294,7 @@ fn store_review(core: &Core) -> String {
     });
     let review = serde_json::from_value(review).expect("a stored review");
     core.database_for_tests()
-        .write(|ctx| kchess_core::store::reviews::write_review(ctx.host, ctx.db, review))
+        .write(|ctx| kchess_core_store::store::reviews::write_review(ctx.host, ctx.db, review))
         .expect("review");
     key
 }

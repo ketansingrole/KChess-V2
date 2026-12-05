@@ -130,8 +130,9 @@ in layers over it: the store, with the tablebases it reads and the usage counter
 by side over the store (`kchess-core-lichess`, `kchess-core-chesscom`, `kchess-core-voice`,
 `kchess-core-gamedb`, `kchess-core-engine`); and `kchess-core`, the facade and the smaller
 services, over all of them. Each is a crate, so the compiler holds the layers (the store names
-no service), and `kchess-core` re-exports them under the paths they always had
-(`kchess_core::store`, `kchess_core::lichess`, …). What the engines need of Lichess the core
+no service). `kchess-core` uses them under the paths they always had (`crate::store`,
+`crate::lichess`, …) but exports none of them: its own tests, and anything else, name the
+service's crate (`kchess_core_store::store`). What the engines need of Lichess the core
 hands them: Lichess's engine host, which its registered engines are served and asked
 through, as `kchess_core_base::external_engine::ExternalEngineHost`, and Lichess's own reviews of
 a game as a closure (`engine::bridge::FetchLichess`); `boundaries`'
