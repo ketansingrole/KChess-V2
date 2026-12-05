@@ -714,6 +714,40 @@ fn a_failed_search_is_said_and_tried_again(cx: &mut gpui_kit::TestAppContext) {
     assert!(computer.read(ComputerPage::takes_moves));
 }
 
+/// An engine that reports ready but fails every search is searched once more, then the page
+/// waits for Try again: it searched again after every check, without end.
+#[gpui_kit::test]
+fn searches_that_keep_failing_wait_for_try_again(cx: &mut gpui_kit::TestAppContext) {
+    let mut computer = open_with(cx, None, |script| {
+        script.fail::<calls::BestMove>("The engine stopped");
+    });
+    assert!(!computer.shows("try-again"));
+    computer.play("e2e4");
+    computer.app.cx().run_until_parked();
+    assert_eq!(computer.moves(), ["e4"]);
+    assert_eq!(
+        computer.script.count::<calls::BestMove>(),
+        2,
+        "one search, one retry"
+    );
+    assert!(computer.read(|page| page.engine == Engine::Ready));
+    assert!(computer.read(|page| page.error.as_deref() == Some("The engine stopped")));
+    assert!(computer.shows("try-again"));
+    assert!(!computer.read(ComputerPage::thinking));
+
+    // Try again searches once more; the engine works now, and the game goes on.
+    computer
+        .script
+        .on::<calls::BestMove>(|_| Ok(PLAN[1].to_string()));
+    computer.click("try-again");
+    computer.app.cx().run_until_parked();
+    assert_eq!(computer.moves(), ["e4", "e5"]);
+    assert_eq!(computer.script.count::<calls::BestMove>(), 3);
+    assert!(!computer.shows("try-again"));
+    assert!(computer.read(|page| page.error.is_none()));
+    assert!(computer.read(ComputerPage::takes_moves));
+}
+
 /// A search that fails because the engine is gone shows it missing, and asks no more.
 #[gpui_kit::test]
 fn a_failed_search_with_the_engine_gone_shows_it_missing(cx: &mut gpui_kit::TestAppContext) {
