@@ -66,10 +66,7 @@ mod tests {
             return Value::Null;
         };
         let known = |name: &str| {
-            root.headers
-                .as_ref()
-                .and_then(|headers| headers.get(name))
-                .and_then(Value::as_str)
+            root.header(name)
                 .filter(|value| !value.is_empty() && *value != "?")
                 .unwrap_or("")
                 .to_string()

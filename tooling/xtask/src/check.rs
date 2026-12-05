@@ -299,6 +299,7 @@ fn coverage() -> Result {
 pub fn check(args: &[String]) -> Result {
     let app = with_app_tests(args);
     crate::sweep::build_folder(false)?;
+    gpui_libraries()?;
     step("format and lints", lints)?;
     step("notices", crate::licenses::check_notices)?;
     step("workspace hack", crate::hack::check)?;
@@ -522,6 +523,51 @@ fn changed_files(repo: &Path, base: &str, uncommitted: bool) -> Result<Vec<Strin
     Ok(files)
 }
 
+/// The Linux libraries GPUI builds against, by `pkg-config` name, with the Debian package that
+/// holds each: `.github/actions/install-gpui-libs` installs the same (`the_install_action_has_them`).
+const GPUI_LIBRARIES: [(&str, &str); 8] = [
+    ("alsa", "libasound2-dev"),
+    ("fontconfig", "libfontconfig-dev"),
+    ("wayland-client", "libwayland-dev"),
+    ("x11-xcb", "libx11-xcb-dev"),
+    ("xcb", "libxcb1-dev"),
+    ("xkbcommon", "libxkbcommon-dev"),
+    ("xkbcommon-x11", "libxkbcommon-x11-dev"),
+    ("vulkan", "libvulkan-dev"),
+];
+
+/// The packages to install for the libraries `found` says are missing, or none.
+fn missing_gpui_libraries(found: impl Fn(&str) -> bool) -> Vec<&'static str> {
+    GPUI_LIBRARIES
+        .iter()
+        .filter(|(library, _)| !found(library))
+        .map(|(_, package)| *package)
+        .collect()
+}
+
+/// On Linux, refuses at once when GPUI's system libraries are missing: the build otherwise fails
+/// minutes in, in a dependency's build script (`alsa-sys`), with nothing saying what to install.
+/// Agents in a fresh Linux container ran into it again and again (2026-12-04).
+fn gpui_libraries() -> Result {
+    if !cfg!(target_os = "linux") {
+        return Ok(());
+    }
+    let missing = missing_gpui_libraries(|library| {
+        Command::new("pkg-config")
+            .args(["--exists", library])
+            .status()
+            .is_ok_and(|status| status.success())
+    });
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "the app (GPUI) cannot build here: its system libraries are missing. Install them with\n  \
+         sudo apt-get install -y pkg-config {}",
+        missing.join(" ")
+    ))
+}
+
 /// `check-fast`: format, lints, the steps that read a changed file, and the tests of the packages
 /// changed since main (committed or not). Never a substitute for `check` before a push to main.
 ///
@@ -544,6 +590,7 @@ pub fn fast(args: &[String]) -> Result {
         say("No change since main reaches the workspace's build.");
         return Ok(());
     }
+    gpui_libraries()?;
     step("format", format)?;
     step("lints", clippy_workspace)?;
     let packages = match selection {
@@ -943,6 +990,28 @@ fn scope_report(repo: &Path, base: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_gpui_libraries_name_their_packages() {
+        assert!(missing_gpui_libraries(|_| true).is_empty());
+        assert_eq!(
+            missing_gpui_libraries(|library| library != "alsa" && library != "vulkan"),
+            ["libasound2-dev", "libvulkan-dev"]
+        );
+    }
+
+    #[test]
+    fn the_install_action_has_them() {
+        let action =
+            std::fs::read_to_string(root().join(".github/actions/install-gpui-libs/action.yml"))
+                .expect("the install action");
+        for (_, package) in GPUI_LIBRARIES {
+            assert!(
+                action.contains(package),
+                "install-gpui-libs installs {package}"
+            );
+        }
+    }
 
     #[test]
     fn only_pushes_to_main_are_checked() {

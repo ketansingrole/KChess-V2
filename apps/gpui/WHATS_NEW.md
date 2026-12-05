@@ -2,7 +2,7 @@
 
 The app shows these notes before an update installs and once after it, and keeps them under
 Settings → Updates → What's new; the GitHub release and the App Store use them too. They are for
-players, not developers: see "What's new" in AGENTS.md. The next release's items are not written
+players, not developers. The next release's items are not written
 here: each is a file of its own in `whats-new/` (its README says how), so pull requests never
 edit the same lines. `cargo xtask release-version` writes them under Unreleased below, with the
 summary written there before it runs, as the new version and its date.
