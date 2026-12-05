@@ -80,7 +80,6 @@ mod square_color;
 )]
 mod visualise;
 
-pub use repertoire::train_opening;
 // What the app's end-to-end tests name.
 #[cfg(feature = "test-support")]
 pub use {
@@ -665,6 +664,10 @@ impl PageView for PracticePage {
                 repertoire::choose_study(study, Some(color), cx);
                 self.show_tab(Tab::Openings, window, cx);
             }
+            Link::TrainOpening(choice) => {
+                repertoire::choose_opening(choice, cx);
+                self.show_tab(Tab::Openings, window, cx);
+            }
             Link::GuessMoves { pgn, side } => self.guess_moves(&pgn, side, window, cx),
             Link::PractiseTactic { query, tactic } => {
                 self.practise_tactic(query, tactic, window, cx)
@@ -765,6 +768,8 @@ mod tests {
         use gpui_kit::AppContext as _;
         let mut app = kchess_ui_board::testing::Started::new(cx);
         let (page, shell) = app.with_window(|window, cx| {
+            // The Openings tab's trainer reads the studies.
+            crate::studies::init(&Default::default(), cx);
             let page = cx.new(|cx| PracticePage::new(window, cx));
             let shell = std::rc::Rc::new(kchess_ui_nav::testing::OnlyPage::of(page.clone()));
             cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone()));
@@ -800,6 +805,23 @@ mod tests {
             Tab::stored(cx)
         });
         assert_eq!(tab, Tab::Mistakes);
+        // Openings' Train: the Openings tab on the opening's line.
+        let (tab, opening, study) = app.with_window(|window, cx| {
+            let choice = kchess_contracts::types::OpeningChoice {
+                name: "Sicilian Defense".into(),
+                moves: vec!["e2e4".into(), "c7c5".into()],
+            };
+            kchess_ui_nav::link::follow(Link::TrainOpening(choice), window, cx);
+            let prefs = crate::prefs::get(cx);
+            (
+                Tab::stored(cx),
+                prefs.repertoire_opening.clone().map(|choice| choice.name),
+                prefs.repertoire_study.clone(),
+            )
+        });
+        assert_eq!(tab, Tab::Openings);
+        assert_eq!(opening.as_deref(), Some("Sicilian Defense"));
+        assert_eq!(study.as_deref(), Some("opening"));
         let opened = shell.opened.borrow();
         assert_eq!(
             opened[..2],
@@ -814,6 +836,10 @@ mod tests {
         );
         assert!(
             opened[3].starts_with("Practice:PractiseTactic {"),
+            "{opened:?}"
+        );
+        assert!(
+            opened[4].starts_with("Practice:TrainOpening("),
             "{opened:?}"
         );
         drop(opened);

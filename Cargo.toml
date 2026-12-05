@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/kchess-domain", "crates/kchess-core-base", "crates/kchess-core-store", "crates/kchess-core-lichess", "crates/kchess-core-chesscom", "crates/kchess-core-voice", "crates/kchess-core-gamedb", "crates/kchess-core-engine", "crates/kchess-core", "crates/kchess-games", "crates/kchess-contracts", "crates/kchess-hack", "crates/kchess-voice", "crates/kchess-client", "crates/kchess-service", "crates/kchess-delta", "crates/kchess-updater", "crates/kchess-host", "crates/kchess-testkit", "crates/kchess-standin", "crates/kchess-ui", "crates/kchess-ui-app", "crates/kchess-ui-audio", "crates/kchess-ui-board", "crates/kchess-ui-nav", "crates/kchess-ui-explorer", "crates/kchess-ui-reader", "crates/kchess-page-analysis", "crates/kchess-page-puzzles", "crates/kchess-page-history", "crates/kchess-page-insights", "crates/kchess-page-database", "crates/kchess-page-home", "crates/kchess-page-local", "crates/kchess-page-practice", "crates/kchess-page-studies", "crates/kchess-page-watch", "crates/kchess-background", "crates/kchess-recognise", "crates/kchess-books", "apps/gpui", "apps/cli", "tooling/xtask"]
+members = ["crates/kchess-domain", "crates/kchess-core-base", "crates/kchess-core-store", "crates/kchess-core-lichess", "crates/kchess-core-chesscom", "crates/kchess-core-voice", "crates/kchess-core-gamedb", "crates/kchess-core-engine", "crates/kchess-core", "crates/kchess-games", "crates/kchess-contracts", "crates/kchess-hack", "crates/kchess-voice", "crates/kchess-client", "crates/kchess-service", "crates/kchess-delta", "crates/kchess-updater", "crates/kchess-host", "crates/kchess-testkit", "crates/kchess-standin", "crates/kchess-ui", "crates/kchess-ui-app", "crates/kchess-ui-audio", "crates/kchess-ui-board", "crates/kchess-ui-nav", "crates/kchess-ui-explorer", "crates/kchess-ui-reader", "crates/kchess-page-analysis", "crates/kchess-page-puzzles", "crates/kchess-page-history", "crates/kchess-page-insights", "crates/kchess-page-database", "crates/kchess-page-home", "crates/kchess-page-local", "crates/kchess-page-openings", "crates/kchess-page-practice", "crates/kchess-page-studies", "crates/kchess-page-watch", "crates/kchess-background", "crates/kchess-recognise", "crates/kchess-books", "apps/gpui", "apps/cli", "tooling/xtask"]
 # cargo-fuzz targets build on their own nightly (fuzz/rust-toolchain.toml); vendored crates keep
 # their own manifests and lints.
 exclude = ["fuzz", "vendor/gpui-pre", "vendor/gpui-pre-apple", "vendor/gpui-pre-macos", "vendor/gpui-pre-windows"]
@@ -97,6 +97,7 @@ kchess-page-insights = { path = "crates/kchess-page-insights" }
 kchess-page-database = { path = "crates/kchess-page-database" }
 kchess-page-home = { path = "crates/kchess-page-home" }
 kchess-page-local = { path = "crates/kchess-page-local" }
+kchess-page-openings = { path = "crates/kchess-page-openings" }
 kchess-page-practice = { path = "crates/kchess-page-practice" }
 kchess-page-studies = { path = "crates/kchess-page-studies" }
 kchess-page-watch = { path = "crates/kchess-page-watch" }
