@@ -125,10 +125,10 @@ fn pixmap(png_bytes: &[u8]) -> Result<ksni::Icon, String> {
     })
 }
 
-pub struct Tray(ksni::blocking::Handle<Shown>);
+pub(super) struct Tray(ksni::blocking::Handle<Shown>);
 
 impl Tray {
-    pub fn new(
+    pub(super) fn new(
         tooltip: &str,
         icon: &Icon,
         menu: Vec<Item>,
@@ -152,7 +152,7 @@ impl Tray {
             .map_err(|cause| format!("No system tray is available: {cause}"))
     }
 
-    pub fn set_menu(&mut self, menu: Vec<Item>) {
+    pub(super) fn set_menu(&mut self, menu: Vec<Item>) {
         self.0.update(|shown| shown.menu = menu);
     }
 }

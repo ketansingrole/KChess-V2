@@ -53,12 +53,12 @@ pub(crate) struct Picture {
 impl Picture {
     /// The picture in `bytes` (PNG, JPEG, GIF, WebP, BMP or TIFF), or `None` when it is none of
     /// them or too large to decode.
-    pub fn decode(bytes: &[u8]) -> Option<Picture> {
+    pub(crate) fn decode(bytes: &[u8]) -> Option<Picture> {
         decode(bytes).map(|image| Picture::of(&image))
     }
 
     /// `image`'s pixels, over white where it is transparent, scaled down to `MAX_SIDE`.
-    pub fn of(image: &DynamicImage) -> Picture {
+    pub(crate) fn of(image: &DynamicImage) -> Picture {
         let scaled;
         let image = if image.width().max(image.height()) > MAX_SIDE {
             scaled = image.resize(MAX_SIDE, MAX_SIDE, FilterType::Triangle);
@@ -84,7 +84,7 @@ impl Picture {
     }
 
     /// Each pixel's brightness (Rec. 601), 0 to 255.
-    pub fn luma(&self) -> Vec<f32> {
+    pub(crate) fn luma(&self) -> Vec<f32> {
         self.rgb.iter().map(|&pixel| luma(pixel)).collect()
     }
 }
