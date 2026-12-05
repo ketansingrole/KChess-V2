@@ -26,7 +26,7 @@ use kchess_domain::records::ratings::{RatedGame, rating_series};
 pub const MAX_GAMES: i64 = 5000;
 
 /// Must match the indexed expression in `migrations.rs` verbatim, or SQLite falls back to a scan.
-pub const RESULT_SQL: &str =
+pub(crate) const RESULT_SQL: &str =
     "CASE WHEN winner IS NULL THEN 'draw' WHEN winner = color THEN 'win' ELSE 'loss' END";
 
 /// Every persisted game field, in column order (`GAME_KEYS`).
@@ -61,7 +61,7 @@ fn list_columns() -> String {
 }
 
 /// The default settings, as the contracts define them.
-pub fn default_settings() -> Settings {
+pub(crate) fn default_settings() -> Settings {
     // The contracts' defaults read the domain's bundled engine levels, which are known levels.
     kchess_contracts::defaults::default_settings()
         .unwrap_or_else(|cause| unreachable!("the bundled default settings are valid: {cause}"))

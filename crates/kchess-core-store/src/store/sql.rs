@@ -29,7 +29,7 @@ impl<T> Sql<T> for rusqlite::Result<T> {
 
 /// A JSON number bound as SQL: a whole number as an integer, any other as a real, and anything
 /// that is no number as NULL.
-pub fn number(value: Option<&serde_json::Value>) -> rusqlite::types::Value {
+pub(crate) fn number(value: Option<&serde_json::Value>) -> rusqlite::types::Value {
     use rusqlite::types::Value as Sql;
     match value.and_then(serde_json::Value::as_f64) {
         Some(n) if n.fract() == 0.0 && n.abs() < 9.0e15 => Sql::Integer(n as i64),
@@ -114,7 +114,7 @@ pub struct LaneMessages {
 }
 
 /// The most a file's write-ahead log keeps on disk once a checkpoint has emptied it.
-pub const WAL_KEPT: i64 = 4 * 1024 * 1024;
+pub(crate) const WAL_KEPT: i64 = 4 * 1024 * 1024;
 
 /// How a lane's connection lets go of its file. Closed, a WAL connection checkpoints its log into
 /// the database and flushes both to disk. On a loaded Windows runner one flush took 1.3 to 1.4 s
@@ -302,7 +302,7 @@ impl Lane {
     }
 
     /// The lane's admission, held until the permit drops: no other async call runs meanwhile.
-    pub async fn hold(&self) -> Result<OwnedSemaphorePermit> {
+    pub(crate) async fn hold(&self) -> Result<OwnedSemaphorePermit> {
         Arc::clone(&self.execution)
             .acquire_owned()
             .await
@@ -326,7 +326,7 @@ impl Lane {
     }
 
     /// Releases the file; the next call opens it again (unless the lane is closed).
-    pub fn release(&self) {
+    pub(crate) fn release(&self) {
         usable_connection(&self.connection, self.host.as_ref(), self.scope).take();
     }
 

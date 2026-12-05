@@ -145,7 +145,7 @@ fn reads() -> Vec<(&'static str, Read)> {
                             c.host,
                             c.db,
                             &query,
-                            kchess_core_store::time::now_ms() as f64,
+                            kchess_core_base::time::now_ms() as f64,
                         )
                     })
                     .expect("insights")
@@ -160,7 +160,7 @@ fn reads() -> Vec<(&'static str, Read)> {
                         insights::replayed_games(
                             c.db,
                             &query,
-                            kchess_core_store::time::now_ms() as f64,
+                            kchess_core_base::time::now_ms() as f64,
                             None,
                         )
                     })

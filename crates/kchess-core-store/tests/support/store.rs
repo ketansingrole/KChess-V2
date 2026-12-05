@@ -10,7 +10,7 @@ use std::sync::Arc;
 use kchess_contracts::CoreError;
 use kchess_contracts::check::{Username, check};
 use kchess_contracts::types::{GamePageQuery, InsightsQuery, Settings};
-use kchess_core_store::host::Config;
+use kchess_core_base::host::Config;
 use kchess_core_store::store::{Database, StoreContext, games, import};
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
