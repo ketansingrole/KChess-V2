@@ -42,7 +42,7 @@ const DOWNLOAD_BASE: &str = crate::sources::STOCKFISH_DOWNLOADS;
 // The pin has a file of its own: CI keys its engine cache on it, and `cargo xtask pins --check`
 // reads it (`tooling/xtask/src/pinned.rs`).
 mod shipped;
-pub use shipped::{PinnedRelease, SHIPPED};
+pub(crate) use shipped::{PinnedRelease, SHIPPED};
 
 /// Whether `url` may be downloaded for `asset` of release `tag`, found at `release_url`: an
 /// official release's asset comes from the official repository's downloads alone, whatever
@@ -59,9 +59,9 @@ pub(crate) fn tag_url(tag: &str) -> String {
 }
 
 /// Larger downloads are refused, both up front and while streaming.
-pub const MAX_DOWNLOAD_BYTES: u64 = 300 * 1024 * 1024;
+pub(crate) const MAX_DOWNLOAD_BYTES: u64 = 300 * 1024 * 1024;
 /// Total uncompressed size an archive may expand to (zip bombs).
-pub const MAX_EXTRACTED_BYTES: u64 = 1024 * 1024 * 1024;
+pub(crate) const MAX_EXTRACTED_BYTES: u64 = 1024 * 1024 * 1024;
 const RELEASE_TIMEOUT: Duration = Duration::from_secs(30);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(300);
 const EXTRACT_TIMEOUT: Duration = Duration::from_secs(60);
@@ -125,7 +125,7 @@ impl Target {
 }
 
 /// Whether a download is offered here: the platforms and architectures with official builds.
-pub fn can_download(platform: &str, arch: &str) -> bool {
+pub(crate) fn can_download(platform: &str, arch: &str) -> bool {
     ["darwin", "win32", "linux"].contains(&platform) && ["arm64", "x64"].contains(&arch)
 }
 
@@ -188,9 +188,9 @@ pub trait EngineHandoff: Send + Sync {
 }
 
 /// Held for the duration of one replacement; dropping it resumes the engine owners.
-pub type EngineGuard = Box<dyn Send>;
+pub(crate) type EngineGuard = Box<dyn Send>;
 
-pub use kchess_contracts::types::EngineManaged as ManagedEngine;
+pub(crate) use kchess_contracts::types::EngineManaged as ManagedEngine;
 
 /// The result of `install_managed_engine`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -206,7 +206,7 @@ pub struct InstallResult {
 /// One asset of a GitHub release. Fields the install checks are optional so that a malformed
 /// entry is skipped rather than failing the whole release.
 #[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct ReleaseAsset {
+pub(crate) struct ReleaseAsset {
     pub name: String,
     #[serde(default)]
     pub browser_download_url: Option<String>,

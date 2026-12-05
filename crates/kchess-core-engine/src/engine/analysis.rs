@@ -34,9 +34,9 @@ pub use kchess_contracts::types::{AnalysisReason as Reason, AnalysisUpdate, Engi
 use kchess_domain::training::uci_info::parse_info;
 
 /// Depth a bounded analysis searches to.
-pub const DEPTH_LIMIT: u32 = 26;
+pub(crate) const DEPTH_LIMIT: u32 = 26;
 /// Time a bounded analysis may take.
-pub const TIME_LIMIT_MS: u64 = 60_000;
+pub(crate) const TIME_LIMIT_MS: u64 = 60_000;
 /// How long an idle analysis engine is kept.
 const IDLE: Duration = Duration::from_secs(120);
 /// Updates are sent at most this often while lines change.
@@ -89,7 +89,7 @@ struct Shared {
 
 /// One client's analysis: its engine and the request in progress. Cloning shares them.
 #[derive(Clone)]
-pub struct AnalysisEngine {
+pub(crate) struct AnalysisEngine {
     shared: Arc<Shared>,
 }
 
@@ -330,7 +330,7 @@ impl Drop for Finish {
 }
 
 impl AnalysisEngine {
-    pub fn new(ctx: EngineContext) -> AnalysisEngine {
+    pub(crate) fn new(ctx: EngineContext) -> AnalysisEngine {
         AnalysisEngine {
             shared: Arc::new(Shared {
                 engine: EngineSlot::new(ctx.clone(), IDLE),
@@ -473,13 +473,13 @@ impl AnalysisEngine {
         id
     }
 
-    pub fn analysis_running(&self) -> bool {
+    pub(crate) fn analysis_running(&self) -> bool {
         lock(&self.shared.state).current.is_some()
     }
 
     /// Ends the analysis in progress (its final update is `interrupted`); with `kill`, also
     /// closes the engine.
-    pub fn stop_analysis(&self, kill: bool) {
+    pub(crate) fn stop_analysis(&self, kill: bool) {
         self.stop_client(kill, None);
     }
 
@@ -510,7 +510,7 @@ impl AnalysisEngine {
     /// Finishes once every analysis queued so far has ended: its final update sent and it no
     /// longer current. It takes its own place in the `serial` line, so an analysis queued after
     /// it still waits its turn.
-    pub async fn settled(&self) {
+    pub(crate) async fn settled(&self) {
         let mut place = lock(&self.shared.state).line.join();
         place.turn().await;
     }

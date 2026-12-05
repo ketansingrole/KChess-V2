@@ -37,7 +37,7 @@ const REFRESH_EVERY: Duration = Duration::from_secs(15);
 const REFRESH_EVERY: Duration = Duration::from_millis(10);
 
 /// How the battery is read: `crate::power::on_battery` outside tests.
-pub type PowerReader = Arc<dyn Fn() -> bool + Send + Sync>;
+pub(crate) type PowerReader = Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// The battery reading the scheduler consults. A refresh reads the OS once at a time, on a
 /// blocking thread.
@@ -60,7 +60,7 @@ impl Battery {
         Battery::reading(Arc::new(crate::power::on_battery))
     }
 
-    pub fn reading(read: PowerReader) -> Arc<Battery> {
+    pub(crate) fn reading(read: PowerReader) -> Arc<Battery> {
         Arc::new(Battery {
             value: AtomicBool::new(false),
             refreshing: AtomicBool::new(false),
@@ -71,7 +71,7 @@ impl Battery {
     }
 
     /// The latest reading.
-    pub fn value(&self) -> bool {
+    pub(crate) fn value(&self) -> bool {
         self.value.load(Ordering::SeqCst)
     }
 

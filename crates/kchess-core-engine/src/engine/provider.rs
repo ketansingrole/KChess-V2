@@ -62,7 +62,7 @@ fn rules(variant: &str) -> Result<Option<&'static str>> {
 }
 
 /// The engine path the settings name now, read before each request.
-pub type Configured =
+pub(crate) type Configured =
     Arc<dyn Fn() -> futures_util::future::BoxFuture<'static, Result<String>> + Send + Sync>;
 
 /// What a provider needs from the core.
