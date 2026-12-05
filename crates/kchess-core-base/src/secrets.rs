@@ -20,7 +20,7 @@ use std::sync::Mutex;
 use kchess_contracts::error::{CoreError, Result};
 
 /// What every sealed credential starts with.
-pub const SEALED: &str = "kcs1:";
+pub(crate) const SEALED: &str = "kcs1:";
 /// The credential store's service name for every KChess key.
 const SERVICE: &str = "KChess";
 /// The profile file that names its key.
@@ -39,7 +39,7 @@ pub(crate) fn is_sealed(text: &str) -> bool {
 }
 
 /// Where a profile's key is kept.
-pub trait KeyStore: Send + Sync {
+pub(crate) trait KeyStore: Send + Sync {
     /// Whether the store can be used at all. Never prompts.
     fn available(&self) -> bool;
     /// The stored key, or `None` only when the store answers that there is none. A locked, denied
@@ -67,7 +67,7 @@ impl Credentials {
         }))
     }
 
-    pub fn new(keys: Box<dyn KeyStore>) -> Credentials {
+    pub(crate) fn new(keys: Box<dyn KeyStore>) -> Credentials {
         Credentials {
             keys,
             key: Mutex::new(None),
@@ -75,12 +75,12 @@ impl Credentials {
     }
 
     /// Whether tokens can be sealed here.
-    pub fn available(&self) -> bool {
+    pub(crate) fn available(&self) -> bool {
         self.keys.available()
     }
 
     /// Seal a token; creates the profile's key on first use.
-    pub fn seal(&self, plain: &str) -> Result<String> {
+    pub(crate) fn seal(&self, plain: &str) -> Result<String> {
         if !self.available() {
             return Err(CoreError::new("OS credential encryption is unavailable."));
         }
@@ -97,7 +97,7 @@ impl Credentials {
     }
 
     /// Open a token `seal` made; never creates a key.
-    pub fn open(&self, sealed: &str) -> Result<String> {
+    pub(crate) fn open(&self, sealed: &str) -> Result<String> {
         let invalid = || CoreError::new("Invalid encrypted credential.");
         let data = sealed
             .strip_prefix(SEALED)

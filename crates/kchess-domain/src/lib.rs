@@ -3,6 +3,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![warn(unreachable_pub)]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![allow(
     clippy::disallowed_types,
@@ -18,7 +19,7 @@ pub mod chesscom;
 pub mod coach;
 pub mod color;
 pub mod editor;
-pub mod embedded;
+pub(crate) mod embedded;
 pub mod gamedb;
 pub mod games;
 pub mod js;

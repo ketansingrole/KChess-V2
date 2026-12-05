@@ -17,7 +17,7 @@ use crate::store::{self, Database, usage::UsageRow};
 use kchess_contracts::error::Result;
 use kchess_contracts::types::UsageReport;
 
-pub const FLUSH_EVERY: Duration = Duration::from_secs(5);
+pub(crate) const FLUSH_EVERY: Duration = Duration::from_secs(5);
 
 /// The counters of one account and kind, not yet written.
 #[derive(Clone, Copy, Debug, Default)]
@@ -58,7 +58,7 @@ impl UsageBatch {
 
     /// Counts `requests` and `bytes` for `account` and `kind`. The first
     /// count starts the flush timer; without a runtime the counters are written at once.
-    pub fn record(&self, account: &str, kind: &str, requests: i64, bytes: i64) {
+    pub(crate) fn record(&self, account: &str, kind: &str, requests: i64, bytes: i64) {
         let immediate = {
             let mut pending = lock(&self.pending);
             let cell = pending

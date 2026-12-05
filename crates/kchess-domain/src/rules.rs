@@ -18,7 +18,7 @@ use crate::js;
 pub const INITIAL_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 /// The first four FEN fields: what makes positions the same for repetition.
-pub fn repetition_key(fen: &str) -> &str {
+pub(crate) fn repetition_key(fen: &str) -> &str {
     let mut seen = 0;
     for (index, byte) in fen.bytes().enumerate() {
         if byte == b' ' {
@@ -32,18 +32,18 @@ pub fn repetition_key(fen: &str) -> &str {
 }
 
 /// The positions a game has reached, counted as repetition counts them (`repetition_key`).
-pub struct Repetitions(std::collections::HashMap<String, u32>);
+pub(crate) struct Repetitions(std::collections::HashMap<String, u32>);
 
 impl Repetitions {
     /// The count of a game starting at `fen`, which counts once.
-    pub fn starting_at(fen: &str) -> Repetitions {
+    pub(crate) fn starting_at(fen: &str) -> Repetitions {
         let mut repetitions = Repetitions(std::collections::HashMap::new());
         repetitions.reached(fen);
         repetitions
     }
 
     /// `fen` is reached: whether it has now been on the board three times.
-    pub fn reached(&mut self, fen: &str) -> bool {
+    pub(crate) fn reached(&mut self, fen: &str) -> bool {
         let count = self.0.entry(repetition_key(fen).to_string()).or_insert(0);
         *count += 1;
         *count >= 3
@@ -60,7 +60,7 @@ fn is_square_text(file: u8, rank: u8) -> bool {
 }
 
 /// A move written square to square in UCI, lower case: `e2e4`, `e7e8q`.
-pub fn is_uci_text(token: &str) -> bool {
+pub(crate) fn is_uci_text(token: &str) -> bool {
     match *token.as_bytes() {
         [f1, r1, f2, r2] => is_square_text(f1, r1) && is_square_text(f2, r2),
         [f1, r1, f2, r2, promotion] => {
@@ -71,12 +71,12 @@ pub fn is_uci_text(token: &str) -> bool {
 }
 
 /// A Crazyhouse drop in UCI: `P@e4`.
-pub fn is_drop_text(token: &str) -> bool {
+pub(crate) fn is_drop_text(token: &str) -> bool {
     matches!(*token.as_bytes(), [role, b'@', file, rank] if b"PNBRQ".contains(&role) && is_square_text(file, rank))
 }
 
 /// The variant a PGN `Variant` header names.
-pub fn pgn_variant(name: Option<&str>) -> Option<Variant> {
+pub(crate) fn pgn_variant(name: Option<&str>) -> Option<Variant> {
     Some(match name.unwrap_or("chess").to_lowercase().as_str() {
         "chess" | "chess960" | "chess 960" | "standard" | "from position" | "classical"
         | "normal" | "fischerandom" | "fischerrandom" | "fischer random" | "wild/0" | "wild/1"
@@ -315,7 +315,7 @@ pub(crate) fn split_fen(fen: &str) -> Vec<&str> {
 }
 
 /// Exactly two characters, lowercase file.
-pub fn parse_square(s: &str) -> Option<Square> {
+pub(crate) fn parse_square(s: &str) -> Option<Square> {
     let b = s.as_bytes();
     if s.chars().count() != 2 || b.len() != 2 {
         return None;
@@ -327,7 +327,7 @@ pub fn parse_square(s: &str) -> Option<Square> {
 }
 
 /// The position under the given rules, or None when not legal.
-pub fn setup_position(variant: Variant, setup: Setup) -> Option<VariantPosition> {
+pub(crate) fn setup_position(variant: Variant, setup: Setup) -> Option<VariantPosition> {
     let mut setup = setup;
     if variant != Variant::ThreeCheck {
         setup.remaining_checks = None;
@@ -900,7 +900,7 @@ impl SanPattern {
     }
 }
 
-pub fn variant_of(pos: &VariantPosition) -> Variant {
+pub(crate) fn variant_of(pos: &VariantPosition) -> Variant {
     pos.variant()
 }
 

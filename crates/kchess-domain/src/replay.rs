@@ -28,7 +28,7 @@ pub fn replay_setup<S: AsRef<str>>(variant: Variant, fen: &str, moves: &[S]) -> 
 }
 
 /// `replay_setup` from a position.
-pub fn replay_from<S: AsRef<str>>(mut pos: VariantPosition, moves: &[S]) -> Replay {
+pub(crate) fn replay_from<S: AsRef<str>>(mut pos: VariantPosition, moves: &[S]) -> Replay {
     let played = play_line(&mut pos, moves, true);
     Replay {
         fen: rules::make_fen(&pos),
@@ -48,7 +48,7 @@ pub fn replay_setup_count<S: AsRef<str>>(
 
 /// The side to move once `replay_setup` has played what it accepts, and how many moves that is,
 /// without building SAN or a FEN.
-pub fn replay_setup_turn<S: AsRef<str>>(
+pub(crate) fn replay_setup_turn<S: AsRef<str>>(
     variant: Variant,
     fen: &str,
     moves: &[S],
@@ -186,7 +186,7 @@ pub fn replay_positions_in<S: AsRef<str>>(
 /// without their FENs. The end-of-game check is skipped (`with_end` false) when the caller has
 /// scores for every position and only needs whose turn it is: it generates every legal move at
 /// every ply.
-pub fn replay_turns_in<S: AsRef<str>>(
+pub(crate) fn replay_turns_in<S: AsRef<str>>(
     variant: Variant,
     fen: &str,
     moves: &[S],

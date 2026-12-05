@@ -4,12 +4,12 @@
 
 pub mod ai;
 pub mod chesscom;
-pub mod documents;
+pub(crate) mod documents;
 pub mod engine_provider;
 pub mod games;
 pub mod import;
 pub mod insights;
-pub mod json_codec;
+pub(crate) mod json_codec;
 pub mod library;
 pub mod library_import;
 pub mod lookups;
@@ -192,7 +192,7 @@ impl Changes {
 
 impl StoreCache {
     /// Tells this cache of every row `db` changes from now on.
-    pub fn watch(&self, db: &mut Connection) -> Result<()> {
+    pub(crate) fn watch(&self, db: &mut Connection) -> Result<()> {
         self.changes.opened.fetch_add(1, Ordering::Relaxed);
         let changes = Arc::clone(&self.changes);
         db.update_hook(Some(move |action, _: &str, table: &str, rowid| {
@@ -242,7 +242,7 @@ impl StoreCache {
         work(&mut kept.1)
     }
 
-    pub fn count(&self, db: &Connection, key: &str) -> Option<i64> {
+    pub(crate) fn count(&self, db: &Connection, key: &str) -> Option<i64> {
         self.games(db, |games| games.counts.get(key).copied())
     }
 
@@ -255,7 +255,7 @@ impl StoreCache {
         });
     }
 
-    pub fn overview(&self, db: &Connection) -> Option<GameLibraryOverview> {
+    pub(crate) fn overview(&self, db: &Connection) -> Option<GameLibraryOverview> {
         self.games(db, |games| games.overview.clone())
     }
 
@@ -264,7 +264,7 @@ impl StoreCache {
     }
 
     /// Each account's games and the bytes they take.
-    pub fn storage(&self, db: &Connection) -> Option<Vec<(String, i64, i64)>> {
+    pub(crate) fn storage(&self, db: &Connection) -> Option<Vec<(String, i64, i64)>> {
         self.games(db, |games| games.storage.clone())
     }
 
@@ -273,7 +273,7 @@ impl StoreCache {
     }
 
     /// The library snapshot, if none of its tables changed since it was read.
-    pub fn library(&self, db: &Connection) -> Option<Arc<Library>> {
+    pub(crate) fn library(&self, db: &Connection) -> Option<Arc<Library>> {
         let stamp = self.changes.stamp(db, Area::Library);
         let library = lock(&self.library);
         let (read_at, snapshot) = library.as_ref()?;
@@ -335,7 +335,7 @@ impl StoreCache {
     }
 
     /// Forgets every kept read: a connection opened afresh counts its changes from zero again.
-    pub fn clear(&self) {
+    pub(crate) fn clear(&self) {
         *lock(&self.library) = None;
         *lock(&self.games) = None;
         lock(&self.insights).clear();

@@ -24,7 +24,7 @@ use kchess_contracts::types::{
 };
 
 /// The most members Lichess sends of a team.
-pub const TEAM_MEMBERS: usize = 5000;
+pub(crate) const TEAM_MEMBERS: usize = 5000;
 
 /* ── Lichess's shapes ──────────────────────────────────────────────────── */
 

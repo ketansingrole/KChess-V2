@@ -442,7 +442,7 @@ async fn requests_that_are_not_positions_are_refused() {
 /// other window's; a client's stop ends only its own, and a connection going away ends its own.
 #[tokio::test]
 async fn each_connection_has_its_own_analysis() {
-    use kchess_core_engine::connection::scope;
+    use kchess_core_base::connection::scope;
     let log = log_path("analysis-connections");
     let (analysis, _) = analysis_with("search", &log);
     let (first, first_sink) = recorder();

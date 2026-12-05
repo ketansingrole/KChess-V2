@@ -175,12 +175,12 @@ pub struct GameState {
 
 impl GameState {
     /// The side (`white` or `black`) offers a draw.
-    pub fn draw(&self, white: bool) -> bool {
+    pub(crate) fn draw(&self, white: bool) -> bool {
         if white { self.wdraw } else { self.bdraw }.unwrap_or(false)
     }
 
     /// The side (`white` or `black`) asks to take back a move.
-    pub fn takeback(&self, white: bool) -> bool {
+    pub(crate) fn takeback(&self, white: bool) -> bool {
         if white {
             self.wtakeback
         } else {
@@ -190,7 +190,7 @@ impl GameState {
     }
 
     /// The game goes on: no status yet, or `created` or `started`.
-    pub fn running(&self) -> bool {
+    pub(crate) fn running(&self) -> bool {
         matches!(
             self.status.as_deref(),
             None | Some("" | "started" | "created")
@@ -268,7 +268,7 @@ pub struct Player {
 
 impl Player {
     /// How the board names the player: the account, Stockfish's level, or "Opponent".
-    pub fn shown_name(&self) -> String {
+    pub(crate) fn shown_name(&self) -> String {
         match (&self.name, self.ai_level) {
             (Some(name), _) => name.clone(),
             (None, Some(level)) if level != 0.0 && !level.is_nan() => {

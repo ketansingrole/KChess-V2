@@ -12,7 +12,7 @@ use kchess_contracts::error::Result;
 
 /// The traffic of one account and kind, not yet written.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UsageRow {
+pub(crate) struct UsageRow {
     pub account: String,
     pub kind: String,
     pub requests: i64,
@@ -35,7 +35,7 @@ pub(crate) fn flush_usage(db: &Connection, rows: &[UsageRow]) -> Result<()> {
     })
 }
 
-pub fn reset_usage(db: &Connection) -> Result<()> {
+pub(crate) fn reset_usage(db: &Connection) -> Result<()> {
     db.execute("DELETE FROM usage", []).sql()?;
     Ok(())
 }

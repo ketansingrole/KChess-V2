@@ -15,7 +15,7 @@ pub struct Sides<T> {
 }
 
 impl<T: Copy> Sides<T> {
-    pub fn get(&self, color: &str) -> Option<T> {
+    pub(crate) fn get(&self, color: &str) -> Option<T> {
         match color {
             "white" => Some(self.white),
             "black" => Some(self.black),

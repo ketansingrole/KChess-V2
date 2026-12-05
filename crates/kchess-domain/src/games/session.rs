@@ -95,7 +95,7 @@ impl SessionDocument {
     }
 
     /// A decoded document of `kind` as its type; none when it is not one.
-    pub fn read(kind: SessionKind, decoded: Value) -> Option<SessionDocument> {
+    pub(crate) fn read(kind: SessionKind, decoded: Value) -> Option<SessionDocument> {
         let read = match kind {
             SessionKind::Analysis => serde_json::from_value(decoded).map(Self::Analysis),
             SessionKind::Local => serde_json::from_value(decoded).map(Self::Local),
@@ -108,7 +108,8 @@ impl SessionDocument {
     }
 
     /// Whether it is a document of `kind`.
-    pub fn is(&self, kind: SessionKind) -> bool {
+    #[cfg(test)]
+    pub(crate) fn is(&self, kind: SessionKind) -> bool {
         matches!(
             (self, kind),
             (Self::Analysis(_), SessionKind::Analysis)
