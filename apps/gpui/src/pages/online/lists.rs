@@ -293,12 +293,7 @@ fn incoming_row(
                         ))
                     })),
             )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(sub),
-            )
+            .child(widgets::caption(sub, palette))
             .children(challenge.problem.clone().map(|problem| {
                 div()
                     .text_size(px(12.))
@@ -371,18 +366,16 @@ fn outgoing_row(index: usize, challenge: &ChallengeInfo, busy: &str, palette: &P
                             palette.primary,
                         )),
                 )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(format!(
-                            "{} · {} · {} · {} · waiting",
-                            challenge.variant_name,
-                            describe_control(&challenge.time_control),
-                            if challenge.rated { "Rated" } else { "Casual" },
-                            color_text(challenge)
-                        )),
-                ),
+                .child(widgets::caption(
+                    format!(
+                        "{} · {} · {} · {} · waiting",
+                        challenge.variant_name,
+                        describe_control(&challenge.time_control),
+                        if challenge.rated { "Rated" } else { "Casual" },
+                        color_text(challenge)
+                    ),
+                    palette,
+                )),
         )
         .child(
             Button::new(("challenge-withdraw", index))
@@ -458,12 +451,7 @@ fn ongoing_row(
                                 .child(format!("({rating})"))
                         })),
                 )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(sub),
-                )
+                .child(widgets::caption(sub, palette))
                 .child(
                     div()
                         .text_size(px(12.))

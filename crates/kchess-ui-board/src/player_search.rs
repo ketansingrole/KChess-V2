@@ -5,7 +5,7 @@
 //! (`player_link`), and a FIDE id that opens the player's FIDE card (`open_fide_player`), which
 //! the Players page answers (`OpenPlayer`, `OpenFidePlayer`).
 
-use gpui_kit::component::input::InputEvent;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{FideQuery, Username};
@@ -148,6 +148,50 @@ pub fn fide_detail(player: &FidePlayer) -> String {
     }
     parts.extend([player.standard, player.rapid, player.blitz].map(rating));
     parts.join(" · ")
+}
+
+/// What a name field asks of its view (`follow_name_field`).
+pub enum NameField {
+    /// Return: the row chosen in the list under the field, or else the name typed; none when
+    /// neither.
+    Entered(Option<String>),
+    /// What is typed changed: the names it starts are to be searched again.
+    Changed,
+}
+
+/// Follow `input`, a name field whose list `matches` finds in its view: the list opens and closes
+/// with the field, and `handle` hears Return (with the name it opens: the row chosen, or what is
+/// typed when `typed_counts`) and each change. The view is drawn again after each.
+pub fn follow_name_field<V: 'static>(
+    input: &Entity<InputState>,
+    matches: fn(&mut V) -> &mut NameMatches,
+    typed_counts: bool,
+    window: &mut Window,
+    cx: &mut Context<V>,
+    handle: impl Fn(&mut V, NameField, &mut Window, &mut Context<V>) + 'static,
+) -> Subscription {
+    cx.subscribe_in(
+        input,
+        window,
+        move |this, input, event: &InputEvent, window, cx| {
+            let focused = input.read(cx).focus_handle(cx).is_focused(window);
+            matches(this).follow(event, focused);
+            match event {
+                InputEvent::PressEnter { .. } => {
+                    let typed = if typed_counts {
+                        input.read(cx).value().to_string()
+                    } else {
+                        String::new()
+                    };
+                    let name = matches(this).entered(&typed);
+                    handle(this, NameField::Entered(name), window, cx);
+                }
+                InputEvent::Change => handle(this, NameField::Changed, window, cx),
+                _ => {}
+            }
+            cx.notify();
+        },
+    )
 }
 
 /// The players whose names start with what is typed (or match it, on FIDE's lists), once typing

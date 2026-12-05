@@ -117,12 +117,9 @@ impl PlayersPage {
         let typed = self.input.read(cx).value().to_string();
         let known = self.known_names(&typed, followed, cx);
         // Lichess answers the search: offline there is none. A name on its way spins at the end.
-        let field = Input::new(&self.input)
-            .prefix(icon("search").size(px(16.)))
-            .cleanable(true)
+        let field = widgets::search_input(&self.input, field_name)
             .disabled(!online)
             .when(busy, |field| field.suffix(widgets::spinner(px(14.))))
-            .aria_label(field_name)
             .into_any_element();
         let search = player_search::name_search(
             player_search::NameSearch {

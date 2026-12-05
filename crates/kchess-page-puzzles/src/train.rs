@@ -12,16 +12,9 @@ impl PuzzlesPage {
 
     /// The account picker lists the connected accounts, with the one rated puzzles go to.
     pub(super) fn sync_accounts(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let choices: Vec<Choice> = self
-            .accounts(cx)
-            .into_iter()
-            .map(|name| Choice::new(name.clone(), format!("@{name}")))
-            .collect();
-        let account = SharedString::from(self.account(cx));
-        self.account_select.update(cx, |state, cx| {
-            state.set_items(choices, window, cx);
-            state.set_selected_value(&account, window, cx);
-        });
+        let choices = crate::accounts::account_choices(&self.accounts(cx));
+        let account = self.account(cx);
+        crate::accounts::fill_account_select(&self.account_select, choices, &account, window, cx);
     }
 
     /// The connected accounts.

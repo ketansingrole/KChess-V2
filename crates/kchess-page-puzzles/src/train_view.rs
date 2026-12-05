@@ -439,15 +439,13 @@ impl PuzzlesPage {
             .max_w(PANEL_MAX)
             .gap(px(14.))
             .child(field("Mode", mode_tabs.into_any_element(), palette))
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(match &source {
-                        Some(source) => source.clone(),
-                        None => mode_hint(mode).to_string(),
-                    }),
-            )
+            .child(widgets::caption(
+                match &source {
+                    Some(source) => source.clone(),
+                    None => mode_hint(mode).to_string(),
+                },
+                palette,
+            ))
             .when(
                 mode == PuzzleTrainMode::Rated && self.accounts(cx).len() > 1,
                 |panel| {

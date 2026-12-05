@@ -270,12 +270,10 @@ impl Render for NamesDialog {
                 .collect();
             v_flex()
                 .gap(px(8.))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child("The chosen name replaces the others in every game."),
-                )
+                .child(widgets::caption(
+                    "The chosen name replaces the others in every game.",
+                    &palette,
+                ))
                 .child(
                     widgets::nested_scroll(
                         v_flex().id("names-groups").max_h(px(420.)),

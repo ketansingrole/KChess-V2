@@ -259,16 +259,10 @@ impl Render for LichessDialog {
             )),
             None => SharedString::new_static("Download"),
         };
-        let muted = |text: &'static str| {
-            div()
-                .text_size(px(12.))
-                .text_color(palette.text_muted)
-                .child(text)
-        };
         let month: AnyElement = if self.months.busy() {
             widgets::loading("Loading months…", &palette).into_any_element()
         } else if complete {
-            muted("Every month is in this database.").into_any_element()
+            widgets::caption("Every month is in this database.", &palette).into_any_element()
         } else {
             div()
                 .w(px(200.))
@@ -298,8 +292,9 @@ impl Render for LichessDialog {
             )
             .child(month)
             // Why a download of some 30 GB keeps so few games.
-            .child(muted(
+            .child(widgets::caption(
                 "Only rated games of two players this strong are kept, without bullet or bots.",
+                &palette,
             ))
             .child(widgets::dialog_footer(
                 error,

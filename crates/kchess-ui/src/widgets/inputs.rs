@@ -1,4 +1,5 @@
-//! Text fields with more than GPUI Kit's own: a secret's field with a full-size reveal button.
+//! Text fields with more than GPUI Kit's own: a search field, and a secret's field with a
+//! full-size reveal button.
 
 use gpui_kit::component::input::{Input, InputState};
 
@@ -25,4 +26,12 @@ pub fn secret_input(state: &Entity<InputState>, label: &'static str, cx: &App) -
                 field.update(cx, |field, cx| field.toggle_masked(window, cx))
             }),
     )
+}
+
+/// A search field named `label`: a search icon before what is typed, and a button that clears it.
+pub fn search_input(state: &Entity<InputState>, label: impl Into<SharedString>) -> Input {
+    Input::new(state)
+        .prefix(icon("search").size(px(14.)))
+        .cleanable(true)
+        .aria_label(label.into())
 }

@@ -158,23 +158,19 @@ impl StudiesPage {
             let accounts = accounts.read(cx);
             (accounts.connected(), accounts.active(cx))
         };
-        let items: Vec<Choice> = connected
-            .iter()
-            .map(|name| Choice::new(name.clone(), format!("@{name}")))
-            .collect();
-        self.lichess
-            .account_select
-            .update(cx, |state, cx| state.set_items(items, window, cx));
         let keep = connected
             .iter()
             .any(|name| name.eq_ignore_ascii_case(&self.lichess.account));
         if !keep {
             self.lichess.account = active.unwrap_or_default();
         }
-        let chosen = self.lichess.account.clone();
-        self.lichess.account_select.update(cx, |state, cx| {
-            state.set_selected_value(&SharedString::from(chosen), window, cx)
-        });
+        crate::accounts::fill_account_select(
+            &self.lichess.account_select,
+            crate::accounts::account_choices(&connected),
+            &self.lichess.account,
+            window,
+            cx,
+        );
         // Accounts that are gone take their lists with them.
         let kept: Vec<String> = connected.iter().map(|name| name.to_lowercase()).collect();
         self.lichess.entries.retain(|key, _| kept.contains(key));

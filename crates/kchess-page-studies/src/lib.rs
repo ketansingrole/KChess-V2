@@ -787,23 +787,20 @@ impl StudiesPage {
             .gap(px(8.))
             .mb(px(16.))
             .child(
-                div().flex_1().min_w(px(192.)).child(
-                    Input::new(&self.search)
-                        .prefix(icon("search"))
-                        .aria_label("Search studies"),
-                ),
+                div()
+                    .flex_1()
+                    .min_w(px(192.))
+                    .child(widgets::search_input(&self.search, "Search studies")),
             )
             .child(
                 div()
                     .w(px(176.))
                     .child(Select::new(&self.sort).accessibility_label("Sort studies")),
             )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(format!("{} of {MAX_STUDIES}", items.len())),
-            );
+            .child(widgets::caption(
+                format!("{} of {MAX_STUDIES}", items.len()),
+                palette,
+            ));
         let body = if studies.is_empty() {
             div()
                 .py(px(40.))

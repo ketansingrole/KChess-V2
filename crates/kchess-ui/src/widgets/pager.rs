@@ -176,12 +176,7 @@ impl RenderOnce for Pager {
         let framed = range.is_some() || page_size.is_some();
         h_flex()
             .gap(px(8.))
-            .children(range.map(|range| {
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(range)
-            }))
+            .children(range.map(|range| caption(range, &palette)))
             .when(framed, |row| row.child(div().flex_1()))
             .children(page_size)
             .child(buttons)

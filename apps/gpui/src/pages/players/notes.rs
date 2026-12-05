@@ -102,12 +102,10 @@ impl PlayersPage {
                 .border_t_1()
                 .border_color(palette.border)
                 .child(div().text_size(px(13.)).child(note.text.clone()))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(widgets::time_ago(note.date as f64, now)),
-                )
+                .child(widgets::caption(
+                    widgets::time_ago(note.date as f64, now),
+                    palette,
+                ))
         })))
     }
 

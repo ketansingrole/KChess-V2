@@ -192,14 +192,7 @@ pub fn result_row(
                         } else {
                             "–".into()
                         })
-                        .when(total > 0., |value| {
-                            value.child(
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child("score"),
-                            )
-                        }),
+                        .when(total > 0., |value| value.child(caption("score", palette))),
                 )
                 .child(
                     div()

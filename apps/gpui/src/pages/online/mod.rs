@@ -326,16 +326,9 @@ impl OnlinePage {
 
     fn sync_accounts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let accounts = crate::accounts::handle(cx).read(cx);
-        let connected = accounts.connected();
+        let choices = crate::accounts::account_choices(&accounts.connected());
         let active = accounts.active(cx).unwrap_or_default();
-        let items: Vec<Choice> = connected
-            .iter()
-            .map(|name| Choice::new(name.clone(), format!("@{name}")))
-            .collect();
-        self.account_select.update(cx, |select, cx| {
-            select.set_items(items, window, cx);
-            select.set_selected_value(&SharedString::from(active), window, cx);
-        });
+        crate::accounts::fill_account_select(&self.account_select, choices, &active, window, cx);
         cx.notify();
     }
 
@@ -1156,22 +1149,18 @@ fn form_footer(
                 .text_size(px(13.))
                 .child(div().font_weight(FontWeight::MEDIUM).child(summary_line))
                 .when(!form.correspondence, |column| {
-                    column.child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(format!("~{estimated:.1} min estimated")),
-                    )
+                    column.child(widgets::caption(
+                        format!("~{estimated:.1} min estimated"),
+                        palette,
+                    ))
                 })
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(format!(
-                            "Data used so far by @{active}: {}",
-                            widgets::format_bytes(downloaded)
-                        )),
-                ),
+                .child(widgets::caption(
+                    format!(
+                        "Data used so far by @{active}: {}",
+                        widgets::format_bytes(downloaded)
+                    ),
+                    palette,
+                )),
         )
         .child(
             Button::new("online-start")
