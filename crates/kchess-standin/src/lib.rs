@@ -6,6 +6,7 @@
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`), but for
 // the few steps a test takes through it, each allowed where it is.
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![allow(
     clippy::disallowed_types,
     reason = "a stand-in Lichess answers as Lichess does, in JSON"

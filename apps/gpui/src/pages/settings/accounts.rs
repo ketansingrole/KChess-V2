@@ -138,6 +138,121 @@ fn synced_line(last_synced_at: Option<i64>) -> String {
         .unwrap_or_else(|| "Not synced yet".into())
 }
 
+/// An account's kid mode, on Lichess.
+fn kid_switch(username: &str, kid: bool) -> Div {
+    let name = username.to_string();
+    h_flex()
+        .gap(px(6.))
+        .text_size(px(13.))
+        .child(
+            Switch::new(SharedString::from(format!("account-kid-{username}")))
+                .large()
+                .checked(kid)
+                .accessibility_label("Kid mode")
+                .on_click(move |on, window, cx| {
+                    let (name, on) = (name.clone(), *on);
+                    crate::accounts::handle(cx)
+                        .update(cx, |accounts, cx| accounts.set_kid(name, on, window, cx));
+                }),
+        )
+        .child("Kid mode")
+}
+
+/// What can be done with an account: play online with it, reconnect it, take its Lichess
+/// settings, kid mode, sync it, or remove it.
+fn account_actions(
+    account: &Account,
+    accounts: &Accounts,
+    (several, plays): (bool, bool),
+    reconnect: bool,
+    palette: &Palette,
+) -> Div {
+    let username = account.username.clone();
+    let connected = account.connected;
+    let details = accounts.details(&username);
+    let busy = accounts.busy;
+    let act = {
+        let handle_name = username.clone();
+        move |run: fn(&mut Accounts, String, &mut Window, &mut Context<Accounts>)| {
+            let name = handle_name.clone();
+            move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                let handle = cx.global::<AccountsHandle>().0.clone();
+                handle.update(cx, |accounts, cx| run(accounts, name.clone(), window, cx));
+            }
+        }
+    };
+    let remove_name = username.clone();
+    h_flex()
+        .gap(px(8.))
+        .when(several && connected && !plays, |row| {
+            row.child(
+                Button::new(SharedString::from(format!("account-activate-{username}")))
+                    .ghost()
+                    .small()
+                    .icon(icon("gamepad-2"))
+                    .label("Use for online play")
+                    .disabled(busy)
+                    .on_click(act(|accounts, name, _, cx| accounts.set_active(&name, cx))),
+            )
+        })
+        .when(reconnect, |row| {
+            row.child(
+                Button::new(SharedString::from(format!("account-reconnect-{username}")))
+                    .primary()
+                    .small()
+                    .icon(icon("log-in"))
+                    .label("Reconnect")
+                    .disabled(busy)
+                    .on_click(act(|accounts, _, window, cx| accounts.connect(window, cx))),
+            )
+        })
+        .when(connected, |row| {
+            let name = username.clone();
+            row.child(
+                Button::new(SharedString::from(format!("account-prefs-{username}")))
+                    .ghost()
+                    .small()
+                    .icon(icon("sliders-horizontal"))
+                    .label("Use Lichess settings")
+                    .disabled(busy)
+                    .on_click(move |_, window, cx| use_lichess_settings(name.clone(), window, cx)),
+            )
+        })
+        .when_some(details.kid.filter(|_| connected), |row, kid| {
+            row.child(kid_switch(&username, kid))
+        })
+        .child(
+            Button::new(SharedString::from(format!("account-sync-{username}")))
+                .outline()
+                .small()
+                .icon(icon("refresh-cw"))
+                .label("Sync")
+                .disabled(accounts.syncing())
+                .on_click(act(|accounts, name, window, cx| {
+                    accounts.sync(Some(name), window, cx)
+                })),
+        )
+        .child(
+            Button::new(SharedString::from(format!("account-remove-{username}")))
+                .ghost()
+                .small()
+                .icon(if connected {
+                    icon("unlink")
+                } else {
+                    icon("user-minus")
+                })
+                .label(if connected {
+                    "Disconnect"
+                } else {
+                    "Stop tracking"
+                })
+                .text_color(palette.error)
+                .on_click(move |_, window, cx| {
+                    ask_remove(remove_name.clone(), connected, window, cx)
+                }),
+        )
+}
+
 /// An account, what it keeps and downloaded, and what can be done with it.
 fn account_row(
     account: &Account,
@@ -159,18 +274,6 @@ fn account_row(
         widgets::format_bytes(stored),
         widgets::format_bytes(accounts.downloaded(&username)),
     );
-    let busy = accounts.busy;
-    let act = {
-        let handle_name = username.clone();
-        move |run: fn(&mut Accounts, String, &mut Window, &mut Context<Accounts>)| {
-            let name = handle_name.clone();
-            move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                let handle = cx.global::<AccountsHandle>().0.clone();
-                handle.update(cx, |accounts, cx| run(accounts, name.clone(), window, cx));
-            }
-        }
-    };
-    let remove_name = username.clone();
     h_flex()
         .flex_wrap()
         .justify_between()
@@ -200,97 +303,13 @@ fn account_row(
                 .chain(reconnect.then(|| "Reconnect to allow newer features".to_string())),
             palette,
         ))
-        .child(
-            h_flex()
-                .gap(px(8.))
-                .when(several && connected && !plays, |row| {
-                    row.child(
-                        Button::new(SharedString::from(format!("account-activate-{username}")))
-                            .ghost()
-                            .small()
-                            .icon(icon("gamepad-2"))
-                            .label("Use for online play")
-                            .disabled(busy)
-                            .on_click(act(|accounts, name, _, cx| accounts.set_active(&name, cx))),
-                    )
-                })
-                .when(reconnect, |row| {
-                    row.child(
-                        Button::new(SharedString::from(format!("account-reconnect-{username}")))
-                            .primary()
-                            .small()
-                            .icon(icon("log-in"))
-                            .label("Reconnect")
-                            .disabled(busy)
-                            .on_click(act(|accounts, _, window, cx| accounts.connect(window, cx))),
-                    )
-                })
-                .when(connected, |row| {
-                    let name = username.clone();
-                    row.child(
-                        Button::new(SharedString::from(format!("account-prefs-{username}")))
-                            .ghost()
-                            .small()
-                            .icon(icon("sliders-horizontal"))
-                            .label("Use Lichess settings")
-                            .disabled(busy)
-                            .on_click(move |_, window, cx| {
-                                use_lichess_settings(name.clone(), window, cx)
-                            }),
-                    )
-                })
-                .when_some(details.kid.filter(|_| connected), |row, kid| {
-                    let name = username.clone();
-                    row.child(
-                        h_flex()
-                            .gap(px(6.))
-                            .text_size(px(13.))
-                            .child(
-                                Switch::new(SharedString::from(format!("account-kid-{username}")))
-                                    .large()
-                                    .checked(kid)
-                                    .accessibility_label("Kid mode")
-                                    .on_click(move |on, window, cx| {
-                                        let (name, on) = (name.clone(), *on);
-                                        crate::accounts::handle(cx).update(cx, |accounts, cx| {
-                                            accounts.set_kid(name, on, window, cx)
-                                        });
-                                    }),
-                            )
-                            .child("Kid mode"),
-                    )
-                })
-                .child(
-                    Button::new(SharedString::from(format!("account-sync-{username}")))
-                        .outline()
-                        .small()
-                        .icon(icon("refresh-cw"))
-                        .label("Sync")
-                        .disabled(accounts.syncing())
-                        .on_click(act(|accounts, name, window, cx| {
-                            accounts.sync(Some(name), window, cx)
-                        })),
-                )
-                .child(
-                    Button::new(SharedString::from(format!("account-remove-{username}")))
-                        .ghost()
-                        .small()
-                        .icon(if connected {
-                            icon("unlink")
-                        } else {
-                            icon("user-minus")
-                        })
-                        .label(if connected {
-                            "Disconnect"
-                        } else {
-                            "Stop tracking"
-                        })
-                        .text_color(palette.error)
-                        .on_click(move |_, window, cx| {
-                            ask_remove(remove_name.clone(), connected, window, cx)
-                        }),
-                ),
-        )
+        .child(account_actions(
+            account,
+            accounts,
+            (several, plays),
+            reconnect,
+            palette,
+        ))
         .into_any_element()
 }
 

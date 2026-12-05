@@ -4,6 +4,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
 #![cfg_attr(
     test,
@@ -234,15 +235,139 @@ fn select_of(
     cx.new(|cx| SelectState::new(items, chosen.map(IndexPath::new), window, cx))
 }
 
+/// A choice among fixed labels.
+type LabelSelect = Entity<SelectState<Vec<SharedString>>>;
+
+/// The difficulty and side to play, as last chosen.
+fn level_selects(window: &mut Window, cx: &mut Context<PuzzlesPage>) -> (LabelSelect, LabelSelect) {
+    let difficulty = difficulty(cx);
+    let color = color(cx);
+    let difficulty_select = select_of(
+        DIFFICULTIES
+            .iter()
+            .map(|(_, label)| SharedString::from(*label))
+            .collect(),
+        DIFFICULTIES.iter().position(|(key, _)| *key == difficulty),
+        window,
+        cx,
+    );
+    let color_select = select_of(
+        COLORS
+            .iter()
+            .map(|(_, label)| SharedString::from(*label))
+            .collect(),
+        COLORS.iter().position(|(key, _)| *key == color),
+        window,
+        cx,
+    );
+    (difficulty_select, color_select)
+}
+
 impl PuzzlesPage {
+    /// A puzzle left unfinished at quit (after a wrong move, say) is logged as another puzzle
+    /// replacing it would log it.
+    fn log_on_quit(cx: &mut Context<Self>) {
+        let weak = cx.entity().downgrade();
+        crate::quit::on_quit(cx, move |cx| {
+            let page = weak.upgrade()?;
+            page.update(cx, |page, cx| {
+                let record = page.session.invalidate(&local_day()).record?;
+                let save = cx.global::<AppCore>().request(calls::RecordPuzzleAttempt {
+                    attempt: as_contract(&record).ok()?,
+                });
+                Some(
+                    Box::pin(async move { save.await.map(|_| ()).map_err(|cause| cause.message) })
+                        as crate::quit::BoxedSave,
+                )
+            })
+        });
+    }
+
+    /// The theme, difficulty and side chosen: kept, and the next puzzle follows them.
+    fn subscribe_choices(
+        theme_select: &Entity<SelectState<ThemeChoices>>,
+        difficulty_select: &Entity<SelectState<Vec<SharedString>>>,
+        color_select: &Entity<SelectState<Vec<SharedString>>>,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        vec![
+            cx.subscribe(
+                theme_select,
+                |this, _, event: &SelectEvent<ThemeChoices>, cx| {
+                    if let SelectEvent::Confirm(Some(key)) = event {
+                        crate::prefs::set(cx, ViewPreference::PuzzleAngle(Some(key.to_string())));
+                        this.load_next(cx);
+                    }
+                },
+            ),
+            cx.subscribe(
+                difficulty_select,
+                |this, state, _: &SelectEvent<Vec<SharedString>>, cx| {
+                    let row = state
+                        .read(cx)
+                        .selected_index(cx)
+                        .map_or(2, |index| index.row);
+                    crate::prefs::set(
+                        cx,
+                        ViewPreference::PuzzleDifficulty(Some(DIFFICULTIES[row.min(4)].0)),
+                    );
+                    this.load_next(cx);
+                },
+            ),
+            cx.subscribe(
+                color_select,
+                |this, state, _: &SelectEvent<Vec<SharedString>>, cx| {
+                    let row = state
+                        .read(cx)
+                        .selected_index(cx)
+                        .map_or(0, |index| index.row);
+                    crate::prefs::set(cx, ViewPreference::PuzzleColor(Some(COLORS[row.min(2)].0)));
+                    this.load_next(cx);
+                },
+            ),
+        ]
+    }
+
+    /// The accounts and the puzzle database: a session waiting on either goes on.
+    fn follow_accounts(
+        puzzle_db: &Entity<crate::puzzle_db::PuzzleDb>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        vec![
+            // Another account (or none): the tabs show it afresh.
+            // A reconnected login may now have the puzzle permission (`reconnect`).
+            cx.observe_in(
+                &crate::accounts::handle(cx),
+                window,
+                |this, accounts, window, cx| {
+                    this.shown_tab.clear();
+                    this.sync_accounts(window, cx);
+                    this.show_tab(window, cx);
+                    let waiting =
+                        matches!(this.session.phase(), Phase::NoAccount | Phase::Reconnect);
+                    if waiting && !accounts.read(cx).busy {
+                        this.load_next(cx);
+                    }
+                    cx.notify();
+                },
+            ),
+            // A database just downloaded has puzzles for a session waiting on it.
+            cx.observe(puzzle_db, |this, db, cx| {
+                if db.read(cx).installed(cx) && this.session.phase() == Phase::NoDatabase {
+                    this.load_next(cx);
+                }
+                cx.notify();
+            }),
+        ]
+    }
+
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> PuzzlesPage {
         let theme_list = theme_items(cx);
         let angle = crate::prefs::get(cx)
             .puzzle_angle
             .clone()
             .unwrap_or_else(|| "mix".into());
-        let difficulty = difficulty(cx);
-        let color = color(cx);
         let theme_select = cx.new(|cx| {
             let choices = theme_choices(cx);
             let chosen = choices
@@ -250,24 +375,7 @@ impl PuzzlesPage {
                 .or(Some(IndexPath::default()));
             SelectState::new(choices, chosen, window, cx).searchable(true)
         });
-        let difficulty_select = select_of(
-            DIFFICULTIES
-                .iter()
-                .map(|(_, label)| SharedString::from(*label))
-                .collect(),
-            DIFFICULTIES.iter().position(|(key, _)| *key == difficulty),
-            window,
-            cx,
-        );
-        let color_select = select_of(
-            COLORS
-                .iter()
-                .map(|(_, label)| SharedString::from(*label))
-                .collect(),
-            COLORS.iter().position(|(key, _)| *key == color),
-            window,
-            cx,
-        );
+        let (difficulty_select, color_select) = level_selects(window, cx);
         let puzzle = cx.new(|cx| {
             let mut board = PuzzleBoard::new(true, window, cx);
             board.take_next();
@@ -275,7 +383,7 @@ impl PuzzlesPage {
         });
         let puzzle_db = cx.global::<PuzzleDbHandle>().0.clone();
         let account_select = cx.new(|cx| SelectState::new(Vec::<Choice>::new(), None, window, cx));
-        let subscriptions = vec![
+        let mut subscriptions = vec![
             // The tab is a view preference: chosen here, from Quick Pick or from another page.
             cx.observe_global_in::<kchess_ui_app::prefs::Preferences>(
                 window,
@@ -309,81 +417,15 @@ impl PuzzlesPage {
                     PuzzleBoardEvent::Next => this.act(Action::Next, cx),
                 },
             ),
-            cx.subscribe(
-                &theme_select,
-                |this, _, event: &SelectEvent<ThemeChoices>, cx| {
-                    if let SelectEvent::Confirm(Some(key)) = event {
-                        crate::prefs::set(cx, ViewPreference::PuzzleAngle(Some(key.to_string())));
-                        this.load_next(cx);
-                    }
-                },
-            ),
-            cx.subscribe(
-                &difficulty_select,
-                |this, state, _: &SelectEvent<Vec<SharedString>>, cx| {
-                    let row = state
-                        .read(cx)
-                        .selected_index(cx)
-                        .map_or(2, |index| index.row);
-                    crate::prefs::set(
-                        cx,
-                        ViewPreference::PuzzleDifficulty(Some(DIFFICULTIES[row.min(4)].0)),
-                    );
-                    this.load_next(cx);
-                },
-            ),
-            cx.subscribe(
-                &color_select,
-                |this, state, _: &SelectEvent<Vec<SharedString>>, cx| {
-                    let row = state
-                        .read(cx)
-                        .selected_index(cx)
-                        .map_or(0, |index| index.row);
-                    crate::prefs::set(cx, ViewPreference::PuzzleColor(Some(COLORS[row.min(2)].0)));
-                    this.load_next(cx);
-                },
-            ),
-            // Another account (or none): the tabs show it afresh.
-            // A reconnected login may now have the puzzle permission (`reconnect`).
-            cx.observe_in(
-                &crate::accounts::handle(cx),
-                window,
-                |this, accounts, window, cx| {
-                    this.shown_tab.clear();
-                    this.sync_accounts(window, cx);
-                    this.show_tab(window, cx);
-                    let waiting =
-                        matches!(this.session.phase(), Phase::NoAccount | Phase::Reconnect);
-                    if waiting && !accounts.read(cx).busy {
-                        this.load_next(cx);
-                    }
-                    cx.notify();
-                },
-            ),
-            // A database just downloaded has puzzles for a session waiting on it.
-            cx.observe(&puzzle_db, |this, db, cx| {
-                if db.read(cx).installed(cx) && this.session.phase() == Phase::NoDatabase {
-                    this.load_next(cx);
-                }
-                cx.notify();
-            }),
         ];
-        // A puzzle left unfinished at quit (after a wrong move, say) is logged as another puzzle
-        // replacing it would log it.
-        let weak = cx.entity().downgrade();
-        crate::quit::on_quit(cx, move |cx| {
-            let page = weak.upgrade()?;
-            page.update(cx, |page, cx| {
-                let record = page.session.invalidate(&local_day()).record?;
-                let save = cx.global::<AppCore>().request(calls::RecordPuzzleAttempt {
-                    attempt: as_contract(&record).ok()?,
-                });
-                Some(
-                    Box::pin(async move { save.await.map(|_| ()).map_err(|cause| cause.message) })
-                        as crate::quit::BoxedSave,
-                )
-            })
-        });
+        subscriptions.extend(Self::subscribe_choices(
+            &theme_select,
+            &difficulty_select,
+            &color_select,
+            cx,
+        ));
+        subscriptions.extend(Self::follow_accounts(&puzzle_db, window, cx));
+        Self::log_on_quit(cx);
         PuzzlesPage {
             session: PuzzleSession::new(),
             shown_key: 0,

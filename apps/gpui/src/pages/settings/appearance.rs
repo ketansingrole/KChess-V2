@@ -125,6 +125,189 @@ fn appearance_items() -> [(Appearance, &'static str, Option<Icon>); 3] {
     APPEARANCES.map(|(appearance, label, glyph)| (appearance, label, Some(icon(glyph))))
 }
 
+/// The piece sets to choose from, each drawn.
+fn piece_options(chosen: &str, item: Pixels, palette: &Palette) -> Vec<AnyElement> {
+    looks::piece_sets()
+        .iter()
+        .map(|set| {
+            let id = set.id.clone();
+            option(
+                SharedString::from(format!("piece-set-{}", set.id)),
+                item,
+                chosen == set.id,
+                piece_preview(&set.id, item),
+                set.name.clone(),
+                None,
+                move |cx| {
+                    let id = id.clone();
+                    crate::settings::change(cx, move |s| s.frontend.piece_set = id);
+                },
+                palette,
+            )
+            .into_any_element()
+        })
+        .collect()
+}
+
+/// The board themes to choose from, each drawn.
+fn board_options(chosen: &str, item: Pixels, palette: &Palette) -> Vec<AnyElement> {
+    looks::boards()
+        .iter()
+        .map(|board| {
+            let id = board.id.clone();
+            option(
+                SharedString::from(format!("board-{}", board.id)),
+                item,
+                chosen == board.id,
+                board_swatch(&board.surface, item),
+                board.name.clone(),
+                None,
+                move |cx| {
+                    let id = id.clone();
+                    crate::settings::change(cx, move |s| s.frontend.board_theme = id);
+                },
+                palette,
+            )
+            .into_any_element()
+        })
+        .collect()
+}
+
+/// The board's coordinates, the pieces' animation and the notation's pieces.
+fn look_rows(rows: Rows, settings: &Settings, palette: &Palette) -> Rows {
+    let frontend = &settings.frontend;
+    rows.row(
+        "Board coordinates",
+        None,
+        choice(
+            "coordinates",
+            &items(&COORDINATES),
+            frontend.coordinates,
+            |s, value| s.frontend.coordinates = value,
+            palette,
+        ),
+        Some(defaults::Reset::new(
+            kchess_ui_app::settings::SettingKey::Coordinates,
+            settings,
+            |d| name_of(&COORDINATES, d.frontend.coordinates),
+        )),
+        palette,
+    )
+    .row(
+        "Piece animation",
+        None,
+        choice(
+            "animation",
+            &items(&ANIMATIONS),
+            frontend.piece_animation,
+            |s, value| s.frontend.piece_animation = value,
+            palette,
+        ),
+        Some(defaults::Reset::new(
+            kchess_ui_app::settings::SettingKey::PieceAnimation,
+            settings,
+            |d| name_of(&ANIMATIONS, d.frontend.piece_animation),
+        )),
+        palette,
+    )
+    .row(
+        "Piece notation",
+        None,
+        choice(
+            "notation",
+            &items(&NOTATIONS),
+            frontend.figurine_notation,
+            |s, value| s.frontend.figurine_notation = value,
+            palette,
+        ),
+        Some(defaults::Reset::new(
+            kchess_ui_app::settings::SettingKey::FigurineNotation,
+            settings,
+            |d| name_of(&NOTATIONS, d.frontend.figurine_notation),
+        )),
+        palette,
+    )
+}
+
+/// The app themes for light or dark mode, each drawn, the one chosen lit.
+fn theme_picker(
+    themes: &[AppTheme],
+    custom: &[AppTheme],
+    (dark, chosen): (bool, &str),
+    (count, item): (usize, Pixels),
+    palette: &Palette,
+) -> impl IntoElement {
+    let options = themes
+        .iter()
+        .map(|theme| {
+            let id = theme.id.clone();
+            option(
+                SharedString::from(format!(
+                    "{}-theme-{}",
+                    if dark { "dark" } else { "light" },
+                    theme.id
+                )),
+                item,
+                chosen == theme.id,
+                theme_preview(&theme.id, custom, dark, item),
+                theme.name.clone(),
+                (theme.custom == Some(true)).then_some("custom"),
+                move |cx| {
+                    let id = id.clone();
+                    crate::settings::change(cx, move |s| {
+                        if dark {
+                            s.frontend.dark_theme = id;
+                        } else {
+                            s.frontend.light_theme = id;
+                        }
+                    });
+                },
+                palette,
+            )
+            .into_any_element()
+        })
+        .collect();
+    grid(count, options)
+}
+
+/// Your own themes: their folder, reloading them, and what is wrong with any.
+fn own_themes(dir: &str, problems: &[String], palette: &Palette) -> Div {
+    let dir = dir.to_string();
+    v_flex()
+        .gap(px(8.))
+        .child(
+            h_flex()
+                .gap(px(8.))
+                .flex_wrap()
+                .child(
+                    Button::new("open-themes")
+                        .outline()
+                        .icon(icon("folder-open"))
+                        .label("Open themes folder")
+                        .tooltip(SharedString::from(format!(
+                            "Copy _template.json there, edit its colors, then reload. {dir}"
+                        )))
+                        .on_click(move |_, _, cx| cx.open_with_system(Path::new(&dir))),
+                )
+                .child(
+                    Button::new("reload-themes")
+                        .outline()
+                        .icon(icon("refresh-cw"))
+                        .label("Reload themes")
+                        .on_click(|_, _, cx| {
+                            let handle = cx.global::<SettingsHandle>().0.clone();
+                            crate::settings::reload(&handle, cx);
+                        }),
+                ),
+        )
+        .children(problems.iter().map(|problem| {
+            div()
+                .text_size(px(12.))
+                .text_color(palette.warning)
+                .child(format!("• {problem}"))
+        }))
+}
+
 impl SettingsPage {
     pub(super) fn appearance(
         &self,
@@ -136,48 +319,11 @@ impl SettingsPage {
         let frontend = &settings.frontend;
         let width = self.inner_width(window);
         let (count, item) = columns(width, OPTION_MIN, OPTION_GAP);
-        let pieces = looks::piece_sets()
-            .iter()
-            .map(|set| {
-                let id = set.id.clone();
-                option(
-                    SharedString::from(format!("piece-set-{}", set.id)),
-                    item,
-                    frontend.piece_set == set.id,
-                    piece_preview(&set.id, item),
-                    set.name.clone(),
-                    None,
-                    move |cx| {
-                        let id = id.clone();
-                        crate::settings::change(cx, move |s| s.frontend.piece_set = id);
-                    },
-                    palette,
-                )
-                .into_any_element()
-            })
-            .collect();
-        let boards = looks::boards()
-            .iter()
-            .map(|board| {
-                let id = board.id.clone();
-                option(
-                    SharedString::from(format!("board-{}", board.id)),
-                    item,
-                    frontend.board_theme == board.id,
-                    board_swatch(&board.surface, item),
-                    board.name.clone(),
-                    None,
-                    move |cx| {
-                        let id = id.clone();
-                        crate::settings::change(cx, move |s| s.frontend.board_theme = id);
-                    },
-                    palette,
-                )
-                .into_any_element()
-            })
-            .collect();
+        let pieces = piece_options(&frontend.piece_set, item, palette);
+        let boards = board_options(&frontend.board_theme, item, palette);
         let appearances = APPEARANCES.map(|(value, name, _)| (value, name));
-        self.rows()
+        let rows = self
+            .rows()
             .row(
                 "Theme",
                 None,
@@ -203,58 +349,8 @@ impl SettingsPage {
                 ),
                 None,
                 palette,
-            )
-            .row(
-                "Board coordinates",
-                None,
-                choice(
-                    "coordinates",
-                    &items(&COORDINATES),
-                    frontend.coordinates,
-                    |s, value| s.frontend.coordinates = value,
-                    palette,
-                ),
-                Some(defaults::Reset::new(
-                    kchess_ui_app::settings::SettingKey::Coordinates,
-                    settings,
-                    |d| name_of(&COORDINATES, d.frontend.coordinates),
-                )),
-                palette,
-            )
-            .row(
-                "Piece animation",
-                None,
-                choice(
-                    "animation",
-                    &items(&ANIMATIONS),
-                    frontend.piece_animation,
-                    |s, value| s.frontend.piece_animation = value,
-                    palette,
-                ),
-                Some(defaults::Reset::new(
-                    kchess_ui_app::settings::SettingKey::PieceAnimation,
-                    settings,
-                    |d| name_of(&ANIMATIONS, d.frontend.piece_animation),
-                )),
-                palette,
-            )
-            .row(
-                "Piece notation",
-                None,
-                choice(
-                    "notation",
-                    &items(&NOTATIONS),
-                    frontend.figurine_notation,
-                    |s, value| s.frontend.figurine_notation = value,
-                    palette,
-                ),
-                Some(defaults::Reset::new(
-                    kchess_ui_app::settings::SettingKey::FigurineNotation,
-                    settings,
-                    |d| name_of(&NOTATIONS, d.frontend.figurine_notation),
-                )),
-                palette,
-            )
+            );
+        look_rows(rows, settings, palette)
             .stacked(
                 "Piece set",
                 None,
@@ -304,78 +400,7 @@ impl SettingsPage {
         let frontend = &settings.frontend;
         let (count, item) = columns(self.inner_width(window), APP_THEME_MIN, OPTION_GAP);
         let themes = theme_list(custom);
-        let picker = |dark: bool| {
-            let chosen = if dark {
-                &frontend.dark_theme
-            } else {
-                &frontend.light_theme
-            };
-            let options = themes
-                .iter()
-                .map(|theme| {
-                    let id = theme.id.clone();
-                    option(
-                        SharedString::from(format!(
-                            "{}-theme-{}",
-                            if dark { "dark" } else { "light" },
-                            theme.id
-                        )),
-                        item,
-                        *chosen == theme.id,
-                        theme_preview(&theme.id, custom, dark, item),
-                        theme.name.clone(),
-                        (theme.custom == Some(true)).then_some("custom"),
-                        move |cx| {
-                            let id = id.clone();
-                            crate::settings::change(cx, move |s| {
-                                if dark {
-                                    s.frontend.dark_theme = id;
-                                } else {
-                                    s.frontend.light_theme = id;
-                                }
-                            });
-                        },
-                        palette,
-                    )
-                    .into_any_element()
-                })
-                .collect();
-            grid(count, options)
-        };
-        let dir = dir.to_string();
-        let own = v_flex()
-            .gap(px(8.))
-            .child(
-                h_flex()
-                    .gap(px(8.))
-                    .flex_wrap()
-                    .child(
-                        Button::new("open-themes")
-                            .outline()
-                            .icon(icon("folder-open"))
-                            .label("Open themes folder")
-                            .tooltip(SharedString::from(format!(
-                                "Copy _template.json there, edit its colors, then reload. {dir}"
-                            )))
-                            .on_click(move |_, _, cx| cx.open_with_system(Path::new(&dir))),
-                    )
-                    .child(
-                        Button::new("reload-themes")
-                            .outline()
-                            .icon(icon("refresh-cw"))
-                            .label("Reload themes")
-                            .on_click(|_, _, cx| {
-                                let handle = cx.global::<SettingsHandle>().0.clone();
-                                crate::settings::reload(&handle, cx);
-                            }),
-                    ),
-            )
-            .children(problems.iter().map(|problem| {
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.warning)
-                    .child(format!("• {problem}"))
-            }));
+        let own = own_themes(dir, problems, palette);
         let appearances = APPEARANCES.map(|(value, name, _)| (value, name));
         let names: Vec<(String, SharedString)> = themes
             .iter()
@@ -410,7 +435,13 @@ impl SettingsPage {
             .stacked(
                 "Light mode theme",
                 None,
-                picker(false),
+                theme_picker(
+                    &themes,
+                    custom,
+                    (false, &frontend.light_theme),
+                    (count, item),
+                    palette,
+                ),
                 Some(defaults::Reset::new(
                     kchess_ui_app::settings::SettingKey::LightTheme,
                     settings,
@@ -421,7 +452,13 @@ impl SettingsPage {
             .stacked(
                 "Dark mode theme",
                 None,
-                picker(true),
+                theme_picker(
+                    &themes,
+                    custom,
+                    (true, &frontend.dark_theme),
+                    (count, item),
+                    palette,
+                ),
                 Some(defaults::Reset::new(
                     kchess_ui_app::settings::SettingKey::DarkTheme,
                     settings,
