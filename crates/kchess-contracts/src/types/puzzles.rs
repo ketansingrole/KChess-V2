@@ -2,20 +2,6 @@
 
 use super::*;
 
-wire_enum!(#[doc = "How far from your Lichess puzzle rating the next puzzle is aimed."] PuzzleDifficulty, PUZZLE_DIFFICULTIES {
-    Easiest = "easiest",
-    Easier = "easier",
-    Normal = "normal",
-    Harder = "harder",
-    Hardest = "hardest",
-});
-
-wire_enum!(#[doc = "Where a training puzzle came from: Lichess unrated, the downloaded database, or Lichess rated."] PuzzleTrainMode, PUZZLE_TRAIN_MODES {
-    Practice = "practice",
-    Offline = "offline",
-    Rated = "rated",
-});
-
 union!(#[doc = "What a training attempt counts as, each move scored by its first try: every move found (`solved`, or `hinted`"] #[doc = "after a hint), `partial` (some found, some wrong), `missed` (none found) or `revealed` (the solution shown"] #[doc = "before any wrong move). Local only: Lichess results stay a win or a loss."] PuzzleAttemptOutcome {
     Solved = "solved",
     Hinted = "hinted",
