@@ -8,6 +8,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Number, Value};
 
+use crate::named::Named;
+use crate::perf::Speed;
+
 crate::wire_enum!(#[doc = "Which color the challenger requests."] ChallengeColor, CHALLENGE_COLORS {
     Random = "random",
     White = "white",
@@ -93,7 +96,7 @@ pub struct ChallengeInfo {
     pub variant: String,
     pub variant_name: String,
     pub rated: bool,
-    pub speed: String,
+    pub speed: Named<Speed>,
     pub time_control: TimeControl,
     pub color: ChallengeColor,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -214,7 +217,7 @@ struct Challenge {
     variant_key: String,
     variant_name: Option<String>,
     rated: bool,
-    speed: String,
+    speed: Named<Speed>,
     time_control: TimeControl,
     color: Option<ChallengeColor>,
     direction: Option<ChallengeDirection>,
@@ -232,7 +235,7 @@ fn challenge(object: &Object) -> Option<Challenge> {
     let variant_key = text(variant.get("key")?, 30)?.to_string();
     let variant_name = optional(variant, "name", |v| text(v, 40))?.map(str::to_string);
     let rated = object.get("rated")?.as_bool()?;
-    let speed = text(object.get("speed")?, 20)?.to_string();
+    let speed = Named::from(text(object.get("speed")?, 20)?);
     let time_control = time_control(object.get("timeControl")?)?;
     let color = optional(object, "color", |v| {
         picklist(v, CHALLENGE_COLORS).and_then(ChallengeColor::from_key)

@@ -26,6 +26,7 @@ pub mod library;
 pub mod links;
 pub mod material;
 pub mod misc;
+pub mod named;
 pub mod online_game;
 pub mod pasted;
 pub mod perf;
