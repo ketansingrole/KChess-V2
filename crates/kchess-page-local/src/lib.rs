@@ -400,8 +400,7 @@ impl LocalPage {
     }
 
     fn shown_ply(&self) -> usize {
-        let count = self.moves().len();
-        self.shown.unwrap_or(count).min(count)
+        shown_ply(self.shown, self.moves().len())
     }
 
     fn at_live(&self) -> bool {
@@ -606,9 +605,7 @@ impl LocalPage {
     }
 
     fn show_ply(&mut self, ply: usize, cx: &mut Context<Self>) {
-        let count = self.moves().len();
-        let clamped = ply.min(count);
-        self.shown = (clamped != count).then_some(clamped);
+        self.shown = looking_back(ply, self.moves().len());
         self.after_change(cx);
     }
 
@@ -846,11 +843,53 @@ impl LocalPage {
 
     /// A clock ran out: taking back cannot refill it, so the game stays lost on time.
     fn timed_out(&self) -> bool {
-        self.game
-            .state()
-            .times
-            .is_some_and(|times| times.white == 0. || times.black == 0.)
+        timed_out(&self.game)
     }
+}
+
+/// A clock of `game` ran out.
+fn timed_out(game: &LocalGame) -> bool {
+    game.state()
+        .times
+        .is_some_and(|times| times.white == 0. || times.black == 0.)
+}
+
+/// The move shown of `count`: the one looked back at (`shown`), else the latest.
+fn shown_ply(shown: Option<usize>, count: usize) -> usize {
+    shown.unwrap_or(count).min(count)
+}
+
+/// What to keep as the move looked back at after stepping to `ply` of `count`: `None` at the
+/// latest, and past it.
+fn looking_back(ply: usize, count: usize) -> Option<usize> {
+    let clamped = ply.min(count);
+    (clamped != count).then_some(clamped)
+}
+
+/// The board game's actions as its panel's buttons allow them.
+fn board_actions(game: &LocalGame) -> Vec<Action> {
+    let over = game.over();
+    let played = !game.moves().is_empty();
+    let mut actions = Vec::new();
+    if played && !timed_out(game) {
+        actions.push(Action::TakeBack);
+    }
+    if played && !over && game.timed() {
+        actions.push(if game.paused() {
+            Action::Resume
+        } else {
+            Action::Pause
+        });
+    }
+    if played && !over {
+        actions.extend([Action::Draw, Action::Resign]);
+    }
+    actions.extend([Action::NewGame, Action::Flip]);
+    if played {
+        actions.push(Action::CopyPgn);
+        actions.push(Action::Analyse);
+    }
+    actions
 }
 
 /// White's or Black's place in `LocalPage::faces`.
@@ -924,28 +963,7 @@ impl PageView for LocalPage {
         if self.mode(cx) == Mode::Clock {
             return Vec::new();
         }
-        let over = self.game.over();
-        let played = !self.moves().is_empty();
-        let mut actions = Vec::new();
-        if played && !self.timed_out() {
-            actions.push(Action::TakeBack);
-        }
-        if played && !over && self.game.timed() {
-            actions.push(if self.game.paused() {
-                Action::Resume
-            } else {
-                Action::Pause
-            });
-        }
-        if played && !over {
-            actions.extend([Action::Draw, Action::Resign]);
-        }
-        actions.extend([Action::NewGame, Action::Flip]);
-        if played {
-            actions.push(Action::CopyPgn);
-            actions.push(Action::Analyse);
-        }
-        actions
+        board_actions(&self.game)
     }
 
     fn act(this: &Entity<Self>, action: Action, window: &mut Window, cx: &mut App) {
@@ -957,4 +975,119 @@ impl PageView for LocalPage {
 /// the page.
 pub fn play_from(setup: Setup, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::link::follow(Link::PlayFriendFrom(setup), window, cx);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Action, board_actions, looking_back, shown_ply, timed_out};
+    use kchess_domain::games::Clock;
+    use kchess_domain::games::local::{LocalClock, LocalGame};
+    use kchess_domain::variant::Setup;
+    use shakmaty::Color;
+
+    fn new_game() -> LocalGame {
+        match LocalGame::resume(None, 0.) {
+            Ok(game) => game,
+            Err(cause) => panic!("a new game: {cause}"),
+        }
+    }
+
+    /// A game on a one-minute clock, `moves` played at the start.
+    fn timed(moves: &[&str]) -> LocalGame {
+        let mut game = new_game();
+        let clock = LocalClock::even(Clock {
+            minutes: 1.,
+            increment: 0.,
+        });
+        assert_eq!(game.start(Setup::standard(), Some(clock), 0.), Ok(()));
+        for uci in moves {
+            assert!(game.play(uci, 0.).0.is_some(), "{uci} is legal");
+        }
+        game
+    }
+
+    #[test]
+    fn a_fresh_board_offers_only_a_new_game_and_flipping() {
+        assert_eq!(board_actions(&new_game()), [Action::NewGame, Action::Flip]);
+        assert_eq!(board_actions(&timed(&[])), [Action::NewGame, Action::Flip]);
+    }
+
+    #[test]
+    fn an_untimed_game_on_offers_everything_but_the_clock() {
+        let mut game = new_game();
+        game.play("e2e4", 0.);
+        assert_eq!(
+            board_actions(&game),
+            [
+                Action::TakeBack,
+                Action::Draw,
+                Action::Resign,
+                Action::NewGame,
+                Action::Flip,
+                Action::CopyPgn,
+                Action::Analyse,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_timed_game_on_can_be_paused_and_then_resumed() {
+        let mut game = timed(&["e2e4"]);
+        assert!(board_actions(&game).contains(&Action::Pause));
+        assert!(!board_actions(&game).contains(&Action::Resume));
+        game.toggle_pause(1000.);
+        assert!(board_actions(&game).contains(&Action::Resume));
+        assert!(!board_actions(&game).contains(&Action::Pause));
+    }
+
+    #[test]
+    fn a_finished_game_can_be_taken_back_but_not_drawn_resigned_or_paused() {
+        let mut game = timed(&["e2e4"]);
+        game.resign(Color::Black);
+        assert_eq!(
+            board_actions(&game),
+            [
+                Action::TakeBack,
+                Action::NewGame,
+                Action::Flip,
+                Action::CopyPgn,
+                Action::Analyse,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_game_lost_on_time_cannot_be_taken_back() {
+        let mut game = timed(&["e2e4"]);
+        assert!(!timed_out(&game));
+        assert!(game.expire(60_001.));
+        assert!(timed_out(&game));
+        assert_eq!(
+            board_actions(&game),
+            [
+                Action::NewGame,
+                Action::Flip,
+                Action::CopyPgn,
+                Action::Analyse,
+            ]
+        );
+    }
+
+    #[test]
+    fn the_latest_move_is_shown_unless_an_earlier_one_is_looked_back_at() {
+        assert_eq!(shown_ply(None, 4), 4);
+        assert_eq!(shown_ply(Some(1), 4), 1);
+        // A move taken back past the one looked at shows the latest.
+        assert_eq!(shown_ply(Some(6), 4), 4);
+        assert_eq!(shown_ply(None, 0), 0);
+    }
+
+    #[test]
+    fn stepping_to_the_latest_move_or_past_it_stops_looking_back() {
+        assert_eq!(looking_back(2, 4), Some(2));
+        assert_eq!(looking_back(0, 4), Some(0));
+        assert_eq!(looking_back(4, 4), None);
+        assert_eq!(looking_back(9, 4), None);
+        assert_eq!(looking_back(0, 0), None);
+    }
 }

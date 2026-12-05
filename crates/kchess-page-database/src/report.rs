@@ -367,8 +367,45 @@ impl Render for PlayerReport {
 
 #[cfg(test)]
 mod tests {
-    use super::{record_text, score};
-    use kchess_contracts::types::GameDbRecord;
+    use super::{record_text, score, years};
+    use kchess_contracts::types::{GameDbPlayerReport, GameDbRecord};
+
+    #[test]
+    fn a_players_years_read_as_a_span_or_one_year() {
+        let report = |first, last| GameDbPlayerReport {
+            name: "Carlsen".into(),
+            first_year: first,
+            last_year: last,
+            white: Default::default(),
+            black: Default::default(),
+            ratings: Vec::new(),
+            best: Vec::new(),
+        };
+        assert_eq!(
+            years(&report(Some(2014), Some(2024))).as_deref(),
+            Some("2014–2024")
+        );
+        assert_eq!(
+            years(&report(Some(2024), Some(2024))).as_deref(),
+            Some("2024")
+        );
+        assert_eq!(years(&report(None, Some(2020))).as_deref(), Some("2020"));
+        assert_eq!(years(&report(None, None)), None);
+    }
+
+    #[test]
+    fn a_score_counts_a_draw_as_half() {
+        let record = |wins, draws, losses| GameDbRecord {
+            games: wins + draws + losses,
+            wins,
+            draws,
+            losses,
+        };
+        assert_eq!(score(&record(0, 2, 0)), Some(50));
+        assert_eq!(score(&record(1, 0, 0)), Some(100));
+        assert_eq!(score(&record(0, 0, 3)), Some(0));
+        assert_eq!(score(&record(1, 1, 1)), Some(50));
+    }
 
     #[test]
     fn a_record_reads_with_its_score() {

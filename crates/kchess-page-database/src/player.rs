@@ -58,6 +58,29 @@ fn speed_label(site: GameSite, speed: Speed) -> &'static str {
     }
 }
 
+/// Each group's names that `typed` starts, letter case aside.
+fn starting_with(groups: Vec<NameGroup>, typed: &str) -> Vec<NameGroup> {
+    let typed = typed.trim().to_lowercase();
+    groups
+        .into_iter()
+        .map(|mut group| {
+            group
+                .names
+                .retain(|name| name.to_lowercase().starts_with(&typed));
+            group
+        })
+        .collect()
+}
+
+/// `speed` chosen too, or no longer; none chosen is any speed.
+fn toggle(speeds: &mut Vec<Speed>, speed: Speed) {
+    if let Some(at) = speeds.iter().position(|chosen| *chosen == speed) {
+        speeds.remove(at);
+    } else {
+        speeds.push(speed);
+    }
+}
+
 /// Opens the dialog, filled from `earlier` (an update's request) when given.
 pub fn open(earlier: Option<PlayerGames>, window: &mut Window, cx: &mut App) {
     let dialog = cx.new(|cx| PlayerDialog::new(earlier, window, cx));
@@ -250,24 +273,11 @@ impl PlayerDialog {
                 ),
             ],
         };
-        let typed = self.username.read(cx).value().trim().to_lowercase();
-        groups
-            .into_iter()
-            .map(|mut group| {
-                group
-                    .names
-                    .retain(|name| name.to_lowercase().starts_with(&typed));
-                group
-            })
-            .collect()
+        starting_with(groups, self.username.read(cx).value().as_ref())
     }
 
     fn toggle_speed(&mut self, speed: Speed, cx: &mut Context<Self>) {
-        if let Some(at) = self.speeds.iter().position(|chosen| *chosen == speed) {
-            self.speeds.remove(at);
-        } else {
-            self.speeds.push(speed);
-        }
+        toggle(&mut self.speeds, speed);
         cx.notify();
     }
 
@@ -428,5 +438,64 @@ impl Render for PlayerDialog {
                 ],
                 &palette,
             ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{GameSite, NameGroup, Speed, speed_label, speeds, starting_with, toggle};
+
+    #[test]
+    fn the_names_offered_are_those_the_typed_name_starts() {
+        let groups = vec![
+            NameGroup::new(
+                "Yours",
+                "player-yours",
+                vec!["MagnusFan".into(), "alice".into()],
+            ),
+            NameGroup::new("Recent", "player-recent", vec!["Maggie".into()]),
+        ];
+        let shown = starting_with(groups, "  MAG ");
+        let names: Vec<&Vec<String>> = shown.iter().map(|group| &group.names).collect();
+        assert_eq!(
+            names,
+            [&vec!["MagnusFan".to_string()], &vec!["Maggie".to_string()]]
+        );
+    }
+
+    #[test]
+    fn every_name_is_offered_before_one_is_typed_and_the_groups_stay() {
+        let groups = vec![
+            NameGroup::new("Yours", "player-yours", vec!["alice".into()]),
+            NameGroup::new("Following", "player-followed", Vec::new()),
+        ];
+        let shown = starting_with(groups, "");
+        assert_eq!(shown.len(), 2);
+        assert_eq!(shown[0].names, ["alice"]);
+    }
+
+    #[test]
+    fn a_speed_is_chosen_and_chosen_again_to_drop_it() {
+        let mut chosen = Vec::new();
+        toggle(&mut chosen, Speed::Blitz);
+        toggle(&mut chosen, Speed::Rapid);
+        assert_eq!(chosen, [Speed::Blitz, Speed::Rapid]);
+        toggle(&mut chosen, Speed::Blitz);
+        assert_eq!(chosen, [Speed::Rapid]);
+    }
+
+    #[test]
+    fn chess_com_offers_its_own_speeds_and_calls_correspondence_daily() {
+        assert_eq!(speeds(GameSite::Lichess), Speed::ALL);
+        assert!(!speeds(GameSite::Chesscom).contains(&Speed::UltraBullet));
+        assert!(speeds(GameSite::Chesscom).contains(&Speed::Correspondence));
+        assert_eq!(
+            speed_label(GameSite::Chesscom, Speed::Correspondence),
+            "Daily"
+        );
+        assert_ne!(
+            speed_label(GameSite::Lichess, Speed::Correspondence),
+            "Daily"
+        );
     }
 }
