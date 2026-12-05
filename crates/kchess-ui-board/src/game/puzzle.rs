@@ -3,7 +3,9 @@
 //! attempt to log. A single puzzle on the board is `OnBoard`, moved on by the rules too.
 
 pub use kchess_domain::trainer::puzzle_session::{Phase, PuzzleSession, Selection, Step};
-pub use kchess_domain::training::puzzle::PuzzleStatus;
+pub use kchess_domain::training::puzzle::{
+    PuzzleColor, PuzzleDifficulty, PuzzleStatus, PuzzleTrainMode,
+};
 pub use kchess_games::puzzle::OnBoard;
 
 /// The local calendar day, `YYYY-MM-DD`, which the day streak counts.
@@ -22,9 +24,9 @@ mod tests {
         let selection = Selection {
             account: String::new(),
             angle: "mix".into(),
-            difficulty: "normal".into(),
-            color: "random".into(),
-            mode: "practice".into(),
+            difficulty: PuzzleDifficulty::Normal,
+            color: PuzzleColor::Random,
+            mode: PuzzleTrainMode::Practice,
         };
         let step = session.load_begin(&selection, true, &local_day());
         assert_eq!(session.phase(), Phase::Loading);
