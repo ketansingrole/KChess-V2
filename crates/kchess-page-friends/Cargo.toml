@@ -1,0 +1,38 @@
+[package]
+name = "kchess-page-friends"
+description = "KChess's Following page over GPUI: the Lichess players followed, their ratings, presence, record and synced games, importing who the accounts follow, and their timeline."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# What the tests read: the record against a player the list shows (the app's end-to-end tests),
+# the profile reads, presence and the import dialog's failures (the page's own).
+test-support = ["kchess-ui-board/test-support"]
+
+[dependencies]
+kchess-ui-app.workspace = true
+kchess-ui-board.workspace = true
+kchess-contracts.workspace = true
+kchess-games.workspace = true
+kchess-ui-nav.workspace = true
+kchess-ui.workspace = true
+# Pinned with the app's (apps/gpui/Cargo.toml).
+gpui-kit = "=0.12.0"
+kchess-hack = { version = "0.1", path = "../kchess-hack" }
+
+[dev-dependencies]
+# Headless windows for the tests (`#[gpui_kit::test]`).
+gpui-kit = { version = "=0.12.0", features = ["test-support"] }
+# A scripted core, Settings, the theme and a window, for the tests
+# (`kchess_ui_board::testing::Started::scripted`).
+kchess-ui-app = { workspace = true, features = ["test-support"] }
+kchess-ui-board = { workspace = true, features = ["test-support"] }
+# A shell holding only this page (`kchess_ui_nav::testing::OnlyPage`).
+kchess-ui-nav = { workspace = true, features = ["test-support"] }
+# Profiles and usage, as the core sends them, for the tests.
+serde_json.workspace = true
+
+[lints]
+workspace = true

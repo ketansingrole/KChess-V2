@@ -4,10 +4,10 @@
 //! widgets (`widgets`), the engine's evaluation as they show it (`engine_view`), pictures of a
 //! game (`game_image`), the puzzle database (`puzzle_db`) and the game databases (`game_db`), the
 //! ChatGPT explainer (`ai`), a player's rating history (`rating_history`), the puzzle board
-//! (`puzzle_board`), exporting games (`export`), finding players (`player_search`) and a
-//! tournament's row (`event_rows`). Move and game sounds (`sound`) and moves said aloud (`voice`)
-//! through the microphone (`microphone`) are `kchess-ui-audio`'s, under the names the pages use
-//! here.
+//! (`puzzle_board`), exporting games (`export`), finding players (`player_search`), a
+//! tournament's row (`event_rows`) and Lichess activity by day (`activity`). Move and game sounds
+//! (`sound`) and moves said aloud (`voice`) through the microphone (`microphone`) are
+//! `kchess-ui-audio`'s, under the names the pages use here.
 //! It depends on the design system (`kchess-ui`), the app's services (`kchess-ui-app`) and the
 //! sounds and voice (`kchess-ui-audio`), never on the app.
 
@@ -26,6 +26,7 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
+pub mod activity;
 pub mod ai;
 pub mod analysis;
 pub mod assets;

@@ -66,6 +66,10 @@ pub enum Link {
     PlayFriendFrom(Setup),
     /// A Lichess challenge by its id, on Play on Lichess, to accept or decline.
     Challenge(String),
+    /// Play on Lichess's form, to challenge a Lichess player by name to a casual game.
+    ChallengePlayer(String),
+    /// Watch, on the game a Lichess player by name is playing.
+    WatchPlayer(String),
     /// A Lichess tournament on Tournaments, by its system (arena or Swiss) and its id.
     Tournament {
         system: TournamentSystem,
@@ -94,7 +98,8 @@ impl Link {
             Link::GamesAt(_) | Link::GamesWithStructure { .. } => Page::Database,
             Link::PlayComputerFrom(_) => Page::Computer,
             Link::PlayFriendFrom(_) => Page::Local,
-            Link::Challenge(_) => Page::Online,
+            Link::Challenge(_) | Link::ChallengePlayer(_) => Page::Online,
+            Link::WatchPlayer(_) => Page::Watch,
             Link::Tournament { .. } => Page::Tournaments,
         }
     }
@@ -135,6 +140,8 @@ mod tests {
             (Link::PlayComputerFrom(setup.clone()), Page::Computer),
             (Link::PlayFriendFrom(setup), Page::Local),
             (Link::Challenge("abcdEFGH".into()), Page::Online),
+            (Link::ChallengePlayer("alice".into()), Page::Online),
+            (Link::WatchPlayer("alice".into()), Page::Watch),
             (Link::Mistakes, Page::Practice),
             (
                 Link::Tournament {

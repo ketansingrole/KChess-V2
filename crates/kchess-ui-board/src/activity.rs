@@ -1,13 +1,14 @@
 //! Lines of Lichess activity by day: a player's activity on Players, and the Following list's
-//! timeline on Following.
+//! timeline on Following, each name in them a link to the player (`player_search::player_link`).
 
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{ActivityDay, ActivityItem, ActivityKind, TimelineEntry};
 
-use crate::assets::icon;
-use crate::pages::players::player_link;
+use kchess_ui::icon;
+
+use crate::player_search::player_link;
 use crate::theme::Palette;
 use crate::widgets;
 
