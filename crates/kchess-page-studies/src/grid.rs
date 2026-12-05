@@ -205,13 +205,7 @@ impl StudiesPage {
     ) -> AnyElement {
         let (count, card_width) = widgets::columns(width, CARD_MIN, CARD_GAP);
         let now = now_ms();
-        // Pictures of studies no longer listed (edited, removed, filtered out) are let go; those
-        // of listed studies scrolled out of view are kept for when they come back.
-        let listed: std::collections::HashSet<String> = studies
-            .iter()
-            .filter_map(|study| self.summary(study).map(|summary| summary.fen))
-            .collect();
-        self.previews.retain(|fen| listed.contains(fen));
+        // Pictures of studies no longer listed are let go as the list changes (`let_go`).
         let rows = studies.len().div_ceil(count);
         let heights = {
             let mut measured = self.row_heights.borrow_mut();

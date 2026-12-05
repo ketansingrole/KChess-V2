@@ -400,8 +400,8 @@ impl HistoryPage {
         })
     }
 
-    /// The accounts the filter offers, kept up to date with the account store.
-    fn sync_account_choices(&self, window: &mut Window, cx: &mut Context<Self>) {
+    /// The accounts the filter offers, kept up to date with the account store (as it changes).
+    pub(super) fn sync_account_choices(&self, window: &mut Window, cx: &mut Context<Self>) {
         let store = crate::accounts::handle(cx).read(cx);
         let accounts: Vec<String> = store
             .all()
@@ -539,11 +539,10 @@ impl HistoryPage {
 
     pub(super) fn render_lichess(
         &mut self,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> AnyElement {
-        self.sync_account_choices(window, cx);
         let accounts = crate::accounts::handle(cx);
         let (count, has_accounts, busy) = {
             let accounts = accounts.read(cx);
