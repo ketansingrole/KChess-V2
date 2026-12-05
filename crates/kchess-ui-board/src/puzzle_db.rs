@@ -386,12 +386,7 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
     let handle = cx.global::<PuzzleDbHandle>().0.clone();
     let this = handle.read(cx);
     let act = |run| act(&handle, run);
-    let hint = |text: String| {
-        div()
-            .text_size(px(12.))
-            .text_color(palette.text_muted)
-            .child(text)
-    };
+    let hint = |text: String| widgets::caption(text, palette);
     let body: AnyElement = if this.busy(cx) {
         let (share, text) = this.progress_line();
         v_flex()

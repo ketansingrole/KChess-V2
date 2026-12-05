@@ -846,15 +846,13 @@ impl SettingsPage {
                         .checked(on)
                         .disabled(on && levels.len() == 1)
                         .label(rung.label.clone())
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(palette.text_muted)
-                                .child(match rung.elo {
-                                    Some(elo) if elo != 0. => format!("~{elo}"),
-                                    _ => "Full strength".into(),
-                                }),
-                        )
+                        .child(widgets::caption(
+                            match rung.elo {
+                                Some(elo) if elo != 0. => format!("~{elo}"),
+                                _ => "Full strength".into(),
+                            },
+                            palette,
+                        ))
                         .on_click(move |checked, _, cx| {
                             let checked = *checked;
                             let ladder_ids = ladder_ids.clone();

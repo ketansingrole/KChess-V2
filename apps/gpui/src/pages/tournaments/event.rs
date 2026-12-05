@@ -769,12 +769,7 @@ fn podium_place(
             player_link(("podium", index), entry.name.clone(), palette.primary)
                 .font_weight(FontWeight::MEDIUM),
         )
-        .child(
-            div()
-                .text_size(px(12.))
-                .text_color(palette.text_muted)
-                .child(line),
-        )
+        .child(widgets::caption(line, palette))
 }
 
 #[cfg(test)]

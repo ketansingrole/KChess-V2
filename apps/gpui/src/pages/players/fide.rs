@@ -241,12 +241,7 @@ impl PlayersPage {
                                 "{label} {}",
                                 rating.map_or("unrated".to_string(), |r| r.to_string())
                             ))
-                            .child(
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child(label),
-                            )
+                            .child(widgets::caption(label, palette))
                             .child(
                                 div()
                                     .text_size(px(16.))

@@ -660,12 +660,7 @@ impl WatchPage {
                                 .text_size(px(14.))
                                 .font_weight(FontWeight::MEDIUM),
                             )
-                            .child(
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child("Playing now"),
-                            ),
+                            .child(widgets::caption("Playing now", palette)),
                     )
                     .children(game.map(|game| {
                         self.board_button(("watch-friend-board", index).into(), &game, cx)
@@ -918,12 +913,7 @@ impl WatchPage {
                     h_flex()
                         .justify_between()
                         .items_center()
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(palette.text_muted)
-                                .child(game_status(game)),
-                        )
+                        .child(widgets::caption(game_status(game), palette))
                         .child(self.board_button(("watch-more-add", index).into(), &game.id, cx))
                         .into_any_element(),
                     format!("Watch {}", pairing(game)).into(),

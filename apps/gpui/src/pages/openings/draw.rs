@@ -129,12 +129,7 @@ impl OpeningsPage {
                     }
                 }
             })
-            .children(node.eco.clone().map(|eco| {
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(eco)
-            }));
+            .children(node.eco.clone().map(|eco| widgets::caption(eco, palette)));
         v_flex()
             .child(row)
             .when(open, |entry| {
@@ -273,12 +268,7 @@ impl OpeningsPage {
                                 palette,
                             )),
                     )
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(eco.clone()),
-                    )
+                    .child(widgets::caption(eco.clone(), palette))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.show_line(Some(moves.clone()), window, cx)
                     }))
@@ -349,12 +339,7 @@ impl OpeningsPage {
                     .truncate()
                     .child(recent.name.clone()),
             )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(recent.eco.clone()),
-            )
+            .child(widgets::caption(recent.eco.clone(), palette))
             .into_any_element()
     }
 

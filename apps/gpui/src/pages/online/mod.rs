@@ -1154,22 +1154,18 @@ fn form_footer(
                 .text_size(px(13.))
                 .child(div().font_weight(FontWeight::MEDIUM).child(summary_line))
                 .when(!form.correspondence, |column| {
-                    column.child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(format!("~{estimated:.1} min estimated")),
-                    )
+                    column.child(widgets::caption(
+                        format!("~{estimated:.1} min estimated"),
+                        palette,
+                    ))
                 })
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(format!(
-                            "Data used so far by @{active}: {}",
-                            widgets::format_bytes(downloaded)
-                        )),
-                ),
+                .child(widgets::caption(
+                    format!(
+                        "Data used so far by @{active}: {}",
+                        widgets::format_bytes(downloaded)
+                    ),
+                    palette,
+                )),
         )
         .child(
             Button::new("online-start")

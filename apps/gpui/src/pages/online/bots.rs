@@ -100,12 +100,7 @@ impl OnlinePage {
                                     palette.primary,
                                 ),
                             ))
-                            .child(
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child(ratings(bot)),
-                            ),
+                            .child(widgets::caption(ratings(bot), palette)),
                     )
                     .child(
                         Button::new(("online-bot-challenge", index))

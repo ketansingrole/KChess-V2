@@ -1372,14 +1372,14 @@ impl DatabasePage {
                 ),
             )
             .children(self.shown_database(cx).map(|info| {
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(format!(
+                widgets::caption(
+                    format!(
                         "{} · {}",
                         widgets::format_counted(info.games as f64, "game", "games"),
                         widgets::format_bytes(info.bytes as f64)
-                    ))
+                    ),
+                    palette,
+                )
             }))
             .child(div().flex_1())
             .children(

@@ -797,12 +797,10 @@ impl StudiesPage {
                     .w(px(176.))
                     .child(Select::new(&self.sort).accessibility_label("Sort studies")),
             )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(format!("{} of {MAX_STUDIES}", items.len())),
-            );
+            .child(widgets::caption(
+                format!("{} of {MAX_STUDIES}", items.len()),
+                palette,
+            ));
         let body = if studies.is_empty() {
             div()
                 .py(px(40.))

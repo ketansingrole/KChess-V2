@@ -209,19 +209,9 @@ impl ImportDialog {
                 row.child(widgets::badge("Removed before", Look::NeutralSoft, palette))
             })
             .child(div().flex_1())
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(ratings.join(" · ")),
-            )
+            .child(widgets::caption(ratings.join(" · "), palette))
             .when(several, |row| {
-                row.child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(format!("via {}", via.join(", "))),
-                )
+                row.child(widgets::caption(format!("via {}", via.join(", ")), palette))
             })
     }
 
@@ -310,12 +300,7 @@ impl Render for ImportDialog {
                 h_flex()
                     .justify_between()
                     .pt(px(8.))
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(format!("{count} selected")),
-                    )
+                    .child(widgets::caption(format!("{count} selected"), &palette))
                     .child(
                         Button::new("import-add")
                             .primary()

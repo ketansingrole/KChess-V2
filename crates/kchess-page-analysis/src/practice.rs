@@ -331,12 +331,10 @@ impl AnalysisPage {
             .text_size(px(13.))
             .child(div().font_weight(FontWeight::MEDIUM).child("Practice"))
             .when(practice.status != Status::Done, |head| {
-                head.child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(format!("{} of {count}", practice.index + 1)),
-                )
+                head.child(widgets::caption(
+                    format!("{} of {count}", practice.index + 1),
+                    palette,
+                ))
             })
             .child(div().flex_1())
             .child(

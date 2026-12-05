@@ -693,15 +693,13 @@ fn synced_column(
                         .child(widgets::format_counted(games, "game", "games"))
                         .children(new_badge.take()),
                 )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(match synced {
-                            Some(at) => format!("{} · {}", widgets::format_bytes(stored), ago(at)),
-                            None => widgets::format_bytes(stored),
-                        }),
-                )
+                .child(widgets::caption(
+                    match synced {
+                        Some(at) => format!("{} · {}", widgets::format_bytes(stored), ago(at)),
+                        None => widgets::format_bytes(stored),
+                    },
+                    palette,
+                ))
         })
         .when(games <= 0., |column| match synced {
             // Synced, with nothing to keep: when, as for a player with games.
@@ -712,18 +710,8 @@ fn synced_column(
                         .child("No games")
                         .children(new_badge.take()),
                 )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(ago(at)),
-                ),
-            None => column.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child("Not synced"),
-            ),
+                .child(widgets::caption(ago(at), palette)),
+            None => column.child(widgets::caption("Not synced", palette)),
         })
 }
 

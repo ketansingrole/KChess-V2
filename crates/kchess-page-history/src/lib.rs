@@ -851,12 +851,11 @@ impl Render for HistoryPage {
                     .pt(px(20.))
                     .pb(PAGE_BOTTOM)
                     .px(side_padding(window))
-                    .children(self.message.clone().map(|message| {
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(message)
-                    }))
+                    .children(
+                        self.message
+                            .clone()
+                            .map(|message| widgets::caption(message, &palette)),
+                    )
                     .children(error.map(|error| {
                         div()
                             .text_size(px(14.))

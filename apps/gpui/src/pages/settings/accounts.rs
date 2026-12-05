@@ -122,12 +122,11 @@ fn identity(
                         )
                         .children(badges.into_iter().flatten()),
                 )
-                .children(lines.into_iter().map(|text| {
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(text)
-                })),
+                .children(
+                    lines
+                        .into_iter()
+                        .map(|text| widgets::caption(text, palette)),
+                ),
         )
 }
 

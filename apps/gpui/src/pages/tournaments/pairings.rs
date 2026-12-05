@@ -628,12 +628,7 @@ impl BulkPairings {
                         v_flex()
                             .gap(px(2.))
                             .child(div().text_size(px(14.)).child(summary))
-                            .child(
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child(when),
-                            ),
+                            .child(widgets::caption(when, palette)),
                     )
                     .child(actions),
             )

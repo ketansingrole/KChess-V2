@@ -997,21 +997,19 @@ impl Coordinates {
             }
         }
         if self.run.stage != Stage::Over && length != 0 {
-            panel = panel.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(format!(
-                        "Best ({}, {}): {}",
-                        match self.mode {
-                            Mode::Find => "find",
-                            Mode::Name if self.spoken() => "voice",
-                            Mode::Name => "name",
-                        },
-                        run::length_label(length),
-                        best.map_or_else(|| "—".to_string(), |best| best.to_string())
-                    )),
-            );
+            panel = panel.child(widgets::caption(
+                format!(
+                    "Best ({}, {}): {}",
+                    match self.mode {
+                        Mode::Find => "find",
+                        Mode::Name if self.spoken() => "voice",
+                        Mode::Name => "name",
+                    },
+                    run::length_label(length),
+                    best.map_or_else(|| "—".to_string(), |best| best.to_string())
+                ),
+                &palette,
+            ));
         }
         panel = panel.child(
             Button::new("coordinates-start")

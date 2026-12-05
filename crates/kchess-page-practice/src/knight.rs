@@ -559,17 +559,15 @@ impl KnightPaths {
                 ),
             );
         } else if length != 0 {
-            panel = panel.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(format!(
-                        "Best ({}, {}): {}",
-                        LEVELS[self.level].0,
-                        run::length_label(length),
-                        best.map_or_else(|| "—".to_string(), |best| best.to_string())
-                    )),
-            );
+            panel = panel.child(widgets::caption(
+                format!(
+                    "Best ({}, {}): {}",
+                    LEVELS[self.level].0,
+                    run::length_label(length),
+                    best.map_or_else(|| "—".to_string(), |best| best.to_string())
+                ),
+                palette,
+            ));
         }
         panel = panel.child(
             Button::new("knight-start")
