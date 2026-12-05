@@ -50,6 +50,9 @@ pub struct Accounts {
     /// start may answer after the one a connect asked for, and only the latest one's counts. The
     /// start's, answering last, said the login just connected again still lacked its permission.
     login_reads: Epoch,
+    /// Each account's kid mode writes (`set_kid`), by its name in lower case: a details read
+    /// asked before one, or an earlier write, answered after it, put back the mode it changed.
+    kid_writes: HashMap<String, Epoch>,
 }
 
 /// A read's answer when Lichess gave one; a failure is logged.
@@ -85,6 +88,7 @@ pub fn init(cx: &mut App) {
         reads: Reads::default(),
         usage_reads: Epoch::default(),
         login_reads: Epoch::default(),
+        kid_writes: HashMap::new(),
     });
     cx.set_global(AccountsHandle(accounts.clone()));
     accounts.update(cx, |accounts, cx| {
@@ -189,12 +193,24 @@ impl Accounts {
         self.reads.edited();
     }
 
-    /// The accounts a sync sent at `sent` answered with, read as the sync ended. A player followed
-    /// meanwhile, its answer shown first, may be missing from them: a sync of the account signed
-    /// in that ended after a follow once took the player off Following until the next read, and
-    /// the page, sorting then, put everyone after the one that came online (Windows CI,
-    /// 2026-11-28). The accounts are read again instead.
-    fn synced(&mut self, sent: Edits, data: AppData, cx: &mut Context<Self>) {
+    /// The accounts an action sent at `sent` answered with, which its next steps read (a
+    /// connect, an add, a sign-out): shown at once, and read again when a change shown since may
+    /// be missing from them (`answered`).
+    fn adopt_answer(&mut self, sent: Edits, data: AppData, cx: &mut Context<Self>) {
+        let stale = self.reads.edited_since(sent);
+        self.adopt(data);
+        if stale {
+            self.refresh(cx);
+        }
+    }
+
+    /// The accounts a sync or a write sent at `sent` answered with. A change shown meanwhile (a
+    /// player followed, game alerts turned off) may be missing from them: a sync of the account
+    /// signed in that ended after a follow once took the player off Following until the next
+    /// read, and the page, sorting then, put everyone after the one that came online (Windows CI,
+    /// 2026-11-28); two game alert switches answered the other way round left the first one's.
+    /// The accounts are read again instead.
+    fn answered(&mut self, sent: Edits, data: AppData, cx: &mut Context<Self>) {
         if self.reads.edited_since(sent) {
             self.refresh(cx);
         } else {
@@ -281,10 +297,22 @@ impl Accounts {
             .is_some_and(|account| self.details(&account).kid == Some(true))
     }
 
+    /// The latest kid mode write sent for `username`: a later one makes answers about the mode
+    /// asked before it out of date.
+    fn kid_write(&self, username: &str) -> Turn {
+        self.kid_writes
+            .get(&username.to_lowercase())
+            .copied()
+            .unwrap_or_default()
+            .current()
+    }
+
     /// Reads each connected account's email address and kid mode. A failure or a login without
-    /// the permission leaves it unknown and is logged. Only while `turn` is the latest check.
+    /// the permission leaves it unknown and is logged. Only while `turn` is the latest check; the
+    /// kid mode only while no write to it was sent since, which says what it is.
     fn read_details(&mut self, turn: Turn, cx: &mut Context<Self>) {
         for username in self.connected() {
+            let kid_write = self.kid_write(&username);
             let core = cx.global::<AppCore>();
             let email = core.request(calls::AccountEmail {
                 account: Username(username.clone()),
@@ -294,12 +322,15 @@ impl Accounts {
             });
             cx.spawn(async move |this, cx| {
                 let (email, kid) = futures::join!(email, kid);
-                let details = AccountDetails {
+                let mut details = AccountDetails {
                     email: done(email).filter(|email: &String| !email.is_empty()),
                     kid: done(kid),
                 };
                 this.update(cx, |this, cx| {
                     if this.login_reads.is_current(turn) {
+                        if this.kid_write(&username) != kid_write {
+                            details.kid = this.details(&username).kid;
+                        }
                         this.details.insert(username, details);
                         cx.notify();
                     }
@@ -355,6 +386,8 @@ impl Accounts {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let key = username.to_lowercase();
+        let write = self.kid_writes.entry(key.clone()).or_default().start();
         let set = cx.global::<AppCore>().request(calls::SetAccountKid {
             account: Username(username.clone()),
             on,
@@ -363,6 +396,8 @@ impl Accounts {
             let answer = set.await;
             this.update_in(cx, |this, window, cx| {
                 match answer {
+                    // A later write's answer says what the mode is now.
+                    Ok(Reply::Done(_)) if this.kid_write(&key) != write => {}
                     Ok(Reply::Done(_)) => {
                         this.details.entry(username).or_default().kid = Some(on);
                     }
@@ -400,6 +435,7 @@ impl Accounts {
             .iter()
             .map(|name| name.to_lowercase())
             .collect();
+        let sent = self.reads.edits();
         let connected = cx.global::<AppCore>().request(calls::ConnectLichess {});
         cx.spawn_in(window, async move |this, cx| {
             let result = connected.await;
@@ -413,7 +449,7 @@ impl Accounts {
                         return false;
                     }
                 };
-                this.adopt(result.data);
+                this.adopt_answer(sent, result.data, cx);
                 this.check_logins(cx);
                 let username = result.username;
                 if known.contains(&username.to_lowercase()) {
@@ -471,7 +507,7 @@ impl Accounts {
                 this.adopt_usage(usage_read, usage);
                 match result {
                     Ok(data) => {
-                        this.synced(sent, data, cx);
+                        this.answered(sent, data, cx);
                         let downloaded = this.total_downloaded() - before;
                         let message = if downloaded > 0. {
                             format!(
@@ -613,6 +649,7 @@ impl Accounts {
         let typed = name.trim().trim_start_matches('@').to_lowercase();
         self.busy = true;
         cx.notify();
+        let sent = self.reads.edits();
         let added = cx.global::<AppCore>().request(calls::AddAccount {
             username: Username(name),
         });
@@ -622,7 +659,7 @@ impl Accounts {
                 this.busy = false;
                 match result {
                     Ok(data) => {
-                        this.adopt(data);
+                        this.adopt_answer(sent, data, cx);
                         let username = this
                             .all()
                             .iter()
@@ -722,6 +759,7 @@ impl Accounts {
 
     /// Free a followed player's games and profile, still following them.
     pub fn clear_data(&mut self, username: String, window: &mut Window, cx: &mut Context<Self>) {
+        let sent = self.reads.edits();
         let cleared = cx.global::<AppCore>().request(calls::ClearAccountData {
             username: Username(username.clone()),
         });
@@ -730,7 +768,7 @@ impl Accounts {
             this.update_in(cx, |this, window, cx| {
                 match result {
                     Ok(data) => {
-                        this.adopt(data);
+                        this.answered(sent, data, cx);
                         this.refresh(cx);
                         say(
                             window,
@@ -752,6 +790,7 @@ impl Accounts {
         let count = names.len();
         self.busy = true;
         cx.notify();
+        let sent = self.reads.edits();
         let added = cx.global::<AppCore>().request(calls::AddFriends {
             usernames: FriendList(names),
         });
@@ -761,7 +800,7 @@ impl Accounts {
                 this.busy = false;
                 match result {
                     Ok(data) => {
-                        this.adopt(data);
+                        this.answered(sent, data, cx);
                         this.refresh(cx);
                         say(
                             window,
@@ -825,6 +864,7 @@ impl Accounts {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let sent = self.reads.edits();
         let call = cx.global::<AppCore>().request(calls::SetGameAlerts {
             username: Username(username),
             on,
@@ -833,7 +873,7 @@ impl Accounts {
             let result = call.await;
             this.update_in(cx, |this, window, cx| {
                 match result {
-                    Ok(data) => this.adopt(data),
+                    Ok(data) => this.answered(sent, data, cx),
                     Err(cause) => say(window, cx, crate::loading::failure("accounts", &cause)),
                 }
                 cx.notify();
@@ -879,6 +919,7 @@ impl Accounts {
     ) {
         self.busy = true;
         cx.notify();
+        let sent = self.reads.edits();
         cx.spawn_in(window, async move |this, cx| {
             let result = call.await;
             this.update_in(cx, |this, window, cx| {
@@ -891,7 +932,7 @@ impl Accounts {
                         return;
                     }
                 };
-                this.adopt(data);
+                this.adopt_answer(sent, data, cx);
                 // The account chosen for play while it is still connected, else the first one:
                 // removing a followed player once handed play to the first account.
                 let active = this.active(cx).unwrap_or_default();
@@ -1234,7 +1275,7 @@ mod tests {
                 let mut followed = stale.clone();
                 followed.accounts.push(account("dana", false));
                 this.adopt(followed);
-                this.synced(sent, stale, cx);
+                this.answered(sent, stale, cx);
                 let names: Vec<String> = this
                     .tracked()
                     .into_iter()
@@ -1289,6 +1330,7 @@ mod tests {
             reads: Reads::default(),
             usage_reads: Epoch::default(),
             login_reads: Epoch::default(),
+            kid_writes: HashMap::new(),
         };
         let read = accounts.reads.start();
         accounts.adopt(AppData {
@@ -1338,5 +1380,191 @@ mod tests {
         held.release_one(0);
         cx.run_until_parked();
         cx.update(|cx| assert_eq!(super::handle(cx).read(cx).login_checks, []));
+    }
+
+    /// A window that reads the accounts, as the pages do: their actions answer in it.
+    struct Reading(gpui_kit::Entity<Accounts>);
+
+    impl gpui_kit::Render for Reading {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            cx: &mut gpui_kit::Context<Self>,
+        ) -> impl gpui_kit::IntoElement {
+            let busy = self.0.read(cx).busy;
+            use gpui_kit::ParentElement as _;
+            gpui_kit::div().child(if busy { "Busy" } else { "Ready" })
+        }
+    }
+
+    /// Accounts with `player` connected, outside the app's global, and a window for its actions.
+    fn with_player(
+        cx: &mut gpui_kit::TestAppContext,
+    ) -> (gpui_kit::Entity<Accounts>, gpui_kit::AnyWindowHandle) {
+        let settings = kchess_contracts::defaults::default_settings()
+            .expect("the default settings")
+            .core;
+        let accounts = cx.new(|_| Accounts {
+            data: None,
+            usage: Default::default(),
+            chesscom: Vec::new(),
+            login_checks: Vec::new(),
+            details: HashMap::new(),
+            busy: false,
+            syncs: 0,
+            reads: Reads::default(),
+            usage_reads: Epoch::default(),
+            login_reads: Epoch::default(),
+            kid_writes: HashMap::new(),
+        });
+        accounts.update(cx, |accounts, _| {
+            accounts.adopt(AppData {
+                settings,
+                accounts: vec![Account {
+                    username: "Player".into(),
+                    connected: true,
+                    last_synced_at: None,
+                    synced_play_time: None,
+                    game_alerts: true,
+                }],
+                game_count: 0,
+            })
+        });
+        let window = cx.update(|cx| {
+            let reading = accounts.clone();
+            gpui_kit::open_window(Default::default(), cx, |_, cx| cx.new(|_| Reading(reading)))
+                .expect("a window")
+                .0
+        });
+        cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx))
+            .expect("the window");
+        (accounts, window)
+    }
+
+    /// `action` on the accounts, in `window`.
+    fn act(
+        accounts: &gpui_kit::Entity<Accounts>,
+        window: gpui_kit::AnyWindowHandle,
+        cx: &mut gpui_kit::TestAppContext,
+        action: impl FnOnce(&mut Accounts, &mut Window, &mut gpui_kit::Context<Accounts>),
+    ) {
+        cx.update_window(window, |_, window, cx| {
+            accounts.update(cx, |accounts, cx| action(accounts, window, cx))
+        })
+        .expect("the window");
+    }
+
+    /// Kid mode turned on while the details read at start is still out: that read, asked
+    /// before the write and answered after it, does not put the mode back off.
+    #[gpui_kit::test]
+    fn a_details_read_from_before_a_kid_write_keeps_the_write(cx: &mut gpui_kit::TestAppContext) {
+        let script = cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::scripted::start(cx)
+        });
+        script
+            .answer::<calls::AccountEmail>(Reply::Done("player@example.org".into()))
+            .answer::<calls::AccountKid>(Reply::Done(false))
+            .answer::<calls::SetAccountKid>(Reply::Done(true))
+            .answer::<calls::LoginChecks>(Vec::new());
+        let (accounts, window) = with_player(cx);
+        let held = script.hold::<calls::AccountKid>();
+        accounts.update(cx, |accounts, cx| accounts.check_logins(cx));
+        act(&accounts, window, cx, |accounts, window, cx| {
+            accounts.set_kid("Player".into(), true, window, cx)
+        });
+        cx.run_until_parked();
+        held.release_one(0);
+        cx.run_until_parked();
+        accounts.read_with(cx, |accounts, _| {
+            let details = accounts.details("player");
+            assert_eq!(details.kid, Some(true));
+            assert_eq!(details.email.as_deref(), Some("player@example.org"));
+        });
+    }
+
+    /// Kid mode turned on then off, the second write answered first: the mode stays off.
+    #[gpui_kit::test]
+    fn an_earlier_kid_writes_answer_does_not_replace_a_later_ones(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        let script = cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::scripted::start(cx)
+        });
+        script.answer::<calls::SetAccountKid>(Reply::Done(true));
+        let (accounts, window) = with_player(cx);
+        let held = script.hold::<calls::SetAccountKid>();
+        for on in [true, false] {
+            act(&accounts, window, cx, |accounts, window, cx| {
+                accounts.set_kid("Player".into(), on, window, cx)
+            });
+        }
+        cx.run_until_parked();
+        held.release_one(1);
+        cx.run_until_parked();
+        held.release_one(0);
+        cx.run_until_parked();
+        accounts.read_with(cx, |accounts, _| {
+            assert_eq!(accounts.details("player").kid, Some(false));
+        });
+    }
+
+    /// Game alerts turned on then off for a player, the second write answered first: the first
+    /// write's answer, arriving last, does not turn them back on; the accounts are read again.
+    #[gpui_kit::test]
+    fn an_earlier_alert_writes_answer_does_not_replace_a_later_ones(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        let script = cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::scripted::start(cx)
+        });
+        let settings = kchess_contracts::defaults::default_settings()
+            .expect("the default settings")
+            .core;
+        let profile = std::sync::Arc::new(std::sync::Mutex::new(AppData {
+            settings,
+            accounts: vec![Account {
+                username: "dana".into(),
+                connected: false,
+                last_synced_at: None,
+                synced_play_time: None,
+                game_alerts: false,
+            }],
+            game_count: 0,
+        }));
+        script.on::<calls::SetGameAlerts>({
+            let profile = profile.clone();
+            move |call| {
+                let mut profile = profile.lock().expect("the profile");
+                profile.accounts[0].game_alerts = call.on;
+                Ok(profile.clone())
+            }
+        });
+        script.on::<calls::LoadData>({
+            let profile = profile.clone();
+            move |_| Ok(profile.lock().expect("the profile").clone())
+        });
+        let (accounts, window) = with_player(cx);
+        let held = script.hold::<calls::SetGameAlerts>();
+        for on in [true, false] {
+            act(&accounts, window, cx, |accounts, window, cx| {
+                accounts.set_game_alerts("dana".into(), on, window, cx)
+            });
+        }
+        cx.run_until_parked();
+        held.release_one(1);
+        cx.run_until_parked();
+        held.release_one(0);
+        cx.run_until_parked();
+        accounts.read_with(cx, |accounts, _| {
+            let alerts: Vec<bool> = accounts
+                .all()
+                .iter()
+                .map(|account| account.game_alerts)
+                .collect();
+            assert_eq!(alerts, [false]);
+        });
     }
 }
