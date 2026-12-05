@@ -8,14 +8,14 @@ use crate::fixtures;
 use std::sync::Arc;
 
 use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, lichess_service, serve};
-use kchess_core::lichess::accounts::Reply as Outcome;
-use kchess_core::lichess::puzzles::{
+use kchess_core_lichess::lichess::accounts::Reply as Outcome;
+use kchess_core_lichess::lichess::puzzles::{
     puzzle_activity, puzzle_daily, puzzle_dashboard, storm_dashboard,
 };
-use kchess_core::lichess::watch::{broadcast_tour, tv_channels};
+use kchess_core_lichess::lichess::watch::{broadcast_tour, tv_channels};
 use serde_json::{Value, json};
 
-fn service(base: &str) -> Arc<kchess_core::lichess::accounts::Lichess> {
+fn service(base: &str) -> Arc<kchess_core_lichess::lichess::accounts::Lichess> {
     lichess_service(
         base,
         &Arc::new(Recording::default()),

@@ -10,8 +10,8 @@ use std::time::Duration;
 use fixtures::{Recording, Reply, http_client, serve};
 use kchess_contracts::ErrorKind;
 use kchess_contracts::types::UsageKind;
-use kchess_core::lichess::client::{Auth, Lane, LichessClient, LichessError, urlencoded};
-use kchess_core::lichess::policy::Policy;
+use kchess_core_lichess::lichess::client::{Auth, Lane, LichessClient, LichessError, urlencoded};
+use kchess_core_lichess::lichess::policy::Policy;
 use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -461,7 +461,7 @@ async fn ordinary_and_error_response_bodies_keep_their_deadline() {
 
 #[tokio::test]
 async fn text_limit_counts_utf16_units_while_collecting_chunks() {
-    use kchess_core::lichess::client::TextLimit;
+    use kchess_core_lichess::lichess::client::TextLimit;
     let fixture = serve(|_| Reply::Text(200, "text/plain", "a😀é".into())).await;
     let client = client_for(&fixture.base, Arc::new(Recording::default()));
     let read = |units| {
