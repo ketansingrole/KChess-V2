@@ -20,6 +20,19 @@ const AFTER_E4: &str = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0
 /// The page as the shell holds it, alone, answering other pages (`init`), with no session
 /// kept from an earlier run.
 fn analysis(cx: &mut gpui_kit::TestAppContext) -> (Started, Entity<AnalysisPage>, Rc<OnlyPage>) {
+    let (app, page, shell, _script) = scripted_analysis(cx);
+    (app, page, shell)
+}
+
+/// `analysis`, with the script its core answers by.
+fn scripted_analysis(
+    cx: &mut gpui_kit::TestAppContext,
+) -> (
+    Started,
+    Entity<AnalysisPage>,
+    Rc<OnlyPage>,
+    kchess_ui_app::scripted::Script,
+) {
     let (mut app, script) = Started::scripted(cx);
     script
         .answer::<calls::Session>(None)
@@ -53,7 +66,7 @@ fn analysis(cx: &mut gpui_kit::TestAppContext) -> (Started, Entity<AnalysisPage>
         (page, shell)
     });
     app.cx().run_until_parked();
-    (app, page, shell)
+    (app, page, shell, script)
 }
 
 /// A position another page sends (`kchess_ui_board::analysis::Open`), without naming this crate,
@@ -87,4 +100,255 @@ fn the_engine_says_why_the_live_game_holds_it_back(cx: &mut gpui_kit::TestAppCon
     assert!(held.contains(Pause::Unverified.text()), "{held}");
     let lent = pause(&mut app, None);
     assert!(!lent.contains(Pause::Unverified.text()), "{lent}");
+}
+
+/// A game with a variation and a comment.
+const GAME: &str = "1. e4 e5 (1... c5 2. Nf3) 2. Nf3 {Develops} Nc6 *";
+
+/// A game loaded is shown from its start; stepping forward, into and out of a variation, to the
+/// end and back follow its tree; a move played where one exists follows it, a new one starts a
+/// variation, and promoting it makes it the main line.
+#[gpui_kit::test]
+fn a_game_is_stepped_through_and_its_variations_edited(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, page, _shell) = analysis(cx);
+    app.with_window(|window, cx| {
+        page.update(cx, |page, cx| {
+            assert!(page.load_pgn(GAME, cx));
+            assert_eq!(page.path, "");
+            page.forward(cx);
+            assert_eq!(page.node().san, "e4");
+            page.forward(cx);
+            assert_eq!(page.node().san, "e5");
+            page.back(cx);
+            page.enter_variation(cx);
+            assert_eq!(page.node().san, "c5", "the variation");
+            page.forward(cx);
+            assert_eq!(page.node().san, "Nf3");
+            page.exit_variation(cx);
+            assert_eq!(page.node().san, "e4", "where it branched off");
+            page.go_to_end(cx);
+            assert_eq!(page.node().san, "Nc6");
+            page.go_to_start(cx);
+            page.forward(cx);
+            assert!(page.play("e7e5", cx), "the move there is followed");
+            assert_eq!(page.node().san, "e5");
+            page.back(cx);
+            assert!(page.play("e7e6", cx), "a new move");
+            assert!(!page.play("e1e8", cx), "an illegal one is refused");
+            assert_eq!(page.node().san, "e6");
+            page.promote(cx);
+            assert!(page.pgn().contains("1. e4 e6"), "{}", page.pgn());
+            assert!(page.can_undo());
+            page.undo(window, cx);
+            assert!(page.pgn().contains("1. e4 e5"), "{}", page.pgn());
+            assert!(page.can_redo());
+            page.redo(window, cx);
+            assert!(page.pgn().contains("1. e4 e6"), "{}", page.pgn());
+            page.delete_from_here(window, cx);
+            assert_eq!(page.node().san, "e4", "back where the line was cut");
+            assert!(!page.pgn().contains("e6"), "{}", page.pgn());
+            page.flip(cx);
+            assert_eq!(page.orientation_for_test(), shakmaty::Color::Black);
+            assert!(page.pgn().contains("Develops"), "the comment stays");
+        })
+    });
+}
+
+/// A move's comment follows what is typed in the notes, and its annotation is set, replaced and
+/// taken off again; both are kept in the game's PGN.
+#[gpui_kit::test]
+fn a_moves_notes_and_annotation_are_kept(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, page, _shell) = analysis(cx);
+    app.with_window(|window, cx| {
+        page.update(cx, |page, cx| {
+            assert!(page.load_pgn(GAME, cx));
+            page.show_line(&["e2e4".into(), "e7e5".into(), "g1f3".into()], cx);
+            page.sync_notes(window, cx);
+            assert_eq!(page.notes.field.read(cx).value().to_string(), "Develops");
+            page.focus_notes(window, cx);
+            assert!(page.notes.editing);
+            page.notes
+                .field
+                .update(cx, |field, cx| field.set_value("Attacks e5", window, cx));
+            page.write_comment(cx);
+            assert!(page.pgn().contains("Nf3 { Attacks e5 }"), "{}", page.pgn());
+            let path = page.path.clone();
+            page.toggle_glyph(&path, 1, cx);
+            assert_eq!(page.glyph_of(&path), Some(1));
+            page.toggle_glyph(&path, 2, cx);
+            assert_eq!(page.glyph_of(&path), Some(2), "replaced");
+            page.toggle_glyph(&path, 2, cx);
+            assert_eq!(page.glyph_of(&path), None, "taken off");
+        })
+    });
+}
+
+/// The headers of a game loaded are read and changed; a position set up loads its own board.
+#[gpui_kit::test]
+fn headers_and_positions_load_with_the_board(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, page, _shell) = analysis(cx);
+    app.with_window(|_, cx| {
+        page.update(cx, |page, cx| {
+            let game = format!("[White \"Ann\"]\n[Black \"Bob\"]\n\n{GAME}");
+            assert!(page.load_pgn(&game, cx));
+            assert_eq!(page.header("White"), "Ann");
+            assert_eq!(page.players().as_deref(), Some("Ann – Bob"));
+            page.set_header("White", "Cleo", cx);
+            assert_eq!(page.header("White"), "Cleo");
+            page.load(Some(AFTER_E4), cx);
+            assert_eq!(page.shown_fen(), AFTER_E4);
+            assert_eq!(page.pgn().contains("Cleo"), false, "another board");
+            page.load_line(&["e2e4".into(), "e7e5".into(), "g1f3".into()], cx);
+            assert_eq!(page.node().san, "Nf3");
+        })
+    });
+}
+
+/// A review of `GAME`'s main line, `key` the page's for it: White's second move drops a pawn.
+fn review_of(key: String) -> kchess_contracts::types::StoredReview {
+    use kchess_contracts::types::{ReviewEval, ReviewSource, StoredReview};
+    let eval = |cp: f64, best: &str| {
+        Some(ReviewEval {
+            cp: Some(cp),
+            best: Some(best.to_string()),
+            ..ReviewEval::default()
+        })
+    };
+    StoredReview {
+        key,
+        fen: kchess_ui_board::game::STANDARD_FEN.into(),
+        moves: ["e2e4", "e7e5", "g1f3", "b8c6"].map(String::from).to_vec(),
+        source: ReviewSource::Local,
+        engine: None,
+        evals: vec![
+            eval(30., "e2e4"),
+            eval(30., "e7e5"),
+            eval(40., "g1f3"),
+            eval(-300., "b8c6"),
+            eval(-310., "f1b5"),
+        ],
+        depth: 20,
+        complete: true,
+        updated_at: 0,
+        game_id: None,
+        judgments: None,
+        accuracy: None,
+        variant: None,
+        rest: Default::default(),
+    }
+}
+
+/// The accessible names `page` shows, drawn alone, but the board's squares.
+fn shown(app: &mut Started, page: &Entity<AnalysisPage>) -> Vec<String> {
+    use gpui_kit::test::TestQueryExt as _;
+    app.draw(page, |window| {
+        window
+            .elements()
+            .iter()
+            .filter_map(|element| element.label().map(str::to_string))
+            .filter(|label| !label.contains(", "))
+            .collect()
+    })
+}
+
+fn show_tool(app: &mut Started, tool: &str) {
+    app.with_window(|_, cx| {
+        kchess_ui_app::prefs::set(
+            cx,
+            kchess_ui_nav::page::ViewPreference::AnalysisTool(Some(tool.into())),
+        )
+    });
+}
+
+/// The move list shows the game's moves, its variation and its comment; a variation deleted
+/// is no longer listed.
+#[gpui_kit::test]
+fn the_move_list_shows_the_moves_variations_and_comments(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, page, _shell) = analysis(cx);
+    app.with_window(|_, cx| page.update(cx, |page, cx| assert!(page.load_pgn(GAME, cx))));
+    let labels = shown(&mut app, &page);
+    for label in [
+        "e4",
+        "e5",
+        "c5",
+        "Nf3",
+        "Develops",
+        "Nc6",
+        "Add a comment",
+        "Save as study",
+    ] {
+        assert!(
+            labels.iter().any(|shown| shown == label),
+            "{label}: {labels:?}"
+        );
+    }
+    app.with_window(|_, cx| {
+        page.update(cx, |page, cx| {
+            page.show_line(&["e2e4".into(), "c7c5".into()], cx);
+            let at = page.path.clone();
+            page.remove(&at, cx);
+            assert_eq!(page.node().san, "e4");
+        })
+    });
+    let labels = shown(&mut app, &page);
+    assert!(!labels.iter().any(|shown| shown == "c5"), "{labels:?}");
+}
+
+/// The Review tool offers a review of the game; the Explorer its databases.
+#[gpui_kit::test]
+fn each_tool_shows_its_panel(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, page, _shell) = analysis(cx);
+    app.with_window(|_, cx| page.update(cx, |page, cx| assert!(page.load_pgn(GAME, cx))));
+    show_tool(&mut app, "review");
+    let labels = shown(&mut app, &page);
+    assert!(
+        labels.iter().any(|shown| shown == "Review game"),
+        "{labels:?}"
+    );
+    show_tool(&mut app, "explorer");
+    let labels = shown(&mut app, &page);
+    for label in ["Lichess", "Masters", "Tablebase", "Look up this position"] {
+        assert!(
+            labels.iter().any(|shown| shown == label),
+            "{label}: {labels:?}"
+        );
+    }
+}
+
+/// A review asked for is kept once the core answers it finished, and its mistakes are offered to
+/// practise; a request refused says why.
+#[gpui_kit::test]
+fn a_finished_review_offers_its_mistakes_to_practise(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, page, _shell, script) = scripted_analysis(cx);
+    app.with_window(|_, cx| page.update(cx, |page, cx| assert!(page.load_pgn(GAME, cx))));
+    script.fail::<calls::ReviewRequest>("The engine is busy");
+    app.with_window(|_, cx| page.update(cx, |page, cx| page.request_review(cx)));
+    app.cx().run_until_parked();
+    app.with_window(|_, cx| {
+        let page = page.read(cx);
+        assert_eq!(
+            page.review.request_error.as_deref(),
+            Some("The engine is busy")
+        );
+        assert!(page.finished_review(cx).is_none());
+    });
+    let key = app.with_window(|_, cx| page.read(cx).mainline_key());
+    script.answer::<calls::ReviewRequest>(Some(review_of(key)));
+    app.with_window(|_, cx| page.update(cx, |page, cx| page.request_review(cx)));
+    app.cx().run_until_parked();
+    let asked = script.calls::<calls::ReviewRequest>();
+    assert_eq!(asked.len(), 2, "{asked:?}");
+    assert_eq!(
+        asked[1][0]["moves"],
+        serde_json::json!(["e2e4", "e7e5", "g1f3", "b8c6"])
+    );
+    let (review, _) = app
+        .with_window(|_, cx| page.read(cx).finished_review(cx))
+        .expect("the review is kept");
+    assert!(review.complete);
+    let labels = shown(&mut app, &page);
+    assert!(
+        labels.iter().any(|shown| shown == "Practice mistakes"),
+        "{labels:?}"
+    );
 }
