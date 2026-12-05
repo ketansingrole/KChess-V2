@@ -187,7 +187,7 @@ fn fen_of(pos: &Chess) -> String {
 /* ── Forced mate ─────────────────────────────────────────────────────────────────────────── */
 
 /// The side to move forces checkmate within `n` of its moves.
-pub fn mates_within(pos: &Chess, n: u32) -> bool {
+pub(crate) fn mates_within(pos: &Chess, n: u32) -> bool {
     // The moves left after this one.
     let Some(left) = n.checked_sub(1) else {
         return false;
@@ -574,7 +574,7 @@ pub fn hint<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Option
 }
 
 /// The course groups, in the order Practice lists them.
-pub const GROUPS: [&str; 3] = ["Checkmates", "Pawn endgames", "Rook endgames"];
+pub(crate) const GROUPS: [&str; 3] = ["Checkmates", "Pawn endgames", "Rook endgames"];
 
 /// Problems with the course data: unknown squares, illegal or unsolvable steps, duplicate ids.
 /// Empty when every step can be completed as written.

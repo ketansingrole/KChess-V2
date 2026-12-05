@@ -38,13 +38,13 @@ const LICHESS_SPEEDS: [Speed; 6] = [
 
 /// The database of `username`'s games on `site`: the site, then a digest of the name as the site
 /// compares it (without case), so every name, underscores and all, makes an id of the same form.
-pub fn id(site: GameSite, username: &str) -> String {
+pub(crate) fn id(site: GameSite, username: &str) -> String {
     let digest = Sha256::digest(format!("{}:{}", site.as_str(), username.to_lowercase()));
     format!("{}-{}", site.as_str(), &kchess_delta::hex(&digest)[..12])
 }
 
 /// The database's name as first listed: the player and the site.
-pub fn name(site: GameSite, username: &str) -> String {
+pub(crate) fn name(site: GameSite, username: &str) -> String {
     let site = match site {
         GameSite::Lichess => "Lichess",
         GameSite::Chesscom => "Chess.com",
@@ -176,11 +176,6 @@ impl Sink {
         self.count.bytes += pgn.len() as u64 + 2;
         self.reporter.send(Phase::Downloading, self.count, false);
         Ok(())
-    }
-
-    /// Games received so far.
-    pub fn games(&self) -> u64 {
-        self.count.games
     }
 
     /// Cancelled when the download should stop: Cancel, or the core closing.

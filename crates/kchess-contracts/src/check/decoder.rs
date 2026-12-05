@@ -19,13 +19,13 @@ use serde::de::{
 use serde_json::{Map, Value};
 
 /// `value` as sent decoded as `T`; a `null` there is an argument not given.
-pub fn decode<T: DeserializeOwned>(value: Value) -> Result<T, Error> {
+pub(crate) fn decode<T: DeserializeOwned>(value: Value) -> Result<T, Error> {
     T::deserialize(Sent { value, top: true })
 }
 
 /// A property of a value as sent, taken out of it, decoded as `T`: `None` when the value has no
 /// such property, which reads as an argument not given does; a `null` there is a value.
-pub fn decode_property<T: DeserializeOwned>(value: Option<Value>) -> Result<T, Error> {
+pub(crate) fn decode_property<T: DeserializeOwned>(value: Option<Value>) -> Result<T, Error> {
     match value {
         None => decode(Value::Null),
         Some(value) => T::deserialize(Sent::inner(value)),
@@ -34,7 +34,7 @@ pub fn decode_property<T: DeserializeOwned>(value: Option<Value>) -> Result<T, E
 
 /// One step of the path to a rejected value.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Step {
+pub(crate) enum Step {
     Key(String),
     Index(usize),
 }
@@ -42,14 +42,14 @@ pub enum Step {
 /// Why a value did not decode, and where. The path is empty when the value itself was rejected:
 /// a missing or unknown property is reported at the object that lacks or has it.
 #[derive(Debug, PartialEq, Eq)]
-pub struct Error {
+pub(crate) struct Error {
     pub path: Vec<Step>,
     pub message: String,
 }
 
 impl Error {
     /// The property names on the path, with `[]` for any list position.
-    pub fn keys(&self) -> Vec<&str> {
+    pub(crate) fn keys(&self) -> Vec<&str> {
         self.path
             .iter()
             .map(|step| match step {

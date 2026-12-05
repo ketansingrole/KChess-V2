@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use kchess_core_store::test_host::TestHost;
+use kchess_core_base::test_host::TestHost;
 
 pub type Recording = TestHost;
 

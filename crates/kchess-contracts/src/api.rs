@@ -49,7 +49,7 @@ pub fn decode<C: CoreCall>(answer: Value) -> Result<C::Answer, CoreError> {
 
 /// `args` without the `null`s at its end: an optional argument not given is left out, rather
 /// than sent as `null` (which the check reads alike).
-pub fn without_trailing_nulls(mut args: Vec<Value>) -> Vec<Value> {
+pub(crate) fn without_trailing_nulls(mut args: Vec<Value>) -> Vec<Value> {
     while args.last().is_some_and(Value::is_null) {
         args.pop();
     }
@@ -68,7 +68,7 @@ fn unwritten(method: &str, cause: impl std::fmt::Display) -> CoreError {
 
 /// A typed call's argument as the checks read it: what `arg` sends, from a borrowed call.
 #[doc(hidden)]
-pub fn checked_arg(method: &str, value: &impl Serialize) -> Result<Value, CoreError> {
+pub(crate) fn checked_arg(method: &str, value: &impl Serialize) -> Result<Value, CoreError> {
     serde_json::to_value(value).map_err(|cause| unwritten(method, cause))
 }
 
@@ -115,7 +115,7 @@ impl Assist {
     }
 
     /// Why the method is refused while help is not lent for `why`.
-    pub fn refusal(self, why: Assistance) -> &'static str {
+    pub(crate) fn refusal(self, why: Assistance) -> &'static str {
         match (self, why) {
             (Assist::Engine, Assistance::Unverified) => {
                 "Engine assistance is unavailable until your Lichess game status is verified."
@@ -157,25 +157,25 @@ impl Assist {
 }
 
 #[doc(hidden)]
-pub fn count_error(method: &str) -> String {
+pub(crate) fn count_error(method: &str) -> String {
     format!("Invalid argument count for {method}.")
 }
 
 /// The argument at `at` (`null` when absent, as a `null` sent is) checked as its type.
 #[doc(hidden)]
-pub fn typed<T: crate::check::Validate>(args: &[Value], at: usize) -> Result<T, String> {
+pub(crate) fn typed<T: crate::check::Validate>(args: &[Value], at: usize) -> Result<T, String> {
     T::validate(args.get(at).cloned().unwrap_or(Value::Null))
 }
 
 /// A checked argument as `check_arguments` lists it.
 #[doc(hidden)]
-pub fn listed(value: &impl Serialize) -> Result<Value, String> {
+pub(crate) fn listed(value: &impl Serialize) -> Result<Value, String> {
     serde_json::to_value(value).map_err(|cause| cause.to_string())
 }
 
 /// A method's answer as it crosses to the caller.
 #[doc(hidden)]
-pub fn answer(value: impl Serialize) -> Result<Value, CoreError> {
+pub(crate) fn answer(value: impl Serialize) -> Result<Value, CoreError> {
     serde_json::to_value(value).map_err(|cause| CoreError::wrap("core result encoding", cause))
 }
 
@@ -267,7 +267,7 @@ macro_rules! core_api {
 
             $($(
                 #[allow(unused_assignments, unused_mut, unused_variables, clippy::unused_unit)]
-                pub fn $fn(
+                pub(super) fn $fn(
                     method: &str,
                     args: &[Value],
                 ) -> Result<($($ty,)* $($($opt_ty,)+)?), String> {

@@ -13,7 +13,7 @@ use fixtures::{
     ndjson, serve,
 };
 use kchess_contracts::types::UsageKind;
-use kchess_core_lichess::host::Host;
+use kchess_core_base::host::Host;
 use kchess_core_lichess::lichess::accounts::{Lichess, LichessStore, Reply as Outcome};
 use kchess_core_lichess::lichess::client::{LichessClient, TokenSource};
 use kchess_core_lichess::lichess::policy::Policy;
@@ -30,7 +30,7 @@ type Sent = (String, String, Vec<(String, String)>);
 fn lichess(base: &str, host: &Arc<Recording>, tokens: Arc<MemoryTokens>) -> Lichess {
     let policy = Policy::with_timeout(
         Arc::clone(host) as Arc<dyn Host>,
-        Arc::clone(host) as Arc<dyn kchess_core_lichess::usage::Meter>,
+        Arc::clone(host) as Arc<dyn kchess_core_store::usage::Meter>,
         http_client(),
         CancellationToken::new(),
         Duration::from_secs(5),

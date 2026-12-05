@@ -21,17 +21,17 @@ use crate::lichess::online::OnlineSession;
 use crate::store::{Database, games};
 
 /// How often the Following list is looked up.
-pub const EVERY: Duration = Duration::from_secs(60);
+pub(crate) const EVERY: Duration = Duration::from_secs(60);
 /// The most players Lichess answers the status of in one request.
-pub const PER_REQUEST: usize = 100;
+pub(crate) const PER_REQUEST: usize = 100;
 
 /// The game each player on the list was last seen playing, by lower-cased name; `None` for one
 /// seen playing nothing yet.
-pub type Seen = HashMap<String, Option<String>>;
+pub(crate) type Seen = HashMap<String, Option<String>>;
 
 /// The games `report` shows the list's `players` started since `seen`, which it brings up to date.
 /// A player seen for the first time is only noted; one Lichess left out keeps what was seen.
-pub fn look(
+pub(crate) fn look(
     seen: &mut Seen,
     players: &[String],
     report: &PresenceReport,

@@ -48,7 +48,7 @@ impl Rng {
 }
 
 /// The seeds a run tries: `SEED` alone when set, else 0 up to `ITERATIONS` or the test's own count.
-pub fn seeds(iterations: u64) -> Vec<u64> {
+pub(crate) fn seeds(iterations: u64) -> Vec<u64> {
     seeds_from(
         kchess_host::env::var("SEED").as_deref(),
         kchess_host::env::var("ITERATIONS").as_deref(),

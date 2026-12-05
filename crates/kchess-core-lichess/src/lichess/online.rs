@@ -15,10 +15,10 @@
 //!
 //! Bodyless POSTs send an empty form body; the presence cache keeps finished answers only.
 
-pub mod ongoing;
-pub mod requests;
+pub(crate) mod ongoing;
+pub(crate) mod requests;
 pub mod session;
-pub mod state;
+pub(crate) mod state;
 
 pub use state::{
     ChatLine, Lane, OngoingGame, OnlineAction, OnlineOptions, OnlineSession, PresenceReport,

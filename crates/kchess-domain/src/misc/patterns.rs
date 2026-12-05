@@ -26,7 +26,7 @@ pub fn game_id(s: &str) -> bool {
 }
 
 /// `^cc-[ld][0-9]{1,20}$`: a Chess.com game as KChess keeps it.
-pub fn chesscom_game_id(s: &str) -> bool {
+pub(crate) fn chesscom_game_id(s: &str) -> bool {
     crate::chesscom::is_game_id(s)
 }
 
@@ -223,7 +223,7 @@ mod tests {
         );
         for (name, category) in [("LETTERS", 'L'), ("NUMBERS", 'N')] {
             text.push_str(&format!(
-                "\n#[rustfmt::skip]\npub const {name}: &[(char, char)] = &[\n"
+                "\n#[rustfmt::skip]\npub(crate) const {name}: &[(char, char)] = &[\n"
             ));
             for (lo, hi) in ranges(category) {
                 text.push_str(&format!(

@@ -38,7 +38,7 @@ impl Variant {
 
     /// Why a game of it ends when its own goal is reached; none for the variants that end only
     /// as chess does.
-    pub const fn win_reason(self) -> Option<&'static str> {
+    pub(crate) const fn win_reason(self) -> Option<&'static str> {
         Some(match self {
             Variant::KingOfTheHill => "King reached the centre",
             Variant::ThreeCheck => "Third check",
@@ -87,7 +87,7 @@ impl Variant {
     }
 
     /// The rules a position follows: Chess960's are standard chess from another start.
-    pub const fn rules(self) -> shakmaty::variant::Variant {
+    pub(crate) const fn rules(self) -> shakmaty::variant::Variant {
         use shakmaty::variant::Variant as Rules;
         match self {
             Variant::Standard | Variant::Chess960 => Rules::Chess,
@@ -126,7 +126,7 @@ impl Variant {
     }
 
     /// Whether repetition and the fifty-move rule draw a game, as Lichess counts them.
-    pub const fn counts_repetition(self) -> bool {
+    pub(crate) const fn counts_repetition(self) -> bool {
         matches!(
             self,
             Variant::Standard

@@ -3,7 +3,7 @@
 pub mod constants;
 pub mod documents;
 pub mod patterns;
-pub mod unicode_tables;
+pub(crate) mod unicode_tables;
 pub mod value;
 
 pub use constants::MAX_DOCUMENT;

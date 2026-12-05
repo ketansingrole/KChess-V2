@@ -14,9 +14,9 @@ const HISTORY: &str = "notifications:history";
 /// The document's shape: a later one is never written over by this release.
 const VERSION: u32 = 1;
 /// The most notifications kept.
-pub const MAX_ENTRIES: usize = 100;
+pub(crate) const MAX_ENTRIES: usize = 100;
 /// How long one is kept: 30 days, in milliseconds.
-pub const RETENTION: f64 = 30. * 24. * 60. * 60. * 1000.;
+pub(crate) const RETENTION: f64 = 30. * 24. * 60. * 60. * 1000.;
 const TOO_LARGE: &str = "Too many notifications are kept.";
 
 #[derive(Serialize, Deserialize)]

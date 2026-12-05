@@ -102,7 +102,7 @@ async fn serve_failing(
                 );
                 let _ = socket.write_all(response.as_bytes()).await;
                 let _ = socket.write_all(&body).await;
-                crate::loopback::close_after_client(&mut socket).await;
+                kchess_core_base::loopback::close_after_client(&mut socket).await;
             });
         }
     });

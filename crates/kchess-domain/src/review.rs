@@ -43,7 +43,7 @@ fn madd(a: f64, b: f64, c: f64) -> f64 {
     clippy::approx_constant,
     clippy::collapsible_if
 )]
-pub fn js_exp(x: f64) -> f64 {
+pub(crate) fn js_exp(x: f64) -> f64 {
     const HALF: [f64; 2] = [0.5, -0.5];
     const O_THRESHOLD: f64 = 7.097_827_128_933_839_730_96e2;
     const U_THRESHOLD: f64 = -7.451_332_191_019_411_084_20e2;
@@ -176,7 +176,7 @@ fn win_chances(score: Score, white_to_move: bool) -> f64 {
 
 /// The winning chances, from -1 (lost) to 1 (won), of the side a score is given for: the curve the
 /// reviews judge moves by. A mate counts as a large lead, mated now (`mate` 0) as lost.
-pub fn winning_chances(cp: Option<f64>, mate: Option<f64>) -> f64 {
+pub(crate) fn winning_chances(cp: Option<f64>, mate: Option<f64>) -> f64 {
     let score = Score {
         cp,
         mate,
@@ -601,7 +601,7 @@ pub fn analyse(review: &StoredReview) -> Result<GameAnalysis, String> {
 /// bishops and knights remain or either side has fewer than 4 pieces left on its back rank, the
 /// endgame once at most 6 remain. `next` gives ply `i`'s move in the position before it; None
 /// when a move it needs is not legal there.
-pub fn phase_starts(
+pub(crate) fn phase_starts(
     mut pos: VariantPosition,
     count: usize,
     mut next: impl FnMut(&VariantPosition, usize) -> Option<Move>,
@@ -893,7 +893,7 @@ pub fn lichess_line_in(
 /// The score of the last `[%eval …]` in a comment, from White's side, as Lichess writes it in a
 /// PGN: pawns (`0.18`, `-1.5`), or a mate in so many moves (`#-3`), with the search's depth
 /// after a comma in some exports (`0.18,23`).
-pub fn comment_eval(comment: &str) -> Option<ReviewEval> {
+pub(crate) fn comment_eval(comment: &str) -> Option<ReviewEval> {
     let mut found = None;
     let mut rest = comment;
     while let Some(at) = rest.find("[%eval") {
