@@ -13,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{RunKind, RunSummary, YourEndgame, YourEndgames};
+use kchess_ui_app::runs::Records;
 
 use super::endgame_drills::{EndgameDrills, GROUPS};
 use super::endgame_lesson::EndgameLesson;
@@ -110,8 +111,8 @@ pub(crate) fn your_drill(endgame: &YourEndgame) -> Drill {
 }
 
 pub(crate) struct Endgames {
-    lessons: Option<RunSummary>,
-    drill_summary: Option<RunSummary>,
+    lessons: Records,
+    drill_summary: Records,
     drills: Option<Entity<EndgameDrills>>,
     /// The endgames of your games, once looked through.
     yours: Option<YourEndgames>,
@@ -156,8 +157,8 @@ impl Endgames {
             }),
         ];
         let mut hub = Endgames {
-            lessons: None,
-            drill_summary: None,
+            lessons: Records::default(),
+            drill_summary: Records::default(),
             drills: None,
             yours: None,
             your_drills: None,
@@ -239,33 +240,18 @@ impl Endgames {
             ),
         })
         .detach();
-        let (lessons, drills) = (
-            core.request(calls::RunSummary {
-                kind: RunKind::Lesson,
-            }),
-            core.request(calls::RunSummary {
-                kind: RunKind::Endgame,
-            }),
+        self.lessons.load(
+            RunKind::Lesson,
+            "endgame-training",
+            |this: &mut Self| &mut this.lessons,
+            cx,
         );
-        cx.spawn(async move |this, cx| match (lessons.await, drills.await) {
-            (Ok(lessons), Ok(drills)) => {
-                this.update(cx, |this, cx| {
-                    if !this.reads.is_current(read) {
-                        return;
-                    }
-                    this.lessons = Some(lessons);
-                    this.drill_summary = Some(drills);
-                    cx.notify();
-                })
-                .ok();
-            }
-            (Err(cause), _) | (_, Err(cause)) => crate::log::write(
-                Level::Warn,
-                "endgame-training",
-                &format!("Could not load progress: {}", cause.message),
-            ),
-        })
-        .detach();
+        self.drill_summary.load(
+            RunKind::Endgame,
+            "endgame-training",
+            |this: &mut Self| &mut this.drill_summary,
+            cx,
+        );
     }
 
     /// The lesson, while it is on screen.
@@ -310,7 +296,7 @@ impl Endgames {
                 .as_ref()
                 .is_some_and(|lesson| lesson.read(cx).course_id() == course.id);
             if !current {
-                let summary = self.lessons.clone();
+                let summary = self.lessons.summary().cloned();
                 let lesson = cx.new(|cx| EndgameLesson::new(course.clone(), summary, window, cx));
                 self.child_subscription = Some(cx.subscribe(&lesson, Self::on_event));
                 self.lesson = Some(lesson);
@@ -421,7 +407,7 @@ impl Endgames {
         match event {
             TrainerEvent::Back => self.back(cx),
             TrainerEvent::Saved(summary) => {
-                self.lessons = Some(summary.clone());
+                self.lessons.adopt(summary.clone());
                 cx.notify();
             }
         }
@@ -560,7 +546,7 @@ impl Endgames {
     fn drill_cards(&self, card_width: Pixels, palette: &Palette) -> Vec<AnyElement> {
         let done = drills()
             .iter()
-            .filter(|drill| finished(self.drill_summary.as_ref(), &drill.id))
+            .filter(|drill| finished(self.drill_summary.summary(), &drill.id))
             .count();
         let mut cards = vec![
             Self::card(
@@ -582,7 +568,7 @@ impl Endgames {
             let done = yours
                 .endgames
                 .iter()
-                .filter(|endgame| finished(self.drill_summary.as_ref(), &your_drill(endgame).id))
+                .filter(|endgame| finished(self.drill_summary.summary(), &your_drill(endgame).id))
                 .count();
             cards.push(
                 Self::card(
@@ -663,7 +649,7 @@ impl Endgames {
                         let done = course
                             .chapters
                             .iter()
-                            .filter(|chapter| finished(self.lessons.as_ref(), &chapter.id))
+                            .filter(|chapter| finished(self.lessons.summary(), &chapter.id))
                             .count();
                         Self::card(
                             &course.id,
