@@ -8,8 +8,9 @@ use gpui_kit::component::{Disableable as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
-use kchess_contracts::types::{RunKind, RunSummary};
+use kchess_contracts::types::RunKind;
 use kchess_domain::training::endgames::{self, Status};
+use kchess_ui_app::runs::Records;
 use shakmaty::Color;
 
 use super::endgame_board::{Shown, taken_back};
@@ -48,7 +49,7 @@ pub struct EndgameDrills {
     moves: Vec<String>,
     hint: Option<String>,
     flipped: bool,
-    summary: Option<RunSummary>,
+    records: Records,
     recorded: bool,
     engine: EngineMove,
     board: Entity<ChessBoard>,
@@ -107,7 +108,7 @@ impl EndgameDrills {
             moves: Vec::new(),
             hint: None,
             flipped: false,
-            summary: None,
+            records: Records::default(),
             recorded: false,
             engine: EngineMove::default(),
             board,
@@ -116,10 +117,12 @@ impl EndgameDrills {
             layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
             _subscriptions: subscriptions,
         };
-        run::load_summary(RunKind::Endgame, cx, |this, summary, cx| {
-            this.summary = Some(summary);
-            cx.notify();
-        });
+        page.records.load(
+            RunKind::Endgame,
+            "practice",
+            |this: &mut Self| &mut this.records,
+            cx,
+        );
         EngineMove::check(cx);
         page.redraw(cx);
         page.engine_turn(cx);
@@ -307,10 +310,13 @@ impl EndgameDrills {
                 ("success", success.into()),
             ],
         );
-        run::save_run(run, cx, |this, saved, cx| {
-            this.summary = Some(saved.summary);
-            cx.notify();
-        });
+        self.records.save(
+            run,
+            "practice",
+            |this: &mut Self| &mut this.records,
+            |_, _, _| {},
+            cx,
+        );
     }
 
     /// What the drill's buttons can do now.
@@ -557,7 +563,7 @@ impl EndgameDrills {
                         .map(|drill| TrainingItem {
                             id: drill.id.clone(),
                             title: drill.title.clone(),
-                            done: finished(self.summary.as_ref(), &drill.id),
+                            done: finished(self.records.summary(), &drill.id),
                             aside: Some(drill.level.clone()),
                         })
                         .collect::<Vec<_>>(),
