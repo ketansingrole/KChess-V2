@@ -148,97 +148,47 @@ impl LocalPage {
         crate::prefs::set(cx, ViewPreference::ClockRotation(Some(turned)));
     }
 
-    pub(super) fn render_clock(
+    /// A player's clock face: their time, moves and state, turned as set; a press ends their
+    /// turn.
+    fn clock_face(
         &mut self,
+        (side, index): (Side, usize),
+        now: f64,
+        digits: Pixels,
         palette: &Palette,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let now = self.now();
-        let vertical = clock_layout(cx) == ClockLayout::Vertical;
-        // The clocks take the board's place, so switching modes moves nothing else: its side
-        // across, and its column's height beside the panel (its side again when stacked).
-        let board_size = self.board_size(window);
-        let page_stacked = self.layout.is_stacked();
-        let area = size(
-            board_size,
-            if page_stacked {
-                board_size
-            } else {
-                self.layout.panel_height_px(board_size)
-            },
-        );
-        let face_size = if vertical {
-            size(area.width, (area.height - FACE_GAP) / 2.)
-        } else {
-            size((area.width - FACE_GAP) / 2., area.height)
+    ) -> impl IntoElement + use<> {
+        let time = format_clock(self.clock.left(side, now));
+        let state = face_state(&self.clock, side);
+        let (background, foreground) = match face_tone(&self.clock, side, &time) {
+            FaceTone::Alarm => (palette.error, palette.bg),
+            FaceTone::Running => (palette.primary, palette.bg),
+            FaceTone::Idle => (palette.elevated, palette.text),
         };
-        let digits = digit_size(face_size);
-        let mut face = |side: Side, index: usize, cx: &mut Context<Self>| {
-            let time = format_clock(self.clock.left(side, now));
-            let state = face_state(&self.clock, side);
-            let (background, foreground) = match face_tone(&self.clock, side, &time) {
-                FaceTone::Alarm => (palette.error, palette.bg),
-                FaceTone::Running => (palette.primary, palette.bg),
-                FaceTone::Idle => (palette.elevated, palette.text),
-            };
-            let moves = self.clock.moves.get(side);
-            let rotation = Self::rotation(side, cx);
-            if rotation == 0
-                && let Some((_, old)) = self.turned.remove(&index)
-            {
-                cx.drop_image(old, Some(window));
-            }
-            let turned = (rotation != 0).then(|| {
-                let lines = [
-                    (format!("Player {index}"), 14., true, 0.75),
-                    (time.clone(), 120., true, 1.),
-                    (
-                        crate::widgets::format_counted(moves as f64, "move", "moves"),
-                        14.,
-                        false,
-                        0.75,
-                    ),
-                    (state.to_string(), 12., true, 1.),
-                ];
-                let rgb = Rgba::from(foreground);
-                let color = format!(
-                    "#{:02x}{:02x}{:02x}",
-                    (rgb.r * 255.).round() as u8,
-                    (rgb.g * 255.).round() as u8,
-                    (rgb.b * 255.).round() as u8
-                );
-                let key = format!("{lines:?}{color}{rotation}");
-                let image = match self.turned.get(&index) {
-                    Some((shown, image)) if *shown == key => Some(image.clone()),
-                    _ => kchess_ui_board::game_image::rotated_text_image(
-                        &lines.map(|(text, size, bold, opacity)| {
-                            kchess_ui_board::game_image::TextLine {
-                                text,
-                                size,
-                                bold,
-                                opacity,
-                            }
-                        }),
-                        &color,
-                        rotation,
-                        window.scale_factor(),
-                    )
-                    .ok()
-                    .inspect(|image| {
-                        if let Some((_, old)) = self.turned.insert(index, (key, image.clone())) {
-                            cx.drop_image(old, Some(window));
-                        }
-                    }),
-                };
-                image.map(|image| {
-                    img(image)
-                        .size_full()
-                        .p(px(16.))
-                        .object_fit(ObjectFit::Contain)
-                })
-            });
-            let content = v_flex()
+        let moves = self.clock.moves.get(side);
+        let rotation = Self::rotation(side, cx);
+        if rotation == 0
+            && let Some((_, old)) = self.turned.remove(&index)
+        {
+            cx.drop_image(old, Some(window));
+        }
+        let turned = (rotation != 0).then(|| {
+            let lines = [
+                (format!("Player {index}"), 14., true, 0.75),
+                (time.clone(), 120., true, 1.),
+                (
+                    crate::widgets::format_counted(moves as f64, "move", "moves"),
+                    14.,
+                    false,
+                    0.75,
+                ),
+                (state.to_string(), 12., true, 1.),
+            ];
+            self.turned_face(index, lines, foreground, rotation, window, cx)
+        });
+        let content =
+            v_flex()
                 .items_center()
                 .gap(px(12.))
                 .child(
@@ -258,42 +208,90 @@ impl LocalPage {
                         .font_weight(FontWeight::MEDIUM)
                         .child(state),
                 );
-            div()
-                .id(("clock-face", index))
-                .test_support()
-                .role(Role::Button)
-                .keyboard_focus(palette.primary)
-                .flex_1()
-                .min_w_0()
-                .min_h_0()
-                .flex()
-                .items_center()
-                .justify_center()
-                .overflow_hidden()
-                .rounded(radii::BOX)
-                .border_1()
-                .border_color(palette.border)
-                .bg(background)
-                .text_color(foreground)
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| this.press(side, cx)))
-                .aria_label(format!(
-                    "Player {index} clock, {time}. Press after your move."
-                ))
-                .map(|face| match turned.flatten() {
-                    Some(image) => face.child(image),
-                    None => face.child(content),
-                })
+        div()
+            .id(("clock-face", index))
+            .test_support()
+            .role(Role::Button)
+            .keyboard_focus(palette.primary)
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .overflow_hidden()
+            .rounded(radii::BOX)
+            .border_1()
+            .border_color(palette.border)
+            .bg(background)
+            .text_color(foreground)
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| this.press(side, cx)))
+            .aria_label(format!(
+                "Player {index} clock, {time}. Press after your move."
+            ))
+            .map(|face| match turned.flatten() {
+                Some(image) => face.child(image),
+                None => face.child(content),
+            })
+    }
+
+    /// A turned face's text, drawn as a picture turned `rotation` degrees and kept until its
+    /// text, colour or turn changes.
+    fn turned_face(
+        &mut self,
+        index: usize,
+        lines: [(String, f32, bool, f32); 4],
+        foreground: Hsla,
+        rotation: u16,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Img> {
+        let rgb = Rgba::from(foreground);
+        let color = format!(
+            "#{:02x}{:02x}{:02x}",
+            (rgb.r * 255.).round() as u8,
+            (rgb.g * 255.).round() as u8,
+            (rgb.b * 255.).round() as u8
+        );
+        let key = format!("{lines:?}{color}{rotation}");
+        let image = match self.turned.get(&index) {
+            Some((shown, image)) if *shown == key => Some(image.clone()),
+            _ => kchess_ui_board::game_image::rotated_text_image(
+                &lines.map(
+                    |(text, size, bold, opacity)| kchess_ui_board::game_image::TextLine {
+                        text,
+                        size,
+                        bold,
+                        opacity,
+                    },
+                ),
+                &color,
+                rotation,
+                window.scale_factor(),
+            )
+            .ok()
+            .inspect(|image| {
+                if let Some((_, old)) = self.turned.insert(index, (key, image.clone())) {
+                    cx.drop_image(old, Some(window));
+                }
+            }),
         };
-        let faces = if vertical { v_flex() } else { h_flex() }
-            .id("local-clock-faces")
-            .w(area.width)
-            .h(area.height)
-            .flex_none()
-            .items_stretch()
-            .gap(FACE_GAP)
-            .child(face(Side::Top, 1, cx))
-            .child(face(Side::Bottom, 2, cx));
+        image.map(|image| {
+            img(image)
+                .size_full()
+                .p(px(16.))
+                .object_fit(ObjectFit::Contain)
+        })
+    }
+
+    /// The clock's settings, Reset and Start, in the shared board's panel's place and size.
+    fn render_clock_panel(
+        &self,
+        board_size: Pixels,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
         let [top_minutes, bottom_minutes, increment] = &self.clock_inputs;
         let number = |input: &Entity<InputState>, name: &'static str, unit: &'static str| {
             h_flex()
@@ -332,7 +330,7 @@ impl LocalPage {
         let running = self.clock.running.is_some();
         let zen = crate::settings::frontend(cx).zen_mode;
         // The shared board's panel's place and size, its actions at the foot as there.
-        let panel = widgets::side_panel(palette)
+        widgets::side_panel(palette)
             .id("local-clock-panel")
             .h(self.layout.panel_height(board_size))
             .flex_1()
@@ -391,7 +389,45 @@ impl LocalPage {
                             .tooltip("Space switches turns · P pauses")
                             .on_click(cx.listener(|this, _, _, cx| this.start_or_pause(cx))),
                     ),
-            );
+            )
+    }
+
+    pub(super) fn render_clock(
+        &mut self,
+        palette: &Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let now = self.now();
+        let vertical = clock_layout(cx) == ClockLayout::Vertical;
+        // The clocks take the board's place, so switching modes moves nothing else: its side
+        // across, and its column's height beside the panel (its side again when stacked).
+        let board_size = self.board_size(window);
+        let page_stacked = self.layout.is_stacked();
+        let area = size(
+            board_size,
+            if page_stacked {
+                board_size
+            } else {
+                self.layout.panel_height_px(board_size)
+            },
+        );
+        let face_size = if vertical {
+            size(area.width, (area.height - FACE_GAP) / 2.)
+        } else {
+            size((area.width - FACE_GAP) / 2., area.height)
+        };
+        let digits = digit_size(face_size);
+        let faces = if vertical { v_flex() } else { h_flex() }
+            .id("local-clock-faces")
+            .w(area.width)
+            .h(area.height)
+            .flex_none()
+            .items_stretch()
+            .gap(FACE_GAP)
+            .child(self.clock_face((Side::Top, 1), now, digits, palette, window, cx))
+            .child(self.clock_face((Side::Bottom, 2), now, digits, palette, window, cx));
+        let panel = self.render_clock_panel(board_size, palette, cx);
         let tabs = mode_tabs(Mode::Clock, palette, cx).into_any_element();
         self.layout
             .render_under("local-clock", tabs, faces, panel, window, cx)

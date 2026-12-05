@@ -52,6 +52,69 @@ fn ask_delete(registered: Registered, window: &mut Window, cx: &mut App) {
     );
 }
 
+/// Renaming or deleting a registered engine.
+fn engine_buttons(registered: &Registered, busy: bool, palette: &Palette) -> Vec<AnyElement> {
+    let engine = &registered.engine;
+    let id = &engine.id;
+    let (to_rename, to_delete) = (registered.clone(), registered.clone());
+    vec![
+        Button::new(SharedString::from(format!("lichess-engine-rename-{id}")))
+            .ghost()
+            .small()
+            .icon(icon("pencil"))
+            .label("Rename")
+            .accessibility_label(SharedString::from(format!("Rename {}", engine.name)))
+            .disabled(busy)
+            .on_click(move |_, window, cx| rename(to_rename.clone(), window, cx))
+            .into_any_element(),
+        Button::new(SharedString::from(format!("lichess-engine-delete-{id}")))
+            .ghost()
+            .small()
+            .icon(icon("trash-2"))
+            .label("Delete")
+            .accessibility_label(SharedString::from(format!("Delete {}", engine.name)))
+            .text_color(palette.error)
+            .disabled(busy)
+            .on_click(move |_, window, cx| ask_delete(to_delete.clone(), window, cx))
+            .into_any_element(),
+    ]
+}
+
+/// Registering this computer's engine on each account that need not connect again.
+fn register_buttons(
+    accounts: &[String],
+    reconnect: &[String],
+    several: bool,
+    (busy, loading): (bool, bool),
+) -> Vec<AnyElement> {
+    accounts
+        .iter()
+        .filter(|account| !reconnect.contains(account))
+        .map(|account| {
+            let name = account.clone();
+            Button::new(SharedString::from(format!(
+                "lichess-engine-register-{account}"
+            )))
+            .outline()
+            .small()
+            .icon(icon("plus"))
+            .label(if several {
+                SharedString::from(format!("Register on @{account}"))
+            } else {
+                SharedString::new_static("Register this computer")
+            })
+            .loading(busy)
+            .disabled(busy || loading)
+            .on_click(move |_, window, cx| {
+                let name = name.clone();
+                lichess_engines::handle(cx)
+                    .update(cx, |engines, cx| engines.register(name, window, cx));
+            })
+            .into_any_element()
+        })
+        .collect()
+}
+
 impl SettingsPage {
     /// The card, once an account is connected.
     pub(super) fn lichess_engines(&self, cx: &mut Context<Self>, palette: &Palette) -> Option<Div> {
@@ -70,7 +133,6 @@ impl SettingsPage {
         let mut rows = self.rows();
         for registered in &engines {
             let engine = &registered.engine;
-            let id = &engine.id;
             let description = format!(
                 "{}{} threads · {} MB",
                 if several {
@@ -81,28 +143,7 @@ impl SettingsPage {
                 engine.max_threads,
                 engine.max_hash,
             );
-            let (to_rename, to_delete) = (registered.clone(), registered.clone());
-            let buttons = vec![
-                Button::new(SharedString::from(format!("lichess-engine-rename-{id}")))
-                    .ghost()
-                    .small()
-                    .icon(icon("pencil"))
-                    .label("Rename")
-                    .accessibility_label(SharedString::from(format!("Rename {}", engine.name)))
-                    .disabled(busy)
-                    .on_click(move |_, window, cx| rename(to_rename.clone(), window, cx))
-                    .into_any_element(),
-                Button::new(SharedString::from(format!("lichess-engine-delete-{id}")))
-                    .ghost()
-                    .small()
-                    .icon(icon("trash-2"))
-                    .label("Delete")
-                    .accessibility_label(SharedString::from(format!("Delete {}", engine.name)))
-                    .text_color(palette.error)
-                    .disabled(busy)
-                    .on_click(move |_, window, cx| ask_delete(to_delete.clone(), window, cx))
-                    .into_any_element(),
-            ];
+            let buttons = engine_buttons(registered, busy, palette);
             rows.rows.push(self.engine_option(
                 engine.name.clone(),
                 description,
@@ -129,32 +170,7 @@ impl SettingsPage {
                 palette,
             );
         }
-        let registers: Vec<AnyElement> = accounts
-            .iter()
-            .filter(|account| !reconnect.contains(account))
-            .map(|account| {
-                let name = account.clone();
-                Button::new(SharedString::from(format!(
-                    "lichess-engine-register-{account}"
-                )))
-                .outline()
-                .small()
-                .icon(icon("plus"))
-                .label(if several {
-                    SharedString::from(format!("Register on @{account}"))
-                } else {
-                    SharedString::new_static("Register this computer")
-                })
-                .loading(busy)
-                .disabled(busy || loading)
-                .on_click(move |_, window, cx| {
-                    let name = name.clone();
-                    lichess_engines::handle(cx)
-                        .update(cx, |engines, cx| engines.register(name, window, cx));
-                })
-                .into_any_element()
-            })
-            .collect();
+        let registers = register_buttons(&accounts, &reconnect, several, (busy, loading));
         let status = if loading {
             Some("Loading…".into())
         } else if engines.is_empty() {

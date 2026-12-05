@@ -138,6 +138,63 @@ impl TournamentsPage {
             .into_any_element()
     }
 
+    /// Joining, with the team and entry code it needs; once in, the rank, the game and leaving.
+    fn head_actions(
+        &self,
+        detail: &TournamentDetail,
+        joined: bool,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let account = Self::account(cx);
+        let arena = detail.summary.system == TournamentSystem::Arena;
+        if !joined {
+            h_flex()
+                .gap(px(8.))
+                .children(self.battle_teams(detail, cx, palette))
+                .when(account.is_some(), |row| {
+                    row.child(div().w(px(180.)).child(
+                        widgets::secret_input(&self.password, "Tournament entry code", cx).small(),
+                    ))
+                })
+                .child(
+                    Button::new("tournament-join")
+                        .primary()
+                        .icon(icon("log-in"))
+                        .label("Join")
+                        .loading(self.acting.busy())
+                        .disabled(!self.may_join(cx))
+                        .on_click(cx.listener(|this, _, window, cx| this.join(window, cx))),
+                )
+        } else {
+            let me = detail.me.as_ref();
+            let game = me.and_then(|me| me.game_id.clone());
+            h_flex()
+                .gap(px(8.))
+                .child(widgets::badge("You are in", Look::Success, palette))
+                .children(
+                    number(me.and_then(|me| me.rank.as_ref()))
+                        .map(|rank| div().text_size(px(13.)).child(format!("Rank {rank}"))),
+                )
+                .children(game.map(|id| {
+                    Button::new("tournament-game")
+                        .primary()
+                        .icon(icon("swords"))
+                        .label("Go to your game")
+                        .on_click(move |_, window, cx| {
+                            crate::pages::online::open_game(&id, window, cx)
+                        })
+                }))
+                .child(
+                    Button::new("tournament-leave")
+                        .outline()
+                        .label(if arena { "Pause" } else { "Withdraw" })
+                        .disabled(self.acting.busy())
+                        .on_click(cx.listener(|this, _, window, cx| this.leave(window, cx))),
+                )
+        }
+    }
+
     fn event_head(
         &self,
         detail: &TournamentDetail,
@@ -145,65 +202,10 @@ impl TournamentsPage {
         palette: &Palette,
     ) -> Div {
         let joined = self.joined_now(detail, cx);
-        let account = Self::account(cx);
         let summary = &detail.summary;
         let finished = summary.status == TournamentStatus::Finished;
         let started = summary.status == TournamentStatus::Started;
-        let arena = summary.system == TournamentSystem::Arena;
-        let actions = if finished {
-            None
-        } else if !joined {
-            Some(
-                h_flex()
-                    .gap(px(8.))
-                    .children(self.battle_teams(detail, cx, palette))
-                    .when(account.is_some(), |row| {
-                        row.child(
-                            div().w(px(180.)).child(
-                                widgets::secret_input(&self.password, "Tournament entry code", cx)
-                                    .small(),
-                            ),
-                        )
-                    })
-                    .child(
-                        Button::new("tournament-join")
-                            .primary()
-                            .icon(icon("log-in"))
-                            .label("Join")
-                            .loading(self.acting.busy())
-                            .disabled(!self.may_join(cx))
-                            .on_click(cx.listener(|this, _, window, cx| this.join(window, cx))),
-                    ),
-            )
-        } else {
-            let me = detail.me.as_ref();
-            let game = me.and_then(|me| me.game_id.clone());
-            Some(
-                h_flex()
-                    .gap(px(8.))
-                    .child(widgets::badge("You are in", Look::Success, palette))
-                    .children(
-                        number(me.and_then(|me| me.rank.as_ref()))
-                            .map(|rank| div().text_size(px(13.)).child(format!("Rank {rank}"))),
-                    )
-                    .children(game.map(|id| {
-                        Button::new("tournament-game")
-                            .primary()
-                            .icon(icon("swords"))
-                            .label("Go to your game")
-                            .on_click(move |_, window, cx| {
-                                crate::pages::online::open_game(&id, window, cx)
-                            })
-                    }))
-                    .child(
-                        Button::new("tournament-leave")
-                            .outline()
-                            .label(if arena { "Pause" } else { "Withdraw" })
-                            .disabled(self.acting.busy())
-                            .on_click(cx.listener(|this, _, window, cx| this.leave(window, cx))),
-                    ),
-            )
-        };
+        let actions = (!finished).then(|| self.head_actions(detail, joined, palette, cx));
         let mut line = facts(detail).join(" · ");
         line.push_str(&format!(
             " · {} players · ",
@@ -260,42 +262,7 @@ impl TournamentsPage {
                     .clone()
                     .map(|text| div().text_size(px(13.)).child(text)),
             )
-            .children(
-                detail
-                    .verdicts
-                    .as_ref()
-                    .map(|verdicts| &verdicts.list)
-                    .filter(|list| !list.is_empty())
-                    .map(|list| {
-                        v_flex()
-                            .gap(px(4.))
-                            .text_size(px(13.))
-                            .children(list.iter().map(|entry| {
-                                let ok = entry.verdict == "ok";
-                                h_flex()
-                                    .gap(px(8.))
-                                    .child(
-                                        if ok {
-                                            icon("circle-check")
-                                        } else {
-                                            icon("circle-x")
-                                        }
-                                        .size(px(14.))
-                                        .text_color(
-                                            if ok { palette.success } else { palette.error },
-                                        ),
-                                    )
-                                    .child(entry.condition.clone())
-                                    .when(!ok, |row| {
-                                        row.child(
-                                            div()
-                                                .text_color(palette.text_muted)
-                                                .child(format!("· {}", entry.verdict)),
-                                        )
-                                    })
-                            }))
-                    }),
-            )
+            .children(verdicts(detail, palette))
     }
 
     fn standings(
@@ -324,24 +291,7 @@ impl TournamentsPage {
         let failed = open
             .filter(|_| results)
             .and_then(|open| open.results_error.clone());
-        let rows: Vec<widgets::Standing> = shown
-            .iter()
-            .map(|row| widgets::Standing {
-                rank: row.rank.as_f64().unwrap_or_default() as u32,
-                title: row.title.clone().map(SharedString::from),
-                name: row.name.clone(),
-                rating: number(row.rating.as_ref()).map(|rating| rating as i64),
-                detail: number(row.performance.as_ref())
-                    .map(|performance| SharedString::from(format!("perf {performance}")))
-                    .or_else(|| row.sheet.clone().map(SharedString::from)),
-                score: number(row.score.as_ref())
-                    .map_or(String::new(), |score| score.to_string())
-                    .into(),
-                hot: row.fire == Some(true),
-                mine: row.name.to_lowercase() == me,
-                team: false,
-            })
-            .collect();
+        let rows = standing_rows(shown, &me);
         widgets::card(palette)
             .gap(px(8.))
             .child(
@@ -371,45 +321,12 @@ impl TournamentsPage {
                     .as_ref()
                     .filter(|podium| !podium.is_empty())
                     .map(|podium| {
-                        h_flex().gap(px(8.)).children(podium.iter().enumerate().map(
-                            |(index, entry)| {
-                                let mut line = format!(
-                                    "{} pts",
-                                    number(entry.score.as_ref()).unwrap_or_default()
-                                );
-                                if let Some(performance) = number(entry.performance.as_ref()) {
-                                    line.push_str(&format!(" · perf {performance}"));
-                                }
-                                v_flex()
-                                    .flex_1()
-                                    .items_center()
-                                    .gap(px(2.))
-                                    .p(px(12.))
-                                    .rounded(radii::BOX)
-                                    .bg(palette.accented)
-                                    .child(icon("trophy").size(px(20.)).text_color(rgb(
-                                        match index {
-                                            0 => 0xd4a017,
-                                            1 => 0x9e9e9e,
-                                            _ => 0xb0703c,
-                                        },
-                                    )))
-                                    .child(
-                                        player_link(
-                                            ("podium", index),
-                                            entry.name.clone(),
-                                            palette.primary,
-                                        )
-                                        .font_weight(FontWeight::MEDIUM),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(12.))
-                                            .text_color(palette.text_muted)
-                                            .child(line),
-                                    )
-                            },
-                        ))
+                        h_flex().gap(px(8.)).children(
+                            podium
+                                .iter()
+                                .enumerate()
+                                .map(|(index, entry)| podium_place(index, entry, palette)),
+                        )
                     }),
             )
             .when(waiting && failed.is_none(), |card| {
@@ -758,6 +675,105 @@ fn totals(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
                     .child(value)
             })),
     )
+}
+
+/// Whether the account meets each of the tournament's conditions.
+fn verdicts(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
+    detail
+        .verdicts
+        .as_ref()
+        .map(|verdicts| &verdicts.list)
+        .filter(|list| !list.is_empty())
+        .map(|list| {
+            v_flex()
+                .gap(px(4.))
+                .text_size(px(13.))
+                .children(list.iter().map(|entry| {
+                    let ok = entry.verdict == "ok";
+                    h_flex()
+                        .gap(px(8.))
+                        .child(
+                            if ok {
+                                icon("circle-check")
+                            } else {
+                                icon("circle-x")
+                            }
+                            .size(px(14.))
+                            .text_color(if ok {
+                                palette.success
+                            } else {
+                                palette.error
+                            }),
+                        )
+                        .child(entry.condition.clone())
+                        .when(!ok, |row| {
+                            row.child(
+                                div()
+                                    .text_color(palette.text_muted)
+                                    .child(format!("· {}", entry.verdict)),
+                            )
+                        })
+                }))
+        })
+}
+
+/// The standings as the table shows them, yours marked.
+fn standing_rows(
+    shown: &[kchess_contracts::types::TournamentStanding],
+    me: &str,
+) -> Vec<widgets::Standing> {
+    shown
+        .iter()
+        .map(|row| widgets::Standing {
+            rank: row.rank.as_f64().unwrap_or_default() as u32,
+            title: row.title.clone().map(SharedString::from),
+            name: row.name.clone(),
+            rating: number(row.rating.as_ref()).map(|rating| rating as i64),
+            detail: number(row.performance.as_ref())
+                .map(|performance| SharedString::from(format!("perf {performance}")))
+                .or_else(|| row.sheet.clone().map(SharedString::from)),
+            score: number(row.score.as_ref())
+                .map_or(String::new(), |score| score.to_string())
+                .into(),
+            hot: row.fire == Some(true),
+            mine: row.name.to_lowercase() == me,
+            team: false,
+        })
+        .collect()
+}
+
+/// A place on the podium: its trophy, the player, their score and performance.
+fn podium_place(
+    index: usize,
+    entry: &kchess_contracts::types::TournamentPodium,
+    palette: &Palette,
+) -> Div {
+    let mut line = format!("{} pts", number(entry.score.as_ref()).unwrap_or_default());
+    if let Some(performance) = number(entry.performance.as_ref()) {
+        line.push_str(&format!(" · perf {performance}"));
+    }
+    v_flex()
+        .flex_1()
+        .items_center()
+        .gap(px(2.))
+        .p(px(12.))
+        .rounded(radii::BOX)
+        .bg(palette.accented)
+        .child(icon("trophy").size(px(20.)).text_color(rgb(match index {
+            0 => 0xd4a017,
+            1 => 0x9e9e9e,
+            _ => 0xb0703c,
+        })))
+        .child(
+            player_link(("podium", index), entry.name.clone(), palette.primary)
+                .font_weight(FontWeight::MEDIUM),
+        )
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(palette.text_muted)
+                .child(line),
+        )
 }
 
 #[cfg(test)]

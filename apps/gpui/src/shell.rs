@@ -424,15 +424,10 @@ const PREWARMED: [Page; 2] = [Page::Local, Page::Analysis];
 const PREWARM_AFTER: std::time::Duration = std::time::Duration::from_millis(1500);
 
 impl Workspace {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
-        crate::theme::apply(window, cx);
-        crate::interface_zoom::apply(window, cx);
-        cx.set_global(Navigator(cx.entity().downgrade()));
-        cx.set_global(kchess_ui_nav::shell::Navigator(std::rc::Rc::new(
-            WorkspaceShell,
-        )));
-        let settings = cx.global::<SettingsHandle>().0.clone();
-        let subscriptions = vec![
+    /// Redraws on a change to the state every window shares: updates, accounts, the network,
+    /// the library, the puzzle database and voice.
+    fn follow_shared(cx: &mut Context<Self>) -> Vec<Subscription> {
+        vec![
             cx.observe(
                 &cx.global::<crate::updates::UpdatesHandle>().0.clone(),
                 |this, _, cx| this.shared_changed(cx),
@@ -466,6 +461,16 @@ impl Workspace {
             cx.observe(&crate::voice::handle(cx), |this, _, cx| {
                 this.shared_changed(cx)
             }),
+        ]
+    }
+
+    /// Follows the window: its appearance, focus, size and display, and the settings it shows.
+    fn follow_window(
+        settings: &Entity<kchess_ui_app::settings::AppSettings>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        vec![
             cx.observe_window_appearance(window, |_, window, cx| {
                 crate::theme::apply(window, cx);
                 crate::dock_icon::apply(cx);
@@ -479,19 +484,15 @@ impl Workspace {
                     crate::motion::refresh(cx);
                 }
             }),
-            cx.subscribe_in(
-                &settings,
-                window,
-                |_, _, _: &SettingsChanged, window, cx| {
-                    crate::theme::apply(window, cx);
-                    // Views read settings while rendering without observing them (the board's
-                    // theme and pieces); refreshing redraws cached views too.
-                    window.refresh();
-                },
-            ),
+            cx.subscribe_in(settings, window, |_, _, _: &SettingsChanged, window, cx| {
+                crate::theme::apply(window, cx);
+                // Views read settings while rendering without observing them (the board's
+                // theme and pieces); refreshing redraws cached views too.
+                window.refresh();
+            }),
             // A change the person made shows its Undo in the window they made it in.
             cx.subscribe_in(
-                &settings,
+                settings,
                 window,
                 |_, _, edited: &SettingsEdited, window, cx| {
                     if window.is_window_active() {
@@ -507,7 +508,19 @@ impl Workspace {
                     crate::interface_zoom::apply(window, cx);
                 }
             }),
-        ];
+        ]
+    }
+
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
+        crate::theme::apply(window, cx);
+        crate::interface_zoom::apply(window, cx);
+        cx.set_global(Navigator(cx.entity().downgrade()));
+        cx.set_global(kchess_ui_nav::shell::Navigator(std::rc::Rc::new(
+            WorkspaceShell,
+        )));
+        let settings = cx.global::<SettingsHandle>().0.clone();
+        let mut subscriptions = Self::follow_shared(cx);
+        subscriptions.extend(Self::follow_window(&settings, window, cx));
         let sidebar_open = crate::prefs::get(cx).sidebar_open.unwrap_or(true);
         let mut workspace = Workspace {
             sidebar_open,

@@ -839,11 +839,15 @@ impl TournamentsPage {
     }
 }
 
-impl Render for TournamentsPage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *cx.global::<Palette>();
-        let showing_event = self.open.is_some();
-        let failed = self.list.is_none() && self.loading.error().is_some();
+impl TournamentsPage {
+    /// The page's controls: refresh, the filter and the ways to create or pair.
+    fn header_controls(
+        &self,
+        showing_event: bool,
+        failed: bool,
+        cx: &Context<Self>,
+        palette: &Palette,
+    ) -> Div {
         let page = cx.entity().downgrade();
         let choose = move |index: usize, _: &mut Window, cx: &mut App| {
             page.update(cx, |page, cx| {
@@ -852,6 +856,82 @@ impl Render for TournamentsPage {
             })
             .ok();
         };
+        h_flex()
+            .gap(px(8.))
+            .items_center()
+            // First of the controls, so the filter and Create arena keep their places
+            // when a list that failed to load offers Try again in its place instead.
+            .when(!showing_event && !failed, |row| {
+                row.child(
+                    Button::new("tournaments-refresh")
+                        .outline()
+                        .icon(icon("refresh-cw"))
+                        .label("Refresh")
+                        .loading(self.loading.busy())
+                        .disabled(self.loading.busy())
+                        .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+                )
+            })
+            .when(!showing_event, |row| {
+                row.child(widgets::pills(
+                    "tournaments-filter",
+                    vec![
+                        Pill {
+                            icon: None,
+                            label: "Playable here".into(),
+                            badge: None,
+                            disabled: false,
+                        },
+                        Pill {
+                            icon: None,
+                            label: "All".into(),
+                            badge: None,
+                            disabled: false,
+                        },
+                    ],
+                    usize::from(!self.playable_only),
+                    choose,
+                    true,
+                    palette,
+                ))
+            })
+            .when(self.leads_teams(), |row| {
+                row.child(
+                    Button::new("tournaments-create-swiss")
+                        .outline()
+                        .icon(icon("plus"))
+                        .label("Create Swiss")
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.start_create_swiss(window, cx)),
+                        ),
+                )
+            })
+            .when(Self::can_pair(cx), |row| {
+                row.child(
+                    Button::new("tournaments-pairings")
+                        .outline()
+                        .icon(icon("users"))
+                        .label("Bulk pairings")
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.open_pairings(window, cx)),
+                        ),
+                )
+            })
+            .child(
+                Button::new("tournaments-create")
+                    .primary()
+                    .icon(icon("plus"))
+                    .label("Create arena")
+                    .on_click(cx.listener(|this, _, window, cx| this.start_create(window, cx))),
+            )
+    }
+}
+
+impl Render for TournamentsPage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = *cx.global::<Palette>();
+        let showing_event = self.open.is_some();
+        let failed = self.list.is_none() && self.loading.error().is_some();
         let header = h_flex()
             .gap(px(8.))
             .flex_wrap()
@@ -867,78 +947,7 @@ impl Render for TournamentsPage {
                     }),
             )
             // The controls wrap as one group.
-            .child(
-                h_flex()
-                    .gap(px(8.))
-                    .items_center()
-                    // First of the controls, so the filter and Create arena keep their places
-                    // when a list that failed to load offers Try again in its place instead.
-                    .when(!showing_event && !failed, |row| {
-                        row.child(
-                            Button::new("tournaments-refresh")
-                                .outline()
-                                .icon(icon("refresh-cw"))
-                                .label("Refresh")
-                                .loading(self.loading.busy())
-                                .disabled(self.loading.busy())
-                                .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
-                        )
-                    })
-                    .when(!showing_event, |row| {
-                        row.child(widgets::pills(
-                            "tournaments-filter",
-                            vec![
-                                Pill {
-                                    icon: None,
-                                    label: "Playable here".into(),
-                                    badge: None,
-                                    disabled: false,
-                                },
-                                Pill {
-                                    icon: None,
-                                    label: "All".into(),
-                                    badge: None,
-                                    disabled: false,
-                                },
-                            ],
-                            usize::from(!self.playable_only),
-                            choose,
-                            true,
-                            &palette,
-                        ))
-                    })
-                    .when(self.leads_teams(), |row| {
-                        row.child(
-                            Button::new("tournaments-create-swiss")
-                                .outline()
-                                .icon(icon("plus"))
-                                .label("Create Swiss")
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.start_create_swiss(window, cx)
-                                })),
-                        )
-                    })
-                    .when(Self::can_pair(cx), |row| {
-                        row.child(
-                            Button::new("tournaments-pairings")
-                                .outline()
-                                .icon(icon("users"))
-                                .label("Bulk pairings")
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.open_pairings(window, cx)
-                                })),
-                        )
-                    })
-                    .child(
-                        Button::new("tournaments-create")
-                            .primary()
-                            .icon(icon("plus"))
-                            .label("Create arena")
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.start_create(window, cx)),
-                            ),
-                    ),
-            );
+            .child(self.header_controls(showing_event, failed, cx, &palette));
         let reconnect = self.reconnect_notice(cx);
         let body = if showing_event {
             self.event_view(cx, &palette)

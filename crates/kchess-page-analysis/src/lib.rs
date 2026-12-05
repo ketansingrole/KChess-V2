@@ -4,6 +4,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
 #![cfg_attr(
     test,
@@ -266,6 +267,25 @@ fn result_of(position: &VariantPosition) -> &'static str {
         _ => "½-½",
     }
 }
+/// The choice of how many engine lines to show.
+type LinesChoice = SelectState<Vec<SharedString>>;
+
+/// The choice of how many engine lines to show, one to five.
+fn lines_select(lines: usize, window: &mut Window, cx: &mut Context<LinesChoice>) -> LinesChoice {
+    SelectState::new(
+        (1..=5)
+            .map(|count| {
+                SharedString::from(format!(
+                    "{count} {}",
+                    if count == 1 { "line" } else { "lines" }
+                ))
+            })
+            .collect(),
+        Some(IndexPath::new(lines - 1)),
+        window,
+        cx,
+    )
+}
 
 /// Why the review or the explorer is held back, and Check again when a check for a Lichess game
 /// failed.
@@ -437,70 +457,47 @@ impl Resumes for AnalysisPage {
 }
 
 impl AnalysisPage {
-    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> AnalysisPage {
-        let library = cx.global::<StudyHandle>().0.clone();
-        let (root, path, orientation) = (TreeNode::new(None), String::new(), Color::White);
-        let page = cx.weak_entity();
-        let study_bar = cx.new(|cx| StudyBar::new(page, window, cx));
-        let board = cx.new(|_| {
-            ChessBoard::new(BoardState::of(
-                &position_of(Variant::Standard, STANDARD_FEN).unwrap_or_default(),
-                orientation,
-                None,
-                None,
-            ))
-        });
-        let (move_box, typed) = crate::game::surface::MoveBox::new(Self::typed_move, window, cx);
-        let lines = prefs_lines(cx);
-        let lines_choice = cx.new(|cx| {
-            SelectState::new(
-                (1..=5)
-                    .map(|count| {
-                        SharedString::from(format!(
-                            "{count} {}",
-                            if count == 1 { "line" } else { "lines" }
-                        ))
-                    })
-                    .collect(),
-                Some(IndexPath::new(lines - 1)),
-                window,
-                cx,
+    /// The session is the saver's to save on quit; the open study's chapter is the page's.
+    fn persist_on_quit(cx: &mut Context<Self>) {
+        let weak = cx.entity().downgrade();
+        crate::quit::on_quit(cx, move |cx| {
+            let page = weak.upgrade()?;
+            let study = page.update(cx, |page, cx| page.persist_study(cx))?;
+            Some(
+                Box::pin(async move { study.await.map(|_| ()).map_err(|cause| cause.message) })
+                    as BoxedSave,
             )
         });
-        let import = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .rows(8)
-                .placeholder("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1")
-        });
-        let settings = cx.global::<SettingsHandle>().0.clone();
-        // Engine help as the live Lichess game lends it.
-        let live_game = kchess_ui_board::live_game::handle(cx);
-        let events = cx.global::<AppCore>().events.clone();
-        let notes_field = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .rows(2)
-                .placeholder("What's the idea here?")
-        });
-        let explorer =
-            cx.new(|cx| PositionExplorer::new(kchess_ui_explorer::Layout::List, window, cx));
-        let subscriptions = vec![
-            cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| {
+    }
+
+    /// What the page follows in its own parts (the explorer, the comment, the board, voice,
+    /// the move box and the lines choice), then outside itself.
+    fn subscribe(
+        (explorer, notes_field, board, lines_choice): (
+            &Entity<PositionExplorer>,
+            &Entity<TextareaState>,
+            &Entity<ChessBoard>,
+            &Entity<LinesChoice>,
+        ),
+        typed: Subscription,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        let mut subscriptions = vec![
+            cx.subscribe(explorer, |this, _, event: &ExplorerEvent, cx| {
                 let ExplorerEvent::Play(uci) = event;
                 this.play(uci, cx);
             }),
-            cx.subscribe(
-                &notes_field,
-                |this, _, event: &InputEvent, cx| match event {
-                    InputEvent::Change => this.write_comment(cx),
-                    InputEvent::Focus => this.notes.editing = true,
-                    InputEvent::Blur => {
-                        this.notes.editing = false;
-                        cx.notify();
-                    }
-                    _ => {}
-                },
-            ),
-            cx.subscribe(&board, |this, _, event: &BoardEvent, cx| {
+            cx.subscribe(notes_field, |this, _, event: &InputEvent, cx| match event {
+                InputEvent::Change => this.write_comment(cx),
+                InputEvent::Focus => this.notes.editing = true,
+                InputEvent::Blur => {
+                    this.notes.editing = false;
+                    cx.notify();
+                }
+                _ => {}
+            }),
+            cx.subscribe(board, |this, _, event: &BoardEvent, cx| {
                 if let BoardEvent::Move(uci) = event {
                     this.play(uci, cx);
                 }
@@ -512,31 +509,26 @@ impl AnalysisPage {
             cx.observe(&crate::voice::handle(cx), |_, _, cx| cx.notify()),
             typed,
             cx.subscribe_in(
-                &lines_choice,
+                lines_choice,
                 window,
                 |this, state, _: &SelectEvent<Vec<SharedString>>, window, cx| {
-                    let row = state
-                        .read(cx)
-                        .selected_index(cx)
-                        .map_or(2, |index| index.row);
-                    let before = prefs_lines(cx);
-                    if before == row + 1 {
-                        return;
-                    }
-                    crate::prefs::set(cx, ViewPreference::AnalysisLines(Some(row + 1)));
-                    this.engine_changed(cx);
-                    let page = cx.entity().downgrade();
-                    crate::setting_notice::offer(
-                        "Engine lines changed",
-                        move |window, cx| {
-                            page.update(cx, |page, cx| page.set_lines(before, window, cx))
-                                .ok();
-                        },
-                        window,
-                        cx,
-                    );
+                    this.lines_chosen(state, window, cx)
                 },
             ),
+        ];
+        subscriptions.extend(Self::follow_app(cx));
+        subscriptions
+    }
+
+    /// What the page follows outside itself: settings, Lichess's engines, the live game,
+    /// the game databases, reviews, the study library and the core's analysis.
+    fn follow_app(cx: &mut Context<Self>) -> Vec<Subscription> {
+        let library = cx.global::<StudyHandle>().0.clone();
+        let settings = cx.global::<SettingsHandle>().0.clone();
+        // Engine help as the live Lichess game lends it.
+        let live_game = kchess_ui_board::live_game::handle(cx);
+        let events = cx.global::<AppCore>().events.clone();
+        vec![
             cx.subscribe(&settings, |this, _, _: &SettingsChanged, cx| {
                 this.ask_cloud(cx);
                 this.redraw(cx);
@@ -585,7 +577,71 @@ impl AnalysisPage {
                 ClientEvent::Reconnected => this.analyse(cx),
                 _ => {}
             }),
-        ];
+        ]
+    }
+
+    /// A number of engine lines chosen: kept, and a notice offers to undo it.
+    fn lines_chosen(
+        &mut self,
+        state: &Entity<LinesChoice>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let row = state
+            .read(cx)
+            .selected_index(cx)
+            .map_or(2, |index| index.row);
+        let before = prefs_lines(cx);
+        if before == row + 1 {
+            return;
+        }
+        crate::prefs::set(cx, ViewPreference::AnalysisLines(Some(row + 1)));
+        self.engine_changed(cx);
+        let page = cx.entity().downgrade();
+        crate::setting_notice::offer(
+            "Engine lines changed",
+            move |window, cx| {
+                page.update(cx, |page, cx| page.set_lines(before, window, cx))
+                    .ok();
+            },
+            window,
+            cx,
+        );
+    }
+
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> AnalysisPage {
+        let (root, path, orientation) = (TreeNode::new(None), String::new(), Color::White);
+        let page = cx.weak_entity();
+        let study_bar = cx.new(|cx| StudyBar::new(page, window, cx));
+        let board = cx.new(|_| {
+            ChessBoard::new(BoardState::of(
+                &position_of(Variant::Standard, STANDARD_FEN).unwrap_or_default(),
+                orientation,
+                None,
+                None,
+            ))
+        });
+        let (move_box, typed) = crate::game::surface::MoveBox::new(Self::typed_move, window, cx);
+        let lines = prefs_lines(cx);
+        let lines_choice = cx.new(|cx| lines_select(lines, window, cx));
+        let import = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(8)
+                .placeholder("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1")
+        });
+        let notes_field = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(2)
+                .placeholder("What's the idea here?")
+        });
+        let explorer =
+            cx.new(|cx| PositionExplorer::new(kchess_ui_explorer::Layout::List, window, cx));
+        let subscriptions = Self::subscribe(
+            (&explorer, &notes_field, &board, &lines_choice),
+            typed,
+            window,
+            cx,
+        );
         let edits = edits::Edits::new(&root, &path);
         let mut page = AnalysisPage {
             root,
@@ -650,16 +706,7 @@ impl AnalysisPage {
         };
         page.redraw(cx);
         page.read_mistakes(cx);
-        let weak = cx.entity().downgrade();
-        // The session is the saver's to save; the open study's chapter is the page's.
-        crate::quit::on_quit(cx, move |cx| {
-            let page = weak.upgrade()?;
-            let study = page.update(cx, |page, cx| page.persist_study(cx))?;
-            Some(
-                Box::pin(async move { study.await.map(|_| ()).map_err(|cause| cause.message) })
-                    as BoxedSave,
-            )
-        });
+        Self::persist_on_quit(cx);
         page
     }
 
