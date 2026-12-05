@@ -16,6 +16,7 @@ kchess-core-base.workspace = true
 kchess-core-store.workspace = true
 kchess-core-lichess.workspace = true
 kchess-core-chesscom.workspace = true
+kchess-core-voice.workspace = true
 kchess-core-gamedb.workspace = true
 kchess-core-engine.workspace = true
 kchess-domain.workspace = true
@@ -24,8 +25,6 @@ kchess-domain.workspace = true
 shakmaty.workspace = true
 # Lowercase hex and the SHA-256 of a file (`hex`, `file_digest`).
 kchess-delta.workspace = true
-# The speech helper's pipe protocol (`voice/recognizer.rs`, the fake helper).
-kchess-voice.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # The `KCHESS_*` switches, development overrides and the App Store sandbox.
@@ -42,11 +41,10 @@ bytes = "1"
 ruzstd = "0.9"
 # Random study and chapter ids (already in Cargo.lock through rustls and tempfile).
 getrandom = "0.4"
-# Engine download: SHA-256 digest check (`sha2`), archive extraction (`flate2` inflates tar.gz,
-# `tar`, `zip` with deflate only, no symlinks), and a private staging directory (`tempfile`).
+# Engine download: SHA-256 digest check (`sha2`), archive extraction (`flate2` inflates gzip,
+# `zip` with deflate only, no symlinks), and a private staging directory (`tempfile`).
 sha2 = { version = "0.11", default-features = false }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
-tar = { version = "0.4", default-features = false }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 tempfile = "3"
 # Offline endgame tablebases (`tablebase`): probes the Syzygy tables of up to five pieces
@@ -65,7 +63,7 @@ kchess-hack = { version = "0.1", path = "../kchess-hack" }
 [features]
 # Set by `cargo xtask package` for every shipped build: the development overrides (test switch,
 # engine and helper paths, update feed) are ignored (`kchess-host`).
-packaged = ["kchess-host/packaged", "kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-core-lichess/packaged", "kchess-core-chesscom/packaged", "kchess-core-gamedb/packaged", "kchess-core-engine/packaged"]
+packaged = ["kchess-host/packaged", "kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-core-lichess/packaged", "kchess-core-chesscom/packaged", "kchess-core-voice/packaged", "kchess-core-gamedb/packaged", "kchess-core-engine/packaged"]
 
 [dev-dependencies]
 # The loopback HTTP fixture's request parsing and response heads (`tests/support/lichess_http.rs`).
@@ -77,11 +75,6 @@ tokio = { version = "1", features = ["test-util"] }
 [[bin]]
 name = "kchess-fake-uci"
 path = "tests/support/fake_uci.rs"
-
-# A scripted speech recognition helper for the voice tests (see tests/support/fake_voice.rs).
-[[bin]]
-name = "kchess-fake-voice"
-path = "tests/support/fake_voice.rs"
 
 [lints]
 workspace = true

@@ -12,7 +12,7 @@ mod tests {
     use crate::util::root;
 
     /// A dependency named nowhere in its member's Rust that it still needs, and why.
-    const KEPT: [(&str, &str, &str); 2] = [
+    const KEPT: [(&str, &str, &str); 3] = [
         (
             "apps/gpui",
             "gpui-pre-apple",
@@ -23,6 +23,12 @@ mod tests {
             "kchess-testkit",
             "its tests include the loopback fixture by `#[path]`, which names it \
              (`crates/kchess-core-base/tests/support/loopback_http.rs`)",
+        ),
+        (
+            "crates/kchess-core-voice",
+            "kchess-host",
+            "its tests include the wire recordings' check by `#[path]`, which names it \
+             (`crates/kchess-core-base/tests/support/wire.rs`)",
         ),
     ];
 

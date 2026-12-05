@@ -15,6 +15,8 @@ use tokio::process::Command;
 
 pub mod reviews;
 pub mod store;
+// The recordings' check is shared with the other core crates' tests.
+#[path = "../../../kchess-core-base/tests/support/wire.rs"]
 pub mod wire;
 
 /// The engine tests' host: it keeps every log line and event.

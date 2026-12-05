@@ -574,11 +574,12 @@ fn a_fenced_block_in_a_doc_comment_is_found() {
 /// `kchess-service`, which ran their builds and tests again for 91 of the core's 221 commits that
 /// month that touched no frontend). Only their tests may, through `real-core`; `test-support`'s
 /// scripted core builds none.
-const CORE_CRATES: [&str; 8] = [
+const CORE_CRATES: [&str; 9] = [
     "kchess-core-base",
     "kchess-core-store",
     "kchess-core-lichess",
     "kchess-core-chesscom",
+    "kchess-core-voice",
     "kchess-core-gamedb",
     "kchess-core-engine",
     "kchess-core",

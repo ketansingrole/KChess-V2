@@ -90,6 +90,7 @@ mod tests {
             "kchess-core-gamedb",
             "kchess-core-lichess",
             "kchess-core-store",
+            "kchess-core-voice",
         ] {
             assert!(names.iter().any(|found| found == name), "{name}: {names:?}");
         }

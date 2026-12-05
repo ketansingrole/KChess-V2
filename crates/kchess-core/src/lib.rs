@@ -19,7 +19,6 @@ pub mod facade;
 pub mod leftovers;
 pub mod puzzles;
 pub mod themes;
-pub mod voice;
 
 // What every area of the core stands on (`kchess-core-base`), under the names it always had.
 #[doc(hidden)]
@@ -28,7 +27,7 @@ pub use kchess_core_base::{
     archive, capabilities, connection, disk, download, host, ids, loopback, net, power,
     profile_lock, record, secrets, sources, tasks, time,
 };
-pub(crate) use kchess_core_base::{panics, process, zst};
+pub(crate) use kchess_core_base::{panics, zst};
 
 // The services in crates of their own, under the names they always had here.
 pub use kchess_core_chesscom::chesscom;
@@ -36,6 +35,7 @@ pub use kchess_core_engine::engine;
 pub use kchess_core_gamedb::gamedb;
 pub use kchess_core_lichess::lichess;
 pub use kchess_core_store::{store, tablebase, usage};
+pub use kchess_core_voice::voice;
 
 pub use crate::core::Core;
 pub use host::{Config, Host, Level, TestSwitches, TestVoiceModel};

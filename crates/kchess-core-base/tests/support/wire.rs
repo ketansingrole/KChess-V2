@@ -3,6 +3,10 @@
 //! `Value` or of a mirror) is shown to leave the bytes a frontend reads as they were: field names
 //! and order, `null` against absent, and integers against `1.0`.
 //!
+//! The tests of the core's crates include this file by `#[path]`, so each compares with its own
+//! `tests/wire` (`kchess-core`'s `tests/support/mod.rs`, `kchess-core-voice`'s
+//! `tests/voice/main.rs`).
+//!
 //! `KCHESS_WRITE_WIRE=1` (re)writes the recordings instead of comparing. Record before the change,
 //! on the code being replaced, then change it and run the test again without the variable.
 

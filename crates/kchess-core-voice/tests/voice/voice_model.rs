@@ -10,9 +10,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kchess_core::loopback::close_after_client;
-use kchess_core::test_host::TestHost;
-use kchess_core::voice::{
+use kchess_core_base::loopback::close_after_client;
+use kchess_core_base::test_host::TestHost;
+use kchess_core_voice::voice::{
     Archive, Listener, MAX_DOWNLOAD_BYTES, Phase, Progress, Status, VoiceModel, VoiceModelCache,
 };
 use sha2::{Digest, Sha256};
@@ -171,7 +171,7 @@ fn cache_in(directory: &Path, base: &str, zip: &[u8]) -> (VoiceModelCache, Arc<T
     let logs = TestHost::new();
     let cache = VoiceModelCache::new(
         logs.clone(),
-        Arc::new(kchess_core::usage::Unmetered),
+        Arc::new(kchess_core_store::usage::Unmetered),
         directory.to_path_buf(),
         Archive::Url(format!("{base}/model.zip")),
         model_for(base, zip),

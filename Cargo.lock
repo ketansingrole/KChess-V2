@@ -4621,12 +4621,12 @@ dependencies = [
  "kchess-core-gamedb",
  "kchess-core-lichess",
  "kchess-core-store",
+ "kchess-core-voice",
  "kchess-delta",
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
  "kchess-testkit",
- "kchess-voice",
  "reqwest",
  "rusqlite",
  "ruzstd",
@@ -4635,7 +4635,6 @@ dependencies = [
  "sha2 0.11.1",
  "shakmaty",
  "shakmaty-syzygy",
- "tar",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -4789,6 +4788,30 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "kchess-core-voice"
+version = "2026.11.11"
+dependencies = [
+ "base64 0.23.1",
+ "flate2",
+ "futures-util",
+ "kchess-contracts",
+ "kchess-core-base",
+ "kchess-core-store",
+ "kchess-delta",
+ "kchess-hack",
+ "kchess-host",
+ "kchess-voice",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tar",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "zip",
 ]
 
 [[package]]
