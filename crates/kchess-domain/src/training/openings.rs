@@ -312,6 +312,36 @@ pub fn line_fens<S: AsRef<str>>(moves: &[S]) -> Option<Vec<String>> {
     )
 }
 
+/// Widely played openings, by the line that names each: the first the Openings page lists, and
+/// the openings the board editor's Set the board offers.
+pub const POPULAR: [&str; 12] = [
+    "e2e4 c7c5",
+    "e2e4 e7e6",
+    "e2e4 c7c6",
+    "e2e4 e7e5 g1f3 b8c6 f1b5",
+    "e2e4 e7e5 g1f3 b8c6 f1c4",
+    "e2e4 d7d5",
+    "d2d4 d7d5 c2c4",
+    "d2d4 d7d5 c2c4 c7c6",
+    "d2d4 g8f6 c2c4 g7g6 b1c3",
+    "d2d4 g8f6 c2c4 e7e6 b1c3 f8b4",
+    "d2d4 d7d5 g1f3 g8f6 c1f4",
+    "c2c4",
+];
+
+/// The popular openings (`POPULAR`), each as its name and the position (FEN) its line reaches.
+pub fn popular_positions() -> Vec<(String, String)> {
+    POPULAR
+        .iter()
+        .filter_map(|line| {
+            let moves: Vec<&str> = line.split(' ').collect();
+            let name = opening_at("standard", START, &moves, moves.len() as f64)?.name;
+            let fen = line_fens(&moves)?.pop()?;
+            Some((name, fen))
+        })
+        .collect()
+}
+
 /// The key Lichess names an opening's puzzles by: its family and first variation
 /// (the depth of puzzles' `OpeningTags`), without accents or punctuation, spaces as underscores.
 /// `King's Gambit Accepted: Kieseritzky Gambit, Long Whip` → `Kings_Gambit_Accepted_Kieseritzky_Gambit`.
@@ -413,6 +443,23 @@ mod tests {
             rules::setup_start(Variant::Standard, "8/8/8/4k3/8/8/4P3/4K3 w - - 0 40").expect("fen");
         assert!(!placements().contains(&placement_hash(&far)), "an endgame");
         assert_ne!(placement_hash(&pos), placement_hash(&far));
+    }
+
+    /// Every popular line is legal and named, and reaches its own position.
+    #[test]
+    fn the_popular_openings_are_named_positions() {
+        let popular = popular_positions();
+        assert_eq!(popular.len(), POPULAR.len());
+        let (name, fen) = &popular[3];
+        assert_eq!(name, "Ruy Lopez");
+        assert_eq!(
+            fen,
+            "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3"
+        );
+        let mut fens: Vec<&str> = popular.iter().map(|(_, fen)| fen.as_str()).collect();
+        fens.sort_unstable();
+        fens.dedup();
+        assert_eq!(fens.len(), POPULAR.len(), "each line its own position");
     }
 
     #[test]

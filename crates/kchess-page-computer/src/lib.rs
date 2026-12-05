@@ -1296,9 +1296,3 @@ pub fn play_level(level: &str, color: &'static str, window: &mut Window, cx: &mu
         page.play_level(&level, color, window, cx)
     });
 }
-
-/// Play Stockfish (Fairy-Stockfish in another variant) from a setup's position, as the side to
-/// move. A position that cannot be played only opens the page.
-pub fn play_from(setup: Setup, window: &mut Window, cx: &mut App) {
-    kchess_ui_nav::link::follow(Link::PlayComputerFrom(setup), window, cx);
-}

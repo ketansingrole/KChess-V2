@@ -147,7 +147,7 @@ impl Global for Navigator {}
 
 // How a page reaches the shell (`kchess_ui_nav::shell`), answered by the workspace below.
 pub use kchess_ui_nav::shell::{
-    TOPBAR_HEIGHT, current_page, go, made, open, open_settings, open_settings_at, show, view,
+    TOPBAR_HEIGHT, current_page, go, open, open_settings, open_settings_at, show, view,
 };
 
 /// The workspace as pages reach it (`kchess_ui_nav::shell::Shell`).

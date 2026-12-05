@@ -66,6 +66,7 @@ crates/
   kchess-page-history/   The History page
   kchess-page-insights/  The Insights page: an account's or a downloaded player's games broken down
   kchess-page-database/  The Database page: a game database's games, searched and opened
+  kchess-page-editor/    The Board editor page: any position set up, in any variant, to analyse or play
   kchess-page-friends/   The Following page: the Lichess players followed, their games and timeline
   kchess-page-local/     The Over the board page and its chess clock
   kchess-page-openings/  The Openings page: named openings browsed and searched, one on a board

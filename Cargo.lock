@@ -4887,6 +4887,7 @@ dependencies = [
  "kchess-page-analysis",
  "kchess-page-computer",
  "kchess-page-database",
+ "kchess-page-editor",
  "kchess-page-friends",
  "kchess-page-history",
  "kchess-page-home",
@@ -5076,6 +5077,23 @@ dependencies = [
  "kchess-ui-app",
  "kchess-ui-board",
  "kchess-ui-nav",
+ "shakmaty",
+]
+
+[[package]]
+name = "kchess-page-editor"
+version = "2026.11.11"
+dependencies = [
+ "gpui-kit",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-audio",
+ "kchess-ui-board",
+ "kchess-ui-nav",
+ "serde_json",
  "shakmaty",
 ]
 

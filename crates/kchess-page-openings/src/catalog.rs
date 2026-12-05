@@ -151,7 +151,7 @@ pub(super) fn catalog() -> Arc<Catalog> {
         .get_or_init(|| {
             let tree = opening_tree();
             let named = named(tree);
-            let popular = POPULAR
+            let popular = kchess_domain::training::openings::POPULAR
                 .iter()
                 .filter_map(|line| {
                     let moves: Vec<String> = line.split(' ').map(str::to_string).collect();
