@@ -106,25 +106,29 @@ pub(crate) fn assert_replaceable(
     }
 }
 
+/// The study library could not be read, told apart by its kind, not its words.
+pub(crate) fn damaged_studies() -> CoreError {
+    CoreError::new(DAMAGED_STUDIES).with_kind(kchess_contracts::ErrorKind::Damaged)
+}
+
 pub(crate) const DAMAGED_STUDIES: &str = "The saved study library is damaged. Its data has been preserved; restore a backup before editing studies.";
 
 /// Stored documents must not silently discard invalid or excess studies on the next mutation.
 pub(crate) fn stored_studies(text: &str) -> Result<Vec<Study>> {
     if utf16_len(text) > MAX_DOCUMENT {
-        return Err(CoreError::new(DAMAGED_STUDIES));
+        return Err(damaged_studies());
     }
-    let raw = parse_text(text).ok_or_else(|| CoreError::new(DAMAGED_STUDIES))?;
-    let decoded = kchess_domain::library::decode_studies(&raw)
-        .ok_or_else(|| CoreError::new(DAMAGED_STUDIES))?;
+    let raw = parse_text(text).ok_or_else(damaged_studies)?;
+    let decoded = kchess_domain::library::decode_studies(&raw).ok_or_else(damaged_studies)?;
     let raw_items = raw
         .get("items")
         .and_then(Value::as_array)
-        .ok_or_else(|| CoreError::new(DAMAGED_STUDIES))?;
+        .ok_or_else(damaged_studies)?;
     let mut ids = std::collections::HashSet::new();
     if decoded.len() != raw_items.len()
         || decoded.iter().any(|study| !ids.insert(study.id.as_str()))
     {
-        return Err(CoreError::new(DAMAGED_STUDIES));
+        return Err(damaged_studies());
     }
     Ok(decoded)
 }

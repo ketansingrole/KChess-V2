@@ -111,7 +111,7 @@ fn cannot_analyse(reason: String) -> CoreError {
 fn to_text(value: &impl serde::Serialize) -> Result<String> {
     serde_json::to_value(value)
         .map(|value| js_json(&value))
-        .map_err(|cause| CoreError::new(cause.to_string()))
+        .map_err(|cause| CoreError::wrap("Could not save the review.", cause))
 }
 
 /// Save `review` unless a better one is stored; returns what is stored.
