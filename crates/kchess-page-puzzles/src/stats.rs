@@ -356,41 +356,26 @@ fn stat(
         .test_support()
         .flex_1()
         .min_w(px(150.))
-        .gap(px(4.))
-        .child(
-            div()
-                .text_size(px(12.))
-                .text_color(palette.text_muted)
-                .child(label.to_string()),
-        )
-        .child(
-            div()
-                .text_size(px(28.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(palette.highlighted)
-                .child(value),
-        )
-        .children(sub.map(|sub| {
-            div()
-                .text_size(px(12.))
-                .text_color(palette.text_muted)
-                .child(sub)
-        }))
+        .child(widgets::stat_tile(
+            label.to_string(),
+            value,
+            sub,
+            widgets::StatSize::Headline,
+            palette,
+        ))
 }
 
 /// Storm high scores, the best Storm and Streak, and recent Storm days.
 pub(crate) fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette: &Palette) -> Div {
-    let label = |text: &str| {
-        div()
-            .text_size(px(12.))
-            .text_color(palette.text_muted)
-            .child(text.to_string())
-    };
-    let value = |value: Option<i64>| {
-        div()
-            .text_size(px(20.))
-            .font_weight(FontWeight::MEDIUM)
-            .child(value.map_or_else(|| "—".to_string(), |n| n.to_string()))
+    let tile = |text: &str, value: Option<i64>, sub: Option<AnyElement>| {
+        widgets::stat_tile(
+            text.to_string(),
+            value.map_or_else(|| "—".to_string(), |n| n.to_string()),
+            sub,
+            widgets::StatSize::Figure,
+            palette,
+        )
+        .min_w(px(110.))
     };
     let highs = h_flex().flex_wrap().gap(px(16.)).children(
         [
@@ -402,42 +387,28 @@ pub(crate) fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette:
             ("This month", |high| high.month),
             ("All time", |high| high.all_time),
         ]
-        .map(|(text, high)| {
-            v_flex()
-                .min_w(px(110.))
-                .gap(px(2.))
-                .child(label(text))
-                .child(value(high(&storm.high)))
-        }),
+        .map(|(text, high)| tile(text, high(&storm.high), None)),
     );
     let best = |text: &str, perf: &str| {
-        v_flex()
-            .min_w(px(110.))
-            .gap(px(2.))
-            .child(label(text))
-            .child(value(profile.perfs.get(perf).and_then(|perf| perf.score)))
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(format!(
-                        "{} runs",
-                        widgets::format_count(
-                            profile
-                                .perfs
-                                .get(perf)
-                                .and_then(|perf| perf.runs)
-                                .unwrap_or_default() as f64
-                        )
-                    )),
-            )
+        let perf = profile.perfs.get(perf);
+        let runs = perf.and_then(|perf| perf.runs).unwrap_or_default() as f64;
+        tile(
+            text,
+            perf.and_then(|perf| perf.score),
+            Some(format!("{} runs", widgets::format_count(runs)).into_any_element()),
+        )
     };
     let days = &storm.days[..storm.days.len().min(8)];
     let table = storm_days(days, palette);
     widgets::card(palette)
         .gap(px(12.))
         .child(widgets::heading("Your results on Lichess", palette))
-        .child(label("Storm high scores"))
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(palette.text_muted)
+                .child("Storm high scores"),
+        )
         .child(highs)
         .child(
             h_flex()

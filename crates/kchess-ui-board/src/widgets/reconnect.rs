@@ -37,3 +37,25 @@ pub fn reconnect_banner(
             .into_any_element(),
     )
 }
+
+/// Asks to connect a Lichess account for something that needs one: `title`, why, and `ok`
+/// beside `cancel`; `ok` connects an account.
+pub fn ask_connect(
+    window: &mut Window,
+    cx: &mut App,
+    title: impl Into<SharedString>,
+    description: impl Into<SharedString>,
+    buttons: (impl Into<SharedString>, &'static str),
+) {
+    confirm(
+        window,
+        cx,
+        gpui_kit::component::button::ButtonVariant::Primary,
+        title,
+        description,
+        buttons,
+        |window, cx| {
+            crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.connect(window, cx));
+        },
+    );
+}

@@ -59,26 +59,22 @@ fn use_lichess_settings(username: String, window: &mut Window, cx: &mut App) {
                 .collect();
             let list = SharedString::from(list.join("\n"));
             let title = SharedString::from(format!("Use @{username}'s Lichess settings?"));
-            let prefs = std::rc::Rc::new(prefs);
-            widgets::open_alert_dialog(window, cx, move |dialog, _, _| {
-                let prefs = prefs.clone();
-                dialog
-                    .title(title.clone())
-                    .description(list.clone())
-                    .ok_text("Apply")
-                    .ok_variant(ButtonVariant::Primary)
-                    .cancel_text("Cancel")
-                    .show_cancel(true)
-                    .on_ok(move |_, _, cx| {
-                        // Mapped again onto the settings as they are now: one changed while the dialog
-                        // was open stays changed unless Lichess's differs.
-                        let prefs = (*prefs).clone();
-                        crate::settings::change(cx, move |settings| {
-                            settings.frontend = adopted(&prefs, &settings.frontend).0;
-                        });
-                        true
-                    })
-            });
+            widgets::confirm(
+                window,
+                cx,
+                ButtonVariant::Primary,
+                title,
+                list,
+                ("Apply", "Cancel"),
+                move |_, cx| {
+                    // Mapped again onto the settings as they are now: one changed while the dialog
+                    // was open stays changed unless Lichess's differs.
+                    let prefs = prefs.clone();
+                    crate::settings::change(cx, move |settings| {
+                        settings.frontend = adopted(&prefs, &settings.frontend).0;
+                    });
+                },
+            );
         });
     });
 }
