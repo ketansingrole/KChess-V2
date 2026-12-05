@@ -65,6 +65,22 @@ fn count(record: &mut GameDbRecord, outcome: Outcome, white: bool) {
     }
 }
 
+/// The `OPENINGS` openings played most, by name when as often.
+fn most_played(played: HashMap<String, GameDbRecord>) -> Vec<GameDbOpening> {
+    let mut played: Vec<GameDbOpening> = played
+        .into_iter()
+        .map(|(name, record)| GameDbOpening { name, record })
+        .collect();
+    played.sort_by(|a, b| {
+        b.record
+            .games
+            .cmp(&a.record.games)
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    played.truncate(OPENINGS);
+    played
+}
+
 /// The report of the player named `name` in `db`.
 pub(crate) fn player(db: &Connection, name: &str) -> Result<GameDbPlayerReport> {
     let visible = search::visible(db)?;
@@ -154,18 +170,7 @@ pub(crate) fn player(db: &Connection, name: &str) -> Result<GameDbPlayerReport> 
         .into_iter()
         .zip(openings)
     {
-        let mut played: Vec<GameDbOpening> = played
-            .into_iter()
-            .map(|(name, record)| GameDbOpening { name, record })
-            .collect();
-        played.sort_by(|a, b| {
-            b.record
-                .games
-                .cmp(&a.record.games)
-                .then_with(|| a.name.cmp(&b.name))
-        });
-        played.truncate(OPENINGS);
-        side.openings = played;
+        side.openings = most_played(played);
     }
     report.ratings = ratings;
     wins.sort_by(|a, b| b.cmp(a));

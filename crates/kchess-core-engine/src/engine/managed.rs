@@ -361,6 +361,75 @@ async fn install(
             updated: false,
         });
     }
+    let download = choose_download(location, &release)?;
+
+    let staging = tempfile::Builder::new()
+        .prefix("kchess-stockfish-")
+        .tempdir()
+        .map_err(|cause| CoreError::new(format!("Could not create a staging folder: {cause}")))?;
+    let archive = staging.path().join(&download.name);
+    let (digest, received) =
+        download_archive(&*location.meter, &client, &download.url, &archive, cancel).await?;
+    if received as f64 != download.size {
+        return Err(CoreError::new("Stockfish download was incomplete."));
+    }
+    if digest != download.digest {
+        return Err(CoreError::new(
+            "Stockfish download failed its SHA-256 check.",
+        ));
+    }
+    let kind = archive_kind(&download.name)
+        .ok_or_else(|| CoreError::new("Unsupported Stockfish archive."))?;
+
+    let extracted = staging.path().join("extracted");
+    let source = extract_engine(kind, archive, extracted).await?;
+
+    tokio::fs::create_dir_all(&dir)
+        .await
+        .map_err(|cause| CoreError::wrap("Could not create the Stockfish folder", cause))?;
+    let path = dir.join(executable_name());
+    let pending = dir.join(format!("{}.pending", executable_name()));
+    let pending_version = dir.join(format!("{VERSION_FILE}.pending"));
+    let version_text = format!("{}\n", release.tag);
+    let prepared = async {
+        tokio::fs::copy(&source, &pending)
+            .await
+            .map_err(|cause| CoreError::wrap("Could not stage the Stockfish executable", cause))?;
+        set_executable(&pending)?;
+        // Verify UCI before replacing the working engine; this catches wrong architecture and
+        // broken downloads.
+        probe_engine(&pending).await?;
+        tokio::fs::write(&pending_version, &version_text)
+            .await
+            .map_err(|cause| CoreError::wrap("Could not stage the Stockfish version", cause))
+    }
+    .await;
+    if let Err(error) = prepared {
+        discard(&[pending, pending_version]).await;
+        return Err(error);
+    }
+
+    publish(location, held, pending, pending_version, &path).await?;
+    Ok(InstallResult {
+        installed: true,
+        path,
+        version: release.tag,
+        updated: true,
+    })
+}
+
+/// The Stockfish download a release offers for this platform, after the metadata checks: the
+/// pinned asset and digest when the release is pinned, otherwise the best asset and the digest
+/// GitHub gives for it.
+struct Download {
+    name: String,
+    url: String,
+    size: f64,
+    /// The SHA-256 the archive must have, in lowercase hex.
+    digest: String,
+}
+
+fn choose_download(location: &ManagedLocation, release: &Release) -> Result<Download> {
     let pin = match location.pinned {
         Some(pinned) => {
             if release.tag != pinned.tag {
@@ -401,7 +470,7 @@ async fn install(
             "The Stockfish download is not from the official release.",
         ));
     }
-    let expected = match pin {
+    let digest = match pin {
         Some((_, digest)) => digest.to_string(),
         None => expected_digest(asset.digest.as_deref()).ok_or_else(|| {
             CoreError::new("The Stockfish release has no SHA-256 digest, so it cannot be verified.")
@@ -410,53 +479,23 @@ async fn install(
     if size > MAX_DOWNLOAD_BYTES as f64 {
         return Err(CoreError::new("Stockfish download is unexpectedly large."));
     }
+    Ok(Download {
+        name: asset.name,
+        url,
+        size,
+        digest,
+    })
+}
 
-    let staging = tempfile::Builder::new()
-        .prefix("kchess-stockfish-")
-        .tempdir()
-        .map_err(|cause| CoreError::new(format!("Could not create a staging folder: {cause}")))?;
-    let archive = staging.path().join(&asset.name);
-    let (digest, received) =
-        download_archive(&*location.meter, &client, &url, &archive, cancel).await?;
-    if received as f64 != size {
-        return Err(CoreError::new("Stockfish download was incomplete."));
-    }
-    if digest != expected {
-        return Err(CoreError::new(
-            "Stockfish download failed its SHA-256 check.",
-        ));
-    }
-    let kind = archive_kind(&asset.name)
-        .ok_or_else(|| CoreError::new("Unsupported Stockfish archive."))?;
-
-    let extracted = staging.path().join("extracted");
-    let source = extract_engine(kind, archive, extracted).await?;
-
-    tokio::fs::create_dir_all(&dir)
-        .await
-        .map_err(|cause| CoreError::wrap("Could not create the Stockfish folder", cause))?;
-    let path = dir.join(executable_name());
-    let pending = dir.join(format!("{}.pending", executable_name()));
-    let pending_version = dir.join(format!("{VERSION_FILE}.pending"));
-    let version_text = format!("{}\n", release.tag);
-    let prepared = async {
-        tokio::fs::copy(&source, &pending)
-            .await
-            .map_err(|cause| CoreError::wrap("Could not stage the Stockfish executable", cause))?;
-        set_executable(&pending)?;
-        // Verify UCI before replacing the working engine; this catches wrong architecture and
-        // broken downloads.
-        probe_engine(&pending).await?;
-        tokio::fs::write(&pending_version, &version_text)
-            .await
-            .map_err(|cause| CoreError::wrap("Could not stage the Stockfish version", cause))
-    }
-    .await;
-    if let Err(error) = prepared {
-        discard(&[pending, pending_version]).await;
-        return Err(error);
-    }
-
+/// Puts the staged executable and its VERSION in place of the working ones, with the engine
+/// owners suspended; the staged files are removed when that fails.
+async fn publish(
+    location: &ManagedLocation,
+    held: tokio::sync::OwnedMutexGuard<()>,
+    pending: PathBuf,
+    pending_version: PathBuf,
+    path: &Path,
+) -> Result<()> {
     // The engine owners stay suspended, and the folder locked, until both renames are done: the
     // blocking task owns the guards, and finishes even when this call is dropped between them
     // (its connection closed), so the executable and its VERSION are replaced together. It holds
@@ -479,8 +518,9 @@ async fn install(
         None => None,
     };
     let renamed = {
-        let (pending, path) = (pending.clone(), path.clone());
-        let (pending_version, version_path) = (pending_version.clone(), dir.join(VERSION_FILE));
+        let (pending, path) = (pending.clone(), path.to_path_buf());
+        let (pending_version, version_path) =
+            (pending_version.clone(), location.dir.join(VERSION_FILE));
         let keep_alive = location.keep_alive.clone();
         tokio::task::spawn_blocking(move || {
             let _guards = (held, suspended, keep_alive);
@@ -499,12 +539,7 @@ async fn install(
         discard(&[pending, pending_version]).await;
         return Err(error);
     }
-    Ok(InstallResult {
-        installed: true,
-        path,
-        version: release.tag,
-        updated: true,
-    })
+    Ok(())
 }
 
 /// The release tag and its assets, after the metadata checks.

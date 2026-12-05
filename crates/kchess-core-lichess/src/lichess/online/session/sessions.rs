@@ -382,98 +382,7 @@ impl OnlineSession {
         protected_account: &str,
         checking: &mut Checking,
     ) -> CoreResult<Option<Resumed>> {
-        let checked: CoreResult<Option<Resumed>> = async {
-            let auth = self.login(account).await?;
-            if attempt != self.st().resume_attempt {
-                return Err(CoreError::aborted("Recovery cancelled."));
-            }
-            let Some(auth) = auth else {
-                checking.auth_required = true;
-                let (session, game) = {
-                    let st = self.st();
-                    (st.epoch, st.protected_game.clone())
-                };
-                self.emit_state(
-                    session,
-                    account,
-                    &game,
-                    Lane::Game,
-                    OnlinePhase::AuthRequired,
-                    Some("Lichess login is unavailable. Reconnect in Settings."),
-                );
-                return Err(crate::lichess::accounts::login_unavailable(account));
-            };
-            let playing: Value = self
-                .inner
-                .lichess
-                .client()
-                .get("/api/account/playing", &auth)
-                .read_json()
-                .await?;
-            let Some(now_playing) = playing.get("nowPlaying").and_then(Value::as_array) else {
-                return Err(CoreError::new(
-                    "Lichess returned an invalid ongoing-game response.",
-                ));
-            };
-            // Correspondence games last for days: they open only when the player picks one. A
-            // game the Board API cannot play stays where it was started.
-            let id = now_playing
-                .iter()
-                .find(|game| {
-                    let game = GameRef::read(game);
-                    !game.correspondence() && game.board_compatible()
-                })
-                .and_then(|game| game["gameId"].as_str())
-                .map(str::to_string);
-            // The other real-time games lock assistance until they end, whatever this check
-            // finds for the board: those the Board API cannot play, and any beside the one the
-            // board takes.
-            checking.elsewhere.extend(
-                now_playing
-                    .iter()
-                    .filter(|game| !GameRef::read(game).correspondence())
-                    .filter_map(|game| game["gameId"].as_str())
-                    .filter(|game| Some(*game) != id.as_deref())
-                    .map(str::to_string),
-            );
-            if attempt != self.st().resume_attempt {
-                return Err(CoreError::aborted("Recovery cancelled."));
-            }
-            let Some(id) = id else {
-                return Ok(None);
-            };
-            {
-                // The accounts not checked yet keep the games they were known to play.
-                let found = checking.elsewhere.clone();
-                self.st().found_elsewhere(found, checking.began, false);
-            }
-            // Still unverified as the old session ends, so help stays locked until the game is
-            // on the board: verified first, the end of the old session lent it in between.
-            // Ended as a start does, it is not reported as a game to reconnect to.
-            self.cancel_for_start();
-            {
-                let mut st = self.st();
-                st.current_account = account.to_string();
-            }
-            let handle = {
-                let mut st = self.st();
-                let handle = self.next_handle(&mut st);
-                st.controller = Some(handle.clone());
-                handle
-            };
-            self.start_event_stream(auth.clone(), handle);
-            self.begin_game(&id, &auth);
-            {
-                let mut st = self.st();
-                st.recovery_unverified = false;
-                st.accounts_unchecked = checking.others_unchecked;
-            }
-            Ok(Some(Resumed {
-                id,
-                account: account.to_string(),
-            }))
-        }
-        .await;
+        let checked = self.check_account(attempt, account, checking).await;
         match checked {
             Ok(found) => Ok(found),
             Err(cause) => {
@@ -493,6 +402,106 @@ impl OnlineSession {
                 Ok(None)
             }
         }
+    }
+
+    /// Whether `account` plays a real-time game the board can take, and if so takes it: the old
+    /// session ends and the game starts on this account. The account's other real-time games
+    /// join `checking.elsewhere`.
+    async fn check_account(
+        &self,
+        attempt: u64,
+        account: &str,
+        checking: &mut Checking,
+    ) -> CoreResult<Option<Resumed>> {
+        let auth = self.login(account).await?;
+        if attempt != self.st().resume_attempt {
+            return Err(CoreError::aborted("Recovery cancelled."));
+        }
+        let Some(auth) = auth else {
+            checking.auth_required = true;
+            let (session, game) = {
+                let st = self.st();
+                (st.epoch, st.protected_game.clone())
+            };
+            self.emit_state(
+                session,
+                account,
+                &game,
+                Lane::Game,
+                OnlinePhase::AuthRequired,
+                Some("Lichess login is unavailable. Reconnect in Settings."),
+            );
+            return Err(crate::lichess::accounts::login_unavailable(account));
+        };
+        let playing: Value = self
+            .inner
+            .lichess
+            .client()
+            .get("/api/account/playing", &auth)
+            .read_json()
+            .await?;
+        let Some(now_playing) = playing.get("nowPlaying").and_then(Value::as_array) else {
+            return Err(CoreError::new(
+                "Lichess returned an invalid ongoing-game response.",
+            ));
+        };
+        // Correspondence games last for days: they open only when the player picks one. A
+        // game the Board API cannot play stays where it was started.
+        let id = now_playing
+            .iter()
+            .find(|game| {
+                let game = GameRef::read(game);
+                !game.correspondence() && game.board_compatible()
+            })
+            .and_then(|game| game["gameId"].as_str())
+            .map(str::to_string);
+        // The other real-time games lock assistance until they end, whatever this check
+        // finds for the board: those the Board API cannot play, and any beside the one the
+        // board takes.
+        checking.elsewhere.extend(
+            now_playing
+                .iter()
+                .filter(|game| !GameRef::read(game).correspondence())
+                .filter_map(|game| game["gameId"].as_str())
+                .filter(|game| Some(*game) != id.as_deref())
+                .map(str::to_string),
+        );
+        if attempt != self.st().resume_attempt {
+            return Err(CoreError::aborted("Recovery cancelled."));
+        }
+        let Some(id) = id else {
+            return Ok(None);
+        };
+        {
+            // The accounts not checked yet keep the games they were known to play.
+            let found = checking.elsewhere.clone();
+            self.st().found_elsewhere(found, checking.began, false);
+        }
+        // Still unverified as the old session ends, so help stays locked until the game is
+        // on the board: verified first, the end of the old session lent it in between.
+        // Ended as a start does, it is not reported as a game to reconnect to.
+        self.cancel_for_start();
+        {
+            let mut st = self.st();
+            st.current_account = account.to_string();
+        }
+        let handle = {
+            let mut st = self.st();
+            let handle = self.next_handle(&mut st);
+            st.controller = Some(handle.clone());
+            handle
+        };
+        self.start_event_stream(auth.clone(), handle);
+        self.begin_game(&id, &auth);
+        {
+            let mut st = self.st();
+            st.recovery_unverified = false;
+            st.accounts_unchecked = checking.others_unchecked;
+        }
+        Ok(Some(Resumed {
+            id,
+            account: account.to_string(),
+        }))
     }
 
     /// Every game the connected accounts are playing, most urgent first (`ongoing`).

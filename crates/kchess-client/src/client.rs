@@ -12,6 +12,7 @@ use kchess_contracts::CoreError;
 use kchess_contracts::CoreEvent;
 use kchess_host::config::Config;
 use serde_json::Value;
+use tokio::io::{ReadHalf, WriteHalf};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::discovery;
@@ -92,6 +93,68 @@ impl std::fmt::Display for ConnectError {
 
 /// Calls waiting for their answers; `None` once the connection closed, so a later call fails at
 /// once instead of waiting for a reader that has gone.
+/// Writes the calls queued on a connection, in order, until every handle is dropped or a write
+/// fails. `writer_done` is dropped as it ends, which ends `read_frames` too.
+async fn write_frames(
+    mut writer: WriteHalf<transport::Stream>,
+    mut queue: mpsc::UnboundedReceiver<Frame>,
+    pending: Pending,
+    writer_done: oneshot::Sender<()>,
+) {
+    let _writer_done = writer_done;
+    while let Some(frame) = queue.recv().await {
+        if write_frame(&mut writer, &frame).await.is_err() {
+            // Nothing more reaches the core: waiting calls would never be answered.
+            close(&pending);
+            return;
+        }
+    }
+    // Every handle was dropped: the core sees this client leave. A Unix socket
+    // sees the shutdown at once; a Windows named pipe has no half-close and closes
+    // only when the reader lets go too.
+    let _ = tokio::io::AsyncWriteExt::shutdown(&mut writer).await;
+}
+
+/// Reads a connection's answers and events until it closes or `write_frames` ends: each answer
+/// to the call waiting for it, each event to `events`, then `Closed`.
+async fn read_frames(
+    mut reader: ReadHalf<transport::Stream>,
+    mut written: oneshot::Receiver<()>,
+    pending: Pending,
+    events: mpsc::UnboundedSender<ClientEvent>,
+) {
+    loop {
+        let frame = tokio::select! {
+            read = read_frame(&mut reader) => match read {
+                Ok(Some(frame)) => frame,
+                _ => break,
+            },
+            _ = &mut written => break,
+        };
+        match frame {
+            Frame::Result { id, answer } => {
+                let waiting = pending
+                    .lock()
+                    .ok()
+                    .and_then(|mut p| p.as_mut().and_then(|p| p.remove(&id)));
+                if let Some(waiting) = waiting {
+                    let _ = waiting.send(answer.into_result());
+                }
+            }
+            // The handshake matched the protocol, so every name is known and every
+            // payload has its event's shape.
+            Frame::Event { name, payload } => {
+                if let Some(event) = CoreEvent::from_wire(&name, payload) {
+                    let _ = events.send(ClientEvent::Event(event));
+                }
+            }
+            _ => {}
+        }
+    }
+    close(&pending);
+    let _ = events.send(ClientEvent::Closed);
+}
+
 type Pending = Arc<Mutex<Option<HashMap<u64, oneshot::Sender<Result<Value, CoreError>>>>>>;
 
 /// The connection closed: no call is admitted, and every waiting one fails.
@@ -190,63 +253,18 @@ impl Client {
         let pending: Pending = Arc::new(Mutex::new(Some(HashMap::new())));
         // Unbounded: a call is queued as it is made, so calls reach the core in the order they were
         // made, and a cancel or a focus change is never lost to a full queue.
-        let (sender, mut queue) = mpsc::unbounded_channel::<Frame>();
+        let (sender, queue) = mpsc::unbounded_channel::<Frame>();
         // Dropped when the writer ends, which ends the reader too: the connection closes only
         // once both halves are gone.
-        let (writer_done, mut written) = oneshot::channel::<()>();
-        {
-            let pending = Arc::clone(&pending);
-            tokio::spawn(async move {
-                let _writer_done = writer_done;
-                while let Some(frame) = queue.recv().await {
-                    if write_frame(&mut writer, &frame).await.is_err() {
-                        // Nothing more reaches the core: waiting calls would never be answered.
-                        close(&pending);
-                        return;
-                    }
-                }
-                // Every handle was dropped: the core sees this client leave. A Unix socket
-                // sees the shutdown at once; a Windows named pipe has no half-close and closes
-                // only when the reader lets go too.
-                let _ = tokio::io::AsyncWriteExt::shutdown(&mut writer).await;
-            });
-        }
+        let (writer_done, written) = oneshot::channel::<()>();
+        tokio::spawn(write_frames(
+            writer,
+            queue,
+            Arc::clone(&pending),
+            writer_done,
+        ));
         let (events, received) = mpsc::unbounded_channel();
-        {
-            let pending = Arc::clone(&pending);
-            tokio::spawn(async move {
-                loop {
-                    let frame = tokio::select! {
-                        read = read_frame(&mut reader) => match read {
-                            Ok(Some(frame)) => frame,
-                            _ => break,
-                        },
-                        _ = &mut written => break,
-                    };
-                    match frame {
-                        Frame::Result { id, answer } => {
-                            let waiting = pending
-                                .lock()
-                                .ok()
-                                .and_then(|mut p| p.as_mut().and_then(|p| p.remove(&id)));
-                            if let Some(waiting) = waiting {
-                                let _ = waiting.send(answer.into_result());
-                            }
-                        }
-                        // The handshake matched the protocol, so every name is known and every
-                        // payload has its event's shape.
-                        Frame::Event { name, payload } => {
-                            if let Some(event) = CoreEvent::from_wire(&name, payload) {
-                                let _ = events.send(ClientEvent::Event(event));
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                close(&pending);
-                let _ = events.send(ClientEvent::Closed);
-            });
-        }
+        tokio::spawn(read_frames(reader, written, Arc::clone(&pending), events));
         Ok((
             Client {
                 sender,

@@ -405,6 +405,44 @@ fn rounded(value: f64) -> Option<Number> {
     Number::from_f64(js::round(value))
 }
 
+/// The score of a position that ended the game (`end`, as `replay_turns_in` names it), with
+/// White to move when `white`: mate when it is checkmate, a won mate's sign when it is won (a
+/// variant's win), otherwise a draw.
+fn end_score(end: &str, white: bool) -> Score {
+    match end {
+        "checkmate" => Score {
+            cp: None,
+            mate: Some(0.0),
+            tablebase: false,
+        },
+        "won" => Score {
+            cp: None,
+            mate: Some(if white { 1.0 } else { -1.0 }),
+            tablebase: false,
+        },
+        _ => Score {
+            cp: Some(0.0),
+            mate: None,
+            tablebase: false,
+        },
+    }
+}
+
+/// Each side's inaccuracies, mistakes and blunders, White's first.
+fn judgment_counts(moves: &[MoveVerdict]) -> [ReviewSide; 2] {
+    let mut sides = [ReviewSide::default(), ReviewSide::default()];
+    for verdict in moves {
+        let side = &mut sides[usize::from(verdict.color == Color::Black)];
+        match verdict.judgment {
+            Some(Judgment::Inaccuracy) => side.inaccuracy += 1,
+            Some(Judgment::Mistake) => side.mistake += 1,
+            Some(Judgment::Blunder) => side.blunder += 1,
+            None => {}
+        }
+    }
+    sides
+}
+
 /// A start that is not a legal position is refused once a score needs a side to move.
 fn analyse_moves(review: &Review) -> Result<Analysis, String> {
     // Only each position's side to move and end matter here, not its FEN. The end check is
@@ -419,28 +457,8 @@ fn analyse_moves(review: &Review) -> Result<Analysis, String> {
         if let Some(eval) = review.eval(i) {
             return Some(eval.score);
         }
-        match positions.get(i).and_then(|p| p.1) {
-            Some("checkmate") => Some(Score {
-                cp: None,
-                mate: Some(0.0),
-                tablebase: false,
-            }),
-            Some("won") => Some(Score {
-                cp: None,
-                mate: Some(if positions.get(i).is_some_and(|p| p.0) {
-                    1.0
-                } else {
-                    -1.0
-                }),
-                tablebase: false,
-            }),
-            Some(_) => Some(Score {
-                cp: Some(0.0),
-                mate: None,
-                tablebase: false,
-            }),
-            None => None,
-        }
+        let position = positions.get(i)?;
+        Some(end_score(position.1?, position.0))
     };
     if positions.is_empty() && eval_at(0).is_some() {
         return Err("the review's start is not a legal position".into());
@@ -492,16 +510,7 @@ fn analyse_moves(review: &Review) -> Result<Analysis, String> {
     let computed = weights.as_deref().map_or([None, None], |weights| {
         weighted_accuracy(&colors, &accuracies, weights, 0..count)
     });
-    let mut sides = [ReviewSide::default(), ReviewSide::default()];
-    for verdict in &moves {
-        let side = &mut sides[usize::from(verdict.color == Color::Black)];
-        match verdict.judgment {
-            Some(Judgment::Inaccuracy) => side.inaccuracy += 1,
-            Some(Judgment::Mistake) => side.mistake += 1,
-            Some(Judgment::Blunder) => side.blunder += 1,
-            None => {}
-        }
-    }
+    let mut sides = judgment_counts(&moves);
     for (index, side) in sides.iter_mut().enumerate() {
         let lichess = if review.lichess {
             review.accuracy[index]

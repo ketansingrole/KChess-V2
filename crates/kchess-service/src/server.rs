@@ -12,6 +12,7 @@ use std::time::Duration;
 use kchess_contracts::{CoreError, CoreEvent};
 use kchess_core::connection::ClientInfo;
 use kchess_core::{Config, Core, Host, Level};
+use tokio::io::{ReadHalf, WriteHalf};
 use tokio::sync::{Notify, Semaphore, mpsc};
 use tokio::task::JoinHandle;
 
@@ -412,41 +413,7 @@ pub(crate) async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
         return;
     }
     if protocol != state.protocol {
-        // Decided with admission held off: a client welcomed meanwhile keeps the core open.
-        let (clients, sole) = {
-            let mut closing = state
-                .closing
-                .lock()
-                .unwrap_or_else(|poison| poison.into_inner());
-            let clients: Vec<ClientSummary> = state
-                .core
-                .connections()
-                .ids()
-                .into_iter()
-                .filter_map(|id| state.core.connections().info(id))
-                .map(|info| ClientSummary {
-                    kind: info.kind,
-                    release: info.release,
-                })
-                .collect();
-            let sole = clients.is_empty();
-            *closing |= sole;
-            (clients, sole)
-        };
-        let _ = write_frame(
-            &mut writer,
-            &Frame::Refuse {
-                reason: RefuseReason::Version,
-                message: version_refusal(&state.release, &release),
-                sole,
-                clients,
-            },
-        )
-        .await;
-        if sole {
-            // Nobody else uses this core: it closes so the client can start its own release's.
-            state.shutdown.notify_one();
-        }
+        refuse_version(&state, &mut writer, &release).await;
         return;
     }
 
@@ -468,27 +435,20 @@ pub(crate) async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
         state.active.fetch_add(1, Ordering::SeqCst);
         connection
     };
+    serve_client(&state, connection, reader, writer).await;
+}
+
+/// A client welcomed as `connection`: its calls and what it is sent, until it leaves, is cut
+/// off or can no longer be written to.
+async fn serve_client(
+    state: &State,
+    connection: u64,
+    mut reader: ReadHalf<Stream>,
+    mut writer: WriteHalf<Stream>,
+) {
     let (sender, mut queue) = mpsc::channel::<Frame>(QUEUE);
     let cut = Arc::new(Notify::new());
-    // `welcome` comes first, then which window alerts now, then every event: a client that joins
-    // while another window keeps focus learns the owner although it does not change.
-    let _ = sender.try_send(Frame::Welcome {
-        connection,
-        release: state.release.clone(),
-        protocol: state.protocol.clone(),
-    });
-    state.core.with_alert_owner(|owner| {
-        match frame(owner) {
-            Ok(frame) => drop(sender.try_send(frame)),
-            Err(cause) => state.host.log(
-                Level::Error,
-                "service",
-                &format!("Could not send the alert owner: {cause}"),
-            ),
-        }
-        state.host.add(connection, sender.clone(), Arc::clone(&cut));
-    });
-    state.changed.notify_one();
+    welcome(state, connection, &sender, &cut);
     let mut writing = tokio::spawn(async move {
         while let Some(frame) = queue.recv().await {
             if send(&mut writer, &frame).await.is_err() {
@@ -497,9 +457,7 @@ pub(crate) async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
         }
     });
 
-    let calls: Arc<Mutex<HashMap<u64, JoinHandle<()>>>> = Arc::default();
-    // Calls stopped while the connection stays: each may still be in a step (`stop_calls`).
-    let mut stopped: Vec<JoinHandle<()>> = Vec::new();
+    let mut calls = Calls::default();
     // Why the loop ended: a cut-off client's queue is not flushed, and a writer that failed is done.
     let (mut behind, mut written) = (false, false);
     loop {
@@ -519,48 +477,12 @@ pub(crate) async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
         };
         match frame {
             Frame::Call { id, method, args } => {
-                let (core, sender, running) =
-                    (Arc::clone(&state.core), sender.clone(), Arc::clone(&calls));
-                // Started here, in the order the client sent its calls: a spawned task starts
-                // whenever a worker picks it up, so a stop sent before a start could stop
-                // nothing and leave the start running.
-                let call = kchess_core::tasks::started(async move {
-                    core.call_as(connection, &method, args).await
-                });
-                // Held until the call is registered: another worker may finish a quick call
-                // before `spawn` returns, and its `remove` must find the entry, or the entry
-                // (and the finished task it keeps allocated) would stay until the window closes.
-                let Ok(mut registered) = calls.lock() else {
+                if !calls.start(&state.core, connection, &sender, id, method, args) {
                     break;
-                };
-                let task = tokio::spawn(async move {
-                    let answer = call.await;
-                    let still_ours = running
-                        .lock()
-                        .is_ok_and(|mut running| running.remove(&id).is_some());
-                    if !still_ours {
-                        return;
-                    }
-                    let frame = Frame::Result {
-                        id,
-                        answer: answer.into(),
-                    };
-                    let _ = sender.send(frame).await;
-                });
-                // A reused id replaces nothing still running: the earlier call is stopped.
-                let earlier = registered.insert(id, task);
-                drop(registered);
-                if let Some(earlier) = earlier {
-                    stop(earlier, &mut stopped);
                 }
             }
             Frame::Cancel { id } => {
-                let task = calls
-                    .lock()
-                    .ok()
-                    .and_then(|mut running| running.remove(&id));
-                if let Some(task) = task {
-                    stop(task, &mut stopped);
+                if calls.cancel(id) {
                     let cancelled = sender.try_send(Frame::Result {
                         id,
                         answer: CoreError::aborted("The call was cancelled.").into(),
@@ -578,7 +500,7 @@ pub(crate) async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
         }
     }
 
-    stop_calls(&calls, stopped).await;
+    calls.stop_all().await;
     state.host.remove(connection);
     drop(sender);
     // A client that stopped reading can hold a write open forever: what it started still ends.
@@ -593,6 +515,154 @@ pub(crate) async fn handle(state: Arc<State>, stream: Stream, same_user: bool) {
     state.core.disconnect(connection);
     state.active.fetch_sub(1, Ordering::SeqCst);
     state.changed.notify_one();
+}
+
+/// Welcomes a client and registers it for events: `welcome` comes first, then which window
+/// alerts now, then every event, so a client that joins while another window keeps focus learns
+/// the owner although it does not change. `cut` is notified when it falls behind.
+fn welcome(state: &State, connection: u64, sender: &mpsc::Sender<Frame>, cut: &Arc<Notify>) {
+    let _ = sender.try_send(Frame::Welcome {
+        connection,
+        release: state.release.clone(),
+        protocol: state.protocol.clone(),
+    });
+    state.core.with_alert_owner(|owner| {
+        match frame(owner) {
+            Ok(frame) => drop(sender.try_send(frame)),
+            Err(cause) => state.host.log(
+                Level::Error,
+                "service",
+                &format!("Could not send the alert owner: {cause}"),
+            ),
+        }
+        state.host.add(connection, sender.clone(), Arc::clone(cut));
+    });
+    state.changed.notify_one();
+}
+
+/// Refuses a client of another protocol, and closes the core when nobody else uses it, so the
+/// client can start its own release's. Decided with admission held off: a client welcomed
+/// meanwhile keeps the core open.
+async fn refuse_version<W: tokio::io::AsyncWrite + Unpin>(
+    state: &State,
+    writer: &mut W,
+    release: &str,
+) {
+    let (clients, sole) = {
+        let mut closing = state
+            .closing
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        let clients: Vec<ClientSummary> = state
+            .core
+            .connections()
+            .ids()
+            .into_iter()
+            .filter_map(|id| state.core.connections().info(id))
+            .map(|info| ClientSummary {
+                kind: info.kind,
+                release: info.release,
+            })
+            .collect();
+        let sole = clients.is_empty();
+        *closing |= sole;
+        (clients, sole)
+    };
+    let _ = write_frame(
+        writer,
+        &Frame::Refuse {
+            reason: RefuseReason::Version,
+            message: version_refusal(&state.release, release),
+            sole,
+            clients,
+        },
+    )
+    .await;
+    if sole {
+        // Nobody else uses this core: it closes so the client can start its own release's.
+        state.shutdown.notify_one();
+    }
+}
+
+/// A connection's calls: those running, by id, and those stopped while it stays, each of which
+/// may still be in a step (`stop_calls`).
+#[derive(Default)]
+struct Calls {
+    running: Arc<Mutex<HashMap<u64, JoinHandle<()>>>>,
+    stopped: Vec<JoinHandle<()>>,
+}
+
+impl Calls {
+    /// Starts call `id` of `connection`, whose answer goes to `sender`. Answers false when the
+    /// calls can no longer be held.
+    #[expect(
+        clippy::disallowed_types,
+        reason = "a call's arguments go to the core as the client sent them, by its method's name"
+    )]
+    fn start(
+        &mut self,
+        core: &Arc<Core>,
+        connection: u64,
+        sender: &mpsc::Sender<Frame>,
+        id: u64,
+        method: String,
+        args: Vec<serde_json::Value>,
+    ) -> bool {
+        let (core, sender, running) = (Arc::clone(core), sender.clone(), Arc::clone(&self.running));
+        // Started here, in the order the client sent its calls: a spawned task starts
+        // whenever a worker picks it up, so a stop sent before a start could stop
+        // nothing and leave the start running.
+        let call =
+            kchess_core::tasks::started(
+                async move { core.call_as(connection, &method, args).await },
+            );
+        // Held until the call is registered: another worker may finish a quick call
+        // before `spawn` returns, and its `remove` must find the entry, or the entry
+        // (and the finished task it keeps allocated) would stay until the window closes.
+        let Ok(mut registered) = self.running.lock() else {
+            return false;
+        };
+        let task = tokio::spawn(async move {
+            let answer = call.await;
+            let still_ours = running
+                .lock()
+                .is_ok_and(|mut running| running.remove(&id).is_some());
+            if !still_ours {
+                return;
+            }
+            let frame = Frame::Result {
+                id,
+                answer: answer.into(),
+            };
+            let _ = sender.send(frame).await;
+        });
+        // A reused id replaces nothing still running: the earlier call is stopped.
+        let earlier = registered.insert(id, task);
+        drop(registered);
+        if let Some(earlier) = earlier {
+            stop(earlier, &mut self.stopped);
+        }
+        true
+    }
+
+    /// Stops call `id`; answers whether it was running.
+    fn cancel(&mut self, id: u64) -> bool {
+        let task = self
+            .running
+            .lock()
+            .ok()
+            .and_then(|mut running| running.remove(&id));
+        let Some(task) = task else {
+            return false;
+        };
+        stop(task, &mut self.stopped);
+        true
+    }
+
+    /// Stops every call and waits until none is running.
+    async fn stop_all(self) {
+        stop_calls(&self.running, self.stopped).await;
+    }
 }
 
 /// Stops one call while its connection stays, kept with the others stopped until it ends.

@@ -40,6 +40,74 @@ fn round_key(round: Option<&str>) -> Vec<u32> {
     parts.unwrap_or_else(|| vec![u32::MAX])
 }
 
+/// Every visible game of `event`, unless there are more than `MOST_SCANNED`.
+fn event_games(db: &Connection, event: i64, visible: i64) -> Result<Vec<Game>> {
+    let count: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM games WHERE event = ?1 AND import_id <= ?2",
+            params![event, visible],
+            |row| row.get(0),
+        )
+        .sql()?;
+    if count > MOST_SCANNED {
+        return Err(CoreError::new(TOO_MANY));
+    }
+    let mut statement = db
+        .prepare(
+            "SELECT id, white, black, date, date_key, round, white_elo, black_elo, result
+               FROM games WHERE event = ?1 AND import_id <= ?2",
+        )
+        .sql()?;
+    statement
+        .query_map(params![event, visible], |row| {
+            Ok(Game {
+                id: row.get(0)?,
+                white: row.get(1)?,
+                black: row.get(2)?,
+                date: row.get(3)?,
+                date_key: row.get(4)?,
+                round: row.get(5)?,
+                white_elo: row.get(6)?,
+                black_elo: row.get(7)?,
+                outcome: Outcome::from_score(row.get(8)?),
+            })
+        })
+        .sql()?
+        .collect::<rusqlite::Result<_>>()
+        .sql()
+}
+
+/// Player `me`'s finished games of the edition, each against its opponent's place
+/// (`place`, by player number).
+fn results_of(
+    me: usize,
+    edition: &[&Game],
+    played: &[Played],
+    place: &[u32],
+) -> Vec<GameDbEventResult> {
+    edition
+        .iter()
+        .zip(played)
+        .filter_map(|(game, played)| {
+            let (white, black) = standings::half_points(played.outcome)?;
+            let (white_side, opponent, points) = if played.white == me {
+                (true, played.black, white)
+            } else if played.black == me {
+                (false, played.white, black)
+            } else {
+                return None;
+            };
+            Some(GameDbEventResult {
+                game: game.id as u64,
+                opponent: place[opponent],
+                white: white_side,
+                half_points: u8::try_from(points).unwrap_or(0),
+                round: game.round.clone(),
+            })
+        })
+        .collect()
+}
+
 /// The edition of game `game`'s event in `db`.
 pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
     let visible = search::visible(db)?;
@@ -62,39 +130,7 @@ pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
             row.get(0)
         })
         .sql()?;
-    let count: i64 = db
-        .query_row(
-            "SELECT COUNT(*) FROM games WHERE event = ?1 AND import_id <= ?2",
-            params![event, visible],
-            |row| row.get(0),
-        )
-        .sql()?;
-    if count > MOST_SCANNED {
-        return Err(CoreError::new(TOO_MANY));
-    }
-    let mut statement = db
-        .prepare(
-            "SELECT id, white, black, date, date_key, round, white_elo, black_elo, result
-               FROM games WHERE event = ?1 AND import_id <= ?2",
-        )
-        .sql()?;
-    let games: Vec<Game> = statement
-        .query_map(params![event, visible], |row| {
-            Ok(Game {
-                id: row.get(0)?,
-                white: row.get(1)?,
-                black: row.get(2)?,
-                date: row.get(3)?,
-                date_key: row.get(4)?,
-                round: row.get(5)?,
-                white_elo: row.get(6)?,
-                black_elo: row.get(7)?,
-                outcome: Outcome::from_score(row.get(8)?),
-            })
-        })
-        .sql()?
-        .collect::<rusqlite::Result<_>>()
-        .sql()?;
+    let games = event_games(db, event, visible)?;
     let days: Vec<Option<u32>> = games
         .iter()
         .map(|game| standings::day(game.date_key))
@@ -147,27 +183,7 @@ pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
     let mut players = Vec::with_capacity(table.len());
     for standing in &table {
         let me = standing.player;
-        let results = edition
-            .iter()
-            .zip(&played)
-            .filter_map(|(game, played)| {
-                let (white, black) = standings::half_points(played.outcome)?;
-                let (white_side, opponent, points) = if played.white == me {
-                    (true, played.black, white)
-                } else if played.black == me {
-                    (false, played.white, black)
-                } else {
-                    return None;
-                };
-                Some(GameDbEventResult {
-                    game: game.id as u64,
-                    opponent: place[opponent],
-                    white: white_side,
-                    half_points: u8::try_from(points).unwrap_or(0),
-                    round: game.round.clone(),
-                })
-            })
-            .collect();
+        let results = results_of(me, &edition, &played, &place);
         players.push(GameDbEventPlayer {
             name: names.query_row([ids[me]], |row| row.get(0)).sql()?,
             rating: ratings[me].map(u32::from),

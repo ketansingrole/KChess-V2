@@ -29,6 +29,7 @@
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![warn(unreachable_pub)]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![cfg_attr(
     test,
     allow(
@@ -257,6 +258,43 @@ fn apply(old: &[u8], patch: &[u8]) -> Result<Vec<u8>> {
     Ok(new)
 }
 
+/// A file `old` has no copy of: patched from `same_place`, the old file at its path, when the
+/// patch is smaller than the file whole, and whole otherwise. Its blob joins `blobs`.
+fn patched_or_whole(
+    path: &str,
+    data: &[u8],
+    same_place: Option<&[u8]>,
+    blobs: &mut Vec<Vec<u8>>,
+    stats: &mut Stats,
+) -> Result<Source> {
+    let whole = patch(&[], data)?;
+    let patched = same_place
+        .map(|base| Ok::<_, Error>((base, patch(base, data)?)))
+        .transpose()?
+        // A patch no smaller than the file whole costs a base for nothing.
+        .filter(|(_, patched)| patched.len() < whole.len());
+    Ok(match patched {
+        Some((base, patched)) => {
+            stats.patched += 1;
+            blobs.push(patched);
+            Source::Patch {
+                base: Base {
+                    path: path.to_string(),
+                    sha256: digest(base),
+                },
+                blob: blobs.len() - 1,
+            }
+        }
+        None => {
+            stats.whole += 1;
+            blobs.push(whole);
+            Source::Whole {
+                blob: blobs.len() - 1,
+            }
+        }
+    })
+}
+
 /// Write the delta that makes `new` from `old` (the release `from`'s files, as installed) to
 /// `out`, with `extras` beside it. Each file is copied when `old` has one with its content,
 /// patched from the file at its own path when the patch is smaller than the file whole, and
@@ -300,32 +338,7 @@ pub fn build(
                         sha256: sha256.clone(),
                     })
                 } else {
-                    let whole = patch(&[], data)?;
-                    let patched = same_place
-                        .map(|base| Ok::<_, Error>((base, patch(base, data)?)))
-                        .transpose()?
-                        // A patch no smaller than the file whole costs a base for nothing.
-                        .filter(|(_, patched)| patched.len() < whole.len());
-                    match patched {
-                        Some((base, patched)) => {
-                            stats.patched += 1;
-                            blobs.push(patched);
-                            Source::Patch {
-                                base: Base {
-                                    path: path.clone(),
-                                    sha256: digest(base),
-                                },
-                                blob: blobs.len() - 1,
-                            }
-                        }
-                        None => {
-                            stats.whole += 1;
-                            blobs.push(whole);
-                            Source::Whole {
-                                blob: blobs.len() - 1,
-                            }
-                        }
-                    }
+                    patched_or_whole(&path, data, same_place, &mut blobs, &mut stats)?
                 };
                 Entry::File {
                     path,

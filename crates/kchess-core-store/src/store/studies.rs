@@ -286,41 +286,9 @@ pub(crate) fn study_command(
     now: f64,
     incremental: bool,
 ) -> Result<StudyCommandResult> {
-    // A restored study is read as a stored one is.
-    let restored = match command {
-        // Its chapters' ids must differ: a chapter is found, removed and opened by its id.
-        StudyCommand::Restore { study } => Some(
-            serde_json::to_value(study)
-                .ok()
-                .and_then(|study| decode_study(&study))
-                .filter(|study| {
-                    let mut ids = HashSet::new();
-                    study.chapters.iter().all(|chapter| ids.insert(&chapter.id))
-                })
-                .ok_or_else(|| CoreError::new("That study cannot be restored."))?,
-        ),
-        _ => None,
-    };
+    let restored = restored_study(command)?;
     migrate_studies(db)?;
-    let stored_sizes: Vec<(String, i64)> = db
-        .prepare("SELECT id, textUnits FROM studies")
-        .sql()?
-        .query_map([], |row| Ok((row.get(0)?, row.get::<_, i64>(1)?)))
-        .sql()?
-        .collect::<std::result::Result<_, _>>()
-        .sql()?;
-    // A size no study can have (negative, or past one document) is damage: as `usize` it
-    // overflowed the sums below, a panic with the database held.
-    let sizes = stored_sizes
-        .into_iter()
-        .map(|(id, units)| {
-            usize::try_from(units)
-                .ok()
-                .filter(|units| *units <= MAX_DOCUMENT)
-                .map(|units| (id, units))
-                .ok_or_else(|| CoreError::new(DAMAGED_STUDIES))
-        })
-        .collect::<Result<HashMap<String, usize>>>()?;
+    let sizes = stored_sizes(db)?;
     let original: Vec<Stored> = if incremental {
         read_command_studies(db, command)?
     } else {
@@ -331,6 +299,18 @@ pub(crate) fn study_command(
         now,
         sizes,
     };
+    let result = apply(&mut studies, command, restored)?;
+    finish_studies(db, studies, result, &original, incremental)
+}
+
+/// Applies one command to the studies read for it (`restored`: a study to restore, read as a
+/// stored one is).
+fn apply(
+    studies: &mut Studies,
+    command: &StudyCommand,
+    restored: Option<Study>,
+) -> Result<StudyCommandResult> {
+    let now = studies.now;
     let mut result = StudyCommandResult::default();
     match command {
         StudyCommand::SaveChapters { name, chapters, id } => {
@@ -342,150 +322,32 @@ pub(crate) fn study_command(
             id,
             chapter_id,
         } => {
-            let name = clean_name(name);
-            if name.is_empty() {
-                return Err(CoreError::new("Name the study."));
-            }
-            let Some(old) = non_empty(id.as_deref()).and_then(|id| studies.find(id).cloned())
-            else {
-                let chapter = ChapterInput {
-                    name: name.clone(),
-                    pgn: pgn.clone(),
-                };
-                result.id = Some(studies.save_chapters(&name, &[chapter], id.as_deref())?);
-                return finish_studies(db, studies, result, &original, incremental);
-            };
-            let index = match non_empty(chapter_id.as_deref()) {
-                Some(chapter_id) => old.chapters.iter().position(|c| c.id == chapter_id),
-                None => Some(0),
-            };
-            let Some(index) = index.filter(|_| kchess_domain::tree::valid_pgn(pgn)) else {
-                return Err(CoreError::new("That chapter cannot be saved."));
-            };
-            let mut chapters = old.chapters.clone();
-            chapters[index].pgn = pgn.clone();
-            let candidate = Study {
-                name,
-                pgn: chapters[0].pgn.clone(),
-                chapters,
-                updated_at: stamp(now),
-                ..old
-            };
-            result.id = Some(studies.commit(candidate)?);
+            result.id = Some(studies.save(name, pgn, id.as_deref(), chapter_id.as_deref())?);
         }
         StudyCommand::AddChapter { id, name } => {
-            let chapter_name = js::trim(name).to_string();
-            let Some(study) = studies.find(id).filter(|_| !chapter_name.is_empty()) else {
-                return Err(CoreError::new("Name the new chapter."));
-            };
-            let (study_id, study_name) = (study.id.clone(), study.name.clone());
-            let mut chapters = inputs(&study.chapters);
-            chapters.push(ChapterInput {
-                name: chapter_name,
-                pgn: "*".into(),
-            });
-            studies.save_chapters(&study_name, &chapters, Some(&study_id))?;
-            result.id = studies
-                .find(&study_id)
-                .and_then(|saved| saved.chapters.last())
-                .map(|chapter| chapter.id.clone());
+            result.id = studies.add_chapter(id, name)?;
         }
         StudyCommand::RenameChapter {
             id,
             chapter_id,
             name,
-        } => {
-            if let Some(study) = studies.find(id).cloned()
-                && !js::trim(name).is_empty()
-            {
-                let new_name = clean_name(name);
-                let mut chapters = study.chapters.clone();
-                for chapter in chapters.iter_mut().filter(|c| c.id == *chapter_id) {
-                    chapter.name = new_name.clone();
-                }
-                studies.commit(Study {
-                    chapters,
-                    updated_at: stamp(now),
-                    ..study
-                })?;
-            }
-        }
+        } => studies.rename_chapter(id, chapter_id, name)?,
         StudyCommand::DuplicateChapter { id, chapter_id } => {
-            let Some((study, original)) = studies
-                .find(id)
-                .and_then(|study| Some((study.clone(), study.chapter(chapter_id)?.clone())))
-            else {
-                return Err(CoreError::new("That chapter no longer exists."));
-            };
-            if study.chapters.len() >= MAX_CHAPTERS {
-                return Err(CoreError::new("A study can contain up to 64 chapters."));
-            }
-            let copy_id = random_uuid()?;
-            let mut chapters = study.chapters.clone();
-            chapters.push(StudyChapter {
-                id: copy_id.clone(),
-                name: format!("{} (copy)", js::slice_utf16(&original.name, 113)),
-                pgn: original.pgn,
-            });
-            studies.commit(Study {
-                chapters,
-                updated_at: stamp(now),
-                ..study
-            })?;
-            result.id = Some(copy_id);
+            result.id = Some(studies.duplicate_chapter(id, chapter_id)?);
         }
         StudyCommand::RemoveChapter { id, chapter_id } => {
-            let Some((study, index)) = studies.find(id).and_then(|study| {
-                let index = study.chapters.iter().position(|c| c.id == *chapter_id)?;
-                Some((study.clone(), index))
-            }) else {
-                return Err(CoreError::new("That chapter no longer exists."));
-            };
-            if study.chapters.len() == 1 {
-                return Err(CoreError::new("A study must keep at least one chapter."));
-            }
-            let mut chapters = study.chapters.clone();
-            // The chapter found alone: a stored study whose chapters share an id kept none.
-            chapters.remove(index);
-            let pick = index.min(chapters.len() - 1);
-            result.id = Some(chapters[pick].id.clone());
-            studies.commit(restructured(study, chapters, now))?;
+            result.id = Some(studies.remove_chapter(id, chapter_id)?);
         }
         StudyCommand::MoveChapter {
             id,
             chapter_id,
             index,
         } => {
-            let Some(study) = studies.find(id).cloned() else {
-                return Err(CoreError::new("That study no longer exists."));
-            };
-            let mut chapters = study.chapters.clone();
-            let Some(from) = chapters.iter().position(|c| c.id == *chapter_id) else {
-                return Err(CoreError::new("That chapter no longer exists."));
-            };
-            let to = (*index as usize).min(chapters.len() - 1);
-            if from != to {
-                let moved = chapters.remove(from);
-                chapters.insert(to, moved);
-                studies.commit(restructured(study, chapters, now))?;
-            }
+            studies.move_chapter(id, chapter_id, *index)?;
             result.id = Some(chapter_id.clone());
         }
         StudyCommand::RestoreChapter { id, chapter, index } => {
-            let Some(study) = studies.find(id).cloned() else {
-                return Err(CoreError::new("That study no longer exists."));
-            };
-            if study.chapter(&chapter.id).is_none() {
-                // The chapter comes back from the app: it must still read as a study's chapter.
-                if study.chapters.len() >= MAX_CHAPTERS
-                    || !kchess_domain::tree::valid_pgn(&chapter.pgn)
-                {
-                    return Err(CoreError::new("That chapter cannot be restored."));
-                }
-                let mut chapters = study.chapters.clone();
-                chapters.insert((*index as usize).min(chapters.len()), chapter.clone());
-                studies.commit(restructured(study, chapters, now))?;
-            }
+            studies.restore_chapter(id, chapter, *index)?;
             result.id = Some(chapter.id.clone());
         }
         StudyCommand::MarkCloud {
@@ -495,26 +357,16 @@ pub(crate) fn study_command(
             baseline,
             chapters,
         } => {
-            // Chapters moved, added or removed while the upload was on its way are not on
-            // Lichess: the next upload is a copy rather than writing them over these by index.
-            let structure_changed = !chapters.is_empty()
-                && studies.find(id).is_some_and(|study| {
-                    !study
-                        .chapters
-                        .iter()
-                        .map(|chapter| &chapter.id)
-                        .eq(chapters.iter())
-                });
             let cloud = StudyCloud {
                 account: account.clone(),
                 id: remote_id.clone(),
                 downloaded_pgn: baseline.clone(),
-                structure_changed,
+                structure_changed: studies.restructured_since(id, chapters),
                 downloaded_at: Some(now),
                 // The upload's own time on Lichess is not known: the next check downloads.
                 lichess_modified: None,
             };
-            mark_cloud(&mut studies, id, cloud);
+            mark_cloud(studies, id, cloud);
         }
         StudyCommand::Offline {
             account,
@@ -522,7 +374,7 @@ pub(crate) fn study_command(
             chapters,
             modified,
         } => offline(
-            &mut studies,
+            studies,
             now,
             account,
             remote,
@@ -541,17 +393,7 @@ pub(crate) fn study_command(
                 studies.commit(study)?;
             }
         }
-        StudyCommand::Rename { id, name } => {
-            if let Some(study) = studies.find(id).cloned()
-                && !js::trim(name).is_empty()
-            {
-                studies.commit(Study {
-                    name: clean_name(name),
-                    updated_at: stamp(now),
-                    ..study
-                })?;
-            }
-        }
+        StudyCommand::Rename { id, name } => studies.rename(id, name)?,
         StudyCommand::Duplicate { id } => {
             if let Some(study) = studies.find(id) {
                 let name = format!("{} (copy)", js::slice_utf16(&study.name, 113));
@@ -560,7 +402,238 @@ pub(crate) fn study_command(
             }
         }
     }
-    finish_studies(db, studies, result, &original, incremental)
+    Ok(result)
+}
+
+/// A study to restore read as a stored one is, or None for another command.
+fn restored_study(command: &StudyCommand) -> Result<Option<Study>> {
+    let StudyCommand::Restore { study } = command else {
+        return Ok(None);
+    };
+    // Its chapters' ids must differ: a chapter is found, removed and opened by its id.
+    serde_json::to_value(study)
+        .ok()
+        .and_then(|study| decode_study(&study))
+        .filter(|study| {
+            let mut ids = HashSet::new();
+            study.chapters.iter().all(|chapter| ids.insert(&chapter.id))
+        })
+        .map(Some)
+        .ok_or_else(|| CoreError::new("That study cannot be restored."))
+}
+
+/// Each stored study's size in UTF-16 units, by its id.
+fn stored_sizes(db: &Connection) -> Result<HashMap<String, usize>> {
+    let stored_sizes: Vec<(String, i64)> = db
+        .prepare("SELECT id, textUnits FROM studies")
+        .sql()?
+        .query_map([], |row| Ok((row.get(0)?, row.get::<_, i64>(1)?)))
+        .sql()?
+        .collect::<std::result::Result<_, _>>()
+        .sql()?;
+    // A size no study can have (negative, or past one document) is damage: as `usize` it
+    // overflowed the sums below, a panic with the database held.
+    stored_sizes
+        .into_iter()
+        .map(|(id, units)| {
+            usize::try_from(units)
+                .ok()
+                .filter(|units| *units <= MAX_DOCUMENT)
+                .map(|units| (id, units))
+                .ok_or_else(|| CoreError::new(DAMAGED_STUDIES))
+        })
+        .collect()
+}
+
+/// The commands that change a study's chapters.
+impl Studies {
+    /// A chapter's moves saved (`chapter_id`, or the first chapter), and the study renamed; a
+    /// study not stored yet is made with that one chapter. Answers the study's id.
+    fn save(
+        &mut self,
+        name: &str,
+        pgn: &str,
+        id: Option<&str>,
+        chapter_id: Option<&str>,
+    ) -> Result<String> {
+        let name = clean_name(name);
+        if name.is_empty() {
+            return Err(CoreError::new("Name the study."));
+        }
+        let Some(old) = non_empty(id).and_then(|id| self.find(id).cloned()) else {
+            let chapter = ChapterInput {
+                name: name.clone(),
+                pgn: pgn.to_string(),
+            };
+            return self.save_chapters(&name, &[chapter], id);
+        };
+        let index = match non_empty(chapter_id) {
+            Some(chapter_id) => old.chapters.iter().position(|c| c.id == chapter_id),
+            None => Some(0),
+        };
+        let Some(index) = index.filter(|_| kchess_domain::tree::valid_pgn(pgn)) else {
+            return Err(CoreError::new("That chapter cannot be saved."));
+        };
+        let mut chapters = old.chapters.clone();
+        chapters[index].pgn = pgn.to_string();
+        let candidate = Study {
+            name,
+            pgn: chapters[0].pgn.clone(),
+            chapters,
+            updated_at: stamp(self.now),
+            ..old
+        };
+        self.commit(candidate)
+    }
+
+    /// The study renamed, unless the name is blank.
+    fn rename(&mut self, id: &str, name: &str) -> Result<()> {
+        if let Some(study) = self.find(id).cloned()
+            && !js::trim(name).is_empty()
+        {
+            self.commit(Study {
+                name: clean_name(name),
+                updated_at: stamp(self.now),
+                ..study
+            })?;
+        }
+        Ok(())
+    }
+
+    /// A chapter renamed, unless the name is blank.
+    fn rename_chapter(&mut self, id: &str, chapter_id: &str, name: &str) -> Result<()> {
+        if let Some(study) = self.find(id).cloned()
+            && !js::trim(name).is_empty()
+        {
+            let new_name = clean_name(name);
+            let mut chapters = study.chapters.clone();
+            for chapter in chapters.iter_mut().filter(|c| c.id == *chapter_id) {
+                chapter.name = new_name.clone();
+            }
+            self.commit(Study {
+                chapters,
+                updated_at: stamp(self.now),
+                ..study
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Whether the study's chapters are no longer `uploaded` (their ids, in order): moved,
+    /// added or removed while the upload was on its way, they are not on Lichess, so the next
+    /// upload is a copy rather than writing them over these by index.
+    fn restructured_since(&self, id: &str, uploaded: &[String]) -> bool {
+        !uploaded.is_empty()
+            && self.find(id).is_some_and(|study| {
+                !study
+                    .chapters
+                    .iter()
+                    .map(|chapter| &chapter.id)
+                    .eq(uploaded.iter())
+            })
+    }
+
+    /// An empty chapter added last. Answers its id.
+    fn add_chapter(&mut self, id: &str, name: &str) -> Result<Option<String>> {
+        let chapter_name = js::trim(name).to_string();
+        let Some(study) = self.find(id).filter(|_| !chapter_name.is_empty()) else {
+            return Err(CoreError::new("Name the new chapter."));
+        };
+        let (study_id, study_name) = (study.id.clone(), study.name.clone());
+        let mut chapters = inputs(&study.chapters);
+        chapters.push(ChapterInput {
+            name: chapter_name,
+            pgn: "*".into(),
+        });
+        self.save_chapters(&study_name, &chapters, Some(&study_id))?;
+        Ok(self
+            .find(&study_id)
+            .and_then(|saved| saved.chapters.last())
+            .map(|chapter| chapter.id.clone()))
+    }
+
+    /// A copy of a chapter added last. Answers its id.
+    fn duplicate_chapter(&mut self, id: &str, chapter_id: &str) -> Result<String> {
+        let Some((study, original)) = self
+            .find(id)
+            .and_then(|study| Some((study.clone(), study.chapter(chapter_id)?.clone())))
+        else {
+            return Err(CoreError::new("That chapter no longer exists."));
+        };
+        if study.chapters.len() >= MAX_CHAPTERS {
+            return Err(CoreError::new("A study can contain up to 64 chapters."));
+        }
+        let copy_id = random_uuid()?;
+        let mut chapters = study.chapters.clone();
+        chapters.push(StudyChapter {
+            id: copy_id.clone(),
+            name: format!("{} (copy)", js::slice_utf16(&original.name, 113)),
+            pgn: original.pgn,
+        });
+        self.commit(Study {
+            chapters,
+            updated_at: stamp(self.now),
+            ..study
+        })?;
+        Ok(copy_id)
+    }
+
+    /// A chapter removed, unless it is the study's last. Answers the id of the chapter that
+    /// takes its place.
+    fn remove_chapter(&mut self, id: &str, chapter_id: &str) -> Result<String> {
+        let Some((study, index)) = self.find(id).and_then(|study| {
+            let index = study.chapters.iter().position(|c| c.id == *chapter_id)?;
+            Some((study.clone(), index))
+        }) else {
+            return Err(CoreError::new("That chapter no longer exists."));
+        };
+        if study.chapters.len() == 1 {
+            return Err(CoreError::new("A study must keep at least one chapter."));
+        }
+        let mut chapters = study.chapters.clone();
+        // The chapter found alone: a stored study whose chapters share an id kept none.
+        chapters.remove(index);
+        let pick = index.min(chapters.len() - 1);
+        let next = chapters[pick].id.clone();
+        self.commit(restructured(study, chapters, self.now))?;
+        Ok(next)
+    }
+
+    /// A chapter moved to `index`, or last when that is past the end.
+    fn move_chapter(&mut self, id: &str, chapter_id: &str, index: u32) -> Result<()> {
+        let Some(study) = self.find(id).cloned() else {
+            return Err(CoreError::new("That study no longer exists."));
+        };
+        let mut chapters = study.chapters.clone();
+        let Some(from) = chapters.iter().position(|c| c.id == *chapter_id) else {
+            return Err(CoreError::new("That chapter no longer exists."));
+        };
+        let to = (index as usize).min(chapters.len() - 1);
+        if from != to {
+            let moved = chapters.remove(from);
+            chapters.insert(to, moved);
+            self.commit(restructured(study, chapters, self.now))?;
+        }
+        Ok(())
+    }
+
+    /// A removed chapter put back at `index`, unless the study has it again.
+    fn restore_chapter(&mut self, id: &str, chapter: &StudyChapter, index: u32) -> Result<()> {
+        let Some(study) = self.find(id).cloned() else {
+            return Err(CoreError::new("That study no longer exists."));
+        };
+        if study.chapter(&chapter.id).is_none() {
+            // The chapter comes back from the app: it must still read as a study's chapter.
+            if study.chapters.len() >= MAX_CHAPTERS || !kchess_domain::tree::valid_pgn(&chapter.pgn)
+            {
+                return Err(CoreError::new("That chapter cannot be restored."));
+            }
+            let mut chapters = study.chapters.clone();
+            chapters.insert((index as usize).min(chapters.len()), chapter.clone());
+            self.commit(restructured(study, chapters, self.now))?;
+        }
+        Ok(())
+    }
 }
 
 /// The stored study `id` linked to a Lichess study, in its place.

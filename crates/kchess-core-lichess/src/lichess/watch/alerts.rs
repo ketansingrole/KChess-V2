@@ -314,26 +314,7 @@ async fn run(watching: Watching, signals: Signals) {
         if now.swap(false, Ordering::SeqCst) {
             due.clear();
         }
-        let tours = match database
-            .read_async(|ctx| library::broadcast_alerts(ctx.host, ctx.db))
-            .await
-        {
-            Ok(alerts) => {
-                let mut tours: Vec<String> =
-                    alerts.into_iter().map(|alert| alert.tour_id).collect();
-                tours.sort();
-                tours.dedup();
-                tours
-            }
-            Err(cause) => {
-                host.log(
-                    Level::Warn,
-                    "broadcasts",
-                    &format!("Broadcast alerts unreadable: {}", cause.message),
-                );
-                Vec::new()
-            }
-        };
+        let tours = alerted_tours(&database, &*host).await;
         due.retain(|tour, _| tours.contains(tour));
         failures.retain(|tour, _| tours.contains(tour));
         for tour in &tours {
@@ -343,52 +324,7 @@ async fn run(watching: Watching, signals: Signals) {
             if due.get(tour).is_some_and(|at| *at > Instant::now()) {
                 continue;
             }
-            let next = match super::broadcast_tour(&lichess, tour).await {
-                Ok(detail) => {
-                    failures.remove(tour);
-                    let at = now_ms();
-                    let looked = database
-                        .write_async(move |ctx| look_at_broadcast(ctx.host, ctx.db, &detail, at))
-                        .await;
-                    match looked {
-                        Ok(seen) => {
-                            for started in seen.started {
-                                host.emit(CoreEvent::BroadcastRoundStarted(started));
-                            }
-                            if seen.changed {
-                                host.emit(CoreEvent::ProfileChanged(ProfileChange {
-                                    areas: vec![ProfileArea::Broadcasts],
-                                    origin: NOBODY,
-                                }));
-                            }
-                            seen.next
-                        }
-                        Err(cause) => {
-                            host.log(
-                                Level::Warn,
-                                "broadcasts",
-                                &format!("Broadcast alerts not saved: {}", cause.message),
-                            );
-                            RETRY
-                        }
-                    }
-                }
-                Err(cause) => {
-                    let failed = failures.entry(tour.clone()).or_default();
-                    *failed += 1;
-                    if !cause.aborted {
-                        host.log(
-                            Level::Warn,
-                            "broadcasts",
-                            &format!(
-                                "Broadcast unavailable for its alert: {tour} {}",
-                                cause.message
-                            ),
-                        );
-                    }
-                    retry_after(*failed)
-                }
-            };
+            let next = look_at_tour(&database, &lichess, &*host, tour, &mut failures).await;
             due.insert(tour.clone(), Instant::now() + next);
         }
         served.store(serving, Ordering::SeqCst);
@@ -405,6 +341,87 @@ async fn run(watching: Watching, signals: Signals) {
                     None => std::future::pending().await,
                 }
             } => {}
+        }
+    }
+}
+
+/// The tournaments with an alert, each once; none when the alerts cannot be read.
+async fn alerted_tours(database: &Arc<Database>, host: &dyn Host) -> Vec<String> {
+    match database
+        .read_async(|ctx| library::broadcast_alerts(ctx.host, ctx.db))
+        .await
+    {
+        Ok(alerts) => {
+            let mut tours: Vec<String> = alerts.into_iter().map(|alert| alert.tour_id).collect();
+            tours.sort();
+            tours.dedup();
+            tours
+        }
+        Err(cause) => {
+            host.log(
+                Level::Warn,
+                "broadcasts",
+                &format!("Broadcast alerts unreadable: {}", cause.message),
+            );
+            Vec::new()
+        }
+    }
+}
+
+/// Looks at an alerted tournament on Lichess and applies what it finds to its alerts, telling
+/// the rounds that went live. Answers when to look again: later after each failure in a row,
+/// which `failures` counts.
+async fn look_at_tour(
+    database: &Arc<Database>,
+    lichess: &Lichess,
+    host: &dyn Host,
+    tour: &str,
+    failures: &mut HashMap<String, u32>,
+) -> Duration {
+    match super::broadcast_tour(lichess, tour).await {
+        Ok(detail) => {
+            failures.remove(tour);
+            let at = now_ms();
+            let looked = database
+                .write_async(move |ctx| look_at_broadcast(ctx.host, ctx.db, &detail, at))
+                .await;
+            match looked {
+                Ok(seen) => {
+                    for started in seen.started {
+                        host.emit(CoreEvent::BroadcastRoundStarted(started));
+                    }
+                    if seen.changed {
+                        host.emit(CoreEvent::ProfileChanged(ProfileChange {
+                            areas: vec![ProfileArea::Broadcasts],
+                            origin: NOBODY,
+                        }));
+                    }
+                    seen.next
+                }
+                Err(cause) => {
+                    host.log(
+                        Level::Warn,
+                        "broadcasts",
+                        &format!("Broadcast alerts not saved: {}", cause.message),
+                    );
+                    RETRY
+                }
+            }
+        }
+        Err(cause) => {
+            let failed = failures.entry(tour.to_string()).or_default();
+            *failed += 1;
+            if !cause.aborted {
+                host.log(
+                    Level::Warn,
+                    "broadcasts",
+                    &format!(
+                        "Broadcast unavailable for its alert: {tour} {}",
+                        cause.message
+                    ),
+                );
+            }
+            retry_after(*failed)
         }
     }
 }
