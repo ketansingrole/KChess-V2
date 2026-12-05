@@ -64,6 +64,7 @@ crates/
   kchess-page-history/   The History page
   kchess-page-insights/  The Insights page: an account's or a downloaded player's games broken down
   kchess-page-database/  The Database page: a game database's games, searched and opened
+  kchess-page-friends/   The Following page: the Lichess players followed, their games and timeline
   kchess-page-local/     The Over the board page and its chess clock
   kchess-page-practice/  The Practice page: drills, endgames, openings, your mistakes, Guess the move
   kchess-page-puzzles/   The Puzzles page: training, the daily puzzle, Puzzle Rush, stats, history

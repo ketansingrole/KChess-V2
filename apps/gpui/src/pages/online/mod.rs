@@ -809,8 +809,10 @@ impl PageView for OnlinePage {
     }
 
     fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
-        if let Link::Challenge(id) = link {
-            open_challenge(&id, window, cx);
+        match link {
+            Link::Challenge(id) => open_challenge(&id, window, cx),
+            Link::ChallengePlayer(username) => self.challenge(&username, window, cx),
+            _ => {}
         }
     }
 
@@ -924,12 +926,10 @@ fn ask_reconnect(account: String, window: &mut Window, cx: &mut App) {
     );
 }
 
-/// Challenge a player to a casual game on Lichess.
+/// Challenge a player to a casual game on Lichess: what a page crate, which names no other page,
+/// asks for with `Link::ChallengePlayer`.
 pub fn challenge(username: &str, window: &mut Window, cx: &mut App) {
-    let username = username.to_string();
-    crate::shell::show::<OnlinePage>(window, cx, move |page, window, cx| {
-        page.challenge(&username, window, cx)
-    });
+    kchess_ui_nav::link::follow(Link::ChallengePlayer(username.to_string()), window, cx);
 }
 
 /// Challenge a player, rated or casual.

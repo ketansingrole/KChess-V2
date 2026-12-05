@@ -17,7 +17,6 @@
 use kchess_hack as _;
 
 mod account_menu;
-mod activity;
 mod assets;
 mod background;
 #[cfg(feature = "bench")]
@@ -63,7 +62,7 @@ use kchess_ui_app::{
 };
 // The board and the games on it (`crates/kchess-ui-board`).
 use kchess_ui_board::{
-    ai, board, engine_view, export, game, game_db, microphone, notation, player_search,
+    activity, ai, board, engine_view, export, game, game_db, microphone, notation, player_search,
     position_engine, puzzle_db, rating_history, room, sound, voice, widgets,
 };
 // The pages as the shell drives them (`crates/kchess-ui-nav`).

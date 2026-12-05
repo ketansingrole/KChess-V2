@@ -53,6 +53,8 @@ kchess-page-insights.workspace = true
 kchess-page-analysis.workspace = true
 # The Database page (`crates/kchess-page-database`).
 kchess-page-database.workspace = true
+# The Following page (`crates/kchess-page-friends`).
+kchess-page-friends.workspace = true
 # The Home page (`crates/kchess-page-home`).
 kchess-page-home.workspace = true
 # The Over the board page (`crates/kchess-page-local`).
@@ -148,6 +150,8 @@ kchess-page-history = { workspace = true, features = ["test-support"] }
 kchess-page-insights = { workspace = true, features = ["test-support"] }
 kchess-page-analysis = { workspace = true, features = ["test-support"] }
 kchess-page-database = { workspace = true, features = ["test-support"] }
+# The Following page's record against a player, which the end-to-end tests read.
+kchess-page-friends = { workspace = true, features = ["test-support"] }
 # The Home page's Lichess activity card, which the end-to-end tests read.
 kchess-page-home = { workspace = true, features = ["test-support"] }
 # The Over the board page's turned faces and saved game, which the end-to-end tests read.

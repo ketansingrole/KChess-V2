@@ -26,12 +26,11 @@ const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 
 const REPLIES: [(&str, &str); 3] = [("e2e4", "e7e5"), ("g1f3", "b8c6"), ("f1c4", "g8f6")];
 const KEEP_ALIVE: Duration = Duration::from_secs(5);
 
-/// Frank's activity fails while this is set, and Racing Kings' leaderboard while the other is:
-/// each for the one test that tries a failed load again, which sets it until it has seen the
-/// failure. (Failing only the first request lost the failure whenever the page asked twice, a
-/// later load replacing the failed one: Windows CI timed out waiting for Try again.) Only those
-/// tests ask for frank or Racing Kings, so the process-wide switch is theirs alone.
-pub static FRANK_FAILS: AtomicBool = AtomicBool::new(false);
+/// Racing Kings' leaderboard fails while this is set: for the one test that tries a failed load
+/// again, which sets it until it has seen the failure. (Failing only the first request lost the
+/// failure whenever the page asked twice, a later load replacing the failed one: Windows CI timed
+/// out waiting for Try again.) Only that test asks for Racing Kings, so the process-wide switch
+/// is its alone.
 pub static RACING_KINGS_FAILS: AtomicBool = AtomicBool::new(false);
 /// How many analyses Lichess's engine host was asked for, as an engine registered there.
 pub static ENGINE_ANALYSES: AtomicUsize = AtomicUsize::new(0);
@@ -418,16 +417,12 @@ fn public_accounts(request: &Request, out: &mut TcpStream) -> Option<std::io::Re
             &json!({ "server": { "date": "2026-11-30T16:36:04Z", "commit": "090c812efcf2" } }),
         ));
     }
-    // A player's activity is public too: a few weeks of it, which each name staggers. Frank's
-    // fails while `FRANK_FAILS` is set (a failed timeline tried again).
+    // A player's activity is public too: a few weeks of it, which each name staggers.
     if let Some(name) = request
         .path()
         .strip_prefix("/api/user/")
         .and_then(|rest| rest.strip_suffix("/activity"))
     {
-        if name == "frank" && FRANK_FAILS.load(Ordering::SeqCst) {
-            return Some(refuse(out, &json!({ "error": "Not now" })));
-        }
         return Some(reply(out, &activity(name)));
     }
     // Profiles are public: many at once, by the comma-separated names in the body.
@@ -538,17 +533,15 @@ fn public_rankings(
     out: &mut TcpStream,
 ) -> Option<std::io::Result<()>> {
     // Presence is public: a row for each player asked about, as Lichess answers, none online but
-    // `COMES_ONLINE` and `COMES_ONLINE_ON_WATCH` once each has come.
+    // `COMES_ONLINE_ON_WATCH` once it has come.
     if request.path() == "/api/users/status" {
         let asked = request.query("ids").unwrap_or_default().replace("%2C", ",");
         let rows: Vec<Value> = asked
             .split(',')
             .filter(|name| !name.is_empty())
             .map(|name| {
-                let online = (name.eq_ignore_ascii_case(COMES_ONLINE)
-                    && COMES_ONLINE_NOW.load(Ordering::SeqCst))
-                    || (name.eq_ignore_ascii_case(COMES_ONLINE_ON_WATCH)
-                        && COMES_ONLINE_ON_WATCH_NOW.load(Ordering::SeqCst));
+                let online = name.eq_ignore_ascii_case(COMES_ONLINE_ON_WATCH)
+                    && COMES_ONLINE_ON_WATCH_NOW.load(Ordering::SeqCst);
                 // The watched player is playing, which is all Watch needs to find their game.
                 let playing = name.eq_ignore_ascii_case(WATCHED_PLAYER);
                 json!({
@@ -2787,10 +2780,7 @@ pub static HELD_ARENA_RELEASED: AtomicBool = AtomicBool::new(false);
 pub const HELD_ARENA_B: &str = "kcHeldA2";
 pub static HELD_ARENA_B_ASKED: AtomicBool = AtomicBool::new(false);
 pub static HELD_ARENA_B_RELEASED: AtomicBool = AtomicBool::new(false);
-/// A player only one test follows, online once `COMES_ONLINE_NOW` is set.
-pub const COMES_ONLINE: &str = "Ollie";
-pub static COMES_ONLINE_NOW: AtomicBool = AtomicBool::new(false);
-/// `COMES_ONLINE` for the one test of Watch's followed players, online once its switch is set.
+/// A player only the one test of Watch's followed players follows, online once its switch is set.
 pub const COMES_ONLINE_ON_WATCH: &str = "Wanda";
 pub static COMES_ONLINE_ON_WATCH_NOW: AtomicBool = AtomicBool::new(false);
 pub const STUDY: &str = "kcStudy1";

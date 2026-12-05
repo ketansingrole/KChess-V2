@@ -1002,11 +1002,6 @@ impl PageView for HistoryPage {
     }
 }
 
-/// Game history's Lichess tab showing one account's games.
-pub fn open_account(account: &str, window: &mut Window, cx: &mut App) {
-    kchess_ui_nav::link::follow(Link::LichessAccount(account.to_string()), window, cx);
-}
-
 /// Game history's Lichess tab.
 pub fn open_lichess(window: &mut Window, cx: &mut App) {
     kchess_ui_nav::link::follow(Link::LichessGames, window, cx);
@@ -1184,7 +1179,7 @@ mod tests {
         assert_eq!(source(&mut app), super::Source::Lichess);
         app.with_window(|window, cx| follow(Link::PlayedGame("g".into()), window, cx));
         assert_eq!(source(&mut app), super::Source::Computer);
-        app.with_window(|window, cx| super::open_account("alice", window, cx));
+        app.with_window(|window, cx| follow(Link::LichessAccount("alice".into()), window, cx));
         let account = app.with_window(|_, cx| page.read(cx).lichess.account.clone());
         assert_eq!(
             (source(&mut app), account.as_str()),

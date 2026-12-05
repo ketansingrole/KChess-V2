@@ -3,7 +3,7 @@
 use super::*;
 
 /// The players the connected accounts follow on Lichess, to add.
-pub struct ImportDialog {
+pub(crate) struct ImportDialog {
     /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     report: Option<FollowingReport>,
@@ -52,6 +52,22 @@ impl ImportDialog {
         cx.notify();
     }
 
+    /// Why Lichess could not say who the accounts follow, as the dialog shows it.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(super) fn error(&self) -> Option<String> {
+        self.loading.error().map(ToString::to_string)
+    }
+
+    /// The accounts that could not read who they follow, as the dialog names them.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(super) fn problems(&self) -> Vec<String> {
+        self.report
+            .iter()
+            .flat_map(|report| &report.problems)
+            .map(|problem| problem.account.clone())
+            .collect()
+    }
+
     fn candidates(&self, cx: &App) -> Vec<FollowedUser> {
         let needle = self.filter.read(cx).value().trim().to_lowercase();
         self.report
@@ -83,7 +99,7 @@ impl ImportDialog {
             && candidates
                 .iter()
                 .all(|user| self.selected.contains(&user.username));
-        let several = crate::accounts::handle(cx).read(cx).connected().len() > 1;
+        let several = accounts::handle(cx).read(cx).connected().len() > 1;
         v_flex()
             .gap(px(8.))
             .child(
@@ -221,7 +237,7 @@ impl ImportDialog {
         removed: usize,
         palette: &Palette,
         cx: &Context<Self>,
-    ) -> Stateful<Div> {
+    ) -> impl IntoElement {
         div()
             .id("import-removed")
             .role(Role::Button)
@@ -240,6 +256,7 @@ impl ImportDialog {
                 "{} {removed} you removed earlier",
                 if self.show_removed { "Hide" } else { "Show" }
             ))
+            .test_support()
     }
 }
 
@@ -262,7 +279,7 @@ impl Render for ImportDialog {
             h_flex()
                 .gap(px(8.))
                 .text_color(palette.text_muted)
-                .child(crate::widgets::spinner(px(14.)))
+                .child(widgets::spinner(px(14.)))
                 .child("Asking Lichess…")
                 .into_any_element()
         } else if self.report.is_some() {
@@ -281,7 +298,7 @@ impl Render for ImportDialog {
                     .gap(px(8.))
                     .p(px(12.))
                     .rounded(radii::BOX)
-                    .bg(crate::theme::tint(palette.warning, 12.))
+                    .bg(kchess_ui::theme::tint(palette.warning, 12.))
                     .text_size(px(13.))
                     .child(icon("triangle-alert").size(px(14.)))
                     .child(format!(
@@ -317,7 +334,7 @@ impl Render for ImportDialog {
                             .disabled(count == 0)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 let names: Vec<String> = this.selected.iter().cloned().collect();
-                                crate::accounts::handle(cx)
+                                accounts::handle(cx)
                                     .update(cx, |accounts, cx| accounts.import(names, window, cx));
                                 window.close_dialog(cx);
                             })),
