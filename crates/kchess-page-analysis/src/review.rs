@@ -108,6 +108,10 @@ pub(crate) struct ReviewState {
     pub request_error: Option<String>,
     /// Asked for in this visit and not started yet: another review is ahead of it.
     requested: String,
+    /// The latest review asked for (`request_review`), until another document takes the board:
+    /// a request for the game before, answered after it (a Lichess game is looked up first), put
+    /// that game's review, or why it failed, on the new one.
+    pub requests: crate::loading::Epoch,
     /// The review whose player's mistakes were saved for practice.
     saved_mistakes: String,
     /// Sides asked for that had nothing to add, by review.
@@ -409,6 +413,7 @@ impl AnalysisPage {
             return;
         }
         self.review.requested = self.mainline_key();
+        let turn = self.review.requests.start();
         self.search.stop(false, cx);
         let origin = self.review.origin.clone().unwrap_or_default();
         let request = ReviewRequest {
@@ -429,6 +434,7 @@ impl AnalysisPage {
         cx.spawn(async move |this, cx| {
             let asked = asked.await;
             this.update(cx, |this, cx| {
+                let current = this.review.requests.is_current(turn);
                 match asked {
                     Ok(stored) => {
                         let key = stored.as_ref().map(|stored| stored.key.clone());
@@ -438,7 +444,9 @@ impl AnalysisPage {
                                 cx.notify();
                             });
                         }
-                        this.review.shown = key.unwrap_or(fallback);
+                        if current {
+                            this.review.shown = key.unwrap_or(fallback);
+                        }
                     }
                     Err(cause) => {
                         crate::log::write(
@@ -446,8 +454,10 @@ impl AnalysisPage {
                             "analysis",
                             &format!("Review request failed: {}", cause.message),
                         );
-                        this.review.requested.clear();
-                        this.review.request_error = Some(cause.message);
+                        if current {
+                            this.review.requested.clear();
+                            this.review.request_error = Some(cause.message);
+                        }
                     }
                 }
                 this.reviewed(cx);

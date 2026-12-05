@@ -1014,6 +1014,8 @@ impl AnalysisPage {
         self.chapter.clear();
         self.study_pgn.clear();
         self.review.origin = None;
+        // A review asked for the game before is not this one's.
+        self.review.requests.invalidate();
     }
 
     /* ── Studies ──────────────────────────────────────────────────────── */
