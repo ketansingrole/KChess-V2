@@ -176,7 +176,8 @@ pub(crate) fn listed(value: &impl Serialize) -> Result<Value, String> {
 /// A method's answer as it crosses to the caller.
 #[doc(hidden)]
 pub(crate) fn answer(value: impl Serialize) -> Result<Value, CoreError> {
-    serde_json::to_value(value).map_err(|cause| CoreError::wrap("core result encoding", cause))
+    serde_json::to_value(value)
+        .map_err(|cause| CoreError::wrap("Could not send the answer.", cause))
 }
 
 /// Declares the core's methods, grouped by area: each line names the typed call, the method,

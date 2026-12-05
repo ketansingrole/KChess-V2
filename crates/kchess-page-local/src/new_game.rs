@@ -225,6 +225,73 @@ fn chosen_clock(row: usize, odds: &str) -> Option<LocalClock> {
     })
 }
 
+impl NewGame {
+    /// Chess960's position number, with a random one.
+    fn render_chess960(&self, cx: &Context<Self>, palette: &Palette) -> Div {
+        h_flex()
+            .items_end()
+            .gap(px(8.))
+            .child(
+                widgets::field(
+                    "Position number (0–959)",
+                    Input::new(&self.number).aria_label("Position number (0–959)"),
+                    self.number960(cx)
+                        .is_none()
+                        .then(|| "Enter a number from 0 to 959".into()),
+                    palette,
+                )
+                .flex_1(),
+            )
+            .child(
+                Button::new("random-960")
+                    .outline()
+                    .icon(icon("shuffle"))
+                    .label("Random")
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        let Some(n) = crate::game::drawn(kchess_games::random_chess960()) else {
+                            return;
+                        };
+                        this.number
+                            .update(cx, |input, cx| input.set_value(n.to_string(), window, cx));
+                        cx.notify();
+                    })),
+            )
+    }
+
+    /// The clock, and Black's minutes for odds (none without a clock).
+    fn render_clock_fields(&self, no_clock: bool, palette: &Palette) -> Div {
+        h_flex()
+            .gap(px(12.))
+            .items_start()
+            .child(
+                widgets::field(
+                    "Clock",
+                    Select::new(&self.clock).accessibility_label("Clock"),
+                    None,
+                    palette,
+                )
+                .flex_1(),
+            )
+            .child(
+                widgets::field(
+                    "Black's minutes (odds)",
+                    Input::new(&self.odds)
+                        .aria_label("Black's minutes (odds)")
+                        .disabled(no_clock),
+                    None,
+                    palette,
+                )
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .text_color(palette.text_muted)
+                        .child("Leave empty for equal time"),
+                )
+                .flex_1(),
+            )
+    }
+}
+
 impl Render for NewGame {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
@@ -253,39 +320,7 @@ impl Render for NewGame {
                 })),
             )
             .when(variant == Variant::Chess960, |form| {
-                form.child(
-                    h_flex()
-                        .items_end()
-                        .gap(px(8.))
-                        .child(
-                            widgets::field(
-                                "Position number (0–959)",
-                                Input::new(&self.number).aria_label("Position number (0–959)"),
-                                self.number960(cx)
-                                    .is_none()
-                                    .then(|| "Enter a number from 0 to 959".into()),
-                                &palette,
-                            )
-                            .flex_1(),
-                        )
-                        .child(
-                            Button::new("random-960")
-                                .outline()
-                                .icon(icon("shuffle"))
-                                .label("Random")
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    let Some(n) =
-                                        crate::game::drawn(kchess_games::random_chess960())
-                                    else {
-                                        return;
-                                    };
-                                    this.number.update(cx, |input, cx| {
-                                        input.set_value(n.to_string(), window, cx)
-                                    });
-                                    cx.notify();
-                                })),
-                        ),
-                )
+                form.child(self.render_chess960(cx, &palette))
             })
             .when(variant != Variant::Chess960, |form| {
                 form.child(widgets::field(
@@ -295,37 +330,7 @@ impl Render for NewGame {
                     &palette,
                 ))
             })
-            .child(
-                h_flex()
-                    .gap(px(12.))
-                    .items_start()
-                    .child(
-                        widgets::field(
-                            "Clock",
-                            Select::new(&self.clock).accessibility_label("Clock"),
-                            None,
-                            &palette,
-                        )
-                        .flex_1(),
-                    )
-                    .child(
-                        widgets::field(
-                            "Black's minutes (odds)",
-                            Input::new(&self.odds)
-                                .aria_label("Black's minutes (odds)")
-                                .disabled(no_clock),
-                            None,
-                            &palette,
-                        )
-                        .child(
-                            div()
-                                .text_size(px(13.))
-                                .text_color(palette.text_muted)
-                                .child("Leave empty for equal time"),
-                        )
-                        .flex_1(),
-                    ),
-            )
+            .child(self.render_clock_fields(no_clock, &palette))
             .child(
                 h_flex()
                     .justify_end()

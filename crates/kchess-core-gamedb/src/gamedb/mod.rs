@@ -637,7 +637,7 @@ impl GameDbService {
         self.write_run("import", &id, |running| async move {
             let id = target_id;
             std::fs::create_dir_all(&self.inner.dir)
-                .map_err(|e| CoreError::wrap("Could not create the databases folder", e))?;
+                .map_err(|e| CoreError::wrap("Could not create the databases folder.", e))?;
             let target = match into {
                 Some(_) => import::Target::Existing {
                     file: self.inner.file(&id),
@@ -760,7 +760,7 @@ impl GameDbService {
             edit::Into::New(name) => {
                 let id = new_id(&name);
                 std::fs::create_dir_all(&self.inner.dir)
-                    .map_err(|e| CoreError::wrap("Could not create the databases folder", e))?;
+                    .map_err(|e| CoreError::wrap("Could not create the databases folder.", e))?;
                 let target = self
                     .inner
                     .new_target(&id, name, DatabaseSource::Imported, None);
@@ -995,7 +995,7 @@ impl GameDbService {
                 .prefix(COPY_PREFIX)
                 .suffix(".pgn")
                 .tempfile_in(&dir)
-                .map_err(|cause| CoreError::wrap("Could not copy the games", cause))?;
+                .map_err(|cause| CoreError::wrap("Could not copy the games.", cause))?;
             {
                 let db = schema::open_read(&from_file)?;
                 let cancelled = || reporter.cancel.is_cancelled();
@@ -1004,7 +1004,7 @@ impl GameDbService {
             }
             let file = copy
                 .reopen()
-                .map_err(|cause| CoreError::wrap("Could not copy the games", cause))?;
+                .map_err(|cause| CoreError::wrap("Could not copy the games.", cause))?;
             let total_bytes = file.metadata().map_or(0, |meta| meta.len());
             let input = import::Input {
                 reader: file,
@@ -1060,7 +1060,7 @@ impl GameDbService {
         let (file, profile) = (self.inner.file(id), self.inner.profile.clone());
         tokio::task::spawn_blocking(move || {
             let path = PathBuf::from(path);
-            let unwritable = |cause| CoreError::wrap("Could not save the games there", cause);
+            let unwritable = |cause| CoreError::wrap("Could not save the games there.", cause);
             let folder = path
                 .parent()
                 .ok_or_else(|| CoreError::new("Could not save the games there"))?;
@@ -1080,7 +1080,7 @@ impl GameDbService {
                 edit::write_pgn(&db, &ids, &mut writer, &|| false)?
             };
             out.persist(&path)
-                .map_err(|cause| CoreError::wrap("Could not save the games there", cause.error))?;
+                .map_err(|cause| CoreError::wrap("Could not save the games there.", cause.error))?;
             Ok(written)
         })
         .await
@@ -1477,11 +1477,11 @@ pub(crate) fn write_database(data_dir: &Path, name: &str, pgn: &str) -> Result<S
             false
         }
     }
-    let source = tempfile::tempdir().map_err(|e| CoreError::wrap("No temporary folder", e))?;
+    let source = tempfile::tempdir().map_err(|e| CoreError::wrap("No temporary folder.", e))?;
     let path = source.path().join("games.pgn");
-    std::fs::write(&path, pgn).map_err(|e| CoreError::wrap("Could not write the games", e))?;
+    std::fs::write(&path, pgn).map_err(|e| CoreError::wrap("Could not write the games.", e))?;
     let dir = data_dir.join("databases");
-    std::fs::create_dir_all(&dir).map_err(|e| CoreError::wrap("No databases folder", e))?;
+    std::fs::create_dir_all(&dir).map_err(|e| CoreError::wrap("No databases folder.", e))?;
     let id = new_id(name);
     let file = dir.join(format!("{id}.{}", schema::EXTENSION));
     let target = import::Target::New {

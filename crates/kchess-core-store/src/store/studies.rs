@@ -61,7 +61,8 @@ pub(crate) fn study_text(study: &Study) -> String {
 /// Stores `study` at `position` with its stored size `units`: its row without its chapters, which
 /// are rows of their own (`study_chapters`), so no two of them share an id.
 pub(crate) fn store_study(db: &Connection, study: &Study, position: i64, units: i64) -> Result<()> {
-    let mut body = serde_json::to_value(study).map_err(|cause| CoreError::wrap("study", cause))?;
+    let mut body = serde_json::to_value(study)
+        .map_err(|cause| CoreError::wrap("Could not save the study.", cause))?;
     if let Some(fields) = body.as_object_mut() {
         fields.remove("chapters");
     }
@@ -78,8 +79,8 @@ pub(crate) fn store_study(db: &Connection, study: &Study, position: i64, units: 
     )
     .sql()?;
     for (place, chapter) in study.chapters.iter().enumerate() {
-        let chapter =
-            serde_json::to_value(chapter).map_err(|cause| CoreError::wrap("chapter", cause))?;
+        let chapter = serde_json::to_value(chapter)
+            .map_err(|cause| CoreError::wrap("Could not save the chapter.", cause))?;
         db.execute(
             "INSERT INTO study_chapters (study, id, position, body) VALUES (?1, ?2, ?3, ?4)",
             params![

@@ -86,7 +86,8 @@ impl Credentials {
         }
         let key = self.key(true)?;
         let mut nonce = [0u8; NONCE];
-        getrandom::fill(&mut nonce).map_err(|e| CoreError::wrap("credential nonce", e))?;
+        getrandom::fill(&mut nonce)
+            .map_err(|e| CoreError::wrap("The credential could not be encrypted.", e))?;
         let sealed = cipher(&key)
             .encrypt(&nonce.into(), plain.as_bytes())
             .map_err(|_| CoreError::new("The credential could not be encrypted."))?;
@@ -135,7 +136,8 @@ impl Credentials {
             }
             None => {
                 let mut bytes = [0u8; 32];
-                getrandom::fill(&mut bytes).map_err(|e| CoreError::wrap("credential key", e))?;
+                getrandom::fill(&mut bytes)
+                    .map_err(|e| CoreError::wrap("Could not create the credential key.", e))?;
                 let created = kchess_delta::hex(&bytes);
                 self.keys.write(&created)?;
                 // A store that dropped the key silently would leave the token unreadable.
@@ -173,14 +175,17 @@ fn unhex(text: &str) -> Option<[u8; 32]> {
 /// left the profile's id empty, and every saved login unreadable.
 fn write_private(path: &Path, text: &str) -> Result<()> {
     kchess_host::disk::write_private(path, text.as_bytes())
-        .map_err(|e| CoreError::wrap("credential file", e))
+        .map_err(|e| CoreError::wrap("Could not read or save the credential key.", e))
 }
 
 fn read_optional(path: &Path) -> Result<Option<String>> {
     match std::fs::read_to_string(path) {
         Ok(text) => Ok(Some(text.trim().to_string())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(CoreError::wrap("credential file", e)),
+        Err(e) => Err(CoreError::wrap(
+            "Could not read or save the credential key.",
+            e,
+        )),
     }
 }
 
@@ -198,7 +203,8 @@ impl SystemKeys {
             None if !create => return Ok(None),
             None => {
                 let mut bytes = [0u8; 16];
-                getrandom::fill(&mut bytes).map_err(|e| CoreError::wrap("credential id", e))?;
+                getrandom::fill(&mut bytes)
+                    .map_err(|e| CoreError::wrap("Could not create the credential key.", e))?;
                 let id = kchess_delta::hex(&bytes);
                 write_private(&path, &id)?;
                 id

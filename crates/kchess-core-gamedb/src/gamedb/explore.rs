@@ -341,7 +341,7 @@ fn read_game(row: &rusqlite::Row<'_>, batch: &mut Batch) -> Result<()> {
     let start = batch.moves.len();
     let moves = row.get_ref(2).sql()?.as_blob();
     batch.moves.extend_from_slice(
-        moves.map_err(|e| CoreError::wrap("A game's moves could not be read", e))?,
+        moves.map_err(|e| CoreError::wrap("A game's moves could not be read.", e))?,
     );
     batch.games.push(Game {
         id: row.get(0).sql()?,

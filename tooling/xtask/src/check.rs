@@ -96,23 +96,27 @@ fn unwrap_free_roots(metadata: &serde_json::Value) -> Vec<String> {
     roots
 }
 
-/// The attribute every headless crate's root holds (`headless_roots`): a function over
-/// `too-many-lines-threshold` (`clippy.toml`) lines of code fails the clippy runs, outside tests.
+/// The attribute every crate's root but tooling's and the hack's holds (`long_function_roots`): a
+/// function over `too-many-lines-threshold` (`clippy.toml`) lines of code fails the clippy runs,
+/// outside tests.
 #[cfg(test)]
 const WARN_LONG: &str = "#![cfg_attr(not(test), warn(clippy::too_many_lines))]";
 
-/// The roots of the headless crates (`members::headless`): each library's, and a shipped
-/// program's programs. The app, its UI crates and libraries, and tooling leave the lint off.
+/// The roots held to `WARN_LONG`: each member's library and each program of the app and the
+/// shipped programs, the headless core's and the app's UI crates, pages and libraries alike, and
+/// the stand-in Lichess. Only xtask, which runs tools step by step, and the hack, which holds no
+/// code, leave the lint off.
 #[cfg(test)]
-fn headless_roots(metadata: &serde_json::Value) -> Vec<String> {
+fn long_function_roots(metadata: &serde_json::Value) -> Vec<String> {
     let repo = Path::new(metadata["workspace_root"].as_str().unwrap_or_default());
     let mut roots = Vec::new();
     for package in metadata["packages"].as_array().into_iter().flatten() {
         let name = package["name"].as_str().unwrap_or_default();
-        if !members::headless(name) {
+        let role = members::role(name);
+        if name == "xtask" || role == members::Role::Hack {
             continue;
         }
-        let program = members::role(name) == members::Role::Program;
+        let program = matches!(role, members::Role::Program | members::Role::App);
         for target in package["targets"].as_array().into_iter().flatten() {
             let kind = target["kind"][0].as_str().unwrap_or_default();
             if kind == "lib" || (kind == "bin" && program) {
@@ -1508,7 +1512,8 @@ checksum = "aa"
                 "kchess-ui-audio".to_string(),
                 "kchess-ui-board".to_string(),
                 "kchess-ui-explorer".to_string(),
-                "kchess-ui-nav".to_string()
+                "kchess-ui-nav".to_string(),
+                "kchess-ui-reader".to_string()
             ])
         );
     }
@@ -1520,17 +1525,18 @@ checksum = "aa"
         assert!(!with_app_tests(&["--without-app-tests".to_string()]));
     }
 
-    /// Every headless crate's root warns on functions over the line limit outside its tests, so
-    /// the clippy runs `check-fast` and `check` share keep the core's functions short.
+    /// Every crate's root but xtask's and the hack's warns on functions over the line limit
+    /// outside its tests, so the clippy runs `check-fast` and `check` share keep the core's
+    /// functions and the app's short.
     #[test]
-    fn every_headless_root_warns_on_long_functions() {
+    fn every_root_warns_on_long_functions() {
         let text = output(
             "cargo",
             &["metadata", "--no-deps", "--format-version", "1", "--locked"],
         )
         .unwrap();
         let metadata: serde_json::Value = serde_json::from_str(&text).unwrap();
-        let roots = headless_roots(&metadata);
+        let roots = long_function_roots(&metadata);
         for expected in [
             "crates/kchess-core/src/lib.rs",
             "crates/kchess-core-store/src/lib.rs",
@@ -1539,18 +1545,22 @@ checksum = "aa"
             "crates/kchess-domain/src/lib.rs",
             "crates/kchess-service/src/bin/kchess-service.rs",
             "apps/cli/src/main.rs",
+            "apps/gpui/src/main.rs",
+            "crates/kchess-ui/src/lib.rs",
+            "crates/kchess-ui-board/src/lib.rs",
+            "crates/kchess-page-analysis/src/lib.rs",
+            "crates/kchess-books/src/lib.rs",
+            "crates/kchess-standin/src/lib.rs",
         ] {
             assert!(
                 roots.iter().any(|path| path == expected),
                 "{expected}: {roots:?}"
             );
         }
-        // The app, its UI, tooling and the core's test helpers are not held to it.
+        // Tooling, the hack and the core's test helpers are not held to it.
         for left in [
-            "apps/gpui/src/main.rs",
-            "crates/kchess-ui/src/lib.rs",
-            "crates/kchess-books/src/lib.rs",
             "tooling/xtask/src/main.rs",
+            "crates/kchess-hack/src/lib.rs",
             "crates/kchess-core/tests/support/fake_uci.rs",
         ] {
             assert!(!roots.iter().any(|path| path == left), "{left}");
@@ -1626,6 +1636,7 @@ checksum = "aa"
                 "kchess-ui-board",
                 "kchess-ui-nav",
                 "kchess-ui-explorer",
+                "kchess-ui-reader",
                 "kchess-page-analysis",
                 "kchess-page-puzzles",
                 "kchess-page-history",

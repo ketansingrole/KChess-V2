@@ -15,6 +15,7 @@ use crate::game::tree::{format_eval, pv_san, winning_chances};
 use crate::theme::{Palette, radii, tint};
 use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
+use kchess_domain::tree::PvMove;
 
 /// The evaluation bar's width.
 pub const EVAL_BAR: Pixels = px(14.);
@@ -204,20 +205,188 @@ struct LinesView {
     figurine: crate::notation::Figurine,
 }
 
+impl LinesView {
+    /// Each line's row, then a placeholder for each line still to come; or why the search ended.
+    fn rows(
+        &self,
+        previewed: Option<(usize, usize)>,
+        preview: &Entity<LinePreview>,
+    ) -> Vec<AnyElement> {
+        let palette = &self.palette;
+        let mut rows: Vec<AnyElement> = Vec::new();
+        if let Some(ended) = self.ended {
+            rows.push(
+                h_flex()
+                    .h(PV_ROW * self.pending.max(1) as f32)
+                    .justify_center()
+                    .text_color(palette.text_muted)
+                    .child(ended)
+                    .into_any_element(),
+            );
+        } else {
+            for (index, line) in self.lines.iter().enumerate() {
+                rows.push(self.line_row(index, line, previewed, preview));
+            }
+            // A line still to come holds its place in the shape of one: a score chip and moves,
+            // pulsing (still, with reduced motion), so the row does not move when the line arrives.
+            for index in self.lines.len()..self.pending {
+                rows.push(pending_row(index, palette));
+            }
+        }
+        rows
+    }
+
+    /// A line: its score, which plays it, and its moves.
+    fn line_row(
+        &self,
+        index: usize,
+        line: &EngineLine,
+        previewed: Option<(usize, usize)>,
+        preview: &Entity<LinePreview>,
+    ) -> AnyElement {
+        let palette = &self.palette;
+        let pv = line.pv.clone();
+        let moves = pv_san(&self.fen, &pv, 12, self.variant);
+        let eval_pv = pv.clone();
+        h_flex()
+            .h(PV_ROW)
+            .gap(px(8.))
+            .px(px(8.))
+            .when(index > 0, |row| {
+                row.border_t_1().border_color(palette.border)
+            })
+            .child(
+                div()
+                    .id(("pv-eval", index))
+                    .role(Role::Button)
+                    .keyboard_focus(palette.primary)
+                    .aria_label(format!("Play line {}", format_eval(Some(line))))
+                    .w(px(55.))
+                    .flex_none()
+                    .h(TARGET)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .px(px(6.))
+                    .rounded(radii::BOX)
+                    .bg(palette.accented)
+                    .font_weight(FontWeight::MEDIUM)
+                    // The score changes as the search deepens; it holds still in its
+                    // chip.
+                    .font_features(crate::widgets::tabular())
+                    .text_center()
+                    .cursor_pointer()
+                    .pressable_fill(tint(palette.primary, 24.), palette)
+                    .on_click({
+                        let on_play = self.on_play.clone();
+                        move |_, window, cx| on_play(&eval_pv, 0, window, cx)
+                    })
+                    .child(format_eval(Some(line))),
+            )
+            .child(
+                h_flex()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .children(moves.into_iter().enumerate().map(|(at, played)| {
+                        self.move_chip(index, at, played, &pv, previewed, preview)
+                    })),
+            )
+            .into_any_element()
+    }
+
+    /// One move of line `index`: pointed at, it shows the position it reaches; pressed, it plays
+    /// the line to it.
+    fn move_chip(
+        &self,
+        index: usize,
+        at: usize,
+        played: PvMove,
+        pv: &[String],
+        previewed: Option<(usize, usize)>,
+        preview: &Entity<LinePreview>,
+    ) -> impl IntoElement + use<> {
+        let palette = &self.palette;
+        let (pv, on_play) = (pv.to_vec(), self.on_play.clone());
+        let fill = tint(palette.primary, 24.);
+        let state = crate::board::BoardState::preview(
+            &played.fen,
+            self.variant,
+            self.orientation,
+            Some(&played.uci),
+        );
+        let reached = pv[..(at + 1).min(pv.len())].to_vec();
+        let preview = preview.clone();
+        div()
+            .id(SharedString::from(format!("pv-{index}-{at}")))
+            .test_support()
+            .role(Role::Button)
+            .keyboard_focus(palette.primary)
+            .aria_label(played.label.clone())
+            .flex_none()
+            // A 24 px target, as every button is.
+            .h(TARGET)
+            .min_w(TARGET)
+            .flex()
+            .items_center()
+            .justify_center()
+            .px(px(2.))
+            .rounded(radii::SMALL)
+            .text_color(palette.toned)
+            .cursor_pointer()
+            .when(previewed == Some((index, at)), |shown| shown.bg(fill))
+            .pressable_fill(fill, palette)
+            .on_hover(move |&hovered, _, cx| {
+                if hovered {
+                    preview.update(cx, |preview, cx| {
+                        preview.show(index, reached.clone(), state.clone(), cx)
+                    });
+                }
+            })
+            .on_click(move |_, window, cx| on_play(&pv, at, window, cx))
+            .child(crate::notation::shown(
+                &played.label,
+                &self
+                    .figurine
+                    .as_ref()
+                    .map(|figurine| figurine.in_color(palette.toned)),
+            ))
+    }
+}
+
+/// A line still to come, in the shape of one.
+fn pending_row(index: usize, palette: &Palette) -> AnyElement {
+    h_flex()
+        .id(("pv-pending", index))
+        .test_support()
+        .role(Role::Status)
+        .aria_label("Line still calculating")
+        .h(PV_ROW)
+        .gap(px(8.))
+        .px(px(8.))
+        .when(index > 0, |row| {
+            row.border_t_1().border_color(palette.border)
+        })
+        .child(
+            Skeleton::new()
+                .w(px(55.))
+                .h(px(18.))
+                .flex_none()
+                .rounded(radii::BOX),
+        )
+        .child(
+            Skeleton::new()
+                .secondary()
+                .w(relative(PENDING_WIDTHS[index % PENDING_WIDTHS.len()]))
+                .h(px(10.))
+                .rounded(radii::SMALL),
+        )
+        .into_any_element()
+}
+
 impl RenderOnce for LinesView {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let LinesView {
-            fen,
-            variant,
-            orientation,
-            lines,
-            pending,
-            ended,
-            on_play,
-            palette,
-            figurine,
-        } = self;
-        let palette = &palette;
+        let (fen, variant, lines, ended) = (&self.fen, self.variant, &self.lines, self.ended);
+        let palette = &self.palette;
         let preview =
             window.use_keyed_state("engine-line-preview", cx, |_, _| LinePreview::default());
         // The move previewed, while its line still starts with the moves that led to it: a
@@ -234,150 +403,12 @@ impl RenderOnce for LinesView {
         };
         let board = previewed.and(preview.read(cx).board.clone());
         let previewed_move = previewed.and_then(|(line, at)| {
-            pv_san(&fen, &lines[line].pv, 12, variant)
+            pv_san(fen, &lines[line].pv, 12, variant)
                 .into_iter()
                 .nth(at)
                 .map(|played| played.label)
         });
-        let mut rows: Vec<AnyElement> = Vec::new();
-        if let Some(ended) = ended {
-            rows.push(
-                h_flex()
-                    .h(PV_ROW * pending.max(1) as f32)
-                    .justify_center()
-                    .text_color(palette.text_muted)
-                    .child(ended)
-                    .into_any_element(),
-            );
-        } else {
-            for (index, line) in lines.iter().enumerate() {
-                let pv = line.pv.clone();
-                let moves = pv_san(&fen, &pv, 12, variant);
-                let eval_pv = pv.clone();
-                rows.push(
-                    h_flex()
-                        .h(PV_ROW)
-                        .gap(px(8.))
-                        .px(px(8.))
-                        .when(index > 0, |row| {
-                            row.border_t_1().border_color(palette.border)
-                        })
-                        .child(
-                            div()
-                                .id(("pv-eval", index))
-                                .role(Role::Button)
-                                .keyboard_focus(palette.primary)
-                                .aria_label(format!("Play line {}", format_eval(Some(line))))
-                                .w(px(55.))
-                                .flex_none()
-                                .h(TARGET)
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .px(px(6.))
-                                .rounded(radii::BOX)
-                                .bg(palette.accented)
-                                .font_weight(FontWeight::MEDIUM)
-                                // The score changes as the search deepens; it holds still in its
-                                // chip.
-                                .font_features(crate::widgets::tabular())
-                                .text_center()
-                                .cursor_pointer()
-                                .pressable_fill(tint(palette.primary, 24.), palette)
-                                .on_click({
-                                    let on_play = on_play.clone();
-                                    move |_, window, cx| on_play(&eval_pv, 0, window, cx)
-                                })
-                                .child(format_eval(Some(line))),
-                        )
-                        .child(h_flex().min_w_0().overflow_hidden().children(
-                            moves.into_iter().enumerate().map(|(at, played)| {
-                                let (pv, on_play) = (pv.clone(), on_play.clone());
-                                let fill = tint(palette.primary, 24.);
-                                let state = crate::board::BoardState::preview(
-                                    &played.fen,
-                                    variant,
-                                    orientation,
-                                    Some(&played.uci),
-                                );
-                                let reached = pv[..(at + 1).min(pv.len())].to_vec();
-                                let preview = preview.clone();
-                                div()
-                                    .id(SharedString::from(format!("pv-{index}-{at}")))
-                                    .test_support()
-                                    .role(Role::Button)
-                                    .keyboard_focus(palette.primary)
-                                    .aria_label(played.label.clone())
-                                    .flex_none()
-                                    // A 24 px target, as every button is.
-                                    .h(TARGET)
-                                    .min_w(TARGET)
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .px(px(2.))
-                                    .rounded(radii::SMALL)
-                                    .text_color(palette.toned)
-                                    .cursor_pointer()
-                                    .when(previewed == Some((index, at)), |shown| shown.bg(fill))
-                                    .pressable_fill(fill, palette)
-                                    .on_hover(move |&hovered, _, cx| {
-                                        if hovered {
-                                            preview.update(cx, |preview, cx| {
-                                                preview.show(
-                                                    index,
-                                                    reached.clone(),
-                                                    state.clone(),
-                                                    cx,
-                                                )
-                                            });
-                                        }
-                                    })
-                                    .on_click(move |_, window, cx| on_play(&pv, at, window, cx))
-                                    .child(crate::notation::shown(
-                                        &played.label,
-                                        &figurine
-                                            .as_ref()
-                                            .map(|figurine| figurine.in_color(palette.toned)),
-                                    ))
-                            }),
-                        ))
-                        .into_any_element(),
-                );
-            }
-            // A line still to come holds its place in the shape of one: a score chip and moves,
-            // pulsing (still, with reduced motion), so the row does not move when the line arrives.
-            for index in lines.len()..pending {
-                rows.push(
-                    h_flex()
-                        .id(("pv-pending", index))
-                        .test_support()
-                        .role(Role::Status)
-                        .aria_label("Line still calculating")
-                        .h(PV_ROW)
-                        .gap(px(8.))
-                        .px(px(8.))
-                        .when(index > 0, |row| {
-                            row.border_t_1().border_color(palette.border)
-                        })
-                        .child(
-                            Skeleton::new()
-                                .w(px(55.))
-                                .h(px(18.))
-                                .flex_none()
-                                .rounded(radii::BOX),
-                        )
-                        .child(
-                            Skeleton::new()
-                                .secondary()
-                                .w(relative(PENDING_WIDTHS[index % PENDING_WIDTHS.len()]))
-                                .h(px(10.))
-                                .rounded(radii::SMALL),
-                        )
-                        .into_any_element(),
-                );
-            }
-        }
+        let rows = self.rows(previewed, &preview);
         let hide = preview.clone();
         v_flex()
             .flex_none()

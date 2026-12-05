@@ -165,7 +165,7 @@ impl UciController {
             .stderr(Stdio::piped())
             .kill_on_drop(true);
         let mut child = crate::process::spawn(&mut command)
-            .map_err(|error| CoreError::wrap("Could not start the engine", error))?;
+            .map_err(|error| CoreError::wrap("Could not start the engine.", error))?;
         let (Some(stdin), Some(stdout), Some(stderr)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {

@@ -380,7 +380,10 @@ fn the_app_reopens_once_the_old_one_has_gone() {
     let opened = folder.join("opened");
     let app = script(
         &folder.join("KChess.AppImage"),
-        &format!("echo \"$@\" > '{0}.part' && mv '{0}.part' '{0}'", opened.display()),
+        &format!(
+            "echo \"$@\" > '{0}.part' && mv '{0}.part' '{0}'",
+            opened.display()
+        ),
     );
     let mut waiting = std::process::Command::new("sleep")
         .arg("30")

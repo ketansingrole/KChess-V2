@@ -582,32 +582,9 @@ impl StudiesPage {
         .detach();
     }
 
-    pub(super) fn render_lichess(
-        &mut self,
-        width: Pixels,
-        cx: &mut Context<Self>,
-        palette: &Palette,
-    ) -> AnyElement {
-        let entry = self.entry().cloned().unwrap_or_default();
-        let several = crate::accounts::handle(cx).read(cx).connected().len() > 1;
-        let status = if !self.lichess.message.is_empty() {
-            self.lichess.message.clone()
-        } else if !entry.error.is_empty() {
-            entry.error.clone()
-        } else if entry.needs_reconnect {
-            format!(
-                "Connect @{} again in Settings → My accounts to allow study access",
-                self.lichess.account
-            )
-        } else if entry.items.as_ref().is_some_and(Vec::is_empty) {
-            "No studies on this account yet".into()
-        } else {
-            String::new()
-        };
-        let busy = self.lichess.busy;
-        // Sending goes in the toolbar, over the list: under it, the list pushed it down as it
-        // loaded, under the pointer.
-        let send = h_flex()
+    /// Send the analysis board to a study: which, and Send.
+    fn render_send(&self, busy: bool, cx: &Context<Self>, palette: &Palette) -> Div {
+        h_flex()
             .flex_wrap()
             .gap(px(8.))
             .items_center()
@@ -634,7 +611,92 @@ impl StudiesPage {
                     .loading(busy)
                     .disabled(busy)
                     .on_click(cx.listener(|this, _, window, cx| this.send(window, cx))),
-            );
+            )
+    }
+
+    /// A Lichess study's card: its picture once kept offline, and a way to keep it or its latest.
+    fn lichess_card(
+        &mut self,
+        item: &LichessStudy,
+        busy: bool,
+        card_width: Pixels,
+        at: f64,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let id = item.id.clone();
+        let copy = self.offline_copy(&id, cx);
+        let board = copy
+            .as_ref()
+            .and_then(|copy| summary(&copy.pgn).map(|summary| summary.fen))
+            .map(|fen| self.preview(&fen, cx).into());
+        let chapters = copy
+            .as_ref()
+            .map(|copy| copy.chapters.len())
+            .filter(|count| *count > 0);
+        let location = location(copy.is_some(), chapters);
+        let page = cx.entity().downgrade();
+        let (opened, downloaded) = (item.clone(), item.clone());
+        widgets::StudyCard {
+            id: format!("lichess-{id}"),
+            name: item.name.clone(),
+            picture: board.map(widgets::CardPicture::Board),
+            location,
+            description: None,
+            edited: (item.updated_at > 0)
+                .then(|| format!("Edited {}", time_ago(item.updated_at as f64, at))),
+            rows: 3,
+            menu: None,
+            found: Vec::new(),
+            action: Button::new(SharedString::from(format!("keep-{id}")))
+                .outline()
+                .small()
+                .w_full()
+                .icon(icon("download"))
+                .label(if copy.is_some() {
+                    "Download latest"
+                } else {
+                    "Make available offline"
+                })
+                .loading(busy)
+                .disabled(busy)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.download(downloaded.clone(), window, cx)
+                }))
+                .into_any_element(),
+            width: card_width,
+            on_open: std::rc::Rc::new(move |window, cx| {
+                let _ = page.update(cx, |page, cx| page.open_remote(opened.clone(), window, cx));
+            }),
+        }
+        .into_any_element()
+    }
+
+    pub(super) fn render_lichess(
+        &mut self,
+        width: Pixels,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        let entry = self.entry().cloned().unwrap_or_default();
+        let several = crate::accounts::handle(cx).read(cx).connected().len() > 1;
+        let status = if !self.lichess.message.is_empty() {
+            self.lichess.message.clone()
+        } else if !entry.error.is_empty() {
+            entry.error.clone()
+        } else if entry.needs_reconnect {
+            format!(
+                "Connect @{} again in Settings → My accounts to allow study access",
+                self.lichess.account
+            )
+        } else if entry.items.as_ref().is_some_and(Vec::is_empty) {
+            "No studies on this account yet".into()
+        } else {
+            String::new()
+        };
+        let busy = self.lichess.busy;
+        // Sending goes in the toolbar, over the list: under it, the list pushed it down as it
+        // loaded, under the pointer.
+        let send = self.render_send(busy, cx, palette);
         let toolbar = h_flex()
             .flex_wrap()
             .gap(px(8.))
@@ -675,55 +737,7 @@ impl StudiesPage {
         let at = now_ms();
         let cards: Vec<AnyElement> = items
             .iter()
-            .map(|item| {
-                let id = item.id.clone();
-                let copy = self.offline_copy(&id, cx);
-                let board = copy
-                    .as_ref()
-                    .and_then(|copy| summary(&copy.pgn).map(|summary| summary.fen))
-                    .map(|fen| self.preview(&fen, cx).into());
-                let chapters = copy
-                    .as_ref()
-                    .map(|copy| copy.chapters.len())
-                    .filter(|count| *count > 0);
-                let location = location(copy.is_some(), chapters);
-                let page = cx.entity().downgrade();
-                let (opened, downloaded) = (item.clone(), item.clone());
-                widgets::StudyCard {
-                    id: format!("lichess-{id}"),
-                    name: item.name.clone(),
-                    picture: board.map(widgets::CardPicture::Board),
-                    location,
-                    description: None,
-                    edited: (item.updated_at > 0)
-                        .then(|| format!("Edited {}", time_ago(item.updated_at as f64, at))),
-                    rows: 3,
-                    menu: None,
-                    found: Vec::new(),
-                    action: Button::new(SharedString::from(format!("keep-{id}")))
-                        .outline()
-                        .small()
-                        .w_full()
-                        .icon(icon("download"))
-                        .label(if copy.is_some() {
-                            "Download latest"
-                        } else {
-                            "Make available offline"
-                        })
-                        .loading(busy)
-                        .disabled(busy)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.download(downloaded.clone(), window, cx)
-                        }))
-                        .into_any_element(),
-                    width: card_width,
-                    on_open: std::rc::Rc::new(move |window, cx| {
-                        let _ = page
-                            .update(cx, |page, cx| page.open_remote(opened.clone(), window, cx));
-                    }),
-                }
-                .into_any_element()
-            })
+            .map(|item| self.lichess_card(item, busy, card_width, at, cx))
             .collect();
         let mut rows = Vec::new();
         let mut cards = cards.into_iter().peekable();

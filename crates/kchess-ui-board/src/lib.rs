@@ -12,6 +12,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![cfg_attr(
     test,
     allow(
@@ -27,7 +28,6 @@ pub mod ai;
 pub mod analysis;
 pub mod assets;
 pub mod board;
-pub mod book;
 pub mod broadcast_push;
 pub mod database_target;
 pub mod engine_view;
@@ -39,7 +39,6 @@ pub mod game_image;
 pub mod game_rows;
 pub mod live_game;
 pub mod notation;
-pub mod picture;
 pub mod player_search;
 pub mod position_engine;
 pub mod puzzle_board;

@@ -10,8 +10,8 @@ use image::{DynamicImage, Rgba, RgbaImage};
 use kchess_testkit::random::Rng;
 use shakmaty::{Board, CastlingMode, Chess, Color, EnPassantMode, Position as _};
 
-use crate::board::looks;
-use crate::game_image::{ImageOptions, position_image};
+use kchess_ui_board::board::looks;
+use kchess_ui_board::game_image::{ImageOptions, position_image};
 
 /// What is done to a picture after it is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

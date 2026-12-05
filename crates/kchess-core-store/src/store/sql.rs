@@ -63,7 +63,8 @@ pub(crate) fn number(value: Option<&serde_json::Value>) -> rusqlite::types::Valu
 }
 
 /// Runs `work` inside `BEGIN IMMEDIATE`, committing on success and rolling back on any failure.
-/// The caller sees the failure that ended the work; a ROLLBACK that fails too is appended to it.
+/// The caller sees the failure that ended the work; a ROLLBACK that fails too joins its cause, for
+/// the log (`CoreError::with_rollback_failure`).
 pub fn transaction<T>(db: &Connection, work: impl FnOnce() -> Result<T>) -> Result<T> {
     db.execute_batch("BEGIN IMMEDIATE").sql()?;
     match work().and_then(|value| db.execute_batch("COMMIT").sql().map(|()| value)) {
@@ -496,7 +497,8 @@ mod tests {
         }))
     }
 
-    /// A ROLLBACK that fails must not hide why the work failed: the cause comes first.
+    /// A ROLLBACK that fails must not hide why the work failed: the person reads that, and the
+    /// failed rollback joins its cause in the log.
     #[test]
     fn a_failed_rollback_is_added_to_the_cause_not_put_in_its_place() {
         let db = Connection::open_in_memory().expect("open");
@@ -506,10 +508,13 @@ mod tests {
             Err(CoreError::new("disk failure"))
         })
         .expect_err("the work failed");
+        assert_eq!(failed.message, "disk failure");
         assert!(
-            failed.message.starts_with("disk failure; rollback failed:"),
-            "{}",
-            failed.message
+            failed
+                .detail
+                .as_deref()
+                .is_some_and(|detail| detail.starts_with("rollback failed:")),
+            "{failed:#}"
         );
         let failed = transaction(&db, || -> Result<()> { Err(CoreError::new("refused")) })
             .expect_err("the work failed");

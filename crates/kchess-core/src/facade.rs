@@ -88,12 +88,9 @@ impl CoreApi for Core {
 
     fn failed(&self, method: &str, cause: &CoreError) {
         // The person is told `message`; what lies behind it (SQLite's words, say) is for the log.
-        if let Some(detail) = &cause.detail {
-            self.host.log(
-                Level::Warn,
-                "core",
-                &format!("{method} failed: {} ({detail})", cause.message),
-            );
+        if cause.detail.is_some() {
+            self.host
+                .log(Level::Warn, "core", &format!("{method} failed: {cause:#}"));
         }
     }
 

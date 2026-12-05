@@ -40,7 +40,7 @@ pub fn client(host: &dyn crate::host::Host, silence: Option<Duration>) -> Result
         .connect_timeout(CONNECT_TIMEOUT)
         .no_gzip();
     crate::net::Http::build(builder, None, silence, host.transport())
-        .map_err(|cause| CoreError::wrap("Could not start the download", cause))
+        .map_err(|cause| CoreError::wrap("Could not start the download.", cause))
 }
 
 /// How long a download may take to connect.
