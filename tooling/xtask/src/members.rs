@@ -293,6 +293,26 @@ mod tests {
         }
     }
 
+    /// Every headless library's root (`crates/<name>/src/lib.rs`) warns of a `pub` item no other
+    /// crate can reach, which CI's `-D warnings` refuses, so the core's crates export only what
+    /// another crate names: before this, kchess-core-gamedb exported 192 items where other crates
+    /// named 66.
+    #[test]
+    fn every_headless_library_root_warns_of_unreachable_pub() {
+        const WARN: &str = "#![warn(unreachable_pub)]";
+        let missing: Vec<String> = crate::check::members()
+            .unwrap()
+            .into_iter()
+            .filter(|name| headless(name))
+            .filter(|name| {
+                let lib = crate::util::root().join(format!("crates/{name}/src/lib.rs"));
+                std::fs::read_to_string(lib)
+                    .is_ok_and(|text| !text.lines().any(|line| line == WARN))
+            })
+            .collect();
+        assert!(missing.is_empty(), "{missing:?} lack {WARN:?}");
+    }
+
     /// The app's sources are its own and each of its UI crates', so a new page's are read too.
     #[test]
     fn the_app_sources_are_its_ui_crates() {
