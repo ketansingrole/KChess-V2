@@ -114,7 +114,7 @@ impl Scope {
 
     /// Spawns `work` as this scope's: it runs in this scope (what it spawns is the scope's too),
     /// and closing the scope stops it. Spawned after the close, it is stopped at once.
-    pub fn spawn<F>(&self, work: F) -> tokio::task::JoinHandle<F::Output>
+    pub(crate) fn spawn<F>(&self, work: F) -> tokio::task::JoinHandle<F::Output>
     where
         F: Future + Send + 'static,
         F::Output: Send + 'static,
