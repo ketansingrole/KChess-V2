@@ -613,31 +613,8 @@ impl Chesscom {
         let current = || !cancel.is_cancelled() && !self.lifetime.is_cancelled();
         let player = name.to_lowercase();
         let read = async {
-            let list = self
-                .get(
-                    &format!("/pub/player/{player}/games/archives"),
-                    (None, None),
-                    &current,
-                )
-                .await?;
-            match list.status {
-                StatusCode::OK => {}
-                StatusCode::NOT_FOUND | StatusCode::GONE => return Err(no_such_player(name)),
-                _ => return Err(unreachable()),
-            }
-            let index = Self::json(&list)?;
-            let listed = index
-                .get("archives")
-                .and_then(Value::as_array)
-                .ok_or_else(|| CoreError::new("Chess.com sent an answer KChess cannot read."))?;
-            let mut months: Vec<String> = listed
-                .iter()
-                .filter_map(Value::as_str)
-                .filter_map(archive_month)
-                .filter(|month| from.is_none_or(|from| month.as_str() >= from))
-                .collect();
-            months.sort();
-            months.dedup();
+            let mut months = self.listed_months(name, &current).await?;
+            months.retain(|month| from.is_none_or(|from| month.as_str() >= from));
             for month in &months {
                 let answer = self
                     .get(

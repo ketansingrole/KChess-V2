@@ -285,16 +285,7 @@ impl OnlineSession {
         attempt: u64,
         checking: &mut Checking,
     ) -> CoreResult<Option<Resumed>> {
-        let mut accounts: Vec<String> = self
-            .inner
-            .lichess
-            .store()
-            .accounts()
-            .await?
-            .into_iter()
-            .filter(|row| row.connected)
-            .map(|row| row.username)
-            .collect();
+        let mut accounts: Vec<String> = self.inner.lichess.connected_accounts().await?;
         if attempt != self.st().resume_attempt {
             return Err(CoreError::aborted("Recovery cancelled."));
         }
@@ -506,16 +497,7 @@ impl OnlineSession {
 
     /// Every game the connected accounts are playing, most urgent first (`ongoing`).
     pub async fn ongoing(&self) -> CoreResult<Vec<OngoingGame>> {
-        let accounts: Vec<String> = self
-            .inner
-            .lichess
-            .store()
-            .accounts()
-            .await?
-            .into_iter()
-            .filter(|row| row.connected)
-            .map(|row| row.username)
-            .collect();
+        let accounts: Vec<String> = self.inner.lichess.connected_accounts().await?;
         let watched = accounts.clone();
         // An account without an open event stream hears of no challenge: list them instead.
         let challenges_wanted = self
