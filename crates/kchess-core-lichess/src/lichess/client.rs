@@ -461,9 +461,10 @@ impl<'c> Request<'c> {
             .into());
         }
         serde_json::from_str(&text).map_err(|cause| {
-            CoreError::new(format!(
-                "Lichess sent an unreadable response from {path}: {cause}"
-            ))
+            CoreError::wrap(
+                "Lichess sent an unreadable response.",
+                format_args!("{path}: {cause}"),
+            )
         })
     }
 
