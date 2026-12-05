@@ -1243,16 +1243,6 @@ pub fn open_channel(channel: String, window: &mut Window, cx: &mut App) {
     });
 }
 
-/// Watch the game a Lichess player is playing, as Lichess finds it: what a page that names
-/// no other page asks for with `Link::WatchPlayer`.
-pub fn watch_player(name: &str, window: &mut Window, cx: &mut App) {
-    kchess_ui_nav::link::follow(
-        kchess_ui_nav::link::Link::WatchPlayer(name.to_string()),
-        window,
-        cx,
-    );
-}
-
 /// Watch a game being played on Lichess.
 pub fn watch_game(id: &str, window: &mut Window, cx: &mut App) {
     let id = id.to_string();

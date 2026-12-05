@@ -928,12 +928,6 @@ fn ask_reconnect(account: String, window: &mut Window, cx: &mut App) {
     );
 }
 
-/// Challenge a player to a casual game on Lichess: what a page crate, which names no other page,
-/// asks for with `Link::ChallengePlayer`.
-pub fn challenge(username: &str, window: &mut Window, cx: &mut App) {
-    kchess_ui_nav::link::follow(Link::ChallengePlayer(username.to_string()), window, cx);
-}
-
 /// Challenge a player, rated or casual.
 pub fn challenge_rated(username: &str, rated: bool, window: &mut Window, cx: &mut App) {
     let username = username.to_string();

@@ -14,9 +14,9 @@ use crate::assets::icon;
 use crate::board::{BoardState, ChessBoard};
 use crate::online::OnlineHandle;
 use crate::pages::Page;
-use crate::pages::players::player_link;
 use crate::theme::Palette;
 use crate::widgets;
+use kchess_ui_board::player_search::player_link;
 
 /// The reasons a challenge can be declined with (`DECLINE`).
 const DECLINE: [(DeclineReason, &str); 9] = [
