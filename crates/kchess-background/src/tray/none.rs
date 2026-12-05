@@ -2,12 +2,12 @@
 
 use super::{Events, Icon, Item};
 
-pub struct Tray;
+pub(super) struct Tray;
 
 impl Tray {
-    pub fn new(_: &str, _: &Icon, _: Vec<Item>, _: Events) -> Result<Tray, String> {
+    pub(super) fn new(_: &str, _: &Icon, _: Vec<Item>, _: Events) -> Result<Tray, String> {
         Err("This system has no tray KChess can use.".into())
     }
 
-    pub fn set_menu(&mut self, _: Vec<Item>) {}
+    pub(super) fn set_menu(&mut self, _: Vec<Item>) {}
 }

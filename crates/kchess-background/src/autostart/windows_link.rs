@@ -49,7 +49,7 @@ fn quoted(arg: &str) -> String {
 }
 
 /// Write the shortcut to `entry`'s program at `path`.
-pub fn write(path: &Path, entry: &Entry) -> io::Result<()> {
+pub(super) fn write(path: &Path, entry: &Entry) -> io::Result<()> {
     // SAFETY: this thread's own apartment, left before returning when this call joined it.
     let joined = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
     let written = save(path, entry);

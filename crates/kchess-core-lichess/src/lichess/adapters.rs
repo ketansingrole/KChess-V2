@@ -261,7 +261,10 @@ impl LichessStore for DbLichessStore {
 fn games_json(games: &[LichessGame]) -> CoreResult<Vec<Value>> {
     games
         .iter()
-        .map(|game| serde_json::to_value(game).map_err(|cause| CoreError::new(cause.to_string())))
+        .map(|game| {
+            serde_json::to_value(game)
+                .map_err(|cause| CoreError::wrap("Could not read a Lichess game.", cause))
+        })
         .collect()
 }
 

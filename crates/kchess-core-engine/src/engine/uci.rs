@@ -674,7 +674,7 @@ async fn write_commands(
             line = queue.recv() => {
                 let Some(line) = line else { break };
                 if let Err(error) = stdin.write_all(line.as_bytes()).await {
-                    inner.fail(CoreError::new(error.to_string()));
+                    inner.fail(CoreError::wrap("Could not send a command to the engine.", error));
                     break;
                 }
             }

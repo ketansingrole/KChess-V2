@@ -125,8 +125,9 @@ type Sent = std::pin::Pin<
 pub(super) fn as_contract<T: kchess_contracts::check::Validate>(
     value: &impl serde::Serialize,
 ) -> Result<T, kchess_contracts::CoreError> {
-    let value = serde_json::to_value(value)
-        .map_err(|cause| kchess_contracts::CoreError::new(cause.to_string()))?;
+    let value = serde_json::to_value(value).map_err(|cause| {
+        kchess_contracts::CoreError::wrap("Could not read the puzzle session.", cause)
+    })?;
     T::validate(value).map_err(kchess_contracts::CoreError::new)
 }
 

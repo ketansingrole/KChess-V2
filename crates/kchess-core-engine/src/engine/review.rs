@@ -92,7 +92,8 @@ const REVIEW_LIMIT: usize = 300;
 pub struct ReviewStore(Arc<Database>);
 
 pub(crate) fn parse<T: serde::de::DeserializeOwned>(value: Value) -> Result<T> {
-    serde_json::from_value(value).map_err(|cause| CoreError::new(cause.to_string()))
+    serde_json::from_value(value)
+        .map_err(|cause| CoreError::wrap("Could not read the review.", cause))
 }
 
 impl ReviewStore {

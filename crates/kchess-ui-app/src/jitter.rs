@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use kchess_testkit::random::Rng;
 
-pub struct Jitter {
+pub(crate) struct Jitter {
     /// The longest delay, in milliseconds.
     max: usize,
     /// The answers' delays, drawn in the order the calls are sent.
@@ -26,7 +26,7 @@ pub struct Jitter {
 
 impl Jitter {
     /// The delays the switches ask for, or none.
-    pub fn from_switches() -> Option<Arc<Jitter>> {
+    pub(crate) fn from_switches() -> Option<Arc<Jitter>> {
         let max = milliseconds(kchess_host::env::var("KCHESS_TEST_JITTER").as_deref())?;
         let seed = kchess_host::env::var("SEED")
             .and_then(|seed| seed.trim().parse().ok())
@@ -36,7 +36,7 @@ impl Jitter {
         Some(Arc::new(Jitter::new(max, seed)))
     }
 
-    pub fn new(max: usize, seed: u64) -> Jitter {
+    pub(crate) fn new(max: usize, seed: u64) -> Jitter {
         Jitter {
             max,
             answers: Mutex::new(Rng::new(seed)),
@@ -45,12 +45,12 @@ impl Jitter {
     }
 
     /// The next answer's delay, from none to `max` milliseconds.
-    pub fn answer(&self) -> Duration {
+    pub(crate) fn answer(&self) -> Duration {
         self.draw(&self.answers)
     }
 
     /// The next event's delay, from none to `max` milliseconds.
-    pub fn event(&self) -> Duration {
+    pub(crate) fn event(&self) -> Duration {
         self.draw(&self.events)
     }
 
