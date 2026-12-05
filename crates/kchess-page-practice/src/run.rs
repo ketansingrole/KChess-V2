@@ -14,6 +14,7 @@ use kchess_contracts::Level;
 
 use crate::core::AppCore;
 use crate::theme::{Palette, radii, tint};
+use crate::voice::VoiceOutcome;
 use crate::widgets::Pressable as _;
 use crate::widgets::{self, KeyboardFocus as _, Pill};
 use kchess_ui::icon;
@@ -200,6 +201,17 @@ impl Tally {
         } else {
             (f64::from(self.score) / f64::from(total) * 100.).round() as u32
         }
+    }
+}
+
+/// How an answer said aloud counts: unclear when the recognizer was unsure of the phrase, invalid
+/// when it names nothing the drill asks for, else right or wrong against what was asked.
+pub(crate) fn judged(missed: bool, parsed: Option<&str>, expected: &str) -> VoiceOutcome {
+    match parsed {
+        _ if missed => VoiceOutcome::Unclear,
+        None => VoiceOutcome::Invalid,
+        Some(parsed) if parsed == expected => VoiceOutcome::Correct,
+        Some(_) => VoiceOutcome::Wrong,
     }
 }
 
@@ -478,7 +490,19 @@ pub(crate) fn sparkline(scores: Vec<f64>, palette: &Palette) -> impl IntoElement
 
 #[cfg(test)]
 mod tests {
-    use super::{Duration, RunClock, Tally, length_label, record_variant};
+    use super::{Duration, RunClock, Tally, judged, length_label, record_variant};
+    use crate::voice::VoiceOutcome;
+
+    /// A phrase the recognizer was unsure of is unclear whatever it seemed to say; a clear one is
+    /// invalid when it names nothing, else right or wrong.
+    #[test]
+    fn a_spoken_answer_is_judged_against_what_was_asked() {
+        assert_eq!(judged(true, Some("e4"), "e4"), VoiceOutcome::Unclear);
+        assert_eq!(judged(true, None, "e4"), VoiceOutcome::Unclear);
+        assert_eq!(judged(false, None, "e4"), VoiceOutcome::Invalid);
+        assert_eq!(judged(false, Some("e4"), "e4"), VoiceOutcome::Correct);
+        assert_eq!(judged(false, Some("e5"), "e4"), VoiceOutcome::Wrong);
+    }
 
     #[test]
     fn a_tally_counts_answers_and_rounds_its_accuracy() {
