@@ -4,8 +4,7 @@
 use futures::FutureExt as _;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::select::{Select, SelectState};
-use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Variant;
@@ -349,20 +348,17 @@ impl SwissForm {
 
     /// Rated or casual.
     fn render_rated(&self, cx: &Context<Self>) -> Div {
-        h_flex()
-            .justify_between()
-            .text_size(px(14.))
-            .child("Rated")
-            .child(
-                Switch::new("swiss-rated")
-                    .large()
-                    .checked(self.rated)
-                    .accessibility_label("Rated")
-                    .on_click(cx.listener(|this, checked: &bool, _, cx| {
-                        this.rated = *checked;
-                        cx.notify();
-                    })),
-            )
+        widgets::switch_row(
+            "swiss-rated",
+            "Rated",
+            self.rated,
+            false,
+            cx.listener(|this, checked: &bool, _, cx| {
+                this.rated = *checked;
+                cx.notify();
+            }),
+        )
+        .text_size(px(14.))
     }
 }
 

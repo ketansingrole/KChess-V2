@@ -576,6 +576,26 @@ fn line(
     })
 }
 
+/// A yes/no option of the event form, writing its choice into the form.
+fn event_switch(
+    (id, label): (&'static str, &'static str),
+    on: bool,
+    set: fn(&mut EventDialog, bool),
+    cx: &Context<EventDialog>,
+) -> Div {
+    widgets::switch_row(
+        id,
+        label,
+        on,
+        false,
+        cx.listener(move |this, on: &bool, _, cx| {
+            set(this, *on);
+            cx.notify();
+        }),
+    )
+    .text_size(px(14.))
+}
+
 /// A choice of a form, `chosen` at first.
 fn choices(
     items: Vec<Choice>,
@@ -596,30 +616,6 @@ fn choices(
 /// A field's text, trimmed; `None` when empty.
 fn text(state: &Entity<InputState>, cx: &App) -> Option<String> {
     Some(state.read(cx).value().trim().to_string()).filter(|text| !text.is_empty())
-}
-
-/// A switch with its label before it.
-fn switch_row(
-    id: &'static str,
-    label: &'static str,
-    on: bool,
-    toggle: impl Fn(&mut EventDialog, bool) + 'static,
-    cx: &mut Context<EventDialog>,
-) -> Div {
-    h_flex()
-        .justify_between()
-        .text_size(px(14.))
-        .child(label)
-        .child(
-            Switch::new(id)
-                .large()
-                .checked(on)
-                .accessibility_label(label)
-                .on_click(cx.listener(move |this, on: &bool, _, cx| {
-                    toggle(this, *on);
-                    cx.notify();
-                })),
-        )
 }
 
 /// A broadcast's event: its name, what it says of itself, who sees it and what it shows.
@@ -829,23 +825,20 @@ impl Render for EventDialog {
                 None,
                 &palette,
             ))
-            .child(switch_row(
-                "broadcast-scores",
-                "Show scores",
+            .child(event_switch(
+                ("broadcast-scores", "Show scores"),
                 self.show_scores,
                 |this, on| this.show_scores = on,
                 cx,
             ))
-            .child(switch_row(
-                "broadcast-rating-diffs",
-                "Show rating changes",
+            .child(event_switch(
+                ("broadcast-rating-diffs", "Show rating changes"),
                 self.show_rating_diffs,
                 |this, on| this.show_rating_diffs = on,
                 cx,
             ))
-            .child(switch_row(
-                "broadcast-team-table",
-                "Team standings",
+            .child(event_switch(
+                ("broadcast-team-table", "Team standings"),
                 self.team_table,
                 |this, on| this.team_table = on,
                 cx,
