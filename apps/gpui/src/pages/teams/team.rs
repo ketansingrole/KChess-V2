@@ -49,8 +49,9 @@ pub(super) struct TeamView {
     requests_loading: Loading,
     /// The writes under way, by what they do ("kick:bob"): their buttons wait.
     pending: HashSet<String>,
-    /// The account must connect again to do what it asked.
-    pub reconnect: bool,
+    /// A write asked that the account connect again. Writes run side by side (`pending`), so
+    /// they keep no `Loading` of their own to say so; the reads say it through theirs.
+    write_reconnect: bool,
 }
 
 impl TeamView {
@@ -66,7 +67,7 @@ impl TeamView {
         self.updates_page = 0;
         self.requests = None;
         self.pending.clear();
-        self.reconnect = false;
+        self.write_reconnect = false;
         for loading in [
             &mut self.loading,
             &mut self.events_loading,
@@ -76,6 +77,14 @@ impl TeamView {
         ] {
             loading.stop();
         }
+    }
+
+    /// The account must connect again to do what it asked: read the team's requests or
+    /// messages, or write.
+    pub fn needs_reconnect(&self) -> bool {
+        self.write_reconnect
+            || self.requests_loading.needs_reconnect()
+            || self.updates_loading.needs_reconnect()
     }
 }
 
@@ -174,14 +183,15 @@ impl TeamsPage {
             account: Username(account),
             id: TeamId(team.id),
         });
-        self.view.requests_loading.load(
+        self.view.requests_loading.load_reply(
             cx,
             "teams",
             |this: &mut Self| &mut this.view.requests_loading,
             requests,
             |this, answer, _| match answer {
                 Ok(Reply::Done(requests)) => this.view.requests = Some(requests),
-                Ok(Reply::NeedsReconnect) => this.view.reconnect = true,
+                // Asked to reconnect: `needs_reconnect` says so.
+                Ok(_) => {}
                 Err(_) => this.view.requests = None,
             },
         );
@@ -198,14 +208,15 @@ impl TeamsPage {
             team: Some(TeamId(id)),
             page: Some(Bounded(page as u64 + 1)),
         });
-        self.view.updates_loading.load(
+        self.view.updates_loading.load_reply(
             cx,
             "teams",
             |this: &mut Self| &mut this.view.updates_loading,
             updates,
             |this, answer, _| match answer {
                 Ok(Reply::Done(updates)) => this.view.updates = Some(updates),
-                Ok(Reply::NeedsReconnect) => this.view.reconnect = true,
+                // Asked to reconnect: `needs_reconnect` says so.
+                Ok(_) => {}
                 Err(_) => this.view.updates = None,
             },
         );
@@ -228,7 +239,7 @@ impl TeamsPage {
         if !self.view.pending.insert(key.clone()) {
             return;
         }
-        self.view.reconnect = false;
+        self.view.write_reconnect = false;
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
             let answer = request.await;
@@ -237,10 +248,12 @@ impl TeamsPage {
                 if current {
                     this.view.pending.remove(&key);
                 }
+                if crate::loading::needs_reconnect(&answer) {
+                    this.view.write_reconnect = current;
+                }
                 match answer {
                     Ok(Reply::Done(value)) if current => done(this, value, window, cx),
-                    Ok(Reply::Done(_)) => {}
-                    Ok(Reply::NeedsReconnect) => this.view.reconnect = current,
+                    Ok(_) => {}
                     Err(cause) => {
                         let message = crate::loading::failure("teams", &cause);
                         window.push_notification(Notification::error(message), cx);
@@ -277,9 +290,12 @@ impl TeamsPage {
                     return;
                 }
                 this.view.pending.remove("join");
+                if crate::loading::needs_reconnect(&answer) {
+                    this.view.write_reconnect = true;
+                }
                 match answer {
                     Ok(Reply::Done(_)) => this.joined(false, window, cx),
-                    Ok(Reply::NeedsReconnect) => this.view.reconnect = true,
+                    Ok(_) => {}
                     // A team with a password refuses a join without it: ask for it.
                     Err(cause) => {
                         let error = crate::loading::failure("teams", &cause);
@@ -469,7 +485,7 @@ impl TeamsPage {
                 .on_click(cx.listener(|this, _, _, cx| this.close_team(cx))),
         );
         let account = Self::account(cx);
-        let reconnect = self.view.reconnect.then(|| {
+        let reconnect = self.view.needs_reconnect().then(|| {
             crate::widgets::reconnect_banner(
                 "teams-reconnect",
                 format!(

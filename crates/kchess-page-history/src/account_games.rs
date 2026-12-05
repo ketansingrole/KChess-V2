@@ -10,9 +10,9 @@ pub(crate) struct AccountGames<T> {
     pub games: Option<Vec<T>>,
     /// The account they were read as: another one made active reads them again.
     pub account: Option<String>,
+    /// Reading them, and whether Lichess refused the account's login for want of a permission
+    /// (`needs_reconnect`), there or when a bookmark was set.
     pub loading: Loading,
-    /// Lichess refused the account's login for want of a permission.
-    pub reconnect: bool,
 }
 
 impl<T> Default for AccountGames<T> {
@@ -21,7 +21,6 @@ impl<T> Default for AccountGames<T> {
             games: None,
             account: None,
             loading: Loading::default(),
-            reconnect: false,
         }
     }
 }
@@ -31,7 +30,6 @@ impl<T> AccountGames<T> {
     fn reset(&mut self) {
         self.games = None;
         self.account = None;
-        self.reconnect = false;
     }
 
     /// Read, or being read, as an account other than `active`.
@@ -40,10 +38,8 @@ impl<T> AccountGames<T> {
     }
 
     fn adopt(&mut self, answer: Result<Reply<Vec<T>>, kchess_contracts::CoreError>) {
-        match answer {
-            Ok(Reply::Done(games)) => self.games = Some(games),
-            Ok(Reply::NeedsReconnect) => self.reconnect = true,
-            Err(_) => {}
+        if let Ok(Reply::Done(games)) = answer {
+            self.games = Some(games);
         }
     }
 }
@@ -81,7 +77,7 @@ impl HistoryPage {
             .request(calls::BookmarkedGames {
                 account: Username(account),
             });
-        self.bookmarks.loading.load(
+        self.bookmarks.loading.load_reply(
             cx,
             "history",
             |this: &mut Self| &mut this.bookmarks.loading,
@@ -102,7 +98,7 @@ impl HistoryPage {
             .request(calls::ImportedGames {
                 account: Username(account),
             });
-        self.imported.loading.load(
+        self.imported.loading.load_reply(
             cx,
             "history",
             |this: &mut Self| &mut this.imported.loading,
@@ -150,6 +146,9 @@ impl HistoryPage {
             let answer = set.await;
             this.update_in(cx, |this, window, cx| {
                 this.bookmarking.remove(&game.id);
+                if crate::loading::needs_reconnect(&answer) {
+                    this.bookmarks.loading.show_reconnect();
+                }
                 match answer {
                     // The list of the account it was asked as, not one read since as another.
                     Ok(Reply::Done(_)) if this.bookmarks.account.as_deref() != Some(&account) => {}
@@ -161,7 +160,8 @@ impl HistoryPage {
                             }
                         }
                     }
-                    Ok(Reply::NeedsReconnect) => this.bookmarks.reconnect = true,
+                    // Asked to reconnect: the bookmarks say so.
+                    Ok(_) => {}
                     Err(cause) => {
                         let message = crate::loading::failure("history", &cause);
                         window.push_notification(Notification::error(message), cx);
@@ -249,7 +249,6 @@ impl HistoryPage {
         self.account_card(
             "bookmarks",
             &self.bookmarks.loading,
-            self.bookmarks.reconnect,
             rows,
             (icon("bookmark"), "No bookmarks"),
             cx,
@@ -268,7 +267,6 @@ impl HistoryPage {
         self.account_card(
             "imported",
             &self.imported.loading,
-            self.imported.reconnect,
             rows,
             (icon("upload"), "No imported games"),
             cx,
@@ -278,12 +276,10 @@ impl HistoryPage {
 
     /// A list of the active account's: offline, reconnect, failure, loading, empty or its
     /// `rows`.
-    #[allow(clippy::too_many_arguments)]
     fn account_card(
         &self,
         what: &'static str,
         loading: &Loading,
-        reconnect: bool,
         rows: Option<Vec<AnyElement>>,
         (glyph, none): (Icon, &'static str),
         cx: &App,
@@ -304,7 +300,7 @@ impl HistoryPage {
                 ))
                 .into_any_element();
         }
-        if reconnect {
+        if loading.needs_reconnect() {
             return card
                 .child(widgets::reconnect_banner(
                     SharedString::from(format!("{what}-reconnect")),
