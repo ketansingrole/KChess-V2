@@ -21,6 +21,23 @@ they scored the same dimension, the row gives both.
 | Build, tooling and CI | — | 9 | 9.5 |
 | Consistency and duplication | 7 | 6.5 | 9.5 |
 
+### Projected once #689–#717 land
+
+Scored again against the same evidence, as if every open pull request in Progress were on `main`.
+Re-measure each row once they are.
+
+| Dimension | Core | App and tooling | What still holds it below 9.5 |
+| --- | --- | --- | --- |
+| Layering and dependency direction | 9 | 9 | `ErrorKind`, a wire concept, still lives in the domain |
+| Modularity and cohesion | 8.5 | 8.5 | `Core`'s shared fields (kept on purpose, see below) |
+| Coupling and API surface | 7.5 | 8.5 | the core crates do not warn of `unreachable_pub` |
+| Error handling | 8.5 | 9 | `CoreError` keeps no cause for the log beyond `detail` |
+| Concurrency and async | 9 | 9 | three narrow practice and kid-mode races (#715) |
+| Testability and test architecture | 9 | 8.5 | Chess.com and voice tests in `kchess-core`; page crates outside the coverage floors |
+| Contracts and wire design | 9 | — | |
+| Build, tooling and CI | — | 9.5 | |
+| Consistency and duplication | 8.5 | 8.5 | |
+
 ## What holds it up
 
 - Layers are held by the compiler and by tests. Each core service is its own crate, and so is
