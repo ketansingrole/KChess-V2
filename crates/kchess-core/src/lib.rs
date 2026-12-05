@@ -2,6 +2,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![warn(unreachable_pub)]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![allow(
     clippy::disallowed_types,
@@ -11,26 +12,27 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
-pub use kchess_contracts::USER_AGENT;
+pub(crate) use kchess_contracts::USER_AGENT;
 
-pub mod ai;
+pub(crate) mod ai;
 pub mod chesscom;
-pub mod core;
-pub mod downloads;
-pub mod facade;
-pub mod leftovers;
+pub(crate) mod core;
+pub(crate) mod downloads;
+pub(crate) mod facade;
+pub(crate) mod leftovers;
 pub mod puzzles;
-pub mod themes;
+pub(crate) mod themes;
 pub mod voice;
 
 // What every area of the core stands on (`kchess-core-base`), under the names it always had.
 #[doc(hidden)]
 pub use kchess_core_base::test_host;
-pub use kchess_core_base::{
-    archive, capabilities, connection, disk, download, host, ids, loopback, net, power,
-    profile_lock, record, secrets, sources, tasks, time,
+pub(crate) use kchess_core_base::{
+    archive, capabilities, disk, download, ids, panics, process, secrets, sources, zst,
 };
-pub(crate) use kchess_core_base::{panics, process, zst};
+pub use kchess_core_base::{
+    connection, host, loopback, net, power, profile_lock, record, tasks, time,
+};
 
 // The services in crates of their own, under the names they always had here.
 pub use kchess_core_engine::engine;

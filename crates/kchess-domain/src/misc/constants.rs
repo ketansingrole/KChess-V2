@@ -155,5 +155,4 @@ pub const TV_CHANNELS: [(&str, &str); 16] = [
 
 /// Largest serialized document the core stores.
 pub const MAX_DOCUMENT: usize = 2_000_000;
-pub const MAX_CHAPTERS: usize = 64;
 pub const MAX_MOVES: usize = 1024;

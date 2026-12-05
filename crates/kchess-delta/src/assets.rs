@@ -42,7 +42,7 @@ impl Arch {
 }
 
 impl Asset {
-    pub const ALL: [Asset; 8] = [
+    pub(crate) const ALL: [Asset; 8] = [
         Asset::MacZip,
         Asset::MacDmg,
         Asset::MasPkg,
@@ -78,7 +78,7 @@ impl Asset {
     }
 
     /// The architecture KChess releases this kind for: Apple Silicon on macOS, x64 elsewhere.
-    pub fn released_arch(self) -> Arch {
+    pub(crate) fn released_arch(self) -> Arch {
         match self {
             Asset::MacZip | Asset::MacDmg | Asset::MasPkg => Arch::Arm64,
             _ => Arch::X64,

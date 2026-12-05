@@ -102,7 +102,7 @@ impl CloudCache {
     }
 
     /// Forgets every cached evaluation (`lichess.reset`, when the core closes).
-    pub fn clear(&self) {
+    pub(crate) fn clear(&self) {
         lock(&self.entries).clear();
     }
 }
@@ -247,7 +247,7 @@ pub struct Endpoints {
 impl Endpoints {
     /// The endpoints under a test origin (`KCHESS_TEST_LICHESS_BASE`), with the same paths as
     /// production.
-    pub fn at(origin: &str) -> Endpoints {
+    pub(crate) fn at(origin: &str) -> Endpoints {
         Endpoints {
             explorer: format!("{origin}/explorer"),
             tablebase: format!("{origin}/tablebase"),

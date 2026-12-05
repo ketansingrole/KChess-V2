@@ -20,7 +20,7 @@ use kchess_domain::{js, records, replay, review as domain_review};
 /// The standard start, which Lichess scores as +0.15 when it works out accuracy.
 const INITIAL_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 /// Lichess is asked about at most this many games at once.
-pub const MAX_REVIEW_IDS: usize = 300;
+pub(crate) const MAX_REVIEW_IDS: usize = 300;
 
 /// One entry of Lichess's analysis: each field read when it has the right type.
 #[derive(Default, Deserialize)]

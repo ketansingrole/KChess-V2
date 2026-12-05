@@ -24,8 +24,8 @@ pub const MAX_PAYLOAD: usize = 1 << 20;
 /// The longest answer line the core reads.
 pub const MAX_LINE: u64 = 1 << 20;
 /// The most phrases one grammar may hold, and the longest phrase.
-pub const MAX_PHRASES: usize = 4096;
-pub const MAX_PHRASE_CHARS: usize = 200;
+pub(crate) const MAX_PHRASES: usize = 4096;
+pub(crate) const MAX_PHRASE_CHARS: usize = 200;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]

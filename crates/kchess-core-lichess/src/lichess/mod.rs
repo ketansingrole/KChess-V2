@@ -1,24 +1,24 @@
 //! Lichess: accounts, online play, challenges, tournaments, studies, spectating and lookups.
 
-pub mod account;
+pub(crate) mod account;
 pub mod accounts;
 pub mod adapters;
-pub mod bulk_pairing;
+pub(crate) mod bulk_pairing;
 pub mod challenges;
 pub mod client;
-pub mod decode;
+pub(crate) mod decode;
 pub mod external_engine;
-pub mod fide;
+pub(crate) mod fide;
 pub mod lookups;
 pub mod oauth;
 pub mod online;
-pub mod play;
+pub(crate) mod play;
 pub mod policy;
 pub mod puzzles;
 pub mod reviews;
 pub mod services;
 pub(crate) mod settle;
-pub mod social;
+pub(crate) mod social;
 pub mod stream;
 pub mod studies;
 pub mod teams;

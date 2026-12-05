@@ -19,7 +19,7 @@ use crate::training::openings::opening_at;
 pub const ACCOUNT_SUFFIX: &str = "@chess.com";
 
 /// `^[a-zA-Z0-9_-]{3,25}$`: what Chess.com accepts as a name.
-pub fn is_username(name: &str) -> bool {
+pub(crate) fn is_username(name: &str) -> bool {
     (3..=25).contains(&name.len())
         && name
             .bytes()
@@ -51,7 +51,7 @@ pub fn is_game_id(id: &str) -> bool {
 /// and `chess.com/game/daily/123`, the older `chess.com/live/game/123` and
 /// `chess.com/daily/game/123`, and each under `chess.com/analysis/`; with or without the scheme,
 /// `www.` or `m.`, a query or an anchor. `None` for anything else, a Lichess link included.
-pub fn pasted_game_link(text: &str) -> Option<String> {
+pub(crate) fn pasted_game_link(text: &str) -> Option<String> {
     let text = text.trim();
     let rest = text
         .strip_prefix("https://")
@@ -90,7 +90,7 @@ pub fn game_id(url: &str) -> Option<String> {
 /// Lichess's speed for a Chess.com game, by its time control (`crate::time_control::speed_of`:
 /// `1/86400`, a day a move, is correspondence). Chess.com's own class has the last word on a
 /// daily game, and names the speed of a control KChess cannot read; failing both, classical.
-pub fn speed(time_control: &str, time_class: &str) -> &'static str {
+pub(crate) fn speed(time_control: &str, time_class: &str) -> &'static str {
     if time_class == "daily" {
         return Speed::Correspondence.as_str();
     }
@@ -102,7 +102,7 @@ pub fn speed(time_control: &str, time_class: &str) -> &'static str {
 
 /// Lichess's variant key for Chess.com's rules; standard chess is `standard`. None for rules KChess
 /// cannot replay (bughouse, odds and the rest), whose games are not kept.
-pub fn variant(rules: &str) -> Option<&'static str> {
+pub(crate) fn variant(rules: &str) -> Option<&'static str> {
     Some(match rules {
         "chess" => "standard",
         "chess960" => "chess960",
@@ -114,7 +114,7 @@ pub fn variant(rules: &str) -> Option<&'static str> {
 }
 
 /// Lichess's status for how a game ended, from the loser's result (or either side's, in a draw).
-pub fn status(loser_result: &str) -> &'static str {
+pub(crate) fn status(loser_result: &str) -> &'static str {
     match loser_result {
         "checkmated" => "mate",
         "resigned" => "resign",

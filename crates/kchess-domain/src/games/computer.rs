@@ -373,7 +373,7 @@ impl ComputerGame {
     /// What the computer's side is called: the engine at its level, as the player it imitates
     /// when it imitates one ("Stockfish (Club Player) as Carlsen"), or the people it plays like
     /// ("Players rated 1600").
-    pub fn engine_name(&self) -> Result<String, String> {
+    pub(crate) fn engine_name(&self) -> Result<String, String> {
         if let Some(band) = self.state.people {
             return Ok(super::human::name(band));
         }

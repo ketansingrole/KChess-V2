@@ -8,7 +8,7 @@
 
 /// Where each download comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Downloads {
+pub(crate) struct Downloads {
     /// The puzzle database `puzzleDbInstall` downloads.
     pub puzzles: String,
     /// The broadcast games archive `gameDbMasterInstall` reads (`list.txt` and the months).
@@ -26,7 +26,7 @@ pub struct Downloads {
 
 impl Downloads {
     /// The sources' own addresses, or `origin`'s stand-ins for them.
-    pub fn new(origin: Option<&str>) -> Downloads {
+    pub(crate) fn new(origin: Option<&str>) -> Downloads {
         match origin {
             None => Downloads {
                 puzzles: crate::sources::LICHESS_PUZZLES.url.into(),

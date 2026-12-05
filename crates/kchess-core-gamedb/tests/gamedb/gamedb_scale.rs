@@ -6,8 +6,8 @@
 use std::time::{Duration, Instant};
 
 use kchess_contracts::types::{DatabaseSource, GameDbQuery, GameDbSort};
+use kchess_core_base::host::Config;
 use kchess_core_gamedb::gamedb::{GameDbService, schema};
-use kchess_core_gamedb::host::Config;
 use rusqlite::OptionalExtension as _;
 
 use crate::support;

@@ -11,7 +11,7 @@ pub struct GameLink {
 }
 
 /// What follows `lichess.org/` in a link, with or without its scheme and `www.`.
-pub fn lichess_path(text: &str) -> Option<&str> {
+pub(crate) fn lichess_path(text: &str) -> Option<&str> {
     let text = text.trim();
     let rest = text
         .strip_prefix("https://")
@@ -40,7 +40,7 @@ pub fn profile_link(text: &str) -> Option<String> {
 
 /// The FIDE id a lichess.org FIDE player link names (`lichess.org/fide/35009192`, with the
 /// player's name after it: `/Erigaisi_Arjun`).
-pub fn fide_link(text: &str) -> Option<u64> {
+pub(crate) fn fide_link(text: &str) -> Option<u64> {
     let path = lichess_path(text)?.strip_prefix("fide/")?;
     let id = path.split(['/', '?', '#']).next().unwrap_or_default();
     (!id.is_empty() && id.len() <= 9 && id.bytes().all(|byte| byte.is_ascii_digit()))
@@ -119,7 +119,7 @@ pub fn training_link(text: &str) -> Option<String> {
 }
 
 /// The puzzle race a lichess.org/racer link names; `racer` alone, Lichess's lobby, names none.
-pub fn racer_link(text: &str) -> Option<String> {
+pub(crate) fn racer_link(text: &str) -> Option<String> {
     let path = lichess_path(text)?.strip_prefix("racer/")?;
     let id = path.split(['?', '#']).next().unwrap_or_default();
     let id = id.strip_suffix('/').unwrap_or(id);
@@ -128,7 +128,7 @@ pub fn racer_link(text: &str) -> Option<String> {
 
 /// A Lichess tournament link: an arena's (`tournament/ID`) or a Swiss event's (`swiss/ID`), as
 /// the system (`arena` or `swiss`) and the id.
-pub fn tournament_link(text: &str) -> Option<(&'static str, String)> {
+pub(crate) fn tournament_link(text: &str) -> Option<(&'static str, String)> {
     let path = lichess_path(text)?;
     let (system, rest) = if let Some(rest) = path.strip_prefix("tournament/") {
         ("arena", rest)
@@ -145,7 +145,7 @@ pub fn tournament_link(text: &str) -> Option<(&'static str, String)> {
 }
 
 /// The TV channel a lichess.org/tv link shows: `tv` alone is the top-rated channel (`best`).
-pub fn tv_link(text: &str) -> Option<String> {
+pub(crate) fn tv_link(text: &str) -> Option<String> {
     let path = lichess_path(text)?;
     let path = path.split(['?', '#']).next().unwrap_or_default();
     let path = path.strip_suffix('/').unwrap_or(path);
@@ -195,7 +195,7 @@ pub fn game_link(text: &str) -> Option<GameLink> {
 /// The challenge a Lichess colour link names (`lichess.org/abcdefgh?color=white`, as a game link's
 /// makes them). A plain `lichess.org/abcdefgh` names a game or a challenge alike, and is read as a
 /// game (`game_link`) that is shown as a challenge when Lichess has no game for it.
-pub fn challenge_link(text: &str) -> Option<String> {
+pub(crate) fn challenge_link(text: &str) -> Option<String> {
     let rest = lichess_path(text)?;
     let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
     let path = path.split('#').next().unwrap_or_default();

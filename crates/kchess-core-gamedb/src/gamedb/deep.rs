@@ -25,7 +25,7 @@ const LOW_BITS: u32 = 16;
 /// An entry in a bucket: the key's low 16 bits and the game, little-endian.
 const ENTRY: usize = 2 + 4;
 /// Entries an import holds in memory before it writes them out sorted: 64 MB.
-pub const CAPACITY: usize = 8 << 20;
+pub(crate) const CAPACITY: usize = 8 << 20;
 /// Entries building the index of an older file holds in memory: 128 MB.
 const BUILD_CAPACITY: usize = 16 << 20;
 
@@ -41,7 +41,7 @@ fn entry(key: u32, game: u32) -> u64 {
 
 /// The structures a game passes through from ply `depth` on, each once, to `each`; the game's
 /// start position and its encoded moves. False when the moves are damaged.
-pub fn structures(
+pub(crate) fn structures(
     start: &VariantPosition,
     code: &[u8],
     depth: usize,
@@ -65,7 +65,7 @@ pub fn structures(
 }
 
 /// The entries an import adds, gathered in memory up to `capacity` and in run files beyond.
-pub struct DeepBuilder {
+pub(crate) struct DeepBuilder {
     entries: Vec<u64>,
     capacity: usize,
     runs: super::runs::Runs,
@@ -73,7 +73,7 @@ pub struct DeepBuilder {
 
 impl DeepBuilder {
     /// Run files go in a private directory inside `parent`, removed with the builder.
-    pub fn new(parent: &std::path::Path, capacity: usize) -> Result<DeepBuilder> {
+    pub(crate) fn new(parent: &std::path::Path, capacity: usize) -> Result<DeepBuilder> {
         Ok(DeepBuilder {
             entries: Vec::new(),
             capacity: capacity.max(1),
@@ -83,29 +83,13 @@ impl DeepBuilder {
 
     /// The finished game `game` passes through structure `key` past the tree. A game whose id
     /// does not fit 32 bits (four billion games in) is left out of the index.
-    pub fn add(&mut self, key: u32, game: i64) -> Result<()> {
+    pub(crate) fn add(&mut self, key: u32, game: i64) -> Result<()> {
         let Ok(game) = u32::try_from(game) else {
             return Ok(());
         };
         self.entries.push(entry(key, game));
         if self.entries.len() >= self.capacity {
             self.spill()?;
-        }
-        Ok(())
-    }
-
-    /// Every structure of a finished game from ply `depth` on.
-    pub fn add_game(
-        &mut self,
-        game: i64,
-        start: &VariantPosition,
-        code: &[u8],
-        depth: usize,
-    ) -> Result<()> {
-        let mut keys = Vec::new();
-        structures(start, code, depth, |key| keys.push(key));
-        for key in keys {
-            self.add(key, game)?;
         }
         Ok(())
     }
@@ -151,7 +135,7 @@ impl DeepBuilder {
 
     /// Writes the entries into `db`'s buckets, merged with those already there. The caller holds
     /// the transaction, if any.
-    pub fn write(self, db: &Connection, cancelled: &dyn Fn() -> bool) -> Result<()> {
+    pub(crate) fn write(self, db: &Connection, cancelled: &dyn Fn() -> bool) -> Result<()> {
         let mut bucket: Option<u32> = None;
         let mut added: Vec<u8> = Vec::new();
         let mut written = 0u64;
@@ -260,7 +244,7 @@ pub fn games(db: &Connection, key: u32) -> Result<Vec<i64>> {
 
 /// Whether `db`'s index holds every game (`meta.deep_built`); a file an older release wrote
 /// has none until it is built (`ensure`), and a lookup then replays every game past the tree.
-pub fn built(db: &Connection) -> Result<bool> {
+pub(crate) fn built(db: &Connection) -> Result<bool> {
     let has_column: bool = db
         .query_row(
             "SELECT EXISTS (SELECT 1 FROM pragma_table_info('meta') WHERE name = 'deep_built')",
@@ -281,7 +265,7 @@ pub fn built(db: &Connection) -> Result<bool> {
 
 /// Builds the index of a file an older release wrote (`path`, open to write as `db`), from
 /// every finished game, on every core: a few seconds a million games, once.
-pub fn ensure(db: &Connection, path: &std::path::Path) -> Result<()> {
+pub(crate) fn ensure(db: &Connection, path: &std::path::Path) -> Result<()> {
     if built(db)? {
         return Ok(());
     }

@@ -23,7 +23,7 @@ use crate::training::guess::{self, Eval, Flaw};
 use crate::variant::{Setup, Variant};
 
 /// How long the engine thinks over each position, its look and its reply alike.
-pub const MOVETIME: f64 = 1000.;
+pub(crate) const MOVETIME: f64 = 1000.;
 
 /// Centipawns a move may lose against the engine's best and still be rated best.
 const BEST_LOSS: u32 = 20;
@@ -69,7 +69,7 @@ impl Rating {
 
 /// The rating of `played`, which leaves the position at `after` where the engine's `best_move`
 /// keeps `best`, both from the mover's side.
-pub fn rate(played: &str, best_move: &str, best: Eval, after: Eval) -> Rating {
+pub(crate) fn rate(played: &str, best_move: &str, best: Eval, after: Eval) -> Rating {
     if played == best_move {
         return Rating::Best;
     }
@@ -171,7 +171,7 @@ impl Practice {
         &self.game
     }
 
-    pub fn setup(&self) -> &Setup {
+    pub(crate) fn setup(&self) -> &Setup {
         self.game.setup()
     }
 
@@ -194,7 +194,8 @@ impl Practice {
         !self.game.over() && self.game.board().turn() != self.game.color()
     }
 
-    pub fn failed(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn failed(&self) -> bool {
         self.failed
     }
 

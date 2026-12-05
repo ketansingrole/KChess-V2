@@ -19,7 +19,7 @@ use kchess_domain::{js, replay};
 mod accounts;
 mod ai;
 mod broadcasts;
-pub mod decoder;
+pub(crate) mod decoder;
 mod engine;
 mod gamedb;
 mod library;
@@ -49,7 +49,7 @@ pub use teams::*;
 pub use tournaments::*;
 
 /// Why an argument was refused, as the caller is told.
-pub type Refusal = String;
+pub(crate) type Refusal = String;
 
 /// A core method's argument type: decoded from the value as sent (`null` when absent), then
 /// checked and normalized.
@@ -88,7 +88,7 @@ decoded!(bool, String, u32, u64, Value);
 /* ── Decoding and the shared checks ── */
 
 /// A custom message for a rejected value.
-pub type Msg = Option<&'static str>;
+pub(crate) type Msg = Option<&'static str>;
 
 /// Decodes `value` as `T`. A rejection takes the message `messages` names for the keys of the
 /// rejected value's path, else the decoder's own text.
@@ -103,12 +103,12 @@ pub fn decode<T: DeserializeOwned>(
 }
 
 /// No custom messages.
-pub fn plain(_: &[&str]) -> Msg {
+pub(crate) fn plain(_: &[&str]) -> Msg {
     None
 }
 
 /// Whether `typeof value === 'object'` holds of a value that is not `null`: an object, or a list.
-pub fn is_object(value: &Value) -> bool {
+pub(crate) fn is_object(value: &Value) -> bool {
     value.is_object() || value.is_array()
 }
 
@@ -121,7 +121,7 @@ fn reject(msg: Msg, path: &str, expected: &str) -> Refusal {
     }
 }
 
-pub fn ensure(
+pub(crate) fn ensure(
     ok: bool,
     msg: Msg,
     path: &str,
@@ -135,27 +135,27 @@ pub fn ensure(
 }
 
 /// At most `max` UTF-16 units.
-pub fn max_chars(text: &str, max: usize, msg: Msg, path: &str) -> Result<(), Refusal> {
+pub(crate) fn max_chars(text: &str, max: usize, msg: Msg, path: &str) -> Result<(), Refusal> {
     ensure(js::utf16_len(text) <= max, msg, path, || {
         format!("at most {max} characters")
     })
 }
 
 /// At least `min` UTF-16 units.
-pub fn min_chars(text: &str, min: usize, msg: Msg, path: &str) -> Result<(), Refusal> {
+pub(crate) fn min_chars(text: &str, min: usize, msg: Msg, path: &str) -> Result<(), Refusal> {
     ensure(js::utf16_len(text) >= min, msg, path, || match min {
         1 => "at least 1 character".into(),
         _ => format!("at least {min} characters"),
     })
 }
 
-pub fn max_items<T>(items: &[T], max: usize, msg: Msg, path: &str) -> Result<(), Refusal> {
+pub(crate) fn max_items<T>(items: &[T], max: usize, msg: Msg, path: &str) -> Result<(), Refusal> {
     ensure(items.len() <= max, msg, path, || {
         format!("at most {max} items")
     })
 }
 
-pub fn within<N: PartialOrd + std::fmt::Display>(
+pub(crate) fn within<N: PartialOrd + std::fmt::Display>(
     n: N,
     min: N,
     max: N,
@@ -166,13 +166,13 @@ pub fn within<N: PartialOrd + std::fmt::Display>(
     ensure(ok, msg, path, || format!("a number from {min} to {max}"))
 }
 
-pub fn one_of(text: &str, options: &[&str], msg: Msg, path: &str) -> Result<(), Refusal> {
+pub(crate) fn one_of(text: &str, options: &[&str], msg: Msg, path: &str) -> Result<(), Refusal> {
     ensure(options.contains(&text), msg, path, || {
         format!("one of {}", options.join(", "))
     })
 }
 
-pub fn matches(
+pub(crate) fn matches(
     text: &str,
     test: fn(&str) -> bool,
     msg: Msg,
@@ -184,7 +184,11 @@ pub fn matches(
 
 /// A string from `options` (a wire enum's values), read as `T`; any rejection is `msg`, or the
 /// decoder's or the list's own text without one.
-pub fn picked<T: DeserializeOwned>(value: Value, options: &[&str], msg: Msg) -> Result<T, Refusal> {
+pub(crate) fn picked<T: DeserializeOwned>(
+    value: Value,
+    options: &[&str],
+    msg: Msg,
+) -> Result<T, Refusal> {
     let text: String = decode(value, plain).map_err(|error| msg.map_or(error, str::to_owned))?;
     one_of(&text, options, msg, "")?;
     serde_json::from_value(Value::String(text)).map_err(|error| error.to_string())
@@ -213,14 +217,14 @@ pub type Rating = Bounded<400, 3000>;
 /* ── Positions ── */
 
 /// A position: at most 100 characters (`length` when longer), then the FEN shape (`msg`).
-pub fn fen(text: &str, length: Msg, msg: Msg, path: &str) -> Result<(), Refusal> {
+pub(crate) fn fen(text: &str, length: Msg, msg: Msg, path: &str) -> Result<(), Refusal> {
     max_chars(text, 100, length, path)?;
     matches(text, patterns::fen, msg, path, "a FEN position")
 }
 
 /// A position the engine can be given: Stockfish refuses more than 16 pieces for a side, and
 /// quits rather than search it.
-pub fn engine_position(text: &str) -> Result<(), Refusal> {
+pub(crate) fn engine_position(text: &str) -> Result<(), Refusal> {
     if kchess_domain::position::fen_problem(text)
         == Some(kchess_domain::position::FenProblem::TooManyPieces)
     {
@@ -231,7 +235,7 @@ pub fn engine_position(text: &str) -> Result<(), Refusal> {
 
 /// The variant a key names when its rules are not standard chess's; `Invalid variant.` for a key
 /// KChess does not play.
-pub fn other_variant(key: Option<&str>) -> Result<Option<Variant>, Refusal> {
+pub(crate) fn other_variant(key: Option<&str>) -> Result<Option<Variant>, Refusal> {
     match key.map(Variant::from_key) {
         None => Ok(None),
         Some(None) => Err("Invalid variant.".into()),
@@ -241,7 +245,7 @@ pub fn other_variant(key: Option<&str>) -> Result<Option<Variant>, Refusal> {
 
 /// A position to analyse in `variant` (standard chess without one), as an analysis request of it
 /// alone checks it.
-pub fn analysis_position(text: &str, variant: Option<&str>) -> Result<(), Refusal> {
+pub(crate) fn analysis_position(text: &str, variant: Option<&str>) -> Result<(), Refusal> {
     if let Some(variant) = other_variant(variant)? {
         max_chars(text, 120, None, "fen")?;
         return match replay::replay_setup::<&str>(variant, text, &[]) {
@@ -305,7 +309,7 @@ impl Validate for Username {
 }
 
 /// A Lichess username, trimmed.
-pub fn username(text: &str) -> Result<String, Refusal> {
+pub(crate) fn username(text: &str) -> Result<String, Refusal> {
     let trimmed = js::trim(text);
     matches(trimmed, patterns::username, Some(USERNAME), "", "")?;
     Ok(trimmed.to_owned())
@@ -349,7 +353,7 @@ impl Validate for LichessId {
 /* ── Games ── */
 
 /// One UCI move (`e2e4`, `e7e8q`).
-pub fn uci(text: &str) -> Result<(), Refusal> {
+pub(crate) fn uci(text: &str) -> Result<(), Refusal> {
     matches(text, patterns::uci_move, Some("Invalid move."), "", "")
 }
 

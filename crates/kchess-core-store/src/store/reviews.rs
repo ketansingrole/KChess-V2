@@ -64,7 +64,7 @@ pub fn read_review(host: &dyn Host, db: &Connection, key: &str) -> Result<Option
 /// The line a stored review covers and when it was written, without its scores.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ReviewLine {
+pub(crate) struct ReviewLine {
     pub fen: String,
     /// UCI, from `fen`.
     pub moves: Vec<String>,

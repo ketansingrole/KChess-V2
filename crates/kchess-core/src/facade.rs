@@ -37,17 +37,17 @@ pub(crate) mod tournaments;
 mod voice;
 
 /// The error of a closed core (`The KChess core is closed.`).
-pub const CLOSED: &str = "The KChess core is closed.";
+pub(crate) const CLOSED: &str = "The KChess core is closed.";
 
 /// The host of a core: its events stop reaching the frontend once the core is closed. Capability
 /// requests still pass, so a call that is closing can be answered; logs always pass.
-pub struct GatedHost {
+pub(crate) struct GatedHost {
     inner: Arc<dyn Host>,
     closed: Arc<AtomicBool>,
 }
 
 impl GatedHost {
-    pub fn new(inner: Arc<dyn Host>, closed: Arc<AtomicBool>) -> GatedHost {
+    pub(crate) fn new(inner: Arc<dyn Host>, closed: Arc<AtomicBool>) -> GatedHost {
         GatedHost { inner, closed }
     }
 }
