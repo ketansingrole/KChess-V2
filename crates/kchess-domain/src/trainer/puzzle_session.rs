@@ -156,7 +156,7 @@ struct Attempt {
 #[serde(rename_all = "camelCase")]
 pub struct AttemptRecord {
     pub puzzle: Puzzle,
-    pub mode: String,
+    pub mode: PuzzleTrainMode,
     pub retry: bool,
     pub win: bool,
     pub revealed: bool,
