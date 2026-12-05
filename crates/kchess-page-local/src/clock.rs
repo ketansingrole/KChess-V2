@@ -486,6 +486,48 @@ mod tests {
         increment: 3.,
     };
 
+    /// The chess clock: started, each press hands the turn to the other face, a pause stops
+    /// it, a reset sets it back; typed times set it while it stands, and a face turns a quarter
+    /// at a time.
+    #[gpui_kit::test]
+    fn the_chess_clock_runs_by_its_presses(cx: &mut gpui_kit::TestAppContext) {
+        let (mut app, _script, page) = crate::tests::page(cx);
+        app.with_window(|window, cx| {
+            page.update(cx, |page, cx| {
+                for (input, value) in page.clock_inputs.clone().iter().zip(["3", "2", "1"]) {
+                    input.update(cx, |input, cx| input.set_value(value, window, cx));
+                }
+                page.configure_clock(cx);
+                assert_eq!(
+                    page.clock.config,
+                    Config {
+                        minutes: 3.,
+                        bottom_minutes: 2.,
+                        increment: 1.,
+                    }
+                );
+                page.start_or_pause(cx);
+                assert!(page.clock.running.is_some());
+                assert!(page.clock_ticker.is_some(), "the faces tick");
+                let first = page.clock.running.expect("a face runs");
+                page.press(first, cx);
+                assert_ne!(page.clock.running, Some(first), "the other face runs");
+                assert!(page.clock.has_play());
+                page.start_or_pause(cx);
+                assert_eq!(page.clock.running, None, "paused");
+                assert!(page.clock_ticker.is_none());
+                page.reset_clock(cx);
+                assert!(!page.clock.has_play());
+                assert_eq!(super::LocalPage::rotation(Side::Top, cx), 0);
+                super::LocalPage::rotate(Side::Top, cx);
+                assert_eq!(super::LocalPage::rotation(Side::Top, cx), 90);
+                assert_eq!(super::LocalPage::rotation(Side::Bottom, cx), 0);
+                let snapshot = page.clock_snapshot();
+                assert_eq!(snapshot.white, "Bottom player");
+            })
+        });
+    }
+
     #[test]
     fn typed_times_set_the_clock() {
         let config = clock_config(SET, [" 10 ", "3.5", "0"]);
