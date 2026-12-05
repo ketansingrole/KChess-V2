@@ -12,7 +12,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, TeamQuery, Username};
 use kchess_contracts::types::{LichessTeam, Reply, TeamList, TeamUpdate, TeamUpdatePage};
 
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -426,10 +426,7 @@ impl Render for TeamsPage {
         let body = if self.view.id.is_some() {
             self.team_view(window, cx, &palette)
         } else {
-            let search = Input::new(&self.search)
-                .prefix(icon("search").size(px(16.)))
-                .cleanable(true)
-                .aria_label("Search teams");
+            let search = widgets::search_input(&self.search, "Search teams");
             v_flex()
                 .gap(px(16.))
                 .child(crate::player_search::centred_search(search, None))

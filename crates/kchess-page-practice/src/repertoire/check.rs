@@ -419,12 +419,7 @@ pub(crate) fn line_row(
                 .when(!lead.is_empty(), |row| row.child(lead))
                 .child(div().font_weight(FontWeight::SEMIBOLD).child(played)),
         )
-        .child(
-            div()
-                .text_size(px(12.))
-                .text_color(palette.text_muted)
-                .child(reason.to_string()),
-        )
+        .child(widgets::caption(reason.to_string(), palette))
 }
 
 impl Render for RepertoireCheck {

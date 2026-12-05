@@ -104,12 +104,7 @@ impl RenderOnce for DownloadRow {
                     .when_some(self.progress, |column, share| {
                         column.child(progress_bar("download-progress", share, &palette).my(px(4.)))
                     })
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(self.detail),
-                    )
+                    .child(caption(self.detail, &palette))
                     .children(self.error.map(|(id, error)| {
                         div()
                             .id(id)

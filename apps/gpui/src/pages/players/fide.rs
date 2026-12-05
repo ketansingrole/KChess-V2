@@ -77,12 +77,14 @@ impl PlayersPage {
     }
 
     /// Enter in the FIDE search: the row chosen, an id typed, or else the first player found.
-    pub(super) fn enter_fide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let typed = self.input.read(cx).value().to_string();
+    pub(super) fn enter_fide(
+        &mut self,
+        entered: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let first = self.names.found().first().map(|found| found.pick.clone());
-        let id = self
-            .names
-            .entered(&typed)
+        let id = entered
             .and_then(|pick| pick.parse::<u64>().ok())
             .or_else(|| first.and_then(|pick| pick.parse().ok()));
         if let Some(id) = id {
@@ -239,12 +241,7 @@ impl PlayersPage {
                                 "{label} {}",
                                 rating.map_or("unrated".to_string(), |r| r.to_string())
                             ))
-                            .child(
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child(label),
-                            )
+                            .child(widgets::caption(label, palette))
                             .child(
                                 div()
                                     .text_size(px(16.))
