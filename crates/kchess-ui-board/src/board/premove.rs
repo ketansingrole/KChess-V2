@@ -360,7 +360,7 @@ impl Mobility<'_> {
 }
 
 /// The squares the piece on `from` may be premoved to.
-pub fn targets(
+pub(super) fn targets(
     pieces: &Board,
     from: Square,
     last_move: Option<(Square, Square)>,

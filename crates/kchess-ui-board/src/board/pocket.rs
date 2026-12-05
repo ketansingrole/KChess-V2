@@ -23,7 +23,7 @@ const ROLES: [Role; 5] = [
 ];
 
 /// A pocket piece dragged towards the board.
-pub struct PocketPiece(pub Role);
+pub(super) struct PocketPiece(pub Role);
 
 /// The piece a dragged spare or pocket piece shows under the pointer.
 pub struct PieceGhost {

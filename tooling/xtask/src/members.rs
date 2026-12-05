@@ -328,16 +328,36 @@ mod tests {
         assert_eq!(APP_SOURCES.to_vec(), expected);
     }
 
-    /// Every page's root warns of a `pub` item no other crate can reach, which CI's
-    /// `-D warnings` refuses, so a page exports only what the app names: before this, Practice
-    /// exported 179 items where the app named about 23.
+    /// Every root the app is built from, its UI crates' (`Role::Ui`), its pages' and the libraries
+    /// only it depends on (`Role::AppLibrary`), warns of a `pub` item no other crate can reach,
+    /// which CI's `-D warnings` refuses, so each exports only what another crate names: before
+    /// this, Practice exported 179 items where the app named about 23.
     #[test]
-    fn every_page_root_warns_of_unreachable_pub() {
+    fn every_ui_page_and_app_library_root_warns_of_unreachable_pub() {
         const WARN: &str = "#![warn(unreachable_pub)]";
-        let missing: Vec<&str> = ROLES
+        let held: Vec<&str> = ROLES
             .iter()
-            .filter(|(_, role)| *role == Role::Page)
+            .filter(|(_, role)| matches!(role, Role::Ui | Role::Page | Role::AppLibrary))
             .map(|(name, _)| *name)
+            .collect();
+        for name in [
+            "kchess-ui",
+            "kchess-ui-app",
+            "kchess-ui-audio",
+            "kchess-ui-board",
+            "kchess-ui-nav",
+            "kchess-ui-explorer",
+            "kchess-ui-reader",
+            "kchess-page-practice",
+            "kchess-background",
+            "kchess-books",
+            "kchess-recognise",
+            "kchess-updater",
+        ] {
+            assert!(held.contains(&name), "{name}");
+        }
+        let missing: Vec<&str> = held
+            .into_iter()
             .filter(|name| {
                 let lib = crate::util::root().join(format!("crates/{name}/src/lib.rs"));
                 !std::fs::read_to_string(lib)

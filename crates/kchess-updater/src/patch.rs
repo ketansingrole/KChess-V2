@@ -21,12 +21,12 @@ use crate::log::{IoResultExt as _, ResultExt as _};
 
 /// The release asset of the patch from `current`'s files to `package` (the release asset this
 /// installation updates from).
-pub fn asset_name(package: &str, current: &str) -> Option<String> {
+pub(crate) fn asset_name(package: &str, current: &str) -> Option<String> {
     kchess_delta::name(package, current)
 }
 
 /// A patch to apply: the release `version` it makes, from `current`'s files.
-pub struct Patch<'a> {
+pub(crate) struct Patch<'a> {
     pub delta: &'a Path,
     pub package: Package,
     /// The installation (`Install::path`).
@@ -41,7 +41,7 @@ pub struct Patch<'a> {
 
 /// Rebuild the release `patch` makes into `work`, from the installed files; what to install,
 /// staged as the whole package would be.
-pub fn rebuild(patch: &Patch, work: &Path) -> Result<PathBuf, String> {
+pub(crate) fn rebuild(patch: &Patch, work: &Path) -> Result<PathBuf, String> {
     let Patch {
         delta,
         package,
