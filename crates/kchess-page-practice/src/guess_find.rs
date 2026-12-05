@@ -2,7 +2,7 @@
 //! up as on Players, or a famous game.
 
 use crate::loading::Epoch;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::InputState;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -13,11 +13,10 @@ use shakmaty::Color;
 use super::classics::{CLASSICS, eras, winner};
 use super::guess_db::DatabaseFinder;
 use crate::core::AppCore;
-use crate::player_search::{self, NameGroup, NameMatches};
+use crate::player_search::{self, NameField, NameGroup, NameMatches};
 use crate::theme::{Palette, radii};
 use crate::widgets;
 use crate::widgets::{KeyboardFocus as _, Pressable as _};
-use kchess_ui::icon;
 use kchess_ui_board::game_rows::{RowDetail, game_row};
 
 /// A game picked to guess through, as the side to guess.
@@ -47,25 +46,17 @@ impl GameFinder {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> GameFinder {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Lichess username"));
         let databases = cx.new(|cx| DatabaseFinder::new(window, cx));
-        let mut subscriptions = vec![cx.subscribe_in(
+        let mut subscriptions = vec![player_search::follow_name_field(
             &input,
+            |finder: &mut Self| &mut finder.names,
+            true,
             window,
-            |this, input, event: &InputEvent, window, cx| {
-                let focused = input.read(cx).focus_handle(cx).is_focused(window);
-                this.names.follow(event, focused);
-                match event {
-                    InputEvent::Change => this.search_names(cx),
-                    // The row chosen in the list under the field, or else the name typed.
-                    InputEvent::PressEnter { .. } => {
-                        let typed = this.input.read(cx).value().to_string();
-                        match this.names.entered(&typed) {
-                            Some(name) => this.pick(name, window, cx),
-                            None => this.show_games(None, cx),
-                        }
-                    }
-                    _ => {}
-                }
-                cx.notify();
+            cx,
+            |this, field, window, cx| match field {
+                NameField::Changed => this.search_names(cx),
+                // The row chosen in the list under the field, or else the name typed.
+                NameField::Entered(Some(name)) => this.pick(name, window, cx),
+                NameField::Entered(None) => this.show_games(None, cx),
             },
         )];
         subscriptions.push(cx.subscribe(&databases, |_, _, found: &Found, cx| {
@@ -196,11 +187,7 @@ impl GameFinder {
     fn player_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         // Before a name is typed, the players looked up lately; then the players it starts.
         let typed = self.input.read(cx).value().to_string();
-        let field = Input::new(&self.input)
-            .prefix(icon("search").size(px(16.)))
-            .cleanable(true)
-            .aria_label("Lichess username")
-            .into_any_element();
+        let field = widgets::search_input(&self.input, "Lichess username").into_any_element();
         let search = player_search::name_search(
             player_search::NameSearch {
                 id: "guess-player-match",

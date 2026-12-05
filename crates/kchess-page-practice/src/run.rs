@@ -317,12 +317,7 @@ pub(crate) fn hud(
                         .line_height(relative(1.))
                         .child(format!("{score}")),
                 )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(what),
-                ),
+                .child(widgets::caption(what, palette)),
         )
 }
 

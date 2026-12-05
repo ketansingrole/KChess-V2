@@ -376,12 +376,13 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
                         .text_color(palette.highlighted)
                         .child(name),
                 )
-                .children(release.date.as_deref().and_then(date_label).map(|date| {
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(date)
-                })),
+                .children(
+                    release
+                        .date
+                        .as_deref()
+                        .and_then(date_label)
+                        .map(|date| crate::widgets::caption(date, palette)),
+                ),
         )
         .children(release.summary.clone().map(|summary| {
             text(summary.clone().into_any_element())

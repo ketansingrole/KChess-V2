@@ -328,13 +328,6 @@ fn subtitle(text: &'static str, palette: &Palette) -> Div {
         .child(text)
 }
 
-fn muted(text: impl Into<SharedString>, palette: &Palette) -> Div {
-    div()
-        .text_size(px(12.))
-        .text_color(palette.text_muted)
-        .child(text.into())
-}
-
 impl VoiceHistory {
     /// The history's heading, with Refresh, Export JSON and Clear.
     fn history_header(&self, empty: bool, palette: &Palette, cx: &Context<Self>) -> Div {
@@ -391,7 +384,7 @@ fn stat_tile(value: String, label: &'static str, palette: &Palette) -> Div {
                 .font_weight(FontWeight::MEDIUM)
                 .child(value),
         )
-        .child(muted(label, palette))
+        .child(widgets::caption(label, palette))
 }
 
 /// How many phrases were said, understood, repeated, unclear or noisy.
@@ -424,7 +417,7 @@ fn weak_words_column(entries: &[Entry], palette: &Palette) -> Div {
         .gap(px(8.))
         .child(subtitle("Least certain words", palette))
         .when(weak.is_empty(), |column| {
-            column.child(muted("No word stands out yet", palette))
+            column.child(widgets::caption("No word stands out yet", palette))
         })
         .children(weak.into_iter().map(|(word, count, conf)| {
             v_flex()
@@ -457,9 +450,12 @@ fn weak_words_column(entries: &[Entry], palette: &Palette) -> Div {
                                         .w(relative(conf as f32)),
                                 ),
                         )
-                        .child(muted(format!("{} · {count}×", percent(conf)), palette)),
+                        .child(widgets::caption(
+                            format!("{} · {count}×", percent(conf)),
+                            palette,
+                        )),
                 )
-                .children(tip_for(&word).map(|tip| muted(tip, palette)))
+                .children(tip_for(&word).map(|tip| widgets::caption(tip, palette)))
         }))
 }
 
@@ -472,7 +468,7 @@ fn heard_meant_column(entries: &[Entry], palette: &Palette) -> Div {
         .gap(px(8.))
         .child(subtitle("Heard → meant", palette))
         .when(pairs.is_empty(), |column| {
-            column.child(muted("No corrections yet", palette))
+            column.child(widgets::caption("No corrections yet", palette))
         })
         .children(pairs.into_iter().map(|(heard, meant, count)| {
             h_flex()
@@ -490,14 +486,14 @@ fn heard_meant_column(entries: &[Entry], palette: &Palette) -> Div {
                 )
                 .child(div().font_weight(FontWeight::MEDIUM).child(meant))
                 .when(count > 1, |row| {
-                    row.child(muted(format!("{count}×"), palette))
+                    row.child(widgets::caption(format!("{count}×"), palette))
                 })
         }))
 }
 
 /// A heading of the recent phrases' table.
 fn head(text: &'static str, palette: &Palette) -> AnyElement {
-    muted(text, palette).into_any_element()
+    widgets::caption(text, palette).into_any_element()
 }
 
 /// A column of the recent phrases' table.
@@ -541,7 +537,7 @@ fn entry_row(entry: &Entry, palette: &Palette) -> Div {
     };
     history_row(
         [
-            muted(when(entry.at), palette).into_any_element(),
+            widgets::caption(when(entry.at), palette).into_any_element(),
             h_flex()
                 .gap(px(4.))
                 .flex_wrap()
@@ -549,7 +545,7 @@ fn entry_row(entry: &Entry, palette: &Palette) -> Div {
                     cell.child(icon("repeat").size(px(13.)).text_color(palette.text_muted))
                 })
                 .children(words)
-                .child(muted(percent(entry.confidence), palette))
+                .child(widgets::caption(percent(entry.confidence), palette))
                 .into_any_element(),
             div()
                 .child(
@@ -590,7 +586,7 @@ impl Render for VoiceHistory {
         }
         if empty {
             if !self.loading.busy() {
-                card = card.child(muted(
+                card = card.child(widgets::caption(
                     "Nothing yet. Speak a few moves in Play with computer or answer a practice drill by voice, then come back.",
                     &palette,
                 ));

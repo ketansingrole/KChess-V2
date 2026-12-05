@@ -6,12 +6,12 @@
 //! them with the player's name as its filter, ready to be split by side.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{GameSite, PlayerGames, Speed};
-use kchess_ui_board::player_search::{self, NameGroup, NameMatches};
+use kchess_ui_board::player_search::{self, NameField, NameGroup, NameMatches};
 use kchess_ui_board::widgets;
 
 use crate::game_db::GameDbHandle;
@@ -171,23 +171,17 @@ impl PlayerDialog {
                 this.error = None;
                 cx.notify();
             }),
-            cx.subscribe_in(
+            player_search::follow_name_field(
                 &dialog.username,
+                |dialog: &mut Self| &mut dialog.names,
+                false,
                 window,
-                |this, input, event: &InputEvent, window, cx| {
-                    let focused = input.read(cx).focus_handle(cx).is_focused(window);
-                    this.names.follow(event, focused);
-                    match event {
-                        InputEvent::Change => this.search_names(cx),
-                        // The row chosen in the list under the field takes its place.
-                        InputEvent::PressEnter { .. } => {
-                            if let Some(name) = this.names.entered("") {
-                                this.pick(name, window, cx);
-                            }
-                        }
-                        _ => {}
-                    }
-                    cx.notify();
+                cx,
+                |this, field, window, cx| match field {
+                    NameField::Changed => this.search_names(cx),
+                    // The row chosen in the list under the field takes its place.
+                    NameField::Entered(Some(name)) => this.pick(name, window, cx),
+                    NameField::Entered(None) => {}
                 },
             ),
         ];

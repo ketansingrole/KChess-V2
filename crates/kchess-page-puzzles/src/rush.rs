@@ -530,12 +530,7 @@ impl PuzzleRush {
                     .font_weight(FontWeight::MEDIUM)
                     .child(self.title_of(key)),
             )
-            .children(best.map(|best| {
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(format!("Best: {best}"))
-            }))
+            .children(best.map(|best| widgets::caption(format!("Best: {best}"), palette)))
     }
 
     /// Your recent runs of this mode.
@@ -993,24 +988,14 @@ fn strikes_row(strikes: f64, mistakes: f64, palette: &Palette) -> Div {
                 icon("circle").size(px(20.)).text_color(palette.text_muted)
             }
         }))
-        .child(
-            div()
-                .text_size(px(12.))
-                .text_color(palette.text_muted)
-                .child("strikes"),
-        )
+        .child(widgets::caption("strikes", palette))
 }
 
 /// One of the finished run's figures, its label over its value.
 fn result_figure(label: &str, value: String, palette: &Palette) -> Div {
     v_flex()
         .min_w(px(100.))
-        .child(
-            div()
-                .text_size(px(12.))
-                .text_color(palette.text_muted)
-                .child(label.to_string()),
-        )
+        .child(widgets::caption(label.to_string(), palette))
         .child(
             div()
                 .text_size(px(18.))

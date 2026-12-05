@@ -26,7 +26,7 @@ use kchess_ui_board::{export, game, widgets};
 use crate::loading::Loading;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{Disableable as _, Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
@@ -851,12 +851,11 @@ impl Render for HistoryPage {
                     .pt(px(20.))
                     .pb(PAGE_BOTTOM)
                     .px(side_padding(window))
-                    .children(self.message.clone().map(|message| {
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(message)
-                    }))
+                    .children(
+                        self.message
+                            .clone()
+                            .map(|message| widgets::caption(message, &palette)),
+                    )
                     .children(error.map(|error| {
                         div()
                             .text_size(px(14.))

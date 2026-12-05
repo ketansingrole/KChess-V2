@@ -4,7 +4,7 @@
 
 use crate::loading::{Epoch, Loading};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -402,29 +402,16 @@ impl HistoryPage {
 
     /// The accounts the filter offers, kept up to date with the account store (as it changes).
     pub(super) fn sync_account_choices(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let store = crate::accounts::handle(cx).read(cx);
-        let accounts: Vec<String> = store
-            .all()
-            .iter()
-            .map(|account| account.username.clone())
-            .chain(
-                store
-                    .chesscom()
-                    .iter()
-                    .map(|player| kchess_domain::chesscom::account_of(&player.username)),
-            )
-            .collect();
-        let mut items = vec![Choice::new("all", "All accounts")];
-        items.extend(
-            accounts
-                .iter()
-                .map(|name| Choice::new(name.clone(), name.clone())),
+        let accounts = crate::accounts::handle(cx).read(cx).with_chesscom();
+        let mut choices = vec![Choice::new("all", "All accounts")];
+        choices.extend(crate::accounts::account_choices(&accounts));
+        crate::accounts::fill_account_select(
+            &self.lichess.account_select,
+            choices,
+            &self.lichess.account,
+            window,
+            cx,
         );
-        let chosen = self.lichess.account.clone();
-        self.lichess.account_select.update(cx, |state, cx| {
-            state.set_items(items, window, cx);
-            state.set_selected_value(&SharedString::from(chosen), window, cx);
-        });
     }
 
     pub(super) fn render_lichess_open(
@@ -647,14 +634,10 @@ impl HistoryPage {
                     .w(px(160.))
                     .child(Select::new(&tab.rated_select).accessibility_label("Rated or casual")),
             )
-            .child(
-                div().w(px(200.)).child(
-                    Input::new(&tab.search_input)
-                        .cleanable(true)
-                        .prefix(icon("search").size(px(14.)))
-                        .aria_label("Search by opponent or opening"),
-                ),
-            )
+            .child(div().w(px(200.)).child(widgets::search_input(
+                &tab.search_input,
+                "Search by opponent or opening",
+            )))
             .when(filtered, |row| {
                 row.child(
                     Button::new("lichess-clear")

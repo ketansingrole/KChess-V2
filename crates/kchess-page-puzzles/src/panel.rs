@@ -117,12 +117,7 @@ pub(crate) fn status_panel(
         .child(widgets::StatusBanner::new(tone, glyph, title.into()).announce())
         .children(hinted.then(|| clue(&puzzle)).flatten())
         .when(rated && playing && shown.hint_used(), |panel| {
-            panel.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child("Unrated: a hint was used"),
-            )
+            panel.child(widgets::caption("Unrated: a hint was used", palette))
         })
         .children(coach_block(
             board_entity,

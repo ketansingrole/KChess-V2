@@ -499,20 +499,18 @@ impl LichessActivity {
                             ))
                     })),
             )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(if played > 0 {
-                        format!(
-                            "{} {}",
-                            widgets::format_count(played as f64),
-                            if key == "puzzle" { "puzzles" } else { "games" }
-                        )
-                    } else {
-                        "\u{a0}".into()
-                    }),
-            )
+            .child(widgets::caption(
+                if played > 0 {
+                    format!(
+                        "{} {}",
+                        widgets::format_count(played as f64),
+                        if key == "puzzle" { "puzzles" } else { "games" }
+                    )
+                } else {
+                    "\u{a0}".into()
+                },
+                palette,
+            ))
     }
 
     /// The account's recent games, with a way to all of them, its failure, or Sync games when

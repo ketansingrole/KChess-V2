@@ -28,6 +28,7 @@ use crate::accounts::{Accounts, AccountsHandle};
 use crate::assets::icon;
 use crate::core::AppCore;
 use crate::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
+use crate::player_search::NameField;
 use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
 use crate::widgets::{self, KeyboardFocus as _, Look};
@@ -145,25 +146,18 @@ impl FriendsPage {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Lichess username"));
         let accounts = crate::accounts::handle(cx);
         let subscriptions = vec![
-            cx.subscribe_in(
+            crate::player_search::follow_name_field(
                 &input,
+                |page: &mut Self| &mut page.names,
+                true,
                 window,
-                |this, input, event: &InputEvent, window, cx| {
-                    let focused = input.read(cx).focus_handle(cx).is_focused(window);
-                    this.names.follow(event, focused);
-                    match event {
-                        // The row chosen in the list under the field, or else the name typed, is
-                        // followed.
-                        InputEvent::PressEnter { .. } => {
-                            let typed = this.input.read(cx).value().to_string();
-                            if let Some(name) = this.names.entered(&typed) {
-                                this.pick(name, window, cx);
-                            }
-                        }
-                        InputEvent::Change => this.search_names(cx),
-                        _ => {}
-                    }
-                    cx.notify();
+                cx,
+                |this, field, window, cx| match field {
+                    // The row chosen in the list under the field, or else the name typed, is
+                    // followed.
+                    NameField::Entered(Some(name)) => this.pick(name, window, cx),
+                    NameField::Entered(None) => {}
+                    NameField::Changed => this.search_names(cx),
                 },
             ),
             cx.observe(&accounts, |this, accounts, cx| {
@@ -699,15 +693,13 @@ fn synced_column(
                         .child(widgets::format_counted(games, "game", "games"))
                         .children(new_badge.take()),
                 )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(match synced {
-                            Some(at) => format!("{} · {}", widgets::format_bytes(stored), ago(at)),
-                            None => widgets::format_bytes(stored),
-                        }),
-                )
+                .child(widgets::caption(
+                    match synced {
+                        Some(at) => format!("{} · {}", widgets::format_bytes(stored), ago(at)),
+                        None => widgets::format_bytes(stored),
+                    },
+                    palette,
+                ))
         })
         .when(games <= 0., |column| match synced {
             // Synced, with nothing to keep: when, as for a player with games.
@@ -718,18 +710,8 @@ fn synced_column(
                         .child("No games")
                         .children(new_badge.take()),
                 )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(ago(at)),
-                ),
-            None => column.child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child("Not synced"),
-            ),
+                .child(widgets::caption(ago(at), palette)),
+            None => column.child(widgets::caption("Not synced", palette)),
         })
 }
 
@@ -985,11 +967,8 @@ impl Render for FriendsPage {
             crate::player_search::NameSearch {
                 id: "friends-match",
                 // As Players' search: the players a name starts, picked to follow.
-                field: Input::new(&self.input)
-                    .prefix(icon("search").size(px(16.)))
-                    .cleanable(true)
+                field: widgets::search_input(&self.input, "Lichess username to follow")
                     .when(busy, |field| field.suffix(widgets::spinner(px(14.))))
-                    .aria_label("Lichess username to follow")
                     .into_any_element(),
                 typed: &typed_name,
                 typed_hint: Some("Follow"),
