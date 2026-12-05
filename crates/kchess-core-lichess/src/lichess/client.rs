@@ -15,7 +15,7 @@ use tokio_util::sync::CancellationToken;
 
 pub use super::policy::Lane;
 use super::policy::{Admitted, Policy, Usage};
-use super::stream::{LineOptions, read_chunks, read_lines};
+use super::stream::{Followed, LineOptions, read_chunks, read_lines};
 use kchess_contracts::error::{CoreError, ErrorKind, Result};
 
 /// The Lichess website and API.
@@ -491,7 +491,16 @@ impl<'c> Request<'c> {
 
     /// An NDJSON answer, read line by line as it arrives. `on_open` runs once the answer's
     /// status is good, before the first line.
-    pub async fn lines<F>(mut self, on_open: impl FnOnce(), on_line: F) -> Result<()>
+    pub async fn lines<F>(self, on_open: impl FnOnce(), on_line: F) -> Result<()>
+    where
+        F: FnMut(&str) -> Result<()>,
+    {
+        self.follow(on_open, on_line).await?.ended()
+    }
+
+    /// `lines`, with a stall told apart from a failure: for a feed with no keep-alive, whose
+    /// reader asks again when it goes silent.
+    pub async fn follow<F>(mut self, on_open: impl FnOnce(), on_line: F) -> Result<Followed>
     where
         F: FnMut(&str) -> Result<()>,
     {

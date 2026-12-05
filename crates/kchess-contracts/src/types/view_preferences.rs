@@ -164,10 +164,10 @@ view_preferences! {
 
     // Puzzles.
     puzzle_tab PuzzleTab: String = "kchess:puzzle-tab";
-    puzzle_mode PuzzleMode: String = "kchess:puzzle-mode";
+    puzzle_mode PuzzleMode: PuzzleTrainMode = "kchess:puzzle-mode";
     puzzle_angle PuzzleAngle: String = "kchess:puzzle-angle";
-    puzzle_difficulty PuzzleDifficulty: String = "kchess:puzzle-difficulty";
-    puzzle_color PuzzleColor: String = "kchess:puzzle-color";
+    puzzle_difficulty PuzzleDifficulty: PuzzleDifficulty = "kchess:puzzle-difficulty";
+    puzzle_color PuzzleColor: PuzzleColor = "kchess:puzzle-color";
     puzzle_account PuzzleAccount: String = "kchess:puzzle-account";
     /// The opening an opening page asked for puzzles of.
     puzzle_opening PuzzleOpening: PuzzleOpening = "kchess:puzzle-opening";
@@ -537,6 +537,43 @@ mod tests {
         let none: ViewPreferences = serde_json::from_value(json!({})).unwrap();
         assert!(!none.any_kept);
         assert_eq!(serde_json::to_value(&none).unwrap(), json!({}));
+    }
+
+    /// The puzzle trainer's choice reads from the strings earlier releases kept; one it does not
+    /// know (an empty colour, a mode by another name) reads as unset, the page's default, and the
+    /// others still load.
+    #[test]
+    fn the_puzzle_choice_reads_from_its_old_strings() {
+        let read: ViewPreferences = serde_json::from_value(json!({
+            "kchess:puzzle-mode": "offline",
+            "kchess:puzzle-difficulty": "easier",
+            "kchess:puzzle-color": "white",
+        }))
+        .unwrap();
+        assert_eq!(read.puzzle_mode, Some(PuzzleTrainMode::Offline));
+        assert_eq!(read.puzzle_difficulty, Some(PuzzleDifficulty::Easier));
+        assert_eq!(read.puzzle_color, Some(PuzzleColor::White));
+        let change = ViewPreference::PuzzleColor(Some(PuzzleColor::Random));
+        assert_eq!(
+            change.stored(),
+            ("kchess:puzzle-color", Some(json!("random")))
+        );
+        let unknown: ViewPreferences = serde_json::from_value(json!({
+            "kchess:puzzle-mode": "lichess",
+            "kchess:puzzle-difficulty": "tough",
+            "kchess:puzzle-color": "",
+            "kchess:puzzle-angle": "fork",
+        }))
+        .unwrap();
+        assert_eq!(
+            (
+                unknown.puzzle_mode,
+                unknown.puzzle_difficulty,
+                unknown.puzzle_color
+            ),
+            (None, None, None)
+        );
+        assert_eq!(unknown.puzzle_angle.as_deref(), Some("fork"));
     }
 
     /// The interface size an earlier release kept as `"auto"` reads as unset, which is Auto.

@@ -77,16 +77,6 @@ fn badge_of(outcome: &str) -> (&'static str, Look) {
     }
 }
 
-fn mode_of(mode: &str) -> &'static str {
-    match mode {
-        "offline" => "offline",
-        "rated" => "rated",
-        "retry" => "retry",
-        "lichess" => "lichess",
-        _ => "practice",
-    }
-}
-
 /// A mode's label, icon and tip.
 fn mode_look(mode: &str) -> (&'static str, Icon, &'static str) {
     match mode {
@@ -126,7 +116,7 @@ fn rows_of(local: &[PuzzleAttempt], lichess: &[PuzzleActivityEntry]) -> Vec<Row>
                     String::new()
                 }
             );
-            let mode = mode_of(attempt.mode.as_str());
+            let mode = attempt.mode.as_str();
             let outcome = attempt.outcome.as_str();
             Row {
                 at: attempt.at as f64,

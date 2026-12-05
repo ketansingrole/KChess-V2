@@ -51,6 +51,22 @@ fn month_label(month: &str) -> String {
     named.unwrap_or_else(|| month.to_string())
 }
 
+/// The months of `archive` that the database of games rated `rating` and up lacks, newest first.
+fn missing_months(archive: &LichessArchive, rating: u32) -> Vec<String> {
+    let held = archive
+        .held
+        .iter()
+        .find(|held| held.min_rating == rating)
+        .map(|held| held.months.as_slice())
+        .unwrap_or_default();
+    archive
+        .months
+        .iter()
+        .filter(|month| !held.contains(month))
+        .cloned()
+        .collect()
+}
+
 /// Opens the dialog for the floor `rating` (a Lichess database's, to add a month to it), or the
 /// usual one.
 pub fn open(rating: Option<u32>, window: &mut Window, cx: &mut App) {
@@ -151,21 +167,10 @@ impl LichessDialog {
 
     /// The months the floor's database lacks, newest first.
     fn open_months(&self) -> Vec<String> {
-        let Some(archive) = &self.archive else {
-            return Vec::new();
-        };
-        let held = archive
-            .held
-            .iter()
-            .find(|held| held.min_rating == self.rating)
-            .map(|held| held.months.as_slice())
-            .unwrap_or_default();
-        archive
-            .months
-            .iter()
-            .filter(|month| !held.contains(month))
-            .cloned()
-            .collect()
+        self.archive
+            .as_ref()
+            .map(|archive| missing_months(archive, self.rating))
+            .unwrap_or_default()
     }
 
     /// Lists the months the floor's database lacks, the newest of them chosen.
@@ -321,12 +326,51 @@ impl Render for LichessDialog {
 
 #[cfg(test)]
 mod tests {
-    use super::month_label;
+    use super::{missing_months, month_label};
+    use kchess_contracts::types::{LichessArchive, LichessHeld};
 
     #[test]
     fn a_month_is_named_in_words() {
         assert_eq!(month_label("2026-10"), "October 2026");
         assert_eq!(month_label("2013-01"), "January 2013");
         assert_eq!(month_label("2026-13"), "2026-13");
+    }
+
+    fn months(months: &[&str]) -> Vec<String> {
+        months.iter().map(|month| month.to_string()).collect()
+    }
+
+    #[test]
+    fn a_floor_without_a_database_lacks_every_month() {
+        let archive = LichessArchive {
+            months: months(&["2026-10", "2026-09"]),
+            held: Vec::new(),
+        };
+        assert_eq!(
+            missing_months(&archive, 2400),
+            months(&["2026-10", "2026-09"])
+        );
+    }
+
+    #[test]
+    fn a_floor_lacks_only_the_months_its_own_database_does_not_hold() {
+        let archive = LichessArchive {
+            months: months(&["2026-10", "2026-09", "2026-08"]),
+            held: vec![
+                LichessHeld {
+                    min_rating: 2400,
+                    months: months(&["2026-09"]),
+                },
+                LichessHeld {
+                    min_rating: 2200,
+                    months: months(&["2026-10", "2026-08"]),
+                },
+            ],
+        };
+        assert_eq!(
+            missing_months(&archive, 2400),
+            months(&["2026-10", "2026-08"])
+        );
+        assert_eq!(missing_months(&archive, 2200), months(&["2026-09"]));
     }
 }
