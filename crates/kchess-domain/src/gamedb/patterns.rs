@@ -1,13 +1,10 @@
 //! What a deep search of a game database looks for in a game's moves: a material balance, a pawn
-//! structure or pieces on given squares that it reaches and keeps, and the speed its time
-//! control was played at. Each is
-//! checked by replaying the game; a balance or a structure counts once it lasts `HOLD` plies (a
+//! structure or pieces on given squares that it reaches and keeps (its speed is
+//! `crate::time_control::speed_of`). Each is checked by replaying the game; a balance or a structure counts once it lasts `HOLD` plies (a
 //! capture made and taken back does not reach one), or holds when the game ends.
 
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Bitboard, Board, Color, File, Position, Rank, Role, Square};
-
-use crate::perf::Speed;
 
 /// The plies a balance or a structure must last.
 pub const HOLD: usize = 4;
@@ -335,32 +332,6 @@ pub fn changes_pawns(m: &shakmaty::Move) -> bool {
     m.role() == Role::Pawn || m.is_capture()
 }
 
-/// The time control's speed as Lichess counts it: the base time and forty increments, in
-/// seconds (`-`, and Chess.com's daily `1/86400`, a day a move, are correspondence). None for one
-/// it cannot read.
-pub fn speed(time_control: &str) -> Option<Speed> {
-    let time_control = time_control.trim();
-    if time_control == "-" || time_control.starts_with("1/") {
-        return Some(Speed::Correspondence);
-    }
-    // FIDE's classical controls are written as periods ("40/7200:1800+30"): the first period's
-    // time is enough to call it classical.
-    let first = time_control.split(':').next()?;
-    let first = first.rsplit('/').next()?;
-    let (base, increment) = match first.split_once('+') {
-        Some((base, increment)) => (base, increment.parse::<u64>().ok()?),
-        None => (first, 0),
-    };
-    let duration = base.parse::<u64>().ok()? + 40 * increment;
-    Some(match duration {
-        0..30 => Speed::UltraBullet,
-        30..180 => Speed::Bullet,
-        180..480 => Speed::Blitz,
-        480..1500 => Speed::Rapid,
-        _ => Speed::Classical,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -545,19 +516,5 @@ mod tests {
             Some(true)
         );
         assert_eq!(reaches(&start, &[250], changes_material, pawn_up), None);
-    }
-
-    #[test]
-    fn a_time_control_has_its_speed() {
-        assert_eq!(speed("180+2"), Some(Speed::Blitz));
-        assert_eq!(speed("60+0"), Some(Speed::Bullet));
-        assert_eq!(speed("15"), Some(Speed::UltraBullet));
-        assert_eq!(speed("600+5"), Some(Speed::Rapid));
-        assert_eq!(speed("5400+30"), Some(Speed::Classical));
-        assert_eq!(speed("40/7200:1800+30"), Some(Speed::Classical));
-        assert_eq!(speed("-"), Some(Speed::Correspondence));
-        // Chess.com's daily games: a day a move, not one 24-hour classical game.
-        assert_eq!(speed("1/86400"), Some(Speed::Correspondence));
-        assert_eq!(speed("?"), None);
     }
 }
