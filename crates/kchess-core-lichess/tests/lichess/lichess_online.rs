@@ -15,7 +15,7 @@ use futures_util::future::BoxFuture;
 use kchess_contracts::Variant;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{Assistance, ChallengeColor, ChatRoom, TournamentSystem};
-use kchess_core_lichess::host::Host;
+use kchess_core_base::host::Host;
 use kchess_core_lichess::lichess::accounts::Lichess;
 use kchess_core_lichess::lichess::challenges::{ChallengeInfo, PlayerRef, TimeControl};
 use kchess_core_lichess::lichess::client::{LichessClient, TokenSource};
@@ -109,7 +109,7 @@ impl TokenSource for ScriptedTokens {
 fn policy(host: &Arc<Recording>) -> Arc<Policy> {
     Policy::with_timeout(
         Arc::clone(host) as Arc<dyn Host>,
-        Arc::clone(host) as Arc<dyn kchess_core_lichess::usage::Meter>,
+        Arc::clone(host) as Arc<dyn kchess_core_store::usage::Meter>,
         http_client(),
         CancellationToken::new(),
         Duration::from_secs(5),

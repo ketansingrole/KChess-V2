@@ -196,7 +196,7 @@ pub(super) fn one_game() -> String {
 }
 
 /// One page of the games `query` matches, and how many it matches.
-pub fn games(db: &Connection, query: &GameDbQuery) -> Result<GameDbPage> {
+pub(crate) fn games(db: &Connection, query: &GameDbQuery) -> Result<GameDbPage> {
     let (clauses, mut args) = filters(query, visible(db)?, worded(db)?);
     let total: i64 = db
         .query_row(
@@ -234,7 +234,7 @@ pub fn games(db: &Connection, query: &GameDbQuery) -> Result<GameDbPage> {
 
 /// The id of every game `query` matches (its page and order aside), in id order: what an edit
 /// of the games a search found acts on.
-pub fn ids(db: &Connection, query: &GameDbQuery) -> Result<Vec<i64>> {
+pub(crate) fn ids(db: &Connection, query: &GameDbQuery) -> Result<Vec<i64>> {
     let (clauses, args) = filters(query, visible(db)?, worded(db)?);
     let mut select = db
         .prepare(&format!(
@@ -249,11 +249,11 @@ pub fn ids(db: &Connection, query: &GameDbQuery) -> Result<Vec<i64>> {
 }
 
 /// The columns `stored_row` reads, over `games g` and its `JOINS`.
-pub const STORED_COLUMNS: &str = "w.name, b.name, e.name, g.site, g.date, g.year, g.round,
+pub(crate) const STORED_COLUMNS: &str = "w.name, b.name, e.name, g.site, g.date, g.year, g.round,
     g.white_elo, g.black_elo, g.result, g.eco, g.opening, g.fen, g.plies, g.moves, g.extra";
 
 /// A game as stored, from a row whose first columns are `STORED_COLUMNS`.
-pub fn stored_row(row: &Row) -> rusqlite::Result<Stored> {
+pub(crate) fn stored_row(row: &Row) -> rusqlite::Result<Stored> {
     let elo = |value: Option<i64>| value.and_then(|elo| u16::try_from(elo).ok());
     let date: Option<String> = row.get(4)?;
     Ok(Stored {
@@ -278,7 +278,7 @@ pub fn stored_row(row: &Row) -> rusqlite::Result<Stored> {
 }
 
 /// The game `id` as stored.
-pub fn stored(db: &Connection, id: u64) -> Result<Option<Stored>> {
+pub(crate) fn stored(db: &Connection, id: u64) -> Result<Option<Stored>> {
     let visible = visible(db)?;
     db.query_row(
         &format!(
@@ -292,7 +292,7 @@ pub fn stored(db: &Connection, id: u64) -> Result<Option<Stored>> {
 }
 
 /// The game `id`'s PGN, written again from what the database keeps of it.
-pub fn pgn(db: &Connection, id: u64) -> Result<String> {
+pub(crate) fn pgn(db: &Connection, id: u64) -> Result<String> {
     let Some(stored) = stored(db, id)? else {
         return Err(CoreError::new("That game is not in this database."));
     };

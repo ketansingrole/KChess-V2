@@ -16,12 +16,12 @@ pub fn name(role: Role) -> &'static str {
 }
 
 /// The piece a name stands for.
-pub fn from_name(name: &str) -> Option<Role> {
+pub(crate) fn from_name(name: &str) -> Option<Role> {
     Role::ALL.into_iter().find(|&role| self::name(role) == name)
 }
 
 /// The piece's worth in pawns; the king has none, as it is never traded.
-pub fn value(role: Role) -> i32 {
+pub(crate) fn value(role: Role) -> i32 {
     match role {
         Role::Pawn => 1,
         Role::Knight | Role::Bishop => 3,
@@ -32,7 +32,7 @@ pub fn value(role: Role) -> i32 {
 }
 
 /// `color`'s material on the board, in pawns.
-pub fn of(board: &Board, color: Color) -> i32 {
+pub(crate) fn of(board: &Board, color: Color) -> i32 {
     Role::ALL
         .iter()
         .map(|&role| value(role) * (board.by_color(color) & board.by_role(role)).count() as i32)

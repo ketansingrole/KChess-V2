@@ -23,7 +23,7 @@ pub fn embed() -> Embed {
 }
 
 /// A core served in this process.
-pub struct InProcess {
+pub(crate) struct InProcess {
     state: Arc<State>,
 }
 
@@ -40,7 +40,8 @@ fn open(embedding: Embedding) -> Result<Arc<InProcess>, String> {
 
 impl InProcess {
     /// The core, for a test that reaches past the protocol.
-    pub fn core(&self) -> &Arc<Core> {
+    #[cfg(test)]
+    pub(crate) fn core(&self) -> &Arc<Core> {
         self.state.core()
     }
 }

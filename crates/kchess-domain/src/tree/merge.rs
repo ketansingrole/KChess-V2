@@ -17,7 +17,7 @@ use crate::pgn::Game;
 use crate::variant::Variant;
 
 /// The most games one chapter merges.
-pub const MAX_GAMES: usize = 200;
+pub(crate) const MAX_GAMES: usize = 200;
 
 /// The commands of a comment that describe one game's moment, not its move.
 const MOMENT: [&str; 3] = ["clk", "emt", "eval"];
@@ -316,7 +316,7 @@ fn without_moment(comment: &str) -> Option<String> {
 
 /// What names a game at the end of its line: "Carlsen, Magnus – Gukesh D, 1-0, Tata Steel 2024",
 /// without what its headers leave unknown.
-pub fn label(game: &Game) -> String {
+pub(crate) fn label(game: &Game) -> String {
     let known = |name: &str| {
         game.header(name)
             .map(str::trim)

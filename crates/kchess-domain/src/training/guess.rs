@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::review::js_exp;
 
 /// Points for guessing the move played, or a better one where it went wrong.
-pub const FULL_POINTS: u32 = 5;
+pub(crate) const FULL_POINTS: u32 = 5;
 
 /// Evaluations past this are clamped: in a won position, any move that keeps it won is fine.
 const CLAMP_CP: i32 = 1000;
@@ -130,7 +130,7 @@ impl Flaw {
 }
 
 /// The flaw in a move that leaves the position at `after`, where the best move keeps `best`.
-pub fn flaw(best: Eval, after: Eval) -> Option<Flaw> {
+pub(crate) fn flaw(best: Eval, after: Eval) -> Option<Flaw> {
     let lost = best.chances() - after.chances();
     FLAWS
         .iter()
@@ -176,7 +176,7 @@ pub fn same_move(a: &str, b: &str) -> bool {
 
 /// Centipawns lost by a move leaving `after` against the best move's `best`. A move the engine
 /// finds better than its own best (a shallower search) lost nothing.
-pub fn loss(best: Eval, after: Eval) -> u32 {
+pub(crate) fn loss(best: Eval, after: Eval) -> u32 {
     (best.centipawns() - after.centipawns())
         .max(0)
         .unsigned_abs()

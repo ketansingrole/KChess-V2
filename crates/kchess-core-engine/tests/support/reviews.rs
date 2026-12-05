@@ -6,11 +6,11 @@ use std::sync::{Arc, Mutex};
 
 use futures_util::future::BoxFuture;
 use kchess_contracts::error::Result;
+use kchess_core_base::host::Config;
 use kchess_core_engine::engine::review::{
     Pause, ReviewHost, ReviewSettings, ReviewStatus, ReviewUpdate, StoredReview,
 };
-use kchess_core_engine::host::Config;
-use kchess_core_engine::store::{Database, games, reviews};
+use kchess_core_store::store::{Database, games, reviews};
 use rusqlite::OptionalExtension;
 use serde_json::json;
 use tempfile::TempDir;
@@ -114,7 +114,7 @@ impl ReviewDb {
 
     /// Marks these games as looked up on Lichess.
     pub async fn mark_checked(&self, ids: Vec<String>) -> Result<()> {
-        let at = kchess_core_engine::time::now_ms() as f64;
+        let at = kchess_core_base::time::now_ms() as f64;
         self.database
             .write_async(move |ctx| reviews::mark_checked(ctx.db, &ids, at))
             .await

@@ -23,7 +23,7 @@ const STOPPED: &str = "The search stopped.";
 const BATCH: usize = 256;
 
 /// Whether `query` needs its games replayed.
-pub fn deep(query: &GameDbQuery) -> bool {
+pub(crate) fn deep(query: &GameDbQuery) -> bool {
     query.speed.is_some()
         || query.material.is_some()
         || query.structure.is_some()
@@ -102,7 +102,7 @@ impl Wanted {
 }
 
 /// Every game the search's columns keep (all but its position and its deep filters), in id order.
-pub fn candidates(db: &Connection, query: &GameDbQuery) -> Result<Vec<Reached>> {
+pub(crate) fn candidates(db: &Connection, query: &GameDbQuery) -> Result<Vec<Reached>> {
     let (clauses, args) = search::filters(query, search::visible(db)?, search::worded(db)?);
     let mut select = db
         .prepare(&format!(
@@ -123,7 +123,7 @@ pub fn candidates(db: &Connection, query: &GameDbQuery) -> Result<Vec<Reached>> 
 }
 
 /// Those of `games` (in id order) the deep filters of `query` keep, in the same order.
-pub fn kept(
+pub(crate) fn kept(
     db: &Connection,
     query: &GameDbQuery,
     games: Vec<Reached>,

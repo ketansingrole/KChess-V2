@@ -31,7 +31,7 @@ const STOP_DEADLINE: Duration = Duration::from_secs(2);
 /// After a termination request, the process is killed if it has not exited by then.
 const TERMINATION_DEADLINE: Duration = Duration::from_secs(1);
 /// How long maintenance and shutdown wait for engines to exit.
-pub const EXIT_DEADLINE: Duration = Duration::from_secs(4);
+pub(crate) const EXIT_DEADLINE: Duration = Duration::from_secs(4);
 /// Engines that outlived `EXIT_DEADLINE` during a replacement.
 pub(crate) const EXIT_TIMEOUT_MESSAGE: &str =
     "Stockfish did not exit. The previous engine was retained.";

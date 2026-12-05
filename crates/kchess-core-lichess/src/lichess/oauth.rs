@@ -20,7 +20,7 @@ use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{LichessServer, LoginCheck, UsageKind};
 
 /// The OAuth client id KChess sends to Lichess.
-pub const OAUTH_CLIENT_ID: &str = "kchess-desktop";
+pub(crate) const OAUTH_CLIENT_ID: &str = "kchess-desktop";
 
 /// Permissions asked for at login. Accounts connected before one was added are asked to
 /// reconnect: Settings lists them up front (`loginChecks`), and a feature that needs it asks the
@@ -49,7 +49,7 @@ pub const OAUTH_SCOPES: [&str; 20] = [
 ];
 
 /// How long the browser has to come back to the callback (`Lichess login timed out.`).
-pub const CALLBACK_TIMEOUT: Duration = Duration::from_secs(300);
+pub(crate) const CALLBACK_TIMEOUT: Duration = Duration::from_secs(300);
 /// How long a connection may take to send its request line before it is dropped.
 const HEAD_TIMEOUT: Duration = Duration::from_secs(5);
 /// The most of a request head that is read.
@@ -85,7 +85,7 @@ pub fn new_state() -> CoreResult<String> {
 }
 
 /// The address the browser opens: `{base}/oauth` with the parameters in this order.
-pub fn authorize_url(
+pub(crate) fn authorize_url(
     base: &str,
     redirect: &str,
     challenge: &str,
