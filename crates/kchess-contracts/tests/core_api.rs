@@ -294,6 +294,7 @@ fn an_argument_that_cannot_be_written_is_an_error_naming_its_method() {
         "{}",
         refused.message
     );
+    assert!(refused.detail.is_some(), "the cause is kept for the log");
 }
 
 #[test]
@@ -302,13 +303,11 @@ fn an_answer_is_read_in_the_call_s_shape() {
     let read = calls::decode::<calls::CustomThemes>(report).expect("a report");
     assert_eq!(read.dir, "/themes");
     let failed = calls::decode::<calls::SaveDesktopSettings>(json!(12)).expect_err("not settings");
-    assert!(
-        failed
-            .message
-            .starts_with("The core's answer to saveDesktopSettings could not be read: "),
-        "{}",
-        failed.message
+    assert_eq!(
+        failed.message,
+        "The core's answer to saveDesktopSettings could not be read."
     );
+    assert!(failed.detail.is_some(), "the cause is kept for the log");
 }
 
 /// A core that records what the dispatch asked of it.
