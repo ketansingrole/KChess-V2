@@ -833,22 +833,14 @@ impl Mistakes {
 
 /// One of the trainer's counts, its label over its number.
 fn stat(label: &'static str, value: usize, palette: &Palette) -> Div {
-    v_flex()
-        .flex_1()
-        .child(
-            div()
-                .text_size(px(12.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(palette.text_muted)
-                .child(label),
-        )
-        .child(
-            div()
-                .mt(px(2.))
-                .text_size(px(28.))
-                .font_weight(FontWeight::MEDIUM)
-                .child(value.to_string()),
-        )
+    widgets::stat_tile(
+        label,
+        value.to_string(),
+        None,
+        widgets::StatSize::Headline,
+        palette,
+    )
+    .flex_1()
 }
 
 impl Render for Mistakes {

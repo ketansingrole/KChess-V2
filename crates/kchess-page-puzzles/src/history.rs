@@ -323,26 +323,13 @@ impl PuzzleHistory {
             widgets::card(palette)
                 .flex_1()
                 .min_w(px(150.))
-                .gap(px(4.))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(label.to_string()),
-                )
-                .child(
-                    div()
-                        .text_size(px(28.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(palette.highlighted)
-                        .child(value),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(sub),
-                )
+                .child(widgets::stat_tile(
+                    label.to_string(),
+                    value,
+                    Some(sub.into_any_element()),
+                    widgets::StatSize::Headline,
+                    palette,
+                ))
         };
         Some(
             h_flex()

@@ -57,6 +57,49 @@ fn knight_challenge(min: u32, max: u32) -> (String, String, u32) {
     ("b1".into(), "c3".into(), 1)
 }
 
+/// What reaching the goal in `jumps` says against the shortest path, `best` jumps: whether it was
+/// a shortest one, and the notice shown.
+fn arrival(jumps: u32, best: u32) -> (bool, String) {
+    if jumps <= best {
+        (true, "Shortest path".into())
+    } else {
+        (
+            false,
+            format!("Reached it in {jumps}; the shortest was {best}"),
+        )
+    }
+}
+
+/// What a phrase said asks of the knight.
+#[derive(Debug, PartialEq)]
+enum Heard {
+    /// No square was said.
+    NoSquare,
+    /// A square the knight cannot jump to from where it stands.
+    NotAJump(String),
+    /// A square to jump to.
+    Jump(String),
+}
+
+fn heard_jump(knight: &str, text: &str) -> Heard {
+    match kchess_domain::voice::spoken_square(text) {
+        None => Heard::NoSquare,
+        Some(square) if !knight_moves(knight).contains(&square) => Heard::NotAJump(square),
+        Some(square) => Heard::Jump(square),
+    }
+}
+
+impl Heard {
+    /// What the voice bar says of it, the knight on `knight`.
+    fn feedback(&self, knight: &str) -> String {
+        match self {
+            Heard::NoSquare => "Say a square, such as “F three” or “Foxtrot three”".to_string(),
+            Heard::NotAJump(square) => format!("{square} · not a knight jump from {knight}"),
+            Heard::Jump(square) => square.clone(),
+        }
+    }
+}
+
 pub struct KnightPaths {
     level: usize,
     run: DrillRun,
@@ -208,16 +251,13 @@ impl KnightPaths {
         crate::sound::play(crate::sound::Sound::Move, cx);
         if self.knight == self.goal {
             self.reached += 1;
-            if self.jumps <= self.best {
+            let (shortest, notice) = arrival(self.jumps, self.best);
+            if shortest {
                 self.optimal += 1;
-                self.notice = Some("Shortest path".into());
             } else {
                 self.missed += 1;
-                self.notice = Some(format!(
-                    "Reached it in {}; the shortest was {}",
-                    self.jumps, self.best
-                ));
             }
+            self.notice = Some(notice);
             self.advance = Some(cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(ADVANCE).await;
                 this.update(cx, |this, cx| this.next_round(cx)).ok();
@@ -257,22 +297,16 @@ impl KnightPaths {
         if self.knight == self.goal {
             return;
         }
-        let square = kchess_domain::voice::spoken_square(&heard.text);
-        let feedback = match square {
-            None => {
-                log(self, VoiceOutcome::Invalid, None, cx);
-                "Say a square, such as “F three” or “Foxtrot three”".to_string()
-            }
-            Some(square) if !knight_moves(&self.knight).contains(&square) => {
-                log(self, VoiceOutcome::Invalid, Some(&square), cx);
-                format!("{square} · not a knight jump from {}", self.knight)
-            }
-            Some(square) => {
+        let heard_jump = heard_jump(&self.knight, &heard.text);
+        let feedback = heard_jump.feedback(&self.knight);
+        match heard_jump {
+            Heard::NoSquare => log(self, VoiceOutcome::Invalid, None, cx),
+            Heard::NotAJump(square) => log(self, VoiceOutcome::Invalid, Some(&square), cx),
+            Heard::Jump(square) => {
                 log(self, VoiceOutcome::Played, Some(&square), cx);
                 self.jump(&square, cx);
-                square
             }
-        };
+        }
         self.voice.feedback = Some(feedback.into());
         cx.notify();
     }
@@ -592,7 +626,115 @@ impl KnightPaths {
 
 #[cfg(test)]
 mod tests {
-    use super::{knight_challenge, knight_moves};
+    use super::{Drill as _, Heard, arrival, heard_jump, knight_challenge, knight_moves};
+    use kchess_contracts::calls;
+    use kchess_contracts::types::{RunKind, RunSaved, RunSummary};
+    use serde_json::json;
+
+    #[test]
+    fn reaching_the_goal_says_whether_the_path_was_a_shortest_one() {
+        assert_eq!(arrival(2, 2), (true, "Shortest path".into()));
+        assert_eq!(arrival(1, 2), (true, "Shortest path".into()));
+        assert_eq!(
+            arrival(4, 2),
+            (false, "Reached it in 4; the shortest was 2".into())
+        );
+    }
+
+    /// A square said is a jump only when the knight can reach it from where it stands.
+    #[test]
+    fn a_square_said_is_a_jump_only_when_the_knight_reaches_it() {
+        assert_eq!(heard_jump("b1", "c3"), Heard::Jump("c3".into()));
+        assert_eq!(heard_jump("b1", "c4"), Heard::NotAJump("c4".into()));
+        assert_eq!(heard_jump("b1", "hello"), Heard::NoSquare);
+        assert_eq!(
+            Heard::NotAJump("c4".into()).feedback("b1"),
+            "c4 · not a knight jump from b1"
+        );
+        assert_eq!(Heard::Jump("c3".into()).feedback("b1"), "c3");
+        assert!(Heard::NoSquare.feedback("b1").starts_with("Say a square"));
+    }
+
+    fn summary() -> RunSummary {
+        serde_json::from_value(json!({
+            "kind": RunKind::KnightPath, "best": {}, "recent": [], "total": 0,
+        }))
+        .expect("a summary")
+    }
+
+    /// A round is reached by legal jumps alone, scored as a shortest path or not, and skipping
+    /// one counts it missed; the run saves the shortest paths found.
+    #[gpui_kit::test]
+    fn a_run_scores_shortest_paths_and_skips(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        let (mut app, script) = kchess_ui_board::testing::Started::scripted(cx);
+        script.answer::<calls::RunSummary>(summary());
+        script.answer::<calls::SaveRun>(RunSaved {
+            summary: summary(),
+            is_best: true,
+        });
+        let drill = app.with_window(|window, cx| cx.new(|cx| super::KnightPaths::new(window, cx)));
+        app.cx().run_until_parked();
+        let round = |drill: &mut super::KnightPaths, knight: &str, goal: &str, best: u32| {
+            drill.knight = knight.into();
+            drill.goal = goal.into();
+            drill.best = best;
+            drill.jumps = 0;
+        };
+        app.with_window(|_, cx| {
+            drill.update(cx, |drill, cx| {
+                drill.start(cx);
+                round(drill, "b1", "e4", 2);
+                drill.jump("b3", cx);
+                assert_eq!((drill.knight_for_test(), drill.jumps), ("b1", 0), "no jump");
+                drill.jump("c3", cx);
+                let heard = drill.voice.hear_clearly("e4");
+                drill.voice_heard(&heard, cx);
+                assert_eq!(drill.knight_for_test(), drill.goal_for_test());
+                assert_eq!((drill.optimal, drill.reached, drill.missed), (1, 1, 0));
+                assert_eq!(drill.notice.as_deref(), Some("Shortest path"));
+                assert!(drill.advance.is_some(), "the next round comes by itself");
+            })
+        });
+        app.cx()
+            .executor()
+            .advance_clock(std::time::Duration::from_secs(5));
+        app.cx().run_until_parked();
+        app.with_window(|_, cx| {
+            drill.update(cx, |drill, cx| {
+                assert_eq!(drill.jumps, 0, "a new round");
+                round(drill, "b1", "e4", 2);
+                for square in ["a3", "c4", "d2", "d3"] {
+                    let heard = drill.voice.hear_clearly(square);
+                    drill.voice_heard(&heard, cx);
+                }
+                assert_eq!(drill.knight_for_test(), "d2", "d3 is no jump from d2");
+                assert_eq!(
+                    drill.voice.feedback.as_deref(),
+                    Some("d3 · not a knight jump from d2")
+                );
+                drill.jump("e4", cx);
+                assert_eq!((drill.optimal, drill.reached, drill.missed), (1, 2, 1));
+                assert_eq!(
+                    drill.notice.as_deref(),
+                    Some("Reached it in 4; the shortest was 2")
+                );
+                round(drill, "b1", "e4", 2);
+                drill.skip(cx);
+                assert_eq!(drill.missed, 2);
+                assert_eq!(
+                    drill.notice.as_deref(),
+                    Some("Skipped — the shortest path was 2 jumps")
+                );
+                drill.finish(cx);
+            })
+        });
+        app.cx().run_until_parked();
+        let saved = script.calls::<calls::SaveRun>();
+        assert_eq!(saved.len(), 1, "{saved:?}");
+        assert_eq!(saved[0][0]["score"], 1);
+        assert_eq!(saved[0][0]["detail"], json!({ "reached": 2, "skipped": 2 }));
+    }
 
     #[test]
     fn challenges_have_the_asked_length() {

@@ -98,6 +98,29 @@ pub fn retry_line(
         )
 }
 
+/// A card's list as its load stands: what went wrong, with Try again (`retry`: its id and what it
+/// runs); `loading`, if any, until the list comes; the hint `empty` when it came with nothing (`is_empty`);
+/// else the card as `show` fills it.
+pub fn loaded_list<T>(
+    card: Div,
+    (data, error): (Option<T>, Option<&SharedString>),
+    (retry_id, retry): (
+        &'static str,
+        impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ),
+    loading: Option<impl IntoElement>,
+    (empty, is_empty): (&'static str, impl Fn(&T) -> bool),
+    show: impl FnOnce(Div, T) -> Div,
+    palette: &Palette,
+) -> Div {
+    match (data, error) {
+        (_, Some(error)) => card.child(retry_line(retry_id, error.clone(), palette.error, retry)),
+        (None, None) => card.children(loading),
+        (Some(data), None) if is_empty(&data) => card.child(hint(empty, palette)),
+        (Some(data), None) => show(card, data),
+    }
+}
+
 /// Something loading: the turning spinner and a muted line ("Loading…"), as a hint reads.
 pub fn loading(text: impl Into<SharedString>, palette: &Palette) -> Div {
     h_flex()
@@ -274,6 +297,47 @@ pub fn card(palette: &Palette) -> Div {
         .border_color(palette.border)
         .bg(palette.elevated)
 }
+/// How a stat tile's value reads: `Figure` at the size of a card's figures, `Headline` larger
+/// and highlighted, as a dashboard's leading numbers.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum StatSize {
+    Figure,
+    Headline,
+}
+
+/// A number with its name above it and an optional muted line under it. The caller sets its
+/// width, and puts it in a `card` where it stands on its own.
+pub fn stat_tile(
+    label: impl Into<SharedString>,
+    value: impl Into<SharedString>,
+    sub: Option<AnyElement>,
+    size: StatSize,
+    palette: &Palette,
+) -> Div {
+    let headline = size == StatSize::Headline;
+    v_flex()
+        .gap(px(if headline { 4. } else { 2. }))
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(palette.text_muted)
+                .child(label.into()),
+        )
+        .child(
+            div()
+                .text_size(px(if headline { 28. } else { 20. }))
+                .font_weight(FontWeight::MEDIUM)
+                .when(headline, |value| value.text_color(palette.highlighted))
+                .child(value.into()),
+        )
+        .children(sub.map(|sub| {
+            div()
+                .text_size(px(12.))
+                .text_color(palette.text_muted)
+                .child(sub)
+        }))
+}
+
 /// An icon, a title and an optional line under it; the caller adds the actions.
 pub fn empty_state(
     glyph: Icon,

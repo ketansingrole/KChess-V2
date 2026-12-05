@@ -21,7 +21,6 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -984,28 +983,22 @@ impl WatchPage {
                 .when(self.broadcasts.current().is_none(), |bar| {
                     let allowed = super::broadcast_engine::assistance(cx);
                     bar.child(
-                        h_flex()
-                            .gap(px(8.))
-                            .text_size(px(13.))
-                            .child(
-                                Switch::new("broadcast-grid-evaluations")
-                                    .large()
-                                    .checked(
-                                        crate::prefs::get(cx)
-                                            .broadcast_grid_evaluations
-                                            .unwrap_or(true),
-                                    )
-                                    .disabled(!self.broadcasts.engine_ready() || !allowed)
-                                    .accessibility_label("Evaluation bars")
-                                    .on_click(cx.listener(|this, on: &bool, _, cx| {
-                                        crate::prefs::set(
-                                            cx,
-                                            ViewPreference::BroadcastGridEvaluations(Some(*on)),
-                                        );
-                                        this.engine_changed(cx);
-                                    })),
-                            )
-                            .child("Evaluation bars"),
+                        widgets::labelled_switch(
+                            "broadcast-grid-evaluations",
+                            "Evaluation bars",
+                            crate::prefs::get(cx)
+                                .broadcast_grid_evaluations
+                                .unwrap_or(true),
+                            !self.broadcasts.engine_ready() || !allowed,
+                            cx.listener(|this, on: &bool, _, cx| {
+                                crate::prefs::set(
+                                    cx,
+                                    ViewPreference::BroadcastGridEvaluations(Some(*on)),
+                                );
+                                this.engine_changed(cx);
+                            }),
+                        )
+                        .text_size(px(13.)),
                     )
                 })
                 .child(

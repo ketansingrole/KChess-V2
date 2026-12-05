@@ -1,8 +1,7 @@
 //! Settings → Storage's accounts and housekeeping: what KChess downloaded from Lichess for each
 //! account and keeps on this computer, clearing the local scores, and the diagnostics export.
 
-use gpui_kit::component::button::Button;
-use gpui_kit::component::dialog::AlertDialog;
+use gpui_kit::component::button::{Button, ButtonVariant};
 use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -182,32 +181,30 @@ fn usage_table(rows: Vec<DataRow>, palette: &Palette) -> Div {
 
 impl SettingsPage {
     fn ask_reset_usage(window: &mut Window, cx: &mut App) {
-        crate::widgets::open_alert_dialog(window, cx, |dialog: AlertDialog, _, _| {
-            dialog
-                .title("Reset the data counters?")
-                .description("This only clears the download counts shown here. Your stored games and accounts are not touched.")
-                .ok_text("Reset")
-                .cancel_text("Cancel")
-                .show_cancel(true)
-                .on_ok(|_, _, cx| {
-                    let reset = cx.global::<AppCore>().request(calls::ResetUsage {});
-                    cx.spawn(async move |cx| {
-                        if let Err(cause) = reset.await {
-                            crate::log::write(
-                                kchess_contracts::Level::Warn,
-                                "usage",
-                                &format!("Resetting usage failed: {}", cause.message),
-                            );
-                        }
-                        cx.update(|cx| {
-                            crate::accounts::handle(cx)
-                                .update(cx, |accounts, cx| accounts.refresh(cx))
-                        });
-                    })
-                    .detach();
-                    true
+        crate::widgets::confirm(
+            window,
+            cx,
+            ButtonVariant::Primary,
+            "Reset the data counters?",
+            "This only clears the download counts shown here. Your stored games and accounts are not touched.",
+            ("Reset", "Cancel"),
+            |_, cx| {
+                let reset = cx.global::<AppCore>().request(calls::ResetUsage {});
+                cx.spawn(async move |cx| {
+                    if let Err(cause) = reset.await {
+                        crate::log::write(
+                            kchess_contracts::Level::Warn,
+                            "usage",
+                            &format!("Resetting usage failed: {}", cause.message),
+                        );
+                    }
+                    cx.update(|cx| {
+                        crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx))
+                    });
                 })
-        });
+                .detach();
+            },
+        );
     }
 
     fn ask_clear_runs(&mut self, window: &mut Window, cx: &mut Context<Self>) {

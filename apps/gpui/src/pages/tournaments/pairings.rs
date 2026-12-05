@@ -6,7 +6,6 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::select::{Select, SelectState};
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -878,43 +877,37 @@ fn form_switch(
     set: fn(&mut Form, bool),
     cx: &Context<BulkPairings>,
 ) -> Div {
-    h_flex()
-        .justify_between()
-        .text_size(px(14.))
-        .child(label)
-        .child(
-            Switch::new(id)
-                .large()
-                .checked(on)
-                .accessibility_label(label)
-                .on_click(cx.listener(move |this, checked: &bool, _, cx| {
-                    if let Some(form) = &mut this.form {
-                        set(form, *checked);
-                    }
-                    cx.notify();
-                })),
-        )
+    widgets::switch_row(
+        id,
+        label,
+        on,
+        false,
+        cx.listener(move |this, checked: &bool, _, cx| {
+            if let Some(form) = &mut this.form {
+                set(form, *checked);
+            }
+            cx.notify();
+        }),
+    )
+    .text_size(px(14.))
 }
 
 /// A rule of the games, on or off.
 fn rule_switch(rule: BulkRule, on: bool, cx: &Context<BulkPairings>) -> Div {
-    h_flex()
-        .justify_between()
-        .text_size(px(14.))
-        .child(rule_label(rule))
-        .child(
-            Switch::new(SharedString::from(format!("bulk-rule-{}", rule.key())))
-                .large()
-                .checked(on)
-                .accessibility_label(rule_label(rule))
-                .on_click(cx.listener(move |this, checked: &bool, _, cx| {
-                    if let Some(form) = &mut this.form {
-                        form.rules.retain(|known| *known != rule);
-                        if *checked {
-                            form.rules.push(rule);
-                        }
-                    }
-                    cx.notify();
-                })),
-        )
+    widgets::switch_row(
+        format!("bulk-rule-{}", rule.key()),
+        rule_label(rule),
+        on,
+        false,
+        cx.listener(move |this, checked: &bool, _, cx| {
+            if let Some(form) = &mut this.form {
+                form.rules.retain(|known| *known != rule);
+                if *checked {
+                    form.rules.push(rule);
+                }
+            }
+            cx.notify();
+        }),
+    )
+    .text_size(px(14.))
 }

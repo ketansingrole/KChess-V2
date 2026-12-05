@@ -297,30 +297,34 @@ impl TeamsPage {
                 page.update(cx, |page, cx| page.show_team(&id, cx)).ok();
             }
         };
-        Some(match (&self.mine, self.mine_loading.error()) {
-            (_, Some(error)) => card.child(widgets::retry_line(
+        Some(widgets::loaded_list(
+            card,
+            (
+                self.mine.as_ref().map(|(_, teams)| teams),
+                self.mine_loading.error(),
+            ),
+            (
                 "teams-mine-retry",
-                error.clone(),
-                palette.error,
                 cx.listener(|this, _, _, cx| this.load_account(cx)),
-            )),
+            ),
             // One line, the height of "You’re not in a team yet": two placeholder rows that
             // turned into it moved Messages and the search up 42px (Windows Stress, 2026-12-03).
-            (None, None) => card.child(
+            Some(
                 widgets::loading("Loading…", palette)
                     .id("teams-mine-loading")
                     .test_support()
                     .role(Role::Status),
             ),
-            (Some((_, teams)), None) if teams.is_empty() => {
-                card.child(widgets::hint("You’re not in a team yet", palette))
-            }
-            (Some((_, teams)), None) => card.child(v_flex().children(
-                teams.iter().enumerate().map(|(index, team)| {
-                    team_row(("teams-mine", index), team, open(&team.id), palette)
-                }),
-            )),
-        })
+            ("You’re not in a team yet", |teams| teams.is_empty()),
+            |card, teams| {
+                card.child(
+                    v_flex().children(teams.iter().enumerate().map(|(index, team)| {
+                        team_row(("teams-mine", index), team, open(&team.id), palette)
+                    })),
+                )
+            },
+            palette,
+        ))
     }
 
     fn updates_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Option<Div> {
@@ -335,24 +339,22 @@ impl TeamsPage {
                 false,
             )));
         }
-        Some(match (&self.updates, self.updates_loading.error()) {
-            (_, Some(error)) => card.child(widgets::retry_line(
+        Some(widgets::loaded_list(
+            card,
+            (self.updates.as_ref(), self.updates_loading.error()),
+            (
                 "teams-updates-retry",
-                error.clone(),
-                palette.error,
                 cx.listener(|this, _, _, cx| this.load_updates(this.updates_page, cx)),
-            )),
-            (None, None) => card.child(widgets::loading_rows(
+            ),
+            Some(widgets::loading_rows(
                 "teams-updates-loading",
                 "Loading…",
                 2,
                 palette,
             )),
-            (Some(updates), None) if updates.updates.is_empty() => {
-                card.child(widgets::hint("No messages", palette))
-            }
-            (Some(updates), None) => card
-                .child(v_flex().children(
+            ("No messages", |updates| updates.updates.is_empty()),
+            |card, updates| {
+                card.child(v_flex().children(
                     updates.updates.iter().enumerate().map(|(index, update)| {
                         update_row(("teams-update", index), update, palette)
                     }),
@@ -364,8 +366,10 @@ impl TeamsPage {
                         updates.pages as usize,
                         cx.listener(|this, page: &usize, _, cx| this.load_updates(*page, cx)),
                     ))
-                }),
-        })
+                })
+            },
+            palette,
+        ))
     }
 
     fn found_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
@@ -384,23 +388,21 @@ impl TeamsPage {
                 page.update(cx, |page, cx| page.show_team(&id, cx)).ok();
             }
         };
-        match (&self.found, self.found_loading.error()) {
-            (_, Some(error)) => card.child(widgets::retry_line(
+        widgets::loaded_list(
+            card,
+            (self.found.as_ref(), self.found_loading.error()),
+            (
                 "teams-found-retry",
-                error.clone(),
-                palette.error,
                 cx.listener(|this, _, _, cx| this.find(this.found_page, cx)),
-            )),
-            (None, None) => card.child(widgets::loading_rows(
+            ),
+            Some(widgets::loading_rows(
                 "teams-found-loading",
                 "Loading…",
                 4,
                 palette,
             )),
-            (Some(found), None) if found.teams.is_empty() => {
-                card.child(widgets::hint("No teams found", palette))
-            }
-            (Some(found), None) => {
+            ("No teams found", |found| found.teams.is_empty()),
+            |card, found| {
                 card.child(v_flex().children(found.teams.iter().enumerate().map(
                     |(index, team)| team_row(("teams-found", index), team, open(&team.id), palette),
                 )))
@@ -412,8 +414,9 @@ impl TeamsPage {
                         cx.listener(|this, page: &usize, _, cx| this.find(*page, cx)),
                     ))
                 })
-            }
-        }
+            },
+            palette,
+        )
     }
 }
 

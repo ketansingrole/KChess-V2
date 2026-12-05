@@ -723,22 +723,12 @@ impl TournamentsPage {
     }
 
     fn ask_connect(window: &mut Window, cx: &mut App) {
-        crate::widgets::open_alert_dialog(
+        crate::widgets::ask_connect(
             window,
             cx,
-            |dialog: gpui_kit::component::dialog::AlertDialog, _, _| {
-                dialog
-                    .title("Connect Lichess to join")
-                    .description("Connect your Lichess account to join or create tournaments")
-                    .ok_text("Connect Lichess")
-                    .cancel_text("Keep browsing")
-                    .show_cancel(true)
-                    .on_ok(|_, window, cx| {
-                        crate::accounts::handle(cx)
-                            .update(cx, |accounts, cx| accounts.connect(window, cx));
-                        true
-                    })
-            },
+            "Connect Lichess to join",
+            "Connect your Lichess account to join or create tournaments",
+            ("Connect Lichess", "Keep browsing"),
         );
     }
 

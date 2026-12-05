@@ -575,28 +575,15 @@ impl InsightsPage {
 /// A headline figure: its name, value and a line under it.
 fn figure(label: &str, value: String, sub: Option<String>, palette: &Palette) -> Div {
     // The figures share their card's width rather than bunching at its left.
-    v_flex()
-        .flex_1()
-        .min_w(px(140.))
-        .gap(px(2.))
-        .child(
-            div()
-                .text_size(px(12.))
-                .text_color(palette.text_muted)
-                .child(label.to_string()),
-        )
-        .child(
-            div()
-                .text_size(px(20.))
-                .font_weight(FontWeight::MEDIUM)
-                .child(value),
-        )
-        .children(sub.map(|sub| {
-            div()
-                .text_size(px(12.))
-                .text_color(palette.text_muted)
-                .child(sub)
-        }))
+    widgets::stat_tile(
+        label.to_string(),
+        value,
+        sub.map(IntoElement::into_any_element),
+        widgets::StatSize::Figure,
+        palette,
+    )
+    .flex_1()
+    .min_w(px(140.))
 }
 
 fn headline(report: &InsightsReport, palette: &Palette) -> Div {

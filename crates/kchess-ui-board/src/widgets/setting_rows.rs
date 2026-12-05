@@ -5,8 +5,8 @@ use super::*;
 /// A switch with its label beside it: the switch is a 24 px target (WCAG 2.5.8) named by the
 /// label, which takes the row's text size and toggles it too.
 pub fn labelled_switch(
-    id: &'static str,
-    label: &'static str,
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
     checked: bool,
     disabled: bool,
     on_change: impl Fn(&bool, &mut Window, &mut App) + 'static,
@@ -22,8 +22,8 @@ pub fn labelled_switch(
 /// A panel's yes/no option on a row of its own: its label, then the switch at the row's end, as
 /// Settings lays its switches out. The label toggles it too.
 pub fn switch_row(
-    id: &'static str,
-    label: &'static str,
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
     checked: bool,
     disabled: bool,
     on_change: impl Fn(&bool, &mut Window, &mut App) + 'static,
@@ -40,19 +40,20 @@ pub fn switch_row(
 
 /// A switch named by `label`, and its label, which toggles it.
 fn switch_parts(
-    id: &'static str,
-    label: &'static str,
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
     checked: bool,
     disabled: bool,
     on_change: impl Fn(&bool, &mut Window, &mut App) + 'static,
 ) -> (gpui_kit::component::switch::Switch, Div) {
+    let (id, label) = (id.into(), label.into());
     let on_change = std::rc::Rc::new(on_change);
     let on_label = std::rc::Rc::clone(&on_change);
-    let switch = gpui_kit::component::switch::Switch::new(id)
+    let switch = gpui_kit::component::switch::Switch::new(id.clone())
         .large()
         .checked(checked)
         .disabled(disabled)
-        .accessibility_label(label)
+        .accessibility_label(label.clone())
         .on_click(move |on, window, cx| on_change(on, window, cx));
     let label = div().min_w_0().child(
         div()

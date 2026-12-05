@@ -2,7 +2,6 @@
 //! download and installation, and the update preferences.
 
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
-use gpui_kit::component::dialog::AlertDialog;
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -60,25 +59,23 @@ pub fn ask_restart(window: &mut Window, cx: &mut App) {
         );
         return;
     }
-    crate::widgets::open_alert_dialog(window, cx, move |dialog: AlertDialog, _, _| {
-        let handle = handle.clone();
-        dialog
-            .title(format!("Restart and install KChess {version}?"))
-            .description(cost.unwrap_or("KChess closes and reopens"))
-            .ok_text("Restart and install")
-            .ok_variant(if cost.is_some() {
-                ButtonVariant::Danger
-            } else {
-                ButtonVariant::Primary
-            })
-            .cancel_text("Cancel")
-            .show_cancel(true)
-            .on_ok(move |_, _, cx| {
-                // Unsaved work reaches the profile first, as on any quit (`Updates::install`).
-                handle.update(cx, |updates, cx| updates.install(cx));
-                true
-            })
-    });
+    let variant = if cost.is_some() {
+        ButtonVariant::Danger
+    } else {
+        ButtonVariant::Primary
+    };
+    crate::widgets::confirm(
+        window,
+        cx,
+        variant,
+        format!("Restart and install KChess {version}?"),
+        cost.unwrap_or("KChess closes and reopens"),
+        ("Restart and install", "Cancel"),
+        move |_, cx| {
+            // Unsaved work reaches the profile first, as on any quit (`Updates::install`).
+            handle.update(cx, |updates, cx| updates.install(cx));
+        },
+    );
 }
 
 /// What the title bar's update button shows: the top bar is drawn again when one of these

@@ -11,7 +11,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_contracts::types::{CoordinateMode, RunKind, RunRecord};
+use kchess_contracts::types::{CoordinateMode, RunKind, RunRecord, RunSummary};
 use shakmaty::{Color, Square};
 
 use super::run::{self, Drill, DrillRun, Stage, Tally};
@@ -20,7 +20,7 @@ use crate::board::{BoardEvent, BoardState, ChessBoard, Circle};
 use crate::game::STANDARD_FEN;
 use crate::theme::Palette;
 use crate::voice::control::{BarSpec, Control, DrillLog};
-use crate::voice::{Attempt, VoiceEvent, VoiceOutcome, VoiceSource};
+use crate::voice::{Attempt, VoiceEvent, VoiceSource};
 use crate::widgets::{self, Pill, Tone};
 use kchess_games::random_unit;
 use kchess_ui::icon;
@@ -122,6 +122,71 @@ fn toggled(list: &[String], item: &str) -> Vec<String> {
     } else {
         list.to_vec()
     }
+}
+
+/// The squares on these files and ranks.
+fn squares_on(files: &[String], ranks: &[String]) -> Vec<String> {
+    files
+        .iter()
+        .flat_map(|file| ranks.iter().map(move |rank| format!("{file}{rank}")))
+        .collect()
+}
+
+/// The name a run's best is kept under, before its length.
+fn record_base(mode: Mode, spoken: bool) -> &'static str {
+    match mode {
+        Mode::Find => "find",
+        // Saying a square takes longer than typing it: a spoken run has its own best.
+        Mode::Name if spoken => "name-voice",
+        Mode::Name => "name",
+    }
+}
+
+/// What a key pressed in Name the square does: a file waits for its rank, a rank after a file
+/// answers with their square.
+#[derive(Debug, PartialEq)]
+enum Press {
+    File(String),
+    Square(String),
+    Nothing,
+}
+
+fn pressed(pending_file: Option<&str>, key: &str) -> Press {
+    if FILES.contains(&key) {
+        Press::File(key.to_string())
+    } else if RANKS.contains(&key)
+        && let Some(file) = pending_file
+    {
+        Press::Square(format!("{file}{key}"))
+    } else {
+        Press::Nothing
+    }
+}
+
+/// Each side's recent runs of `variant`, oldest first, and their average to two decimals; a side
+/// with none is left out.
+fn side_scores(summary: Option<&RunSummary>, variant: &str) -> Vec<(&'static str, Vec<f64>, f64)> {
+    let runs: Vec<&RunRecord> = summary
+        .iter()
+        .flat_map(|summary| &summary.recent)
+        .filter(|entry| entry.variant == variant)
+        .collect();
+    ["white", "black"]
+        .into_iter()
+        .filter_map(|color| {
+            let mut scores: Vec<f64> = runs
+                .iter()
+                .filter(|entry| kchess_ui_app::runs::text(entry, "side") == Some(color))
+                .map(|entry| entry.score)
+                .collect();
+            scores.reverse();
+            if scores.is_empty() {
+                return None;
+            }
+            let average = scores.iter().sum::<f64>() / scores.len() as f64;
+            Some((color, scores, (average * 100.).round() / 100.))
+        })
+        .collect()
 }
 
 pub struct Coordinates {
@@ -235,13 +300,7 @@ impl Coordinates {
         crate::prefs::get(cx)
             .coordinates_limited
             .unwrap_or(false)
-            .then(|| {
-                let (files, ranks) = (Self::files(cx), Self::ranks(cx));
-                files
-                    .iter()
-                    .flat_map(|file| ranks.iter().map(move |rank| format!("{file}{rank}")))
-                    .collect()
-            })
+            .then(|| squares_on(&Self::files(cx), &Self::ranks(cx)))
     }
 
     /// Squares named by voice: in the run under way or just ended, else as the Voice switch is.
@@ -253,13 +312,11 @@ impl Coordinates {
     }
 
     fn record_variant(&self, cx: &App) -> String {
-        let base = match self.mode {
-            Mode::Find => "find",
-            // Saying a square takes longer than typing it: a spoken run has its own best.
-            Mode::Name if self.spoken() => "name-voice",
-            Mode::Name => "name",
-        };
-        run::record_variant(base, Self::length(cx), DEFAULT_SECONDS)
+        run::record_variant(
+            record_base(self.mode, self.spoken()),
+            Self::length(cx),
+            DEFAULT_SECONDS,
+        )
     }
 
     fn start(&mut self, cx: &mut Context<Self>) {
@@ -331,12 +388,7 @@ impl Coordinates {
         let square = (!missed)
             .then(|| kchess_domain::voice::spoken_square(&heard.text))
             .flatten();
-        let outcome = match &square {
-            _ if missed => VoiceOutcome::Unclear,
-            None => VoiceOutcome::Invalid,
-            Some(square) if *square == target => VoiceOutcome::Correct,
-            Some(_) => VoiceOutcome::Wrong,
-        };
+        let outcome = run::judged(missed, square.as_deref(), &target);
         let attempt = Attempt {
             source: VoiceSource::Coordinates,
             heard,
@@ -389,13 +441,13 @@ impl Coordinates {
         if self.mode != Mode::Name || !self.run.running() {
             return;
         }
-        if FILES.contains(&key) {
-            self.pending_file = Some(key.to_string());
-            cx.notify();
-        } else if RANKS.contains(&key)
-            && let Some(file) = self.pending_file.clone()
-        {
-            self.answer(&format!("{file}{key}"), cx);
+        match pressed(self.pending_file.as_deref(), key) {
+            Press::File(file) => {
+                self.pending_file = Some(file);
+                cx.notify();
+            }
+            Press::Square(square) => self.answer(&square, cx),
+            Press::Nothing => {}
         }
     }
 
@@ -483,31 +535,7 @@ impl Coordinates {
 
     /// Each side's recent timed runs of this mode and length, oldest first, and their average.
     fn side_scores(&self, cx: &App) -> Vec<(&'static str, Vec<f64>, f64)> {
-        let variant = self.record_variant(cx);
-        let runs: Vec<&RunRecord> = self
-            .run
-            .records
-            .summary()
-            .into_iter()
-            .flat_map(|summary| &summary.recent)
-            .filter(|entry| entry.variant == variant)
-            .collect();
-        ["white", "black"]
-            .into_iter()
-            .filter_map(|color| {
-                let mut scores: Vec<f64> = runs
-                    .iter()
-                    .filter(|entry| kchess_ui_app::runs::text(entry, "side") == Some(color))
-                    .map(|entry| entry.score)
-                    .collect();
-                scores.reverse();
-                if scores.is_empty() {
-                    return None;
-                }
-                let average = scores.iter().sum::<f64>() / scores.len() as f64;
-                Some((color, scores, (average * 100.).round() / 100.))
-            })
-            .collect()
+        side_scores(self.run.records.summary(), &self.record_variant(cx))
     }
 
     fn switch(
@@ -1034,7 +1062,152 @@ impl Coordinates {
 
 #[cfg(test)]
 mod tests {
-    use super::{FILES, chosen, random_square, toggled};
+    use super::{
+        Drill as _, FILES, Mode, Press, chosen, pressed, random_square, record_base, side_scores,
+        squares_on, toggled,
+    };
+    use kchess_contracts::calls;
+    use kchess_contracts::types::{RunKind, RunSaved, RunSummary};
+    use serde_json::json;
+
+    /// A file pressed waits for its rank; a rank answers only after a file; anything else is
+    /// ignored.
+    #[test]
+    fn a_file_then_a_rank_names_a_square() {
+        assert_eq!(pressed(None, "e"), Press::File("e".into()));
+        assert_eq!(
+            pressed(Some("e"), "d"),
+            Press::File("d".into()),
+            "a new file"
+        );
+        assert_eq!(pressed(Some("e"), "4"), Press::Square("e4".into()));
+        assert_eq!(pressed(None, "4"), Press::Nothing, "a rank alone");
+        assert_eq!(pressed(Some("e"), "9"), Press::Nothing);
+        assert_eq!(pressed(Some("e"), "x"), Press::Nothing);
+    }
+
+    #[test]
+    fn practising_some_files_and_ranks_asks_their_squares_alone() {
+        let files = vec!["a".to_string(), "h".to_string()];
+        let ranks = vec!["1".to_string(), "8".to_string()];
+        assert_eq!(squares_on(&files, &ranks), ["a1", "a8", "h1", "h8"]);
+        assert!(squares_on(&files, &[]).is_empty());
+    }
+
+    /// Finding, naming and naming aloud each keep a best of their own.
+    #[test]
+    fn a_spoken_run_keeps_a_best_of_its_own() {
+        assert_eq!(record_base(Mode::Find, true), "find");
+        assert_eq!(record_base(Mode::Name, false), "name");
+        assert_eq!(record_base(Mode::Name, true), "name-voice");
+    }
+
+    fn summary(runs: &[(&str, f64, Option<&str>)]) -> RunSummary {
+        let recent: Vec<serde_json::Value> = runs
+            .iter()
+            .enumerate()
+            .map(|(id, (variant, score, side))| {
+                let detail = match side {
+                    Some(side) => json!({ "side": side }),
+                    None => json!({}),
+                };
+                json!({
+                    "id": id, "kind": RunKind::Coordinates, "variant": variant, "score": score,
+                    "detail": detail, "playedAt": 0,
+                })
+            })
+            .collect();
+        serde_json::from_value(json!({
+            "kind": RunKind::Coordinates, "best": {}, "recent": recent, "total": runs.len(),
+        }))
+        .expect("a summary")
+    }
+
+    /// Each side's runs of the variant on screen, oldest first (the core sends newest first), and
+    /// their average to two decimals; runs of another variant or with no side are left out.
+    #[test]
+    fn each_side_scores_its_own_runs_of_the_variant() {
+        let runs = summary(&[
+            ("find", 12., Some("black")),
+            ("find", 10., Some("white")),
+            ("name", 30., Some("white")),
+            ("find", 11., Some("white")),
+            ("find", 9., None),
+            ("find", 14., Some("white")),
+        ]);
+        assert_eq!(
+            side_scores(Some(&runs), "find"),
+            [
+                ("white", vec![14., 11., 10.], 11.67),
+                ("black", vec![12.], 12.)
+            ]
+        );
+        assert!(side_scores(Some(&runs), "find-60s").is_empty());
+        assert!(side_scores(None, "find").is_empty());
+    }
+
+    /// A timed run of Name the square: a square typed by file then rank, said aloud, or wrong,
+    /// is scored, and the run that ends is saved under its spoken or typed name.
+    #[gpui_kit::test]
+    fn a_run_scores_each_square_named_and_saves_its_score(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        let (mut app, script) = kchess_ui_board::testing::Started::scripted(cx);
+        script.answer::<calls::RunSummary>(summary(&[]));
+        script.answer::<calls::SaveRun>(RunSaved {
+            summary: summary(&[("name", 2., Some("white"))]),
+            is_best: true,
+        });
+        let drill = app.with_window(|window, cx| cx.new(|cx| super::Coordinates::new(window, cx)));
+        app.cx().run_until_parked();
+        app.with_window(|_, cx| {
+            drill.update(cx, |drill, cx| {
+                drill.mode = Mode::Name;
+                drill.press("e", cx);
+                assert_eq!(drill.pending_file, None, "no run, no answer");
+                drill.start(cx);
+                assert!(drill.run.running());
+                assert_ne!(drill.target, drill.upcoming, "the next square is another");
+                let target = drill.target.clone();
+                let upcoming = drill.upcoming.clone();
+                let (file, rank) = target.split_at(1);
+                drill.press(file, cx);
+                assert_eq!(drill.pending_file.as_deref(), Some(file));
+                drill.press(rank, cx);
+                assert_eq!((drill.tally.score, drill.tally.mistakes), (1, 0));
+                assert_eq!(drill.target, upcoming, "the next square is asked");
+                assert_eq!(drill.pending_file, None);
+                let wrong = if drill.target == "a1" { "h8" } else { "a1" };
+                drill.typed(wrong, cx);
+                assert_eq!((drill.tally.score, drill.tally.mistakes), (1, 1));
+                assert_eq!(drill.target, upcoming, "a wrong square asks again");
+                let spoken = drill.target.clone();
+                drill.hear_for_test(&spoken, cx);
+                assert_eq!(
+                    (drill.tally.score, drill.tally.mistakes),
+                    (2, 1),
+                    "said aloud"
+                );
+                drill.hear_for_test("hello", cx);
+                assert_eq!(
+                    (drill.tally.score, drill.tally.mistakes),
+                    (2, 1),
+                    "no square"
+                );
+                drill.finish(cx);
+                assert!(!drill.run.running());
+            })
+        });
+        app.cx().run_until_parked();
+        let saved = script.calls::<calls::SaveRun>();
+        assert_eq!(saved.len(), 1, "{saved:?}");
+        assert_eq!(saved[0][0]["variant"], "name");
+        assert_eq!(saved[0][0]["kind"], json!(RunKind::Coordinates));
+        app.with_window(|_, cx| {
+            let drill = drill.read(cx);
+            assert!(drill.run.is_best, "the core's answer is kept");
+            assert_eq!(drill.side_scores(cx).len(), 1);
+        });
+    }
 
     #[test]
     fn random_squares_never_repeat_and_stay_allowed() {
