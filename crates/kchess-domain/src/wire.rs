@@ -36,6 +36,16 @@ macro_rules! union {
                 }
             }
         }
+
+        impl $crate::named::WireKey for $name {
+            fn from_key(key: &str) -> Option<$name> {
+                $name::from_key(key)
+            }
+
+            fn as_str(self) -> &'static str {
+                $name::as_str(self)
+            }
+        }
     };
 }
 

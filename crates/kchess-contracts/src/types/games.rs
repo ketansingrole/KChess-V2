@@ -21,8 +21,8 @@ pub struct LichessGame {
     pub created_at: i64,
     pub last_move_at: i64,
     pub rated: bool,
-    pub speed: String,
-    pub perf: String,
+    pub speed: Named<Speed>,
+    pub perf: Named<Perf>,
     pub status: String,
     #[serde(
         default,
@@ -56,7 +56,7 @@ impl LichessGame {
         (self.rated).then_some(())?;
         Some(kchess_domain::records::ratings::RatedGame {
             created_at: self.created_at,
-            perf: &self.perf,
+            perf: self.perf.as_str(),
             rating: self.player_rating? + self.rating_diff?,
         })
     }

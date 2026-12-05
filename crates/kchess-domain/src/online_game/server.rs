@@ -7,6 +7,8 @@ use serde_json::Value;
 
 use super::model::ChatRoom;
 use crate::js;
+use crate::named::Named;
+use crate::perf::Speed;
 
 /// A field read as `T`, absent when it is missing, null, or of another type.
 fn lenient<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(
@@ -64,7 +66,7 @@ pub struct GameRef {
     #[serde(default, deserialize_with = "lenient")]
     pub game_id: Option<String>,
     #[serde(default, deserialize_with = "lenient")]
-    pub speed: Option<String>,
+    pub speed: Option<Named<Speed>>,
     #[serde(default, deserialize_with = "lenient")]
     pub color: Option<String>,
     #[serde(default, deserialize_with = "lenient")]
@@ -87,7 +89,9 @@ impl GameRef {
     }
 
     pub fn correspondence(&self) -> bool {
-        self.speed.as_deref() == Some(crate::perf::Speed::Correspondence.as_str())
+        self.speed
+            .as_ref()
+            .is_some_and(|speed| *speed == Speed::Correspondence)
     }
 
     /// Whether the Board API can play it; a game started on another device may not be.
@@ -215,7 +219,7 @@ pub struct GameFull {
     #[serde(default, deserialize_with = "lenient")]
     pub rated: Option<bool>,
     #[serde(default, deserialize_with = "lenient")]
-    pub speed: Option<String>,
+    pub speed: Option<Named<Speed>>,
     #[serde(default, deserialize_with = "lenient")]
     pub days_per_turn: Option<f64>,
     #[serde(default, deserialize_with = "lenient")]

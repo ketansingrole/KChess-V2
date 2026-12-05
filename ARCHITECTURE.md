@@ -4,7 +4,7 @@ The workspace's one map; the other documents link here.
 
 ```text
 apps/
-  gpui/                  The app: the shell, Settings, the updater and the pages that change most
+  gpui/                  The app: the shell, Settings, updates and the pages that change most
                          (analysis, Online, Players, Openings, the Computer page, …) and the
                          live Lichess game
     assets/              Boards, pieces, sounds and icons embedded in the app
@@ -18,14 +18,15 @@ crates/
                          archive and Game history, and the round a broadcast opens at
   kchess-contracts/      `CoreApi`, its typed calls, its events and the serde types frontends decode
   kchess-core-base/      What the core's services stand on: its task scope, clock, network and
-                         downloads, the host it answers to, the profile lock and its secrets
+                         downloads, the host it answers to, the profile lock and its secrets, and
+                         Lichess's external-engine protocol
   kchess-core-store/     The core's store (`kchess.db` and the profile's documents), the endgame
                          tablebases it reads and the network usage counters; it names no service
   kchess-core-lichess/   The core's Lichess client: accounts, play, streams, studies, tournaments
   kchess-core-gamedb/    The core's game databases: imports, downloads, their explorer, Your
                          endgames' scans
   kchess-core-engine/    The core's engines: UCI processes, the scheduler, analysis, reviews and
-                         engine downloads
+                         engine downloads, beside the Lichess client
   kchess-core/           The headless core: `Core` and its facade over the services above, the
                          puzzles, voice, the AI coach and Chess.com
   kchess-client/         The core as a frontend holds it, without the core: the handle, the
@@ -35,6 +36,8 @@ crates/
   kchess-voice/          The speech recognition helper (libvosk)
   kchess-delta/          What a release and an installed app agree on: versions, release notes,
                          asset and install names, the signed checksums and update patches
+  kchess-updater/        How the installed app updates itself, without its window: the release
+                         feed, the package downloaded and checked, a patch rebuilt, the install
   kchess-host/           What the core and frontends read alike of their process: the `KCHESS_*`
                          switches, the App Store sandbox, log redaction, links a browser may open,
                          and the core's configuration (`config`)
@@ -120,11 +123,15 @@ sounds, notifications and the microphone.
 
 Inside the core, what its services stand on is `crates/kchess-core-base`, and the services stand
 in layers over it: the store, with the tablebases it reads and the usage counters
-(`kchess-core-store`); Lichess and the game databases over the store (`kchess-core-lichess`,
-`kchess-core-gamedb`); the engines over Lichess (`kchess-core-engine`); and `kchess-core`, the
+(`kchess-core-store`); Lichess, the game databases and the engines side by side over the store
+(`kchess-core-lichess`, `kchess-core-gamedb`, `kchess-core-engine`); and `kchess-core`, the
 facade and the smaller services, over all of them. Each is a crate, so the compiler holds the
 layers (the store names no service), and `kchess-core` re-exports them under the paths they
-always had (`kchess_core::store`, `kchess_core::lichess`, …). Their test helpers
+always had (`kchess_core::store`, `kchess_core::lichess`, …). What the engines need of Lichess
+the core hands them: Lichess's engine host, which its registered engines are served and asked
+through, as `kchess_core_base::external_engine::ExternalEngineHost`, and Lichess's own reviews of
+a game as a closure (`engine::bridge::FetchLichess`); `boundaries`'
+`the_engines_never_build_the_lichess_client` keeps them apart. Their test helpers
 (`store::in_memory`, `usage::UsageLog`) are built always, as `test_host` is: behind a feature the
 core's tests built the store and every crate above it a second time. A one-line edit, then
 `cargo build -p kchess-service` and `cargo test -p kchess-core --no-run` (a Linux container with 4

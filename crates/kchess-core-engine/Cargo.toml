@@ -11,7 +11,6 @@ kchess-contracts.workspace = true
 kchess-core-base.workspace = true
 kchess-domain.workspace = true
 kchess-core-store.workspace = true
-kchess-core-lichess.workspace = true
 kchess-delta.workspace = true
 kchess-host.workspace = true
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "json", "form", "http2", "gzip"] }
@@ -39,7 +38,7 @@ rustix = { version = "1", features = ["fs", "process"] }
 
 [features]
 # Set by `cargo xtask package` through `kchess-core/packaged`: the development overrides are ignored.
-packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-core-lichess/packaged", "kchess-host/packaged"]
+packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-host/packaged"]
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }

@@ -119,7 +119,8 @@ The goal is to keep **exactly one core per profile** and let **any number of cli
     (`kchess_core::tasks::started`), and the core takes calls in turn up to their first wait
     (`Core::call_unscoped`). So a stop made before a start stops what came first, and two writes
     land in the order they were made. An embedded core keeps the same order (`embedded.rs`).
-  - `result`: `{ id, value }` or `{ id, error }`, with the core's `CoreError` message unchanged.
+  - `result`: `{ id, value }` or `{ id, error, kind?, aborted? }`, never both (`protocol::Answer`):
+    the core's `CoreError` message unchanged, its `ErrorKind` and whether it was a cancellation.
   - `cancel`: `{ id }`. Cancellation must reach the work (the repository rule for `UciController`
     and `RequestScope`), so the service maps it to the task's cancellation, not to dropping the
     reply. A client sends it when the caller drops a call before its answer (`Client::call`).
@@ -298,9 +299,9 @@ older one; nothing tries to make two versions work together.
 
 - Every build computes a **protocol hash**: a hash of the method names and parameters
   (`METHODS`), the event names (`CoreEvent::NAMES`) and the error kinds in `kchess-contracts`,
-  the framing version, and the [wire schema](#the-wire-schema), the JSON shape of every type
-  those name. Clients built from the same release always agree, and two releases whose JSON
-  differs anywhere never share a core.
+  the frames' own JSON schema (`protocol::frames`), and the [wire schema](#the-wire-schema), the
+  JSON shape of every type those name. Clients built from the same release always agree, and two
+  releases whose JSON differs anywhere never share a core.
 - `hello` carries the client's app, release and protocol hash.
   - Same hash: `welcome`.
   - Different hash, and the client is the only connection: the service closes and the client
@@ -416,7 +417,7 @@ The service never runs from inside an app's folder. A core still serving one cli
 an app's folder in use, because:
 
 - Windows cannot replace or rename a running executable, so the installer the updater runs
-  (`apps/gpui/src/updates.rs`) would fail while the service is open;
+  (`crates/kchess-updater/src/install.rs`) would fail while the service is open;
 - an AppImage's files live on a mount that disappears when the app that started the core quits;
 - deleting an app (dragging it to the Bin, uninstalling) would pull the core out from under the
   other app.
