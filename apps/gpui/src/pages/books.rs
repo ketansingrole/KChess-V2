@@ -1,6 +1,6 @@
 //! Books: a chess book read beside a board. The book's page on the left, as printed; its
 //! diagrams outlined on it, and one clicked set up on the board at the right, read from the
-//! picture (`kchess_ui_board::book`). Moves played there are checked against the rules, and
+//! picture (`kchess_ui_reader::book`). Moves played there are checked against the rules, and
 //! Stockfish under the board is off until asked for, so the reader works the position out first.
 //! The two sides, and the board and the engine, are split by dividers that keep where they were
 //! dragged.
@@ -20,8 +20,8 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{AnalysisRequest, AnalysisUpdate};
 use kchess_domain::variant::{Setup, Variant};
-use kchess_ui_board::book::{self, Book, Cover, DrawnPage};
-use kchess_ui_board::picture::{Area, Recognised};
+use kchess_ui_reader::book::{self, Book, Cover, DrawnPage};
+use kchess_ui_reader::picture::{Area, Recognised};
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Color, Position as _, Square};
 
