@@ -13,7 +13,7 @@ use crate::color::{self, Color};
 use crate::misc::constants::NotificationKind;
 use crate::replay::replay_setup;
 use crate::rules::INITIAL_FEN;
-pub use crate::variant::Setup;
+pub(crate) use crate::variant::Setup;
 
 crate::union!(
     /// Where the board's online game stands.
@@ -151,7 +151,7 @@ pub struct ChatHeard {
 
 impl ChatHeard {
     /// The count of `room`.
-    pub fn of(&self, room: ChatRoom) -> u64 {
+    pub(crate) fn of(&self, room: ChatRoom) -> u64 {
         match room {
             ChatRoom::Player => self.players,
             ChatRoom::Spectator => self.spectators,
@@ -159,12 +159,12 @@ impl ChatHeard {
     }
 
     /// The last line the stream brought to `room`.
-    pub fn last(&self, room: ChatRoom) -> Option<&ChatEntry> {
+    pub(crate) fn last(&self, room: ChatRoom) -> Option<&ChatEntry> {
         self.last[usize::from(room == ChatRoom::Spectator)].as_ref()
     }
 
     /// The stream brought `line`, added to the chat shown when `added`.
-    pub fn heard(&mut self, line: &ChatEntry, added: bool) {
+    pub(crate) fn heard(&mut self, line: &ChatEntry, added: bool) {
         if added {
             match line.room {
                 ChatRoom::Player => self.players += 1,
@@ -398,7 +398,7 @@ pub struct Rematch {
 }
 
 /// A replay of the moves: the position they reach and the SAN of each move played.
-pub struct Replayed {
+pub(crate) struct Replayed {
     pub setup: Setup,
     pub played: Vec<String>,
 }
@@ -419,15 +419,15 @@ impl<'a> Run<'a> {
         }
     }
 
-    pub fn effect(&mut self, effect: Effect) {
+    pub(crate) fn effect(&mut self, effect: Effect) {
         self.fx.push(effect);
     }
 
-    pub fn warn(&mut self, message: &'static str) {
+    pub(crate) fn warn(&mut self, message: &'static str) {
         self.fx.push(Effect::Warn { message });
     }
 
-    pub fn notify(&mut self, kind: NotificationKind, title: &str, body: String) {
+    pub(crate) fn notify(&mut self, kind: NotificationKind, title: &str, body: String) {
         self.fx.push(Effect::Notify {
             kind,
             title: title.to_string(),
@@ -435,12 +435,12 @@ impl<'a> Run<'a> {
         });
     }
 
-    pub fn clock_pause(&mut self) {
+    pub(crate) fn clock_pause(&mut self) {
         self.fx.push(Effect::ClockPause);
     }
 
     /// A new request supersedes every earlier one.
-    pub fn next_generation(&mut self) -> f64 {
+    pub(crate) fn next_generation(&mut self) -> f64 {
         self.m.generation += 1.0;
         self.m.generation
     }
@@ -454,7 +454,7 @@ impl<'a> Run<'a> {
     }
 
     /// The operation's answer.
-    pub fn answer(self, ret: bool) -> Outcome {
+    pub(crate) fn answer(self, ret: bool) -> Outcome {
         Outcome {
             ret: Some(ret),
             ..self.done()
@@ -462,7 +462,7 @@ impl<'a> Run<'a> {
     }
 
     /// The call to make, and what settles its reply.
-    pub fn call(self, call: Call, pending: Pending) -> Outcome {
+    pub(crate) fn call(self, call: Call, pending: Pending) -> Outcome {
         Outcome {
             call: Some(call),
             pending: Some(pending),
@@ -471,7 +471,7 @@ impl<'a> Run<'a> {
     }
 
     /// The call failed, and the host reports why.
-    pub fn rethrow(self) -> Outcome {
+    pub(crate) fn rethrow(self) -> Outcome {
         Outcome {
             rethrow: true,
             ..self.done()
@@ -482,7 +482,7 @@ impl<'a> Run<'a> {
 impl Model {
     /// The position the moves reach and the SAN of each move played. An illegal setup falls back
     /// to the standard start with no history.
-    pub fn replayed(&self) -> Replayed {
+    pub(crate) fn replayed(&self) -> Replayed {
         let setup = &self.online_setup;
         match replay_setup(setup.variant, &setup.fen, &self.online_moves) {
             None => Replayed {
@@ -508,7 +508,7 @@ impl Model {
     }
 
     /// Whose turn the position reached by the moves is.
-    pub fn turn(&self) -> Color {
+    pub(crate) fn turn(&self) -> Color {
         // `replayed()` without its SAN and FEN: only the side to move is wanted.
         let setup = &self.online_setup;
         match crate::replay::replay_setup_turn(setup.variant, &setup.fen, &self.online_moves) {
@@ -539,7 +539,7 @@ impl Model {
     }
 
     /// The challenge that starts a rematch of the last game, colours swapped.
-    pub fn rematch(&self) -> Option<Rematch> {
+    pub(crate) fn rematch(&self) -> Option<Rematch> {
         let game = self.last_game.as_ref()?;
         let variant = (!game.setup.variant.is_standard()).then_some(game.setup.variant);
         Some(Rematch {

@@ -9,27 +9,27 @@
 
 pub mod deep;
 pub mod edit;
-pub mod endgames;
-pub mod event;
-pub mod explore;
-pub mod import;
-pub mod insights;
-pub mod lichess;
-pub mod master;
-pub mod names;
+pub(crate) mod endgames;
+pub(crate) mod event;
+pub(crate) mod explore;
+pub(crate) mod import;
+pub(crate) mod insights;
+pub(crate) mod lichess;
+pub(crate) mod master;
+pub(crate) mod names;
 pub mod novelty;
-pub mod opening;
+pub(crate) mod opening;
 pub mod own;
 pub mod player;
-pub mod repertoire;
-pub mod report;
+pub(crate) mod repertoire;
+pub(crate) mod report;
 mod runs;
-pub mod scan;
+pub(crate) mod scan;
 pub mod schema;
-pub mod search;
-pub mod tcec;
-pub mod tournament;
-pub mod tree;
+pub(crate) mod search;
+pub(crate) mod tcec;
+pub(crate) mod tournament;
+pub(crate) mod tree;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -1467,7 +1467,8 @@ impl GameDbService {
 
 /// A database made from `pgn` in the profile `data_dir`, as an import leaves it: for test
 /// profiles and fixtures. Answers the new database's id.
-pub fn write_database(data_dir: &Path, name: &str, pgn: &str) -> Result<String> {
+#[cfg(test)]
+pub(crate) fn write_database(data_dir: &Path, name: &str, pgn: &str) -> Result<String> {
     struct Quiet;
     impl import::Watch for Quiet {
         fn reading(&mut self, _: import::Count) {}

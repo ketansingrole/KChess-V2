@@ -28,6 +28,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![warn(unreachable_pub)]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![cfg_attr(
     test,
@@ -77,8 +78,8 @@ pub const SOURCE: &str = concat!("https://github.com/", owner!(), "/", project!(
 pub const ISSUES: &str = concat!("https://github.com/", owner!(), "/", project!(), "/issues");
 pub const WEBSITE: &str = concat!("https://", owner!(), ".github.io/", project!(), "/");
 
-pub const MAGIC: &[u8; 13] = b"KCHESS-DELTA\n";
-pub const FORMAT: u32 = 1;
+pub(crate) const MAGIC: &[u8; 13] = b"KCHESS-DELTA\n";
+pub(crate) const FORMAT: u32 = 1;
 /// The longest header a delta may have: a release's file list is a few kilobytes.
 const MAX_HEADER: u64 = 16 << 20;
 
@@ -127,7 +128,7 @@ impl From<std::io::Error> for Error {
     }
 }
 
-pub type Result<T, E = Error> = std::result::Result<T, E>;
+pub(crate) type Result<T, E = Error> = std::result::Result<T, E>;
 
 fn fail<T>(message: impl Into<String>) -> Result<T> {
     Err(Error(message.into()))
@@ -482,7 +483,7 @@ impl Delta {
     }
 
     /// The installed files this delta needs, each with the digest it must have.
-    pub fn bases(&self) -> Vec<&Base> {
+    pub(crate) fn bases(&self) -> Vec<&Base> {
         self.header
             .entries
             .iter()
@@ -498,7 +499,7 @@ impl Delta {
 
     /// Whether every installed file this delta starts from is where `base` finds it, with the
     /// content the delta expects; the first that is not, otherwise.
-    pub fn check_bases(&self, base: impl Fn(&str) -> PathBuf) -> Result<()> {
+    pub(crate) fn check_bases(&self, base: impl Fn(&str) -> PathBuf) -> Result<()> {
         let mut checked: HashMap<&str, ()> = HashMap::new();
         for needed in self.bases() {
             if checked.insert(&needed.path, ()).is_some() {

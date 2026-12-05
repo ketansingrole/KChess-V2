@@ -259,7 +259,7 @@ fn points(material: i32) -> String {
 }
 
 /// What was wrong with a move, in one line, when the facts say; nothing otherwise.
-pub fn reason(facts: &MoveFacts) -> Option<String> {
+pub(crate) fn reason(facts: &MoveFacts) -> Option<String> {
     if let Some(moves) = facts.mated_in {
         return Some(format!("Allows mate in {moves}."));
     }
@@ -289,7 +289,7 @@ pub fn reason(facts: &MoveFacts) -> Option<String> {
 }
 
 /// A puzzle's idea, named without giving its moves away.
-pub fn clue(line: &LineFacts) -> &'static str {
+pub(crate) fn clue(line: &LineFacts) -> &'static str {
     match line.tactics.first() {
         Some(Tactic::Fork { .. }) => "Look for a fork.",
         Some(Tactic::Pin { .. }) => "Look for a pin.",

@@ -27,8 +27,8 @@ const PLAN_SCOPE: &str = "chatgpt.tokens.use.direct";
 /// The name OpenAI registers on the first sign-in.
 const AGENT_NAME: &str = "KChess";
 /// The port of the first registration; later sign-ins may use any.
-pub const FIRST_PORT: u16 = 1455;
-pub const CALLBACK_PATH: &str = "/auth/callback";
+pub(crate) const FIRST_PORT: u16 = 1455;
+pub(crate) const CALLBACK_PATH: &str = "/auth/callback";
 /// Refresh this long before a token runs out.
 const REFRESH_MARGIN_MS: f64 = 60_000.0;
 /// A whole answer's deadline.
@@ -55,7 +55,7 @@ pub(crate) fn valid_host_id(id: &str) -> bool {
 /// What is kept of a sign-in, sealed by the credential store.
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
-pub struct Tokens {
+pub(crate) struct Tokens {
     pub access: String,
     pub refresh: String,
     /// Milliseconds since the epoch.
@@ -74,7 +74,7 @@ impl std::fmt::Debug for Tokens {
 }
 
 impl Tokens {
-    pub fn fresh(&self, now: f64) -> bool {
+    pub(crate) fn fresh(&self, now: f64) -> bool {
         self.expires_at - now > REFRESH_MARGIN_MS
     }
 }
@@ -90,16 +90,16 @@ struct TokenResponse {
 
 /// Who signed in, from a checked ID token.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Identity {
+pub(crate) struct Identity {
     pub sub: String,
     pub email: Option<String>,
 }
 
-pub use kchess_contracts::types::{AiModel as Model, AiProblem as Problem};
+pub(crate) use kchess_contracts::types::{AiModel as Model, AiProblem as Problem};
 
 /// A failed request: what kind, and the code that said so.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Refusal {
+pub(crate) struct Refusal {
     pub problem: Problem,
     pub detail: String,
 }
@@ -191,13 +191,13 @@ pub(crate) fn check_id_token(
 
 /// A finished sign-in.
 #[derive(Debug, Clone, PartialEq)]
-pub struct SignedIn {
+pub(crate) struct SignedIn {
     pub tokens: Tokens,
     pub identity: Identity,
 }
 
 /// One authorization attempt's secrets and addresses.
-pub struct Attempt<'a> {
+pub(crate) struct Attempt<'a> {
     pub client_id: Option<&'a str>,
     pub host_id: &'a str,
     pub redirect: &'a str,
@@ -270,7 +270,7 @@ async fn answered_in_time(
 }
 
 /// The HTTP side of ChatGPT plan usage.
-pub struct Ai {
+pub(crate) struct Ai {
     client: crate::net::Http,
     auth: String,
     api: String,
@@ -290,7 +290,8 @@ pub struct Ai {
 
 impl Ai {
     /// `origin` replaces OpenAI's addresses under test.
-    pub fn new(origin: Option<String>, lifetime: CancellationToken) -> Result<Ai> {
+    #[cfg(test)]
+    pub(crate) fn new(origin: Option<String>, lifetime: CancellationToken) -> Result<Ai> {
         Ai::with_transport(origin, lifetime, None)
     }
 
@@ -317,7 +318,7 @@ impl Ai {
     /// Runs `renewal` among the renewals the close waits for, or None once the core closes: a
     /// renewal started after the close waited would send the token request, and lose its answer
     /// with the keychain closed.
-    pub fn renew<F>(&self, renewal: F) -> Option<tokio::task::JoinHandle<F::Output>>
+    pub(crate) fn renew<F>(&self, renewal: F) -> Option<tokio::task::JoinHandle<F::Output>>
     where
         F: std::future::Future + Send + 'static,
         F::Output: Send + 'static,
@@ -336,12 +337,12 @@ impl Ai {
         self.callback_port
     }
 
-    pub fn lifetime(&self) -> &CancellationToken {
+    pub(crate) fn lifetime(&self) -> &CancellationToken {
         &self.lifetime
     }
 
     /// The address the browser opens.
-    pub fn authorize_url(&self, attempt: &Attempt) -> Result<String> {
+    pub(crate) fn authorize_url(&self, attempt: &Attempt) -> Result<String> {
         let mut url = reqwest::Url::parse(&format!("{}/api/accounts/authorize", self.auth))
             .map_err(|cause| CoreError::wrap("Invalid sign-in address.", cause))?;
         {
@@ -416,7 +417,7 @@ impl Ai {
     }
 
     /// Exchanges the callback's code for tokens, and proves plan use was granted.
-    pub async fn exchange(
+    pub(crate) async fn exchange(
         &self,
         code: &str,
         verifier: &str,
@@ -463,7 +464,7 @@ impl Ai {
     }
 
     /// Renews `tokens`. The caller holds `refreshing` and saves the whole result together.
-    pub async fn refresh(
+    pub(crate) async fn refresh(
         &self,
         tokens: &Tokens,
         client_id: &str,
@@ -490,7 +491,7 @@ impl Ai {
     }
 
     /// The models this account may use.
-    pub async fn models(&self, access: &str) -> std::result::Result<Vec<Model>, Refusal> {
+    pub(crate) async fn models(&self, access: &str) -> std::result::Result<Vec<Model>, Refusal> {
         let sent = self
             .client
             .get(format!("{}/v1/models", self.api))
@@ -515,7 +516,7 @@ impl Ai {
     }
 
     /// One answer. `effort` is left out on `None`.
-    pub async fn respond(
+    pub(crate) async fn respond(
         &self,
         access: &str,
         model: &str,

@@ -90,7 +90,7 @@ impl Scheduler {
     }
 
     /// Whether the machine runs on battery power.
-    pub fn on_battery(&self) -> bool {
+    pub(crate) fn on_battery(&self) -> bool {
         self.shared.power.on_battery()
     }
 

@@ -11,7 +11,7 @@ use std::sync::{Mutex, OnceLock};
 use serde_json::{Value, json};
 
 /// The switch: the folder the calls are written to.
-pub const RECORD_CALLS: &str = "KCHESS_RECORD_CALLS";
+pub(crate) const RECORD_CALLS: &str = "KCHESS_RECORD_CALLS";
 
 static FILE: OnceLock<Option<Mutex<std::fs::File>>> = OnceLock::new();
 

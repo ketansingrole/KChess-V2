@@ -44,7 +44,7 @@ pub fn study_roots(chapters: &[StudyChapter]) -> Vec<TreeNode> {
 }
 
 /// A path one move longer: its parent's path and the move.
-pub fn child_path(parent: &str, uci: &str) -> String {
+pub(crate) fn child_path(parent: &str, uci: &str) -> String {
     if parent.is_empty() {
         uci.to_string()
     } else {
@@ -77,7 +77,7 @@ pub fn line_id(root: &TreeNode, path: &str) -> String {
 
 /// How many lines of `study`'s repertoire are due at `now` in its schedule `table`, as the
 /// repertoire counts them drilled from all its chapters.
-pub fn due_in_study(study: &Study, table: &Keyed<Card>, now: f64) -> usize {
+pub(crate) fn due_in_study(study: &Study, table: &Keyed<Card>, now: f64) -> usize {
     let roots = study_roots(&study.chapters);
     let ids: Vec<String> = roots
         .iter()

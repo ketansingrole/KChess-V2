@@ -35,7 +35,7 @@ const PREPARE_TIMEOUT: Duration = Duration::from_secs(120);
 /// Larger downloads are refused, both from the response header and while streaming.
 pub const MAX_DOWNLOAD_BYTES: u64 = 50 * 1024 * 1024;
 /// Total uncompressed size the archive may expand to.
-pub const MAX_EXTRACTED_BYTES: u64 = 200 * 1024 * 1024;
+pub(crate) const MAX_EXTRACTED_BYTES: u64 = 200 * 1024 * 1024;
 const MODEL_FOLDER: &str = "model";
 const MARKER_FILE: &str = "model.json";
 /// What earlier releases published (a repacked archive for the browser recognizer), removed by
@@ -61,7 +61,7 @@ pub struct VoiceModel {
 
 impl VoiceModel {
     /// The Vosk English model.
-    pub fn official() -> VoiceModel {
+    pub(crate) fn official() -> VoiceModel {
         VoiceModel {
             name: "vosk-model-small-en-us-0.15".into(),
             url: crate::sources::VOSK_MODEL.url.into(),

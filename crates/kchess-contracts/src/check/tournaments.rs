@@ -17,7 +17,7 @@ pub const SWISS_CLOCK_SECONDS: [u32; 31] = [
 
 /// The waits between a Swiss event's rounds, in seconds (`roundInterval`): -1 for Lichess's
 /// choice, 99999999 for rounds started by hand.
-pub const SWISS_ROUND_INTERVALS: [i64; 20] = [
+pub(crate) const SWISS_ROUND_INTERVALS: [i64; 20] = [
     -1, 5, 10, 20, 30, 45, 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 86400, 172800,
     604800, 99999999,
 ];
