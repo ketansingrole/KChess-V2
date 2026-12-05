@@ -15,6 +15,8 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
+use kchess_domain::named::Named;
+use kchess_domain::perf::Perf;
 use kchess_domain::records::review::{Score, is_reviewable_perf};
 use kchess_domain::replay::{ReplayedPosition, replay_positions_in};
 use kchess_domain::variant::Variant;
@@ -76,7 +78,7 @@ pub struct GameToReview {
     pub account: String,
     pub moves: String,
     pub pgn: Option<String>,
-    pub perf: String,
+    pub perf: Named<Perf>,
     pub created_at: i64,
     /// Lichess has already been asked for its analysis.
     pub checked: bool,
@@ -697,13 +699,12 @@ fn end_eval(end: &str, turn: &str) -> ReviewEval {
 /// The variant a synced game of `perf` is reviewed in, if it is reviewed automatically: standard
 /// chess for the standard speeds, else the variant its perf names (Stockfish reviews Chess960,
 /// Fairy-Stockfish the others).
-fn synced_variant(perf: &str) -> Option<&str> {
-    if is_reviewable_perf(perf) {
-        Some("standard")
-    } else if perf == "chess960" || fairy_variant(perf).is_some() {
-        Some(perf)
-    } else {
-        None
+fn synced_variant(perf: &Named<Perf>) -> Option<Variant> {
+    match perf.known()? {
+        Perf::Speed(speed) => is_reviewable_perf(speed.as_str()).then_some(Variant::Standard),
+        Perf::Variant(variant) => {
+            (variant == Variant::Chess960 || variant.fairy_name().is_some()).then_some(variant)
+        }
     }
 }
 
@@ -857,22 +858,22 @@ async fn next_background_job(s: &Arc<Shared>) -> Result<Option<Arc<Job>>> {
             continue;
         }
         for game in games {
-            let (fen, moves) = match synced_variant(&game.perf) {
-                Some("standard") | None => {
+            let synced = synced_variant(&game.perf);
+            let (fen, moves) = match synced {
+                Some(Variant::Standard) | None => {
                     kchess_domain::review::lichess_line(&game.moves, game.pgn.as_deref(), None)
                 }
-                Some(variant) => Variant::from_key(variant)
-                    .and_then(|variant| {
-                        kchess_domain::review::lichess_line_in(
-                            variant,
-                            &game.moves,
-                            game.pgn.as_deref(),
-                            None,
-                        )
-                    })
-                    .unwrap_or_default(),
+                Some(variant) => kchess_domain::review::lichess_line_in(
+                    variant,
+                    &game.moves,
+                    game.pgn.as_deref(),
+                    None,
+                )
+                .unwrap_or_default(),
             };
-            let variant = fairy_variant(&game.perf).map(|_| game.perf.clone());
+            let variant = synced
+                .filter(|variant| variant.fairy_name().is_some())
+                .map(|variant| variant.as_str().to_string());
             let request = ReviewRequest {
                 fen,
                 moves,

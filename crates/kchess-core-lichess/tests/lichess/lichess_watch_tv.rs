@@ -15,6 +15,7 @@ use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, Request, lichess_ser
 use kchess_core_lichess::lichess::watch::{
     BroadcastUpdate, Spectator, WatchFrame, WatchSink, WatchState, WatchTarget,
 };
+use kchess_domain::perf::Speed;
 use kchess_domain::replay;
 use kchess_domain::variant::Variant;
 use serde_json::json;
@@ -247,7 +248,7 @@ async fn moves_that_could_have_come_in_either_order_show_up_to_them_until_the_ne
     assert_eq!(shown.moves, Some(uci(3)));
     assert_eq!(shown.moves_behind, Some(3));
     assert_eq!(placement(&shown.fen), placement(&fen_after(6)));
-    assert_eq!(shown.speed.as_deref(), Some("blitz"));
+    assert_eq!(shown.speed, Some(Speed::Blitz.into()));
     tv.play("blitz", 7);
     let caught_up = tv
         .sink
