@@ -21,7 +21,7 @@ use std::time::Duration;
 use sha2::{Digest as _, Sha256};
 use tokio_util::sync::CancellationToken;
 
-use super::master::{SILENCE, archive_months, fetch_text, installed, month_of};
+use super::master::{Month, SILENCE, archive_months, fetch_text, installed, month_of};
 use super::{GameDbService, Reporter, TREE_ROWS, import};
 use crate::download;
 use crate::usage::Meter;
@@ -32,6 +32,7 @@ use kchess_contracts::types::{
     LichessHeld, UsageKind,
 };
 use kchess_domain::perf::Speed;
+use kchess_domain::time_control;
 
 const PREFIX: &str = "lichess_db_standard_rated_";
 /// The most one month may bring: the largest was some 33 GB (2026).
@@ -54,29 +55,12 @@ pub fn name(min_rating: u32) -> String {
 }
 
 /// The floor of the database `id`, when it is one of these.
-pub fn rating_of(id: &str) -> Option<u32> {
+pub(crate) fn rating_of(id: &str) -> Option<u32> {
     id.strip_prefix(ID_PREFIX)?.parse().ok()
 }
 
 fn file_of(month: &str) -> String {
     format!("{PREFIX}{month}.pgn.zst")
-}
-
-/// The speed Lichess gives a time control (`180+2`, or `-` for correspondence), by its estimated
-/// duration: the base time plus forty increments.
-fn speed(time_control: &str) -> Option<Speed> {
-    if time_control == "-" {
-        return Some(Speed::Correspondence);
-    }
-    let (base, increment) = time_control.split_once('+')?;
-    let duration = base.parse::<u64>().ok()? + 40 * increment.parse::<u64>().ok()?;
-    Some(match duration {
-        0..30 => Speed::UltraBullet,
-        30..180 => Speed::Bullet,
-        180..480 => Speed::Blitz,
-        480..1500 => Speed::Rapid,
-        _ => Speed::Classical,
-    })
 }
 
 /// Whether a game with these header lines is one of the strong games of floor `min_rating`:
@@ -99,7 +83,7 @@ pub fn strong(headers: &[u8], min_rating: u32) -> bool {
         match key {
             "WhiteElo" => white = value.parse::<u32>().ok(),
             "BlackElo" => black = value.parse::<u32>().ok(),
-            "TimeControl" => speed_of = speed(value),
+            "TimeControl" => speed_of = time_control::speed_of(value),
             "WhiteTitle" | "BlackTitle" => bot |= value == "BOT",
             _ => {}
         }
@@ -280,26 +264,7 @@ impl GameDbService {
         } else {
             HashSet::new()
         };
-        let month = match &request.month {
-            Some(wanted) => {
-                let month = months
-                    .iter()
-                    .find(|month| &month.month == wanted)
-                    .ok_or_else(|| {
-                        CoreError::new(format!("Lichess has no games for {wanted} yet."))
-                    })?;
-                if held.contains(&month.file) {
-                    return Err(CoreError::new(format!("{name} already has {wanted}.")));
-                }
-                month
-            }
-            None => months
-                .iter()
-                .rev()
-                .find(|month| !held.contains(&month.file))
-                .ok_or_else(|| CoreError::new(format!("{name} has every month.")))?,
-        }
-        .clone();
+        let month = month_to_bring(&months, &held, request.month.as_deref(), &name)?;
         std::fs::create_dir_all(&inner.dir)
             .map_err(|e| CoreError::wrap("Could not create the databases folder.", e))?;
         reporter.month = Some(month.month.clone());
@@ -308,7 +273,7 @@ impl GameDbService {
             max_bytes: MAX_MONTH,
             deadline: None,
         };
-        let mut body = download::open(
+        let body = download::open(
             &client,
             || client.get(&url),
             limits,
@@ -320,16 +285,7 @@ impl GameDbService {
         let total_bytes = body.total().unwrap_or(0);
         let (send, receive) = tokio::sync::mpsc::channel(AHEAD);
         let kept = Arc::new(AtomicU64::new(0));
-        let keep: import::Keep = {
-            let (kept, floor) = (Arc::clone(&kept), request.min_rating);
-            Box::new(move |headers| {
-                let strong = strong(headers, floor);
-                if strong {
-                    kept.fetch_add(1, Ordering::Relaxed);
-                }
-                strong
-            })
-        };
+        let keep = strong_games(Arc::clone(&kept), request.min_rating);
         let input = import::Input {
             reader: Arriving {
                 receive,
@@ -360,56 +316,104 @@ impl GameDbService {
             }
             result
         });
-        let downloading = async {
-            // Held by the download alone: the import reads to the end once it is dropped.
-            let send = send;
-            let mut hasher = Sha256::new();
-            let mut count = import::Count {
-                total_bytes,
-                ..import::Count::default()
-            };
-            reporter.send(Phase::Downloading, count, true);
-            loop {
-                let next = tokio::select! {
-                    next = body.next() => next,
-                    // The import stopped (its own failure): it says why.
-                    () = send.closed() => return Ok(()),
-                };
-                let chunk = match next {
-                    Ok(Some(chunk)) => chunk,
-                    Ok(None) => break,
-                    Err(error) => {
-                        send.send(Err(io::Error::other("the download failed")))
-                            .await
-                            .ok();
-                        return Err(error);
-                    }
-                };
-                hasher.update(&chunk);
-                // The import stopped (its own failure): it says why.
-                if send.send(Ok(chunk)).await.is_err() {
-                    return Ok(());
-                }
-                count.bytes = body.received();
-                count.games = kept.load(Ordering::Relaxed);
-                reporter.send(Phase::Downloading, count, false);
-            }
-            if kchess_delta::hex(&hasher.finalize()) != month.sha256 {
-                send.send(Err(io::Error::other("the download is not the archive's")))
-                    .await
-                    .ok();
-                return Err(CoreError::new(format!(
-                    "The Lichess games of {} did not arrive intact. Try again.",
-                    month.month
-                )));
-            }
-            Ok(())
-        };
+        let downloading = pass_on(body, send, &mut reporter, &kept, total_bytes, &month);
         let (downloaded, read) = tokio::join!(downloading, reading);
         // The download's failure is the cause of the import's.
         downloaded?;
         read.map_err(|_| CoreError::new("The import stopped. Try again."))?
     }
+}
+
+/// The month `wanted`, or the newest the database (`name`, which holds the files `held`) lacks.
+fn month_to_bring(
+    months: &[Month],
+    held: &HashSet<String>,
+    wanted: Option<&str>,
+    name: &str,
+) -> Result<Month> {
+    Ok(match wanted {
+        Some(wanted) => {
+            let month = months
+                .iter()
+                .find(|month| month.month == wanted)
+                .ok_or_else(|| CoreError::new(format!("Lichess has no games for {wanted} yet.")))?;
+            if held.contains(&month.file) {
+                return Err(CoreError::new(format!("{name} already has {wanted}.")));
+            }
+            month
+        }
+        None => months
+            .iter()
+            .rev()
+            .find(|month| !held.contains(&month.file))
+            .ok_or_else(|| CoreError::new(format!("{name} has every month.")))?,
+    }
+    .clone())
+}
+
+/// Keeps the games of players rated `floor` and above, counted in `kept`.
+fn strong_games(kept: Arc<AtomicU64>, floor: u32) -> import::Keep {
+    Box::new(move |headers| {
+        let strong = strong(headers, floor);
+        if strong {
+            kept.fetch_add(1, Ordering::Relaxed);
+        }
+        strong
+    })
+}
+
+/// Passes a month's archive on to its import (`send`, which it holds alone: the import reads to
+/// the end once it is dropped) as it downloads, with its progress, and checks it is the
+/// archive's. The import stopping first, on its own failure, says why.
+async fn pass_on(
+    mut body: download::Body<'_>,
+    send: tokio::sync::mpsc::Sender<io::Result<bytes::Bytes>>,
+    reporter: &mut Reporter,
+    kept: &AtomicU64,
+    total_bytes: u64,
+    month: &Month,
+) -> Result<()> {
+    let mut hasher = Sha256::new();
+    let mut count = import::Count {
+        total_bytes,
+        ..import::Count::default()
+    };
+    reporter.send(Phase::Downloading, count, true);
+    loop {
+        let next = tokio::select! {
+            next = body.next() => next,
+            // The import stopped (its own failure): it says why.
+            () = send.closed() => return Ok(()),
+        };
+        let chunk = match next {
+            Ok(Some(chunk)) => chunk,
+            Ok(None) => break,
+            Err(error) => {
+                send.send(Err(io::Error::other("the download failed")))
+                    .await
+                    .ok();
+                return Err(error);
+            }
+        };
+        hasher.update(&chunk);
+        // The import stopped (its own failure): it says why.
+        if send.send(Ok(chunk)).await.is_err() {
+            return Ok(());
+        }
+        count.bytes = body.received();
+        count.games = kept.load(Ordering::Relaxed);
+        reporter.send(Phase::Downloading, count, false);
+    }
+    if kchess_delta::hex(&hasher.finalize()) != month.sha256 {
+        send.send(Err(io::Error::other("the download is not the archive's")))
+            .await
+            .ok();
+        return Err(CoreError::new(format!(
+            "The Lichess games of {} did not arrive intact. Try again.",
+            month.month
+        )));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -428,20 +432,6 @@ mod tests {
     }
 
     #[test]
-    fn a_time_control_has_lichess_s_speed() {
-        assert_eq!(speed("15+0"), Some(Speed::UltraBullet));
-        assert_eq!(speed("60+0"), Some(Speed::Bullet));
-        // Two minutes and one second a move: 120 + 40 = 160 seconds.
-        assert_eq!(speed("120+1"), Some(Speed::Bullet));
-        assert_eq!(speed("180+0"), Some(Speed::Blitz));
-        assert_eq!(speed("300+3"), Some(Speed::Blitz));
-        assert_eq!(speed("600+0"), Some(Speed::Rapid));
-        assert_eq!(speed("1800+0"), Some(Speed::Classical));
-        assert_eq!(speed("-"), Some(Speed::Correspondence));
-        assert_eq!(speed("?"), None);
-    }
-
-    #[test]
     fn a_strong_game_has_two_rated_players_no_bot_and_no_bullet() {
         assert!(strong(&headers("2450", "2400", "180+0", None), 2400));
         assert!(strong(&headers("2400", "2401", "-", None), 2400));
@@ -449,6 +439,10 @@ mod tests {
         assert!(!strong(&headers("2450", "2399", "180+0", None), 2400));
         assert!(!strong(&headers("?", "2500", "180+0", None), 2400));
         assert!(!strong(&headers("2600", "2600", "60+0", None), 2400));
+        assert!(!strong(&headers("2600", "2600", "15+0", None), 2400));
+        // The speed is the one every reader gives: a control without an increment reads too.
+        assert!(strong(&headers("2600", "2600", "600", None), 2400));
+        assert!(!strong(&headers("2600", "2600", "?", None), 2400));
         assert!(!strong(
             &headers("2600", "2600", "180+0", Some("BOT")),
             2400

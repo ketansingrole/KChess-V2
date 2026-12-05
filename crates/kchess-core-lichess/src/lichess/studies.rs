@@ -413,6 +413,78 @@ fn upload_turn(study: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
     TURNS.of(study.to_string())
 }
 
+/// What is left to upload of each chapter of the baseline (`before`), given the cloud copy
+/// (`remote`) and the edit (`after`). An earlier upload may have stopped partway: chapters it
+/// already wrote (and chapters it already appended) match the local edit rather than the
+/// baseline, and a chapter whose moves were written before its tags were not holds the edit's
+/// moves with the baseline's tags. Anything else changed on Lichess, and is never overwritten.
+fn pending_chapters(
+    remote: &[Chapter],
+    before: &[Chapter],
+    after: &[Chapter],
+) -> CoreResult<Vec<Pending>> {
+    let mut pending = vec![Pending::Chapter; before.len()];
+    let mut changed_remotely = remote.len() < before.len() || remote.len() > after.len();
+    if !changed_remotely {
+        for (index, game) in remote.iter().enumerate() {
+            match before.get(index) {
+                Some(expected) if game.pgn == expected.pgn => {}
+                Some(expected) => match interrupted(game, expected, &after[index]) {
+                    Some(left) => pending[index] = left,
+                    None => changed_remotely = true,
+                },
+                None if uploaded(game, &after[index], &[]) => {}
+                _ => changed_remotely = true,
+            }
+        }
+    }
+    if changed_remotely {
+        return Err(CoreError::new(
+            "The cloud study changed. Download its latest copy before uploading; your offline edits are kept.",
+        ));
+    }
+    Ok(pending)
+}
+
+/// The Lichess chapter id of each chapter, from its `Site`, which must name `study_id`.
+fn chapter_ids(chapters: &[Chapter], study_id: &str) -> CoreResult<Vec<String>> {
+    let mut ids = Vec::with_capacity(chapters.len());
+    for game in chapters {
+        let site = map_get(&game.headers, "Site").unwrap_or("");
+        match study_chapter_id(site) {
+            Some((study, chapter)) if study == study_id => ids.push(chapter),
+            _ => {
+                return Err(CoreError::new(
+                    "Missing cloud chapter identity. Download the study again first.",
+                ));
+            }
+        }
+    }
+    Ok(ids)
+}
+
+/// An edited chapter's tags as Lichess takes them: its `Site` the baseline's (`expected`), and
+/// each tag it no longer has emptied.
+fn tags_pgn(game: &Chapter, expected: &Chapter) -> String {
+    let mut tags = game.headers.clone();
+    // Chapter identity belongs to Lichess, rather than an edited local PGN.
+    let site = map_get(&expected.headers, "Site").unwrap_or("").to_string();
+    map_set(&mut tags, "Site", &site);
+    // Removing a local PGN tag must also remove it from the cloud chapter.
+    for (key, _) in &expected.headers {
+        if map_get(&tags, key).is_none() {
+            map_set(&mut tags, key, "");
+        }
+    }
+    tags.iter()
+        .map(|(key, value)| {
+            let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+            format!("[{key} \"{escaped}\"]")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Uploads edits to a linked study. The cloud copy must still match
 /// the baseline the user downloaded; otherwise nothing is written and the user is told so. Only
 /// changed chapters are updated, and new chapters are appended. Returns the study's chapters
@@ -442,43 +514,9 @@ pub async fn sync_lichess_study(
     };
     let joined: Vec<String> = current.iter().map(|chapter| chapter.pgn.clone()).collect();
     let remote = valid_chapters(&joined.join("\n\n"))?;
-    // An earlier upload may have stopped partway: chapters it already wrote (and chapters it
-    // already appended) match the local edit rather than the baseline, and a chapter whose moves
-    // were written before its tags were not holds the edit's moves with the baseline's tags.
-    // Anything else changed on Lichess, and is never overwritten.
-    let mut pending = vec![Pending::Chapter; before.len()];
-    let mut changed_remotely = remote.len() < before.len() || remote.len() > after.len();
-    if !changed_remotely {
-        for (index, game) in remote.iter().enumerate() {
-            match before.get(index) {
-                Some(expected) if game.pgn == expected.pgn => {}
-                Some(expected) => match interrupted(game, expected, &after[index]) {
-                    Some(left) => pending[index] = left,
-                    None => changed_remotely = true,
-                },
-                None if uploaded(game, &after[index], &[]) => {}
-                _ => changed_remotely = true,
-            }
-        }
-    }
+    let pending = pending_chapters(&remote, &before, &after)?;
     let appended = remote.len().saturating_sub(before.len());
-    if changed_remotely {
-        return Err(CoreError::new(
-            "The cloud study changed. Download its latest copy before uploading; your offline edits are kept.",
-        ));
-    }
-    let mut ids = Vec::with_capacity(before.len());
-    for game in &before {
-        let site = map_get(&game.headers, "Site").unwrap_or("");
-        match study_chapter_id(site) {
-            Some((study, chapter)) if study == request.study_id => ids.push(chapter),
-            _ => {
-                return Err(CoreError::new(
-                    "Missing cloud chapter identity. Download the study again first.",
-                ));
-            }
-        }
-    }
+    let ids = chapter_ids(&before, &request.study_id)?;
     let result = lichess
         .as_account(&request.account, UsageKind::Study, |auth| async move {
             for (index, expected) in before.iter().enumerate() {
@@ -500,24 +538,7 @@ pub async fn sync_lichess_study(
                         .read_json()
                         .await?;
                 }
-                let mut tags = game.headers.clone();
-                // Chapter identity belongs to Lichess, rather than an edited local PGN.
-                let site = map_get(&expected.headers, "Site").unwrap_or("").to_string();
-                map_set(&mut tags, "Site", &site);
-                // Removing a local PGN tag must also remove it from the cloud chapter.
-                for (key, _) in &expected.headers {
-                    if map_get(&tags, key).is_none() {
-                        map_set(&mut tags, key, "");
-                    }
-                }
-                let tags_pgn = tags
-                    .iter()
-                    .map(|(key, value)| {
-                        let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
-                        format!("[{key} \"{escaped}\"]")
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n");
+                let tags_pgn = tags_pgn(game, expected);
                 let _: Value = lichess
                     .client()
                     .post(&format!("{base}/tags"), &auth)

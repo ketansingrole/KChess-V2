@@ -170,6 +170,104 @@ fn engine_locations(config: &Config) -> EngineLocations {
     }
 }
 
+/// The engines the core runs, on one scheduler that consults the battery.
+struct Engines {
+    battery: Arc<Battery>,
+    ctx: EngineContext,
+    search: Search,
+    analysis: Analysis,
+    reviews: Reviews,
+    provider: crate::engine::provider::Provider,
+}
+
+impl Engines {
+    fn start(host: &Arc<dyn Host>, config: &Config, database: &Arc<Database>) -> Engines {
+        let battery = Battery::new();
+        let scheduler = Arc::new(Scheduler::new(Arc::clone(&battery)));
+        let hub = Arc::new(EngineHub::new(Arc::clone(host)));
+        let ctx = EngineContext::new(Arc::clone(host), hub, scheduler, engine_locations(config));
+        Engines {
+            battery,
+            search: Search::new(ctx.clone()),
+            analysis: Analysis::new(ctx.clone()),
+            reviews: Reviews::new(ctx.clone(), Arc::clone(database)),
+            provider: crate::engine::provider::Provider::new(ctx.clone()),
+            ctx,
+        }
+    }
+
+    /// What a live game stops before it is reported: the computer, the analysis, the review
+    /// engine and a search served for Lichess.
+    fn game_stops(&self) -> Arc<dyn Fn() + Send + Sync> {
+        let (search, analysis, reviews) = (
+            self.search.clone(),
+            self.analysis.clone(),
+            self.reviews.clone(),
+        );
+        let provider = self.provider.clone();
+        Arc::new(move || {
+            crate::engine::stop_engines(&search, &analysis, &reviews, false);
+            provider.interrupt();
+        })
+    }
+}
+
+/// What the core asks of its host, with the profile's credentials when `config` uses them: the
+/// OS credential store, or a key file in the profile when `testing`.
+fn capabilities(
+    config: &Config,
+    testing: bool,
+    host: &Arc<dyn Host>,
+    connections: &Arc<Connections>,
+) -> Arc<Capabilities> {
+    let credentials = config
+        .system_credentials
+        .then(|| Arc::new(Credentials::for_profile(&config.data_dir, testing)));
+    Arc::new(
+        Capabilities::with_credentials(Arc::clone(host), credentials)
+            .with_connections(Arc::clone(connections)),
+    )
+}
+
+/// The endgame tablebases in the profile, downloaded from where `downloads` says.
+fn tablebases(
+    host: &Arc<dyn Host>,
+    usage: &Arc<UsageBatch>,
+    config: &Config,
+    downloads: &crate::downloads::Downloads,
+) -> Result<crate::tablebase::Tablebases> {
+    Ok(crate::tablebase::Tablebases::new(
+        Arc::clone(host),
+        usage.clone(),
+        crate::tablebase::folder(&config.data_dir),
+        downloads.tablebases.clone(),
+        crate::tablebase::parse_files(crate::tablebase::FILES)?,
+    ))
+}
+
+/// Voice input, and the speech model it installs: the official one, or a test's.
+fn voice_services(
+    host: &Arc<dyn Host>,
+    usage: &Arc<UsageBatch>,
+    config: &Config,
+    test_model: Option<&crate::host::TestVoiceModel>,
+) -> (Arc<VoiceRecognizer>, crate::voice::VoiceModelCache) {
+    let voice = Arc::new(VoiceRecognizer::new(
+        Arc::clone(host),
+        config.voice_helper_path.clone(),
+        crate::voice::model_dir(&config.data_dir),
+    ));
+    let (voice_archive, voice_model) = crate::voice::active_model(test_model);
+    let voice_model = crate::voice::VoiceModelCache::new(
+        Arc::clone(host),
+        usage.clone(),
+        crate::voice::cache_dir(&config.data_dir),
+        voice_archive,
+        voice_model,
+    );
+    (voice, voice_model)
+}
+
 impl Core {
     /// Opens the core over `config`'s profile. Fails when a live core already owns that profile.
     pub fn open(config: Config, host: Arc<dyn Host>) -> Result<Core> {
@@ -187,45 +285,25 @@ impl Core {
         let host: Arc<dyn Host> = Arc::new(GatedHost::new(host, Arc::clone(&closed)));
         crate::panics::report_to(&host);
         let database = Arc::new(Database::new(config.clone(), Arc::clone(&host)));
-        let credentials = config
-            .system_credentials
-            .then(|| Arc::new(Credentials::for_profile(&config.data_dir, testing)));
-        let capabilities = Arc::new(
-            Capabilities::with_credentials(Arc::clone(&host), credentials)
-                .with_connections(Arc::clone(&connections)),
-        );
-        let battery = Battery::new();
-        let scheduler = Arc::new(Scheduler::new(Arc::clone(&battery)));
-        let hub = Arc::new(EngineHub::new(Arc::clone(&host)));
-        let ctx = EngineContext::new(Arc::clone(&host), hub, scheduler, engine_locations(&config));
-        let search = Search::new(ctx.clone());
-        let analysis = Analysis::new(ctx.clone());
-        let reviews = Reviews::new(ctx.clone(), Arc::clone(&database));
-        let provider = crate::engine::provider::Provider::new(ctx.clone());
+        let capabilities = capabilities(&config, testing, &host, &connections);
+        let engines = Engines::start(&host, &config, &database);
         let busy = Arc::new(AtomicBool::new(false));
-        // A live game stops the computer, the analysis, the review engine and a search served
-        // for Lichess before it is reported.
-        let game_stops: Arc<dyn Fn() + Send + Sync> = {
-            let (search, analysis, reviews) = (search.clone(), analysis.clone(), reviews.clone());
-            let provider = provider.clone();
-            Arc::new(move || {
-                crate::engine::stop_engines(&search, &analysis, &reviews, false);
-                provider.interrupt();
-            })
-        };
+        let game_stops = engines.game_stops();
+        let Engines {
+            battery,
+            ctx,
+            search,
+            analysis,
+            reviews,
+            provider,
+        } = engines;
         let usage = UsageBatch::new(
             Arc::clone(&database),
             Arc::clone(&host),
             config.data_dir.clone(),
         );
         let downloads = crate::downloads::Downloads::new(test.lichess_origin.as_deref());
-        let tablebases = crate::tablebase::Tablebases::new(
-            Arc::clone(&host),
-            usage.clone(),
-            crate::tablebase::folder(&config.data_dir),
-            downloads.tablebases.clone(),
-            crate::tablebase::parse_files(crate::tablebase::FILES)?,
-        );
+        let tablebases = tablebases(&host, &usage, &config, &downloads)?;
         reviews.use_tablebases(tablebases.clone());
         let services = Services::new(
             Arc::clone(&host),
@@ -239,19 +317,8 @@ impl Core {
                 busy: Arc::clone(&busy),
             },
         )?;
-        let voice = Arc::new(VoiceRecognizer::new(
-            Arc::clone(&host),
-            config.voice_helper_path.clone(),
-            crate::voice::model_dir(&config.data_dir),
-        ));
-        let (voice_archive, voice_model) = crate::voice::active_model(test.voice_model.as_ref());
-        let voice_model = crate::voice::VoiceModelCache::new(
-            Arc::clone(&host),
-            usage.clone(),
-            crate::voice::cache_dir(&config.data_dir),
-            voice_archive,
-            voice_model,
-        );
+        let (voice, voice_model) =
+            voice_services(&host, &usage, &config, test.voice_model.as_ref());
         let chesscom = crate::chesscom::Chesscom::new(
             Arc::clone(&database),
             Arc::clone(&host),

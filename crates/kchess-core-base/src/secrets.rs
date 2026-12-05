@@ -34,7 +34,7 @@ const UNAVAILABLE: &str =
     "OS credential storage is unavailable. Unlock the system keychain and retry.";
 
 /// Whether `text` was sealed by `Credentials`, rather than by an earlier release's host.
-pub fn is_sealed(text: &str) -> bool {
+pub(crate) fn is_sealed(text: &str) -> bool {
     text.starts_with(SEALED)
 }
 

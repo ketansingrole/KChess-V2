@@ -219,7 +219,7 @@ fn player_name(player: &Player) -> String {
 }
 
 /// The game seen from `account`'s side.
-pub fn normalize_game(raw: &GameJson, account: &str) -> LichessGame {
+pub(crate) fn normalize_game(raw: &GameJson, account: &str) -> LichessGame {
     let white = player_name(&raw.players.white);
     let black = player_name(&raw.players.black);
     let color = if white.to_lowercase() == account.to_lowercase() {
@@ -256,7 +256,7 @@ pub fn normalize_game(raw: &GameJson, account: &str) -> LichessGame {
 }
 
 /// Percent-encodes one path segment (a username).
-pub fn path_segment(text: &str) -> String {
+pub(crate) fn path_segment(text: &str) -> String {
     // `.` and `..` (also when percent-encoded, `%2e`) are dot segments that URL parsing resolves,
     // so an id from a response could otherwise send an authorized request to another path. As
     // the literal text `%2E` they name nothing.
@@ -402,7 +402,7 @@ impl Lichess {
 
     /// `account`'s stored login: None when it has none. A store that cannot answer is logged
     /// and its error returned.
-    pub async fn stored_login(&self, account: &str) -> CoreResult<Option<String>> {
+    pub(crate) async fn stored_login(&self, account: &str) -> CoreResult<Option<String>> {
         self.tokens.token(account).await.inspect_err(|cause| {
             self.host.log(
                 Level::Warn,
@@ -414,7 +414,7 @@ impl Lichess {
 
     /// `account`'s requests counted as `kind`, with its login when it has one. Without a login,
     /// or with one the store cannot read (logged), they go anonymously.
-    pub async fn optional_login(&self, account: &str, kind: UsageKind) -> Auth {
+    pub(crate) async fn optional_login(&self, account: &str, kind: UsageKind) -> Auth {
         let auth = self.client.counted(account, kind);
         if account.is_empty() {
             return auth;
@@ -526,7 +526,7 @@ impl Lichess {
     /// Runs `call` with the account's own login when it has one, counted as `kind` against
     /// it. A refused login falls back to the anonymous request, so a sync is never worse than an
     /// anonymous one.
-    pub async fn as_owner<T, F, Fut>(
+    pub(crate) async fn as_owner<T, F, Fut>(
         &self,
         account: &str,
         kind: UsageKind,
@@ -543,7 +543,7 @@ impl Lichess {
     /// `as_owner`, and whether the request fell back to anonymous because the stored login was
     /// missing, unreadable or refused: the game sync then does not advance its cursor on partial
     /// data.
-    pub async fn as_owner_downgraded<T, F, Fut>(
+    pub(crate) async fn as_owner_downgraded<T, F, Fut>(
         &self,
         account: &str,
         kind: UsageKind,
@@ -589,7 +589,7 @@ impl Lichess {
     /// Some public lookups answer only to a signed-in app. Uses a connected login, preferring
     /// `account`; a refused login falls back to asking anonymously. Counted as `kind` against
     /// `account`, or nobody.
-    pub async fn as_any_account<T, F, Fut>(
+    pub(crate) async fn as_any_account<T, F, Fut>(
         &self,
         account: Option<&str>,
         kind: UsageKind,
@@ -627,7 +627,7 @@ impl Lichess {
 
     /// Runs `work` with the account's login, counted as `kind` against it. A missing or
     /// unreadable login, or one Lichess refuses, answers "reconnect" instead of failing.
-    pub async fn as_account<T, F, Fut>(
+    pub(crate) async fn as_account<T, F, Fut>(
         &self,
         account: &str,
         kind: UsageKind,

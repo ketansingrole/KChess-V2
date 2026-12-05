@@ -39,12 +39,12 @@ const ANSWER_LIMIT: usize = 16 * 1024;
 const BODY_LIMIT: usize = 1024 * 1024;
 
 /// A new host id, kept for as long as this profile lives: a UUIDv4 URI, the form OpenAI accepts.
-pub fn new_host_id() -> Result<String> {
+pub(crate) fn new_host_id() -> Result<String> {
     Ok(format!("urn:uuid:{}", crate::ids::random_uuid()?))
 }
 
 /// Whether `id` has the form `new_host_id` gives.
-pub fn valid_host_id(id: &str) -> bool {
+pub(crate) fn valid_host_id(id: &str) -> bool {
     let Some(uuid) = id.strip_prefix("urn:uuid:") else {
         return false;
     };
@@ -162,7 +162,7 @@ fn refresh_is_final(code: &str) -> bool {
 }
 
 /// The claims of `id_token`, checked for this sign-in.
-pub fn check_id_token(
+pub(crate) fn check_id_token(
     id_token: &str,
     issuer: &str,
     client_id: &str,
@@ -295,7 +295,7 @@ impl Ai {
     }
 
     /// `new`, sending through `transport` when there is one (`crate::net`).
-    pub fn with_transport(
+    pub(crate) fn with_transport(
         origin: Option<String>,
         lifetime: CancellationToken,
         transport: Option<std::sync::Arc<dyn crate::net::Transport>>,
@@ -327,17 +327,13 @@ impl Ai {
     }
 
     /// No renewal starts from now on; those started end before `renewals.wait()` does.
-    pub fn close_renewals(&self) {
+    pub(crate) fn close_renewals(&self) {
         *crate::tasks::lock(&self.renewals_open) = false;
         self.renewals.close();
     }
 
-    pub fn callback_port(&self) -> u16 {
+    pub(crate) fn callback_port(&self) -> u16 {
         self.callback_port
-    }
-
-    pub fn issuer(&self) -> &str {
-        &self.auth
     }
 
     pub fn lifetime(&self) -> &CancellationToken {

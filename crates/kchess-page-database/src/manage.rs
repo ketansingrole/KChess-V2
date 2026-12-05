@@ -48,7 +48,7 @@ fn detail(info: &DatabaseInfo) -> String {
 }
 
 /// Asks, then deletes `info`'s database.
-pub fn ask_delete(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
+pub(crate) fn ask_delete(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
     let games = widgets::format_counted(info.games as f64, "game", "games");
     let size = widgets::format_bytes(info.bytes as f64);
     widgets::confirm_danger(
@@ -66,7 +66,7 @@ pub fn ask_delete(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
 
 /// Asks for a new name for `info`'s database, then renames it; a refused name keeps the dialog
 /// open with the reason.
-pub fn ask_rename(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
+pub(crate) fn ask_rename(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
     NameDialog::open(
         "Rename database",
         &info.name,
@@ -93,7 +93,7 @@ pub fn ask_rename(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
 }
 
 /// Whether `info`'s database may be renamed: "Your games" keeps its name.
-pub fn renamable(info: &DatabaseInfo) -> bool {
+pub(crate) fn renamable(info: &DatabaseInfo) -> bool {
     info.source != DatabaseSource::Own
 }
 
@@ -126,7 +126,7 @@ fn update(info: &DatabaseInfo) -> Option<(&'static str, Run)> {
 }
 
 /// Opens the list of game databases.
-pub fn open(window: &mut Window, cx: &mut App) {
+pub(crate) fn open(window: &mut Window, cx: &mut App) {
     let view = cx.new(ManageDatabases::new);
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
         dialog_box
@@ -136,7 +136,7 @@ pub fn open(window: &mut Window, cx: &mut App) {
     });
 }
 
-pub struct ManageDatabases {
+pub(crate) struct ManageDatabases {
     _subscriptions: Vec<Subscription>,
 }
 

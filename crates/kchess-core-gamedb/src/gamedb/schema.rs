@@ -190,7 +190,7 @@ pub fn upgrade(path: &Path) -> Result<()> {
 
 /// An existing file to add games to, migrated and its position index built first (`deep`); WAL,
 /// so searches go on meanwhile.
-pub fn open_write(path: &Path) -> Result<Connection> {
+pub(crate) fn open_write(path: &Path) -> Result<Connection> {
     let db = opened(
         path,
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -239,7 +239,7 @@ pub fn finish(db: &Connection) -> Result<()> {
         .sql()
 }
 
-pub fn source_text(source: DatabaseSource) -> &'static str {
+pub(crate) fn source_text(source: DatabaseSource) -> &'static str {
     match source {
         DatabaseSource::Imported => "imported",
         DatabaseSource::Own => "own",

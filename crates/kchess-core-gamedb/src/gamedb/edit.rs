@@ -95,7 +95,7 @@ pub fn duplicates(db: &Connection, stop: &AtomicBool) -> Result<Vec<i64>> {
 
 /// Writes the games `ids` of `db` to `out` as PGN, one after another; answers how many. A game
 /// that cannot be written again is left out.
-pub fn write_pgn(
+pub(crate) fn write_pgn(
     db: &Connection,
     ids: &[i64],
     out: &mut impl Write,

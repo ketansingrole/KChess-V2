@@ -723,7 +723,7 @@ fn found(
 }
 
 /// The moves played from `pos` in every game of the database, at any depth.
-pub fn moves_from(
+pub(crate) fn moves_from(
     db: &Connection,
     pos: &VariantPosition,
     stop: &AtomicBool,
@@ -781,7 +781,7 @@ impl Listed {
 
 /// The id of every game `query` matches that reached its position or that its deep filters
 /// keep, in id order.
-pub fn ids_at(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) -> Result<Vec<i64>> {
+pub(crate) fn ids_at(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) -> Result<Vec<i64>> {
     let mut ids: Vec<i64> = reached(db, query, stop)?
         .into_iter()
         .map(|game| game.id)

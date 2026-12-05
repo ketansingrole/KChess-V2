@@ -30,7 +30,7 @@ enum State {
 
 /// The pictures asked for, by address. Views observe it to show a picture once it arrives.
 #[derive(Default)]
-pub struct RemoteImages {
+pub(crate) struct RemoteImages {
     images: HashMap<String, State>,
 }
 
@@ -38,7 +38,7 @@ struct RemoteImagesHandle(Entity<RemoteImages>);
 
 impl Global for RemoteImagesHandle {}
 
-pub fn handle(cx: &mut App) -> Entity<RemoteImages> {
+pub(crate) fn handle(cx: &mut App) -> Entity<RemoteImages> {
     if !cx.has_global::<RemoteImagesHandle>() {
         let images = cx.new(|_| RemoteImages::default());
         cx.set_global(RemoteImagesHandle(images));
@@ -189,7 +189,7 @@ async fn fetch(
 
 impl RemoteImages {
     /// The picture at `url` once it has arrived; the first ask starts reading it.
-    pub fn get(&mut self, url: &str, cx: &mut Context<Self>) -> Option<Arc<Image>> {
+    pub(crate) fn get(&mut self, url: &str, cx: &mut Context<Self>) -> Option<Arc<Image>> {
         match self.images.get(url) {
             Some(State::Ready(image)) => return Some(image.clone()),
             Some(_) => return None,
@@ -238,7 +238,7 @@ impl RemoteImages {
 impl RemoteImages {
     /// How many pictures have arrived, for the end-to-end tests.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn arrived_count(&self) -> usize {
+    pub(crate) fn arrived_count(&self) -> usize {
         self.images
             .values()
             .filter(|state| matches!(state, State::Ready(_)))
@@ -248,7 +248,7 @@ impl RemoteImages {
 
 /// What the page's tests read of the pictures.
 #[cfg(test)]
-pub mod probe {
+pub(crate) mod probe {
     use super::{RemoteImages, State};
 
     /// Whether the picture at `url` has arrived.

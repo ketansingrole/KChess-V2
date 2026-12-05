@@ -27,7 +27,7 @@ pub mod watch;
 
 /// Whether `text` is a Lichess id of a game, study, chapter or puzzle: eight ASCII letters or
 /// digits.
-pub fn is_lichess_id(text: &str) -> bool {
+pub(crate) fn is_lichess_id(text: &str) -> bool {
     text.len() == 8 && text.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
 

@@ -112,7 +112,7 @@ impl ReviewStore {
     /// finished one beats one in progress), links its game, and returns what is stored with its
     /// summary. Nothing is written, and None returned, when `current` no longer holds once the
     /// database admits the write.
-    pub async fn write_review_if(
+    pub(crate) async fn write_review_if(
         &self,
         review: StoredReview,
         current: &(dyn Fn() -> bool + Sync),
@@ -800,18 +800,7 @@ async fn next_background_job(s: &Arc<Shared>) -> Result<Option<Arc<Job>>> {
         if epoch != current_epoch(s) {
             return Ok(None);
         }
-        let since = if settings.review_auto == ReviewAuto::Recent {
-            now_ms() - RECENT_MS
-        } else {
-            0
-        };
-        let skipped = lock(&s.state).skipped.clone();
-        let mut games = Vec::new();
-        for game in s.storage.games_to_review(&accounts, since).await? {
-            if !skipped.contains(&game.id) && synced_variant(&game.perf).is_some() {
-                games.push(game);
-            }
-        }
+        let games = reviewable_games(s, &accounts, &settings).await?;
         if !current() {
             return Ok(None);
         }
@@ -858,30 +847,7 @@ async fn next_background_job(s: &Arc<Shared>) -> Result<Option<Arc<Job>>> {
             continue;
         }
         for game in games {
-            let synced = synced_variant(&game.perf);
-            let (fen, moves) = match synced {
-                Some(Variant::Standard) | None => {
-                    kchess_domain::review::lichess_line(&game.moves, game.pgn.as_deref(), None)
-                }
-                Some(variant) => kchess_domain::review::lichess_line_in(
-                    variant,
-                    &game.moves,
-                    game.pgn.as_deref(),
-                    None,
-                )
-                .unwrap_or_default(),
-            };
-            let variant = synced
-                .filter(|variant| variant.fairy_name().is_some())
-                .map(|variant| variant.as_str().to_string());
-            let request = ReviewRequest {
-                fen,
-                moves,
-                game_id: Some(game.id.clone()),
-                account: Some(game.account.clone()),
-                variant,
-            };
-            match job_for(&request, true, 0)? {
+            match job_for(&review_request(&game), true, 0)? {
                 Some(job) => {
                     // Reviewed already (opened from the analysis board): link it to the game.
                     let existing = s.storage.read_review(&job.key).await?;
@@ -907,6 +873,52 @@ async fn next_background_job(s: &Arc<Shared>) -> Result<Option<Arc<Job>>> {
         }
         lock(&s.state).waiting_background = 0;
         return Ok(None);
+    }
+}
+
+/// The synced games of `accounts` to review as `settings` say, but those skipped and those of a
+/// variant KChess cannot review.
+async fn reviewable_games(
+    s: &Shared,
+    accounts: &[String],
+    settings: &ReviewSettings,
+) -> Result<Vec<GameToReview>> {
+    let since = if settings.review_auto == ReviewAuto::Recent {
+        now_ms() - RECENT_MS
+    } else {
+        0
+    };
+    let skipped = lock(&s.state).skipped.clone();
+    let mut games = Vec::new();
+    for game in s.storage.games_to_review(accounts, since).await? {
+        if !skipped.contains(&game.id) && synced_variant(&game.perf).is_some() {
+            games.push(game);
+        }
+    }
+    Ok(games)
+}
+
+/// The review of a synced game: its start and moves as Lichess gives them, in its variant.
+fn review_request(game: &GameToReview) -> ReviewRequest {
+    let synced = synced_variant(&game.perf);
+    let (fen, moves) = match synced {
+        Some(Variant::Standard) | None => {
+            kchess_domain::review::lichess_line(&game.moves, game.pgn.as_deref(), None)
+        }
+        Some(variant) => {
+            kchess_domain::review::lichess_line_in(variant, &game.moves, game.pgn.as_deref(), None)
+                .unwrap_or_default()
+        }
+    };
+    let variant = synced
+        .filter(|variant| variant.fairy_name().is_some())
+        .map(|variant| variant.as_str().to_string());
+    ReviewRequest {
+        fen,
+        moves,
+        game_id: Some(game.id.clone()),
+        account: Some(game.account.clone()),
+        variant,
     }
 }
 
@@ -1190,28 +1202,8 @@ fn settled(job: &Job, judged: &[Option<ReviewEval>], index: usize) -> Option<Rev
 /// The passes over one game: quick then deep when someone asked, deep only in the background.
 async fn run_job(s: &Arc<Shared>, job: &Arc<Job>, review: &mut StoredReview) -> Result<()> {
     let total = job.positions.len();
-    // A Lichess game someone opened: Lichess may have analysed it already.
-    if !job.background.load(Ordering::SeqCst)
-        && let (Some(game), Some(account), Some(host)) =
-            (job.game_id.as_ref(), job.account.as_ref(), host_of(s))
-    {
-        let found = match host
-            .fetch_lichess(account, std::slice::from_ref(game))
-            .await
-        {
-            Ok(found) => found,
-            Err(cause) => {
-                host_log(
-                    s,
-                    Level::Debug,
-                    &format!("Lichess review fetch failed: {game} {cause}"),
-                );
-                Vec::new()
-            }
-        };
-        if let Some(matched) = found.into_iter().find(|found| found.key == job.key) {
-            return publish(s, job, matched).await;
-        }
+    if let Some(matched) = lichess_analysis(s, job).await {
+        return publish(s, job, matched).await;
     }
     let previous_game = review.game_id.take();
     review.game_id = job.game_id.clone().or(previous_game);
@@ -1287,23 +1279,57 @@ async fn run_job(s: &Arc<Shared>, job: &Arc<Job>, review: &mut StoredReview) -> 
         .all(|eval| eval.as_ref().is_some_and(|eval| has_score(Some(eval))));
     publish(s, job, review.clone()).await?;
     if !review.complete {
-        let mut state = lock(&s.state);
-        state
-            .skipped
-            .insert(job.game_id.clone().unwrap_or_else(|| job.key.clone()));
-        // Someone waits for this review (`kchess-cli review`): the engine left positions
-        // without a score, so it never completes. Kept partial, it is said failed; unsaid,
-        // the wait never ended.
-        if !job.background.load(Ordering::SeqCst) {
-            state.failed = Some(ReviewFailure {
-                key: job.key.clone(),
-                message: "The engine gave no score for some positions.".to_string(),
-            });
-            drop(state);
-            send_status(s);
-        }
+        left_incomplete(s, job);
     }
     Ok(())
+}
+
+/// Lichess's own analysis of a Lichess game someone opened, when it has one: then nothing is
+/// searched.
+async fn lichess_analysis(s: &Shared, job: &Job) -> Option<StoredReview> {
+    if job.background.load(Ordering::SeqCst) {
+        return None;
+    }
+    let (Some(game), Some(account), Some(host)) =
+        (job.game_id.as_ref(), job.account.as_ref(), host_of(s))
+    else {
+        return None;
+    };
+    let found = match host
+        .fetch_lichess(account, std::slice::from_ref(game))
+        .await
+    {
+        Ok(found) => found,
+        Err(cause) => {
+            host_log(
+                s,
+                Level::Debug,
+                &format!("Lichess review fetch failed: {game} {cause}"),
+            );
+            Vec::new()
+        }
+    };
+    found.into_iter().find(|found| found.key == job.key)
+}
+
+/// A review the engine left without a score for some positions: skipped from then on, and said
+/// failed to whoever asked for it.
+fn left_incomplete(s: &Shared, job: &Job) {
+    let mut state = lock(&s.state);
+    state
+        .skipped
+        .insert(job.game_id.clone().unwrap_or_else(|| job.key.clone()));
+    // Someone waits for this review (`kchess-cli review`): the engine left positions
+    // without a score, so it never completes. Kept partial, it is said failed; unsaid,
+    // the wait never ended.
+    if !job.background.load(Ordering::SeqCst) {
+        state.failed = Some(ReviewFailure {
+            key: job.key.clone(),
+            message: "The engine gave no score for some positions.".to_string(),
+        });
+        drop(state);
+        send_status(s);
+    }
 }
 
 /// The review engine for `configured`, started or reused. A variant game (`variant`, a Lichess

@@ -154,9 +154,10 @@ async fn deleting_the_engine_removes_the_downloaded_one() {
     core.close().await;
 }
 
-/// A stored Crazyhouse review, as `review.crazyhouse` recorded it.
+/// A stored Crazyhouse review, as the engine service's tests recorded it (`review.crazyhouse`).
 fn crazyhouse_review() -> StoredReview {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/wire/review.crazyhouse.json");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../kchess-core-engine/tests/wire/review.crazyhouse.json");
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 

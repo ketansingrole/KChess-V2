@@ -228,7 +228,7 @@ impl<R: Seek> Seek for Counted<R> {
 
 /// Whether an archive's entry named `name` is a PGN file to read: a `.pgn` that is not macOS's
 /// record of another file's attributes (`__MACOSX/`, `._name.pgn`).
-pub fn archived_pgn(name: &str) -> bool {
+pub(crate) fn archived_pgn(name: &str) -> bool {
     let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
     name.to_ascii_lowercase().ends_with(".pgn")
         && !name.starts_with("__MACOSX/")
@@ -579,7 +579,7 @@ pub struct Indexed<'a> {
 
 /// `index_game` for a game read back from its row, as the indexes are built again after games
 /// are removed (`edit`).
-pub fn index_moves(
+pub(crate) fn index_moves(
     tree: &mut TreeBuilder,
     deep: &mut DeepBuilder,
     game: &Indexed<'_>,
@@ -673,62 +673,11 @@ pub fn read_into<R: Read + Seek + Send + 'static>(
         read: Arc::clone(&read),
     };
     let now = crate::time::now_ms();
-    let (db, adding, replacing) = match target {
-        Target::New {
-            partial,
-            name,
-            source,
-            attribution,
-            ..
-        } => {
-            remove_files(partial);
-            let db = schema::create(partial, name, *source, attribution.as_deref(), now)?;
-            (db, false, false)
-        }
-        Target::Existing { file } => (schema::open_write(file)?, true, false),
-        Target::Replace { file } => (schema::open_write(file)?, true, true),
-    };
+    let (db, adding, replacing) = open_target(target, now)?;
     let result = (|| {
-        let depth: u32 = db
-            .query_row("SELECT index_depth FROM meta WHERE id = 1", [], |row| {
-                row.get(0)
-            })
-            .sql()?;
-        // An import that never finished (KChess was stopped under it) left games no search
-        // sees; they go before this one's, which a later finished import would make visible.
-        transaction(&db, || {
-            db.execute_batch(
-                "DELETE FROM games WHERE import_id IN
-                   (SELECT id FROM imports WHERE finished_at IS NULL);
-                 DELETE FROM imports WHERE finished_at IS NULL;",
-            )
-            .sql()
-        })?;
-        db.execute(
-            "INSERT INTO imports (started_at, file) VALUES (?1, ?2)",
-            params![now, label],
-        )
-        .sql()?;
-        let import = db.last_insert_rowid();
+        let (depth, import) = begin_import(&db, label.as_deref(), now)?;
         let count = if packing != PgnPacking::Plain {
-            let (send, receive) = tokio::sync::mpsc::channel::<Vec<u8>>(16);
-            let decoder = std::thread::Builder::new()
-                .name("kchess-gamedb-decode".into())
-                .spawn(move || {
-                    let sink = |chunk: &[u8]| {
-                        send.blocking_send(chunk.to_vec())
-                            .map_err(|_| io::Error::other("import stopped"))
-                    };
-                    match packing {
-                        PgnPacking::Zip => unzip_pgn(counted, wanted, sink),
-                        PgnPacking::SevenZip => un7z_pgn(counted, wanted, sink),
-                        PgnPacking::Bzip2 => bunzip_pgn(counted, sink),
-                        _ => crate::zst::decode(counted, sink).map_err(|cause| {
-                            CoreError::wrap("That file is not a readable .pgn.zst.", cause)
-                        }),
-                    }
-                })
-                .map_err(|e| CoreError::wrap("Could not start the import.", e))?;
+            let (receive, decoder) = start_decoder(counted, packing, wanted)?;
             let input = kept(
                 BufReader::with_capacity(1 << 20, crate::zst::ChannelReader::new(receive)),
                 keep,
@@ -777,59 +726,7 @@ pub fn read_into<R: Read + Seek + Send + 'static>(
         }
     };
     watch.indexing(count);
-    let finished =
-        (|| {
-            if watch.cancelled() {
-                return Err(cancelled_error());
-            }
-            let finish =
-                || {
-                    if replacing {
-                        // The earlier games go with their tree rows, their position index and
-                        // the names only they had: the indexes are the import's alone, whole.
-                        db.execute("DELETE FROM games WHERE import_id != ?1", [import])
-                            .sql()?;
-                        db.execute("DELETE FROM imports WHERE id != ?1", [import])
-                            .sql()?;
-                        db.execute_batch(
-                            "DELETE FROM tree;
-                             DELETE FROM lone;
-                             DELETE FROM deep;
-                             DELETE FROM players WHERE id NOT IN
-                               (SELECT white FROM games UNION SELECT black FROM games);
-                             DELETE FROM player_words WHERE id NOT IN (SELECT id FROM players);
-                             DELETE FROM events WHERE id NOT IN
-                               (SELECT event FROM games WHERE event IS NOT NULL);
-                             DELETE FROM event_words WHERE id NOT IN (SELECT id FROM events);
-                             UPDATE meta SET deep_built = 1 WHERE id = 1;",
-                        )
-                        .sql()?;
-                    }
-                    tree.write(&db, adding && !replacing, &|| watch.cancelled())?;
-                    deep.write(&db, &|| watch.cancelled())?;
-                    db.execute(
-                "UPDATE imports SET finished_at = ?2, games = ?3, skipped = ?4 WHERE id = ?1",
-                params![import, crate::time::now_ms(), count.games as i64, count.skipped as i64],
-            )
-            .sql()?;
-                    db.execute(
-                        "UPDATE meta SET updated_at = ?1 WHERE id = 1",
-                        [crate::time::now_ms()],
-                    )
-                    .sql()?;
-                    Ok(())
-                };
-            if adding {
-                transaction(&db, finish)?;
-            } else {
-                finish()?;
-                if watch.cancelled() {
-                    return Err(cancelled_error());
-                }
-                schema::finish(&db)?;
-            }
-            Ok(())
-        })();
+    let finished = finish_import(&db, import, count, (tree, deep), (adding, replacing), watch);
     if let Err(error) = finished {
         undo(db, target);
         return Err(error);
@@ -842,6 +739,153 @@ pub fn read_into<R: Read + Seek + Send + 'static>(
         })?;
     }
     Ok(count)
+}
+
+/// The database an import writes: a new one, made at `partial`, or an existing one. Answers
+/// whether games are added to games it has, and whether they replace them.
+fn open_target(target: &Target, now: i64) -> Result<(Connection, bool, bool)> {
+    Ok(match target {
+        Target::New {
+            partial,
+            name,
+            source,
+            attribution,
+            ..
+        } => {
+            remove_files(partial);
+            let db = schema::create(partial, name, *source, attribution.as_deref(), now)?;
+            (db, false, false)
+        }
+        Target::Existing { file } => (schema::open_write(file)?, true, false),
+        Target::Replace { file } => (schema::open_write(file)?, true, true),
+    })
+}
+
+/// Records an import of `label` begun at `now`, after removing what an unfinished one left.
+/// Answers the database's index depth and the import's id.
+fn begin_import(db: &Connection, label: Option<&str>, now: i64) -> Result<(u32, i64)> {
+    let depth: u32 = db
+        .query_row("SELECT index_depth FROM meta WHERE id = 1", [], |row| {
+            row.get(0)
+        })
+        .sql()?;
+    // An import that never finished (KChess was stopped under it) left games no search
+    // sees; they go before this one's, which a later finished import would make visible.
+    transaction(db, || {
+        db.execute_batch(
+            "DELETE FROM games WHERE import_id IN
+               (SELECT id FROM imports WHERE finished_at IS NULL);
+             DELETE FROM imports WHERE finished_at IS NULL;",
+        )
+        .sql()
+    })?;
+    db.execute(
+        "INSERT INTO imports (started_at, file) VALUES (?1, ?2)",
+        params![now, label],
+    )
+    .sql()?;
+    Ok((depth, db.last_insert_rowid()))
+}
+
+/// A decoder's PGN text as it sends it, and how it ended.
+type Decoder = (
+    tokio::sync::mpsc::Receiver<Vec<u8>>,
+    std::thread::JoinHandle<Result<()>>,
+);
+
+/// Decodes a packed file (`packing`: its `wanted` entries of an archive) on a thread of its own,
+/// which sends the PGN text as it goes and ends once its receiver is dropped.
+fn start_decoder<R: Read + Seek + Send + 'static>(
+    counted: Counted<R>,
+    packing: PgnPacking,
+    wanted: Entry,
+) -> Result<Decoder> {
+    let (send, receive) = tokio::sync::mpsc::channel::<Vec<u8>>(16);
+    let decoder = std::thread::Builder::new()
+        .name("kchess-gamedb-decode".into())
+        .spawn(move || {
+            let sink = |chunk: &[u8]| {
+                send.blocking_send(chunk.to_vec())
+                    .map_err(|_| io::Error::other("import stopped"))
+            };
+            match packing {
+                PgnPacking::Zip => unzip_pgn(counted, wanted, sink),
+                PgnPacking::SevenZip => un7z_pgn(counted, wanted, sink),
+                PgnPacking::Bzip2 => bunzip_pgn(counted, sink),
+                _ => crate::zst::decode(counted, sink).map_err(|cause| {
+                    CoreError::wrap("That file is not a readable .pgn.zst.", cause)
+                }),
+            }
+        })
+        .map_err(|e| CoreError::wrap("Could not start the import.", e))?;
+    Ok((receive, decoder))
+}
+
+/// Makes the import's games visible: their tree and deep index written, the earlier games gone
+/// when they are replaced, and the import marked finished, in one transaction when games are
+/// added to a database in use.
+fn finish_import(
+    db: &Connection,
+    import: i64,
+    count: Count,
+    (tree, deep): (TreeBuilder, DeepBuilder),
+    (adding, replacing): (bool, bool),
+    watch: &mut dyn Watch,
+) -> Result<()> {
+    if watch.cancelled() {
+        return Err(cancelled_error());
+    }
+    let finish = || {
+        if replacing {
+            // The earlier games go with their tree rows, their position index and
+            // the names only they had: the indexes are the import's alone, whole.
+            db.execute("DELETE FROM games WHERE import_id != ?1", [import])
+                .sql()?;
+            db.execute("DELETE FROM imports WHERE id != ?1", [import])
+                .sql()?;
+            db.execute_batch(
+                "DELETE FROM tree;
+                             DELETE FROM lone;
+                             DELETE FROM deep;
+                             DELETE FROM players WHERE id NOT IN
+                               (SELECT white FROM games UNION SELECT black FROM games);
+                             DELETE FROM player_words WHERE id NOT IN (SELECT id FROM players);
+                             DELETE FROM events WHERE id NOT IN
+                               (SELECT event FROM games WHERE event IS NOT NULL);
+                             DELETE FROM event_words WHERE id NOT IN (SELECT id FROM events);
+                             UPDATE meta SET deep_built = 1 WHERE id = 1;",
+            )
+            .sql()?;
+        }
+        tree.write(db, adding && !replacing, &|| watch.cancelled())?;
+        deep.write(db, &|| watch.cancelled())?;
+        db.execute(
+            "UPDATE imports SET finished_at = ?2, games = ?3, skipped = ?4 WHERE id = ?1",
+            params![
+                import,
+                crate::time::now_ms(),
+                count.games as i64,
+                count.skipped as i64
+            ],
+        )
+        .sql()?;
+        db.execute(
+            "UPDATE meta SET updated_at = ?1 WHERE id = 1",
+            [crate::time::now_ms()],
+        )
+        .sql()?;
+        Ok(())
+    };
+    if adding {
+        transaction(db, finish)?;
+    } else {
+        finish()?;
+        if watch.cancelled() {
+            return Err(cancelled_error());
+        }
+        schema::finish(db)?;
+    }
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -915,7 +959,7 @@ fn read_games(
 }
 
 /// The files of a database: the file itself and SQLite's journal beside it.
-pub fn remove_files(file: &Path) {
+pub(crate) fn remove_files(file: &Path) {
     for suffix in ["", "-wal", "-shm", "-journal"] {
         let mut name = file.as_os_str().to_owned();
         name.push(suffix);

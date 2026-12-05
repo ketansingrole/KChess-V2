@@ -24,7 +24,7 @@ use crate::store::sql::Sql as _;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{InsightsQuery, InsightsReport};
 use kchess_domain::calendar::days_from_civil;
-use kchess_domain::gamedb::{self, Outcome, Stored, patterns};
+use kchess_domain::gamedb::{self, Outcome, Stored};
 use kchess_domain::named::Named;
 use kchess_domain::review::pgn_review;
 use kchess_domain::time_use::time_use_of;
@@ -147,17 +147,10 @@ fn read(
     now: f64,
     stop: &AtomicBool,
 ) -> Result<Vec<(Kept, Row)>> {
-    let mut ids: Vec<i64> = db
-        .prepare("SELECT id FROM players WHERE lower(trim(name)) = ?1")
-        .sql()?
-        .query_map([query.account.trim().to_lowercase()], |row| row.get(0))
-        .sql()?
-        .collect::<rusqlite::Result<_>>()
-        .sql()?;
+    let ids = player_ids(db, &query.account)?;
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    ids.sort_unstable();
     let marks = vec!["?"; ids.len()].join(", ");
     let mut params: Vec<Sql> = ids.iter().map(|id| Sql::Integer(*id)).collect();
     params.extend(ids.iter().map(|id| Sql::Integer(*id)));
@@ -203,7 +196,9 @@ fn read(
             continue;
         };
         let header = |name: &str| gamedb::stored_header(&stored, name);
-        let speed = header("TimeControl").as_deref().and_then(patterns::speed);
+        let speed = header("TimeControl")
+            .as_deref()
+            .and_then(kchess_domain::time_control::speed_of);
         if query.speed.is_some_and(|wanted| speed != Some(wanted)) {
             continue;
         }
@@ -223,48 +218,8 @@ fn read(
         {
             continue;
         }
-        let (weekday, hour) = match (timed, day) {
-            (Some(at), _) => {
-                let text: Option<String> = local.query_row([at as f64], |row| row.get(0)).sql()?;
-                text.as_deref()
-                    .and_then(|text| text.split_once(' '))
-                    .map_or((-1, -1), |(day, hour)| {
-                        (
-                            day.parse::<i64>().unwrap_or(-1),
-                            hour.parse::<i64>().unwrap_or(-1),
-                        )
-                    })
-            }
-            // 1 January 1970, day 0, was a Thursday.
-            (None, Some(day)) => ((day + 4).rem_euclid(7), -1),
-            (None, None) => (-1, -1),
-        };
-        let elo = |color: Color| match color {
-            Color::White => stored.white_elo,
-            Color::Black => stored.black_elo,
-        };
-        let opening = report::opening_name(
-            stored.opening.as_deref(),
-            stored.eco.as_deref(),
-            &report::first_moves(stored.fen.as_deref(), &stored.moves),
-        );
-        let row = Row {
-            color: if you == Color::White {
-                "white"
-            } else {
-                "black"
-            }
-            .to_string(),
-            speed: speed.map(Named::Known),
-            status: ending(&stored, header("Termination").as_deref()).to_string(),
-            opening: (opening != "Other").then_some(opening),
-            opponent_rating: elo(!you).map(f64::from),
-            player_rating: elo(you).map(f64::from),
-            result: result.to_string(),
-            weekday,
-            hour,
-            plies: stored.plies as i64,
-        };
+        let (weekday, hour) = weekday_and_hour(&mut local, timed, day)?;
+        let row = row_of(&stored, you, speed, result, (weekday, hour));
         let kept = Kept {
             id,
             at,
@@ -279,6 +234,82 @@ fn read(
     games.sort_by(|(a, _), (b, _)| b.at.cmp(&a.at).then(b.id.cmp(&a.id)));
     games.truncate(ROW_LIMIT as usize);
     Ok(games)
+}
+
+/// The report's row of a game the player had `you` in, with its `speed`, its `result` for them
+/// and when in the week it was played.
+fn row_of(
+    stored: &Stored,
+    you: Color,
+    speed: Option<kchess_domain::perf::Speed>,
+    result: &str,
+    (weekday, hour): (i64, i64),
+) -> Row {
+    let elo = |color: Color| match color {
+        Color::White => stored.white_elo,
+        Color::Black => stored.black_elo,
+    };
+    let opening = report::opening_name(
+        stored.opening.as_deref(),
+        stored.eco.as_deref(),
+        &report::first_moves(stored.fen.as_deref(), &stored.moves),
+    );
+    let termination = gamedb::stored_header(stored, "Termination");
+    Row {
+        color: if you == Color::White {
+            "white"
+        } else {
+            "black"
+        }
+        .to_string(),
+        speed: speed.map(Named::Known),
+        status: ending(stored, termination.as_deref()).to_string(),
+        opening: (opening != "Other").then_some(opening),
+        opponent_rating: elo(!you).map(f64::from),
+        player_rating: elo(you).map(f64::from),
+        result: result.to_string(),
+        weekday,
+        hour,
+        plies: stored.plies as i64,
+    }
+}
+
+/// The ids of the players named `account`, in any case, in order.
+fn player_ids(db: &Connection, account: &str) -> Result<Vec<i64>> {
+    let mut ids: Vec<i64> = db
+        .prepare("SELECT id FROM players WHERE lower(trim(name)) = ?1")
+        .sql()?
+        .query_map([account.trim().to_lowercase()], |row| row.get(0))
+        .sql()?
+        .collect::<rusqlite::Result<_>>()
+        .sql()?;
+    ids.sort_unstable();
+    Ok(ids)
+}
+
+/// The local weekday (0 for Sunday) and hour of a game played at `timed` (ms), as `local`
+/// reads them, or of its `day` alone; -1 for what is not known.
+fn weekday_and_hour(
+    local: &mut rusqlite::Statement<'_>,
+    timed: Option<i64>,
+    day: Option<i64>,
+) -> Result<(i64, i64)> {
+    Ok(match (timed, day) {
+        (Some(at), _) => {
+            let text: Option<String> = local.query_row([at as f64], |row| row.get(0)).sql()?;
+            text.as_deref()
+                .and_then(|text| text.split_once(' '))
+                .map_or((-1, -1), |(day, hour)| {
+                    (
+                        day.parse::<i64>().unwrap_or(-1),
+                        hour.parse::<i64>().unwrap_or(-1),
+                    )
+                })
+        }
+        // 1 January 1970, day 0, was a Thursday.
+        (None, Some(day)) => ((day + 4).rem_euclid(7), -1),
+        (None, None) => (-1, -1),
+    })
 }
 
 /// `win`, `loss` or `draw` for the player with `you`; none for an unknown result.

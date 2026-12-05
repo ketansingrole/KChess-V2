@@ -131,7 +131,7 @@ async fn is_executable_file(host: &dyn Host, path: &Path) -> bool {
 
 /// The command that starts the engine `status` names: the bundled executable or the configured
 /// one. The command is not spawned; the caller chooses its stdio.
-pub fn engine_command(locations: &EngineLocations, status: &EngineStatus) -> Command {
+pub(crate) fn engine_command(locations: &EngineLocations, status: &EngineStatus) -> Command {
     if status.bundled {
         Command::new(&locations.bundled)
     } else {
@@ -187,7 +187,7 @@ impl EngineTrust {
     }
 
     /// True for the managed executable and for every path trusted since the last `clear`.
-    pub fn is_trusted(&self, path: &Path, managed_dir: &Path) -> bool {
+    pub(crate) fn is_trusted(&self, path: &Path, managed_dir: &Path) -> bool {
         if path.as_os_str() == managed_path(managed_dir).as_os_str() {
             return true;
         }

@@ -501,7 +501,7 @@ impl Parser {
         let mut fresh_line = true;
         // Every rewrite below keeps a suffix of the line, so it never needs copying.
         let mut line = line;
-        'continued: loop {
+        loop {
             // One state a pass: each either ends the line or moves to the next state.
             match self.state {
                 State::Bom => {
@@ -544,86 +544,11 @@ impl Parser {
                             return self.emit();
                         }
                     }
-                    for (start, end) in tokens(line) {
-                        let token = &line[start..end];
-                        match token {
-                            // The rest of the line is a comment (PGN's `;`): kept as a brace
-                            // comment is, so a study edit no longer drops it (2026-11-24).
-                            ";" => {
-                                let rest = &line[end..];
-                                let text = rest.strip_prefix(' ').unwrap_or(rest).trim_end();
-                                if !text.is_empty() {
-                                    self.comment_buf.push(text.to_string());
-                                    self.handle_comment();
-                                }
-                                return;
-                            }
-                            "!" => self.handle_nag(1),
-                            "?" => self.handle_nag(2),
-                            "!!" => self.handle_nag(3),
-                            "??" => self.handle_nag(4),
-                            "!?" => self.handle_nag(5),
-                            "?!" => self.handle_nag(6),
-                            _ if token.starts_with('$') => {
-                                self.handle_nag(token[1..].parse().unwrap_or(0));
-                            }
-                            "1-0" | "1–0" | "1—0" | "0-1" | "0–1" | "0—1" | "1/2-1/2"
-                            | "1/2–1/2" | "1/2—1/2" | "*" => {
-                                if self.stack.at_root() && token != "*" {
-                                    self.game.set_header("Result", token.to_string());
-                                }
-                            }
-                            "(" => {
-                                let parent = self.stack.current().parent;
-                                self.stack.push(Frame {
-                                    parent,
-                                    root: false,
-                                    node: None,
-                                    starting_comments: None,
-                                });
-                            }
-                            ")" => {
-                                self.stack.pop();
-                            }
-                            "{" => {
-                                let open = end;
-                                let begin = if line.as_bytes().get(open) == Some(&b' ') {
-                                    open + 1
-                                } else {
-                                    open
-                                };
-                                line = &line[begin..];
-                                self.state = State::Comment;
-                                continue 'continued;
-                            }
-                            _ => {
-                                let san = if token.starts_with(['O', '0', 'o']) {
-                                    San::new(
-                                        &token.replace(['0', 'o'], "O").replace(['–', '—'], "-"),
-                                    )
-                                } else if matches!(token, "Z0" | "0000" | "@@@@") {
-                                    San::new("--")
-                                } else {
-                                    San::new(token)
-                                };
-                                let frame = self.stack.current_mut();
-                                if let Some(node) = frame.node {
-                                    frame.parent = node;
-                                }
-                                let index = self.game.nodes.len();
-                                self.game.nodes.push(PgnNode {
-                                    san,
-                                    starting_comments: frame.starting_comments.take(),
-                                    ..PgnNode::default()
-                                });
-                                frame.node = Some(index);
-                                frame.root = false;
-                                let parent = frame.parent;
-                                self.game.append_child(parent, index);
-                            }
-                        }
-                    }
-                    return;
+                    let Some(comment) = self.read_moves(line) else {
+                        return;
+                    };
+                    line = comment;
+                    self.state = State::Comment;
                 }
                 State::Comment => match line.find('}') {
                     None => {
@@ -646,6 +571,90 @@ impl Parser {
                 },
             }
         }
+    }
+
+    /// Reads the move text of a line: moves, NAGs, results, variations and a `;` comment.
+    /// Answers the rest of the line after a `{` that opens a comment, or `None` at its end.
+    fn read_moves<'a>(&mut self, line: &'a str) -> Option<&'a str> {
+        for (start, end) in tokens(line) {
+            let token = &line[start..end];
+            match token {
+                // The rest of the line is a comment (PGN's `;`): kept as a brace
+                // comment is, so a study edit no longer drops it (2026-11-24).
+                ";" => {
+                    let rest = &line[end..];
+                    let text = rest.strip_prefix(' ').unwrap_or(rest).trim_end();
+                    if !text.is_empty() {
+                        self.comment_buf.push(text.to_string());
+                        self.handle_comment();
+                    }
+                    return None;
+                }
+                "!" => self.handle_nag(1),
+                "?" => self.handle_nag(2),
+                "!!" => self.handle_nag(3),
+                "??" => self.handle_nag(4),
+                "!?" => self.handle_nag(5),
+                "?!" => self.handle_nag(6),
+                _ if token.starts_with('$') => {
+                    self.handle_nag(token[1..].parse().unwrap_or(0));
+                }
+                "1-0" | "1–0" | "1—0" | "0-1" | "0–1" | "0—1" | "1/2-1/2" | "1/2–1/2"
+                | "1/2—1/2" | "*" => {
+                    if self.stack.at_root() && token != "*" {
+                        self.game.set_header("Result", token.to_string());
+                    }
+                }
+                "(" => {
+                    let parent = self.stack.current().parent;
+                    self.stack.push(Frame {
+                        parent,
+                        root: false,
+                        node: None,
+                        starting_comments: None,
+                    });
+                }
+                ")" => {
+                    self.stack.pop();
+                }
+                "{" => {
+                    let open = end;
+                    let begin = if line.as_bytes().get(open) == Some(&b' ') {
+                        open + 1
+                    } else {
+                        open
+                    };
+                    return Some(&line[begin..]);
+                }
+                _ => self.handle_move(token),
+            }
+        }
+        None
+    }
+
+    /// Adds a move after the current one, in the current variation.
+    fn handle_move(&mut self, token: &str) {
+        let san = if token.starts_with(['O', '0', 'o']) {
+            San::new(&token.replace(['0', 'o'], "O").replace(['–', '—'], "-"))
+        } else if matches!(token, "Z0" | "0000" | "@@@@") {
+            San::new("--")
+        } else {
+            San::new(token)
+        };
+        let frame = self.stack.current_mut();
+        if let Some(node) = frame.node {
+            frame.parent = node;
+        }
+        let index = self.game.nodes.len();
+        self.game.nodes.push(PgnNode {
+            san,
+            starting_comments: frame.starting_comments.take(),
+            ..PgnNode::default()
+        });
+        frame.node = Some(index);
+        frame.root = false;
+        let parent = frame.parent;
+        self.game.append_child(parent, index);
     }
 
     fn handle_nag(&mut self, nag: u32) {
@@ -734,24 +743,56 @@ struct WriteFrame {
     in_variation: bool,
 }
 
+/// The headers as PGN writes them, each value's quotes and backslashes escaped, then a blank line.
+fn write_headers(out: &mut String, game: &Game) {
+    if game.headers.is_empty() {
+        return;
+    }
+    for (key, value) in &game.headers {
+        out.push('[');
+        out.push_str(key);
+        out.push_str(" \"");
+        for c in value.chars() {
+            if c == '\\' || c == '"' {
+                out.push('\\');
+            }
+            out.push(c);
+        }
+        out.push_str("\"]\n");
+    }
+    out.push('\n');
+}
+
+/// One move with the comments before it, its number when it needs one, its NAGs and its
+/// comments. Answers whether the next move needs its number.
+fn write_move(tokens: &mut Tokens, data: &PgnNode, ply: u32, mut force_number: bool) -> bool {
+    for comment in data.starting_comments.iter().flatten() {
+        tokens.comment(comment);
+        force_number = true;
+    }
+    if force_number || ply.is_multiple_of(2) {
+        tokens.push("");
+        let number = ply / 2 + 1;
+        let _ = write!(tokens.text, "{number}");
+        tokens.text.push_str(if ply % 2 == 1 { "..." } else { "." });
+        force_number = false;
+    }
+    tokens.push(data.san.as_str());
+    for nag in data.nags.iter().flatten() {
+        tokens.push("$");
+        let _ = write!(tokens.text, "{}", *nag);
+        force_number = true;
+    }
+    for comment in data.comments.iter().flatten() {
+        tokens.comment(comment);
+    }
+    force_number
+}
+
 /// Headers, comments, NAGs and variations exactly as PGN is written.
 pub fn make_pgn(game: &Game) -> String {
     let mut out = String::with_capacity(64 + game.nodes.len() * 8);
-    if !game.headers.is_empty() {
-        for (key, value) in &game.headers {
-            out.push('[');
-            out.push_str(key);
-            out.push_str(" \"");
-            for c in value.chars() {
-                if c == '\\' || c == '"' {
-                    out.push('\\');
-                }
-                out.push(c);
-            }
-            out.push_str("\"]\n");
-        }
-        out.push('\n');
-    }
+    write_headers(&mut out, game);
     let mut tokens = Tokens {
         text: out,
         first: true,
@@ -782,29 +823,7 @@ pub fn make_pgn(game: &Game) -> String {
             force_number = true;
         }
         if let Step::Pre = frame.step {
-            let data = &game.node(frame.node);
-            for comment in data.starting_comments.iter().flatten() {
-                tokens.comment(comment);
-                force_number = true;
-            }
-            if force_number || frame.ply % 2 == 0 {
-                tokens.push("");
-                let number = frame.ply / 2 + 1;
-                let _ = write!(tokens.text, "{number}");
-                tokens
-                    .text
-                    .push_str(if frame.ply % 2 == 1 { "..." } else { "." });
-                force_number = false;
-            }
-            tokens.push(data.san.as_str());
-            for nag in data.nags.iter().flatten() {
-                tokens.push("$");
-                let _ = write!(tokens.text, "{}", *nag);
-                force_number = true;
-            }
-            for comment in data.comments.iter().flatten() {
-                tokens.comment(comment);
-            }
+            force_number = write_move(&mut tokens, game.node(frame.node), frame.ply, force_number);
             frame.step = Step::Sidelines;
         }
         match frame.step {

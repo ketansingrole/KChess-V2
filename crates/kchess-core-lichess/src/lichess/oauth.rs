@@ -275,7 +275,7 @@ fn same_secret(a: &str, b: &str) -> bool {
 }
 
 /// `wait_for_redirect` for a Lichess login, answering its code.
-pub async fn wait_for_callback(
+pub(crate) async fn wait_for_callback(
     listener: &TcpListener,
     state: &str,
     timeout: Duration,

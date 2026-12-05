@@ -21,14 +21,14 @@ use kchess_ui_nav::sections::Section;
 
 /// The analysis board, made now if it has not been shown (so analysis kept from an earlier run
 /// counts).
-pub fn board(window: &mut Window, cx: &mut App) -> Option<Entity<AnalysisPage>> {
+pub(crate) fn board(window: &mut Window, cx: &mut App) -> Option<Entity<AnalysisPage>> {
     kchess_ui_nav::shell::made::<AnalysisPage>(window, cx)
 }
 
 /// Run `then` with the analysis board once it has read the session it opens with (made now if
 /// it has not been shown), so what it shows is what the profile kept. Keys the person has given
 /// elsewhere meanwhile stay there (`keeping_keys_since`).
-pub fn when_read(
+pub(crate) fn when_read(
     window: &mut Window,
     cx: &mut App,
     then: impl FnOnce(Entity<AnalysisPage>, &mut Window, &mut App) + 'static,
@@ -69,7 +69,7 @@ pub fn replace(
     });
 }
 
-pub fn replace_read(
+pub(crate) fn replace_read(
     analysis: Entity<AnalysisPage>,
     window: &mut Window,
     cx: &mut App,
@@ -110,7 +110,7 @@ pub fn new_board(window: &mut Window, cx: &mut App) {
 
 /// Practise a reviewed game's positions on the analysis board; another game replaces the
 /// board's only after asking, when that would lose unsaved analysis.
-pub fn practise_game(
+pub(crate) fn practise_game(
     game: kchess_contracts::types::MistakeGame,
     items: Vec<kchess_contracts::types::Drill>,
     window: &mut Window,
@@ -129,7 +129,7 @@ pub fn practise_game(
 }
 
 /// Analyse a line from the starting position.
-pub fn open_line(moves: Vec<String>, window: &mut Window, cx: &mut App) {
+pub(crate) fn open_line(moves: Vec<String>, window: &mut Window, cx: &mut App) {
     replace(window, cx, move |analysis, _, cx| {
         analysis.load_line(&moves, cx);
         true
@@ -138,7 +138,7 @@ pub fn open_line(moves: Vec<String>, window: &mut Window, cx: &mut App) {
 
 /// Study an earlier puzzle on the analysis board, asking first when that would replace unsaved
 /// analysis.
-pub fn analyse_puzzle(
+pub(crate) fn analyse_puzzle(
     puzzle: kchess_contracts::types::Puzzle,
     wrong_moves: Vec<kchess_contracts::types::PuzzleWrongMove>,
     window: &mut Window,
@@ -151,7 +151,7 @@ pub fn analyse_puzzle(
 
 /// A finished Lichess game, fetched as PGN (`exportGame`), on the analysis board facing
 /// `orientation`; asks first when that replaces unsaved analysis.
-pub fn open_exported(
+pub(crate) fn open_exported(
     id: &str,
     white: String,
     black: String,

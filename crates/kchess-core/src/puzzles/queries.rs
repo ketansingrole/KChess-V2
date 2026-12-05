@@ -42,7 +42,7 @@ const COLUMNS: &str =
 const ANGLES: &str = "(' ' || themes || ' ' || openings || ' ')";
 
 /// The `CREATE` statements and PRAGMAs, run in this order.
-pub fn create_schema(db: &Connection) -> Result<()> {
+pub(crate) fn create_schema(db: &Connection) -> Result<()> {
     db.execute_batch(
         "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;
 CREATE TABLE IF NOT EXISTS puzzles (id TEXT PRIMARY KEY, fen TEXT NOT NULL, moves TEXT NOT NULL, rating INTEGER NOT NULL, plays INTEGER NOT NULL DEFAULT 0, themes TEXT NOT NULL);
@@ -101,7 +101,7 @@ pub fn read_status(db: &Connection, busy: bool) -> Result<PuzzleDbStatus> {
 }
 
 /// Replace the stored puzzles with `rows` in one transaction; a failure keeps the old ones.
-pub fn store_sample(
+pub(crate) fn store_sample(
     db: &Connection,
     rows: &[DbPuzzle],
     cancelled: &dyn Fn() -> bool,
@@ -171,7 +171,7 @@ fn write_sample(
     Ok(count)
 }
 
-pub fn clear_stored(db: &Connection) -> Result<()> {
+pub(crate) fn clear_stored(db: &Connection) -> Result<()> {
     // One transaction: puzzles gone with their metadata left would still count as installed.
     transaction(db, || {
         db.execute_batch("DELETE FROM puzzles; DELETE FROM puzzle_meta;")
@@ -315,7 +315,7 @@ fn pick_window(
 }
 
 /// Random puzzles, optionally of one theme and rating range.
-pub fn query_puzzles(
+pub(crate) fn query_puzzles(
     db: &Connection,
     query: &LocalPuzzleQuery,
     random: &mut dyn FnMut() -> f64,
@@ -413,7 +413,7 @@ fn js_round(value: f64) -> f64 {
 }
 
 /// One random puzzle near each step from `from` up to `to`: an easy-to-hard run.
-pub fn query_ladder(
+pub(crate) fn query_ladder(
     db: &Connection,
     query: &LocalLadderQuery,
     random: &mut dyn FnMut() -> f64,
