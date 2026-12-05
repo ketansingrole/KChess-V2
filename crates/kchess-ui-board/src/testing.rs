@@ -178,6 +178,28 @@ impl Started {
             .expect("the window")
     }
 
+    /// Draw `view` in a window of its own, as the shell shows a page, and hand the window drawn to
+    /// `read`: what it shows is read from its accessible names (`gpui_kit::test::TestQueryExt`).
+    pub fn draw<V: Render, R>(
+        &mut self,
+        view: &gpui_kit::Entity<V>,
+        read: impl FnOnce(&mut Window) -> R,
+    ) -> R {
+        let shown = view.clone();
+        let window = self.cx.update(|cx| {
+            gpui_kit::open_window(Default::default(), cx, move |_, _| shown)
+                .expect("a window")
+                .0
+        });
+        self.cx.run_until_parked();
+        self.cx
+            .update_window(window, |_, window, cx| {
+                window.draw(cx).clear(cx);
+                read(window)
+            })
+            .expect("the window")
+    }
+
     /// Accounts holding `username` alone, connected to Lichess or not, as the pages read them. Set
     /// once the core's own read of the accounts has landed, which would replace them.
     pub fn with_account(&mut self, username: &str, connected: bool) {
