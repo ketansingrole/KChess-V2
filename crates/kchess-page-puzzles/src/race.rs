@@ -5,7 +5,7 @@ use super::*;
 use kchess_contracts::check::RacerId;
 use kchess_contracts::types::PuzzleRace;
 
-pub struct RaceResults {
+pub(crate) struct RaceResults {
     id: String,
     /// None until read.
     race: Option<PuzzleRace>,
@@ -15,7 +15,7 @@ pub struct RaceResults {
 }
 
 impl RaceResults {
-    pub fn new(id: String, cx: &mut Context<Self>) -> RaceResults {
+    pub(crate) fn new(id: String, cx: &mut Context<Self>) -> RaceResults {
         let mut results = RaceResults {
             id,
             race: None,

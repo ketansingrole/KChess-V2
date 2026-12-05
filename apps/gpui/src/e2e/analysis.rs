@@ -475,7 +475,8 @@ fn moves_from_before_the_read_are_saved_when_the_app_quits_first(
     use crate::game::session::{Resumes, SessionSaver};
     let mut app = analysis(cx);
     let board = app.with_window(|window, cx| {
-        crate::pages::analysis::board(window, cx).expect("the analysis board")
+        crate::shell::made::<crate::pages::analysis::AnalysisPage>(window, cx)
+            .expect("the analysis board")
     });
     app.wait_for("the board's saved session to be read", |_, cx| {
         board.update(cx, |page, _| page.saver().loaded())

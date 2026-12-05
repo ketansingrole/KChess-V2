@@ -1052,7 +1052,8 @@ fn import_dialog() {
         .expect("the window");
         settle(&mut cx, window);
         cx.update_window(window, |_, window, cx| {
-            let board = crate::pages::analysis::board(window, cx).expect("the analysis board");
+            let board = crate::shell::made::<crate::pages::analysis::AnalysisPage>(window, cx)
+                .expect("the analysis board");
             board.update(cx, |board, cx| board.open_import(window, cx));
         })
         .expect("the window");
@@ -1705,7 +1706,7 @@ fn repertoire_check() {
                 cx,
                 crate::prefs::ViewPreference::RepertoireColor(Some("black".into())),
             );
-            kchess_page_practice::repertoire::train_study(id, window, cx)
+            kchess_ui_nav::link::follow(kchess_ui_nav::link::Link::TrainStudy(id), window, cx)
         })
         .expect("the window");
         settle(&mut cx, window);
@@ -1827,7 +1828,7 @@ fn repertoire_your_games() {
                 cx,
                 crate::prefs::ViewPreference::RepertoireColor(Some("white".into())),
             );
-            kchess_page_practice::repertoire::train_study(id, window, cx)
+            kchess_ui_nav::link::follow(kchess_ui_nav::link::Link::TrainStudy(id), window, cx)
         })
         .expect("the window");
         settle(&mut cx, window);
@@ -1919,7 +1920,11 @@ fn repertoire_from_games() {
                 cx,
                 crate::prefs::ViewPreference::RepertoireColor(Some("white".into())),
             );
-            kchess_page_practice::repertoire::train_study(String::new(), window, cx)
+            kchess_ui_nav::link::follow(
+                kchess_ui_nav::link::Link::TrainStudy(String::new()),
+                window,
+                cx,
+            )
         })
         .expect("the window");
         settle(&mut cx, window);
@@ -2014,7 +2019,7 @@ fn repertoire_opponent() {
                 cx,
                 crate::prefs::ViewPreference::RepertoireColor(Some("black".into())),
             );
-            kchess_page_practice::repertoire::train_study(id, window, cx)
+            kchess_ui_nav::link::follow(kchess_ui_nav::link::Link::TrainStudy(id), window, cx)
         })
         .expect("the window");
         settle(&mut cx, window);

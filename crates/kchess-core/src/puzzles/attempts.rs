@@ -17,7 +17,7 @@ use kchess_domain::trainer::puzzle_progress::{
 };
 
 /// Appended migration: the attempt log. Later changes append to it; nothing here is rewritten.
-pub fn create_schema(db: &Connection) -> Result<()> {
+pub(crate) fn create_schema(db: &Connection) -> Result<()> {
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS puzzle_attempts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

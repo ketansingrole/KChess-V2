@@ -4,6 +4,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![warn(unreachable_pub)]
 #![cfg_attr(
     test,
     allow(
@@ -202,7 +203,7 @@ impl Focusable for StudiesPage {
 }
 
 impl StudiesPage {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> StudiesPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> StudiesPage {
         let search = cx
             .new(|cx| InputState::new(window, cx).placeholder("Search by name, players or event"));
         let sort_key = crate::prefs::get(cx)
@@ -280,7 +281,7 @@ impl StudiesPage {
     }
 
     /// The page was opened: the Lichess tab's list, when it is the one shown.
-    pub fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if crate::prefs::get(cx).studies_tab.as_deref() == Some("lichess") {
             self.load_lichess(false, window, cx);
         }
@@ -291,7 +292,7 @@ impl StudiesPage {
     }
 
     /// Show the Lichess tab, as its pill does.
-    pub fn show_lichess(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn show_lichess(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         crate::prefs::set(
             cx,
             crate::prefs::ViewPreference::StudiesTab(Some("lichess".to_string())),

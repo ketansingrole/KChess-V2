@@ -7,7 +7,7 @@ use kchess_contracts::types::{BroadcastPlayer, BroadcastPlayerDetail, BroadcastT
 use kchess_ui_board::widgets::{Standing, standings_rows};
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
-pub enum TourTab {
+pub(super) enum TourTab {
     #[default]
     Boards,
     Players,

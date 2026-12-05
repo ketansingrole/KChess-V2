@@ -3,7 +3,7 @@
 //! list's eras. Wikipedia's selection and move text are CC BY-SA 4.0 (THIRD_PARTY_NOTICES.md).
 
 /// A famous game: how it is listed, and its PGN.
-pub struct Classic {
+pub(crate) struct Classic {
     /// The name it is known by, when it has one.
     pub name: Option<&'static str>,
     /// Its players, as the list names them: "Anderssen–Kieseritzky".
@@ -14,7 +14,7 @@ pub struct Classic {
     pub pgn: &'static str,
 }
 
-pub const CLASSICS: [Classic; 22] = [
+pub(crate) const CLASSICS: [Classic; 22] = [
     // Wikipedia: "McDonnell–La Bourdonnais, match 4, game 16".
     Classic {
         name: None,
@@ -431,7 +431,7 @@ Kc2 46. Rh1 d3 47. Kf5 b1=Q 48. Rxb1 Kxb1 49. Kxg6 d2 50. h8=Q d1=Q 51. Qh7 b5 5
 ];
 
 /// The eras of the list, in order, each with its games' indices in `CLASSICS`.
-pub fn eras() -> Vec<(&'static str, Vec<usize>)> {
+pub(crate) fn eras() -> Vec<(&'static str, Vec<usize>)> {
     let mut eras: Vec<(&'static str, Vec<usize>)> = Vec::new();
     for (index, classic) in CLASSICS.iter().enumerate() {
         match eras.last_mut() {
@@ -443,7 +443,7 @@ pub fn eras() -> Vec<(&'static str, Vec<usize>)> {
 }
 
 /// The side to guess a game as: the winner's, White after a draw.
-pub fn winner(pgn: &str) -> shakmaty::Color {
+pub(crate) fn winner(pgn: &str) -> shakmaty::Color {
     if pgn.contains("[Result \"0-1\"]") {
         shakmaty::Color::Black
     } else {

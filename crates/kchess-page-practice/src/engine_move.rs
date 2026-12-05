@@ -12,7 +12,7 @@ use kchess_contracts::types::{BestMoveOptions, EngineLevel};
 use crate::core::AppCore;
 
 #[derive(Default)]
-pub struct EngineMove {
+pub(crate) struct EngineMove {
     /// A reply is being searched (hints search quietly).
     pub thinking: bool,
     pub error: Option<String>,
@@ -26,13 +26,13 @@ pub struct EngineMove {
 }
 
 /// The page that owns an `EngineMove`, so a finished search can find it again.
-pub trait HasEngine: 'static + Sized {
+pub(crate) trait HasEngine: 'static + Sized {
     fn engine(&mut self) -> &mut EngineMove;
 }
 
 impl EngineMove {
     /// Ask whether Stockfish is installed.
-    pub fn check<V: HasEngine>(cx: &mut Context<V>) {
+    pub(crate) fn check<V: HasEngine>(cx: &mut Context<V>) {
         let status = cx
             .global::<AppCore>()
             .request(calls::EngineStatus { variant: None });
@@ -48,7 +48,7 @@ impl EngineMove {
     }
 
     /// The best move after `moves` from `fen`, handed to `done` unless cancelled or failed.
-    pub fn ask<V: HasEngine>(
+    pub(crate) fn ask<V: HasEngine>(
         view: &mut V,
         fen: &str,
         moves: &[String],
@@ -105,7 +105,7 @@ impl EngineMove {
     }
 
     /// Stop this helper's search, if it is still running, and forget its answer.
-    pub fn cancel(&mut self, cx: &mut App) {
+    pub(crate) fn cancel(&mut self, cx: &mut App) {
         self.generation.invalidate();
         self.search = None;
         self.thinking = false;

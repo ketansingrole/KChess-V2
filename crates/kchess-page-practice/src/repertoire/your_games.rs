@@ -22,7 +22,7 @@ use crate::widgets;
 
 /// Whose games a check follows.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Whose {
+pub(crate) enum Whose {
     /// Yours, in Your games.
     Yours,
     /// A player's, in their database from Player's games: its id, and their name.
@@ -36,7 +36,7 @@ fn percent(points: f64, decided: u64) -> Option<String> {
 
 /// Why `gap` is listed: whose move it was, how its games went, the repertoire's move instead when
 /// it was yours or that it has none when it was not, and when it was last played.
-pub fn reason(gap: &GameDbRepertoireGap, step: &Step, whose: &Whose) -> String {
+pub(crate) fn reason(gap: &GameDbRepertoireGap, step: &Step, whose: &Whose) -> String {
     let games = widgets::format_counted(gap.games as f64, "game", "games");
     let decided = gap.won + gap.drawn + gap.lost;
     let mut parts = Vec::new();
@@ -68,7 +68,7 @@ pub fn reason(gap: &GameDbRepertoireGap, step: &Step, whose: &Whose) -> String {
 }
 
 /// Checks `steps`, the repertoire of `color`, against `whose` games in a dialog.
-pub fn open(
+pub(crate) fn open(
     steps: Vec<Step>,
     target: Target,
     color: Color,
@@ -86,7 +86,7 @@ pub fn open(
     });
 }
 
-pub struct YourGamesCheck {
+pub(crate) struct YourGamesCheck {
     /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     steps: Vec<Step>,

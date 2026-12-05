@@ -18,7 +18,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use rusqlite::Connection;
-use shakmaty::Color;
+use shakmaty::variant::VariantPosition;
+use shakmaty::{Color, Move};
 
 use super::tree::Stats;
 use super::{explore, search};
@@ -195,6 +196,63 @@ pub fn player_games(
     })
 }
 
+/// Each position of the repertoire `steps`: its first step and the repertoire's moves there,
+/// packed, from every step that reaches it.
+fn positions(steps: &[RepertoireStep]) -> HashMap<u64, (usize, Vec<u16>)> {
+    let mut at: HashMap<u64, (usize, Vec<u16>)> = HashMap::new();
+    for (index, step) in steps.iter().enumerate() {
+        let Some(pos) = rules::standard_from_fen(&step.fen) else {
+            continue;
+        };
+        let (_, book) = at
+            .entry(gamedb::position_key(&pos))
+            .or_insert_with(|| (index, Vec::new()));
+        for uci in &step.moves {
+            if let Some(m) = rules::parse_uci(uci).and_then(|m| rules::legal_move(&pos, m)) {
+                let mv = gamedb::pack_move(&m);
+                if !book.contains(&mv) {
+                    book.push(mv);
+                }
+            }
+        }
+    }
+    at
+}
+
+/// The moves of a game from `pos` that `follow` counts, each with its step, the position it
+/// was played from, the move and whether the repertoire (`at`) has it; and whether the game
+/// reached the repertoire.
+fn counted_moves(
+    at: &HashMap<u64, (usize, Vec<u16>)>,
+    mut pos: VariantPosition,
+    moves: Vec<Move>,
+    side: Color,
+    choices: bool,
+) -> (Vec<(usize, VariantPosition, Move, bool)>, bool) {
+    let mut counted = Vec::new();
+    let mut inside = false;
+    for m in moves {
+        match at.get(&gamedb::position_key(&pos)) {
+            Some((step, book)) => {
+                inside = true;
+                let prepared = book.contains(&gamedb::pack_move(&m));
+                let theirs = shakmaty::Position::turn(&pos) == side;
+                if (choices && theirs) || (!choices && !prepared) {
+                    counted.push((*step, pos.clone(), m, prepared));
+                }
+                if !prepared {
+                    break;
+                }
+            }
+            // Out of the repertoire's positions after being in them: past its end.
+            None if inside => break,
+            None => {}
+        }
+        shakmaty::Position::play_unchecked(&mut pos, m);
+    }
+    (counted, inside)
+}
+
 /// The games of `db` where one of `names` (in any case) had `side`, each replayed through
 /// `steps`, the repertoire of `color`, until it left them. With `side` the repertoire's, every
 /// move that left it is counted; with the other side, every move that side chose where the
@@ -214,25 +272,7 @@ fn follow(
         .map(|name| name.trim().to_lowercase())
         .collect();
     let choices = side != color;
-    // Each position's first step and the repertoire's moves there, packed, from every step
-    // that reaches it.
-    let mut at: HashMap<u64, (usize, Vec<u16>)> = HashMap::new();
-    for (index, step) in steps.iter().enumerate() {
-        let Some(pos) = rules::standard_from_fen(&step.fen) else {
-            continue;
-        };
-        let (_, book) = at
-            .entry(gamedb::position_key(&pos))
-            .or_insert_with(|| (index, Vec::new()));
-        for uci in &step.moves {
-            if let Some(m) = rules::parse_uci(uci).and_then(|m| rules::legal_move(&pos, m)) {
-                let mv = gamedb::pack_move(&m);
-                if !book.contains(&mv) {
-                    book.push(mv);
-                }
-            }
-        }
-    }
+    let at = positions(steps);
     let mut statement = db
         .prepare(
             "SELECT w.name, b.name, g.fen, g.moves, g.result, g.date, g.date_key FROM games g
@@ -254,34 +294,12 @@ fn follow(
         games += 1;
         let fen: Option<String> = row.get(2).sql()?;
         let code: Vec<u8> = row.get(3).sql()?;
-        let Some((mut pos, moves)) = gamedb::start_of(fen.as_deref())
+        let Some((pos, moves)) = gamedb::start_of(fen.as_deref())
             .and_then(|start| Some((start.clone(), gamedb::decode_line(&start, &code)?)))
         else {
             continue;
         };
-        // The moves counted: each its step, the position it was played from, the move and
-        // whether the repertoire has it.
-        let mut counted = Vec::new();
-        let mut inside = false;
-        for m in moves {
-            match at.get(&gamedb::position_key(&pos)) {
-                Some((step, book)) => {
-                    inside = true;
-                    let prepared = book.contains(&gamedb::pack_move(&m));
-                    let theirs = shakmaty::Position::turn(&pos) == side;
-                    if (choices && theirs) || (!choices && !prepared) {
-                        counted.push((*step, pos.clone(), m, prepared));
-                    }
-                    if !prepared {
-                        break;
-                    }
-                }
-                // Out of the repertoire's positions after being in them: past its end.
-                None if inside => break,
-                None => {}
-            }
-            shakmaty::Position::play_unchecked(&mut pos, m);
-        }
+        let (counted, inside) = counted_moves(&at, pos, moves, side, choices);
         reached += u64::from(inside);
         if counted.is_empty() {
             continue;

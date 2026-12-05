@@ -993,8 +993,12 @@ fn test_only_items(files: &[(String, String)]) -> Vec<String> {
                 .iter()
                 .map(|next| next.trim())
                 .find(|next| !next.starts_with("#["));
-            let module =
-                item.is_some_and(|item| item.starts_with("mod ") || item.starts_with("pub mod "));
+            // A test module at any visibility: `pub(crate)` where the crate's other tests read it.
+            let module = item.is_some_and(|item| {
+                ["mod ", "pub mod ", "pub(crate) mod "]
+                    .iter()
+                    .any(|start| item.starts_with(start))
+            });
             if test_only && !module {
                 found.push(format!("{path}:{}", index + 1));
             }
@@ -1023,7 +1027,8 @@ fn a_test_only_item_is_found_but_not_a_test_module() {
             "crates/kchess-ui/src/a.rs",
             "#[cfg(test)]\nmod tests {}\n#[cfg(all(test, target_os = \"macos\"))]\n\
              #[allow(unused)]\npub fn shown() {}\n#[cfg(any(test, feature = \"test-support\"))]\n\
-             pub fn kept() {}\n#[cfg(any(test, feature = \"real-core\"))]\npub fn real() {}\n",
+             pub fn kept() {}\n#[cfg(any(test, feature = \"real-core\"))]\npub fn real() {}\n\
+             #[cfg(test)]\npub(crate) mod probe {}\n",
         ),
         file("apps/gpui/src/a.rs", "#[cfg(test)]\nfn helper() {}\n"),
     ];

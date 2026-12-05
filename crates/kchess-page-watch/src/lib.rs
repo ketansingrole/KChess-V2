@@ -4,6 +4,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![warn(unreachable_pub)]
 #![cfg_attr(
     test,
     allow(
@@ -50,7 +51,7 @@ mod broadcast_engine;
 mod broadcasts;
 mod games;
 mod lists;
-pub mod live;
+mod live;
 mod remote_image;
 
 use broadcasts::Broadcasts;
@@ -189,7 +190,7 @@ pub fn channel_icon(key: &str) -> gpui_kit::component::Icon {
 }
 
 /// "GM Name (2800)": a player as Lichess labels them.
-pub fn label(player: &WatchPlayer) -> String {
+pub(crate) fn label(player: &WatchPlayer) -> String {
     player_label(player.title.as_deref(), &player.name, player.rating)
 }
 
@@ -285,7 +286,7 @@ impl Focusable for WatchPage {
 }
 
 impl WatchPage {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> WatchPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> WatchPage {
         let events = cx.global::<AppCore>().events.clone();
         let online = cx.global::<LiveGameHandle>().0.clone();
         let accounts = crate::accounts::handle(cx);
@@ -407,7 +408,7 @@ impl WatchPage {
     }
 
     /// The page was shown: channels, presence and broadcasts afresh, and the feed again.
-    pub fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.shown = true;
         self.load_channels(cx);
         self.refresh_presence(cx);
@@ -420,7 +421,7 @@ impl WatchPage {
     }
 
     /// The page was left: nothing downloads for a board no one sees.
-    pub fn hidden(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn hidden(&mut self, cx: &mut Context<Self>) {
         self.shown = false;
         self._tick = None;
         self.stop(cx);
@@ -585,7 +586,12 @@ impl WatchPage {
     }
 
     /// Watch a Lichess TV channel, as its link names it, on the TV tab.
-    pub fn open_channel(&mut self, channel: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_channel(
+        &mut self,
+        channel: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         crate::prefs::set(cx, ViewPreference::WatchChannel(Some(channel.clone())));
         if self.tab != Tab::Tv {
             self.choose_tab(Tab::Tv, window, cx);
@@ -603,7 +609,7 @@ impl WatchPage {
     }
 
     /// Watch a live game: the Following tab, streaming it.
-    pub fn watch_game(&mut self, id: &str, cx: &mut Context<Self>) {
+    pub(crate) fn watch_game(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.tab != Tab::Friends {
             self.tab = Tab::Friends;
             crate::prefs::set(cx, ViewPreference::WatchTab(Some("friends".to_string())));

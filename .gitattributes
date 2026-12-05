@@ -1,7 +1,6 @@
-# The core's wire recordings are compared byte for byte: a Windows checkout must not give
-# them CRLF line endings.
-crates/kchess-core/tests/wire/** text eol=lf
-crates/kchess-core-voice/tests/wire/** text eol=lf
+# Wire recordings are compared byte for byte: a Windows checkout must not give them CRLF line
+# endings, in whichever crate's tests they are (the Lichess tests' moved to their crate).
+crates/*/tests/wire/** text eol=lf
 
 # The wire schema is part of the protocol fingerprint and compared line by line.
 crates/kchess-contracts/wire_schema.json text eol=lf

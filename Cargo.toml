@@ -29,8 +29,8 @@ undocumented_unsafe_blocks = "deny"
 # None of these entries changes a build: `-D warnings` only promotes lints that already fire,
 # and nothing in `cargo xtask check` enables these. They document what switching one on would
 # cost. Shipped Rust is the app, the core service, the CLI and the `kchess-voice` bin;
-# `kchess-core`'s `kchess-fake-uci` and `kchess-core-voice`'s `kchess-fake-voice` bins are test
-# scaffolding.
+# `kchess-core`'s `kchess-fake-uci`, `kchess-core-voice`'s `kchess-fake-voice` and
+# `kchess-core-engine`'s `kchess-engine-fake-uci` bins are test scaffolding.
 # unwrap_used/expect_used are enforced for shipped targets by the second clippy pass in
 # `cargo xtask check`; test targets keep this exemption, because a panicking test is a failing
 # test rather than a shipped panic path.

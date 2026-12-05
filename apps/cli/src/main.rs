@@ -2,6 +2,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![cfg_attr(
     test,
     allow(
@@ -373,53 +374,8 @@ async fn with_core(
                 // The sign-in page is opened (or printed) while the core waits for it.
                 print_json(&core.request(calls::ConnectLichess {}).await?);
             }
-            Command::Call => {
-                let method = rest.first().map(String::as_str).unwrap_or_default();
-                if !method_names().contains(&method) {
-                    return Err("Unknown CoreApi method. Run methods to list them.".into());
-                }
-                let parameters = arguments(rest.get(1..).unwrap_or_default()).await?;
-                let assists = kchess_contracts::core_api::method(method)
-                    .is_some_and(|method| method.assist.is_some());
-                if assists {
-                    core.request(calls::ResumeOnline {}).await?;
-                }
-                print(&core.call_by_name(method, parameters).await?);
-            }
-            Command::Analyze => {
-                let request = analysis_request("analyze", rest)?;
-                core.request(calls::ResumeOnline {}).await?;
-                core.request(calls::StartAnalysis { request }).await?;
-                let mut wait = Wait::new(&mut events);
-                // The search is bounded: its last update (`done`) ends the command, which once
-                // waited for Ctrl-C after the engine had finished.
-                let failed = loop {
-                    match wait.next().await {
-                        Next::Event(CoreEvent::Analysis(update)) => {
-                            let done = update.done;
-                            let failed = (update.reason == Some(AnalysisReason::Failed))
-                                .then(|| update.error.clone());
-                            print_json(&update);
-                            if done {
-                                break failed;
-                            }
-                        }
-                        Next::Event(_) | Next::Line(_) | Next::Tick => {}
-                        Next::Interrupted | Next::Closed | Next::InputEnded => break None,
-                    }
-                };
-                told_if_failed(
-                    "Stopping the analysis",
-                    core.request(calls::StopAnalysis {
-                        kill: None,
-                        client: None,
-                    })
-                    .await,
-                );
-                if let Some(error) = failed {
-                    return Err(error.unwrap_or_else(|| "The analysis failed.".into()));
-                }
-            }
+            Command::Call => call_method(&core, rest).await?,
+            Command::Analyze => analyze(&core, &mut events, rest).await?,
             Command::Play | Command::Local => {
                 let computer = command == Command::Play;
                 let (fen, words) = play::take_fen(rest)?;
@@ -442,31 +398,7 @@ async fn with_core(
                 let pgn = review_input(&core, rest).await?;
                 print_json(&review::run(&core, &mut events, &pgn).await?);
             }
-            Command::Watch => {
-                let target = watch_target(rest)?;
-                core.request(calls::ResumeOnline {}).await?;
-                let session = match target {
-                    Watched::Feed(target) => core.request(calls::Watch { target }).await?,
-                    Watched::Round(round) => {
-                        let round_id = LichessId(round);
-                        core.request(calls::WatchBroadcast { round_id }).await?
-                    }
-                    Watched::Tour(id) => {
-                        let id = LichessId(id);
-                        let tour = core.request(calls::BroadcastTour { id }).await?;
-                        let round = kchess_games::broadcast::opening_round(&tour)
-                            .ok_or("That broadcast has no rounds yet.")?;
-                        let round_id = LichessId(round.id.clone());
-                        core.request(calls::WatchBroadcast { round_id }).await?
-                    }
-                };
-                let watched = watch_frames(&mut events, session).await;
-                told_if_failed(
-                    "Stopping watching",
-                    core.request(calls::StopWatching { session: None }).await,
-                );
-                watched?;
-            }
+            Command::Watch => watch(&core, &mut events, rest).await?,
             Command::Notifications => {
                 let entries = match notifications_change(rest)? {
                     None => core.request(calls::Notifications {}).await?,
@@ -503,6 +435,94 @@ async fn with_core(
     .await;
     core.close().await;
     result
+}
+
+/// `call <method> [json args…]`: one `CoreApi` method by name, its answer printed.
+async fn call_method(core: &CoreClient, rest: &[String]) -> Result<(), String> {
+    let method = rest.first().map(String::as_str).unwrap_or_default();
+    if !method_names().contains(&method) {
+        return Err("Unknown CoreApi method. Run methods to list them.".into());
+    }
+    let parameters = arguments(rest.get(1..).unwrap_or_default()).await?;
+    let assists =
+        kchess_contracts::core_api::method(method).is_some_and(|method| method.assist.is_some());
+    if assists {
+        core.request(calls::ResumeOnline {}).await?;
+    }
+    print(&core.call_by_name(method, parameters).await?);
+    Ok(())
+}
+
+/// `analyze`: a bounded search, each update printed until its last.
+async fn analyze(
+    core: &CoreClient,
+    events: &mut tokio::sync::mpsc::UnboundedReceiver<core::ClientEvent>,
+    rest: &[String],
+) -> Result<(), String> {
+    let request = analysis_request("analyze", rest)?;
+    core.request(calls::ResumeOnline {}).await?;
+    core.request(calls::StartAnalysis { request }).await?;
+    let mut wait = Wait::new(events);
+    // The search is bounded: its last update (`done`) ends the command, which once
+    // waited for Ctrl-C after the engine had finished.
+    let failed = loop {
+        match wait.next().await {
+            Next::Event(CoreEvent::Analysis(update)) => {
+                let done = update.done;
+                let failed =
+                    (update.reason == Some(AnalysisReason::Failed)).then(|| update.error.clone());
+                print_json(&update);
+                if done {
+                    break failed;
+                }
+            }
+            Next::Event(_) | Next::Line(_) | Next::Tick => {}
+            Next::Interrupted | Next::Closed | Next::InputEnded => break None,
+        }
+    };
+    told_if_failed(
+        "Stopping the analysis",
+        core.request(calls::StopAnalysis {
+            kill: None,
+            client: None,
+        })
+        .await,
+    );
+    match failed {
+        Some(error) => Err(error.unwrap_or_else(|| "The analysis failed.".into())),
+        None => Ok(()),
+    }
+}
+
+/// `watch`: a game, a TV channel or a broadcast round, printed as it goes until it ends.
+async fn watch(
+    core: &CoreClient,
+    events: &mut tokio::sync::mpsc::UnboundedReceiver<core::ClientEvent>,
+    rest: &[String],
+) -> Result<(), String> {
+    let target = watch_target(rest)?;
+    core.request(calls::ResumeOnline {}).await?;
+    let session = match target {
+        Watched::Feed(target) => core.request(calls::Watch { target }).await?,
+        Watched::Round(round) => {
+            let round_id = LichessId(round);
+            core.request(calls::WatchBroadcast { round_id }).await?
+        }
+        Watched::Tour(id) => {
+            let id = LichessId(id);
+            let tour = core.request(calls::BroadcastTour { id }).await?;
+            let round = kchess_games::broadcast::opening_round(&tour)
+                .ok_or("That broadcast has no rounds yet.")?;
+            let round_id = LichessId(round.id.clone());
+            core.request(calls::WatchBroadcast { round_id }).await?
+        }
+    };
+    let watched = watch_frames(events, session).await;
+    told_if_failed(
+        "Stopping watching",
+        core.request(calls::StopWatching { session: None }).await,
+    );
+    watched
 }
 
 /// `pgn <link>`: the PGN of a Lichess game, or of a public study's chapter (its first for a

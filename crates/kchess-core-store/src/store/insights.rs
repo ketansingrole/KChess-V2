@@ -273,74 +273,22 @@ pub fn insights(
 /// down, and the streaks. Accuracy, time use, endgames, structures and variants are the
 /// producer's to add.
 pub fn results(account: &str, rows: &[Row]) -> Result<InsightsReport> {
-    let mut record = GameRecord::default();
-    let mut by_color = [GameRecord::default(), GameRecord::default()];
-    let mut speeds: Slots<GameRecord> = Slots::new();
-    let mut openings: Slots<(GameRecord, i64)> = Slots::new();
-    let mut weekdays: Vec<GameRecord> = (0..7).map(|_| GameRecord::default()).collect();
-    let mut hours: Vec<GameRecord> = (0..24).map(|_| GameRecord::default()).collect();
-    let mut opponents: Vec<GameRecord> =
-        RATING_BANDS.iter().map(|_| GameRecord::default()).collect();
-    let mut lengths: Vec<GameRecord> = LENGTH_BANDS.iter().map(|_| GameRecord::default()).collect();
-    let mut endings: Slots<GameRecord> = Slots::new();
+    let mut tally = Tally::new();
+    for row in rows.iter().rev() {
+        tally.add(row)?;
+    }
+    Ok(tally.into_report(account, rows.len() as i64, streaks(rows)))
+}
+
+/// The longest runs of wins and of losses in games `rows`, newest first, and the current run:
+/// wins counted up, losses down.
+fn streaks(rows: &[Row]) -> Streaks {
     let mut longest_win = 0;
     let mut longest_loss = 0;
     let mut run = 0;
     let mut run_kind = String::new();
     // Rows are newest first; streaks are counted oldest first.
     for row in rows.iter().rev() {
-        add(&mut record, &row.result);
-        let side = match row.color.as_str() {
-            "white" => 0,
-            "black" => 1,
-            _ => {
-                return Err(CoreError::new(format!(
-                    "A saved game was played as \"{}\", which is neither white nor black.",
-                    row.color
-                )));
-            }
-        };
-        add(&mut by_color[side], &row.result);
-        if let Some(speed) = &row.speed {
-            add(
-                speeds.slot(speed.as_str(), GameRecord::default),
-                &row.result,
-            );
-        }
-        if let Some(opening) = row.opening.as_deref().filter(|o| !o.is_empty()) {
-            // Group variations under their opening family: "Sicilian Defense: Najdorf" → "Sicilian Defense".
-            let family = js::trim(opening.split(':').next().unwrap_or_default());
-            let entry = openings.slot(family, || (GameRecord::default(), 0));
-            add(&mut entry.0, &row.result);
-            if row.color == "white" {
-                entry.1 += 1;
-            }
-        }
-        if (0..7).contains(&row.weekday) {
-            add(&mut weekdays[row.weekday as usize], &row.result);
-        }
-        if (0..24).contains(&row.hour) {
-            add(&mut hours[row.hour as usize], &row.result);
-        }
-        if let (Some(opponent), Some(player)) = (row.opponent_rating, row.player_rating)
-            && opponent != 0.0
-            && player != 0.0
-        {
-            let diff = opponent - player;
-            if let Some(band) = RATING_BANDS
-                .iter()
-                .position(|(_, low, high)| diff >= *low && diff <= *high)
-            {
-                add(&mut opponents[band], &row.result);
-            }
-        }
-        if let Some(band) = LENGTH_BANDS
-            .iter()
-            .position(|(_, low, high)| row.plies as f64 >= *low && row.plies as f64 <= *high)
-        {
-            add(&mut lengths[band], &row.result);
-        }
-        add(endings.slot(&row.status, GameRecord::default), &row.result);
         if row.result == run_kind {
             run += 1;
         } else {
@@ -359,74 +307,170 @@ pub fn results(account: &str, rows: &[Row]) -> Result<InsightsReport> {
         "loss" => -run,
         _ => 0,
     };
+    Streaks {
+        longest_win,
+        longest_loss,
+        current,
+    }
+}
 
-    let mut by_speed = speeds.into_items();
-    by_speed.sort_by_key(|a| std::cmp::Reverse(a.1.total));
-    let mut by_opening: Vec<(String, (GameRecord, i64))> = openings
-        .into_items()
-        .into_iter()
-        .filter(|(_, (record, _))| record.total >= 2)
-        .collect();
-    by_opening.sort_by_key(|a| std::cmp::Reverse((a.1).0.total));
-    by_opening.truncate(25);
-    let mut by_ending = endings.into_items();
-    by_ending.sort_by_key(|a| std::cmp::Reverse(a.1.total));
+/// The results of games so far, overall and broken down.
+struct Tally {
+    record: GameRecord,
+    by_color: [GameRecord; 2],
+    speeds: Slots<GameRecord>,
+    /// Per opening family, its results and how many were played as White.
+    openings: Slots<(GameRecord, i64)>,
+    weekdays: Vec<GameRecord>,
+    hours: Vec<GameRecord>,
+    opponents: Vec<GameRecord>,
+    lengths: Vec<GameRecord>,
+    endings: Slots<GameRecord>,
+}
 
-    let band = |(label, _, _): &(&str, f64, f64), record: &GameRecord| BandRecord {
-        label: (*label).to_string(),
-        record: *record,
-    };
-    Ok(InsightsReport {
-        account: account.to_string(),
-        total: rows.len() as i64,
-        record,
-        by_color: ByColor {
-            white: by_color[0],
-            black: by_color[1],
-        },
-        by_speed: by_speed
-            .into_iter()
-            .map(|(speed, record)| SpeedRecord {
-                speed: speed.into(),
-                record,
-            })
-            .collect(),
-        by_opening: by_opening
-            .into_iter()
-            .map(|(name, (record, as_white))| OpeningRecord {
-                name,
-                record,
-                as_white,
-            })
-            .collect(),
-        by_weekday: weekdays,
-        by_hour: hours,
-        by_opponent: RATING_BANDS
+impl Tally {
+    fn new() -> Tally {
+        Tally {
+            record: GameRecord::default(),
+            by_color: [GameRecord::default(), GameRecord::default()],
+            speeds: Slots::new(),
+            openings: Slots::new(),
+            weekdays: (0..7).map(|_| GameRecord::default()).collect(),
+            hours: (0..24).map(|_| GameRecord::default()).collect(),
+            opponents: RATING_BANDS.iter().map(|_| GameRecord::default()).collect(),
+            lengths: LENGTH_BANDS.iter().map(|_| GameRecord::default()).collect(),
+            endings: Slots::new(),
+        }
+    }
+
+    /// Counts one game; a game played as neither colour is refused.
+    fn add(&mut self, row: &Row) -> Result<()> {
+        add(&mut self.record, &row.result);
+        let side = match row.color.as_str() {
+            "white" => 0,
+            "black" => 1,
+            _ => {
+                return Err(CoreError::new(format!(
+                    "A saved game was played as \"{}\", which is neither white nor black.",
+                    row.color
+                )));
+            }
+        };
+        add(&mut self.by_color[side], &row.result);
+        if let Some(speed) = &row.speed {
+            add(
+                self.speeds.slot(speed.as_str(), GameRecord::default),
+                &row.result,
+            );
+        }
+        if let Some(opening) = row.opening.as_deref().filter(|o| !o.is_empty()) {
+            // Group variations under their opening family: "Sicilian Defense: Najdorf" → "Sicilian Defense".
+            let family = js::trim(opening.split(':').next().unwrap_or_default());
+            let entry = self.openings.slot(family, || (GameRecord::default(), 0));
+            add(&mut entry.0, &row.result);
+            if row.color == "white" {
+                entry.1 += 1;
+            }
+        }
+        if (0..7).contains(&row.weekday) {
+            add(&mut self.weekdays[row.weekday as usize], &row.result);
+        }
+        if (0..24).contains(&row.hour) {
+            add(&mut self.hours[row.hour as usize], &row.result);
+        }
+        if let (Some(opponent), Some(player)) = (row.opponent_rating, row.player_rating)
+            && opponent != 0.0
+            && player != 0.0
+        {
+            let diff = opponent - player;
+            if let Some(band) = RATING_BANDS
+                .iter()
+                .position(|(_, low, high)| diff >= *low && diff <= *high)
+            {
+                add(&mut self.opponents[band], &row.result);
+            }
+        }
+        if let Some(band) = LENGTH_BANDS
             .iter()
-            .zip(&opponents)
-            .map(|(b, r)| band(b, r))
-            .collect(),
-        by_length: LENGTH_BANDS
-            .iter()
-            .zip(&lengths)
-            .map(|(b, r)| band(b, r))
-            .collect(),
-        endings: by_ending
+            .position(|(_, low, high)| row.plies as f64 >= *low && row.plies as f64 <= *high)
+        {
+            add(&mut self.lengths[band], &row.result);
+        }
+        add(
+            self.endings.slot(&row.status, GameRecord::default),
+            &row.result,
+        );
+        Ok(())
+    }
+
+    /// The report of `total` games: speeds and endings most played first, the 25 openings most
+    /// played at least twice.
+    fn into_report(self, account: &str, total: i64, streaks: Streaks) -> InsightsReport {
+        let mut by_speed = self.speeds.into_items();
+        by_speed.sort_by_key(|a| std::cmp::Reverse(a.1.total));
+        let mut by_opening: Vec<(String, (GameRecord, i64))> = self
+            .openings
+            .into_items()
             .into_iter()
-            .map(|(status, record)| EndingRecord { status, record })
-            .collect(),
-        streaks: Streaks {
-            longest_win,
-            longest_loss,
-            current,
-        },
-        accuracy: None,
-        time_use: None,
-        tactics: None,
-        endgames: None,
-        structures: None,
-        variants: Vec::new(),
-    })
+            .filter(|(_, (record, _))| record.total >= 2)
+            .collect();
+        by_opening.sort_by_key(|a| std::cmp::Reverse((a.1).0.total));
+        by_opening.truncate(25);
+        let mut by_ending = self.endings.into_items();
+        by_ending.sort_by_key(|a| std::cmp::Reverse(a.1.total));
+
+        let band = |(label, _, _): &(&str, f64, f64), record: &GameRecord| BandRecord {
+            label: (*label).to_string(),
+            record: *record,
+        };
+        InsightsReport {
+            account: account.to_string(),
+            total,
+            record: self.record,
+            by_color: ByColor {
+                white: self.by_color[0],
+                black: self.by_color[1],
+            },
+            by_speed: by_speed
+                .into_iter()
+                .map(|(speed, record)| SpeedRecord {
+                    speed: speed.into(),
+                    record,
+                })
+                .collect(),
+            by_opening: by_opening
+                .into_iter()
+                .map(|(name, (record, as_white))| OpeningRecord {
+                    name,
+                    record,
+                    as_white,
+                })
+                .collect(),
+            by_weekday: self.weekdays,
+            by_hour: self.hours,
+            by_opponent: RATING_BANDS
+                .iter()
+                .zip(&self.opponents)
+                .map(|(b, r)| band(b, r))
+                .collect(),
+            by_length: LENGTH_BANDS
+                .iter()
+                .zip(&self.lengths)
+                .map(|(b, r)| band(b, r))
+                .collect(),
+            endings: by_ending
+                .into_iter()
+                .map(|(status, record)| EndingRecord { status, record })
+                .collect(),
+            streaks,
+            accuracy: None,
+            time_use: None,
+            tactics: None,
+            endgames: None,
+            structures: None,
+            variants: Vec::new(),
+        }
+    }
 }
 
 /// What replaying the games `query` finds (the newest `REPLAY_LIMIT`) shows: how their

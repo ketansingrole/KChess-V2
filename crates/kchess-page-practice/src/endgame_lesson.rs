@@ -165,7 +165,7 @@ impl HasEngine for EndgameLesson {
 }
 
 impl EndgameLesson {
-    pub fn new(
+    pub(crate) fn new(
         course: Course,
         summary: Option<RunSummary>,
         window: &mut Window,
@@ -220,7 +220,7 @@ impl EndgameLesson {
         lesson
     }
 
-    pub fn course_id(&self) -> &str {
+    pub(crate) fn course_id(&self) -> &str {
         &self.course.id
     }
 
@@ -273,7 +273,7 @@ impl EndgameLesson {
     }
 
     /// What the lesson's buttons can do now.
-    pub fn actions(&self) -> Vec<LessonAction> {
+    pub(crate) fn actions(&self) -> Vec<LessonAction> {
         let thinking = self.engine.thinking;
         let mut actions = vec![LessonAction::Back];
         if self.playable() {

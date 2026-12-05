@@ -8,7 +8,12 @@
     reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; its tests write them so"
 )]
 
-#[path = "../support/lichess_http.rs"]
+// The Lichess fixtures live with the Lichess service's own tests, which share them.
+#[path = "../../../kchess-core-lichess/tests/support/lichess_http.rs"]
+#[allow(
+    dead_code,
+    reason = "the Lichess service's tests use the rest: its in-memory store and tokens"
+)]
 mod fixtures;
 #[path = "../support/lichess_sim.rs"]
 mod lichess_sim;
@@ -26,16 +31,7 @@ mod core_migration;
 mod core_startup;
 mod core_wiring;
 mod engine_admission;
-mod engine_analysis;
-mod engine_options;
-mod engine_review;
-mod engine_review_stockfish;
-mod engine_scheduler;
-mod engine_search;
-mod engine_services_stockfish;
 mod engine_status_variant;
-mod engine_stockfish;
-mod engine_variant_fairy;
 mod explorer_assistance;
 mod explorer_shutdown;
 mod facade_accounts;
@@ -54,7 +50,6 @@ mod facade_tournaments;
 mod following_alerts;
 mod gamedb_edit;
 mod gamedb_event;
-mod gamedb_explore_scale;
 mod gamedb_lichess;
 mod gamedb_master;
 mod gamedb_novelty;
@@ -63,45 +58,17 @@ mod gamedb_player;
 mod gamedb_repertoire;
 mod gamedb_repertoire_games;
 mod gamedb_report;
-mod gamedb_scale;
 mod gamedb_tcec;
 mod gamedb_tidy;
 mod gamedb_tournament;
-mod lichess_account;
-mod lichess_accounts;
-mod lichess_broadcasts;
 mod lichess_bulk_pairing;
-mod lichess_client;
-mod lichess_endpoints;
 mod lichess_external_engine;
-mod lichess_fide;
-mod lichess_lookups;
-mod lichess_oauth;
-mod lichess_online;
-mod lichess_play;
-mod lichess_policy;
-mod lichess_puzzles;
-mod lichess_reviews;
-mod lichess_social;
-mod lichess_store_fake;
-mod lichess_studies;
-mod lichess_teams;
-mod lichess_tournaments;
-mod lichess_watch;
-mod lichess_watch_games;
-mod lichess_watch_tv;
 mod profile_lock;
-mod review_admission;
 mod simulation;
-mod store_accounts;
-mod store_games;
 mod store_import;
-mod store_insights;
-mod store_library_scale;
 mod store_reviews;
 mod support_waits;
 mod tablebase;
-mod uci_lifecycle;
 mod voice_model_facade;
 mod voice_ownership;
 mod wire_accounts;

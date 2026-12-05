@@ -4704,6 +4704,7 @@ dependencies = [
  "kchess-hack",
  "kchess-host",
  "reqwest",
+ "rusqlite",
  "rustix",
  "serde",
  "serde_json",
@@ -4750,6 +4751,7 @@ name = "kchess-core-lichess"
 version = "2026.11.11"
 dependencies = [
  "base64 0.23.1",
+ "flate2",
  "futures-util",
  "getrandom 0.4.3",
  "kchess-contracts",
@@ -4758,6 +4760,7 @@ dependencies = [
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
+ "kchess-testkit",
  "reqwest",
  "rusqlite",
  "serde",

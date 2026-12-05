@@ -7,7 +7,7 @@ use shakmaty::Color;
 use crate::board::{Arrow, BoardState};
 
 /// A move's squares as the board marks them (castling king to its square).
-pub fn move_squares(fen: &str, uci: &str) -> Option<(shakmaty::Square, shakmaty::Square)> {
+pub(crate) fn move_squares(fen: &str, uci: &str) -> Option<(shakmaty::Square, shakmaty::Square)> {
     let squares = kchess_domain::training::puzzle::move_squares(fen, uci)?;
     Some((
         squares.first()?.parse().ok()?,
@@ -43,7 +43,11 @@ pub(crate) struct Shown<'a> {
 impl Shown<'_> {
     /// The board's state, with `marks` drawn under the hint's arrow; none for a position that
     /// cannot be read.
-    pub fn state(&self, marks: impl FnOnce(&mut BoardState), cx: &App) -> Option<BoardState> {
+    pub(crate) fn state(
+        &self,
+        marks: impl FnOnce(&mut BoardState),
+        cx: &App,
+    ) -> Option<BoardState> {
         let position =
             kchess_domain::rules::setup_start(kchess_domain::variant::Variant::Standard, self.fen)?;
         let last = self

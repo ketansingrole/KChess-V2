@@ -178,6 +178,28 @@ fn solid_for_theme(deviation: f64, popularity: f64, plays: f64) -> bool {
     deviation <= 110.0 && popularity >= 70.0 && plays >= 100.0
 }
 
+/// A CSV line's ten cells, the last keeping the rest of the line, or None when it has fewer
+/// than eight.
+fn split_cells(line: &[u8]) -> Option<[&[u8]; 10]> {
+    let mut cells: [&[u8]; 10] = [&[]; 10];
+    let mut rest = line;
+    for (i, cell) in cells.iter_mut().enumerate() {
+        match memchr::memchr(b',', rest) {
+            Some(at) if i < 9 => {
+                *cell = &rest[..at];
+                rest = &rest[at + 1..];
+            }
+            // The last cell keeps the rest of the line, as the themes cell did.
+            _ if i >= 7 => {
+                *cell = rest;
+                break;
+            }
+            _ => return None,
+        }
+    }
+    Some(cells)
+}
+
 /// Sampler state; `push` the decompressed bytes as they arrive, then `finish`.
 pub struct Sampler {
     random: Random,
@@ -222,22 +244,9 @@ impl Sampler {
         if line.len() > MAX_LINE && js::utf16_len(&String::from_utf8_lossy(line)) > MAX_LINE {
             return Err(OVERSIZED);
         }
-        let mut cells: [&[u8]; 10] = [&[]; 10];
-        let mut rest = line;
-        for (i, cell) in cells.iter_mut().enumerate() {
-            match memchr::memchr(b',', rest) {
-                Some(at) if i < 9 => {
-                    *cell = &rest[..at];
-                    rest = &rest[at + 1..];
-                }
-                // The last cell keeps the rest of the line, as the themes cell did.
-                _ if i >= 7 => {
-                    *cell = rest;
-                    break;
-                }
-                _ => return Ok(()),
-            }
-        }
+        let Some(cells) = split_cells(line) else {
+            return Ok(());
+        };
         if cells[0] == b"PuzzleId" {
             return Ok(());
         }
@@ -300,10 +309,7 @@ impl Sampler {
         };
         if is_solid {
             let bucket = (rating / RATING_BUCKET).floor() as i64;
-            let index = *self.bucket_index.entry(bucket).or_insert_with(|| {
-                self.buckets.push(Reservoir::new(PER_BUCKET));
-                self.buckets.len() - 1
-            });
+            let index = self.bucket_reservoir(bucket);
             if let Some(place) = self.buckets[index].offer(&mut self.random) {
                 let kept = row.get_or_insert_with(&mut build);
                 self.buckets[index].place(place, kept);
@@ -314,15 +320,8 @@ impl Sampler {
                 if theme.is_empty() || theme.len() > 40 {
                     continue;
                 }
-                let index = match self.theme_index.get(theme) {
-                    Some(&index) => index,
-                    None if self.themes.len() >= MAX_THEMES => continue,
-                    None => {
-                        self.themes.push(Reservoir::new(PER_THEME));
-                        self.theme_index
-                            .insert(theme.to_string(), self.themes.len() - 1);
-                        self.themes.len() - 1
-                    }
+                let Some(index) = self.theme_reservoir(theme) else {
+                    continue;
                 };
                 if let Some(place) = self.themes[index].offer(&mut self.random) {
                     let kept = row.get_or_insert_with(&mut build);
@@ -333,26 +332,52 @@ impl Sampler {
                 .split(' ')
                 .next()
                 .filter(|f| !f.is_empty() && f.len() <= 80)
+                && let Some(index) = self.opening_reservoir(family)
+                && let Some(place) = self.openings[index].offer(&mut self.random)
             {
-                let index = match self.opening_index.get(family) {
-                    Some(&index) => Some(index),
-                    None if self.openings.len() >= MAX_OPENINGS => None,
-                    None => {
-                        self.openings.push(Reservoir::new(PER_OPENING));
-                        self.opening_index
-                            .insert(family.to_string(), self.openings.len() - 1);
-                        Some(self.openings.len() - 1)
-                    }
-                };
-                if let Some(index) = index
-                    && let Some(place) = self.openings[index].offer(&mut self.random)
-                {
-                    let kept = row.get_or_insert_with(&mut build);
-                    self.openings[index].place(place, kept);
-                }
+                let kept = row.get_or_insert_with(&mut build);
+                self.openings[index].place(place, kept);
             }
         }
         Ok(())
+    }
+
+    /// The reservoir of a rating bucket, made when the bucket is first seen.
+    fn bucket_reservoir(&mut self, bucket: i64) -> usize {
+        *self.bucket_index.entry(bucket).or_insert_with(|| {
+            self.buckets.push(Reservoir::new(PER_BUCKET));
+            self.buckets.len() - 1
+        })
+    }
+
+    /// The reservoir of a theme, made when the theme is first seen, or None once there are
+    /// `MAX_THEMES`.
+    fn theme_reservoir(&mut self, theme: &str) -> Option<usize> {
+        match self.theme_index.get(theme) {
+            Some(&index) => Some(index),
+            None if self.themes.len() >= MAX_THEMES => None,
+            None => {
+                self.themes.push(Reservoir::new(PER_THEME));
+                self.theme_index
+                    .insert(theme.to_string(), self.themes.len() - 1);
+                Some(self.themes.len() - 1)
+            }
+        }
+    }
+
+    /// The reservoir of an opening family, made when the family is first seen, or None once
+    /// there are `MAX_OPENINGS`.
+    fn opening_reservoir(&mut self, family: &str) -> Option<usize> {
+        match self.opening_index.get(family) {
+            Some(&index) => Some(index),
+            None if self.openings.len() >= MAX_OPENINGS => None,
+            None => {
+                self.openings.push(Reservoir::new(PER_OPENING));
+                self.opening_index
+                    .insert(family.to_string(), self.openings.len() - 1);
+                Some(self.openings.len() - 1)
+            }
+        }
     }
 
     /// Decompressed bytes as they arrive; lines may span chunks.
