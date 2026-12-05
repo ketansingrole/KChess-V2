@@ -62,6 +62,7 @@ crates/
   kchess-page-analysis/  The Analysis page: the analysis board, its engine, reviews, studies,
                          practice and the study bar
   kchess-page-history/   The History page
+  kchess-page-insights/  The Insights page: an account's or a downloaded player's games broken down
   kchess-page-database/  The Database page: a game database's games, searched and opened
   kchess-page-local/     The Over the board page and its chess clock
   kchess-page-practice/  The Practice page: drills, endgames, openings, your mistakes, Guess the move

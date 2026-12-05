@@ -9,7 +9,7 @@ pub mod editor;
 pub mod friends;
 pub use kchess_page_history as history;
 pub use kchess_page_home as home;
-pub mod insights;
+pub use kchess_page_insights as insights;
 pub use kchess_page_local as local;
 pub mod online;
 pub mod openings;

@@ -1,0 +1,37 @@
+[package]
+name = "kchess-page-insights"
+description = "KChess's Insights page over GPUI: an account's or a downloaded player's games broken down by colour, speed, opponent, clock, ending, opening, tactics, endgames and pawn structures."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# What the app's end-to-end tests read and set: the report, its filters and its time use.
+test-support = ["kchess-ui-board/test-support"]
+
+[dependencies]
+kchess-ui-app.workspace = true
+kchess-ui-board.workspace = true
+kchess-contracts.workspace = true
+kchess-domain.workspace = true
+kchess-ui-nav.workspace = true
+kchess-ui.workspace = true
+# Pinned with the app's (apps/gpui/Cargo.toml).
+gpui-kit = "=0.12.0"
+# The report's two calls, the account's and a downloaded player's, as one future.
+futures = "0.3"
+kchess-hack = { version = "0.1", path = "../kchess-hack" }
+
+[dev-dependencies]
+# Headless windows for the tests (`#[gpui_kit::test]`).
+gpui-kit = { version = "=0.12.0", features = ["test-support"] }
+# A scripted core, Settings, the theme and a window, for the tests
+# (`kchess_ui_board::testing::Started::scripted`).
+kchess-ui-app = { workspace = true, features = ["test-support"] }
+kchess-ui-board = { workspace = true, features = ["test-support"] }
+# A shell holding only this page (`kchess_ui_nav::testing::OnlyPage`).
+kchess-ui-nav = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true
