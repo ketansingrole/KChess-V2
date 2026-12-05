@@ -32,6 +32,10 @@ pub struct CoreError {
     pub message: String,
     pub aborted: bool,
     pub kind: Option<ErrorKind>,
+    /// What only the log is told: the low-level failure behind `message`, such as SQLite's own
+    /// words. It never crosses to a frontend (`kchess_client::protocol` sends `message`, `kind`
+    /// and `aborted`), and the core logs it when a call fails with one (`CoreApi::failed`).
+    pub detail: Option<String>,
 }
 
 impl CoreError {
@@ -40,6 +44,7 @@ impl CoreError {
             message: message.into(),
             aborted: false,
             kind: None,
+            detail: None,
         }
     }
 
@@ -48,12 +53,20 @@ impl CoreError {
             message: message.into(),
             aborted: true,
             kind: None,
+            detail: None,
         }
     }
 
     #[must_use]
     pub fn with_kind(mut self, kind: ErrorKind) -> CoreError {
         self.kind = Some(kind);
+        self
+    }
+
+    /// This error with the low-level failure behind it, for the log alone.
+    #[must_use]
+    pub fn with_detail(mut self, detail: impl std::fmt::Display) -> CoreError {
+        self.detail = Some(detail.to_string());
         self
     }
 
@@ -174,5 +187,13 @@ mod tests {
         );
         let boxed: Box<dyn std::error::Error> = Box::new(CoreError::new("boxed"));
         assert_eq!(boxed.to_string(), "boxed");
+    }
+
+    #[test]
+    fn the_detail_is_for_the_log_and_never_shown() {
+        let error = CoreError::new("KChess couldn't save its data.").with_detail("disk I/O error");
+        assert_eq!(error.detail.as_deref(), Some("disk I/O error"));
+        assert_eq!(error.to_string(), "KChess couldn't save its data.");
+        assert_eq!(CoreError::new("plain").detail, None);
     }
 }
