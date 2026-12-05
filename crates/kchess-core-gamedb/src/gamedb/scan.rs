@@ -66,7 +66,7 @@ impl Wanted {
         if let Some(speed) = self.speed {
             let played = gamedb::header_of(extra, "TimeControl")
                 .as_deref()
-                .and_then(patterns::speed);
+                .and_then(kchess_domain::time_control::speed_of);
             if played != Some(speed) {
                 return false;
             }
