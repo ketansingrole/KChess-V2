@@ -1096,7 +1096,7 @@ fn resume_quietly(state: Entity<OnlineState>, quiet_first: bool, cx: &mut App) {
                     }
                 }
                 Err(cause) => {
-                    log(&format!("resuming online game failed: {}", cause.message));
+                    log(&format!("resuming online game failed: {cause:#}"));
                     if let Some(connection) = state.model.online_connection.as_mut()
                         && connection.phase == OnlinePhase::Checking
                     {
@@ -1127,7 +1127,8 @@ fn resume_quietly(state: Entity<OnlineState>, quiet_first: bool, cx: &mut App) {
 
 /// A call the rules made, as its contract type: refused as the core would refuse it.
 fn typed<T: Validate>(sent: &impl serde::Serialize) -> Result<T, CoreError> {
-    let sent = serde_json::to_value(sent).map_err(|cause| CoreError::wrap("online", cause))?;
+    let sent = serde_json::to_value(sent)
+        .map_err(|cause| CoreError::wrap("Could not check the game.", cause))?;
     T::validate(sent).map_err(CoreError::new)
 }
 

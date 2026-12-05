@@ -65,7 +65,7 @@ pub struct Pkce {
 fn random_bytes<const N: usize>() -> CoreResult<[u8; N]> {
     let mut bytes = [0u8; N];
     getrandom::fill(&mut bytes)
-        .map_err(|cause| CoreError::new(format!("Random bytes are unavailable: {cause}")))?;
+        .map_err(|cause| CoreError::wrap("Random bytes are unavailable.", cause))?;
     Ok(bytes)
 }
 
@@ -92,7 +92,7 @@ pub fn authorize_url(
     state: &str,
 ) -> CoreResult<String> {
     let mut url = reqwest::Url::parse(&format!("{base}/oauth"))
-        .map_err(|cause| CoreError::new(format!("Invalid Lichess URL: {cause}")))?;
+        .map_err(|cause| CoreError::wrap("Invalid Lichess URL.", cause))?;
     url.query_pairs_mut()
         .append_pair("response_type", "code")
         .append_pair("client_id", OAUTH_CLIENT_ID)
@@ -218,7 +218,7 @@ pub async fn wait_for_redirect(
             _ = &mut deadline => return Err(CoreError::new(timed_out)),
             accepted = listener.accept(), if heads.len() < PENDING_HEADS => {
                 let (mut socket, _) = accepted.map_err(|cause| {
-                    CoreError::new(format!("Could not open OAuth callback: {cause}"))
+                    CoreError::wrap("Could not start the Lichess sign-in.", cause)
                 })?;
                 heads.spawn(async move {
                     let head = tokio::time::timeout(HEAD_TIMEOUT, read_head(&mut socket)).await;
@@ -334,10 +334,10 @@ impl Lichess {
         let state = new_state()?;
         let listener = TcpListener::bind("127.0.0.1:0")
             .await
-            .map_err(|cause| CoreError::new(format!("Could not open OAuth callback: {cause}")))?;
+            .map_err(|cause| CoreError::wrap("Could not start the Lichess sign-in.", cause))?;
         let port = listener
             .local_addr()
-            .map_err(|cause| CoreError::new(format!("Could not open OAuth callback: {cause}")))?
+            .map_err(|cause| CoreError::wrap("Could not start the Lichess sign-in.", cause))?
             .port();
         let redirect = format!("http://127.0.0.1:{port}/callback");
         let url = authorize_url(self.client().base(), &redirect, &pkce.challenge, &state)?;

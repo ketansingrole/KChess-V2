@@ -346,7 +346,7 @@ impl<'c> Request<'c> {
         };
         let request = builder
             .build()
-            .map_err(|cause| CoreError::new(format!("Invalid Lichess request: {cause}")))?;
+            .map_err(|cause| CoreError::wrap("Invalid Lichess request.", cause))?;
         policy
             .send(request, self.lane, &self.auth.usage, &self.cancel)
             .await
@@ -543,7 +543,7 @@ impl<'c> Request<'c> {
             || {},
             |line| {
                 let record = serde_json::from_str::<T>(line).map_err(|cause| {
-                    CoreError::new(format!("Lichess sent an unreadable {what} record: {cause}"))
+                    CoreError::wrap(format!("Lichess sent an unreadable {what} record."), cause)
                 })?;
                 if kept.len() < max
                     && let Some(item) = keep(record)
@@ -632,7 +632,7 @@ impl LichessClient {
 
     fn url(&self, path: &str) -> Result<reqwest::Url> {
         reqwest::Url::parse(&format!("{}{path}", self.base))
-            .map_err(|cause| CoreError::new(format!("Invalid Lichess URL: {cause}")))
+            .map_err(|cause| CoreError::wrap("Invalid Lichess URL.", cause))
     }
 
     pub fn request(&self, method: reqwest::Method, path: &str, auth: &Auth) -> Request<'_> {
