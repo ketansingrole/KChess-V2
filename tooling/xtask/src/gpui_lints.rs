@@ -555,6 +555,8 @@ fn asks_core(expr: &syn::Expr) -> bool {
         syn::Expr::Await(awaited) => asks_core(&awaited.base),
         syn::Expr::Paren(paren) => asks_core(&paren.expr),
         syn::Expr::Reference(reference) => asks_core(&reference.expr),
+        // Several calls made at once, awaited later by field (`calls.0.await`).
+        syn::Expr::Tuple(tuple) => tuple.elems.iter().any(asks_core),
         syn::Expr::Block(block) => tail(&block.block),
         syn::Expr::If(branch) => {
             tail(&branch.then_branch)
@@ -607,6 +609,11 @@ impl Answers {
         match expr {
             syn::Expr::Await(awaited) => self.is_answer(&awaited.base),
             syn::Expr::Paren(paren) => self.is_answer(&paren.expr),
+            // One of several calls made together (`calls.0.await` of `let calls = (…, …)`); a
+            // named field (`saved.profile` in `Ok(saved) =>`) is a value already answered.
+            syn::Expr::Field(field) if matches!(field.member, syn::Member::Unnamed(_)) => {
+                self.is_answer(&field.base)
+            }
             syn::Expr::Path(path) => path
                 .path
                 .get_ident()
@@ -1435,6 +1442,10 @@ fn load(&mut self, cx: &mut Context<Self>) {
             Err(_) => this.days_error = true,
         }
         let _ = core.request(calls::Save { value }).await;
+        let calls = (core.request(calls::Profile { name }), core.request(calls::Storm { name }));
+        let (profile, storm) = (calls.0.await, calls.1.await);
+        this.profile = profile.unwrap_or_default();
+        this.storm = storm.ok();
     });
 }
 "#;
@@ -1448,6 +1459,8 @@ fn load(&mut self, cx: &mut Context<Self>) {
                 ("dropped_failure", 19),
                 ("dropped_failure", 22),
                 ("dropped_failure", 24),
+                ("dropped_failure", 27),
+                ("dropped_failure", 28),
             ],
             "`joined_read` was never bound to a core call: only answers count"
         );
@@ -1488,6 +1501,11 @@ fn load(&mut self, cx: &mut Context<Self>) {
             this.profile = Some(answer);
         } else {
             log_warn("no profile");
+        }
+        let saved = core.request(calls::CachedProfile { name }).await;
+        match saved {
+            Ok(saved) => this.profile = saved.profile.unwrap_or_default(),
+            Err(cause) => failure("home", &cause),
         }
     });
 }

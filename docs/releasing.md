@@ -152,16 +152,17 @@ switch. KChess never initiates a restart while you are playing; **Restart and in
 Accounts, preferences and saved history remain in the profile folder. Development builds do not
 check for updates.
 
-The updater (`apps/gpui/src/updates.rs`) downloads the package it was installed from, checks it
-against `SHA256SUMS.txt`, whose Ed25519 signature (`SHA256SUMS.txt.sig`) must verify against the
-release key in `apps/gpui/update-key.pub`, and refuses one not signed as the running app is (a
-Developer ID build's update must pass `anchor apple generic` with the same team and bundle
-identifier, a Windows build's the same certificate; an ad hoc Mac build accepts a valid build of
-itself, ad hoc or Developer ID). It then replaces the `.app`, runs the NSIS installer silently
-(`--updated /S`), replaces the AppImage, or installs the `.deb` with `pkexec dpkg -i`. A download
-whose connection drops resumes from the bytes it has (`Range`), and downloads are kept from one
-start to the next: a checked package is used again, and one cut short carries on. The update
-check and the checksum files are tried three times after a dropped connection or a server error.
+The updater (`crates/kchess-updater`, which `apps/gpui/src/updates.rs` drives) downloads the package
+it was installed from, checks it against `SHA256SUMS.txt`, whose Ed25519 signature
+(`SHA256SUMS.txt.sig`) must verify against the release key in `apps/gpui/update-key.pub`, and
+refuses one not signed as the running app is (a Developer ID build's update must pass
+`anchor apple generic` with the same team and bundle identifier, a Windows build's the same
+certificate; an ad hoc Mac build accepts a valid build of itself, ad hoc or Developer ID). It then
+replaces the `.app`, runs the NSIS installer silently (`--updated /S`), replaces the AppImage, or
+installs the `.deb` with `pkexec dpkg -i`. A download whose connection drops resumes from the bytes
+it has (`Range`), and downloads are kept from one start to the next: a checked package is used
+again, and one cut short carries on. The update check and the checksum files are tried three times
+after a dropped connection or a server error.
 
 Each package also comes as **update patches** (`KChess-<version>-<platform>-<arch>.from-<old>.delta`),
 from each of the three newest published releases before it, written by `cargo xtask deltas` in
@@ -175,7 +176,7 @@ version when there is one, rebuilds the release from the installed files, checks
 stages it as the whole package's download would be (on Windows, `KChess-…-win-x64-update.exe`
 inside the patch is the installer without its files, which writes the files beside it). An
 installed file that is missing or changed, or any mismatch, downloads the whole package instead
-(`apps/gpui/src/updates/patch.rs`). The patches are signed with everything else through
+(`crates/kchess-updater/src/patch.rs`). The patches are signed with everything else through
 `SHA256SUMS.txt`; a failure to write them warns and costs only download size. What each update downloads, and
 the plan to send only the files that changed, is in
 [the updater measurements](benchmarks/2026-11-06-updater.md).

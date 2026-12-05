@@ -24,8 +24,7 @@ disallowed-methods = [
 ]
 
 # Untyped JSON stays where JSON is the right type, as rust-analyzer keeps `serde_json::Value` to
-# the edges of the LSP and Zed to its settings' raw edits and migrations (AGENTS.md, "Architecture
-# and regression ownership"). What crosses the core boundary, and what a frontend reads from it,
+# the edges of the LSP and Zed to its settings' raw edits and migrations. What crosses the core boundary, and what a frontend reads from it,
 # is a contract type, not a `Value` read by key. `serde_json::Map` and the `json!` macro are not
 # listed: schemars' `JsonSchema` derive, on every wire type, expands to both, and clippy reports
 # what a macro expands to. A crate whose job is JSON (the core reads Lichess and the store, the

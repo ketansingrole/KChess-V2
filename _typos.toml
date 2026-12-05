@@ -21,6 +21,8 @@ Cpy = "Cpy"
 seh = "seh"
 PN = "PN"
 numer = "numer"
+# `codesign --display` names an ad hoc signature `adhoc` (`flags=0x2(adhoc)`, the updater's tests).
+adhoc = "adhoc"
 # Lichess's API spells a broadcast round's study flag `writeable` (`/api/broadcast/my-rounds`).
 writeable = "writeable"
 # Chess notation: knight and bishop moves (`Nd2`, `Ba4`), a rook's file (`Rhe1`), a pocket's pawns.

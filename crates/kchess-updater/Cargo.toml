@@ -1,0 +1,47 @@
+[package]
+name = "kchess-updater"
+description = "How an installed KChess updates itself, without its window: the release feed, the package downloaded, checked against the signed checksums and the running app's signature, rebuilt from an update patch, and put in place of the installation."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# `Level` for the log lines, and the user agent the feed is asked with.
+kchess-contracts.workspace = true
+# The HTTP client with the process's TLS provider (`kchess_host::http`), and `KCHESS_*` switches.
+kchess-host.workspace = true
+# Versions, asset and install names, the signed checksums and update patches.
+kchess-delta.workspace = true
+serde.workspace = true
+# The release feed and its packages (the core's HTTP client), checked against the release's
+# SHA-256 sums; both already in Cargo.lock through the core.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "json", "http2", "gzip"] }
+sha2 = { version = "0.11", default-features = false }
+# A .deb of a patch's rebuilt files for the package manager (`patch.rs`; already in Cargo.lock
+# through the tooling).
+tar = { version = "0.4", default-features = false }
+# Each download runs on a Tokio runtime of its own, off the UI thread (`on_runtime`), and reports
+# its progress over a channel.
+tokio = { version = "1", features = ["rt", "time"] }
+futures = "0.3"
+# This user's cache folder, which downloads go to.
+dirs = "7"
+kchess-hack = { version = "0.1", path = "../kchess-hack" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Swapping an update's bundle with the installed one in one step (`renamex_np` behind rustix's
+# safe `renameat_with`); already in Cargo.lock.
+rustix = { version = "1", features = ["fs"] }
+
+[dev-dependencies]
+# The feed's releases as the tests serve them.
+serde_json.workspace = true
+# Release keys that sign the tests' checksums, as base64 (already in Cargo.lock through the core).
+ring = "0.17"
+base64 = "0.23"
+# How long the tests' servers wait for their client to hang up (`HANG_UP_WAIT`).
+kchess-testkit.workspace = true
+
+[lints]
+workspace = true
