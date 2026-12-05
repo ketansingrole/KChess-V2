@@ -298,7 +298,8 @@ async fn an_unreadable_connection_is_kept_rather_than_replaced() {
         .unwrap_err();
     assert_eq!(chosen.message, unreadable);
     let kept =
-        tokio::task::block_in_place(|| database.read(kchess_core::store::ai::connection)).unwrap();
+        tokio::task::block_in_place(|| database.read(kchess_core_store::store::ai::connection))
+            .unwrap();
     assert_eq!(kept.as_deref(), Some(damaged));
     core.close().await;
 }

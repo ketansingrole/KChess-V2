@@ -169,7 +169,7 @@ fn deep_games(profile: &Path) -> usize {
     )
     .expect("opens the database");
     let start = VariantPosition::new(Variant::Chess);
-    kchess_core::gamedb::deep::games(&db, kchess_domain::gamedb::structure_key(&start))
+    kchess_core_gamedb::gamedb::deep::games(&db, kchess_domain::gamedb::structure_key(&start))
         .expect("reads the index")
         .len()
 }

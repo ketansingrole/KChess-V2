@@ -15,8 +15,8 @@ use kchess_contracts::CoreEvent;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use kchess_core::engine::managed::{ManagedLocation, install_managed_engine};
 use kchess_core::host::{Host, Level};
+use kchess_core_engine::engine::managed::{ManagedLocation, install_managed_engine};
 
 struct Stderr;
 

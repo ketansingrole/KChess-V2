@@ -6,8 +6,8 @@ use std::sync::atomic::Ordering::SeqCst;
 use std::sync::{Arc, OnceLock, Weak};
 
 use kchess_contracts::{CoreEvent, HostReply, HostRequest};
-use kchess_core::store::{Database, games};
 use kchess_core::{Config, Core, Host, Level};
+use kchess_core_store::store::{Database, games};
 use rusqlite::Connection;
 use serde_json::json;
 
@@ -230,7 +230,7 @@ async fn a_start_that_ended_after_the_import_seals_on_the_next() {
         let database = Database::new(config, Arc::new(Sealer::default()));
         let data = database
             .write(|c| {
-                kchess_core::store::import::migrate(c)?;
+                kchess_core_store::store::import::migrate(c)?;
                 games::load_app_data(c.db)
             })
             .expect("imported");
@@ -274,7 +274,7 @@ async fn a_login_refused_at_every_start_is_given_up() {
     let legacy = earlier_database(&earlier);
     let dir = tempfile::tempdir().unwrap();
     // Each start tries, the importing one first.
-    for _ in 0..kchess_core::store::import::LEGACY_LOGIN_ATTEMPTS {
+    for _ in 0..kchess_core_store::store::import::LEGACY_LOGIN_ATTEMPTS {
         let (carol, sealed) = start(dir.path(), &legacy, usize::MAX).await;
         assert_eq!((carol["connected"].clone(), sealed), (json!(false), None));
         assert_eq!(plaintext(&legacy), 1);

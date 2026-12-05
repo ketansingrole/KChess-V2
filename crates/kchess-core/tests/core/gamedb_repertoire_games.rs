@@ -33,7 +33,7 @@ fn game(id: &str, white: &str, black: &str, date: &str, moves: &str, result: &st
 
 #[tokio::test]
 async fn your_games_show_where_they_left_the_repertoire() {
-    use kchess_core::store::games;
+    use kchess_core_store::store::games;
     let profile = tempfile::tempdir().expect("profile");
     let core =
         Core::open(Config::new(profile.path().to_path_buf()), support::host()).expect("opens");

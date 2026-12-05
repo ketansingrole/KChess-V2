@@ -86,14 +86,14 @@ async fn main() {
 // ---- Clients: before and after ----
 
 fn before_client(direct: bool) -> reqwest::Client {
-    let builder = kchess_core::lichess::client::http_client_builder().no_gzip();
+    let builder = kchess_core_lichess::lichess::client::http_client_builder().no_gzip();
     if direct { builder.no_proxy() } else { builder }
         .build()
         .expect("client")
 }
 
 fn after_client(direct: bool) -> reqwest::Client {
-    let builder = kchess_core::lichess::client::http_client_builder();
+    let builder = kchess_core_lichess::lichess::client::http_client_builder();
     if direct { builder.no_proxy() } else { builder }
         .build()
         .expect("client")
