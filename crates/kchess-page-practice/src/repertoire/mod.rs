@@ -49,9 +49,9 @@ use kchess_ui_board::game::OpeningChoice;
 use kchess_ui_nav::page::Page;
 use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, tab_bar_height};
 
-pub mod check;
+pub(crate) mod check;
 mod lines;
-pub mod your_games;
+pub(crate) mod your_games;
 use lines::*;
 
 /// Whether there are game databases but Your games, whether there is Your games, and each
@@ -189,7 +189,7 @@ impl Repertoire {
         ]
     }
 
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Repertoire {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Repertoire {
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let (move_box, typed) = crate::game::surface::MoveBox::new(Self::typed_move, window, cx);
         let study_select = cx.new(|cx| SelectState::new(Vec::<Choice>::new(), None, window, cx));
@@ -960,7 +960,7 @@ impl Repertoire {
     }
 
     /// What the trainer's buttons can do now; nothing before there is a study or opening.
-    pub fn actions(&self, cx: &App) -> Vec<RepertoireAction> {
+    pub(crate) fn actions(&self, cx: &App) -> Vec<RepertoireAction> {
         if self.studies.is_empty() && Self::opening(cx).is_none() {
             return Vec::new();
         }
@@ -1983,15 +1983,8 @@ fn check_items(
 }
 
 /// Practice → Repertoire on a study.
-pub fn train_study(id: String, window: &mut Window, cx: &mut App) {
+pub(crate) fn train_study(id: String, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::link::follow(kchess_ui_nav::link::Link::TrainStudy(id), window, cx);
-}
-
-/// Practice → Repertoire on a study's lines for `color`, every chapter, where its due lines
-/// come first (Home's Today's practice).
-pub fn review_study(id: String, color: Color, window: &mut Window, cx: &mut App) {
-    let link = kchess_ui_nav::link::Link::ReviewStudy { study: id, color };
-    kchess_ui_nav::link::follow(link, window, cx);
 }
 
 /// The repertoire the Openings tab drills next: study `id`'s, or with `color` its lines for that

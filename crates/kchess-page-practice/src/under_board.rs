@@ -14,19 +14,19 @@ const RANKS: &str = "12345678";
 
 /// The height the row takes under the board, kept whether or not it shows anything, so the
 /// board holds its size.
-pub fn height() -> Pixels {
+pub(crate) fn height() -> Pixels {
     widgets::STACK_GAP + widgets::PLAYER_LINE
 }
 
 /// A box in the move box's place for a square: a file, then a rank, answers at once, with no
 /// Return.
-pub struct SquareBox {
+pub(crate) struct SquareBox {
     input: Entity<InputState>,
 }
 
 impl SquareBox {
     /// A box that hands `typed` each square typed whole.
-    pub fn new<V: 'static>(
+    pub(crate) fn new<V: 'static>(
         typed: fn(&mut V, &str, &mut Context<V>),
         window: &mut Window,
         cx: &mut Context<V>,
@@ -50,12 +50,12 @@ impl SquareBox {
     }
 
     /// Whether the keys go to the box, so the page leaves them to it.
-    pub fn focused(&self, window: &Window, cx: &App) -> bool {
+    pub(crate) fn focused(&self, window: &Window, cx: &App) -> bool {
         self.input.read(cx).focus_handle(cx).is_focused(window)
     }
 
     /// Empty the box, as a run starts: a file left in it is no part of the new run.
-    pub fn clear(&self, window: &mut Window, cx: &mut App) {
+    pub(crate) fn clear(&self, window: &mut Window, cx: &mut App) {
         self.input
             .update(cx, |input, cx| input.set_value("", window, cx));
     }
@@ -82,7 +82,7 @@ fn square_typed(value: &str) -> (String, Option<String>) {
 
 /// The row: the square box (`square`, and whether a square may be typed now) and `voice` at its
 /// end; empty, at the same height, with neither.
-pub fn row(
+pub(crate) fn row(
     square: Option<(&SquareBox, bool)>,
     voice: Option<AnyElement>,
     palette: &Palette,
@@ -96,7 +96,7 @@ pub fn row(
 }
 
 /// The board with the row under it, and the voice line under that while it has something to say.
-pub fn column(
+pub(crate) fn column(
     id: &'static str,
     board_size: Pixels,
     board: impl IntoElement,

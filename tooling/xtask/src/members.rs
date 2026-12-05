@@ -303,6 +303,27 @@ mod tests {
         assert_eq!(APP_SOURCES.to_vec(), expected);
     }
 
+    /// Every page's root warns of a `pub` item no other crate can reach, which CI's
+    /// `-D warnings` refuses, so a page exports only what the app names: before this, Practice
+    /// exported 179 items where the app named about 23.
+    #[test]
+    fn every_page_root_warns_of_unreachable_pub() {
+        const WARN: &str = "#![warn(unreachable_pub)]";
+        let missing: Vec<&str> = ROLES
+            .iter()
+            .filter(|(_, role)| *role == Role::Page)
+            .map(|(name, _)| *name)
+            .filter(|name| {
+                let lib = crate::util::root().join(format!("crates/{name}/src/lib.rs"));
+                !std::fs::read_to_string(lib)
+                    .unwrap()
+                    .lines()
+                    .any(|line| line == WARN)
+            })
+            .collect();
+        assert!(missing.is_empty(), "{missing:?} lack {WARN:?}");
+    }
+
     #[test]
     fn the_app_sources_are_the_apps() {
         let manifest = crate::util::root()

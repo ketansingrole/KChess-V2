@@ -95,7 +95,7 @@ impl Scheduler {
     }
 
     /// The full budget, or at most two threads on battery power.
-    pub fn search_threads(&self) -> usize {
+    pub(crate) fn search_threads(&self) -> usize {
         if self.shared.power.on_battery() {
             self.shared.budget.min(2)
         } else {

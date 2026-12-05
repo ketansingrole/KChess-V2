@@ -977,7 +977,7 @@ pub fn pgn_review(game: &Game) -> Option<StoredReview> {
         judgments: None,
         accuracy: None,
         variant: None,
-        rest: serde_json::Map::new(),
+        rest: crate::records::review::Unread::default(),
     })
 }
 

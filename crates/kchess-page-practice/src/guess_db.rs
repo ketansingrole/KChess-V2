@@ -29,7 +29,7 @@ const LIST_HEIGHT: Pixels = px(216.);
 /// Under this width a row keeps White, Black and the result, as on the Database page.
 const NARROW: Pixels = px(720.);
 
-pub struct DatabaseFinder {
+pub(crate) struct DatabaseFinder {
     select: Entity<SelectState<Vec<Choice>>>,
     /// The databases in the picker, as (id, name).
     listed: Vec<(String, String)>,
@@ -50,7 +50,7 @@ pub struct DatabaseFinder {
 impl EventEmitter<Found> for DatabaseFinder {}
 
 impl DatabaseFinder {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> DatabaseFinder {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> DatabaseFinder {
         let select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let player = cx.new(|cx| InputState::new(window, cx).placeholder("Player"));
         let databases = cx.global::<GameDbHandle>().0.clone();

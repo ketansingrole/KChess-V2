@@ -20,7 +20,7 @@ use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
 
 /// `MOVE_GLYPHS`: the annotations a move can carry, by NAG.
-pub const MOVE_GLYPHS: [(i64, &str, &str); 6] = [
+pub(crate) const MOVE_GLYPHS: [(i64, &str, &str); 6] = [
     (1, "!", "Good move"),
     (2, "?", "Mistake"),
     (3, "!!", "Brilliant move"),
@@ -41,7 +41,7 @@ pub(super) fn with_glyph(nags: Option<&[u32]>, nag: Option<i64>) -> Option<Vec<u
 }
 
 /// The notes field and what it was last filled for.
-pub struct Notes {
+pub(crate) struct Notes {
     pub field: Entity<TextareaState>,
     /// Shown while being written, or while the move has a comment.
     pub editing: bool,

@@ -201,7 +201,7 @@ impl Lane {
 
     /// Runs `work` on this thread, opening the file first. Blocking: it must never run on an async
     /// executor thread.
-    pub fn run_here<T>(&self, work: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+    pub(crate) fn run_here<T>(&self, work: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
         let mut db = usable_connection(&self.connection, self.host.as_ref(), self.scope);
         if self.closed.load(Ordering::SeqCst) {
             return Err(CoreError::new(self.messages.closed));
@@ -278,7 +278,7 @@ impl Lane {
     /// the caller's task: a write that is only wanted while its caller is still current checks
     /// that here, after waiting its turn, and fails rather than writing.
     #[track_caller]
-    pub fn run_admitted<T, W, P>(
+    pub(crate) fn run_admitted<T, W, P>(
         self: &Arc<Self>,
         prepare: P,
     ) -> impl Future<Output = Result<T>> + use<T, W, P>

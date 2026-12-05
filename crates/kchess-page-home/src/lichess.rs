@@ -92,7 +92,7 @@ pub struct LichessActivity {
 }
 
 impl LichessActivity {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> LichessActivity {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> LichessActivity {
         let accounts = crate::accounts::handle(cx);
         let _accounts = cx.observe(&accounts, |this, accounts, cx| {
             let syncing = accounts.read(cx).working();

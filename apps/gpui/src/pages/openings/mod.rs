@@ -469,7 +469,7 @@ impl OpeningsPage {
 
     /// Practice → Repertoire on an opening.
     fn train(choice: OpeningChoice, window: &mut Window, cx: &mut App) {
-        crate::pages::practice::repertoire::train_opening(&choice, window, cx);
+        crate::pages::practice::train_opening(&choice, window, cx);
     }
 }
 

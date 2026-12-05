@@ -190,7 +190,7 @@ pub fn upgrade(path: &Path) -> Result<()> {
 
 /// An existing file to add games to, migrated and its position index built first (`deep`); WAL,
 /// so searches go on meanwhile.
-pub fn open_write(path: &Path) -> Result<Connection> {
+pub(crate) fn open_write(path: &Path) -> Result<Connection> {
     let db = opened(
         path,
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -239,7 +239,7 @@ pub fn finish(db: &Connection) -> Result<()> {
         .sql()
 }
 
-pub fn source_text(source: DatabaseSource) -> &'static str {
+pub(crate) fn source_text(source: DatabaseSource) -> &'static str {
     match source {
         DatabaseSource::Imported => "imported",
         DatabaseSource::Own => "own",
@@ -345,6 +345,44 @@ pub fn info(db: &Connection, id: &str, bytes: u64) -> Result<Option<DatabaseInfo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// FNV-1a over a migration's text: stable across Rust releases, unlike `DefaultHasher`, and
+    /// without carriage returns, which a Windows checkout may add.
+    fn fingerprint(sql: &str) -> u64 {
+        sql.bytes()
+            .filter(|byte| *byte != b'\r')
+            .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+                (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+            })
+    }
+
+    /// Each shipped migration's fingerprint, in order. A profile that ran one never runs it again,
+    /// so an edit to it reaches nobody who has it: append a new migration instead, and add its
+    /// fingerprint here.
+    const SHIPPED: &[u64] = &[
+        0xa2cce8d319ed292f,
+        0x982072161fa4a5a7,
+        0x2f920fa97018cfae,
+        0x9777480882d2892a,
+        0xe4516956e687eeec,
+    ];
+
+    #[test]
+    fn shipped_migrations_are_never_edited() {
+        let now: Vec<u64> = MIGRATIONS.iter().map(|sql| fingerprint(sql)).collect();
+        for (index, (shipped, now)) in SHIPPED.iter().zip(&now).enumerate() {
+            assert_eq!(
+                shipped, now,
+                "migration {index} changed after it shipped: undo the edit and append a new \
+                 migration instead (migrations are append-only)"
+            );
+        }
+        assert!(
+            SHIPPED.len() == now.len(),
+            "add the new migrations' fingerprints to SHIPPED: {:#x?}",
+            &now[SHIPPED.len().min(now.len())..]
+        );
+    }
 
     #[test]
     fn a_new_file_is_migrated_and_listed() {
