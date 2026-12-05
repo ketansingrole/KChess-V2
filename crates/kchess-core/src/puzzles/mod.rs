@@ -96,7 +96,7 @@ pub struct PuzzleService {
 /// for test profiles and fixtures, which cannot reach Lichess's database.
 pub fn write_database(data_dir: &Path, rows: &[queries::DbPuzzle]) -> Result<usize> {
     let db = Connection::open(data_dir.join("puzzles.db"))
-        .map_err(|e| CoreError::wrap("Could not open the puzzle database", e))?;
+        .map_err(|e| CoreError::wrap("Could not open the puzzle database.", e))?;
     queries::create_schema(&db)?;
     attempts::create_schema(&db)?;
     let count = queries::store_sample(&db, rows, &|| false)?;
@@ -109,7 +109,7 @@ pub fn write_database(data_dir: &Path, rows: &[queries::DbPuzzle]) -> Result<usi
 fn open(config: &Config, host: &dyn Host) -> Result<Connection> {
     let path = config.data_dir.join("puzzles.db");
     let db = Connection::open(&path)
-        .map_err(|e| CoreError::wrap("Could not open the puzzle database", e))?;
+        .map_err(|e| CoreError::wrap("Could not open the puzzle database.", e))?;
     db.execute_batch("PRAGMA busy_timeout = 5000;").sql()?;
     queries::create_schema(&db)?;
     attempts::create_schema(&db)?;

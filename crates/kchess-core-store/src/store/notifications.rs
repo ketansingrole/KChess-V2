@@ -76,8 +76,8 @@ fn change(
             version: VERSION,
             entries: entries.clone(),
         };
-        let value =
-            serde_json::to_value(&history).map_err(|e| CoreError::wrap("notifications", e))?;
+        let value = serde_json::to_value(&history)
+            .map_err(|e| CoreError::wrap("Could not save the notifications.", e))?;
         write_document(db, HISTORY, &value, TOO_LARGE)?;
     }
     Ok(entries)

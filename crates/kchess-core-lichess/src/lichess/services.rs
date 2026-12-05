@@ -59,7 +59,7 @@ impl Services {
         // simulation's requests to the network.
         let http = crate::net::Http::build(http_client_builder(), None, None, host.transport())
             .map_err(|cause| {
-                kchess_contracts::error::CoreError::new(format!("Could not start HTTP: {cause}"))
+                kchess_contracts::error::CoreError::wrap("Could not start a connection.", cause)
             })?;
         let meter: Arc<dyn crate::usage::Meter> = usage.clone();
         let policy = Policy::new(

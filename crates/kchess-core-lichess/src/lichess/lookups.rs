@@ -515,7 +515,7 @@ impl PositionLookups {
                 .write(
                     key,
                     &serde_json::to_value(&result).map_err(|cause| {
-                        CoreError::new(format!("Position lookup could not be saved: {cause}"))
+                        CoreError::wrap("Position lookup could not be saved.", cause)
                     })?,
                 )
                 .await?;

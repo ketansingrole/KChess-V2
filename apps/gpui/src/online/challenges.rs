@@ -81,7 +81,7 @@ impl OnlineState {
                 })
                 .await
             {
-                log(&format!("staying connected failed: {}", cause.message));
+                log(&format!("staying connected failed: {cause:#}"));
             }
             if account.is_empty() {
                 this.update(cx, |this, cx| {

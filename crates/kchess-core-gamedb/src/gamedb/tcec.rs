@@ -158,7 +158,7 @@ impl GameDbService {
             return Ok(import::Count::default());
         }
         std::fs::create_dir_all(&inner.dir)
-            .map_err(|e| CoreError::wrap("Could not create the databases folder", e))?;
+            .map_err(|e| CoreError::wrap("Could not create the databases folder.", e))?;
         let partial = Partial(inner.dir.join(format!("{ID}-{}.zip.partial", release.tag)));
         let expected = Expected {
             sha256: &release.sha256,
