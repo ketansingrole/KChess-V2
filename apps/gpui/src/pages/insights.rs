@@ -426,6 +426,8 @@ impl InsightsPage {
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
+        // A variant chosen from elsewhere joins the select now; the report's, once it comes.
+        kchess_ui::with_window(cx, Self::sync_variants);
         if self.account.is_empty() {
             // A report still on its way for the previous account must not land once there is none.
             self.loading.stop();
@@ -452,9 +454,10 @@ impl InsightsPage {
             "insights",
             |this: &mut Self| &mut this.loading,
             call,
-            |this, answer, _| {
+            |this, answer, cx| {
                 if let Ok(report) = answer {
                     this.report = Some(report);
+                    kchess_ui::with_window(cx, Self::sync_variants);
                 }
             },
         );
@@ -462,7 +465,7 @@ impl InsightsPage {
     }
 
     /// Standard, the variants the report names and the one chosen, refilled into the select when
-    /// they changed.
+    /// they changed: when a report comes or another is asked for.
     fn sync_variants(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = Self::chosen(&self.variant, cx);
         let mut keys = vec!["standard".to_string()];
@@ -541,6 +544,7 @@ impl InsightsPage {
                 .filter_map(|key| Variant::from_key(key))
                 .collect();
         }
+        kchess_ui::with_window(cx, Self::sync_variants);
         cx.notify();
     }
 
@@ -924,44 +928,162 @@ fn endgame_parts(
     .collect()
 }
 
+/// No saved online games: ways to get some.
+fn no_games(palette: &Palette) -> AnyElement {
+    widgets::card(palette)
+        .child(
+            widgets::empty_state(
+                icon("chart-pie"),
+                "No saved online games to explore",
+                None,
+                palette,
+            )
+            .child(
+                h_flex()
+                    .justify_center()
+                    .gap(px(8.))
+                    .mt(px(8.))
+                    .child(
+                        Button::new("insights-follow")
+                            .primary()
+                            .icon(icon("user-plus"))
+                            .label("Follow a player")
+                            .on_click(|_, window, cx| {
+                                crate::shell::open(Page::Friends, window, cx)
+                            }),
+                    )
+                    .child(
+                        Button::new("insights-analyse")
+                            .outline()
+                            .label("Analyse a PGN")
+                            .on_click(|_, window, cx| {
+                                crate::shell::open(Page::Analysis, window, cx)
+                            }),
+                    ),
+            ),
+        )
+        .into_any_element()
+}
+
+/// No finished games match the filters: where to sync more.
+fn no_match(palette: &Palette) -> AnyElement {
+    widgets::card(palette)
+        .child(
+            widgets::empty_state(
+                icon("chart-pie"),
+                "No finished games match",
+                Some("Sync games from History, or widen the filters".into()),
+                palette,
+            )
+            .child(
+                h_flex().justify_center().mt(px(8.)).child(
+                    Button::new("insights-history")
+                        .outline()
+                        .label("Open history")
+                        .on_click(|_, window, cx| crate::pages::history::open_lichess(window, cx)),
+                ),
+            ),
+        )
+        .into_any_element()
+}
+
+/// The results broken down by colour, speed, rating, length, clock, day, hour and ending.
+fn result_parts(report: &InsightsReport) -> Vec<(&'static str, Rows)> {
+    let bands = |bands: &[kchess_contracts::types::BandRecord]| -> Rows {
+        bands
+            .iter()
+            .map(|band| (band.label.clone(), record(&band.record)))
+            .collect()
+    };
+    vec![
+        (
+            "By colour",
+            vec![
+                ("White".into(), record(&report.by_color.white)),
+                ("Black".into(), record(&report.by_color.black)),
+            ],
+        ),
+        (
+            "By speed",
+            report
+                .by_speed
+                .iter()
+                .map(|entry| {
+                    let name = entry.speed.label();
+                    (name.to_string(), record(&entry.record))
+                })
+                .collect(),
+        ),
+        ("By opponent rating", bands(&report.by_opponent)),
+        ("By game length", bands(&report.by_length)),
+        ("By clock", by_clock(report.time_use.as_ref())),
+        (
+            "By day",
+            report
+                .by_weekday
+                .iter()
+                .enumerate()
+                .map(|(day, entry)| (WEEKDAYS[day % 7].to_string(), record(entry)))
+                .collect(),
+        ),
+        ("By time of day", by_time(&report.by_hour)),
+        (
+            "How games ended",
+            report
+                .endings
+                .iter()
+                .map(|entry| {
+                    (
+                        kchess_domain::records::games::status_label(&entry.status).to_string(),
+                        record(&entry.record),
+                    )
+                })
+                .collect(),
+        ),
+    ]
+}
+
+/// The openings played, with the best and weakest.
+fn openings_card(
+    openings: &[OpeningRecord],
+    best: Option<(String, String)>,
+    palette: &Palette,
+) -> Div {
+    widgets::card(palette)
+        .gap(px(8.))
+        .child(widgets::heading("Openings", palette))
+        .children(best.map(|(top, bottom)| {
+            widgets::hint(
+                format!("Best: {top} · weakest: {bottom} (at least 5 games)"),
+                palette,
+            )
+        }))
+        .when(openings.is_empty(), |list| {
+            list.child(widgets::hint(
+                "No opening has two synced games yet",
+                palette,
+            ))
+        })
+        .child(
+            h_flex()
+                .flex_wrap()
+                .gap_x(px(40.))
+                .children(openings.iter().map(|entry| {
+                    div().flex_1().min_w(px(360.)).child(widgets::result_row(
+                        entry.name.clone(),
+                        Some(format!("{} as White", entry.as_white)),
+                        record(&entry.record),
+                        palette,
+                    ))
+                })),
+        )
+}
+
 impl Render for InsightsPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let offered = self.offered.len();
-        self.sync_variants(window, cx);
-        let filters = h_flex()
-            .gap(px(8.))
-            .flex_wrap()
-            .when(offered > 1, |row| {
-                row.child(
-                    div()
-                        .w(px(180.))
-                        .child(Select::new(&self.account_select).accessibility_label("Account")),
-                )
-            })
-            .child(
-                div()
-                    .w(px(170.))
-                    .child(Select::new(&self.speed).accessibility_label("Speed")),
-            )
-            .child(
-                div()
-                    .w(px(150.))
-                    .child(Select::new(&self.period).accessibility_label("Period")),
-            )
-            .child(
-                div()
-                    .w(px(170.))
-                    .child(Select::new(&self.rated).accessibility_label("Rated or casual")),
-            )
-            // Only for an account with variant games.
-            .when(self.variant_keys.len() > 1, |row| {
-                row.child(
-                    div()
-                        .w(px(160.))
-                        .child(Select::new(&self.variant).accessibility_label("Variant")),
-                )
-            });
+        let filters = self.render_filters(offered);
         let report = self.report.clone();
         let total = report.as_ref().map_or(0., |report| report.total as f64);
         // The filters keep the top line, over the headline: beside it, they went under it once
@@ -977,39 +1099,7 @@ impl Render for InsightsPage {
                     .map(|report| headline(report, &palette)),
             );
         let body: AnyElement = if offered == 0 {
-            widgets::card(&palette)
-                .child(
-                    widgets::empty_state(
-                        icon("chart-pie"),
-                        "No saved online games to explore",
-                        None,
-                        &palette,
-                    )
-                    .child(
-                        h_flex()
-                            .justify_center()
-                            .gap(px(8.))
-                            .mt(px(8.))
-                            .child(
-                                Button::new("insights-follow")
-                                    .primary()
-                                    .icon(icon("user-plus"))
-                                    .label("Follow a player")
-                                    .on_click(|_, window, cx| {
-                                        crate::shell::open(Page::Friends, window, cx)
-                                    }),
-                            )
-                            .child(
-                                Button::new("insights-analyse")
-                                    .outline()
-                                    .label("Analyse a PGN")
-                                    .on_click(|_, window, cx| {
-                                        crate::shell::open(Page::Analysis, window, cx)
-                                    }),
-                            ),
-                    ),
-                )
-                .into_any_element()
+            no_games(&palette)
         } else if let Some(error) = self.loading.error().cloned() {
             widgets::card(&palette)
                 .gap(px(12.))
@@ -1045,26 +1135,7 @@ impl Render for InsightsPage {
                 ))
                 .into_any_element()
         } else if report.is_some() && total <= 0. {
-            widgets::card(&palette)
-                .child(
-                    widgets::empty_state(
-                        icon("chart-pie"),
-                        "No finished games match",
-                        Some("Sync games from History, or widen the filters".into()),
-                        &palette,
-                    )
-                    .child(
-                        h_flex().justify_center().mt(px(8.)).child(
-                            Button::new("insights-history")
-                                .outline()
-                                .label("Open history")
-                                .on_click(|_, window, cx| {
-                                    crate::pages::history::open_lichess(window, cx)
-                                }),
-                        ),
-                    ),
-                )
-                .into_any_element()
+            no_match(&palette)
         } else if let Some(report) = self.report.clone() {
             // A structure's games open in Your games, or in the downloaded player's database.
             let own = match self.player_database() {
@@ -1109,6 +1180,43 @@ impl Render for InsightsPage {
 }
 
 impl InsightsPage {
+    /// The account, speed, period, rated and variant filters.
+    fn render_filters(&self, offered: usize) -> Div {
+        h_flex()
+            .gap(px(8.))
+            .flex_wrap()
+            .when(offered > 1, |row| {
+                row.child(
+                    div()
+                        .w(px(180.))
+                        .child(Select::new(&self.account_select).accessibility_label("Account")),
+                )
+            })
+            .child(
+                div()
+                    .w(px(170.))
+                    .child(Select::new(&self.speed).accessibility_label("Speed")),
+            )
+            .child(
+                div()
+                    .w(px(150.))
+                    .child(Select::new(&self.period).accessibility_label("Period")),
+            )
+            .child(
+                div()
+                    .w(px(170.))
+                    .child(Select::new(&self.rated).accessibility_label("Rated or casual")),
+            )
+            // Only for an account with variant games.
+            .when(self.variant_keys.len() > 1, |row| {
+                row.child(
+                    div()
+                        .w(px(160.))
+                        .child(Select::new(&self.variant).accessibility_label("Variant")),
+                )
+            })
+    }
+
     /// The report's breakdowns; `own` is Your games, where a pawn structure's games open.
     fn breakdowns(
         &self,
@@ -1120,58 +1228,7 @@ impl InsightsPage {
     ) -> Div {
         // A downloaded player's report is theirs, not yours.
         let theirs = self.player_database().is_some();
-        let bands = |bands: &[kchess_contracts::types::BandRecord]| -> Rows {
-            bands
-                .iter()
-                .map(|band| (band.label.clone(), record(&band.record)))
-                .collect()
-        };
-        let parts: Vec<(&'static str, Rows)> = vec![
-            (
-                "By colour",
-                vec![
-                    ("White".into(), record(&report.by_color.white)),
-                    ("Black".into(), record(&report.by_color.black)),
-                ],
-            ),
-            (
-                "By speed",
-                report
-                    .by_speed
-                    .iter()
-                    .map(|entry| {
-                        let name = entry.speed.label();
-                        (name.to_string(), record(&entry.record))
-                    })
-                    .collect(),
-            ),
-            ("By opponent rating", bands(&report.by_opponent)),
-            ("By game length", bands(&report.by_length)),
-            ("By clock", by_clock(report.time_use.as_ref())),
-            (
-                "By day",
-                report
-                    .by_weekday
-                    .iter()
-                    .enumerate()
-                    .map(|(day, entry)| (WEEKDAYS[day % 7].to_string(), record(entry)))
-                    .collect(),
-            ),
-            ("By time of day", by_time(&report.by_hour)),
-            (
-                "How games ended",
-                report
-                    .endings
-                    .iter()
-                    .map(|entry| {
-                        (
-                            kchess_domain::records::games::status_label(&entry.status).to_string(),
-                            record(&entry.record),
-                        )
-                    })
-                    .collect(),
-            ),
-        ];
+        let parts = result_parts(report);
         // Without clocked games there is nothing to break down by clock.
         let parts: Vec<(&'static str, Vec<AnyElement>)> = parts
             .into_iter()
@@ -1217,36 +1274,7 @@ impl InsightsPage {
             .gap(px(16.))
             .child(h_flex().items_start().gap(px(16.)).children(column_list))
             .children(time_use(report.time_use.as_ref(), theirs, palette))
-            .child(
-                widgets::card(palette)
-                    .gap(px(8.))
-                    .child(widgets::heading("Openings", palette))
-                    .children(best.map(|(top, bottom)| {
-                        widgets::hint(
-                            format!("Best: {top} · weakest: {bottom} (at least 5 games)"),
-                            palette,
-                        )
-                    }))
-                    .when(openings.is_empty(), |list| {
-                        list.child(widgets::hint(
-                            "No opening has two synced games yet",
-                            palette,
-                        ))
-                    })
-                    .child(
-                        h_flex()
-                            .flex_wrap()
-                            .gap_x(px(40.))
-                            .children(openings.iter().map(|entry| {
-                                div().flex_1().min_w(px(360.)).child(widgets::result_row(
-                                    entry.name.clone(),
-                                    Some(format!("{} as White", entry.as_white)),
-                                    record(&entry.record),
-                                    palette,
-                                ))
-                            })),
-                    ),
-            )
+            .child(openings_card(openings, best, palette))
     }
 }
 

@@ -19,7 +19,7 @@ use std::time::Duration;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -551,17 +551,6 @@ impl FriendsPage {
         let profile = self.profiles.get(&key(&name)).cloned().unwrap_or_default();
         let presence = self.status.get(&key(&name)).cloned();
         let (games, stored) = accounts.stored(&name);
-        let (label, dot) = match &presence {
-            None => ("Status unknown", palette.text_muted),
-            Some(presence) if presence.playing => ("Playing now", palette.success),
-            Some(presence) if presence.online => ("Online", palette.success),
-            Some(_) => ("Offline", palette.border_accented),
-        };
-        let seen = presence
-            .as_ref()
-            .filter(|presence| !presence.online)
-            .and(profile.seen_at)
-            .map(|seen| format!(" · seen {}", ago(seen as f64)));
         let rating = |perf: &str| {
             profile
                 .perfs
@@ -574,10 +563,9 @@ impl FriendsPage {
             .get(&key(&name))
             .map(|versus| format!("{}W {}L {}D", versus.win, versus.loss, versus.draw));
         let playing = presence.as_ref().is_some_and(|presence| presence.playing);
-        let watched = name.clone();
         let synced = friend.last_synced_at.map(|at| at as f64);
         // Lichess has games the last sync did not download.
-        let mut new_badge = profile.has_games_since(friend.synced_play_time).then(|| {
+        let new_badge = profile.has_games_since(friend.synced_play_time).then(|| {
             div()
                 .id(("friend-new-games", index))
                 .test_support()
@@ -589,14 +577,6 @@ impl FriendsPage {
         });
         // Centred under their headings, a rating as its dash for none.
         let cell = |width: f32| div().w(px(width)).text_center();
-        let syncing = accounts.syncing();
-        let (sync_name, clear_name, remove_name, games_name, challenge_name) = (
-            name.clone(),
-            name.clone(),
-            name.clone(),
-            name.clone(),
-            name.clone(),
-        );
         h_flex()
             .id(("friend", index))
             .gap(px(12.))
@@ -605,54 +585,7 @@ impl FriendsPage {
             .border_t_1()
             .border_color(palette.border)
             .text_size(px(13.))
-            .child(
-                h_flex()
-                    .flex_1()
-                    .min_w(px(180.))
-                    .gap(px(8.))
-                    .child(widgets::initials(&name, 30., palette))
-                    .child(
-                        v_flex()
-                            .min_w_0()
-                            .child(
-                                h_flex()
-                                    .gap(px(8.))
-                                    .child(
-                                        div()
-                                            .id(("friend-name", index))
-                                            .test_support()
-                                            .role(Role::Link)
-                                            .keyboard_focus(palette.primary)
-                                            .aria_label(format!("@{name}"))
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .truncate()
-                                            .cursor_pointer()
-                                            .pressable_link()
-                                            .on_click({
-                                                let name = name.clone();
-                                                move |_, window, cx| {
-                                                    crate::pages::players::open_player(
-                                                        &name, window, cx,
-                                                    )
-                                                }
-                                            })
-                                            .child(format!("@{name}")),
-                                    )
-                                    .children(profile.title.clone().map(|title| {
-                                        widgets::badge(title, Look::Primary, palette)
-                                    })),
-                            )
-                            .child(
-                                h_flex()
-                                    .gap(px(8.))
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child(div().size(px(7.)).rounded_full().bg(dot))
-                                    .child(label)
-                                    .children(seen),
-                            ),
-                    ),
-            )
+            .child(self.render_identity(&name, index, palette))
             .child(
                 cell(60.)
                     .text_color(palette.text_muted)
@@ -666,163 +599,376 @@ impl FriendsPage {
                     .child(rating("classical")),
             )
             .child(cell(100.).child(versus.unwrap_or_else(|| "—".into())))
+            .child(synced_column(
+                games,
+                stored,
+                synced,
+                new_badge.map(IntoElement::into_any_element),
+                palette,
+            ))
+            .child(friend_actions(
+                friend,
+                index,
+                playing,
+                (games, stored),
+                accounts.syncing(),
+            ))
+            .into_any_element()
+    }
+
+    /// A followed player's name, title and presence.
+    fn render_identity(&self, name: &str, index: usize, palette: &Palette) -> Div {
+        let profile = self.profiles.get(&key(name)).cloned().unwrap_or_default();
+        let presence = self.status.get(&key(name)).cloned();
+        let (label, dot) = match &presence {
+            None => ("Status unknown", palette.text_muted),
+            Some(presence) if presence.playing => ("Playing now", palette.success),
+            Some(presence) if presence.online => ("Online", palette.success),
+            Some(_) => ("Offline", palette.border_accented),
+        };
+        let seen = presence
+            .as_ref()
+            .filter(|presence| !presence.online)
+            .and(profile.seen_at)
+            .map(|seen| format!(" · seen {}", ago(seen as f64)));
+        h_flex()
+            .flex_1()
+            .min_w(px(180.))
+            .gap(px(8.))
+            .child(widgets::initials(name, 30., palette))
             .child(
                 v_flex()
-                    .w(px(130.))
-                    .when(games > 0., |column| {
-                        column
-                            .child(
-                                h_flex()
-                                    .gap(px(6.))
-                                    .child(widgets::format_counted(games, "game", "games"))
-                                    .children(new_badge.take()),
-                            )
+                    .min_w_0()
+                    .child(
+                        h_flex()
+                            .gap(px(8.))
                             .child(
                                 div()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child(match synced {
-                                        Some(at) => format!(
-                                            "{} · {}",
-                                            widgets::format_bytes(stored),
-                                            ago(at)
-                                        ),
-                                        None => widgets::format_bytes(stored),
-                                    }),
+                                    .id(("friend-name", index))
+                                    .test_support()
+                                    .role(Role::Link)
+                                    .keyboard_focus(palette.primary)
+                                    .aria_label(format!("@{name}"))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .truncate()
+                                    .cursor_pointer()
+                                    .pressable_link()
+                                    .on_click({
+                                        let name = name.to_string();
+                                        move |_, window, cx| {
+                                            crate::pages::players::open_player(&name, window, cx)
+                                        }
+                                    })
+                                    .child(format!("@{name}")),
                             )
-                    })
-                    .when(games <= 0., |column| match synced {
-                        // Synced, with nothing to keep: when, as for a player with games.
-                        Some(at) => column
-                            .child(
-                                h_flex()
-                                    .gap(px(6.))
-                                    .child("No games")
-                                    .children(new_badge.take()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child(ago(at)),
+                            .children(
+                                profile
+                                    .title
+                                    .clone()
+                                    .map(|title| widgets::badge(title, Look::Primary, palette)),
                             ),
-                        None => column.child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(palette.text_muted)
-                                .child("Not synced"),
-                        ),
+                    )
+                    .child(
+                        h_flex()
+                            .gap(px(8.))
+                            .text_size(px(12.))
+                            .text_color(palette.text_muted)
+                            .child(div().size(px(7.)).rounded_full().bg(dot))
+                            .child(label)
+                            .children(seen),
+                    ),
+            )
+    }
+}
+
+/// How many of a player's games are kept and when they were synced, or that they never were.
+fn synced_column(
+    games: f64,
+    stored: f64,
+    synced: Option<f64>,
+    mut new_badge: Option<AnyElement>,
+    palette: &Palette,
+) -> Div {
+    v_flex()
+        .w(px(130.))
+        .when(games > 0., |column| {
+            column
+                .child(
+                    h_flex()
+                        .gap(px(6.))
+                        .child(widgets::format_counted(games, "game", "games"))
+                        .children(new_badge.take()),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .child(match synced {
+                            Some(at) => format!("{} · {}", widgets::format_bytes(stored), ago(at)),
+                            None => widgets::format_bytes(stored),
+                        }),
+                )
+        })
+        .when(games <= 0., |column| match synced {
+            // Synced, with nothing to keep: when, as for a player with games.
+            Some(at) => column
+                .child(
+                    h_flex()
+                        .gap(px(6.))
+                        .child("No games")
+                        .children(new_badge.take()),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .child(ago(at)),
+                ),
+            None => column.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child("Not synced"),
+            ),
+        })
+}
+
+/// What to do with a followed player: watch, alerts, challenge, their games and more.
+fn friend_actions(
+    friend: &Account,
+    index: usize,
+    playing: bool,
+    (games, stored): (f64, f64),
+    syncing: bool,
+) -> Div {
+    let name = friend.username.clone();
+    let (watched, challenge_name, games_name, more_name) =
+        (name.clone(), name.clone(), name.clone(), name.clone());
+    h_flex()
+        .w(px(218.))
+        .justify_end()
+        .gap(px(4.))
+        // Lichess finds the game they are playing.
+        .when(playing, |row| {
+            row.child(
+                Button::new(("friend-watch", index))
+                    .small()
+                    .outline()
+                    .icon(icon("tv"))
+                    .label("Watch")
+                    .on_click(move |_, window, cx| {
+                        crate::pages::watch::watch_player(&watched, window, cx)
+                    }),
+            )
+        })
+        .child({
+            let (name, on) = (name.clone(), friend.game_alerts);
+            Button::new(("friend-alerts", index))
+                .small()
+                .ghost()
+                .icon(icon(if on { "bell-ring" } else { "bell" }))
+                .accessibility_label(if on {
+                    "Stop alerts when they play"
+                } else {
+                    "Alert me when they play"
+                })
+                .on_click(move |_, window, cx| {
+                    let name = name.clone();
+                    crate::accounts::handle(cx).update(cx, |accounts, cx| {
+                        accounts.set_game_alerts(name, !on, window, cx)
+                    })
+                })
+        })
+        .child(
+            Button::new(("friend-challenge", index))
+                .small()
+                .ghost()
+                .icon(icon("swords"))
+                .label("Challenge")
+                .on_click(move |_, window, cx| {
+                    crate::pages::online::challenge(&challenge_name, window, cx)
+                }),
+        )
+        .child(
+            Button::new(("friend-games", index))
+                .small()
+                .ghost()
+                .icon(icon("history"))
+                .label("Games")
+                .disabled(games <= 0.)
+                .on_click(move |_, window, cx| {
+                    crate::pages::history::open_account(&games_name, window, cx)
+                }),
+        )
+        .child(
+            Button::new(("friend-more", index))
+                .small()
+                .ghost()
+                .icon(icon("ellipsis"))
+                .accessibility_label("More")
+                .dropdown_menu(move |menu, _, _| {
+                    more_menu(menu, &more_name, (games, stored), syncing)
+                }),
+        )
+}
+
+/// A followed player's more menu: sync, clear their data, or remove them.
+fn more_menu(menu: PopupMenu, name: &str, (games, stored): (f64, f64), syncing: bool) -> PopupMenu {
+    let (sync_name, clear_name, remove_name) =
+        (name.to_string(), name.to_string(), name.to_string());
+    menu.item(
+        PopupMenuItem::new("Sync")
+            .icon(icon("refresh-cw"))
+            .disabled(syncing)
+            .on_click(move |_, window, cx| {
+                let name = sync_name.clone();
+                crate::accounts::handle(cx)
+                    .update(cx, |accounts, cx| accounts.sync(Some(name), window, cx))
+            }),
+    )
+    .item(
+        PopupMenuItem::new("Clear data")
+            .icon(icon("eraser"))
+            .disabled(games <= 0. && stored <= 0.)
+            .on_click(move |_, window, cx| {
+                FriendsPage::ask_clear(clear_name.clone(), games, stored, window, cx)
+            }),
+    )
+    .separator()
+    .item(
+        PopupMenuItem::new("Remove")
+            .icon(icon("user-minus"))
+            .on_click(move |_, window, cx| {
+                FriendsPage::ask_remove(remove_name.clone(), games, stored, window, cx)
+            }),
+    )
+}
+
+impl FriendsPage {
+    /// Importing followed players, and syncing them all.
+    fn header_actions(
+        &self,
+        friends: &[Account],
+        accounts: &Accounts,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        let syncing = accounts.syncing();
+        let new_games = friends
+            .iter()
+            .filter(|friend| {
+                self.profiles
+                    .get(&key(&friend.username))
+                    .is_some_and(|profile| profile.has_games_since(friend.synced_play_time))
+            })
+            .count();
+        let has_connected = !accounts.connected().is_empty();
+        let mut actions = Vec::new();
+        if has_connected {
+            actions.push(
+                Button::new("friends-import")
+                    .outline()
+                    .icon(icon("download"))
+                    .label("Import from Lichess")
+                    .tooltip("Adds players without downloading their games")
+                    .on_click(cx.listener(|this, _, window, cx| this.open_import(window, cx)))
+                    .into_any_element(),
+            );
+        }
+        if !friends.is_empty() {
+            actions.push(
+                Button::new("friends-sync")
+                    .outline()
+                    .icon(icon("refresh-cw"))
+                    .label(match new_games {
+                        0 => "Sync all".to_string(),
+                        count => format!("Sync all · {count} new"),
+                    })
+                    .when(new_games > 0, |button| {
+                        button.tooltip(match new_games {
+                            1 => "1 player has new games".to_string(),
+                            count => format!("{count} players have new games"),
+                        })
+                    })
+                    .loading(syncing)
+                    .disabled(syncing)
+                    .on_click(|_, window, cx| sync_all(window, cx))
+                    .into_any_element(),
+            );
+        }
+        actions
+    }
+
+    /// The followed players' counts, then their table.
+    fn render_list(
+        &self,
+        friends: &[Account],
+        accounts: &Accounts,
+        palette: &Palette,
+    ) -> AnyElement {
+        let online_count = friends
+            .iter()
+            .filter(|friend| rank(&friend.username, &self.status) < 2)
+            .count();
+        let (stored, downloaded) = friends
+            .iter()
+            .fold((0., 0.), |(stored, downloaded), friend| {
+                let name = friend.username.as_str();
+                (
+                    stored + accounts.stored(name).1,
+                    downloaded + accounts.downloaded(name),
+                )
+            });
+        let head_cell =
+            |text: &'static str, width: f32| div().w(px(width)).text_center().child(text);
+        v_flex()
+            .gap(px(8.))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .text_size(px(13.))
+                    .text_color(palette.text_muted)
+                    .child(format!(
+                        "{} {} · {online_count} online · {} on this computer · {} downloaded",
+                        widgets::format_count(friends.len() as f64),
+                        if friends.len() == 1 {
+                            "player"
+                        } else {
+                            "players"
+                        },
+                        widgets::format_bytes(stored),
+                        widgets::format_bytes(downloaded)
+                    ))
+                    .when(self.loading, |row| {
+                        row.child(crate::widgets::spinner(px(14.)))
                     }),
             )
             .child(
-                h_flex()
-                    .w(px(218.))
-                    .justify_end()
-                    .gap(px(4.))
-                    // Lichess finds the game they are playing.
-                    .when(playing, |row| {
-                        row.child(
-                            Button::new(("friend-watch", index))
-                                .small()
-                                .outline()
-                                .icon(icon("tv"))
-                                .label("Watch")
-                                .on_click(move |_, window, cx| {
-                                    crate::pages::watch::watch_player(&watched, window, cx)
-                                }),
-                        )
-                    })
-                    .child({
-                        let (name, on) = (name.clone(), friend.game_alerts);
-                        Button::new(("friend-alerts", index))
-                            .small()
-                            .ghost()
-                            .icon(icon(if on { "bell-ring" } else { "bell" }))
-                            .accessibility_label(if on {
-                                "Stop alerts when they play"
-                            } else {
-                                "Alert me when they play"
-                            })
-                            .on_click(move |_, window, cx| {
-                                let name = name.clone();
-                                crate::accounts::handle(cx).update(cx, |accounts, cx| {
-                                    accounts.set_game_alerts(name, !on, window, cx)
-                                })
-                            })
-                    })
+                widgets::card(palette)
+                    .p(px(0.))
                     .child(
-                        Button::new(("friend-challenge", index))
-                            .small()
-                            .ghost()
-                            .icon(icon("swords"))
-                            .label("Challenge")
-                            .on_click(move |_, window, cx| {
-                                crate::pages::online::challenge(&challenge_name, window, cx)
-                            }),
+                        h_flex()
+                            .gap(px(12.))
+                            .px(px(12.))
+                            .py(px(8.))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(palette.text_muted)
+                            .border_b_1()
+                            .border_color(palette.border)
+                            .child(div().flex_1().min_w(px(180.)).child("Player"))
+                            .child(head_cell("Bullet", 60.))
+                            .child(head_cell("Blitz", 60.))
+                            .child(head_cell("Rapid", 60.))
+                            .child(head_cell("Classical", 70.))
+                            .child(head_cell("You vs them", 100.))
+                            .child(div().w(px(130.)).child("Synced"))
+                            .child(div().w(px(218.))),
                     )
-                    .child(
-                        Button::new(("friend-games", index))
-                            .small()
-                            .ghost()
-                            .icon(icon("history"))
-                            .label("Games")
-                            .disabled(games <= 0.)
-                            .on_click(move |_, window, cx| {
-                                crate::pages::history::open_account(&games_name, window, cx)
-                            }),
-                    )
-                    .child(
-                        Button::new(("friend-more", index))
-                            .small()
-                            .ghost()
-                            .icon(icon("ellipsis"))
-                            .accessibility_label("More")
-                            .dropdown_menu(move |menu, _, _| {
-                                let (sync_name, clear_name, remove_name) =
-                                    (sync_name.clone(), clear_name.clone(), remove_name.clone());
-                                menu.item(
-                                    PopupMenuItem::new("Sync")
-                                        .icon(icon("refresh-cw"))
-                                        .disabled(syncing)
-                                        .on_click(move |_, window, cx| {
-                                            let name = sync_name.clone();
-                                            crate::accounts::handle(cx).update(
-                                                cx,
-                                                |accounts, cx| {
-                                                    accounts.sync(Some(name), window, cx)
-                                                },
-                                            )
-                                        }),
-                                )
-                                .item(
-                                    PopupMenuItem::new("Clear data")
-                                        .icon(icon("eraser"))
-                                        .disabled(games <= 0. && stored <= 0.)
-                                        .on_click(move |_, window, cx| {
-                                            Self::ask_clear(
-                                                clear_name.clone(),
-                                                games,
-                                                stored,
-                                                window,
-                                                cx,
-                                            )
-                                        }),
-                                )
-                                .separator()
-                                .item(
-                                    PopupMenuItem::new("Remove")
-                                        .icon(icon("user-minus"))
-                                        .on_click(move |_, window, cx| {
-                                            Self::ask_remove(
-                                                remove_name.clone(),
-                                                games,
-                                                stored,
-                                                window,
-                                                cx,
-                                            )
-                                        }),
-                                )
-                            }),
+                    .children(
+                        friends
+                            .iter()
+                            .enumerate()
+                            .map(|(index, friend)| self.row(friend, accounts, index, palette)),
                     ),
             )
             .into_any_element()
@@ -876,129 +1022,26 @@ impl Render for FriendsPage {
                 rank(&friend.username, &self.status),
             )
         });
-        let online_count = friends
-            .iter()
-            .filter(|friend| rank(&friend.username, &self.status) < 2)
-            .count();
-        let (stored, downloaded) = friends
-            .iter()
-            .fold((0., 0.), |(stored, downloaded), friend| {
-                let name = friend.username.as_str();
-                (
-                    stored + accounts.stored(name).1,
-                    downloaded + accounts.downloaded(name),
-                )
-            });
-        let syncing = accounts.syncing();
-        let new_games = friends
-            .iter()
-            .filter(|friend| {
-                self.profiles
-                    .get(&key(&friend.username))
-                    .is_some_and(|profile| profile.has_games_since(friend.synced_play_time))
-            })
-            .count();
-        let has_connected = !accounts.connected().is_empty();
         // As Players' search: the field centred; the page's actions above the players, at the right.
-        let mut actions = Vec::new();
-        if has_connected {
-            actions.push(
-                Button::new("friends-import")
-                    .outline()
-                    .icon(icon("download"))
-                    .label("Import from Lichess")
-                    .tooltip("Adds players without downloading their games")
-                    .on_click(cx.listener(|this, _, window, cx| this.open_import(window, cx)))
-                    .into_any_element(),
-            );
-        }
-        if !friends.is_empty() {
-            actions.push(
-                Button::new("friends-sync")
-                    .outline()
-                    .icon(icon("refresh-cw"))
-                    .label(match new_games {
-                        0 => "Sync all".to_string(),
-                        count => format!("Sync all · {count} new"),
-                    })
-                    .when(new_games > 0, |button| {
-                        button.tooltip(match new_games {
-                            1 => "1 player has new games".to_string(),
-                            count => format!("{count} players have new games"),
-                        })
-                    })
-                    .loading(syncing)
-                    .disabled(syncing)
-                    .on_click(|_, window, cx| sync_all(window, cx))
-                    .into_any_element(),
-            );
-        }
+        let actions = self.header_actions(&friends, accounts, cx);
         let header = v_flex()
             .gap(px(12.))
             .child(crate::player_search::centred_search(search, None))
             .when(!actions.is_empty(), |header| {
                 header.child(h_flex().justify_end().gap(px(8.)).children(actions))
             });
-        let body =
-            if friends.is_empty() {
-                widgets::card(&palette)
-                    .child(widgets::empty_state(
-                        icon("users"),
-                        "Follow your first player",
-                        None,
-                        &palette,
-                    ))
-                    .into_any_element()
-            } else {
-                let head_cell =
-                    |text: &'static str, width: f32| div().w(px(width)).text_center().child(text);
-                v_flex()
-                .gap(px(8.))
-                .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .text_size(px(13.))
-                        .text_color(palette.text_muted)
-                        .child(format!(
-                            "{} {} · {online_count} online · {} on this computer · {} downloaded",
-                            widgets::format_count(friends.len() as f64),
-                            if friends.len() == 1 { "player" } else { "players" },
-                            widgets::format_bytes(stored),
-                            widgets::format_bytes(downloaded)
-                        ))
-                        .when(self.loading, |row| row.child(crate::widgets::spinner(px(14.)))),
-                )
-                .child(
-                    widgets::card(&palette)
-                        .p(px(0.))
-                        .child(
-                            h_flex()
-                                .gap(px(12.))
-                                .px(px(12.))
-                                .py(px(8.))
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(palette.text_muted)
-                                .border_b_1()
-                                .border_color(palette.border)
-                                .child(div().flex_1().min_w(px(180.)).child("Player"))
-                                .child(head_cell("Bullet", 60.))
-                                .child(head_cell("Blitz", 60.))
-                                .child(head_cell("Rapid", 60.))
-                                .child(head_cell("Classical", 70.))
-                                .child(head_cell("You vs them", 100.))
-                                .child(div().w(px(130.)).child("Synced"))
-                                .child(div().w(px(218.))),
-                        )
-                        .children(
-                            friends
-                                .iter()
-                                .enumerate()
-                                .map(|(index, friend)| self.row(friend, accounts, index, &palette)),
-                        ),
-                )
+        let body = if friends.is_empty() {
+            widgets::card(&palette)
+                .child(widgets::empty_state(
+                    icon("users"),
+                    "Follow your first player",
+                    None,
+                    &palette,
+                ))
                 .into_any_element()
-            };
+        } else {
+            self.render_list(&friends, accounts, &palette)
+        };
         div()
             .id("friends-page")
             .track_focus(&self.focus)

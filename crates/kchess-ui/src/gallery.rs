@@ -104,6 +104,20 @@ fn pills() -> Vec<Pill> {
 
 /// This crate's widgets, each in the states the pages draw it in.
 pub fn samples() -> Vec<Sample> {
+    [
+        text_samples(),
+        badge_and_button_samples(),
+        pill_samples(),
+        status_samples(),
+        surface_samples(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// Headings, hints and details.
+fn text_samples() -> Vec<Sample> {
     vec![
         Sample {
             group: "Text",
@@ -131,6 +145,12 @@ pub fn samples() -> Vec<Sample> {
             name: "Dotted details",
             draw: |_| widgets::dotted(["3+2", "Rated", "Blitz"]).into_any_element(),
         },
+    ]
+}
+
+/// Badges and buttons.
+fn badge_and_button_samples() -> Vec<Sample> {
+    vec![
         Sample {
             group: "Badges",
             name: "Every look",
@@ -174,6 +194,12 @@ pub fn samples() -> Vec<Sample> {
                     .into_any_element()
             },
         },
+    ]
+}
+
+/// Pills in each of their forms.
+fn pill_samples() -> Vec<Sample> {
+    vec![
         Sample {
             group: "Pills",
             name: "Tabs",
@@ -213,6 +239,12 @@ pub fn samples() -> Vec<Sample> {
                     .into_any_element()
             },
         },
+    ]
+}
+
+/// Status banners and loading states.
+fn status_samples() -> Vec<Sample> {
+    vec![
         Sample {
             group: "Status",
             name: "Banners in every tone",
@@ -275,6 +307,12 @@ pub fn samples() -> Vec<Sample> {
                     .into_any_element()
             },
         },
+    ]
+}
+
+/// Surfaces and results.
+fn surface_samples() -> Vec<Sample> {
+    vec![
         Sample {
             group: "Surfaces",
             name: "Card and side panel",

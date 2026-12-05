@@ -166,6 +166,185 @@ impl LineChart {
     }
 }
 
+/// What the canvas paints: each point's x, each series' colour, area and ys, the grid lines' ys
+/// and the hovered point.
+type Painted = (
+    Vec<f32>,
+    Vec<(Hsla, bool, Vec<Option<f32>>)>,
+    Vec<f32>,
+    Option<usize>,
+);
+
+impl LineChart {
+    /// An axis label, placed by its caller.
+    fn label(text: String, palette: &Palette) -> Div {
+        div()
+            .absolute()
+            .text_size(px(11.))
+            .text_color(palette.text_muted)
+            .child(text)
+    }
+
+    /// The value labels left of the plot, one for each grid line.
+    fn y_labels(&self, ticks: &[f64], tick_ys: &[f32], palette: &Palette) -> Vec<Div> {
+        ticks
+            .iter()
+            .zip(tick_ys)
+            .map(|(tick, y)| {
+                Self::label((self.format)(*tick), palette)
+                    .w(px(LEFT - 6.))
+                    .left_0()
+                    .top(px(y - 7.))
+                    .text_right()
+            })
+            .collect()
+    }
+
+    /// The date labels under the plot.
+    fn x_labels(&self, width: f32, height: f32, palette: &Palette) -> Vec<Div> {
+        let ticks_x = self.date_ticks();
+        let last_tick = ticks_x.last().copied();
+        // The first and last dates end at the plot's edges; the others are centred.
+        ticks_x
+            .into_iter()
+            .map(|index| {
+                let x = self.x(index, width);
+                let text = Self::label(self.dates[index].short.to_string(), palette)
+                    .w(px(60.))
+                    .top(px(height - BOTTOM + 4.))
+                    .flex();
+                if index == 0 {
+                    text.left(px(x - 8.)).justify_start()
+                } else if Some(index) == last_tick {
+                    text.left(px(x - 52.)).justify_end()
+                } else {
+                    text.left(px(x - 30.)).justify_center()
+                }
+            })
+            .collect()
+    }
+
+    /// The tooltip of the point at `index`, drawn at `at` beside the crosshair.
+    fn tooltip(&self, index: usize, at: f32, width: f32, palette: &Palette) -> Div {
+        let date = self.dates[index].long.clone();
+        let single = self.series.len() == 1 && self.series[0].name.is_empty();
+        let flip = at > (LEFT + width - RIGHT) / 2.;
+        let tip = v_flex()
+            .absolute()
+            .top(px(TOP))
+            .when_flip(flip, at, width)
+            .gap(px(2.))
+            .px(px(8.))
+            .py(px(4.))
+            .rounded(radii::BOX)
+            .border_1()
+            .border_color(palette.border)
+            .bg(palette.elevated)
+            .text_size(px(12.));
+        if single {
+            let value = self.series[0].values[index].unwrap_or_default();
+            return tip
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child((self.format)(value)),
+                )
+                .child(div().text_color(palette.text_muted).child(date));
+        }
+        // The date, then each series with a value that day.
+        tip.min_w(px(140.))
+            .child(div().text_color(palette.text_muted).child(date))
+            .children(self.series.iter().filter_map(|series| {
+                let value = series.values.get(index).copied().flatten()?;
+                Some(
+                    h_flex()
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .size(px(10.))
+                                .rounded(radii::SMALL)
+                                .bg(series.color.unwrap_or(palette.primary)),
+                        )
+                        .child(div().flex_1().child(series.name.clone()))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child((self.format)(value)),
+                        ),
+                )
+            }))
+    }
+}
+
+/// Paints the grid, the axis, each series' runs and the hovered crosshair into `bounds`.
+fn paint_chart(bounds: Bounds<Pixels>, painted: &Painted, border: Hsla, window: &mut Window) {
+    let (xs, lines, tick_ys, hovered) = painted;
+    let origin = bounds.origin;
+    let at = |x: f32, y: f32| point(origin.x + px(x), origin.y + px(y));
+    let right = bounds.size.width.as_f32() - RIGHT;
+    let bottom = bounds.size.height.as_f32() - BOTTOM;
+    for y in tick_ys {
+        window.paint_quad(fill(
+            Bounds::new(at(LEFT, *y), size(px(right - LEFT), px(1.))),
+            tint(border, 60.),
+        ));
+    }
+    window.paint_quad(fill(
+        Bounds::new(at(LEFT, bottom), size(px(right - LEFT), px(1.))),
+        border,
+    ));
+    for (color, area, ys) in lines {
+        for run in runs(ys) {
+            if run.len() < 2 {
+                continue;
+            }
+            if *area {
+                let mut path = PathBuilder::fill();
+                path.move_to(at(xs[run[0].0], bottom));
+                for (index, y) in &run {
+                    path.line_to(at(xs[*index], *y));
+                }
+                path.line_to(at(xs[run[run.len() - 1].0], bottom));
+                path.close();
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, color.opacity(0.14));
+                }
+            }
+            let mut line = PathBuilder::stroke(px(2.));
+            line.move_to(at(xs[run[0].0], run[0].1));
+            for (index, y) in run.iter().skip(1) {
+                line.line_to(at(xs[*index], *y));
+            }
+            if let Ok(path) = line.build() {
+                window.paint_path(path, *color);
+            }
+        }
+    }
+    if let Some(index) = hovered {
+        let x = xs[*index];
+        window.paint_quad(fill(
+            Bounds::new(at(x, TOP), size(px(1.), px(bottom - TOP))),
+            border,
+        ));
+        let radius = 4.;
+        for (color, _, ys) in lines {
+            let Some(Some(y)) = ys.get(*index) else {
+                continue;
+            };
+            window.paint_quad(
+                fill(
+                    Bounds::new(
+                        at(x - radius, y - radius),
+                        size(px(radius * 2.), px(radius * 2.)),
+                    ),
+                    *color,
+                )
+                .corner_radii(px(radius)),
+            );
+        }
+    }
+}
+
 impl Render for LineChart {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
@@ -189,88 +368,10 @@ impl Render for LineChart {
         let tick_ys: Vec<f32> = ticks.iter().map(|tick| self.y(*tick, height)).collect();
         let hovered = self.hovered.filter(|index| *index < count);
         let border = palette.border;
-        let label = |text: String| {
-            div()
-                .absolute()
-                .text_size(px(11.))
-                .text_color(palette.text_muted)
-                .child(text)
-        };
-        let y_labels = ticks.iter().zip(&tick_ys).map(|(tick, y)| {
-            label((self.format)(*tick))
-                .w(px(LEFT - 6.))
-                .left_0()
-                .top(px(y - 7.))
-                .text_right()
-        });
-        let ticks_x = self.date_ticks();
-        let last_tick = ticks_x.last().copied();
-        // The first and last dates end at the plot's edges; the others are centred.
-        let x_labels = ticks_x.into_iter().map(|index| {
-            let x = self.x(index, width);
-            let text = label(self.dates[index].short.to_string())
-                .w(px(60.))
-                .top(px(height - BOTTOM + 4.))
-                .flex();
-            if index == 0 {
-                text.left(px(x - 8.)).justify_start()
-            } else if Some(index) == last_tick {
-                text.left(px(x - 52.)).justify_end()
-            } else {
-                text.left(px(x - 30.)).justify_center()
-            }
-        });
-        let single = self.series.len() == 1 && self.series[0].name.is_empty();
-        let tooltip = hovered.map(|index| {
-            let date = self.dates[index].long.clone();
-            let at = xs[index];
-            let flip = at > (LEFT + width - RIGHT) / 2.;
-            let tip = v_flex()
-                .absolute()
-                .top(px(TOP))
-                .when_flip(flip, at, width)
-                .gap(px(2.))
-                .px(px(8.))
-                .py(px(4.))
-                .rounded(radii::BOX)
-                .border_1()
-                .border_color(palette.border)
-                .bg(palette.elevated)
-                .text_size(px(12.));
-            if single {
-                let value = self.series[0].values[index].unwrap_or_default();
-                return tip
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child((self.format)(value)),
-                    )
-                    .child(div().text_color(palette.text_muted).child(date));
-            }
-            // The date, then each series with a value that day.
-            tip.min_w(px(140.))
-                .child(div().text_color(palette.text_muted).child(date))
-                .children(self.series.iter().filter_map(|series| {
-                    let value = series.values.get(index).copied().flatten()?;
-                    Some(
-                        h_flex()
-                            .gap(px(8.))
-                            .child(
-                                div()
-                                    .size(px(10.))
-                                    .rounded(radii::SMALL)
-                                    .bg(series.color.unwrap_or(palette.primary)),
-                            )
-                            .child(div().flex_1().child(series.name.clone()))
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child((self.format)(value)),
-                            ),
-                    )
-                }))
-        });
-        let painted = (xs.clone(), lines, tick_ys.clone(), hovered);
+        let y_labels = self.y_labels(&ticks, &tick_ys, &palette);
+        let x_labels = self.x_labels(width, height, &palette);
+        let tooltip = hovered.map(|index| self.tooltip(index, xs[index], width, &palette));
+        let painted: Painted = (xs, lines, tick_ys, hovered);
         div()
             .id("line-chart")
             .relative()
@@ -317,73 +418,7 @@ impl Render for LineChart {
                             });
                         }
                     },
-                    move |bounds, (), window, _| {
-                        let (xs, lines, tick_ys, hovered) = &painted;
-                        let origin = bounds.origin;
-                        let at = |x: f32, y: f32| point(origin.x + px(x), origin.y + px(y));
-                        let right = bounds.size.width.as_f32() - RIGHT;
-                        let bottom = bounds.size.height.as_f32() - BOTTOM;
-                        for y in tick_ys {
-                            window.paint_quad(fill(
-                                Bounds::new(at(LEFT, *y), size(px(right - LEFT), px(1.))),
-                                tint(border, 60.),
-                            ));
-                        }
-                        window.paint_quad(fill(
-                            Bounds::new(at(LEFT, bottom), size(px(right - LEFT), px(1.))),
-                            border,
-                        ));
-                        for (color, area, ys) in lines {
-                            for run in runs(ys) {
-                                if run.len() < 2 {
-                                    continue;
-                                }
-                                if *area {
-                                    let mut path = PathBuilder::fill();
-                                    path.move_to(at(xs[run[0].0], bottom));
-                                    for (index, y) in &run {
-                                        path.line_to(at(xs[*index], *y));
-                                    }
-                                    path.line_to(at(xs[run[run.len() - 1].0], bottom));
-                                    path.close();
-                                    if let Ok(path) = path.build() {
-                                        window.paint_path(path, color.opacity(0.14));
-                                    }
-                                }
-                                let mut line = PathBuilder::stroke(px(2.));
-                                line.move_to(at(xs[run[0].0], run[0].1));
-                                for (index, y) in run.iter().skip(1) {
-                                    line.line_to(at(xs[*index], *y));
-                                }
-                                if let Ok(path) = line.build() {
-                                    window.paint_path(path, *color);
-                                }
-                            }
-                        }
-                        if let Some(index) = hovered {
-                            let x = xs[*index];
-                            window.paint_quad(fill(
-                                Bounds::new(at(x, TOP), size(px(1.), px(bottom - TOP))),
-                                border,
-                            ));
-                            let radius = 4.;
-                            for (color, _, ys) in lines {
-                                let Some(Some(y)) = ys.get(*index) else {
-                                    continue;
-                                };
-                                window.paint_quad(
-                                    fill(
-                                        Bounds::new(
-                                            at(x - radius, y - radius),
-                                            size(px(radius * 2.), px(radius * 2.)),
-                                        ),
-                                        *color,
-                                    )
-                                    .corner_radii(px(radius)),
-                                );
-                            }
-                        }
-                    },
+                    move |bounds, (), window, _| paint_chart(bounds, &painted, border, window),
                 )
                 .absolute()
                 .size_full(),

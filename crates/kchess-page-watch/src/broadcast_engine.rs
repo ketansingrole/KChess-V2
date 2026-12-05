@@ -454,96 +454,17 @@ impl WatchPage {
             })
     }
 
-    /// The engine section above the moves.
-    pub(super) fn broadcast_engine_panel(
+    /// The engine's switch, its score, its status and its settings.
+    fn engine_head(
         &self,
-        cx: &mut Context<Self>,
+        score: String,
+        (active, allowed, on): (bool, bool, bool),
+        settings: Popover,
         palette: &Palette,
-    ) -> impl IntoElement {
-        let broadcasts = &self.broadcasts;
-        let active = broadcasts.engine_active(cx);
-        let allowed = assistance(cx) && broadcasts.engine.ready;
-        let on = crate::prefs::get(cx).broadcast_engine.unwrap_or(false);
-        let terminal = broadcasts.terminal();
-        let score = if active {
-            terminal
-                .map(str::to_string)
-                .unwrap_or_else(|| format_eval(broadcasts.engine.engine.best()))
-        } else {
-            "—".into()
-        };
-        let lines_select = broadcasts.engine.lines_select.clone();
-        let page = cx.entity().downgrade();
-        let settings = Popover::new("broadcast-engine-settings")
-            .anchor(Anchor::TopRight)
-            .trigger(
-                Button::new("broadcast-engine-settings-button")
-                    .ghost()
-                    .small()
-                    .icon(icon("settings-2"))
-                    .accessibility_label("Broadcast analysis settings"),
-            )
-            .content(move |_, _, cx| {
-                let toggle = |id: &'static str,
-                              kept: fn(&ViewPreferences) -> Option<bool>,
-                              keep: fn(Option<bool>) -> ViewPreference,
-                              label: &'static str,
-                              default: bool| {
-                    let page = page.clone();
-                    h_flex()
-                        .gap(px(8.))
-                        .child(
-                            Switch::new(id)
-                                .large()
-                                .checked(kept(crate::prefs::get(cx)).unwrap_or(default))
-                                .accessibility_label(label)
-                                .on_click(move |on, _, cx| {
-                                    crate::prefs::set(cx, keep(Some(*on)));
-                                    page.update(cx, |page, cx| page.engine_changed(cx)).ok();
-                                }),
-                        )
-                        .child(div().text_size(px(14.)).child(label))
-                };
-                v_flex()
-                    .w(px(240.))
-                    .gap(px(12.))
-                    .p(px(4.))
-                    .child(
-                        h_flex()
-                            .justify_between()
-                            .child(div().text_size(px(14.)).child("Lines"))
-                            .child(
-                                div().w(px(96.)).child(
-                                    Select::new(&lines_select)
-                                        .small()
-                                        .accessibility_label("Broadcast engine lines"),
-                                ),
-                            ),
-                    )
-                    .child(toggle(
-                        "broadcast-bar",
-                        |prefs| prefs.broadcast_engine_bar,
-                        ViewPreference::BroadcastEngineBar,
-                        "Evaluation bar",
-                        true,
-                    ))
-                    .child(toggle(
-                        "broadcast-arrows",
-                        |prefs| prefs.broadcast_engine_arrows,
-                        ViewPreference::BroadcastEngineArrows,
-                        "Best move arrows",
-                        true,
-                    ))
-                    .child(toggle(
-                        "broadcast-infinite",
-                        |prefs| prefs.broadcast_engine_infinite,
-                        ViewPreference::BroadcastEngineInfinite,
-                        "Infinite analysis",
-                        false,
-                    ))
-            });
-        let error = broadcasts.engine.engine.error.is_some();
-        let head = h_flex()
+        cx: &Context<Self>,
+    ) -> Div {
+        let error = self.broadcasts.engine.engine.error.is_some();
+        h_flex()
             .gap(px(8.))
             .child(
                 Switch::new("broadcast-engine")
@@ -586,7 +507,33 @@ impl WatchPage {
                             .child(self.engine_status(cx)),
                     ),
             )
-            .child(settings);
+            .child(settings)
+    }
+
+    /// The engine section above the moves.
+    pub(super) fn broadcast_engine_panel(
+        &self,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> impl IntoElement {
+        let broadcasts = &self.broadcasts;
+        let active = broadcasts.engine_active(cx);
+        let allowed = assistance(cx) && broadcasts.engine.ready;
+        let on = crate::prefs::get(cx).broadcast_engine.unwrap_or(false);
+        let terminal = broadcasts.terminal();
+        let score = if active {
+            terminal
+                .map(str::to_string)
+                .unwrap_or_else(|| format_eval(broadcasts.engine.engine.best()))
+        } else {
+            "—".into()
+        };
+        let settings = engine_settings(
+            cx.entity().downgrade(),
+            broadcasts.engine.lines_select.clone(),
+        );
+        let error = broadcasts.engine.engine.error.is_some();
+        let head = self.engine_head(score, (active, allowed, on), settings, palette, cx);
         let page = cx.entity().downgrade();
         v_flex()
             .id("broadcast-engine")
@@ -651,4 +598,91 @@ impl WatchPage {
                 )
             })
     }
+}
+
+/// The broadcast engine's settings: its lines, the bar, the arrows and infinite analysis.
+fn engine_settings(
+    page: WeakEntity<WatchPage>,
+    lines_select: Entity<SelectState<Vec<Choice>>>,
+) -> Popover {
+    Popover::new("broadcast-engine-settings")
+        .anchor(Anchor::TopRight)
+        .trigger(
+            Button::new("broadcast-engine-settings-button")
+                .ghost()
+                .small()
+                .icon(icon("settings-2"))
+                .accessibility_label("Broadcast analysis settings"),
+        )
+        .content(move |_, _, cx| {
+            v_flex()
+                .w(px(240.))
+                .gap(px(12.))
+                .p(px(4.))
+                .child(
+                    h_flex()
+                        .justify_between()
+                        .child(div().text_size(px(14.)).child("Lines"))
+                        .child(
+                            div().w(px(96.)).child(
+                                Select::new(&lines_select)
+                                    .small()
+                                    .accessibility_label("Broadcast engine lines"),
+                            ),
+                        ),
+                )
+                .child(engine_toggle(
+                    &page,
+                    "broadcast-bar",
+                    |prefs| prefs.broadcast_engine_bar,
+                    ViewPreference::BroadcastEngineBar,
+                    "Evaluation bar",
+                    true,
+                    cx,
+                ))
+                .child(engine_toggle(
+                    &page,
+                    "broadcast-arrows",
+                    |prefs| prefs.broadcast_engine_arrows,
+                    ViewPreference::BroadcastEngineArrows,
+                    "Best move arrows",
+                    true,
+                    cx,
+                ))
+                .child(engine_toggle(
+                    &page,
+                    "broadcast-infinite",
+                    |prefs| prefs.broadcast_engine_infinite,
+                    ViewPreference::BroadcastEngineInfinite,
+                    "Infinite analysis",
+                    false,
+                    cx,
+                ))
+        })
+}
+
+/// One of the engine's switches, kept as a view preference.
+fn engine_toggle(
+    page: &WeakEntity<WatchPage>,
+    id: &'static str,
+    kept: fn(&ViewPreferences) -> Option<bool>,
+    keep: fn(Option<bool>) -> ViewPreference,
+    label: &'static str,
+    default: bool,
+    cx: &App,
+) -> Div {
+    let page = page.clone();
+    h_flex()
+        .gap(px(8.))
+        .child(
+            Switch::new(id)
+                .large()
+                .checked(kept(crate::prefs::get(cx)).unwrap_or(default))
+                .accessibility_label(label)
+                .on_click(move |on, _, cx| {
+                    crate::prefs::set(cx, keep(Some(*on)));
+                    page.update(cx, |page, cx| page.engine_changed(cx)).ok();
+                }),
+        )
+        .child(div().text_size(px(14.)).child(label))
 }

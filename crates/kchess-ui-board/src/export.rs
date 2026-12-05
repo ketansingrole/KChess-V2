@@ -359,6 +359,31 @@ impl Exporter {
     }
 }
 
+/// An export's progress and a way to cancel it, after what `row` holds.
+fn cancelling(row: Div, id: &'static str, progress: String, cancel: WeakEntity<Exporter>) -> Div {
+    row.child(
+        div()
+            .w(px(112.))
+            .flex_none()
+            .text_size(px(12.))
+            .child(progress),
+    )
+    .child(
+        Button::new((id, 1usize))
+            .ghost()
+            .small()
+            .label("Cancel export")
+            .on_click(move |_, _, cx| {
+                cancel
+                    .update(cx, |exporter, cx| {
+                        exporter.stop();
+                        exporter.finish(cx);
+                    })
+                    .ok();
+            }),
+    )
+}
+
 /// The Export menu, opening towards `anchor`, and while an export runs, its progress and a way
 /// to cancel it. `copy` adds Copy PGN and Copy FEN, for a page that has no copy of its own.
 pub fn export_menu(
@@ -388,30 +413,7 @@ pub fn export_menu(
         .filter(|_| crate::network::online(cx) && !game.moves.is_empty());
     h_flex()
         .gap(px(4.))
-        .when(busy, |row| {
-            let cancel = target.clone();
-            row.child(
-                div()
-                    .w(px(112.))
-                    .flex_none()
-                    .text_size(px(12.))
-                    .child(progress),
-            )
-            .child(
-                Button::new((id, 1usize))
-                    .ghost()
-                    .small()
-                    .label("Cancel export")
-                    .on_click(move |_, _, cx| {
-                        cancel
-                            .update(cx, |exporter, cx| {
-                                exporter.stop();
-                                exporter.finish(cx);
-                            })
-                            .ok();
-                    }),
-            )
-        })
+        .when(busy, |row| cancelling(row, id, progress, target.clone()))
         .child(
             Button::new(id)
                 .ghost()

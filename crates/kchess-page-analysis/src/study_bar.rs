@@ -149,8 +149,20 @@ impl StudyBar {
                     }
                 },
             ),
-            cx.observe(&library, |_, _, cx| cx.notify()),
+            cx.observe_in(&library, window, |this, _, window, cx| {
+                this.sync(window, cx);
+                cx.notify();
+            }),
         ];
+        // The page the bar is made in is made once the bar is: it is followed from then on.
+        kchess_ui::with_window(cx, |this: &mut Self, window, cx| {
+            if let Some(page) = this.analysis.upgrade() {
+                this._subscriptions.push(
+                    cx.observe_in(&page, window, |this, _, window, cx| this.sync(window, cx)),
+                );
+            }
+            this.sync(window, cx);
+        });
         let clock = crate::timer::redraw_every(CLOCK, cx);
         StudyBar {
             analysis,
@@ -176,7 +188,8 @@ impl StudyBar {
         Some((study, analysis.chapter_id().to_string()))
     }
 
-    /// Refill the name and the chapters when another study, chapter or name is shown.
+    /// Refill the name and the chapters when another study, chapter or name is shown: as the
+    /// library or the page changes.
     fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((study, chapter)) = self.open(cx) else {
             return;
@@ -938,8 +951,7 @@ pub fn save_game(
 }
 
 impl Render for StudyBar {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.sync(window, cx);
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let open = self.open(cx);
         let error = self
@@ -947,201 +959,14 @@ impl Render for StudyBar {
             .upgrade()
             .and_then(|analysis| analysis.read(cx).study_error().map(str::to_string));
         let bar = cx.entity().downgrade();
-        let menu_bar = bar.clone();
         let has_study = open.is_some();
         let cloud = self.cloud(cx);
         let changes = self.source(cx).map(|(_, name)| name);
-        let menu = Button::new("study-actions")
-            .ghost()
-            .small()
-            .icon(icon("ellipsis"))
-            .accessibility_label("Study actions")
-            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-                let action = |run: fn(&mut StudyBar, &mut Window, &mut Context<StudyBar>)| {
-                    let bar = menu_bar.clone();
-                    move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                        bar.update(cx, |bar, cx| run(bar, window, cx)).ok();
-                    }
-                };
-                let menu = menu
-                    .item(
-                        PopupMenuItem::new("Game details…")
-                            .icon(icon("file-pen-line"))
-                            .on_click(action(StudyBar::open_details)),
-                    )
-                    .separator()
-                    .when_some(changes.clone(), |menu, name| {
-                        menu.item(
-                            PopupMenuItem::new(format!("Save changes to {name}"))
-                                .icon(icon("save"))
-                                .on_click(action(StudyBar::save_changes)),
-                        )
-                    })
-                    .item(
-                        PopupMenuItem::new("Save to database…")
-                            .icon(icon("database"))
-                            .on_click(action(StudyBar::save_to_database)),
-                    );
-                if !has_study {
-                    return menu;
-                }
-                menu.separator()
-                    .item(
-                        PopupMenuItem::new("Save a copy")
-                            .icon(icon("copy"))
-                            .on_click(action(StudyBar::save_copy)),
-                    )
-                    .item(
-                        PopupMenuItem::new("Close study")
-                            .icon(icon("book-x"))
-                            .on_click(action(|bar, _, cx| bar.close(cx))),
-                    )
-                    .separator()
-                    .item(
-                        PopupMenuItem::new(if cloud {
-                            "Remove offline copy"
-                        } else {
-                            "Delete study"
-                        })
-                        .icon(icon("trash-2"))
-                        .on_click(action(StudyBar::remove)),
-                    )
-            });
-        let left =
-            match &open {
-                Some((study, _)) => {
-                    let count = study.chapters.len();
-                    let chapter_bar = bar.clone();
-                    let (before, after) = self.neighbours(cx);
-                    let movable = (before.is_some(), after.is_some());
-                    let chapter_menu = Button::new("chapter-actions")
-                        .ghost()
-                        .small()
-                        .icon(icon("ellipsis"))
-                        .accessibility_label("Chapter actions")
-                        .dropdown_menu(move |menu, _, _| {
-                            let action =
-                                |run: fn(&mut StudyBar, &mut Window, &mut Context<StudyBar>)| {
-                                    let bar = chapter_bar.clone();
-                                    move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                                        bar.update(cx, |bar, cx| run(bar, window, cx)).ok();
-                                    }
-                                };
-                            menu.item(
-                                PopupMenuItem::new("Add chapter")
-                                    .icon(icon("plus"))
-                                    .disabled(count >= MAX_CHAPTERS)
-                                    .on_click(action(StudyBar::add_chapter)),
-                            )
-                            .item(
-                                PopupMenuItem::new("Rename chapter")
-                                    .icon(icon("pencil"))
-                                    .on_click(action(StudyBar::rename_chapter)),
-                            )
-                            .item(
-                                PopupMenuItem::new("Duplicate chapter")
-                                    .icon(icon("copy"))
-                                    .disabled(count >= MAX_CHAPTERS)
-                                    .on_click(action(StudyBar::duplicate_chapter)),
-                            )
-                            .item(
-                                PopupMenuItem::new("Move up")
-                                    .icon(icon("chevron-up"))
-                                    .disabled(!movable.0)
-                                    .on_click(action(|bar, window, cx| {
-                                        bar.move_chapter(-1, window, cx)
-                                    })),
-                            )
-                            .item(
-                                PopupMenuItem::new("Move down")
-                                    .icon(icon("chevron-down"))
-                                    .disabled(!movable.1)
-                                    .on_click(action(|bar, window, cx| {
-                                        bar.move_chapter(1, window, cx)
-                                    })),
-                            )
-                            .separator()
-                            .item(
-                                PopupMenuItem::new("Delete chapter")
-                                    .icon(icon("trash-2"))
-                                    .disabled(count <= 1)
-                                    .on_click(action(StudyBar::remove_chapter)),
-                            )
-                        });
-                    let saved = study.updated_at_ms();
-                    h_flex()
-                        .gap(px(8.))
-                        .flex_wrap()
-                        .child(
-                            div()
-                                .w(px(280.))
-                                .text_size(px(14.))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(palette.highlighted)
-                                .child(
-                                    Input::new(&self.name)
-                                        .appearance(false)
-                                        .small()
-                                        .aria_label("Study name"),
-                                ),
-                        )
-                        .child(
-                            h_flex()
-                                .w(px(260.))
-                                .gap(px(4.))
-                                .child(
-                                    div().flex_1().min_w_0().child(
-                                        Select::new(&self.chapters)
-                                            .small()
-                                            .accessibility_label("Study chapter"),
-                                    ),
-                                )
-                                .child(chapter_menu),
-                        )
-                        .child(
-                            h_flex()
-                                .gap(px(4.))
-                                .text_size(px(12.))
-                                .text_color(if error.is_some() {
-                                    palette.error
-                                } else {
-                                    palette.dimmed
-                                })
-                                .child(
-                                    if error.is_some() {
-                                        icon("triangle-alert")
-                                    } else {
-                                        icon("check")
-                                    }
-                                    .size(px(14.)),
-                                )
-                                .child(error.clone().unwrap_or_else(|| {
-                                    format!("Saved {}", time_ago(saved, now_ms()))
-                                })),
-                        )
-                        .into_any_element()
-                }
-                None => h_flex()
-                    .gap(px(8.))
-                    .child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(px(14.))
-                            .text_color(palette.text_muted)
-                            .child("Unsaved analysis"),
-                    )
-                    .child(
-                        Button::new("save-as-study")
-                            .flex_none()
-                            .ghost()
-                            .small()
-                            .icon(icon("book-plus"))
-                            .label("Save as study")
-                            .on_click(cx.listener(|this, _, window, cx| this.save_new(window, cx))),
-                    )
-                    .into_any_element(),
-            };
+        let menu = study_menu(bar.clone(), changes, has_study, cloud);
+        let left = match &open {
+            Some((study, _)) => self.render_study(study, error.as_deref(), &palette, cx),
+            None => unsaved(&palette, cx),
+        };
         v_flex()
             .h(STUDY_BAR)
             .child(
@@ -1186,6 +1011,226 @@ impl Render for StudyBar {
                 )
             })
     }
+}
+
+impl StudyBar {
+    /// The open study's name, chapter and save state.
+    fn render_study(
+        &self,
+        study: &Study,
+        error: Option<&str>,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let count = study.chapters.len();
+        let bar = cx.entity().downgrade();
+        let (before, after) = self.neighbours(cx);
+        let movable = (before.is_some(), after.is_some());
+        let chapter_menu = chapter_menu(bar, count, movable);
+        let saved = study.updated_at_ms();
+        h_flex()
+            .gap(px(8.))
+            .flex_wrap()
+            .child(
+                div()
+                    .w(px(280.))
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(palette.highlighted)
+                    .child(
+                        Input::new(&self.name)
+                            .appearance(false)
+                            .small()
+                            .aria_label("Study name"),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .w(px(260.))
+                    .gap(px(4.))
+                    .child(
+                        div().flex_1().min_w_0().child(
+                            Select::new(&self.chapters)
+                                .small()
+                                .accessibility_label("Study chapter"),
+                        ),
+                    )
+                    .child(chapter_menu),
+            )
+            .child(
+                h_flex()
+                    .gap(px(4.))
+                    .text_size(px(12.))
+                    .text_color(if error.is_some() {
+                        palette.error
+                    } else {
+                        palette.dimmed
+                    })
+                    .child(
+                        if error.is_some() {
+                            icon("triangle-alert")
+                        } else {
+                            icon("check")
+                        }
+                        .size(px(14.)),
+                    )
+                    .child(
+                        error
+                            .map(str::to_string)
+                            .unwrap_or_else(|| format!("Saved {}", time_ago(saved, now_ms()))),
+                    ),
+            )
+            .into_any_element()
+    }
+}
+
+/// The study's menu: details, saving, and closing or deleting it.
+fn study_menu(
+    bar: WeakEntity<StudyBar>,
+    changes: Option<String>,
+    has_study: bool,
+    cloud: bool,
+) -> impl IntoElement + use<> {
+    Button::new("study-actions")
+        .ghost()
+        .small()
+        .icon(icon("ellipsis"))
+        .accessibility_label("Study actions")
+        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+            let menu = menu
+                .item(
+                    PopupMenuItem::new("Game details…")
+                        .icon(icon("file-pen-line"))
+                        .on_click(menu_action(&bar, StudyBar::open_details)),
+                )
+                .separator()
+                .when_some(changes.clone(), |menu, name| {
+                    menu.item(
+                        PopupMenuItem::new(format!("Save changes to {name}"))
+                            .icon(icon("save"))
+                            .on_click(menu_action(&bar, StudyBar::save_changes)),
+                    )
+                })
+                .item(
+                    PopupMenuItem::new("Save to database…")
+                        .icon(icon("database"))
+                        .on_click(menu_action(&bar, StudyBar::save_to_database)),
+                );
+            if !has_study {
+                return menu;
+            }
+            menu.separator()
+                .item(
+                    PopupMenuItem::new("Save a copy")
+                        .icon(icon("copy"))
+                        .on_click(menu_action(&bar, StudyBar::save_copy)),
+                )
+                .item(
+                    PopupMenuItem::new("Close study")
+                        .icon(icon("book-x"))
+                        .on_click(menu_action(&bar, |bar, _, cx| bar.close(cx))),
+                )
+                .separator()
+                .item(
+                    PopupMenuItem::new(if cloud {
+                        "Remove offline copy"
+                    } else {
+                        "Delete study"
+                    })
+                    .icon(icon("trash-2"))
+                    .on_click(menu_action(&bar, StudyBar::remove)),
+                )
+        })
+}
+
+/// The chapter's menu: adding, renaming, moving and deleting chapters.
+fn chapter_menu(
+    bar: WeakEntity<StudyBar>,
+    count: usize,
+    movable: (bool, bool),
+) -> impl IntoElement + use<> {
+    Button::new("chapter-actions")
+        .ghost()
+        .small()
+        .icon(icon("ellipsis"))
+        .accessibility_label("Chapter actions")
+        .dropdown_menu(move |menu, _, _| {
+            menu.item(
+                PopupMenuItem::new("Add chapter")
+                    .icon(icon("plus"))
+                    .disabled(count >= MAX_CHAPTERS)
+                    .on_click(menu_action(&bar, StudyBar::add_chapter)),
+            )
+            .item(
+                PopupMenuItem::new("Rename chapter")
+                    .icon(icon("pencil"))
+                    .on_click(menu_action(&bar, StudyBar::rename_chapter)),
+            )
+            .item(
+                PopupMenuItem::new("Duplicate chapter")
+                    .icon(icon("copy"))
+                    .disabled(count >= MAX_CHAPTERS)
+                    .on_click(menu_action(&bar, StudyBar::duplicate_chapter)),
+            )
+            .item(
+                PopupMenuItem::new("Move up")
+                    .icon(icon("chevron-up"))
+                    .disabled(!movable.0)
+                    .on_click(menu_action(&bar, |bar, window, cx| {
+                        bar.move_chapter(-1, window, cx)
+                    })),
+            )
+            .item(
+                PopupMenuItem::new("Move down")
+                    .icon(icon("chevron-down"))
+                    .disabled(!movable.1)
+                    .on_click(menu_action(&bar, |bar, window, cx| {
+                        bar.move_chapter(1, window, cx)
+                    })),
+            )
+            .separator()
+            .item(
+                PopupMenuItem::new("Delete chapter")
+                    .icon(icon("trash-2"))
+                    .disabled(count <= 1)
+                    .on_click(menu_action(&bar, StudyBar::remove_chapter)),
+            )
+        })
+}
+
+/// A menu item's handler that runs `run` on the study bar.
+fn menu_action(
+    bar: &WeakEntity<StudyBar>,
+    run: fn(&mut StudyBar, &mut Window, &mut Context<StudyBar>),
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    let bar = bar.clone();
+    move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+        bar.update(cx, |bar, cx| run(bar, window, cx)).ok();
+    }
+}
+
+/// No study yet: the analysis is unsaved, and can become one.
+fn unsaved(palette: &Palette, cx: &Context<StudyBar>) -> AnyElement {
+    h_flex()
+        .gap(px(8.))
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .text_size(px(14.))
+                .text_color(palette.text_muted)
+                .child("Unsaved analysis"),
+        )
+        .child(
+            Button::new("save-as-study")
+                .flex_none()
+                .ghost()
+                .small()
+                .icon(icon("book-plus"))
+                .label("Save as study")
+                .on_click(cx.listener(|this, _, window, cx| this.save_new(window, cx))),
+        )
+        .into_any_element()
 }
 
 /// The game's details (`Game details…`): its players, event, date and result, edited in place.
