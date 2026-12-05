@@ -5,10 +5,7 @@ use super::*;
 impl PuzzlesPage {
     /// No puzzles left at this difficulty: the ways to find more.
     fn render_exhausted(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        let difficulty = crate::prefs::get(cx)
-            .puzzle_difficulty
-            .clone()
-            .unwrap_or_else(|| "normal".into());
+        let difficulty = difficulty(cx);
         let label = DIFFICULTIES
             .iter()
             .find(|(key, _)| *key == difficulty)
@@ -44,12 +41,16 @@ impl PuzzlesPage {
                     ),
             );
         }
-        if mode != "offline" {
+        if mode != PuzzleTrainMode::Offline {
             actions.push(
                 Button::new("try-offline")
                     .icon(icon("hard-drive"))
                     .label("Use downloaded puzzles")
-                    .on_click(cx.listener(|this, _, _, cx| this.choose_mode("offline", cx))),
+                    .on_click(
+                        cx.listener(|this, _, _, cx| {
+                            this.choose_mode(PuzzleTrainMode::Offline, cx)
+                        }),
+                    ),
             );
         }
         let actions: Vec<Button> = actions
@@ -94,14 +95,14 @@ impl PuzzlesPage {
                     crate::widgets::try_again("try-again")
                         .on_click(cx.listener(|this, _, _, cx| this.load_next(cx))),
                 )
-                .when(Self::mode(cx) != "offline", |row| {
+                .when(Self::mode(cx) != PuzzleTrainMode::Offline, |row| {
                     row.child(
                         Button::new("error-offline")
                             .outline()
                             .label("Use downloaded puzzles")
-                            .on_click(
-                                cx.listener(|this, _, _, cx| this.choose_mode("offline", cx)),
-                            ),
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.choose_mode(PuzzleTrainMode::Offline, cx)
+                            })),
                     )
                 }),
         )
@@ -116,9 +117,9 @@ impl PuzzlesPage {
         let online = crate::network::online(cx);
         let other = |cx: &mut Context<Self>| {
             let (label, mode) = if online {
-                ("Practice instead", "practice")
+                ("Practice instead", PuzzleTrainMode::Practice)
             } else {
-                ("Use downloaded puzzles", "offline")
+                ("Use downloaded puzzles", PuzzleTrainMode::Offline)
             };
             Button::new("other-mode")
                 .outline()
@@ -270,7 +271,7 @@ impl PuzzlesPage {
                     .child(format!("/{tried} moves right")),
             );
         }
-        if let Some(rating) = rating.filter(|_| Self::mode(cx) == "rated") {
+        if let Some(rating) = rating.filter(|_| Self::mode(cx) == PuzzleTrainMode::Rated) {
             let change = tally.rating_change;
             line = line.child(format!(
                 "rating {rating}{}",
@@ -311,7 +312,7 @@ impl PuzzlesPage {
     }
 
     /// Where the puzzle comes from, when that is not the mode's own.
-    fn source_text(&self, mode: &str, cx: &App) -> Option<String> {
+    fn source_text(&self, mode: PuzzleTrainMode, cx: &App) -> Option<String> {
         let is_retry = self.session.state().is_retry;
         let account = self.account(cx);
         if is_retry && self.reviewing {
@@ -321,7 +322,7 @@ impl PuzzlesPage {
             })
         } else if is_retry {
             Some("Retry · unrated".to_string())
-        } else if mode == "rated" {
+        } else if mode == PuzzleTrainMode::Rated {
             Some(if account.is_empty() {
                 "Rated".to_string()
             } else {
@@ -333,12 +334,12 @@ impl PuzzlesPage {
     }
 
     /// The rated attempt's answer from Lichess.
-    fn rating_text(&self, mode: &str) -> Option<(String, bool)> {
+    fn rating_text(&self, mode: PuzzleTrainMode) -> Option<(String, bool)> {
         let is_retry = self.session.state().is_retry;
         // A rated attempt's result goes to Lichess as it ends, and its answer comes a moment
         // later: its line is there from the end, saying so, rather than arriving under the
         // puzzle and pushing the session's tally and Reset down.
-        let sending = mode == "rated"
+        let sending = mode == PuzzleTrainMode::Rated
             && !is_retry
             && self.session.state().attempt_outcome.is_some()
             && self.session.state().last_report.is_none();
@@ -425,10 +426,10 @@ impl PuzzlesPage {
         let mode = Self::mode(cx);
         let ready = self.puzzle.read(cx).puzzle().is_some() && self.session.phase() == Phase::Ready;
         let board_column = self.render_board_column(ready, board_size, cx, palette);
-        let mode_tabs = mode_pills(&mode, palette, cx);
+        let mode_tabs = mode_pills(mode, palette, cx);
         let is_retry = self.session.state().is_retry;
-        let source = self.source_text(&mode, cx);
-        let rating_text = self.rating_text(&mode);
+        let source = self.source_text(mode, cx);
+        let rating_text = self.rating_text(mode);
         let panel = widgets::side_panel(palette)
             .id("train-panel")
             .test_support()
@@ -444,20 +445,23 @@ impl PuzzlesPage {
                     .text_color(palette.text_muted)
                     .child(match &source {
                         Some(source) => source.clone(),
-                        None => mode_hint(&mode).to_string(),
+                        None => mode_hint(mode).to_string(),
                     }),
             )
-            .when(mode == "rated" && self.accounts(cx).len() > 1, |panel| {
-                panel.child(field(
-                    "Account",
-                    Select::new(&self.account_select)
-                        .small()
-                        .icon(icon("user"))
-                        .accessibility_label("Account")
-                        .into_any_element(),
-                    palette,
-                ))
-            })
+            .when(
+                mode == PuzzleTrainMode::Rated && self.accounts(cx).len() > 1,
+                |panel| {
+                    panel.child(field(
+                        "Account",
+                        Select::new(&self.account_select)
+                            .small()
+                            .icon(icon("user"))
+                            .accessibility_label("Account")
+                            .into_any_element(),
+                        palette,
+                    ))
+                },
+            )
             .child(field(
                 "Theme",
                 Select::new(&self.theme_select)
@@ -484,7 +488,7 @@ impl PuzzlesPage {
                             "Play as",
                             Select::new(&self.color_select)
                                 .small()
-                                .disabled(mode == "offline")
+                                .disabled(mode == PuzzleTrainMode::Offline)
                                 .accessibility_label("Play as")
                                 .into_any_element(),
                             palette,
@@ -503,7 +507,7 @@ impl PuzzlesPage {
                                 page.update(cx, |page, cx| page.next(cx)).ok();
                             }
                         })),
-                        mode == "rated" && !is_retry,
+                        mode == PuzzleTrainMode::Rated && !is_retry,
                         cx,
                         palette,
                     ))
@@ -533,17 +537,21 @@ fn field(label: &'static str, control: AnyElement, palette: &Palette) -> Div {
 }
 
 /// Practice, rated or downloaded puzzles.
-fn mode_pills(mode: &str, palette: &Palette, cx: &Context<PuzzlesPage>) -> impl IntoElement {
+fn mode_pills(
+    mode: PuzzleTrainMode,
+    palette: &Palette,
+    cx: &Context<PuzzlesPage>,
+) -> impl IntoElement {
     let page = cx.entity().downgrade();
     widgets::pills(
         "puzzle-mode",
         MODES
             .iter()
             .map(|(key, label)| Pill {
-                icon: Some(match *key {
-                    "practice" => icon("dumbbell"),
-                    "offline" => icon("hard-drive"),
-                    _ => icon("cloud-upload"),
+                icon: Some(match key {
+                    PuzzleTrainMode::Practice => icon("dumbbell"),
+                    PuzzleTrainMode::Offline => icon("hard-drive"),
+                    PuzzleTrainMode::Rated => icon("cloud-upload"),
                 }),
                 label: (*label).into(),
                 badge: None,
