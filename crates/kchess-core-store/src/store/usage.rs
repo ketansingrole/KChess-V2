@@ -20,7 +20,7 @@ pub struct UsageRow {
 }
 
 /// One batch of counters, added to the stored totals in one transaction.
-pub fn flush_usage(db: &Connection, rows: &[UsageRow]) -> Result<()> {
+pub(crate) fn flush_usage(db: &Connection, rows: &[UsageRow]) -> Result<()> {
     transaction(db, || {
         let now = now_ms();
         for row in rows {
