@@ -44,7 +44,7 @@ const SILENT_MONTHS: i64 = 3;
 /// Accounts whose games are always there to read.
 const LICHESS_PLAYER: &str = "thibault";
 const CHESSCOM_PLAYER: &str = "hikaru";
-/// The size of the speech model KChess pins by SHA-256 (`crates/kchess-core/src/voice/mod.rs`).
+/// The size of the speech model KChess pins by SHA-256 (`crates/kchess-core-voice/src/voice/mod.rs`).
 const VOSK_MODEL_BYTES: u64 = 41_205_931;
 /// The puzzle database has grown past this since 2023; far less is not the database.
 const MIN_PUZZLE_BYTES: u64 = 100 * 1024 * 1024;
@@ -850,10 +850,12 @@ c136acdf343293c45252906fee91e3b561fb26a936979f52dbe04bb649a2fd86  lichess_db_sta
     }
 
     /// The core's shipped sources: the crate its services stand on, and the services.
-    const CORE_SOURCES: [&str; 6] = [
+    const CORE_SOURCES: [&str; 8] = [
         "crates/kchess-core-base/src",
         "crates/kchess-core-store/src",
         "crates/kchess-core-lichess/src",
+        "crates/kchess-core-chesscom/src",
+        "crates/kchess-core-voice/src",
         "crates/kchess-core-gamedb/src",
         "crates/kchess-core-engine/src",
         "crates/kchess-core/src",

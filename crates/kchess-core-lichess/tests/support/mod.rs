@@ -5,6 +5,8 @@
 #![allow(dead_code)]
 
 mod waits;
+// The wire recordings' check is the core crates' one, in the base's tests.
+#[path = "../../../kchess-core-base/tests/support/wire.rs"]
 pub mod wire;
 
 pub use waits::{until, wait_until};
