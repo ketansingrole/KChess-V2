@@ -13,15 +13,6 @@ pub(super) struct Entry {
     pub(super) san: String,
 }
 
-/// `percent`: a share of games, to one decimal under 10%.
-pub(super) fn percent(value: f64) -> String {
-    if value < 10. {
-        format!("{value:.1}%")
-    } else {
-        format!("{}%", value.round())
-    }
-}
-
 /// The moves as far as they are legal, each with its SAN and the position after it.
 pub(super) fn line_of(moves: &[String]) -> Vec<(String, String, String)> {
     let Some(replay) = kchess_domain::replay::replay_setup(

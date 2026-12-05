@@ -1286,7 +1286,7 @@ const SIDES: [Color; 2] = [Color::White, Color::Black];
 
 /// A percentage, or a dash when there is none.
 fn percent(value: Option<f64>) -> String {
-    value.map_or_else(|| "—".to_string(), |value| format!("{value}%"))
+    value.map_or_else(|| "—".to_string(), widgets::format_percent)
 }
 
 /// How many brilliant moves a side played.
