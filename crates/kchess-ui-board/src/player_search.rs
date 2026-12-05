@@ -431,8 +431,6 @@ pub fn name_search<V: 'static>(
     palette: &Palette,
     cx: &mut Context<V>,
 ) -> Div {
-    use gpui_kit::component::{h_flex, v_flex};
-    use gpui_kit::prelude::FluentBuilder as _;
     let NameSearch {
         id,
         field,
@@ -442,8 +440,45 @@ pub fn name_search<V: 'static>(
         shown,
     } = search;
     let typed = typed.trim();
+    let sections = name_sections(id, typed, typed_hint, known, shown, found);
+    let names: Vec<String> = sections
+        .iter()
+        .flat_map(|(_, _, rows)| rows.iter().map(|row| row.pick.clone()))
+        .collect();
+    // The typed name is chosen until the arrows or the pointer choose another row.
+    let chosen = found.chosen.as_ref().map(|(at, _)| *at).or_else(|| {
+        (typed_hint.is_some()
+            && sections
+                .first()
+                .is_some_and(|(label, _, _)| label.is_none()))
+        .then_some(0)
+    });
+    let open = found.open && !names.is_empty();
+    let keys = name_keys(names.clone(), chosen, matches, cx);
+    let list = open.then(|| name_list(id, sections, chosen, matches, pick, palette, cx));
+    div()
+        .relative()
+        .w_full()
+        .on_key_down(keys)
+        .child(field)
+        .children(list)
+}
+
+/// A search's sections: the typed name, then the players found or else the known names it starts.
+type Section = (Option<&'static str>, Option<AnyElement>, Vec<NameRow>);
+
+/// The sections the list shows: the name typed when it opens something and is not listed, then
+/// the Lichess players found, or else each known group's names the typed text starts.
+fn name_sections(
+    id: &'static str,
+    typed: &str,
+    typed_hint: Option<&'static str>,
+    known: Vec<NameGroup>,
+    shown: Option<&str>,
+    found: &NameMatches,
+) -> Vec<Section> {
     let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
-    let mut sections: Vec<(Option<&'static str>, Option<AnyElement>, Vec<NameRow>)> = Vec::new();
+    let mut sections: Vec<Section> = Vec::new();
     if let Some(hint) = typed_hint
         && crate::game::is_username(typed)
         && !shown.is_some_and(|shown| same(shown, typed))
@@ -516,218 +551,233 @@ pub fn name_search<V: 'static>(
             sections.push((Some(group.label), group.action, rows));
         }
     }
-    let names: Vec<String> = sections
-        .iter()
-        .flat_map(|(_, _, rows)| rows.iter().map(|row| row.pick.clone()))
-        .collect();
-    // The typed name is chosen until the arrows or the pointer choose another row.
-    let chosen = found.chosen.as_ref().map(|(at, _)| *at).or_else(|| {
-        (typed_hint.is_some()
-            && sections
-                .first()
-                .is_some_and(|(label, _, _)| label.is_none()))
-        .then_some(0)
-    });
-    let open = found.open && !names.is_empty();
-    let keys = {
-        let names = names.clone();
-        cx.listener(move |owner: &mut V, event: &KeyDownEvent, _, cx| {
-            let list = matches(owner);
-            if !list.open || names.is_empty() {
+    sections
+}
+
+/// The field's keys: the arrows choose a row of `names`, Escape closes the list.
+fn name_keys<V: 'static>(
+    names: Vec<String>,
+    chosen: Option<usize>,
+    matches: fn(&mut V) -> &mut NameMatches,
+    cx: &mut Context<V>,
+) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static {
+    cx.listener(move |owner: &mut V, event: &KeyDownEvent, _, cx| {
+        let list = matches(owner);
+        if !list.open || names.is_empty() {
+            return;
+        }
+        let count = names.len();
+        let at = list.chosen.as_ref().map(|(at, _)| *at).or(chosen);
+        let next = match event.keystroke.key.as_str() {
+            "down" => at.map_or(0, |at| (at + 1) % count),
+            "up" => at.map_or(count - 1, |at| (at + count - 1) % count),
+            "escape" => {
+                list.close();
+                cx.stop_propagation();
+                cx.notify();
                 return;
             }
-            let count = names.len();
-            let at = list.chosen.as_ref().map(|(at, _)| *at).or(chosen);
-            let next = match event.keystroke.key.as_str() {
-                "down" => at.map_or(0, |at| (at + 1) % count),
-                "up" => at.map_or(count - 1, |at| (at + count - 1) % count),
-                "escape" => {
-                    list.close();
-                    cx.stop_propagation();
-                    cx.notify();
-                    return;
-                }
-                _ => return,
-            };
-            list.chosen = Some((next, names[next].clone()));
-            cx.stop_propagation();
-            cx.notify();
-        })
-    };
+            _ => return,
+        };
+        list.chosen = Some((next, names[next].clone()));
+        cx.stop_propagation();
+        cx.notify();
+    })
+}
+
+/// The list under the field: each section's label and its rows, over what follows the field.
+fn name_list<V: 'static>(
+    id: &'static str,
+    sections: Vec<Section>,
+    chosen: Option<usize>,
+    matches: fn(&mut V) -> &mut NameMatches,
+    pick: fn(&mut V, String, &mut Window, &mut Context<V>),
+    palette: &Palette,
+    cx: &mut Context<V>,
+) -> impl IntoElement + use<V> {
+    use gpui_kit::component::{h_flex, v_flex};
+    use gpui_kit::prelude::FluentBuilder as _;
     let mut at = 0usize;
-    let list = open.then(|| {
-        let sections: Vec<AnyElement> = sections
-            .into_iter()
-            .enumerate()
-            .map(|(number, (label, action, rows))| {
-                let heading = label.map(|label| {
-                    h_flex()
-                        .h(px(24.))
-                        .px(px(8.))
-                        .justify_between()
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(palette.text_muted)
-                        .child(label)
-                        .children(action)
-                });
-                let rows: Vec<AnyElement> = rows
-                    .into_iter()
-                    .map(|row| {
-                        let index = at;
-                        at += 1;
-                        let selected = chosen == Some(index);
-                        let (hover_name, pick_name) = (row.pick.clone(), row.pick.clone());
-                        let mut label = match &row.title {
-                            Some(title) => format!("{title} {}", row.name),
-                            None => row.name.clone(),
-                        };
-                        if let Some(detail) = &row.detail {
-                            label = format!("{label}, {detail}");
-                        }
-                        h_flex()
-                            .id(row.id)
-                            .test_support()
-                            .role(Role::ListBoxOption)
-                            .aria_label(match row.hint {
-                                Some(hint) => format!("{hint} {label}"),
-                                None if row.online => format!("{label}, online"),
-                                None => label,
-                            })
-                            .aria_selected(selected)
-                            .h(px(32.))
-                            .px(px(8.))
-                            .gap(px(8.))
-                            .rounded(radii::BOX)
-                            .text_size(px(13.))
-                            .cursor_pointer()
-                            .when(selected, |row| {
-                                row.bg(crate::theme::tint(palette.primary, 12.))
-                            })
-                            .on_mouse_move(cx.listener(move |owner: &mut V, _, _, cx| {
-                                let list = matches(owner);
-                                if list.chosen.as_ref().map(|(at, _)| *at) != Some(index) {
-                                    list.chosen = Some((index, hover_name.clone()));
-                                    cx.notify();
-                                }
-                            }))
-                            // Down, not click: the field loses the keys, and the list closes,
-                            // before a click lands.
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |owner: &mut V, _, window, cx| {
-                                    cx.stop_propagation();
-                                    matches(owner).close();
-                                    pick(owner, pick_name.clone(), window, cx);
-                                    cx.notify();
-                                }),
-                            )
-                            // Names start where the section's label does; only the typed row has an
-                            // icon before it.
-                            .when(row.hint.is_some(), |row| {
-                                row.child(
-                                    kchess_ui::icon("search")
-                                        .size(px(14.))
-                                        .flex_none()
-                                        .text_color(palette.text_muted),
-                                )
-                            })
-                            .child(
-                                h_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .gap(px(4.))
-                                    .children(row.title.map(|title| {
-                                        div()
-                                            .flex_none()
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(palette.warning)
-                                            .child(title)
-                                    }))
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .text_color(palette.highlighted)
-                                            .child(row.name),
-                                    )
-                                    .when(row.online, |name| {
-                                        name.child(
-                                            div()
-                                                .size(px(6.))
-                                                .flex_none()
-                                                .rounded_full()
-                                                .bg(palette.success),
-                                        )
-                                    }),
-                            )
-                            .children(row.detail.map(|detail| {
-                                div()
-                                    .flex_none()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .font_features(crate::widgets::tabular())
-                                    .child(detail)
-                            }))
-                            .children(row.hint.map(|hint| {
-                                div()
-                                    .flex_none()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child(hint)
-                            }))
-                            .into_any_element()
-                    })
-                    .collect();
-                v_flex()
-                    .py(px(2.))
-                    .when(number > 0, |section| {
-                        section.border_t_1().border_color(palette.border)
-                    })
-                    .children(heading)
-                    .children(rows)
-                    .into_any_element()
-            })
-            .collect();
-        // Over what follows the field, the page's clip left behind.
-        deferred(
-            v_flex()
-                .id(SharedString::from(format!("{id}-list")))
-                .test_support()
-                .role(Role::ListBox)
-                .absolute()
-                .top(relative(1.))
-                .left_0()
-                .right_0()
-                .mt(px(4.))
-                .max_h(px(336.))
-                .overflow_y_scroll()
-                .occlude()
-                .p(px(4.))
-                .rounded(radii::BOX)
-                .border_1()
-                .border_color(palette.border_accented)
-                .bg(if palette.dark {
-                    palette.elevated
-                } else {
-                    palette.bg
+    let sections: Vec<AnyElement> = sections
+        .into_iter()
+        .enumerate()
+        .map(|(number, (label, action, rows))| {
+            let heading = label.map(|label| {
+                h_flex()
+                    .h(px(24.))
+                    .px(px(8.))
+                    .justify_between()
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(palette.text_muted)
+                    .child(label)
+                    .children(action)
+            });
+            let rows: Vec<AnyElement> = rows
+                .into_iter()
+                .map(|row| {
+                    let index = at;
+                    at += 1;
+                    let selected = chosen == Some(index);
+                    name_row(row, index, selected, matches, pick, palette, cx)
                 })
-                .shadow(vec![BoxShadow {
-                    color: hsla(0., 0., 0., 0.3),
-                    offset: point(px(0.), px(12.)),
-                    blur_radius: px(32.),
-                    spread_radius: px(0.),
-                    inset: false,
-                }])
-                .children(sections),
+                .collect();
+            v_flex()
+                .py(px(2.))
+                .when(number > 0, |section| {
+                    section.border_t_1().border_color(palette.border)
+                })
+                .children(heading)
+                .children(rows)
+                .into_any_element()
+        })
+        .collect();
+    // Over what follows the field, the page's clip left behind.
+    deferred(
+        v_flex()
+            .id(SharedString::from(format!("{id}-list")))
+            .test_support()
+            .role(Role::ListBox)
+            .absolute()
+            .top(relative(1.))
+            .left_0()
+            .right_0()
+            .mt(px(4.))
+            .max_h(px(336.))
+            .overflow_y_scroll()
+            .occlude()
+            .p(px(4.))
+            .rounded(radii::BOX)
+            .border_1()
+            .border_color(palette.border_accented)
+            .bg(if palette.dark {
+                palette.elevated
+            } else {
+                palette.bg
+            })
+            .shadow(vec![BoxShadow {
+                color: hsla(0., 0., 0., 0.3),
+                offset: point(px(0.), px(12.)),
+                blur_radius: px(32.),
+                spread_radius: px(0.),
+                inset: false,
+            }])
+            .children(sections),
+    )
+    .with_priority(1)
+}
+
+/// One row: pointed at it is chosen, pressed it opens.
+fn name_row<V: 'static>(
+    row: NameRow,
+    index: usize,
+    selected: bool,
+    matches: fn(&mut V) -> &mut NameMatches,
+    pick: fn(&mut V, String, &mut Window, &mut Context<V>),
+    palette: &Palette,
+    cx: &mut Context<V>,
+) -> AnyElement {
+    use gpui_kit::component::h_flex;
+    use gpui_kit::prelude::FluentBuilder as _;
+    let (hover_name, pick_name) = (row.pick.clone(), row.pick.clone());
+    let mut label = match &row.title {
+        Some(title) => format!("{title} {}", row.name),
+        None => row.name.clone(),
+    };
+    if let Some(detail) = &row.detail {
+        label = format!("{label}, {detail}");
+    }
+    h_flex()
+        .id(row.id)
+        .test_support()
+        .role(Role::ListBoxOption)
+        .aria_label(match row.hint {
+            Some(hint) => format!("{hint} {label}"),
+            None if row.online => format!("{label}, online"),
+            None => label,
+        })
+        .aria_selected(selected)
+        .h(px(32.))
+        .px(px(8.))
+        .gap(px(8.))
+        .rounded(radii::BOX)
+        .text_size(px(13.))
+        .cursor_pointer()
+        .when(selected, |row| {
+            row.bg(crate::theme::tint(palette.primary, 12.))
+        })
+        .on_mouse_move(cx.listener(move |owner: &mut V, _, _, cx| {
+            let list = matches(owner);
+            if list.chosen.as_ref().map(|(at, _)| *at) != Some(index) {
+                list.chosen = Some((index, hover_name.clone()));
+                cx.notify();
+            }
+        }))
+        // Down, not click: the field loses the keys, and the list closes,
+        // before a click lands.
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |owner: &mut V, _, window, cx| {
+                cx.stop_propagation();
+                matches(owner).close();
+                pick(owner, pick_name.clone(), window, cx);
+                cx.notify();
+            }),
         )
-        .with_priority(1)
-    });
-    div()
-        .relative()
-        .w_full()
-        .on_key_down(keys)
-        .child(field)
-        .children(list)
+        // Names start where the section's label does; only the typed row has an
+        // icon before it.
+        .when(row.hint.is_some(), |row| {
+            row.child(
+                kchess_ui::icon("search")
+                    .size(px(14.))
+                    .flex_none()
+                    .text_color(palette.text_muted),
+            )
+        })
+        .child(
+            h_flex()
+                .flex_1()
+                .min_w_0()
+                .gap(px(4.))
+                .children(row.title.map(|title| {
+                    div()
+                        .flex_none()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.warning)
+                        .child(title)
+                }))
+                .child(
+                    div()
+                        .truncate()
+                        .text_color(palette.highlighted)
+                        .child(row.name),
+                )
+                .when(row.online, |name| {
+                    name.child(
+                        div()
+                            .size(px(6.))
+                            .flex_none()
+                            .rounded_full()
+                            .bg(palette.success),
+                    )
+                }),
+        )
+        .children(row.detail.map(|detail| {
+            div()
+                .flex_none()
+                .text_size(px(12.))
+                .text_color(palette.text_muted)
+                .font_features(crate::widgets::tabular())
+                .child(detail)
+        }))
+        .children(row.hint.map(|hint| {
+            div()
+                .flex_none()
+                .text_size(px(12.))
+                .text_color(palette.text_muted)
+                .child(hint)
+        }))
+        .into_any_element()
 }
 
 /// A page's player search as Players and Following lay it out: the field centred, as wide as a

@@ -92,6 +92,44 @@ impl Workspace {
             .collect()
     }
 
+    /// The dialog's title bar: its name, a way back to the section's defaults and close.
+    fn settings_dialog_head(&self, cx: &Context<Self>, palette: &Palette) -> Div {
+        let close = cx.listener(|this, _, window, cx| this.choose(this.back, window, cx));
+        let restore = self.pages.get::<SettingsPage>().and_then(|page| {
+            let settings = &cx
+                .global::<crate::settings::SettingsHandle>()
+                .0
+                .read(cx)
+                .settings;
+            crate::pages::settings::defaults::restore(page.read(cx).section(), settings)
+        });
+        h_flex()
+            .flex_none()
+            .h(px(52.))
+            .px(px(20.))
+            .gap(px(8.))
+            .border_b_1()
+            .border_color(palette.border)
+            .child(
+                div()
+                    .flex_1()
+                    .text_size(px(16.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(palette.highlighted)
+                    .child("Settings"),
+            )
+            .children(restore)
+            .child(
+                Button::new("settings-close")
+                    .ghost()
+                    .small()
+                    .icon(icon("x"))
+                    .accessibility_label("Close settings")
+                    .tooltip("Close (Esc)")
+                    .on_click(close),
+            )
+    }
+
     /// Settings as a dialog over the page it was opened from, below the top bar (whose search
     /// finds settings, and whose window controls stay in reach): its categories on the left,
     /// the one chosen on the right. The close button, Escape or a press outside it closes it.
@@ -127,15 +165,6 @@ impl Workspace {
                 window.request_animation_frame();
             }
         }
-        let close = cx.listener(|this, _, window, cx| this.choose(this.back, window, cx));
-        let restore = self.pages.get::<SettingsPage>().and_then(|page| {
-            let settings = &cx
-                .global::<crate::settings::SettingsHandle>()
-                .0
-                .read(cx)
-                .settings;
-            crate::pages::settings::defaults::restore(page.read(cx).section(), settings)
-        });
         div()
             .id("settings-backdrop")
             .absolute()
@@ -173,33 +202,7 @@ impl Workspace {
                     .overflow_hidden()
                     // A press inside is the dialog's own, not one outside it.
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(
-                        h_flex()
-                            .flex_none()
-                            .h(px(52.))
-                            .px(px(20.))
-                            .gap(px(8.))
-                            .border_b_1()
-                            .border_color(palette.border)
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .text_size(px(16.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(palette.highlighted)
-                                    .child("Settings"),
-                            )
-                            .children(restore)
-                            .child(
-                                Button::new("settings-close")
-                                    .ghost()
-                                    .small()
-                                    .icon(icon("x"))
-                                    .accessibility_label("Close settings")
-                                    .tooltip("Close (Esc)")
-                                    .on_click(close),
-                            ),
-                    )
+                    .child(self.settings_dialog_head(cx, &palette))
                     .child(
                         h_flex()
                             .flex_1()

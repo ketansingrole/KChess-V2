@@ -4,6 +4,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
 #![cfg_attr(
     test,
@@ -286,7 +287,9 @@ impl Focusable for WatchPage {
 }
 
 impl WatchPage {
-    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> WatchPage {
+    /// What the page follows: downloads into a database, the core's watch and analysis
+    /// events, the player's own game, the accounts and the covers.
+    fn subscribe(window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
         let events = cx.global::<AppCore>().events.clone();
         let online = cx.global::<LiveGameHandle>().0.clone();
         let accounts = crate::accounts::handle(cx);
@@ -295,7 +298,7 @@ impl WatchPage {
             .global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .clone();
-        let subscriptions = vec![
+        vec![
             // A broadcast's games, downloaded into a database from here.
             cx.subscribe_in(
                 &databases,
@@ -351,7 +354,11 @@ impl WatchPage {
             cx.observe(&accounts, |_, _, cx| cx.notify()),
             // A broadcast's cover arrived.
             cx.observe(&covers, |_, _, cx| cx.notify()),
-        ];
+        ]
+    }
+
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> WatchPage {
+        let subscriptions = Self::subscribe(window, cx);
         let tab = Tab::stored(cx);
         WatchPage {
             tab,

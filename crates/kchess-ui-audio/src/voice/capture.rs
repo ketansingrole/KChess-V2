@@ -138,93 +138,101 @@ pub fn start(cx: &gpui_kit::App) -> Opening {
     }
     // The stream lives on its own thread: some platforms' streams cannot move between threads.
     let flag = Arc::clone(&stop);
-    std::thread::spawn(move || {
-        let host = cpal::default_host();
-        let Some(device) = host.default_input_device() else {
-            let _ = ready.send(Err(CaptureError::Missing));
-            return;
-        };
-        let config = match device.default_input_config() {
-            Ok(config) => config,
-            Err(cause) => {
-                let _ = ready.send(Err(classify(&cause)));
-                return;
-            }
-        };
-        let rate = config.sample_rate();
-        let channels = usize::from(config.channels()).max(1);
-        let chunk_len = (rate / 10).max(1) as usize;
-        let mut buffer: Chunk = Vec::with_capacity(chunk_len);
-        let mut push = move |mono: f32| {
-            buffer.push(mono);
-            if buffer.len() >= chunk_len {
-                let _ = sender.unbounded_send(std::mem::replace(
-                    &mut buffer,
-                    Vec::with_capacity(chunk_len),
-                ));
-            }
-        };
-        let failed = |cause: cpal::Error| {
-            crate::log::write(
-                kchess_contracts::Level::Warn,
-                "voice",
-                &format!("Microphone: {cause}"),
-            );
-        };
-        let stream = match config.sample_format() {
-            cpal::SampleFormat::F32 => device.build_input_stream(
-                config.into(),
-                move |data: &[f32], _| {
-                    for frame in data.chunks(channels) {
-                        push(frame.iter().sum::<f32>() / frame.len() as f32);
-                    }
-                },
-                failed,
-                None,
-            ),
-            cpal::SampleFormat::I16 => device.build_input_stream(
-                config.into(),
-                move |data: &[i16], _| {
-                    for frame in data.chunks(channels) {
-                        let sum: f32 = frame.iter().map(|s| f32::from(*s) / 32768.).sum();
-                        push(sum / frame.len() as f32);
-                    }
-                },
-                failed,
-                None,
-            ),
-            format => {
-                let _ = ready.send(Err(CaptureError::Busy(format!(
-                    "unsupported sample format {format:?}"
-                ))));
-                return;
-            }
-        };
-        let stream = match stream {
-            Ok(stream) => stream,
-            Err(cause) => {
-                let _ = ready.send(Err(classify(&cause)));
-                return;
-            }
-        };
-        if let Err(cause) = stream.play() {
+    std::thread::spawn(move || listen(&ready, sender, &flag));
+    opening
+}
+
+/// Opens the default microphone on this thread and sends its mono chunks until `flag` is set,
+/// answering `ready` once it is open or has failed.
+fn listen(
+    ready: &std::sync::mpsc::Sender<Opened>,
+    sender: mpsc::UnboundedSender<Chunk>,
+    flag: &AtomicBool,
+) {
+    let host = cpal::default_host();
+    let Some(device) = host.default_input_device() else {
+        let _ = ready.send(Err(CaptureError::Missing));
+        return;
+    };
+    let config = match device.default_input_config() {
+        Ok(config) => config,
+        Err(cause) => {
             let _ = ready.send(Err(classify(&cause)));
             return;
         }
-        let name = device
-            .description()
-            .map(|description| description.name().to_string())
-            .unwrap_or_default();
-        // The caller gave up waiting (`await_open`) or the opening was dropped: nobody owns this stream, so it closes.
-        if ready.send(Ok((f64::from(rate), name))).is_err() {
+    };
+    let rate = config.sample_rate();
+    let channels = usize::from(config.channels()).max(1);
+    let chunk_len = (rate / 10).max(1) as usize;
+    let mut buffer: Chunk = Vec::with_capacity(chunk_len);
+    let mut push = move |mono: f32| {
+        buffer.push(mono);
+        if buffer.len() >= chunk_len {
+            let _ = sender.unbounded_send(std::mem::replace(
+                &mut buffer,
+                Vec::with_capacity(chunk_len),
+            ));
+        }
+    };
+    let failed = |cause: cpal::Error| {
+        crate::log::write(
+            kchess_contracts::Level::Warn,
+            "voice",
+            &format!("Microphone: {cause}"),
+        );
+    };
+    let stream = match config.sample_format() {
+        cpal::SampleFormat::F32 => device.build_input_stream(
+            config.into(),
+            move |data: &[f32], _| {
+                for frame in data.chunks(channels) {
+                    push(frame.iter().sum::<f32>() / frame.len() as f32);
+                }
+            },
+            failed,
+            None,
+        ),
+        cpal::SampleFormat::I16 => device.build_input_stream(
+            config.into(),
+            move |data: &[i16], _| {
+                for frame in data.chunks(channels) {
+                    let sum: f32 = frame.iter().map(|s| f32::from(*s) / 32768.).sum();
+                    push(sum / frame.len() as f32);
+                }
+            },
+            failed,
+            None,
+        ),
+        format => {
+            let _ = ready.send(Err(CaptureError::Busy(format!(
+                "unsupported sample format {format:?}"
+            ))));
             return;
         }
-        while !flag.load(Ordering::Relaxed) {
-            std::thread::sleep(Duration::from_millis(50));
+    };
+    let stream = match stream {
+        Ok(stream) => stream,
+        Err(cause) => {
+            let _ = ready.send(Err(classify(&cause)));
+            return;
         }
-        drop(stream);
-    });
-    opening
+    };
+    if let Err(cause) = stream.play() {
+        let _ = ready.send(Err(classify(&cause)));
+        return;
+    }
+    let name = device
+        .description()
+        .map(|description| description.name().to_string())
+        .unwrap_or_default();
+    // The caller gave up waiting (`await_open`) or the opening was dropped: nobody owns this stream, so it closes.
+    if ready.send(Ok((f64::from(rate), name))).is_err() {
+        return;
+    }
+    while !flag.load(Ordering::Relaxed) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    drop(stream);
 }
 
 /// How long a microphone may take to open.

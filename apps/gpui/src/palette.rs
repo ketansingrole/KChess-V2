@@ -854,63 +854,8 @@ fn make(query: &str, pasted: &mut Pasted, cx: &App) -> Made {
                 .into_iter()
                 .collect(),
         ),
-        Mode::Players => {
-            let players = player_commands(cx);
-            let mut out = Vec::new();
-            let none = players.is_empty();
-            if text.is_empty() {
-                out.extend(group(Some("Following"), players));
-                if none {
-                    out.extend(group(
-                        None,
-                        vec![Command::new(
-                            page_id(Page::Players),
-                            "Type a Lichess username to look it up",
-                            icon("user-search"),
-                            go(Page::Players),
-                        )],
-                    ));
-                }
-            } else {
-                out.extend(searched("Following", text, players, 12));
-                let name = text.trim_start_matches('@').to_string();
-                out.extend(group(
-                    None,
-                    vec![Command::new(
-                        format!("lookup:{text}"),
-                        format!("Look up “{text}” on Lichess"),
-                        icon("user-search"),
-                        move |window, cx| crate::pages::players::open_player(&name, window, cx),
-                    )],
-                ));
-            }
-            Made::Plain(out)
-        }
-        Mode::All if text.is_empty() => {
-            let places = places(cx);
-            let pages: Vec<Command> = places
-                .iter()
-                .filter(|c| c.kind == Kind::Page)
-                .cloned()
-                .collect();
-            Made::Home {
-                modes: group(None, modes(false, cx)),
-                resume: resume(cx),
-                recent: crate::prefs::get(cx)
-                    .palette_recent
-                    .clone()
-                    .unwrap_or_default(),
-                places,
-                rest: [
-                    play_commands(cx),
-                    app_commands(cx),
-                    settings_commands(cx),
-                    player_commands(cx),
-                ]
-                .concat(),
-                pages,
-            }
-        }
+        Mode::Players => players_made(text, cx),
+        Mode::All if text.is_empty() => home_made(cx),
         Mode::All => Made::Search {
             text: text.to_string(),
             pasted: group(
@@ -932,6 +877,67 @@ fn make(query: &str, pasted: &mut Pasted, cx: &App) -> Made {
             .flatten()
             .collect(),
         },
+    }
+}
+
+/// The players followed, or a username looked up on Lichess.
+fn players_made(text: &str, cx: &App) -> Made {
+    let players = player_commands(cx);
+    let mut out = Vec::new();
+    let none = players.is_empty();
+    if text.is_empty() {
+        out.extend(group(Some("Following"), players));
+        if none {
+            out.extend(group(
+                None,
+                vec![Command::new(
+                    page_id(Page::Players),
+                    "Type a Lichess username to look it up",
+                    icon("user-search"),
+                    go(Page::Players),
+                )],
+            ));
+        }
+    } else {
+        out.extend(searched("Following", text, players, 12));
+        let name = text.trim_start_matches('@').to_string();
+        out.extend(group(
+            None,
+            vec![Command::new(
+                format!("lookup:{text}"),
+                format!("Look up “{text}” on Lichess"),
+                icon("user-search"),
+                move |window, cx| crate::pages::players::open_player(&name, window, cx),
+            )],
+        ));
+    }
+    Made::Plain(out)
+}
+
+/// The palette before anything is typed: the modes, the game to resume, recent and places.
+fn home_made(cx: &App) -> Made {
+    let places = places(cx);
+    let pages: Vec<Command> = places
+        .iter()
+        .filter(|c| c.kind == Kind::Page)
+        .cloned()
+        .collect();
+    Made::Home {
+        modes: group(None, modes(false, cx)),
+        resume: resume(cx),
+        recent: crate::prefs::get(cx)
+            .palette_recent
+            .clone()
+            .unwrap_or_default(),
+        places,
+        rest: [
+            play_commands(cx),
+            app_commands(cx),
+            settings_commands(cx),
+            player_commands(cx),
+        ]
+        .concat(),
+        pages,
     }
 }
 
@@ -1197,73 +1203,9 @@ impl Render for CommandPalette {
                         .items
                         .iter()
                         .map(|(command, ranges)| {
-                            let command = command.clone();
                             let at = index;
                             index += 1;
-                            let chosen = at == selected;
-                            let run = command.clone();
-                            h_flex()
-                                .id(("palette-item", at))
-                                .test_support()
-                                .role(Role::Button)
-                                .aria_label(command.label.clone())
-                                .aria_selected(chosen)
-                                .gap(px(8.))
-                                .px(px(12.))
-                                .py(px(6.))
-                                .rounded(radii::BOX)
-                                .text_size(px(13.))
-                                .when(chosen, |row| {
-                                    row.bg(crate::theme::tint(palette.primary, 12.))
-                                })
-                                .cursor_pointer()
-                                .on_mouse_move(cx.listener(move |this, _, _, cx| {
-                                    if this.selected != at {
-                                        this.selected = at;
-                                        cx.notify();
-                                    }
-                                }))
-                                // Down, not click: the box loses the focus (and closes) before a click lands.
-                                .on_mouse_down(
-                                    MouseButton::Left,
-                                    cx.listener(move |this, _, window, cx| {
-                                        cx.stop_propagation();
-                                        this.run(run.clone(), window, cx)
-                                    }),
-                                )
-                                .child(command.icon.clone().size(px(16.)).text_color(if chosen {
-                                    palette.primary
-                                } else {
-                                    palette.text_muted
-                                }))
-                                .child(
-                                    h_flex()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .gap(px(8.))
-                                        .child(div().flex_none().child(widgets::highlighted(
-                                            command.label.clone(),
-                                            ranges,
-                                            &palette,
-                                        )))
-                                        .children(command.detail.map(|detail| {
-                                            div()
-                                                .text_size(px(12.))
-                                                .text_color(palette.dimmed)
-                                                .truncate()
-                                                .child(detail)
-                                        })),
-                                )
-                                .children(command.hint.map(|hint| {
-                                    div()
-                                        .text_size(px(12.))
-                                        .text_color(palette.dimmed)
-                                        .child(hint)
-                                }))
-                                .when_some(command.kbds, |row, keys| {
-                                    row.child(kbd(&keys, &palette))
-                                })
-                                .into_any_element()
+                            self.palette_item(at, at == selected, command, ranges, &palette, cx)
                         })
                         .collect();
                     // A rule between groups.
@@ -1277,110 +1219,13 @@ impl Render for CommandPalette {
                         .into_any_element()
                 })
                 .collect();
-            let empty = sections.is_empty();
-            let list = v_flex()
-                .id("palette-results")
-                .min_h_0()
-                .flex_shrink_1()
-                .overflow_y_scroll()
-                .px(px(4.))
-                .border_t_1()
-                .border_color(palette.border)
-                .when(empty, |list| {
-                    list.child(
-                        div()
-                            .py(px(24.))
-                            .text_center()
-                            .text_size(px(13.))
-                            .text_color(palette.text_muted)
-                            .child(format!("No results for “{text}”")),
-                    )
-                })
-                .children(sections);
-            let hint = |keys: &'static str, label: &'static str| {
-                h_flex().gap(px(4.)).child(kbd(keys, &palette)).child(label)
-            };
-            let footer = h_flex()
-                .flex_none()
-                .flex_wrap()
-                .gap_x(px(14.))
-                .gap_y(px(4.))
-                .px(px(12.))
-                .py(px(6.))
-                .border_t_1()
-                .border_color(palette.border)
-                .text_size(px(11.))
-                .text_color(palette.text_muted)
-                .child(hint("↑ ↓", "navigate"))
-                .child(hint("↵", "open"))
-                .child(hint("esc", "close"))
-                .child(
-                    h_flex()
-                        .ml_auto()
-                        .gap(px(4.))
-                        .child(kbd(">", &palette))
-                        .child("commands")
-                        .child(kbd("@", &palette))
-                        .child("players")
-                        .child(kbd("#", &palette))
-                        .child("settings"),
-                );
-            (list, footer)
+            (
+                results_list(sections, text, &palette),
+                palette_footer(&palette),
+            )
         });
         let shortcut = !open && window.viewport_size().width >= px(560.);
-        let input = self.input.clone();
-        let field = h_flex()
-            .flex_none()
-            .h(px(32.))
-            .px(px(12.))
-            .gap(px(8.))
-            .when(!open, |field| field.cursor_pointer())
-            // A picture pasted here, which the box cannot hold: its board opens in the editor.
-            .capture_action(cx.listener(
-                |this, _: &gpui_kit::component::input::Paste, window, cx| {
-                    crate::slow_calls::call("the clipboard");
-                    let item = cx.read_from_clipboard();
-                    let text = item
-                        .as_ref()
-                        .and_then(|item| item.text())
-                        .unwrap_or_default();
-                    if !text.trim().is_empty() {
-                        return;
-                    }
-                    if let Some(bytes) = item.as_ref().and_then(crate::links::clipboard_picture) {
-                        cx.stop_propagation();
-                        this.close(window, cx);
-                        crate::links::open_picture(bytes, window, cx);
-                    }
-                },
-            ))
-            // A press anywhere on the closed box opens it, the icon and shortcut included.
-            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                if !open {
-                    input.update(cx, |input, cx| input.focus(window, cx));
-                }
-            })
-            .child(
-                icon("search")
-                    .size(px(16.))
-                    .flex_none()
-                    .text_color(palette.dimmed),
-            )
-            .child(
-                Input::new(&self.input)
-                    .appearance(false)
-                    .flex_1()
-                    .h(px(32.))
-                    .px_0()
-                    .text_size(px(13.))
-                    .aria_label("Search pages and commands"),
-            )
-            .when_some(
-                shortcut
-                    .then(|| crate::menu::keys(&crate::menu::Search, cx))
-                    .flatten(),
-                |field, keys| field.child(kbd(&keys, &palette)),
-            );
+        let field = self.render_field(open, shortcut, &palette, cx);
         // One bordered box, the input on top; open, it grows down over the
         // page with the results and keys beneath, up to 560px.
         let tall = (window.viewport_size().height - px(16.)).min(px(560.));
@@ -1436,6 +1281,201 @@ impl Render for CommandPalette {
             // Drawn after the page, so the open results lie over it.
             .child(deferred(panel).with_priority(1))
     }
+}
+
+impl CommandPalette {
+    /// One result: its icon, its label with what matched, its detail, hint and keys.
+    fn palette_item(
+        &self,
+        at: usize,
+        chosen: bool,
+        command: &Command,
+        ranges: &[(usize, usize)],
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let command = command.clone();
+        let run = command.clone();
+        h_flex()
+            .id(("palette-item", at))
+            .test_support()
+            .role(Role::Button)
+            .aria_label(command.label.clone())
+            .aria_selected(chosen)
+            .gap(px(8.))
+            .px(px(12.))
+            .py(px(6.))
+            .rounded(radii::BOX)
+            .text_size(px(13.))
+            .when(chosen, |row| {
+                row.bg(crate::theme::tint(palette.primary, 12.))
+            })
+            .cursor_pointer()
+            .on_mouse_move(cx.listener(move |this, _, _, cx| {
+                if this.selected != at {
+                    this.selected = at;
+                    cx.notify();
+                }
+            }))
+            // Down, not click: the box loses the focus (and closes) before a click lands.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.run(run.clone(), window, cx)
+                }),
+            )
+            .child(command.icon.clone().size(px(16.)).text_color(if chosen {
+                palette.primary
+            } else {
+                palette.text_muted
+            }))
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(8.))
+                    .child(div().flex_none().child(widgets::highlighted(
+                        command.label.clone(),
+                        ranges,
+                        palette,
+                    )))
+                    .children(command.detail.map(|detail| {
+                        div()
+                            .text_size(px(12.))
+                            .text_color(palette.dimmed)
+                            .truncate()
+                            .child(detail)
+                    })),
+            )
+            .children(command.hint.map(|hint| {
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.dimmed)
+                    .child(hint)
+            }))
+            .when_some(command.kbds, |row, keys| row.child(kbd(&keys, palette)))
+            .into_any_element()
+    }
+
+    /// The search box: closed, a press opens it; a picture pasted into it opens in the editor.
+    fn render_field(
+        &self,
+        open: bool,
+        shortcut: bool,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Div {
+        let input = self.input.clone();
+        h_flex()
+            .flex_none()
+            .h(px(32.))
+            .px(px(12.))
+            .gap(px(8.))
+            .when(!open, |field| field.cursor_pointer())
+            // A picture pasted here, which the box cannot hold: its board opens in the editor.
+            .capture_action(cx.listener(
+                |this, _: &gpui_kit::component::input::Paste, window, cx| {
+                    crate::slow_calls::call("the clipboard");
+                    let item = cx.read_from_clipboard();
+                    let text = item
+                        .as_ref()
+                        .and_then(|item| item.text())
+                        .unwrap_or_default();
+                    if !text.trim().is_empty() {
+                        return;
+                    }
+                    if let Some(bytes) = item.as_ref().and_then(crate::links::clipboard_picture) {
+                        cx.stop_propagation();
+                        this.close(window, cx);
+                        crate::links::open_picture(bytes, window, cx);
+                    }
+                },
+            ))
+            // A press anywhere on the closed box opens it, the icon and shortcut included.
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                if !open {
+                    input.update(cx, |input, cx| input.focus(window, cx));
+                }
+            })
+            .child(
+                icon("search")
+                    .size(px(16.))
+                    .flex_none()
+                    .text_color(palette.dimmed),
+            )
+            .child(
+                Input::new(&self.input)
+                    .appearance(false)
+                    .flex_1()
+                    .h(px(32.))
+                    .px_0()
+                    .text_size(px(13.))
+                    .aria_label("Search pages and commands"),
+            )
+            .when_some(
+                shortcut
+                    .then(|| crate::menu::keys(&crate::menu::Search, cx))
+                    .flatten(),
+                |field, keys| field.child(kbd(&keys, palette)),
+            )
+    }
+}
+
+/// The results, or that nothing matched.
+fn results_list(sections: Vec<AnyElement>, text: &str, palette: &Palette) -> Stateful<Div> {
+    let empty = sections.is_empty();
+    v_flex()
+        .id("palette-results")
+        .min_h_0()
+        .flex_shrink_1()
+        .overflow_y_scroll()
+        .px(px(4.))
+        .border_t_1()
+        .border_color(palette.border)
+        .when(empty, |list| {
+            list.child(
+                div()
+                    .py(px(24.))
+                    .text_center()
+                    .text_size(px(13.))
+                    .text_color(palette.text_muted)
+                    .child(format!("No results for “{text}”")),
+            )
+        })
+        .children(sections)
+}
+
+/// The keys that move through the results, and the modes' prefixes.
+fn palette_footer(palette: &Palette) -> Div {
+    let hint = |keys: &'static str, label: &'static str| {
+        h_flex().gap(px(4.)).child(kbd(keys, palette)).child(label)
+    };
+    h_flex()
+        .flex_none()
+        .flex_wrap()
+        .gap_x(px(14.))
+        .gap_y(px(4.))
+        .px(px(12.))
+        .py(px(6.))
+        .border_t_1()
+        .border_color(palette.border)
+        .text_size(px(11.))
+        .text_color(palette.text_muted)
+        .child(hint("↑ ↓", "navigate"))
+        .child(hint("↵", "open"))
+        .child(hint("esc", "close"))
+        .child(
+            h_flex()
+                .ml_auto()
+                .gap(px(4.))
+                .child(kbd(">", palette))
+                .child("commands")
+                .child(kbd("@", palette))
+                .child("players")
+                .child(kbd("#", palette))
+                .child("settings"),
+        )
 }
 
 /// A shortcut's keys as chips.

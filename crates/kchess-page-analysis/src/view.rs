@@ -134,9 +134,7 @@ impl AnalysisPage {
         let (can_undo, can_redo) = (self.can_undo(), self.can_redo());
         let at_end = self.node().children.is_empty();
         let on_variation = !self.path.is_empty() && !self.root.on_mainline(&self.path);
-        // A finished game cannot be played on from its last position.
         let over = game_over(self.position().as_ref()).is_some();
-        // Game databases hold ordinary chess; the item shows once there is one.
         let searchable = self.standard_rules()
             && !cx
                 .global::<crate::game_db::GameDbHandle>()
@@ -144,11 +142,21 @@ impl AnalysisPage {
                 .read(cx)
                 .databases(cx)
                 .is_empty();
-        // Withheld during a live game, as the explorer is.
         let assisted = Self::assistance_allowed(cx);
         let standard = self.standard_rules();
         let practisable = self.can_practise_computer(cx);
         let page = cx.entity().downgrade();
+        let state = MenuState {
+            at_start,
+            can_undo,
+            can_redo,
+            on_variation,
+            over,
+            searchable,
+            assisted,
+            standard,
+            practisable,
+        };
         let step = |id: &'static str, glyph: &'static str, label: &'static str, disabled: bool| {
             Button::new(id)
                 .ghost()
@@ -216,155 +224,323 @@ impl AnalysisPage {
                     .icon(icon("ellipsis"))
                     .accessibility_label("More analysis actions")
                     .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
-                        let action = |run: fn(
-                            &mut AnalysisPage,
-                            &mut Window,
-                            &mut Context<AnalysisPage>,
-                        )| {
-                            let page = page.clone();
-                            move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                                page.update(cx, |page, cx| run(page, window, cx)).ok();
-                            }
-                        };
-                        // Leaving for another page takes the position and orientation first: the
-                        // switch stops this page's engine, which must not happen inside an update
-                        // of this page.
-                        let leave = |run: fn(Setup, Color, &mut Window, &mut App)| {
-                            let page = page.clone();
-                            move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                                let Some(page) = page.upgrade() else { return };
-                                let (setup, orientation) = {
-                                    let page = page.read(cx);
-                                    (page.play_setup(), page.orientation)
-                                };
-                                run(setup, orientation, window, cx);
-                            }
-                        };
-                        // The same, with the position's setup: its variant and FEN.
-                        let play = |run: fn(Setup, &mut Window, &mut App)| {
-                            let page = page.clone();
-                            move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                                let Some(page) = page.upgrade() else { return };
-                                let setup = page.read(cx).play_setup();
-                                run(setup, window, cx);
-                            }
-                        };
-                        menu.item(
-                            PopupMenuItem::new("Undo")
-                                .icon(icon("undo-2"))
-                                .disabled(!can_undo)
-                                .on_click(action(|page, window, cx| page.undo(window, cx))),
-                        )
-                        .item(
-                            PopupMenuItem::new("Redo")
-                                .icon(icon("redo-2"))
-                                .disabled(!can_redo)
-                                .on_click(action(|page, window, cx| page.redo(window, cx))),
-                        )
-                        .separator()
-                        .item(
-                            PopupMenuItem::new("Copy FEN")
-                                .icon(icon("copy"))
-                                .on_click(action(|page, window, cx| page.copy_fen(window, cx))),
-                        )
-                        .item(
-                            PopupMenuItem::new("Copy PGN")
-                                .icon(icon("file-text"))
-                                .on_click(action(|page, window, cx| page.copy_pgn(window, cx))),
-                        )
-                        .item(
-                            PopupMenuItem::new("Copy line")
-                                .icon(icon("list-tree"))
-                                .disabled(at_start)
-                                .on_click(action(|page, window, cx| {
-                                    let path = page.path.clone();
-                                    page.copy_line(&path, window, cx)
-                                })),
-                        )
-                        .item(
-                            PopupMenuItem::new("Import a position or game…")
-                                .icon(icon("import"))
-                                .on_click(action(|page, window, cx| page.open_import(window, cx))),
-                        )
-                        .separator()
-                        .item(
-                            PopupMenuItem::new("Make main line")
-                                .icon(icon("upload"))
-                                .disabled(!on_variation)
-                                .on_click(action(|page, _, cx| page.promote(cx))),
-                        )
-                        .item(
-                            PopupMenuItem::new("Delete from here")
-                                .icon(icon("scissors"))
-                                .disabled(at_start)
-                                .on_click(action(|page, window, cx| {
-                                    page.delete_from_here(window, cx)
-                                })),
-                        )
-                        .separator()
-                        .item(
-                            PopupMenuItem::new("Edit this position")
-                                .icon(icon("pencil-ruler"))
-                                .on_click(leave(|setup, orientation, window, cx| {
-                                    follow(Link::EditPosition { setup, orientation }, window, cx)
-                                })),
-                        )
-                        .when(searchable, |menu| {
-                            menu.item(
-                                PopupMenuItem::new("Games with this position")
-                                    .icon(icon("database"))
-                                    .on_click(play(|setup, window, cx| {
-                                        follow(Link::GamesAt(setup.fen), window, cx)
-                                    })),
-                            )
-                        })
-                        .when(searchable && assisted, |menu| {
-                            menu.item(
-                                PopupMenuItem::new("Opening report")
-                                    .icon(icon("book-marked"))
-                                    .on_click(action(|page, window, cx| {
-                                        page.open_opening_report(window, cx)
-                                    })),
-                            )
-                        })
-                        .when(standard, |menu| {
-                            menu.item(
-                                PopupMenuItem::new("Practice with the computer")
-                                    .icon(icon("bot"))
-                                    .disabled(!practisable)
-                                    .on_click(action(|page, _, cx| {
-                                        page.start_computer_practice(cx)
-                                    })),
-                            )
-                        })
-                        .item(
-                            PopupMenuItem::new("Play Stockfish from here")
-                                .icon(icon("cpu"))
-                                .disabled(over)
-                                .on_click(play(|setup, window, cx| {
-                                    follow(Link::PlayComputerFrom(setup), window, cx)
-                                })),
-                        )
-                        .item(
-                            PopupMenuItem::new("Play a friend from here")
-                                .icon(icon("users"))
-                                .disabled(over)
-                                .on_click(play(|setup, window, cx| {
-                                    follow(Link::PlayFriendFrom(setup), window, cx)
-                                })),
-                        )
-                        .separator()
-                        .item(
-                            PopupMenuItem::new("New analysis")
-                                .icon(icon("rotate-ccw"))
-                                .on_click(action(|page, _, cx| page.load(None, cx))),
-                        )
+                        let menu = edit_items(menu, &page, state);
+                        leave_items(menu, &page, state)
                     }),
             )
     }
 }
 
+/// What the analysis menu offers at the current move.
+#[derive(Clone, Copy)]
+struct MenuState {
+    at_start: bool,
+    can_undo: bool,
+    can_redo: bool,
+    on_variation: bool,
+    /// A finished game cannot be played on from its last position.
+    over: bool,
+    /// Game databases hold ordinary chess; their items show once there is one.
+    searchable: bool,
+    /// Withheld during a live game, as the explorer is.
+    assisted: bool,
+    standard: bool,
+    practisable: bool,
+}
+
+/// The analysis menu's editing items: undo, copying, importing and the line's moves.
+fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState) -> PopupMenu {
+    menu.item(
+        PopupMenuItem::new("Undo")
+            .icon(icon("undo-2"))
+            .disabled(!state.can_undo)
+            .on_click(page_action(page, |page, window, cx| page.undo(window, cx))),
+    )
+    .item(
+        PopupMenuItem::new("Redo")
+            .icon(icon("redo-2"))
+            .disabled(!state.can_redo)
+            .on_click(page_action(page, |page, window, cx| page.redo(window, cx))),
+    )
+    .separator()
+    .item(
+        PopupMenuItem::new("Copy FEN")
+            .icon(icon("copy"))
+            .on_click(page_action(page, |page, window, cx| {
+                page.copy_fen(window, cx)
+            })),
+    )
+    .item(
+        PopupMenuItem::new("Copy PGN")
+            .icon(icon("file-text"))
+            .on_click(page_action(page, |page, window, cx| {
+                page.copy_pgn(window, cx)
+            })),
+    )
+    .item(
+        PopupMenuItem::new("Copy line")
+            .icon(icon("list-tree"))
+            .disabled(state.at_start)
+            .on_click(page_action(page, |page, window, cx| {
+                let path = page.path.clone();
+                page.copy_line(&path, window, cx)
+            })),
+    )
+    .item(
+        PopupMenuItem::new("Import a position or game…")
+            .icon(icon("import"))
+            .on_click(page_action(page, |page, window, cx| {
+                page.open_import(window, cx)
+            })),
+    )
+    .separator()
+    .item(
+        PopupMenuItem::new("Make main line")
+            .icon(icon("upload"))
+            .disabled(!state.on_variation)
+            .on_click(page_action(page, |page, _, cx| page.promote(cx))),
+    )
+    .item(
+        PopupMenuItem::new("Delete from here")
+            .icon(icon("scissors"))
+            .disabled(state.at_start)
+            .on_click(page_action(page, |page, window, cx| {
+                page.delete_from_here(window, cx)
+            })),
+    )
+}
+
+/// The analysis menu's items that take the position elsewhere, or start afresh.
+fn leave_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState) -> PopupMenu {
+    menu.separator()
+        .item(
+            PopupMenuItem::new("Edit this position")
+                .icon(icon("pencil-ruler"))
+                .on_click(leave_page(page, |setup, orientation, window, cx| {
+                    follow(Link::EditPosition { setup, orientation }, window, cx)
+                })),
+        )
+        .when(state.searchable, |menu| {
+            menu.item(
+                PopupMenuItem::new("Games with this position")
+                    .icon(icon("database"))
+                    .on_click(play_from(page, |setup, window, cx| {
+                        follow(Link::GamesAt(setup.fen), window, cx)
+                    })),
+            )
+        })
+        .when(state.searchable && state.assisted, |menu| {
+            menu.item(
+                PopupMenuItem::new("Opening report")
+                    .icon(icon("book-marked"))
+                    .on_click(page_action(page, |page, window, cx| {
+                        page.open_opening_report(window, cx)
+                    })),
+            )
+        })
+        .when(state.standard, |menu| {
+            menu.item(
+                PopupMenuItem::new("Practice with the computer")
+                    .icon(icon("bot"))
+                    .disabled(!state.practisable)
+                    .on_click(page_action(page, |page, _, cx| {
+                        page.start_computer_practice(cx)
+                    })),
+            )
+        })
+        .item(
+            PopupMenuItem::new("Play Stockfish from here")
+                .icon(icon("cpu"))
+                .disabled(state.over)
+                .on_click(play_from(page, |setup, window, cx| {
+                    follow(Link::PlayComputerFrom(setup), window, cx)
+                })),
+        )
+        .item(
+            PopupMenuItem::new("Play a friend from here")
+                .icon(icon("users"))
+                .disabled(state.over)
+                .on_click(play_from(page, |setup, window, cx| {
+                    follow(Link::PlayFriendFrom(setup), window, cx)
+                })),
+        )
+        .separator()
+        .item(
+            PopupMenuItem::new("New analysis")
+                .icon(icon("rotate-ccw"))
+                .on_click(page_action(page, |page, _, cx| page.load(None, cx))),
+        )
+}
+
+/// A menu item's handler that runs `run` on the page.
+fn page_action(
+    page: &WeakEntity<AnalysisPage>,
+    run: fn(&mut AnalysisPage, &mut Window, &mut Context<AnalysisPage>),
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    let page = page.clone();
+    move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+        page.update(cx, |page, cx| run(page, window, cx)).ok();
+    }
+}
+
+// Leaving for another page takes the position and orientation first: the
+// switch stops this page's engine, which must not happen inside an update
+// of this page.
+fn leave_page(
+    page: &WeakEntity<AnalysisPage>,
+    run: fn(Setup, Color, &mut Window, &mut App),
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    let page = page.clone();
+    move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+        let Some(page) = page.upgrade() else { return };
+        let (setup, orientation) = {
+            let page = page.read(cx);
+            (page.play_setup(), page.orientation)
+        };
+        run(setup, orientation, window, cx);
+    }
+}
+
+/// The same, with the position's setup: its variant and FEN.
+fn play_from(
+    page: &WeakEntity<AnalysisPage>,
+    run: fn(Setup, &mut Window, &mut App),
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    let page = page.clone();
+    move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+        let Some(page) = page.upgrade() else { return };
+        let setup = page.read(cx).play_setup();
+        run(setup, window, cx);
+    }
+}
+
 impl AnalysisPage {
+    /// The move list, with the selected move's comment under it.
+    fn render_moves_tool(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        // Never shorter than its list's minimum (`.moves-tool { min-height: auto }`).
+        v_flex()
+            .flex_1()
+            .gap(px(8.))
+            .child(
+                div()
+                    .id("analysis-moves")
+                    .flex_1()
+                    // Under the board the list has a height of its own.
+                    .min_h(if self.layout.is_stacked() {
+                        px(240.)
+                    } else {
+                        px(96.)
+                    })
+                    .overflow_y_scroll()
+                    .track_scroll(&self.moves_scroll)
+                    .border_1()
+                    .border_color(palette.border)
+                    .rounded(radii::BOX)
+                    .bg(palette.bg)
+                    // Away from any move, the list's menu copies the game.
+                    .context_menu({
+                        let page = cx.entity().downgrade();
+                        move |menu, _, _| {
+                            let page = page.clone();
+                            menu.item(
+                                PopupMenuItem::new("Copy PGN")
+                                    .icon(icon("file-text"))
+                                    .on_click(move |_, window, cx| {
+                                        page.update(cx, |page, cx| {
+                                            let pgn = page.root.pgn_text();
+                                            page.copy(pgn, "PGN", window, cx)
+                                        })
+                                        .ok();
+                                    }),
+                            )
+                        }
+                    })
+                    .child(self.render_moves(cx, palette)),
+            )
+            .child(self.render_notes(cx, palette))
+            .into_any_element()
+    }
+
+    /// The game's review, or why there is none to show.
+    fn render_review_tool(
+        &self,
+        pause: Option<Pause>,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let note = |text: &'static str| {
+            div()
+                .px(px(8.))
+                .py(px(24.))
+                .text_size(px(13.))
+                .text_center()
+                .text_color(palette.text_muted)
+                .child(text)
+                .into_any_element()
+        };
+        let body = if let Some(pause) = pause {
+            paused_note(pause, palette)
+        } else if self.root.children.is_empty() {
+            note("Make some moves or import a game to review it")
+        } else {
+            self.render_review(cx, palette)
+        };
+        div()
+            .id("analysis-review")
+            .flex_1()
+            .min_h(px(96.))
+            .overflow_y_scroll()
+            .child(body)
+            .into_any_element()
+    }
+
+    /// The opening explorer at the current position, unless practice or a live game's pause
+    /// hides it.
+    fn render_explorer_tool(
+        &mut self,
+        pause: Option<Pause>,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let note = if self.hides_engine() {
+            Some(
+                div()
+                    .flex_1()
+                    .px(px(8.))
+                    .py(px(24.))
+                    .text_size(px(13.))
+                    .text_center()
+                    .text_color(palette.text_muted)
+                    .child(if self.computer.is_some() {
+                        "Hidden while you practise"
+                    } else {
+                        "Shown once you find the move"
+                    })
+                    .into_any_element(),
+            )
+        } else {
+            pause.map(|pause| paused_note(pause, palette))
+        };
+        match note {
+            Some(note) => note,
+            None => {
+                let (fen, opened) = (self.node().fen.clone(), !self.explorer_open);
+                let variant = self.root.variant();
+                // gpui-lints: allow(update_in_render) shown only while the tool, a live game's pause and practice allow, which other views change; `show` returns at once on the position it has
+                self.explorer.update(cx, |explorer, cx| {
+                    explorer.show(variant, &fen, None, opened, cx)
+                });
+                div()
+                    .id("analysis-explorer")
+                    .flex_1()
+                    .min_h(px(96.))
+                    .overflow_y_scroll()
+                    .child(self.explorer.clone())
+                    .into_any_element()
+            }
+        }
+    }
+
     /// The tools beside (or under) the board: the engine or practice, the tabs and the tool
     /// shown, and the controls. Beside the board it is the page's `Part`, so a board animation
     /// or the move box redrawing reuses it.
@@ -383,113 +559,9 @@ impl AnalysisPage {
         let pause = Self::pause(cx);
         let board_size = self.board_size(window);
         let tool_body: AnyElement = match tool {
-            // Never shorter than its list's minimum (`.moves-tool { min-height: auto }`).
-            Tool::Moves => v_flex()
-                .flex_1()
-                .gap(px(8.))
-                .child(
-                    div()
-                        .id("analysis-moves")
-                        .flex_1()
-                        // Under the board the list has a height of its own.
-                        .min_h(if self.layout.is_stacked() {
-                            px(240.)
-                        } else {
-                            px(96.)
-                        })
-                        .overflow_y_scroll()
-                        .track_scroll(&self.moves_scroll)
-                        .border_1()
-                        .border_color(palette.border)
-                        .rounded(radii::BOX)
-                        .bg(palette.bg)
-                        // Away from any move, the list's menu copies the game.
-                        .context_menu({
-                            let page = cx.entity().downgrade();
-                            move |menu, _, _| {
-                                let page = page.clone();
-                                menu.item(
-                                    PopupMenuItem::new("Copy PGN")
-                                        .icon(icon("file-text"))
-                                        .on_click(move |_, window, cx| {
-                                            page.update(cx, |page, cx| {
-                                                let pgn = page.root.pgn_text();
-                                                page.copy(pgn, "PGN", window, cx)
-                                            })
-                                            .ok();
-                                        }),
-                                )
-                            }
-                        })
-                        .child(self.render_moves(cx, &palette)),
-                )
-                .child(self.render_notes(cx, &palette))
-                .into_any_element(),
-            Tool::Review => {
-                let note = |text: &'static str| {
-                    div()
-                        .px(px(8.))
-                        .py(px(24.))
-                        .text_size(px(13.))
-                        .text_center()
-                        .text_color(palette.text_muted)
-                        .child(text)
-                        .into_any_element()
-                };
-                let body = if let Some(pause) = pause {
-                    paused_note(pause, &palette)
-                } else if self.root.children.is_empty() {
-                    note("Make some moves or import a game to review it")
-                } else {
-                    self.render_review(cx, &palette)
-                };
-                div()
-                    .id("analysis-review")
-                    .flex_1()
-                    .min_h(px(96.))
-                    .overflow_y_scroll()
-                    .child(body)
-                    .into_any_element()
-            }
-            Tool::Explorer => {
-                let note = if self.hides_engine() {
-                    Some(
-                        div()
-                            .flex_1()
-                            .px(px(8.))
-                            .py(px(24.))
-                            .text_size(px(13.))
-                            .text_center()
-                            .text_color(palette.text_muted)
-                            .child(if self.computer.is_some() {
-                                "Hidden while you practise"
-                            } else {
-                                "Shown once you find the move"
-                            })
-                            .into_any_element(),
-                    )
-                } else {
-                    pause.map(|pause| paused_note(pause, &palette))
-                };
-                match note {
-                    Some(note) => note,
-                    None => {
-                        let (fen, opened) = (self.node().fen.clone(), !self.explorer_open);
-                        let variant = self.root.variant();
-                        // gpui-lints: allow(update_in_render) shown only while the tool, a live game's pause and practice allow, which other views change; `show` returns at once on the position it has
-                        self.explorer.update(cx, |explorer, cx| {
-                            explorer.show(variant, &fen, None, opened, cx)
-                        });
-                        div()
-                            .id("analysis-explorer")
-                            .flex_1()
-                            .min_h(px(96.))
-                            .overflow_y_scroll()
-                            .child(self.explorer.clone())
-                            .into_any_element()
-                    }
-                }
-            }
+            Tool::Moves => self.render_moves_tool(&palette, cx),
+            Tool::Review => self.render_review_tool(pause, &palette, cx),
+            Tool::Explorer => self.render_explorer_tool(pause, &palette, cx),
         };
         // gpui-lints: allow(assign_in_render) whether the explorer was drawn last frame: `show` above looks it up afresh once opened
         self.explorer_open = tool == Tool::Explorer;
@@ -539,24 +611,10 @@ impl AnalysisPage {
     }
 }
 
-impl Render for AnalysisPage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.sync_notes(window, cx);
-        let palette = *cx.global::<Palette>();
-        let allowed = Self::assistance_allowed(cx);
-        let using_cloud = self.using_cloud(cx);
-        let show_bar = allowed && (Self::engine_on(cx) || using_cloud) && !self.hides_engine();
-        let bar_line = self.bar_line(cx);
-        let position = self.position();
-        let result = position
-            .as_ref()
-            .filter(|position| game_over(Some(position)).is_some())
-            .map(result_of);
-        // The column always keeps the eval bar's width beside the board.
-        // The column holds the board and the move box under it.
-        let board_size = self.board_size(window);
-        let entry = widgets::move_entry(&self.move_box.input, true, &palette);
-        let (voice, voice_line) = board_bar(
+impl AnalysisPage {
+    /// The voice button beside the move box, and the line of what it heard.
+    fn voice_bar(&self, cx: &Context<Self>) -> (AnyElement, Option<AnyElement>) {
+        board_bar(
             &self.voice,
             cx.entity().downgrade(),
             Access {
@@ -574,7 +632,67 @@ impl Render for AnalysisPage {
                     .to_vec(),
             },
             cx,
-        );
+        )
+    }
+
+    /// Under the board: the side's won material, the move box and voice, and any problem
+    /// saving the analysis.
+    fn render_move_box(
+        &self,
+        entry: Div,
+        (voice, voice_line): (AnyElement, Option<AnyElement>),
+        material: Option<AnyElement>,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Div {
+        v_flex()
+            .pl(EVAL_BAR + EVAL_GAP)
+            .gap(px(4.))
+            .child(
+                h_flex()
+                    .h(px(36.))
+                    .gap(px(12.))
+                    .children(material)
+                    .child(widgets::move_row(entry, voice)),
+            )
+            .children(voice_line)
+            .children(self.move_box.message(palette))
+            .children(
+                self.saver
+                    .problems(cx)
+                    .into_iter()
+                    .enumerate()
+                    .map(|(ix, error)| {
+                        div()
+                            .id(("analysis-problem", ix))
+                            .test_support()
+                            .aria_label(error.clone())
+                            .text_size(px(12.))
+                            .text_color(palette.error)
+                            .child(error)
+                    }),
+            )
+    }
+}
+
+impl Render for AnalysisPage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_notes(window, cx);
+        let palette = *cx.global::<Palette>();
+        let allowed = Self::assistance_allowed(cx);
+        let using_cloud = self.using_cloud(cx);
+        let show_bar = allowed && (Self::engine_on(cx) || using_cloud) && !self.hides_engine();
+        let bar_line = self.bar_line(cx);
+        let position = self.position();
+        let result = position
+            .as_ref()
+            .filter(|position| game_over(Some(position)).is_some())
+            .map(result_of);
+        // The column always keeps the eval bar's width beside the board.
+        // The column holds the board and the move box under it.
+        let board_size = self.board_size(window);
+        let entry = widgets::move_entry(&self.move_box.input, true, &palette);
+        let (voice, voice_line) = self.voice_bar(cx);
         // A Crazyhouse game's pockets: the far side's above the board, the near side's below.
         let pocket = |color: Color| {
             crate::board::pocket(&self.board, color, cx)
@@ -631,29 +749,14 @@ impl Render for AnalysisPage {
             )
             .children(bottom_pocket)
             .child(
-                v_flex()
-                    .pl(EVAL_BAR + EVAL_GAP)
-                    .gap(px(4.))
-                    .child(
-                        h_flex()
-                            .h(px(36.))
-                            .gap(px(12.))
-                            .children(material(self.orientation, "analysis-material-near"))
-                            .child(widgets::move_row(entry, voice)),
-                    )
-                    .children(voice_line)
-                    .children(self.move_box.message(&palette))
-                    .children(self.saver.problems(cx).into_iter().enumerate().map(
-                        |(ix, error)| {
-                            div()
-                                .id(("analysis-problem", ix))
-                                .test_support()
-                                .aria_label(error.clone())
-                                .text_size(px(12.))
-                                .text_color(palette.error)
-                                .child(error)
-                        },
-                    )),
+                self.render_move_box(
+                    entry,
+                    (voice, voice_line),
+                    material(self.orientation, "analysis-material-near")
+                        .map(IntoElement::into_any_element),
+                    &palette,
+                    cx,
+                ),
             );
         let panel = if self.layout.is_stacked() {
             self.render_panel(window, cx)

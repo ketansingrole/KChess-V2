@@ -218,15 +218,7 @@ impl ChessBoard {
         let from_top = color == self.state.orientation;
         let side = self.square_size();
         let unit = side / 64.;
-        let disc = |blur: f32, spread: f32, color: u32| {
-            vec![BoxShadow {
-                color: rgb(color).into(),
-                offset: point(px(0.), px(0.)),
-                blur_radius: unit * blur,
-                spread_radius: unit * spread,
-                inset: true,
-            }]
-        };
+        let disc = |blur: f32, spread: f32, color: u32| disc_shadow(unit, blur, spread, color);
         let pointed = disc(48., 8., 0xd64f00);
         let marked = self.promotion_choice % keyboard::PROMOTION.len();
         let dim = cx.theme().background.opacity(0.7);
@@ -369,32 +361,11 @@ fn describe(state: &BoardState) -> String {
     parts.join(" · ")
 }
 
-impl Render for ChessBoard {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // A small picture takes no keys; any other board, even one only looked at, can be read
-        // square by square.
-        let focus = (!self.state.preview).then(|| self.focus_handle(cx));
-        let focused = self.has_keys(window);
-        let ring = cx.global::<crate::theme::Palette>().primary;
-        let frontend = crate::settings::frontend(cx).clone();
-        let look = looks::board(&frontend.board_theme);
-        let set = looks::piece_set(&frontend.piece_set).to_string();
-        let lifted = self
-            .drag
-            .as_ref()
-            .filter(|drag| drag.moved)
-            .map(|drag| drag.from);
-        // The square under the dragged piece, or under the pointer while a piece is selected:
-        // a destination there fills, as Chessground's `move-dest:hover` does.
-        let hovered = match &self.drag {
-            Some(drag) if drag.moved => self.square_at(drag.position),
-            Some(_) => None,
-            None => self.hover,
-        };
+impl ChessBoard {
+    /// The state as drawn: with Highlight off no last move or check (a screen reader still hears
+    /// them), with the shapes drawn and the one being drawn.
+    fn shown_state(&self, highlight: bool) -> BoardState {
         let mut shown = self.state.clone();
-        // Highlight off, as on Lichess: no last move, no check and no ghost are drawn; a screen
-        // reader still hears them.
-        let highlight = frontend.highlight_moves;
         if !highlight {
             shown.last_move = None;
             shown.check = None;
@@ -422,6 +393,37 @@ impl Render for ChessBoard {
                 });
             }
         }
+        shown
+    }
+
+    /// The coordinates, none on a small picture, and the squares' names when they are shown.
+    fn render_labels(
+        &self,
+        coordinate_mode: CoordinateMode,
+        look: &looks::BoardLook,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let mut labels = if self.state.preview {
+            Vec::new()
+        } else {
+            self.render_coordinates(coordinate_mode, look, cx)
+        };
+        if self.state.square_names {
+            labels.extend(self.render_square_names(look));
+        }
+        labels
+    }
+
+    /// What the canvas paints: the state as shown, the pieces where the premoves waiting leave
+    /// them, and the squares picked, lifted, hovered and sliding.
+    fn frame(
+        &self,
+        shown: BoardState,
+        set: String,
+        lifted: Option<Square>,
+        hovered: Option<Square>,
+        show_dests: bool,
+    ) -> Frame {
         // With the premove queue the pieces stand where the premoves waiting leave them.
         let planned = self.planned();
         let premove_dests = self
@@ -439,15 +441,14 @@ impl Render for ChessBoard {
             .as_ref()
             .map(|animation| animation.moves.iter().map(|(_, _, to)| *to).collect())
             .unwrap_or_default();
-        let frame = Frame {
+        Frame {
             state: shown,
             pieces: planned,
             selected: self.selected,
             lifted,
             hovered,
-            // Blindfold play keeps the dots to itself too, as Lichess does (`showDests`).
-            show_dests: frontend.show_legal_moves && !self.state.blindfold,
-            set: set.clone(),
+            show_dests,
+            set,
             queued: self.queued.clone(),
             premove_dests,
             drop_dests: self
@@ -455,16 +456,13 @@ impl Render for ChessBoard {
                 .and_then(|role| self.state.drops.get(&role).cloned())
                 .unwrap_or_default(),
             sliding,
-        };
-        let bounds = Rc::clone(&self.bounds);
-        let side = self.square_size();
-        let origin = self.bounds.get().origin;
-        let entity = cx.entity().downgrade();
-        let dragging = self.drag.is_some();
+        }
+    }
 
-        // The king in check sits in Chessground's radial gradient, clipped to its square: solid
-        // red to a quarter of the way out, fading to nothing at 89% of the square's half-diagonal.
-        let check = self.state.check.filter(|_| highlight).map(|square| {
+    /// The king in check sits in Chessground's radial gradient, clipped to its square: solid
+    /// red to a quarter of the way out, fading to nothing at 89% of the square's half-diagonal.
+    fn render_check(&self, highlight: bool, side: Pixels) -> Option<Div> {
+        self.state.check.filter(|_| highlight).map(|square| {
             let (column, row) = self.cell(square);
             div()
                 .absolute()
@@ -481,15 +479,23 @@ impl Render for ChessBoard {
                         .rounded_full()
                         .bg(color)
                 }))
-        });
-        // The piece's own square keeps a faint ghost while it is dragged (Chessground's `ghost`).
-        let ghost = lifted
+        })
+    }
+
+    /// The piece's own square keeps a faint ghost while it is dragged (Chessground's `ghost`).
+    fn render_ghost(
+        &self,
+        lifted: Option<Square>,
+        highlight: bool,
+        set: &str,
+    ) -> Option<AnyElement> {
+        lifted
             .filter(|_| highlight && !self.state.blindfold)
             .and_then(|square| {
                 let piece = self.pieces.piece_at(square)?;
                 let (column, row) = self.cell(square);
                 Some(
-                    img(SharedString::from(looks::piece_path(&set, piece)))
+                    img(SharedString::from(looks::piece_path(set, piece)))
                         .id("board-ghost")
                         .absolute()
                         .left(relative(column as f32 / 8.))
@@ -498,10 +504,13 @@ impl Render for ChessBoard {
                         .opacity(0.3)
                         .test_support(),
                 )
-            });
-        // The piece a promotion premove becomes waits faded on its square (lila's auto shape).
-        let pre_promotion = self
-            .pre_promotion
+            })
+            .map(IntoElement::into_any_element)
+    }
+
+    /// The piece a promotion premove becomes waits faded on its square (lila's auto shape).
+    fn render_pre_promotion(&self, set: &str) -> Option<AnyElement> {
+        self.pre_promotion
             .first()
             .copied()
             // With the premove queue the board shows the piece itself, where the premoves leave it.
@@ -511,7 +520,7 @@ impl Render for ChessBoard {
                 let (column, row) = self.cell(to);
                 Some(
                     img(SharedString::from(looks::piece_path(
-                        &set,
+                        set,
                         Piece { color, role },
                     )))
                     .absolute()
@@ -520,10 +529,13 @@ impl Render for ChessBoard {
                     .size(relative(0.125))
                     .opacity(0.6),
                 )
-            });
-        // Pieces taken stay faded on their squares while the taker slides in.
-        let fading: Vec<AnyElement> = self
-            .animation
+            })
+            .map(IntoElement::into_any_element)
+    }
+
+    /// Pieces taken stay faded on their squares while the taker slides in.
+    fn render_fading(&self, set: &str) -> Vec<AnyElement> {
+        self.animation
             .as_ref()
             .filter(|_| !self.state.blindfold)
             .map(|animation| {
@@ -532,7 +544,7 @@ impl Render for ChessBoard {
                     .iter()
                     .map(|(piece, square)| {
                         let (column, row) = self.cell(*square);
-                        img(SharedString::from(looks::piece_path(&set, *piece)))
+                        img(SharedString::from(looks::piece_path(set, *piece)))
                             .absolute()
                             .left(relative(column as f32 / 8.))
                             .top(relative(row as f32 / 8.))
@@ -542,9 +554,17 @@ impl Render for ChessBoard {
                     })
                     .collect()
             })
-            .unwrap_or_default();
-        // Sliding pieces, between where they were and where they land.
-        let sliding: Vec<AnyElement> = if self.state.blindfold {
+            .unwrap_or_default()
+    }
+
+    /// Sliding pieces, between where they were and where they land.
+    fn render_sliding(
+        &self,
+        set: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        if self.state.blindfold {
             Vec::new()
         } else {
             self.animation
@@ -564,7 +584,7 @@ impl Render for ChessBoard {
                             let (c2, r2) = self.cell(*to);
                             let column = c1 as f32 + (c2 as f32 - c1 as f32) * t;
                             let row = r1 as f32 + (r2 as f32 - r1 as f32) * t;
-                            img(SharedString::from(looks::piece_path(&set, *piece)))
+                            img(SharedString::from(looks::piece_path(set, *piece)))
                                 .id(("board-slide", index))
                                 .absolute()
                                 .left(relative(column / 8.))
@@ -576,14 +596,17 @@ impl Render for ChessBoard {
                         .collect()
                 })
                 .unwrap_or_default()
-        };
-        let held = self
-            .drag
+        }
+    }
+
+    /// The dragged piece, under the pointer and over everything else.
+    fn render_held(&self, set: &str, origin: Point<Pixels>, side: Pixels) -> Option<AnyElement> {
+        self.drag
             .as_ref()
             .filter(|drag| drag.moved && !self.state.blindfold)
             .map(|drag| {
                 deferred(
-                    img(SharedString::from(looks::piece_path(&set, drag.piece)))
+                    img(SharedString::from(looks::piece_path(set, drag.piece)))
                         .id("board-held")
                         .test_support()
                         .absolute()
@@ -593,28 +616,14 @@ impl Render for ChessBoard {
                         .cursor(CursorStyle::PointingHand),
                 )
                 .with_priority(1)
-            });
-        let coordinate_mode = self.state.coordinates.unwrap_or(frontend.coordinates);
-        let gutter = (!self.state.preview && coordinate_mode == CoordinateMode::Outside)
-            .then_some(OUTSIDE_GUTTER);
-        let mut coordinates = if self.state.preview {
-            Vec::new()
-        } else {
-            self.render_coordinates(coordinate_mode, look, cx)
-        };
-        if self.state.square_names {
-            coordinates.extend(self.render_square_names(look));
-        }
-        let promotion = self.render_promotion(&set, focused, ring, cx);
-        let squares = if self.state.preview {
-            Vec::new()
-        } else {
-            self.render_squares(focused, ring, cx)
-        };
-        // The badge overhangs the square's top-right corner, except where that would leave the
-        // board.
-        let badge = self
-            .state
+            })
+            .map(IntoElement::into_any_element)
+    }
+
+    /// The badge overhangs the square's top-right corner, except where that would leave the
+    /// board.
+    fn render_badge(&self, side: Pixels) -> Option<impl IntoElement + use<>> {
+        self.state
             .badge
             .as_ref()
             .filter(|_| !self.state.preview)
@@ -646,104 +655,12 @@ impl Render for ChessBoard {
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(0xffffff))
                     .child(badge.glyph)
-            });
+            })
+    }
 
-        let description = (!self.state.preview).then(|| describe(&self.state));
-        div()
-            .id("chess-board")
-            .test_support()
-            // Tab gives a board its keys (a press leaves them with the page); it takes the
-            // arrows, Enter, Space and Escape, and hands the rest on.
-            .when_some(focus, |board, focus| {
-                board
-                    .track_focus(&focus)
-                    .key_context(keyboard::CONTEXT)
-                    .on_key_down(cx.listener(Self::key))
-            })
-            // Pictures in a list are named by what holds them; a board to play on is a grid of
-            // squares, and says each move as it is played (a live region).
-            .when_some(description, |board, description| {
-                board
-                    .role(gpui_kit::Role::Grid)
-                    .aria_label("Chess board")
-                    .aria_description(description.clone())
-                    .aria_row_count(8)
-                    .aria_column_count(8)
-                    .child(crate::widgets::live_region("board-live", description))
-            })
-            .w_full()
-            .aspect_ratio(1.)
-            // Coordinates outside the board take a strip of the board's own square.
-            .when_some(gutter, |board, gutter| board.pr(gutter).pb(gutter))
-            .child(
-                // The board itself: every square, piece and label, which the canvas measures.
-                div()
-                    .relative()
-                    .size_full()
-                    .child(looks::surface(&look.surface, self.state.corners))
-                    .children(check)
-                    .child(
-                        canvas(
-                            move |canvas_bounds, _, _| bounds.set(canvas_bounds),
-                            move |canvas_bounds, (), window, cx| {
-                                paint_frame(frame, canvas_bounds, window, cx);
-                                if dragging {
-                                    // A drag follows the pointer anywhere in the window, not only over the board.
-                                    let moving = entity.clone();
-                                    window.on_mouse_event(
-                                        move |event: &MouseMoveEvent, phase, _, cx| {
-                                            if phase == DispatchPhase::Bubble {
-                                                moving
-                                                    .update(cx, |this, cx| {
-                                                        // A release this listener missed (it arrived before
-                                                        // this frame) ends the drag at the next move.
-                                                        if event.pressed_button
-                                                            == Some(MouseButton::Left)
-                                                        {
-                                                            this.pointer_moved(event.position, cx)
-                                                        } else {
-                                                            {
-                                                                this.ctrl |=
-                                                                    event.modifiers.control;
-                                                                this.release(event.position, cx)
-                                                            }
-                                                        }
-                                                    })
-                                                    .ok();
-                                            }
-                                        },
-                                    );
-                                    let releasing = entity.clone();
-                                    window.on_mouse_event(
-                                        move |event: &MouseUpEvent, phase, _, cx| {
-                                            if phase == DispatchPhase::Bubble
-                                                && event.button == MouseButton::Left
-                                            {
-                                                releasing
-                                                    .update(cx, |this, cx| {
-                                                        this.ctrl |= event.modifiers.control;
-                                                        this.release(event.position, cx)
-                                                    })
-                                                    .ok();
-                                            }
-                                        },
-                                    );
-                                }
-                            },
-                        )
-                        .absolute()
-                        .size_full(),
-                    )
-                    .children(squares)
-                    .children(ghost)
-                    .children(fading)
-                    .children(pre_promotion)
-                    .children(sliding)
-                    .children(coordinates)
-                    .children(badge)
-                    .children(held)
-                    .children(promotion),
-            )
+    /// The board's presses, moves, releases and drops.
+    fn on_pointer<E: StatefulInteractiveElement>(board: E, cx: &mut Context<Self>) -> E {
+        board
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event, window, cx| {
@@ -804,6 +721,155 @@ impl Render for ChessBoard {
             .on_drop(cx.listener(|this, held: &pocket::PocketPiece, window, cx| {
                 this.drop_pocket(held.0, window.mouse_position(), cx)
             }))
+    }
+}
+
+/// While a piece is dragged, its moves and release are followed anywhere in the window, not only
+/// over the board.
+fn follow_drag(entity: &WeakEntity<ChessBoard>, window: &mut Window) {
+    // A drag follows the pointer anywhere in the window, not only over the board.
+    let moving = entity.clone();
+    window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+        if phase == DispatchPhase::Bubble {
+            moving
+                .update(cx, |this, cx| {
+                    // A release this listener missed (it arrived before
+                    // this frame) ends the drag at the next move.
+                    if event.pressed_button == Some(MouseButton::Left) {
+                        this.pointer_moved(event.position, cx)
+                    } else {
+                        {
+                            this.ctrl |= event.modifiers.control;
+                            this.release(event.position, cx)
+                        }
+                    }
+                })
+                .ok();
+        }
+    });
+    let releasing = entity.clone();
+    window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+        if phase == DispatchPhase::Bubble && event.button == MouseButton::Left {
+            releasing
+                .update(cx, |this, cx| {
+                    this.ctrl |= event.modifiers.control;
+                    this.release(event.position, cx)
+                })
+                .ok();
+        }
+    });
+}
+
+impl Render for ChessBoard {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // A small picture takes no keys; any other board, even one only looked at, can be read
+        // square by square.
+        let focus = (!self.state.preview).then(|| self.focus_handle(cx));
+        let focused = self.has_keys(window);
+        let ring = cx.global::<crate::theme::Palette>().primary;
+        let frontend = crate::settings::frontend(cx).clone();
+        let look = looks::board(&frontend.board_theme);
+        let set = looks::piece_set(&frontend.piece_set).to_string();
+        let lifted = self
+            .drag
+            .as_ref()
+            .filter(|drag| drag.moved)
+            .map(|drag| drag.from);
+        // The square under the dragged piece, or under the pointer while a piece is selected:
+        // a destination there fills, as Chessground's `move-dest:hover` does.
+        let hovered = match &self.drag {
+            Some(drag) if drag.moved => self.square_at(drag.position),
+            Some(_) => None,
+            None => self.hover,
+        };
+        // Highlight off, as on Lichess: no last move, no check and no ghost are drawn; a screen
+        // reader still hears them.
+        let highlight = frontend.highlight_moves;
+        let shown = self.shown_state(highlight);
+        // Blindfold play keeps the dots to itself too, as Lichess does (`showDests`).
+        let show_dests = frontend.show_legal_moves && !self.state.blindfold;
+        let frame = self.frame(shown, set.clone(), lifted, hovered, show_dests);
+        let bounds = Rc::clone(&self.bounds);
+        let side = self.square_size();
+        let origin = self.bounds.get().origin;
+        let entity = cx.entity().downgrade();
+        let dragging = self.drag.is_some();
+        let check = self.render_check(highlight, side);
+        let ghost = self.render_ghost(lifted, highlight, &set);
+        let pre_promotion = self.render_pre_promotion(&set);
+        let fading = self.render_fading(&set);
+        let sliding = self.render_sliding(&set, window, cx);
+        let held = self.render_held(&set, origin, side);
+        let coordinate_mode = self.state.coordinates.unwrap_or(frontend.coordinates);
+        let gutter = (!self.state.preview && coordinate_mode == CoordinateMode::Outside)
+            .then_some(OUTSIDE_GUTTER);
+        let coordinates = self.render_labels(coordinate_mode, look, cx);
+        let promotion = self.render_promotion(&set, focused, ring, cx);
+        let squares = if self.state.preview {
+            Vec::new()
+        } else {
+            self.render_squares(focused, ring, cx)
+        };
+        let badge = self.render_badge(side);
+
+        let description = (!self.state.preview).then(|| describe(&self.state));
+        div()
+            .id("chess-board")
+            .test_support()
+            // Tab gives a board its keys (a press leaves them with the page); it takes the
+            // arrows, Enter, Space and Escape, and hands the rest on.
+            .when_some(focus, |board, focus| {
+                board
+                    .track_focus(&focus)
+                    .key_context(keyboard::CONTEXT)
+                    .on_key_down(cx.listener(Self::key))
+            })
+            // Pictures in a list are named by what holds them; a board to play on is a grid of
+            // squares, and says each move as it is played (a live region).
+            .when_some(description, |board, description| {
+                board
+                    .role(gpui_kit::Role::Grid)
+                    .aria_label("Chess board")
+                    .aria_description(description.clone())
+                    .aria_row_count(8)
+                    .aria_column_count(8)
+                    .child(crate::widgets::live_region("board-live", description))
+            })
+            .w_full()
+            .aspect_ratio(1.)
+            // Coordinates outside the board take a strip of the board's own square.
+            .when_some(gutter, |board, gutter| board.pr(gutter).pb(gutter))
+            .child(
+                // The board itself: every square, piece and label, which the canvas measures.
+                div()
+                    .relative()
+                    .size_full()
+                    .child(looks::surface(&look.surface, self.state.corners))
+                    .children(check)
+                    .child(
+                        canvas(
+                            move |canvas_bounds, _, _| bounds.set(canvas_bounds),
+                            move |canvas_bounds, (), window, cx| {
+                                paint_frame(frame, canvas_bounds, window, cx);
+                                if dragging {
+                                    follow_drag(&entity, window);
+                                }
+                            },
+                        )
+                        .absolute()
+                        .size_full(),
+                    )
+                    .children(squares)
+                    .children(ghost)
+                    .children(fading)
+                    .children(pre_promotion)
+                    .children(sliding)
+                    .children(coordinates)
+                    .children(badge)
+                    .children(held)
+                    .children(promotion),
+            )
+            .map(|board| Self::on_pointer(board, cx))
             .cursor(match self.state.edit {
                 Some(EditTool::Place(_) | EditTool::Trash) => CursorStyle::Crosshair,
                 Some(EditTool::Pointer) => CursorStyle::PointingHand,
@@ -813,6 +879,17 @@ impl Render for ChessBoard {
                 None => CursorStyle::Arrow,
             })
     }
+}
+
+/// A promotion choice's disc: an inner shadow `blur` and `spread` sixty-fourths of a square deep.
+fn disc_shadow(unit: Pixels, blur: f32, spread: f32, color: u32) -> Vec<BoxShadow> {
+    vec![BoxShadow {
+        color: rgb(color).into(),
+        offset: point(px(0.), px(0.)),
+        blur_radius: unit * blur,
+        spread_radius: unit * spread,
+        inset: true,
+    }]
 }
 
 /// `element` with the board's `corners`, one by one (a card's picture rounds only its top).

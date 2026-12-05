@@ -52,65 +52,14 @@ impl WatchPage {
                             .chain(self.channels.iter().cloned())
                             .enumerate()
                             .map(|(index, channel)| {
-                                let key = channel.key.clone();
-                                let chosen = current.as_deref() == Some(key.as_str());
-                                let sub = match &channel.player {
-                                    Some(player) => player_label(
-                                        player.title.as_deref(),
-                                        &player.name,
-                                        player.rating,
-                                    ),
-                                    // Lichess's own pick, whoever is playing.
-                                    None if key == FEATURED_CHANNEL => "Lichess TV".into(),
-                                    None => "No game".into(),
-                                };
-                                h_flex()
-                                    .id(("watch-channel", index))
-                                    .test_support()
-                                    .role(Role::Button)
-                                    .keyboard_focus(palette.primary)
-                                    .aria_label(channel.label.clone())
-                                    .aria_selected(chosen)
-                                    .gap(px(12.))
-                                    .p(px(8.))
-                                    .rounded(radii::BOX)
-                                    .when(chosen, |row| {
-                                        row.bg(crate::theme::tint(palette.primary, 14.))
-                                    })
-                                    .when(disabled, |row| row.opacity(0.6))
-                                    .when(!disabled, |row| {
-                                        let key = key.clone();
-                                        row.cursor_pointer().pressable(palette).on_click(
-                                            cx.listener(move |this, _, _, cx| {
-                                                this.watch_channel(key.clone(), cx)
-                                            }),
-                                        )
-                                    })
-                                    .child(channel_icon(&key).size(px(20.)).flex_none().text_color(
-                                        if chosen {
-                                            palette.primary
-                                        } else {
-                                            palette.text_muted
-                                        },
-                                    ))
-                                    .child(
-                                        v_flex()
-                                            .min_w_0()
-                                            .child(
-                                                div()
-                                                    .text_size(px(14.))
-                                                    .font_weight(FontWeight::MEDIUM)
-                                                    .truncate()
-                                                    .child(channel.label.clone()),
-                                            )
-                                            .child(
-                                                div()
-                                                    .text_size(px(12.))
-                                                    .text_color(palette.text_muted)
-                                                    .truncate()
-                                                    .child(sub),
-                                            ),
-                                    )
+                                channel_row(
+                                    index,
+                                    channel,
+                                    current.as_deref(),
+                                    disabled,
+                                    palette,
+                                    cx,
+                                )
                             }),
                     ),
             )
@@ -215,4 +164,71 @@ pub(super) fn list_card(palette: &Palette) -> Div {
         .gap(px(8.))
         .w(px(240.))
         .flex_none()
+}
+
+/// One TV channel, with who is playing on it; it shows the channel's game.
+fn channel_row(
+    index: usize,
+    channel: TvChannel,
+    current: Option<&str>,
+    disabled: bool,
+    palette: &Palette,
+    cx: &Context<WatchPage>,
+) -> impl IntoElement + use<> {
+    let key = channel.key.clone();
+    let chosen = current == Some(key.as_str());
+    let sub = match &channel.player {
+        Some(player) => player_label(player.title.as_deref(), &player.name, player.rating),
+        // Lichess's own pick, whoever is playing.
+        None if key == FEATURED_CHANNEL => "Lichess TV".into(),
+        None => "No game".into(),
+    };
+    h_flex()
+        .id(("watch-channel", index))
+        .test_support()
+        .role(Role::Button)
+        .keyboard_focus(palette.primary)
+        .aria_label(channel.label.clone())
+        .aria_selected(chosen)
+        .gap(px(12.))
+        .p(px(8.))
+        .rounded(radii::BOX)
+        .when(chosen, |row| {
+            row.bg(crate::theme::tint(palette.primary, 14.))
+        })
+        .when(disabled, |row| row.opacity(0.6))
+        .when(!disabled, |row| {
+            let key = key.clone();
+            row.cursor_pointer()
+                .pressable(palette)
+                .on_click(cx.listener(move |this, _, _, cx| this.watch_channel(key.clone(), cx)))
+        })
+        .child(
+            channel_icon(&key)
+                .size(px(20.))
+                .flex_none()
+                .text_color(if chosen {
+                    palette.primary
+                } else {
+                    palette.text_muted
+                }),
+        )
+        .child(
+            v_flex()
+                .min_w_0()
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .truncate()
+                        .child(channel.label.clone()),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .truncate()
+                        .child(sub),
+                ),
+        )
 }

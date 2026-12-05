@@ -9,6 +9,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![cfg_attr(
     test,
     allow(
@@ -202,25 +203,17 @@ pub struct PositionExplorer {
 }
 
 impl PositionExplorer {
-    pub fn new(layout: Layout, window: &mut Window, cx: &mut Context<Self>) -> PositionExplorer {
-        let prefs = Self::prefs(cx);
-        let player = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("Lichess username")
-                .default_value(prefs.player.clone())
-        });
-        let since = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("YYYY-MM")
-                .default_value(prefs.since.clone())
-        });
-        let db_player = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("Player")
-                .default_value(prefs.db_player.clone())
-        });
-        let databases = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
-        let subscriptions = vec![
+    /// What the explorer follows: the accounts, help lent again, its inputs, the database chosen
+    /// and the databases.
+    fn subscribe(
+        player: &Entity<InputState>,
+        since: &Entity<InputState>,
+        db_player: &Entity<InputState>,
+        databases: &Entity<SelectState<Vec<Choice>>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        vec![
             // Connecting an account answers a lookup that needed one.
             cx.observe(&crate::accounts::handle(cx), |this, accounts, cx| {
                 let signed_out = this
@@ -235,7 +228,7 @@ impl PositionExplorer {
             // progress: just connected, the lookup went before the check had answered.
             Refused::watch(cx, |this| &mut this.refused, Self::look_again),
             cx.subscribe_in(
-                &player,
+                player,
                 window,
                 |this, state, event: &InputEvent, window, cx| match event {
                     InputEvent::Change => {
@@ -246,7 +239,7 @@ impl PositionExplorer {
                     _ => {}
                 },
             ),
-            cx.subscribe(&since, |this, state, event: &InputEvent, cx| {
+            cx.subscribe(since, |this, state, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
                     let since = state.read(cx).value().trim().to_string();
                     this.update_prefs(cx, |prefs| prefs.since = since);
@@ -254,7 +247,7 @@ impl PositionExplorer {
                 }
             }),
             cx.subscribe_in(
-                &db_player,
+                db_player,
                 window,
                 |this, state, event: &InputEvent, window, cx| match event {
                     InputEvent::Change => {
@@ -267,7 +260,7 @@ impl PositionExplorer {
                 },
             ),
             cx.subscribe(
-                &databases,
+                databases,
                 |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
                     if let SelectEvent::Confirm(Some(id)) = event {
                         let id = id.to_string();
@@ -287,7 +280,28 @@ impl PositionExplorer {
                     cx.notify();
                 },
             ),
-        ];
+        ]
+    }
+
+    pub fn new(layout: Layout, window: &mut Window, cx: &mut Context<Self>) -> PositionExplorer {
+        let prefs = Self::prefs(cx);
+        let player = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("Lichess username")
+                .default_value(prefs.player.clone())
+        });
+        let since = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("YYYY-MM")
+                .default_value(prefs.since.clone())
+        });
+        let db_player = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("Player")
+                .default_value(prefs.db_player.clone())
+        });
+        let databases = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
+        let subscriptions = Self::subscribe(&player, &since, &db_player, &databases, window, cx);
         // A database this layout cannot show falls back to Lichess's.
         if !layout.offers(prefs.kind) {
             Self::save_prefs(
