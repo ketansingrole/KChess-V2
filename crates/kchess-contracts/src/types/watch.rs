@@ -78,7 +78,8 @@ pub struct WatchFrame {
     pub white_clock: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub black_clock: Option<f64>,
-    pub variant: String,
+    /// Lichess's variant key (`fromPosition` for standard chess from another start).
+    pub variant: Named<Variant>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speed: Option<Named<Speed>>,
     /// Rated on Lichess; unknown until the game's details arrive.
@@ -327,7 +328,7 @@ pub struct LiveGame {
     pub white: WatchPlayer,
     pub black: WatchPlayer,
     /// Lichess's variant key (`standard`, `chess960`, …).
-    pub variant: String,
+    pub variant: Named<Variant>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speed: Option<Named<Speed>>,
     pub finished: bool,

@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use crate::fixtures::{Recording, Reply, serve};
 use kchess_contracts::types::{BroadcastAlert, BroadcastRoundRef, BroadcastTourDetail};
-use kchess_core::lichess::watch::alerts::{self, LATER, NEAR, SOON};
 use kchess_core::{Config, Core, TestSwitches};
+use kchess_core_lichess::lichess::watch::alerts::{self, LATER, NEAR, SOON};
 use serde_json::{Value, json};
 
 const TOUR: &str = "tourAAAA";

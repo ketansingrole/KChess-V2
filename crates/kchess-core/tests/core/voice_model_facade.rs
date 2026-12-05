@@ -89,7 +89,7 @@ async fn the_core_downloads_the_model_and_reports_its_progress() {
     );
     // The recognizer reads the model the cache published.
     assert!(
-        kchess_core::voice::model_dir(profile.path())
+        kchess_core_voice::voice::model_dir(profile.path())
             .join("am/final.mdl")
             .is_file()
     );
@@ -100,7 +100,7 @@ async fn the_core_downloads_the_model_and_reports_its_progress() {
         core.call("voiceModelStatus", vec![]).await.expect("status"),
         json!({ "installed": false, "bytes": 0, "busy": false })
     );
-    assert!(!kchess_core::voice::model_dir(profile.path()).exists());
+    assert!(!kchess_core_voice::voice::model_dir(profile.path()).exists());
     core.call("voiceModelInstall", vec![]).await.expect("again");
     assert_eq!(
         core.call("voiceModelStatus", vec![]).await.expect("status")["installed"],

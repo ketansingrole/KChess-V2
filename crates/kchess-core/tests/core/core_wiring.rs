@@ -10,9 +10,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kchess_core::engine::scheduler::default_budget;
 use kchess_core::test_host::TestHost;
 use kchess_core::{Config, Core};
+use kchess_core_engine::engine::scheduler::default_budget;
 use serde_json::{Value, json};
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";

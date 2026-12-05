@@ -15,7 +15,7 @@ pub use engines::*;
 
 /// Saves `path` as the engine executable in the core's settings, as the settings page does.
 pub fn save_engine_path(core: &kchess_core::Core, path: &str) {
-    use kchess_core::store::games;
+    use kchess_core_store::store::games;
     let database = core.database_for_tests();
     let mut settings = database
         .read(|c| games::get_settings(c.db))

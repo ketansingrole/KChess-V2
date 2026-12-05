@@ -6,7 +6,7 @@ use crate::fixtures::{Reply, serve};
 use crate::signed_in;
 
 use kchess_contracts::types::JoinedTournament;
-use kchess_core::store::library;
+use kchess_core_store::store::library;
 use serde_json::{Value, json};
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

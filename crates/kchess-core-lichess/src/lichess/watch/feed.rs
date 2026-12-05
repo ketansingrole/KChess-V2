@@ -339,7 +339,10 @@ pub fn live_game(raw: &Value) -> Option<LiveGame> {
         id: listed.id.into(),
         white: player_of(players.get("white")),
         black: player_of(players.get("black")),
-        variant: listed.variant.0.unwrap_or_else(|| "standard".into()),
+        variant: listed
+            .variant
+            .0
+            .map_or(Named::Known(Variant::Standard), Named::from),
         speed: listed.speed.0,
         finished: game
             .status
@@ -410,7 +413,10 @@ pub(crate) fn streamed_game(raw: &Value) -> Option<LiveGame> {
         id: game.id.into(),
         white: player(players.white),
         black: player(players.black),
-        variant: game.variant.0.unwrap_or_else(|| "standard".into()),
+        variant: game
+            .variant
+            .0
+            .map_or(Named::Known(Variant::Standard), Named::from),
         speed: game.speed.0,
         finished: status.as_deref().is_some_and(|status| !playing(status)),
         status,

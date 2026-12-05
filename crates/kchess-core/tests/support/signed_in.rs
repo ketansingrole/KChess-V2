@@ -5,8 +5,8 @@ use kchess_contracts::{CoreEvent, HostAsk, HostReply, HostRequest};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use kchess_core::net::Transport;
-use kchess_core::store::games;
 use kchess_core::{Config, Core, Host, Level, TestSwitches};
+use kchess_core_store::store::games;
 use serde_json::{Value, json};
 
 /// The login `Alice` has, as Lichess sees it in `Authorization`.

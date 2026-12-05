@@ -7,7 +7,7 @@ use crate::support;
 use std::fs;
 use std::path::PathBuf;
 
-use kchess_core::store::{games, import, lookups};
+use kchess_core_store::store::{games, import, lookups};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use support::store::{Secrets, Store, encrypt, game_page};

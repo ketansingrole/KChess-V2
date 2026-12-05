@@ -9,9 +9,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kchess_core::engine::search;
 use kchess_core::test_host::TestHost;
 use kchess_core::{Config, Core};
+use kchess_core_engine::engine::search;
 use serde_json::json;
 
 /// What a closed core answers.
@@ -238,7 +238,7 @@ async fn closing_leaves_the_write_ahead_logs_for_the_next_open() {
     let reopened = open(dir.path(), &host);
     let settings = reopened
         .database_for_tests()
-        .read(|c| kchess_core::store::games::get_settings(c.db))
+        .read(|c| kchess_core_store::store::games::get_settings(c.db))
         .expect("settings");
     assert_eq!(settings.core.engine_path, "/kept/engine");
     reopened.close().await;

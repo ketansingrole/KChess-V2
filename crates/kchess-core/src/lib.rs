@@ -30,13 +30,14 @@ pub use kchess_core_base::{
     connection, host, loopback, net, power, profile_lock, record, tasks, time,
 };
 
-// The services in crates of their own, under the names they always had here.
-pub use kchess_core_chesscom::chesscom;
-pub use kchess_core_engine::engine;
-pub use kchess_core_gamedb::gamedb;
-pub use kchess_core_lichess::lichess;
-pub use kchess_core_store::{store, tablebase, usage};
-pub use kchess_core_voice::voice;
+// The services in crates of their own, under the names they always had here. Only the core uses
+// them by these names: anything else names the service's own crate.
+pub(crate) use kchess_core_chesscom::chesscom;
+pub(crate) use kchess_core_engine::engine;
+pub(crate) use kchess_core_gamedb::gamedb;
+pub(crate) use kchess_core_lichess::lichess;
+pub(crate) use kchess_core_store::{store, tablebase, usage};
+pub(crate) use kchess_core_voice::voice;
 
 pub use crate::core::Core;
 pub use host::{Config, Host, Level, TestSwitches, TestVoiceModel};

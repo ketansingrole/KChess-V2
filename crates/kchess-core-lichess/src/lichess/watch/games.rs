@@ -496,7 +496,7 @@ mod tests {
             id: id.into(),
             white: Default::default(),
             black: Default::default(),
-            variant: "standard".into(),
+            variant: kchess_domain::variant::Variant::Standard.into(),
             speed: None,
             finished,
             status: Some(if finished { "mate" } else { "started" }.into()),

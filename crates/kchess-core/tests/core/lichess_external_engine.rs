@@ -10,11 +10,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use fixtures::{Reply, Request, serve};
-use kchess_core::engine::provider::{Provider, ProviderParts};
 use kchess_core::host::Host;
-use kchess_core::lichess::client::LichessClient;
-use kchess_core::lichess::external_engine::EngineHost;
-use kchess_core::lichess::policy::Policy;
+use kchess_core_engine::engine::provider::{Provider, ProviderParts};
+use kchess_core_lichess::lichess::client::LichessClient;
+use kchess_core_lichess::lichess::external_engine::EngineHost;
+use kchess_core_lichess::lichess::policy::Policy;
 use serde_json::{Value, json};
 use signed_in::ALICE_LOGIN;
 
@@ -407,7 +407,7 @@ fn serving_unless(
 fn policy() -> Arc<Policy> {
     Policy::new(
         support::host() as Arc<dyn Host>,
-        Arc::new(kchess_core::usage::Unmetered) as Arc<dyn kchess_core::usage::Meter>,
+        Arc::new(kchess_core_store::usage::Unmetered) as Arc<dyn kchess_core_store::usage::Meter>,
         fixtures::http_client(),
         tokio_util::sync::CancellationToken::new(),
     )
