@@ -150,14 +150,11 @@ impl EngineApi for Core {
         &self,
         Fen(fen): Fen,
         Moves(moves): Moves,
-        variant: Option<String>,
+        variant: Option<Variant>,
     ) -> Result<Option<StoredReview>> {
         // Standard chess and Chess960 have no variant to review by.
-        let variant = variant
-            .filter(|key| Variant::from_key(key).is_some_and(|variant| !variant.standard_rules()));
-        self.reviews
-            .get_review(&fen, &moves, variant.as_deref())
-            .await
+        let variant = variant.filter(|variant| !variant.standard_rules());
+        self.reviews.get_review(&fen, &moves, variant).await
     }
 
     async fn review_request(&self, request: ReviewRequest) -> Result<Option<StoredReview>> {

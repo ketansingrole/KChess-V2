@@ -14,7 +14,8 @@ use super::accounts::{Lichess, Reply, path_segment};
 use super::client::{Auth, TextLimit};
 use super::settle::{outcome_unknown, settle};
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
-use kchess_contracts::types::{BulkClock, BulkGame, BulkPairing, NewBulkPairing, UsageKind};
+use kchess_contracts::types::{BulkClock, BulkGame, BulkPairing, Named, NewBulkPairing, UsageKind};
+use kchess_domain::variant::Variant;
 
 /// A bulk pairing's games: up to 500, a few kilobytes each.
 const GAMES_LIMIT: TextLimit<'static> = TextLimit {
@@ -49,7 +50,9 @@ impl From<RawBulk> for BulkPairing {
         BulkPairing {
             id: raw.id,
             games: raw.games,
-            variant: raw.variant.unwrap_or_else(|| "standard".into()),
+            variant: raw
+                .variant
+                .map_or(Named::Known(Variant::Standard), Named::from),
             clock: raw.clock,
             rated: raw.rated,
             pair_at: raw.pair_at,

@@ -49,7 +49,7 @@ pub fn status_line(detail: &TournamentDetail) -> String {
 pub fn facts(detail: &TournamentDetail) -> Vec<String> {
     let summary = &detail.summary;
     let mut facts = vec![control(&summary.clock)];
-    if summary.variant != "standard" {
+    if summary.variant != kchess_domain::variant::Variant::Standard {
         facts.push(summary.variant_name.clone());
     }
     facts.push(if summary.rated { "Rated" } else { "Casual" }.into());

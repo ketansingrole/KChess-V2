@@ -23,7 +23,7 @@ use tokio_util::sync::CancellationToken;
 use super::job::{self, Line, Place};
 use super::scheduler::Priority;
 use super::slot::EngineSlot;
-use super::status::{EngineTrust, computer_playing, fairy_variant};
+use super::status::{EngineTrust, computer_playing};
 use super::uci::{UciController, truncate_for_log};
 use super::{EngineContext, random_unit};
 use crate::tasks::{aborted as signal_aborted, lock};
@@ -406,11 +406,13 @@ fn prepare(
     let chess960 = options.chess960 == Some(true);
     let start = options.fen.as_deref().unwrap_or(INITIAL_FEN);
     let invalid = || CoreError::new("Invalid computer position or move history.");
-    let variant = options.variant.as_deref().and_then(fairy_variant);
-    let moves = match (&options.variant, variant) {
+    let fairy = options
+        .variant
+        .filter(|variant| variant.fairy_name().is_some());
+    let variant = fairy.and_then(kchess_domain::variant::Variant::fairy_name);
+    let moves = match fairy {
         // Another variant's moves (drops among them) replay by its rules, and go as they are.
-        (Some(key), Some(_)) => {
-            let variant = kchess_domain::variant::Variant::from_key(key).ok_or_else(invalid)?;
+        Some(variant) => {
             kchess_domain::replay::replay_setup_count(variant, start, &moves)
                 .filter(|count| *count == moves.len())
                 .ok_or_else(invalid)?;
@@ -720,7 +722,7 @@ mod tests {
             .map(String::from)
             .to_vec();
         let options = BestMoveOptions {
-            variant: Some("crazyhouse".into()),
+            variant: Some(kchess_domain::variant::Variant::Crazyhouse),
             ..BestMoveOptions::default()
         };
         let max = || Strength::Level("max".into());

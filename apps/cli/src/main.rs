@@ -732,7 +732,7 @@ fn variant_analysis_request(
         text => rules::setup_start(variant, text).map(|position| rules::make_fen(&position)),
     };
     let request = |fen: String| AnalysisRequest {
-        variant: Some(variant.as_str().to_string()),
+        variant: Some(variant),
         ..three_lines(fen)
     };
     if let Some(fen) = fen {
@@ -859,12 +859,8 @@ struct PositionOutput {
 /// move in SAN.
 fn position_info(words: &[String]) -> Result<PositionOutput, String> {
     let request = analysis_request("position", words)?;
-    let variant = match request.variant.as_deref() {
-        Some(key) => Variant::from_key(key),
-        None => Some(Variant::Standard),
-    };
-    let position =
-        variant.and_then(|variant| kchess_domain::rules::setup_start(variant, &request.fen));
+    let variant = request.variant.unwrap_or_default();
+    let position = kchess_domain::rules::setup_start(variant, &request.fen);
     let info = position.as_ref().map(kchess_domain::position::info);
     let legal = position
         .as_ref()
@@ -913,7 +909,7 @@ fn explore_request(
         return Ok((PositionLookupKind::Database, request.fen, options));
     }
     let fen = request.fen;
-    if let Some(variant) = request.variant.as_deref().and_then(Variant::from_key) {
+    if let Some(variant) = request.variant {
         return match named {
             None | Some(PositionLookupKind::Opening) => {
                 let options = LookupOptions {
@@ -1423,7 +1419,7 @@ mod tests {
             ]),
         )
         .unwrap();
-        assert_eq!(request.variant.as_deref(), Some("crazyhouse"));
+        assert_eq!(request.variant, Some(Variant::Crazyhouse));
         assert_eq!(
             request.moves.unwrap(),
             ["e2e4", "d7d5", "e4d5", "d8d5", "P@e3"]
@@ -1439,14 +1435,14 @@ mod tests {
             &strings(&["[Variant \"Atomic\"]", "1.", "e4", "d5", "2.", "exd5"]),
         )
         .unwrap();
-        assert_eq!(request.variant.as_deref(), Some("atomic"));
+        assert_eq!(request.variant, Some(Variant::Atomic));
         assert_eq!(
             request.fen,
             "rnbqkbnr/ppp1pppp/8/8/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2"
         );
         let start =
             analysis_request("analyze", &strings(&["--variant", "horde", "startpos"])).unwrap();
-        assert_eq!(start.variant.as_deref(), Some("horde"));
+        assert_eq!(start.variant, Some(Variant::Horde));
         assert!(start.fen.contains("PPPPPPPP/PPPPPPPP"));
         assert!(
             analysis_request("analyze", &strings(&["--variant", "bughouse", "startpos"])).is_err()

@@ -82,12 +82,6 @@ pub async fn engine_status(
     }
 }
 
-/// Fairy-Stockfish's `UCI_Variant` for a Lichess variant key; `None` for standard chess and
-/// Chess960, which Stockfish analyses.
-pub(crate) fn fairy_variant(variant: &str) -> Option<&'static str> {
-    kchess_domain::variant::Variant::from_key(variant)?.fairy_name()
-}
-
 /// The bundled Fairy-Stockfish, which analyses the other variants: ready when it is executable.
 /// Its identity is its path, size and modification time, so caches never mix it with Stockfish.
 pub async fn variant_engine_status(host: &dyn Host, locations: &EngineLocations) -> EngineStatus {
