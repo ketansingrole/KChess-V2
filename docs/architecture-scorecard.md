@@ -28,7 +28,7 @@ Re-measure each row once they are.
 
 | Dimension | Core | App and tooling | What still holds it below 9.5 |
 | --- | --- | --- | --- |
-| Layering and dependency direction | 9 | 9 | `ErrorKind`, a wire concept, still lives in the domain |
+| Layering and dependency direction | 9.5 | 9 | (`ErrorKind` stays in the domain: its puzzle session decides by it, and the domain cannot depend on contracts) |
 | Modularity and cohesion | 8.5 | 8.5 | `Core`'s shared fields (kept on purpose, see below) |
 | Coupling and API surface | 7.5 | 8.5 | the core crates do not warn of `unreachable_pub` |
 | Error handling | 8.5 | 9 | `CoreError` keeps no cause for the log beyond `detail` |
