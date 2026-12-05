@@ -4,8 +4,14 @@
 //! casual. A player whose games were downloaded (Database → Player's games) is offered beside
 //! the accounts, and their report is worked out from that database (`gameDbInsights`).
 
-use crate::loading::Loading;
-use crate::pages::PageView;
+// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
+
+// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_hack as _;
+
 use futures::FutureExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
@@ -19,17 +25,19 @@ use kchess_contracts::types::{
     InsightsQuery, InsightsReport, OpeningRecord, Speed, StructureRecord, StructureReport,
     TacticsReport, TimeUseReport,
 };
-use kchess_domain::variant::Variant;
-
-use crate::assets::icon;
-use crate::core::AppCore;
-use crate::pages::Page;
-use crate::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, side_padding};
-use crate::theme::Palette;
-use crate::widgets::KeyboardFocus as _;
-use crate::widgets::Pressable as _;
-use crate::widgets::{self, Choice};
 use kchess_domain::time_use::Phase;
+use kchess_domain::variant::Variant;
+use kchess_ui::icon;
+use kchess_ui::theme::{self, Palette};
+use kchess_ui_app::accounts;
+use kchess_ui_app::core::AppCore;
+use kchess_ui_app::loading::Loading;
+use kchess_ui_board::game::variant_label;
+use kchess_ui_board::game_db::GameDbHandle;
+use kchess_ui_board::widgets::{self, Choice, KeyboardFocus as _, Pressable as _};
+use kchess_ui_nav::link::{Link, follow};
+use kchess_ui_nav::page::{NavGroup, Page, PageInfo, PageView};
+use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, side_padding};
 
 const SPEEDS: [(&str, &str); 6] = [
     ("all", "All speeds"),
@@ -265,7 +273,7 @@ impl InsightsPage {
             state
         });
         let account_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
-        let accounts = crate::accounts::handle(cx);
+        let accounts = accounts::handle(cx);
         let mut subscriptions: Vec<Subscription> = [&speed, &period, &rated, &variant]
             .into_iter()
             .map(|select| {
@@ -296,10 +304,7 @@ impl InsightsPage {
             }),
         );
         // A player's games downloaded, or their database deleted, changes what can be chosen.
-        let databases = cx
-            .global::<kchess_ui_board::game_db::GameDbHandle>()
-            .0
-            .clone();
+        let databases = cx.global::<GameDbHandle>().0.clone();
         subscriptions.push(cx.observe_in(&databases, window, |this, _, window, cx| {
             this.sync_accounts(window, cx)
         }));
@@ -327,9 +332,9 @@ impl InsightsPage {
     /// ones (`name@chess.com`), then the players whose games were downloaded (`db:` and their
     /// database's id), each with its label.
     fn sources(cx: &App) -> Vec<(String, String)> {
-        let accounts = crate::accounts::handle(cx).read(cx);
+        let accounts = accounts::handle(cx).read(cx);
         let players = cx
-            .global::<kchess_ui_board::game_db::GameDbHandle>()
+            .global::<GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)
@@ -341,7 +346,7 @@ impl InsightsPage {
             .with_chesscom()
             .into_iter()
             .map(|name| {
-                let label = crate::accounts::account_label(&name);
+                let label = accounts::account_label(&name);
                 (name, label)
             })
             .chain(players)
@@ -370,7 +375,7 @@ impl InsightsPage {
         let names: Vec<String> = sources.iter().map(|(value, _)| value.clone()).collect();
         self.offered = sources;
         if !names.contains(&self.account) {
-            self.account = crate::accounts::handle(cx)
+            self.account = accounts::handle(cx)
                 .read(cx)
                 .active(cx)
                 .or_else(|| names.first().cloned())
@@ -392,7 +397,7 @@ impl InsightsPage {
     }
 
     /// `InsightsQuery`: unset filters are left out.
-    pub(crate) fn query(&self, cx: &App) -> InsightsQuery {
+    pub fn query(&self, cx: &App) -> InsightsQuery {
         self.filters(cx).of(&self.account)
     }
 
@@ -475,7 +480,7 @@ impl InsightsPage {
         }
         let items: Vec<Choice> = keys
             .iter()
-            .map(|key| Choice::new(key.clone(), crate::game::variant_label(key)))
+            .map(|key| Choice::new(key.clone(), variant_label(key)))
             .collect();
         self.variant.update(cx, |select, cx| {
             select.set_items(items, window, cx);
@@ -485,45 +490,45 @@ impl InsightsPage {
     }
 
     /// A report has come in and none is loading.
-    #[cfg(test)]
-    pub(crate) fn loaded(&self) -> bool {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn loaded(&self) -> bool {
         self.report.is_some() && !self.loading.busy()
     }
 
     /// A report is in and nothing will replace it on its own: none is loading, and no sync is
     /// running whose end reads it again. A test changes the report shown only then.
-    #[cfg(test)]
-    pub(crate) fn settled(&self) -> bool {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn settled(&self) -> bool {
         self.loaded() && !self.syncing
     }
 
     /// How many reports the page has asked for.
-    #[cfg(test)]
-    pub(crate) fn requests(&self) -> crate::loading::Turn {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn requests(&self) -> kchess_ui_app::loading::Turn {
         self.loading.current()
     }
 
     /// Why the last report failed, if it did.
-    #[cfg(test)]
-    pub(crate) fn error(&self) -> Option<&str> {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn error(&self) -> Option<&str> {
         self.loading.error().map(|error| error.as_ref())
     }
 
     /// How many games the last report counted.
-    #[cfg(test)]
-    pub(crate) fn report_total(&self) -> Option<f64> {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn report_total(&self) -> Option<f64> {
         self.report.as_ref().map(|report| report.total as f64)
     }
 
     /// The last report.
-    #[cfg(test)]
-    pub(crate) fn report(&self) -> Option<&InsightsReport> {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn report(&self) -> Option<&InsightsReport> {
         self.report.as_ref()
     }
 
     /// As if the last report had named `variants` as played.
-    #[cfg(test)]
-    pub(crate) fn show_report_variants(&mut self, variants: &[&str], cx: &mut Context<Self>) {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn show_report_variants(&mut self, variants: &[&str], cx: &mut Context<Self>) {
         assert!(
             self.settled(),
             "a report on its way, or a sync's end, would replace these variants"
@@ -539,8 +544,8 @@ impl InsightsPage {
     }
 
     /// As if the last report had had `time` as its time use.
-    #[cfg(test)]
-    pub(crate) fn show_time_use(&mut self, time: TimeUseReport, cx: &mut Context<Self>) {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn show_time_use(&mut self, time: TimeUseReport, cx: &mut Context<Self>) {
         assert!(
             self.settled(),
             "a report on its way, or a sync's end, would replace this time use"
@@ -552,13 +557,8 @@ impl InsightsPage {
     }
 
     /// Choose a variant as the select does.
-    #[cfg(test)]
-    pub(crate) fn choose_variant(
-        &mut self,
-        key: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn choose_variant(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
         let key = SharedString::from(key.to_string());
         self.variant
             .update(cx, |select, cx| select.set_selected_value(&key, window, cx));
@@ -724,7 +724,7 @@ fn opening_row(
         .aria_label(label)
         .px(px(6.))
         .mx(px(-6.))
-        .rounded(crate::theme::radii::BOX)
+        .rounded(theme::radii::BOX)
         .cursor_pointer()
         .pressable(palette)
         .child(row)
@@ -750,7 +750,7 @@ fn structure_parts(
             .iter()
             .enumerate()
             .map(|(index, line)| {
-                let name = kchess_page_database::structure_name(line.structure);
+                let name = line.structure.label();
                 let row =
                     widgets::result_row(name.to_string(), None, record(&line.record), palette);
                 let Some(own) = own else {
@@ -764,13 +764,12 @@ fn structure_parts(
                     row,
                     palette,
                     move |window, cx| {
-                        kchess_page_database::games_with_structure(
-                            own.clone(),
-                            player.clone(),
+                        let link = Link::GamesWithStructure {
+                            database: own.clone(),
+                            player: player.clone(),
                             structure,
-                            window,
-                            cx,
-                        )
+                        };
+                        follow(link, window, cx)
                     },
                 )
             })
@@ -831,7 +830,8 @@ fn tactic_parts(
                 row,
                 palette,
                 move |window, cx| {
-                    kchess_page_practice::practise_tactic(query.clone(), tactic, window, cx)
+                    let query = query.clone();
+                    follow(Link::PractiseTactic { query, tactic }, window, cx)
                 },
             )
         })
@@ -886,9 +886,7 @@ fn endgame_parts(
                     format!("{}: {let_go} let go", line.material),
                     row,
                     palette,
-                    move |window, cx| {
-                        kchess_page_practice::your_endgames(positions.clone(), window, cx)
-                    },
+                    move |window, cx| follow(Link::YourEndgames(positions.clone()), window, cx),
                 )
             })
             .collect()
@@ -926,7 +924,7 @@ fn no_games(palette: &Palette) -> AnyElement {
                             .icon(icon("user-plus"))
                             .label("Follow a player")
                             .on_click(|_, window, cx| {
-                                crate::shell::open(Page::Friends, window, cx)
+                                kchess_ui_nav::shell::open(Page::Friends, window, cx)
                             }),
                     )
                     .child(
@@ -934,7 +932,7 @@ fn no_games(palette: &Palette) -> AnyElement {
                             .outline()
                             .label("Analyse a PGN")
                             .on_click(|_, window, cx| {
-                                crate::shell::open(Page::Analysis, window, cx)
+                                kchess_ui_nav::shell::open(Page::Analysis, window, cx)
                             }),
                     ),
             ),
@@ -957,7 +955,7 @@ fn no_match(palette: &Palette) -> AnyElement {
                     Button::new("insights-history")
                         .outline()
                         .label("Open history")
-                        .on_click(|_, window, cx| crate::pages::history::open_lichess(window, cx)),
+                        .on_click(|_, window, cx| follow(Link::LichessGames, window, cx)),
                 ),
             ),
         )
@@ -1088,7 +1086,7 @@ impl Render for InsightsPage {
                 )
                 .child(
                     h_flex().child(
-                        crate::widgets::try_again("insights-retry")
+                        widgets::try_again("insights-retry")
                             .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
                     ),
                 )
@@ -1118,7 +1116,7 @@ impl Render for InsightsPage {
             let own = match self.player_database() {
                 Some(database) => Some(database.to_string()),
                 None => cx
-                    .global::<kchess_ui_board::game_db::GameDbHandle>()
+                    .global::<GameDbHandle>()
                     .0
                     .read(cx)
                     .databases(cx)
@@ -1256,12 +1254,12 @@ impl InsightsPage {
 }
 
 impl PageView for InsightsPage {
-    const INFO: crate::pages::PageInfo = crate::pages::PageInfo {
+    const INFO: PageInfo = PageInfo {
         page: Page::Insights,
         label: "Insights",
         short: "Insights",
         icon: "chart-pie",
-        group: Some(crate::pages::NavGroup::Lichess),
+        group: Some(NavGroup::Lichess),
         keywords: "stats openings performance",
     };
 
@@ -1281,16 +1279,309 @@ impl PageView for InsightsPage {
 #[cfg(test)]
 mod tests {
     use super::{
-        InsightsPage, balance, best_and_weakest, blunder_rate, by_clock, by_time, seconds,
+        InsightsPage, Link, balance, best_and_weakest, blunder_rate, by_clock, by_time, seconds,
     };
-    use crate::e2e::Harness;
-    use gpui_kit::AppContext as _;
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    use gpui_kit::{AppContext as _, Entity, WindowHandle};
+    use kchess_contracts::calls;
+    use kchess_contracts::types::{
+        Account, AppData, DatabaseInfo, DatabaseSource, EndgameRecord, EndgameReport, GameDbStatus,
+        GameDbStructure, InsightsReport, MissedTactic, ProfileArea, StructureRecord,
+        StructureReport, TacticRecord, TacticsReport,
+    };
+    use kchess_ui_app::scripted::Script;
+    use kchess_ui_board::testing::Started;
+    use kchess_ui_nav::testing::OnlyPage;
+    use std::rc::Rc;
+
+    /// The page in a window of its own, tall enough to show every breakdown, in a shell holding
+    /// only it, over a scripted core whose one account, alice, has `report` as her games' report,
+    /// and whose own games are the database `own`.
+    fn open(
+        cx: &mut gpui_kit::TestAppContext,
+        report: InsightsReport,
+    ) -> (
+        Started,
+        Script,
+        WindowHandle<InsightsPage>,
+        Entity<InsightsPage>,
+        Rc<OnlyPage>,
+    ) {
+        let (mut app, script) = Started::scripted(cx);
+        let settings = kchess_contracts::defaults::default_settings()
+            .expect("the default settings")
+            .core;
+        script
+            .answer::<calls::LoadData>(AppData {
+                settings,
+                accounts: vec![Account {
+                    username: "alice".into(),
+                    connected: true,
+                    last_synced_at: None,
+                    synced_play_time: None,
+                    game_alerts: true,
+                }],
+                game_count: 0,
+            })
+            .answer::<calls::GameDbStatus>(GameDbStatus {
+                databases: vec![DatabaseInfo {
+                    id: "own".into(),
+                    name: "Your games".into(),
+                    source: DatabaseSource::Own,
+                    games: 1,
+                    bytes: 0,
+                    updated_at: 0,
+                    index_depth: 0,
+                    attribution: None,
+                    player: None,
+                    lichess_rating: None,
+                }],
+                busy: false,
+            })
+            .answer::<calls::Insights>(report);
+        app.with_window(|_, cx| {
+            kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
+            script.changed_elsewhere(cx, vec![ProfileArea::GameDb]);
+        });
+        app.cx().run_until_parked();
+        let (window, page) = app.with_window(|_, cx| {
+            let bounds = gpui_kit::Bounds::centered(
+                None,
+                gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(3000.)),
+                cx,
+            );
+            let options = gpui_kit::WindowOptions {
+                window_bounds: Some(gpui_kit::WindowBounds::Windowed(bounds)),
+                ..Default::default()
+            };
+            let window = cx
+                .open_window(options, |window, cx| {
+                    cx.new(|cx| InsightsPage::new(window, cx))
+                })
+                .expect("a window");
+            let page = window.update(cx, |_, _, cx| cx.entity()).expect("the page");
+            (window, page)
+        });
+        let shell = Rc::new(OnlyPage::of(page.clone()));
+        app.with_window(|_, cx| cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone())));
+        app.cx().run_until_parked();
+        (app, script, window, page, shell)
+    }
+
+    fn drawn<R>(
+        app: &mut Started,
+        window: WindowHandle<InsightsPage>,
+        read: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R,
+    ) -> R {
+        app.cx().run_until_parked();
+        app.cx()
+            .update_window(window.into(), |_, window, cx| {
+                window.render_frame(cx);
+                read(window, cx)
+            })
+            .expect("the window")
+    }
+
+    fn click(
+        app: &mut Started,
+        window: WindowHandle<InsightsPage>,
+        id: impl Into<gpui_kit::ElementId>,
+    ) {
+        let id = id.into();
+        drawn(app, window, |window, cx| window.click(id, cx));
+        app.cx().run_until_parked();
+    }
+
+    /// A report with a game of every kind the breakdowns open: a tactic missed, an endgame win
+    /// let go and a pawn structure.
+    fn report() -> InsightsReport {
+        let one = games(1, 0, 0);
+        InsightsReport {
+            account: "alice".into(),
+            total: 1,
+            record: one,
+            tactics: Some(TacticsReport {
+                games: 1,
+                kinds: vec![TacticRecord {
+                    tactic: MissedTactic::MissedFork,
+                    moves: 1,
+                    record: one,
+                }],
+            }),
+            endgames: Some(EndgameReport {
+                tables: true,
+                games: 1,
+                won: vec![EndgameRecord {
+                    material: "KR vs K".into(),
+                    record: one,
+                    let_go: vec!["8/8/8/8/8/8/8/KR5k w - - 0 1".into()],
+                }],
+                drawn: Vec::new(),
+            }),
+            structures: Some(StructureReport {
+                games: 1,
+                yours: vec![StructureRecord {
+                    structure: GameDbStructure::Carlsbad,
+                    record: one,
+                }],
+                theirs: Vec::new(),
+            }),
+            ..Default::default()
+        }
+    }
+
+    /// Each breakdown that opens something follows a link to the page that shows it, without
+    /// naming that page's crate: a tactic to Your mistakes, an endgame let go to Your endgames, a
+    /// pawn structure to its games in Your games.
+    #[gpui_kit::test]
+    fn the_breakdowns_open_their_positions_and_games_on_other_pages(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        let (mut app, script, window, page, shell) = open(cx, report());
+        assert!(app.with_window(|_, cx| page.read(cx).settled()));
+        assert_eq!(script.calls::<calls::Insights>().len(), 1);
+        let shown = drawn(&mut app, window, |window, _| {
+            (
+                window.try_find_by_label("Forks missed: once").is_some(),
+                window.try_find_by_label("KR vs K: 1 let go").is_some(),
+                window.try_find_by_label("Carlsbad").is_some(),
+            )
+        });
+        assert_eq!(shown, (true, true, true));
+        // Time use shows once games have clocks.
+        let time_use = |app: &mut Started| {
+            drawn(app, window, |window, _| {
+                window
+                    .try_find(gpui_kit::ElementId::from("insights-time-use"))
+                    .is_some()
+            })
+        };
+        assert!(!time_use(&mut app));
+        app.with_window(|_, cx| {
+            page.update(cx, |page, cx| {
+                page.show_time_use(
+                    kchess_contracts::types::TimeUseReport {
+                        games: 1,
+                        trouble: games(0, 0, 1),
+                        spare: games(1, 0, 0),
+                        clock_at: vec![kchess_contracts::types::ClockAt {
+                            at_move: 20,
+                            games: 1,
+                            player: 41.6,
+                            opponent: 55.,
+                        }],
+                        blunders: Some(kchess_contracts::types::BlundersByTime {
+                            games: 1,
+                            short: Blunders {
+                                moves: 40,
+                                blunders: 3,
+                            },
+                            spare: Blunders {
+                                moves: 200,
+                                blunders: 2,
+                            },
+                        }),
+                        ..Default::default()
+                    },
+                    cx,
+                )
+            })
+        });
+        assert!(time_use(&mut app));
+        click(&mut app, window, ("insights-tactic", 0usize));
+        click(&mut app, window, ("insights-endgame-won", 0usize));
+        click(&mut app, window, ("insights-structure-yours", 0usize));
+        let opened = shell.opened.borrow().clone();
+        let query = app.with_window(|_, cx| page.read(cx).query(cx));
+        assert_eq!(
+            opened,
+            [
+                format!(
+                    "Practice:{:?}",
+                    Link::PractiseTactic {
+                        query,
+                        tactic: MissedTactic::MissedFork
+                    }
+                ),
+                format!(
+                    "Practice:{:?}",
+                    Link::YourEndgames(vec!["8/8/8/8/8/8/8/KR5k w - - 0 1".into()])
+                ),
+                format!(
+                    "Database:{:?}",
+                    Link::GamesWithStructure {
+                        database: "own".into(),
+                        player: "alice".into(),
+                        structure: GameDbStructure::Carlsbad,
+                    }
+                ),
+            ]
+        );
+    }
+
+    /// No game matches the filters: History, where more are synced, is a link away.
+    #[gpui_kit::test]
+    fn no_match_leads_to_history(cx: &mut gpui_kit::TestAppContext) {
+        let (mut app, _script, window, _page, shell) = open(cx, InsightsReport::default());
+        click(&mut app, window, "insights-history");
+        assert_eq!(*shell.opened.borrow(), ["History:LichessGames"]);
+    }
+
+    /// The Variant choice shows only once the report names a variant played, and choosing one
+    /// filters the report to that variant's games alone.
+    #[gpui_kit::test]
+    fn a_variant_is_offered_once_played_and_filters_when_chosen(cx: &mut gpui_kit::TestAppContext) {
+        let (mut app, _script, window, page, _shell) = open(cx, report());
+        let offered = |app: &mut Started| {
+            drawn(app, window, |window, _| {
+                window.try_find_by_label("Variant").is_some()
+            })
+        };
+        assert!(!offered(&mut app));
+        app.with_window(|_, cx| {
+            page.update(cx, |page, cx| page.show_report_variants(&["chess960"], cx))
+        });
+        app.cx().run_until_parked();
+        assert!(offered(&mut app));
+        assert_eq!(
+            app.with_window(|_, cx| page.read(cx).query(cx)).variant,
+            None,
+            "standard chess until a variant is chosen"
+        );
+        app.cx()
+            .update_window(window.into(), |_, window, cx| {
+                page.update(cx, |page, cx| page.choose_variant("chess960", window, cx))
+            })
+            .expect("the window");
+        app.cx().run_until_parked();
+        assert_eq!(
+            app.with_window(|_, cx| page.read(cx).query(cx)).variant,
+            Some(kchess_domain::variant::Variant::Chess960)
+        );
+    }
+
+    /// A report that fails shows why, with a way to ask again.
+    #[gpui_kit::test]
+    fn a_failed_report_shows_why_and_asks_again(cx: &mut gpui_kit::TestAppContext) {
+        let (mut app, script, window, page, _shell) = open(cx, report());
+        script.fail::<calls::Insights>("The games could not be read.");
+        app.with_window(|_, cx| page.update(cx, |page, cx| page.load(cx)));
+        app.cx().run_until_parked();
+        assert_eq!(
+            app.with_window(|_, cx| page.read(cx).error().map(str::to_string)),
+            Some("The games could not be read.".into())
+        );
+        script.answer::<calls::Insights>(report());
+        click(&mut app, window, "insights-retry");
+        assert!(app.with_window(|_, cx| page.read(cx).error().is_none()));
+        assert_eq!(script.calls::<calls::Insights>().len(), 3);
+    }
 
     /// Signing out while an account's report loaded kept the request current: the report then
     /// landed under no account, and the page kept loading until it did.
     #[gpui_kit::test]
     fn a_report_for_an_account_that_is_gone_does_not_land(cx: &mut gpui_kit::TestAppContext) {
-        let mut app = Harness::start(cx);
+        let (mut app, _script) = Started::scripted(cx);
         let (loading, stale) = app.with_window(|window, cx| {
             let page = cx.new(|cx| InsightsPage::new(window, cx));
             page.update(cx, |page, cx| {
@@ -1304,6 +1595,7 @@ mod tests {
         });
         assert!(!loading && !stale);
     }
+
     use kchess_contracts::types::{Blunders, GameRecord, OpeningRecord};
 
     fn games(win: i64, draw: i64, loss: i64) -> GameRecord {
