@@ -38,7 +38,7 @@ pub const APP: &str = "kchess-gpui";
 
 /// The app's sources from the repository root: its own and its UI crates' (`ui()`), which
 /// the app's rules of look (`boundaries`) and its icons (`icons`) are read from.
-pub const APP_SOURCES: [&str; 21] = [
+pub const APP_SOURCES: [&str; 22] = [
     "apps/gpui/src",
     "crates/kchess-ui/src",
     "crates/kchess-ui-app/src",
@@ -59,10 +59,11 @@ pub const APP_SOURCES: [&str; 21] = [
     "crates/kchess-page-practice/src",
     "crates/kchess-page-studies/src",
     "crates/kchess-page-teams/src",
+    "crates/kchess-page-tournaments/src",
     "crates/kchess-page-watch/src",
 ];
 
-const ROLES: [(&str, Role); 31] = [
+const ROLES: [(&str, Role); 32] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-ui-app", Role::Ui),
@@ -83,6 +84,7 @@ const ROLES: [(&str, Role); 31] = [
     ("kchess-page-practice", Role::Page),
     ("kchess-page-studies", Role::Page),
     ("kchess-page-teams", Role::Page),
+    ("kchess-page-tournaments", Role::Page),
     ("kchess-page-watch", Role::Page),
     ("kchess-background", Role::AppLibrary),
     ("kchess-books", Role::AppLibrary),
@@ -195,6 +197,7 @@ mod tests {
         assert!(!headless("kchess-page-local") && !headless("kchess-page-practice"));
         assert!(!headless("kchess-page-studies") && !headless("kchess-page-watch"));
         assert!(!headless("kchess-page-teams") && !headless("kchess-page-friends"));
+        assert!(!headless("kchess-page-tournaments"));
         assert!(!headless("kchess-background") && !headless("kchess-books"));
         assert!(!headless("kchess-recognise") && !headless("kchess-ui-reader"));
         assert!(!headless("kchess-updater") && !headless("kchess-page-openings"));
@@ -226,6 +229,7 @@ mod tests {
                 "kchess-page-practice",
                 "kchess-page-studies",
                 "kchess-page-teams",
+                "kchess-page-tournaments",
                 "kchess-page-watch",
                 "xtask",
                 "kchess-standin"
@@ -253,6 +257,7 @@ mod tests {
                 "kchess-page-practice",
                 "kchess-page-studies",
                 "kchess-page-teams",
+                "kchess-page-tournaments",
                 "kchess-page-watch",
             ]
         );

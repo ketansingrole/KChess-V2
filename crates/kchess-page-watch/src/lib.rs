@@ -1188,8 +1188,10 @@ impl PageView for WatchPage {
 
     /// Another page's Watch button: the game a player is playing.
     fn follow(&mut self, link: kchess_ui_nav::link::Link, _: &mut Window, cx: &mut Context<Self>) {
-        if let kchess_ui_nav::link::Link::WatchPlayer(name) = link {
-            self.watch_player(&name, cx);
+        match link {
+            kchess_ui_nav::link::Link::WatchPlayer(name) => self.watch_player(&name, cx),
+            kchess_ui_nav::link::Link::WatchGame(id) => self.watch_game(&id, cx),
+            _ => {}
         }
     }
 
@@ -1278,8 +1280,8 @@ mod tests {
     use kchess_ui_nav::page::{PageTab as _, PageView as _};
 
     /// Other pages open Watch at what they asked for: a TV channel, a game being played (on
-    /// Following) and a broadcast (on Broadcasts); each asks the shell to open Watch. The command
-    /// palette offers each tab.
+    /// Following, or by a link to it) and a broadcast (on Broadcasts); each asks the shell to open
+    /// Watch. The command palette offers each tab.
     #[gpui_kit::test]
     fn other_pages_open_watch_at_what_they_asked(cx: &mut gpui_kit::TestAppContext) {
         use gpui_kit::AppContext as _;
@@ -1310,6 +1312,17 @@ mod tests {
         });
         assert_eq!(tab, Tab::Broadcasts);
         assert_eq!(*shell.opened.borrow(), ["Watch"; 3]);
+        // A page that names no other, as Tournaments' top game does, links to the game instead.
+        let tab = app.with_window(|window, cx| {
+            let link = kchess_ui_nav::link::Link::WatchGame("g2".into());
+            kchess_ui_nav::link::follow(link, window, cx);
+            page.read(cx).tab
+        });
+        assert_eq!(tab, Tab::Friends);
+        assert_eq!(
+            shell.opened.borrow().last().map(String::as_str),
+            Some(r#"Watch:WatchGame("g2")"#)
+        );
         let places = app.with_window(|_, cx| WatchPage::places(cx).len());
         assert_eq!(places, Tab::ALL.len());
     }

@@ -812,6 +812,7 @@ impl PageView for OnlinePage {
         match link {
             Link::Challenge(id) => open_challenge(&id, window, cx),
             Link::ChallengePlayer(username) => self.challenge(&username, window, cx),
+            Link::OnlineGame(id) => open_game(&id, window, cx),
             _ => {}
         }
     }
@@ -839,8 +840,8 @@ impl PageView for OnlinePage {
     }
 }
 
-/// A live Lichess game of the account's on Play on Lichess.
-pub fn open_game(id: &str, window: &mut Window, cx: &mut App) {
+/// A live Lichess game of the account's on Play on Lichess, as `Link::OnlineGame` asks.
+fn open_game(id: &str, window: &mut Window, cx: &mut App) {
     let online = crate::online::handle(cx);
     let (shown, account) = {
         let online = online.read(cx);

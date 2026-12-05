@@ -23,73 +23,12 @@ fn wait_for_label(app: &mut Harness, id: &'static str, label: &str) {
     });
 }
 
-/// Wait until the pill or tab is the chosen one.
-fn wait_until_selected(app: &mut Harness, id: (&'static str, usize)) {
-    use gpui_kit::test::TestWindowExt as _;
-    app.wait_for(&format!("{id:?} to be chosen"), |window, _| {
-        window
-            .try_find(id)
-            .is_some_and(|pill| pill.selected() == Some(true))
-    });
-}
-
-/// Wait until the control takes clicks again: nothing is left loading.
-fn wait_until_enabled(app: &mut Harness, id: &'static str) {
-    use gpui_kit::test::TestWindowExt as _;
-    app.wait_for(&format!("{id} to be enabled"), |window, _| {
-        window
-            .try_find(id)
-            .is_some_and(|button| button.disabled() != Some(true))
-    });
-}
-
 #[gpui_kit::test]
 fn play_online_asks_to_connect_and_offers_the_computer(cx: &mut gpui_kit::TestAppContext) {
     let mut app = open(cx, "Play on Lichess", true);
     assert!(app.enabled("online-connect"));
     app.click("online-computer");
     app.wait_for_page(Page::Computer);
-}
-
-#[gpui_kit::test]
-fn a_tournament_list_that_cannot_load_can_be_refreshed(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = open(cx, "Tournaments", true);
-    wait_until_enabled(&mut app, "tournaments-try-again");
-    // The failure takes the list's place, without the key to a schedule that is not there.
-    app.find("tournaments-error");
-    assert!(!app.shows("tournaments-legend"));
-    // It offers to try again in its place, as the other pages' failed loads do, and only there:
-    // Refresh beside it would be a second button for the same thing.
-    assert!(!app.shows("tournaments-refresh"));
-    app.click("tournaments-try-again");
-    wait_until_enabled(&mut app, "tournaments-try-again");
-    assert!(!app.shows("tournaments-refresh"));
-
-    // The list shows every tournament, or only those that can be played here.
-    assert_eq!(
-        app.find(("tournaments-filter", 1usize)).selected(),
-        Some(true)
-    );
-    app.click(("tournaments-filter", 0usize));
-    wait_until_selected(&mut app, ("tournaments-filter", 0usize));
-    assert_eq!(
-        app.find(("tournaments-filter", 1usize)).selected(),
-        Some(false)
-    );
-}
-
-#[gpui_kit::test]
-fn creating_an_arena_asks_for_an_account_and_can_be_declined(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = open(cx, "Tournaments", true);
-    app.click("tournaments-create");
-    // The dialog asks to connect; declining keeps browsing.
-    app.find("ok");
-    app.click("cancel");
-    app.wait_for("the dialog to close", |window, _| {
-        use gpui_kit::test::TestWindowExt as _;
-        window.try_find("ok").is_none()
-    });
-    assert!(app.shows("tournaments-create"));
 }
 
 #[gpui_kit::test]
