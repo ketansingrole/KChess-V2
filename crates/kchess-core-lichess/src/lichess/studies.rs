@@ -409,20 +409,8 @@ fn imported_all(imported: &Value, games: usize) -> CoreResult<()> {
 /// held. Keyed by account too, two collaborators' uploads of one study both found the baseline,
 /// and the later replaced the first's edit while both said they succeeded.
 fn upload_turn(study: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
-    static TURNS: std::sync::Mutex<
-        std::collections::BTreeMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>,
-    > = std::sync::Mutex::new(std::collections::BTreeMap::new());
-    let key = study.to_string();
-    let mut turns = TURNS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    turns.retain(|_, turn| turn.strong_count() > 0);
-    if let Some(turn) = turns.get(&key).and_then(std::sync::Weak::upgrade) {
-        return turn;
-    }
-    let turn = std::sync::Arc::new(tokio::sync::Mutex::new(()));
-    turns.insert(key, std::sync::Arc::downgrade(&turn));
-    turn
+    static TURNS: crate::tasks::KeyedLocks<String> = crate::tasks::KeyedLocks::new();
+    TURNS.of(study.to_string())
 }
 
 /// Uploads edits to a linked study. The cloud copy must still match
