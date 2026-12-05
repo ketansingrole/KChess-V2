@@ -1186,6 +1186,13 @@ impl PageView for WatchPage {
         this.update(cx, |watch, cx| watch.hidden(cx));
     }
 
+    /// Another page's Watch button: the game a player is playing.
+    fn follow(&mut self, link: kchess_ui_nav::link::Link, _: &mut Window, cx: &mut Context<Self>) {
+        if let kchess_ui_nav::link::Link::WatchPlayer(name) = link {
+            self.watch_player(&name, cx);
+        }
+    }
+
     fn can_step(&self, direction: kchess_ui_nav::swipe::Direction, _cx: &App) -> bool {
         WatchPage::can_step(self, direction)
     }
@@ -1234,12 +1241,14 @@ pub fn open_channel(channel: String, window: &mut Window, cx: &mut App) {
     });
 }
 
-/// Watch the game a Lichess player is playing, as Lichess finds it.
+/// Watch the game a Lichess player is playing, as Lichess finds it: what a page that names
+/// no other page asks for with `Link::WatchPlayer`.
 pub fn watch_player(name: &str, window: &mut Window, cx: &mut App) {
-    let name = name.to_string();
-    kchess_ui_nav::shell::show::<WatchPage>(window, cx, move |watch, _, cx| {
-        watch.watch_player(&name, cx)
-    });
+    kchess_ui_nav::link::follow(
+        kchess_ui_nav::link::Link::WatchPlayer(name.to_string()),
+        window,
+        cx,
+    );
 }
 
 /// Watch a game being played on Lichess.

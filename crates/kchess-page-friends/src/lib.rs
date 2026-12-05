@@ -1,21 +1,39 @@
-//! Following:
-//! the players followed in KChess — their ratings, whether they are online or playing, how the
-//! connected accounts have fared against them, and their synced games — with follow, import
-//! from Lichess, sync, clear and remove.
+//! Following: the players followed in KChess — their ratings, whether they are online or
+//! playing, how the connected accounts have fared against them, and their synced games — with
+//! follow, import from Lichess, sync, clear and remove, and a timeline of what they did lately.
+//! A player's name opens Players, Watch and Challenge open Watch and Play on Lichess, and Games
+//! opens Game history, each through the shell (`kchess_ui_nav::link`), never naming the page.
 
-use crate::loading::{Epoch, Loading};
-use crate::pages::PageView;
+// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
+
+// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_hack as _;
+
 use kchess_contracts::calls;
 use kchess_contracts::check::{FriendList, PresenceUsers, Username};
 use kchess_contracts::types::{
     Account, FollowedUser, FollowingProblem, FollowingReport, GameRecord, LichessUser,
     TimelineEntry, UserPresence,
 };
+use kchess_ui_app::loading::{Epoch, Loading};
 use kchess_ui_app::log::ResultExt as _;
+use kchess_ui_nav::link::{Link, follow};
+use kchess_ui_nav::page::{ActionInfo, NavGroup, Page, PageAction, PageInfo, PageView};
 use std::collections::BTreeMap;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -24,17 +42,22 @@ use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::accounts::{Accounts, AccountsHandle};
-use crate::assets::icon;
-use crate::core::AppCore;
-use crate::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
-use crate::player_search::NameField;
-use crate::theme::{Palette, radii};
-use crate::widgets::Pressable as _;
-use crate::widgets::{self, KeyboardFocus as _, Look};
+use kchess_ui::icon;
+use kchess_ui::theme::{Palette, radii};
+use kchess_ui_app::accounts::{self, Accounts, AccountsHandle};
+use kchess_ui_app::core::AppCore;
+use kchess_ui_app::{network, timer};
+use kchess_ui_board::activity;
+use kchess_ui_board::player_search::{self, NameField};
+use kchess_ui_board::widgets::Pressable as _;
+use kchess_ui_board::widgets::{self, KeyboardFocus as _, Look};
+use kchess_ui_nav::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
 
 mod import;
 use import::ImportDialog;
+
+#[cfg(test)]
+mod tests;
 
 /// Presence is asked for this many players at a time, and again this often.
 const PRESENCE_CHUNK: usize = 50;
@@ -60,10 +83,10 @@ pub enum Action {
 
 /// Download every followed player's new games.
 fn sync_all(window: &mut Window, cx: &mut App) {
-    crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.sync(None, window, cx));
+    accounts::handle(cx).update(cx, |accounts, cx| accounts.sync(None, window, cx));
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 thread_local! {
     /// `FriendsPage::profile_reads`.
     static PROFILE_READS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -71,7 +94,7 @@ thread_local! {
     static READS_STARTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 fn note(line: String) {
     PROFILE_READS.with_borrow_mut(|reads| reads.push(line));
 }
@@ -79,7 +102,7 @@ fn note(line: String) {
 pub struct FriendsPage {
     input: Entity<InputState>,
     /// Lichess players whose names start with what is typed, listed under the field.
-    names: crate::player_search::NameMatches,
+    names: player_search::NameMatches,
     /// Profiles by lowercase name, and presence (`UserPresence`).
     profiles: HashMap<String, LichessUser>,
     /// When every profile was last asked for.
@@ -138,15 +161,15 @@ fn rank(name: &str, status: &HashMap<String, UserPresence>) -> u8 {
 
 /// "5 min ago", for last seen and last synced.
 fn ago(millis: f64) -> String {
-    crate::widgets::time_ago(millis, kchess_games::now_ms() as f64)
+    widgets::time_ago(millis, kchess_games::now_ms() as f64)
 }
 
 impl FriendsPage {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> FriendsPage {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Lichess username"));
-        let accounts = crate::accounts::handle(cx);
+        let accounts = accounts::handle(cx);
         let subscriptions = vec![
-            crate::player_search::follow_name_field(
+            player_search::follow_name_field(
                 &input,
                 |page: &mut Self| &mut page.names,
                 true,
@@ -174,7 +197,7 @@ impl FriendsPage {
             }),
         ];
         // Cheap (one small request for everyone), and stops with the page.
-        let poll = crate::timer::every(PRESENCE_EVERY, cx, |this, cx| {
+        let poll = timer::every(PRESENCE_EVERY, cx, |this, cx| {
             this.refresh_status(cx);
             true
         });
@@ -202,42 +225,57 @@ impl FriendsPage {
         }
     }
 
-    /// Whether the list shows `name` online.
     /// Read the followed players' profiles again, as opening the page does.
-    #[cfg(test)]
-    pub(crate) fn reload_profiles(&mut self, cx: &mut Context<Self>) {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn reload_profiles(&mut self, cx: &mut Context<Self>) {
         self.load_profiles("the test", cx);
     }
 
     /// What every Following page on this thread did with profiles, in order: why each read
     /// started, each request it sent and its end, by page.
-    #[cfg(test)]
-    pub(crate) fn profile_reads() -> Vec<String> {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn profile_reads() -> Vec<String> {
         PROFILE_READS.with_borrow(Clone::clone)
     }
 
     /// The spinner beside the list shows.
-    #[cfg(test)]
-    pub(crate) fn loading_profiles(&self) -> bool {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn loading_profiles(&self) -> bool {
         self.loading
     }
 
-    #[cfg(test)]
-    pub(crate) fn online(&self, name: &str) -> bool {
+    /// Whether the list shows `name` online.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn online(&self, name: &str) -> bool {
         self.status
             .get(&key(name))
             .is_some_and(|presence| presence.online)
     }
 
+    /// Why the import dialog open could not say who the accounts follow, as it shows it.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn import_error(&self, cx: &App) -> Option<String> {
+        self.importer.as_ref()?.read(cx).error()
+    }
+
+    /// The accounts the import dialog open names as unable to read who they follow.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn import_problems(&self, cx: &App) -> Vec<String> {
+        self.importer
+            .as_ref()
+            .map(|dialog| dialog.read(cx).problems())
+            .unwrap_or_default()
+    }
+
     /// The record against `name` the list shows ("1W 0L 0D").
-    #[cfg(test)]
-    pub(crate) fn record(&self, name: &str) -> Option<String> {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn record(&self, name: &str) -> Option<String> {
         let versus = self.versus.get(&key(name))?;
         Some(format!("{}W {}L {}D", versus.win, versus.loss, versus.draw))
     }
 
     fn friends(cx: &App) -> Vec<Account> {
-        crate::accounts::handle(cx).read(cx).tracked()
+        accounts::handle(cx).read(cx).tracked()
     }
 
     /// The page was shown: usage, profiles and presence afresh.
@@ -247,7 +285,7 @@ impl FriendsPage {
         if !self.status.is_empty() {
             self.sort(cx);
         }
-        crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
+        accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
         self.load_profiles("the page was shown", cx);
         self.refresh_status(cx);
         self.load_versus(cx);
@@ -256,7 +294,7 @@ impl FriendsPage {
 
     /// What the players on the list did lately, from their Lichess activity.
     fn load_timeline(&mut self, cx: &mut Context<Self>) {
-        if Self::friends(cx).is_empty() || !crate::network::online(cx) {
+        if Self::friends(cx).is_empty() || !network::online(cx) {
             self.timeline_loading.stop();
             self.timeline = None;
             return;
@@ -280,7 +318,7 @@ impl FriendsPage {
         let overview = cx
             .global::<AppCore>()
             .request(calls::GameLibraryOverview {});
-        crate::loading::fetch(cx, "friends", overview, move |this, overview, _| {
+        kchess_ui_app::loading::fetch(cx, "friends", overview, move |this, overview, _| {
             if this.versus_reads.is_current(turn) {
                 this.versus = overview.versus;
             }
@@ -292,10 +330,11 @@ impl FriendsPage {
     /// says why, for the tests.
     fn load_profiles(
         &mut self,
-        #[cfg_attr(not(test), expect(unused_variables))] cause: &'static str,
+        #[cfg_attr(not(any(test, feature = "test-support")), expect(unused_variables))]
+        cause: &'static str,
         cx: &mut Context<Self>,
     ) {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         let read = {
             let read = format!(
                 "page {} read {}",
@@ -326,7 +365,7 @@ impl FriendsPage {
         self.profiles_work = Some(cx.spawn(async move |this, cx| {
             let mut fresh = HashSet::new();
             for name in &names {
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-support"))]
                 note(format!("{read}: asks for the saved profile of {name}"));
                 if let Some(saved) = core
                     .request(calls::CachedProfile {
@@ -355,7 +394,7 @@ impl FriendsPage {
                 .cloned()
                 .collect();
             for chunk in stale.chunks(PROFILES_CHUNK) {
-                #[cfg(test)]
+                #[cfg(any(test, feature = "test-support"))]
                 note(format!("{read}: asks Lichess for {chunk:?}"));
                 if let Some(users) = core
                     .request(calls::Profiles {
@@ -373,11 +412,11 @@ impl FriendsPage {
                     .ok();
                 }
             }
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-support"))]
             note(format!("{read}: ends"));
             this.update(cx, |this, cx| {
                 this.loading = false;
-                crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
+                accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
                 cx.notify();
             })
             .ok();
@@ -397,7 +436,7 @@ impl FriendsPage {
             let presence = core.request(calls::Presence {
                 usernames: PresenceUsers(chunk.to_vec()),
             });
-            crate::loading::fetch(cx, "friends", presence, move |this, report, cx| {
+            kchess_ui_app::loading::fetch(cx, "friends", presence, move |this, report, cx| {
                 if this.presence_polls.is_current(turn) {
                     this.presence_arrived(report.users, cx);
                 }
@@ -447,12 +486,12 @@ impl FriendsPage {
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let name = self.input.read(cx).value().trim().to_string();
         // One change to the accounts at a time: the field spins until the last one is done.
-        if name.is_empty() || crate::accounts::handle(cx).read(cx).busy {
+        if name.is_empty() || accounts::handle(cx).read(cx).busy {
             return;
         }
         let input = self.input.clone();
         let page = cx.entity().downgrade();
-        crate::accounts::handle(cx).update(cx, |accounts, cx| {
+        accounts::handle(cx).update(cx, |accounts, cx| {
             accounts.follow(name, window, cx, move |added, window, cx| {
                 if added {
                     input.update(cx, |input, cx| input.set_value("", window, cx));
@@ -467,7 +506,7 @@ impl FriendsPage {
     }
 
     fn ask_remove(name: String, games: f64, stored: f64, window: &mut Window, cx: &mut App) {
-        let account = crate::accounts::handle(cx).read(cx).active(cx);
+        let account = accounts::handle(cx).read(cx).active(cx);
         let description = format!(
             "@{name} and their {} stored games ({}) will be deleted from this device. They stay removed until you add them again.{}",
             widgets::format_count(games),
@@ -476,7 +515,7 @@ impl FriendsPage {
                 " @{account} stops following them on Lichess."
             ))
         );
-        crate::widgets::confirm_danger(
+        widgets::confirm_danger(
             window,
             cx,
             "Stop following this player?",
@@ -484,8 +523,7 @@ impl FriendsPage {
             "Remove",
             move |window, cx| {
                 let name = name.clone();
-                crate::accounts::handle(cx)
-                    .update(cx, |accounts, cx| accounts.remove(name, window, cx));
+                accounts::handle(cx).update(cx, |accounts, cx| accounts.remove(name, window, cx));
             },
         );
     }
@@ -496,7 +534,7 @@ impl FriendsPage {
             widgets::format_count(games),
             widgets::format_bytes(stored)
         );
-        crate::widgets::confirm_danger(
+        widgets::confirm_danger(
             window,
             cx,
             "Clear this player's synced data?",
@@ -504,7 +542,7 @@ impl FriendsPage {
             "Clear data",
             move |window, cx| {
                 let name = name.clone();
-                crate::accounts::handle(cx)
+                accounts::handle(cx)
                     .update(cx, |accounts, cx| accounts.clear_data(name, window, cx));
             },
         );
@@ -525,7 +563,7 @@ impl FriendsPage {
     fn open_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let dialog = cx.new(|cx| ImportDialog::new(window, cx));
         self.importer = Some(dialog.clone());
-        crate::widgets::open_dialog(window, cx, move |modal, _, _| {
+        widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
                 .title("Import followed players from Lichess")
                 .w(px(560.))
@@ -650,7 +688,7 @@ impl FriendsPage {
                                     .on_click({
                                         let name = name.to_string();
                                         move |_, window, cx| {
-                                            crate::pages::players::open_player(&name, window, cx)
+                                            player_search::open_player(&name, window, cx)
                                         }
                                     })
                                     .child(format!("@{name}")),
@@ -739,7 +777,7 @@ fn friend_actions(
                     .icon(icon("tv"))
                     .label("Watch")
                     .on_click(move |_, window, cx| {
-                        crate::pages::watch::watch_player(&watched, window, cx)
+                        follow(Link::WatchPlayer(watched.clone()), window, cx)
                     }),
             )
         })
@@ -756,7 +794,7 @@ fn friend_actions(
                 })
                 .on_click(move |_, window, cx| {
                     let name = name.clone();
-                    crate::accounts::handle(cx).update(cx, |accounts, cx| {
+                    accounts::handle(cx).update(cx, |accounts, cx| {
                         accounts.set_game_alerts(name, !on, window, cx)
                     })
                 })
@@ -768,7 +806,7 @@ fn friend_actions(
                 .icon(icon("swords"))
                 .label("Challenge")
                 .on_click(move |_, window, cx| {
-                    crate::pages::online::challenge(&challenge_name, window, cx)
+                    follow(Link::ChallengePlayer(challenge_name.clone()), window, cx)
                 }),
         )
         .child(
@@ -779,7 +817,7 @@ fn friend_actions(
                 .label("Games")
                 .disabled(games <= 0.)
                 .on_click(move |_, window, cx| {
-                    crate::pages::history::open_account(&games_name, window, cx)
+                    follow(Link::LichessAccount(games_name.clone()), window, cx)
                 }),
         )
         .child(
@@ -804,7 +842,7 @@ fn more_menu(menu: PopupMenu, name: &str, (games, stored): (f64, f64), syncing: 
             .disabled(syncing)
             .on_click(move |_, window, cx| {
                 let name = sync_name.clone();
-                crate::accounts::handle(cx)
+                accounts::handle(cx)
                     .update(cx, |accounts, cx| accounts.sync(Some(name), window, cx))
             }),
     )
@@ -920,9 +958,7 @@ impl FriendsPage {
                         widgets::format_bytes(stored),
                         widgets::format_bytes(downloaded)
                     ))
-                    .when(self.loading, |row| {
-                        row.child(crate::widgets::spinner(px(14.)))
-                    }),
+                    .when(self.loading, |row| row.child(widgets::spinner(px(14.)))),
             )
             .child(
                 widgets::card(palette)
@@ -961,10 +997,10 @@ impl Render for FriendsPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         // The field to follow a player by, and the Lichess players its name starts.
-        let busy = crate::accounts::handle(cx).read(cx).busy;
+        let busy = accounts::handle(cx).read(cx).busy;
         let typed_name = self.input.read(cx).value().to_string();
-        let search = crate::player_search::name_search(
-            crate::player_search::NameSearch {
+        let search = player_search::name_search(
+            player_search::NameSearch {
                 id: "friends-match",
                 // As Players' search: the players a name starts, picked to follow.
                 field: widgets::search_input(&self.input, "Lichess username to follow")
@@ -973,10 +1009,10 @@ impl Render for FriendsPage {
                 typed: &typed_name,
                 typed_hint: Some("Follow"),
                 // The players followed are listed on the page already.
-                known: vec![crate::player_search::NameGroup::new(
+                known: vec![player_search::NameGroup::new(
                     "Recent",
                     "friends-recent",
-                    crate::player_search::recent(kchess_contracts::types::GameSite::Lichess, cx),
+                    player_search::recent(kchess_contracts::types::GameSite::Lichess, cx),
                 )],
                 shown: None,
             },
@@ -1005,7 +1041,7 @@ impl Render for FriendsPage {
         let actions = self.header_actions(&friends, accounts, cx);
         let header = v_flex()
             .gap(px(12.))
-            .child(crate::player_search::centred_search(search, None))
+            .child(player_search::centred_search(search, None))
             .when(!actions.is_empty(), |header| {
                 header.child(h_flex().justify_end().gap(px(8.)).children(actions))
             });
@@ -1046,7 +1082,7 @@ impl FriendsPage {
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> Option<Div> {
-        if Self::friends(cx).is_empty() || !crate::network::online(cx) {
+        if Self::friends(cx).is_empty() || !network::online(cx) {
             return None;
         }
         let card = widgets::card(palette)
@@ -1074,11 +1110,9 @@ impl FriendsPage {
                 card.child(widgets::hint("Nothing new", palette))
             }
             (None, Some(entries)) => card
-                .child(crate::activity::activity_list(
+                .child(activity::activity_list(
                     "friends-timeline",
-                    &crate::activity::timeline_groups(
-                        &entries[..entries.len().min(self.timeline_shown)],
-                    ),
+                    &activity::timeline_groups(&entries[..entries.len().min(self.timeline_shown)]),
                     window.viewport_size().width < px(900.),
                     palette,
                 ))
@@ -1099,9 +1133,8 @@ impl FriendsPage {
     }
 }
 
-impl crate::pages::PageAction for Action {
-    fn info(&self) -> crate::pages::ActionInfo {
-        use crate::pages::ActionInfo;
+impl PageAction for Action {
+    fn info(&self) -> ActionInfo {
         match self {
             Action::Follow => {
                 ActionInfo::new("following:follow", "Follow player", "plus", "friend add")
@@ -1120,12 +1153,12 @@ impl crate::pages::PageAction for Action {
 }
 
 impl PageView for FriendsPage {
-    const INFO: crate::pages::PageInfo = crate::pages::PageInfo {
-        page: crate::pages::Page::Friends,
+    const INFO: PageInfo = PageInfo {
+        page: Page::Friends,
         label: "Following",
         short: "Following",
         icon: "users",
-        group: Some(crate::pages::NavGroup::Lichess),
+        group: Some(NavGroup::Lichess),
         keywords: "following players",
     };
 
@@ -1143,7 +1176,7 @@ impl PageView for FriendsPage {
     }
 
     fn actions(&self, cx: &App) -> Vec<Action> {
-        let accounts = crate::accounts::handle(cx).read(cx);
+        let accounts = accounts::handle(cx).read(cx);
         let mut actions = Vec::new();
         if !self.input.read(cx).value().trim().is_empty() && !accounts.busy {
             actions.push(Action::Follow);
