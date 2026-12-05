@@ -1,0 +1,37 @@
+[package]
+name = "kchess-page-teams"
+description = "KChess's Teams page over GPUI: the active account's Lichess teams and their messages, teams found by name, and a team opened to join, leave or lead."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# What the app's end-to-end tests drive: a team opened on the page.
+test-support = ["kchess-ui-board/test-support"]
+
+[dependencies]
+kchess-ui-app.workspace = true
+kchess-ui-board.workspace = true
+kchess-contracts.workspace = true
+kchess-games.workspace = true
+kchess-ui-nav.workspace = true
+kchess-ui.workspace = true
+# Pinned with the app's (apps/gpui/Cargo.toml).
+gpui-kit = "=0.12.0"
+kchess-hack = { version = "0.1", path = "../kchess-hack" }
+
+[dev-dependencies]
+# Headless windows for the tests (`#[gpui_kit::test]`).
+gpui-kit = { version = "=0.12.0", features = ["test-support"] }
+# A scripted core, Settings, the theme and a window, for the tests
+# (`kchess_ui_board::testing::Started::scripted`).
+kchess-ui-app = { workspace = true, features = ["test-support"] }
+kchess-ui-board = { workspace = true, features = ["test-support"] }
+# A shell holding only this page (`kchess_ui_nav::testing::OnlyPage`).
+kchess-ui-nav = { workspace = true, features = ["test-support"] }
+# A team's events, as Lichess sends them, for the tests.
+serde_json.workspace = true
+
+[lints]
+workspace = true

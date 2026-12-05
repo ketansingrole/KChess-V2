@@ -19,11 +19,12 @@ use kchess_contracts::types::{
 
 use super::dialogs::{JoinDialog, MessageMembersDialog};
 use super::{TeamsPage, ago, members, update_row};
-use crate::assets::icon;
 use crate::core::AppCore;
 use crate::loading::Loading;
 use crate::theme::Palette;
 use crate::widgets::{self, KeyboardFocus as _, Look, Pressable as _};
+use kchess_ui::icon;
+use kchess_ui_nav::link::{Link, follow};
 
 /// Members shown on a page of the list.
 pub(super) const MEMBERS_PAGE: usize = 20;
@@ -34,8 +35,8 @@ const DESCRIPTION_SHOWN: usize = 1200;
 /// an answer for a team left behind never counts for the next (`reset`).
 #[derive(Default)]
 pub(super) struct TeamView {
-    pub id: Option<String>,
-    pub team: Option<LichessTeam>,
+    pub(super) id: Option<String>,
+    pub(super) team: Option<LichessTeam>,
     loading: Loading,
     events: Option<Vec<TournamentSummary>>,
     events_loading: Loading,
@@ -56,7 +57,7 @@ pub(super) struct TeamView {
 impl TeamView {
     /// Another team is open, `id`, or none: what was read of the last one goes, and answers
     /// still to come for it no longer count.
-    pub fn reset(&mut self, id: Option<String>) {
+    pub(super) fn reset(&mut self, id: Option<String>) {
         self.id = id;
         self.team = None;
         self.events = None;
@@ -79,7 +80,7 @@ impl TeamView {
 
     /// The account must connect again to do what it asked: read the team's requests or
     /// messages, or write.
-    pub fn needs_reconnect(&self) -> bool {
+    pub(super) fn needs_reconnect(&self) -> bool {
         self.loading.needs_reconnect()
             || self.requests_loading.needs_reconnect()
             || self.updates_loading.needs_reconnect()
@@ -779,13 +780,14 @@ impl TeamsPage {
             |card, events| {
                 card.child(
                     v_flex().children(events.iter().enumerate().map(|(index, event)| {
-                        let (system, id) = (event.system.as_str(), event.id.clone());
-                        crate::pages::tournaments::event_row(
+                        let (system, id) = (event.system, event.id.clone());
+                        kchess_ui_board::event_rows::event_row(
                             ("teams-event", index),
                             event,
                             None,
                             move |window, cx| {
-                                crate::pages::tournaments::open_event(system, &id, window, cx)
+                                let id = id.clone();
+                                follow(Link::Tournament { system, id }, window, cx)
                             },
                             palette,
                         )
@@ -916,7 +918,9 @@ fn player_link(id: (&'static str, usize), name: &str, palette: &Palette) -> AnyE
         .truncate()
         .cursor_pointer()
         .pressable_link()
-        .on_click(move |_, window, cx| crate::pages::players::open_player(&name, window, cx))
+        .on_click(move |_, window, cx| {
+            kchess_ui_board::player_search::open_player(&name, window, cx)
+        })
         .child(shown)
         .into_any_element()
 }

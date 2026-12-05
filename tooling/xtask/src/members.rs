@@ -38,7 +38,7 @@ pub const APP: &str = "kchess-gpui";
 
 /// The app's sources from the repository root: its own and its UI crates' (`ui()`), which
 /// the app's rules of look (`boundaries`) and its icons (`icons`) are read from.
-pub const APP_SOURCES: [&str; 17] = [
+pub const APP_SOURCES: [&str; 18] = [
     "apps/gpui/src",
     "crates/kchess-ui/src",
     "crates/kchess-ui-app/src",
@@ -55,10 +55,11 @@ pub const APP_SOURCES: [&str; 17] = [
     "crates/kchess-page-local/src",
     "crates/kchess-page-practice/src",
     "crates/kchess-page-studies/src",
+    "crates/kchess-page-teams/src",
     "crates/kchess-page-watch/src",
 ];
 
-const ROLES: [(&str, Role); 27] = [
+const ROLES: [(&str, Role); 28] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-ui-app", Role::Ui),
@@ -75,6 +76,7 @@ const ROLES: [(&str, Role); 27] = [
     ("kchess-page-local", Role::Page),
     ("kchess-page-practice", Role::Page),
     ("kchess-page-studies", Role::Page),
+    ("kchess-page-teams", Role::Page),
     ("kchess-page-watch", Role::Page),
     ("kchess-background", Role::AppLibrary),
     ("kchess-books", Role::AppLibrary),
@@ -186,6 +188,7 @@ mod tests {
         assert!(!headless("kchess-page-database"));
         assert!(!headless("kchess-page-local") && !headless("kchess-page-practice"));
         assert!(!headless("kchess-page-studies") && !headless("kchess-page-watch"));
+        assert!(!headless("kchess-page-teams"));
         assert!(!headless("kchess-background") && !headless("kchess-books"));
         assert!(!headless("kchess-recognise") && !headless("kchess-ui-reader"));
         assert!(!headless("kchess-updater"));
@@ -213,6 +216,7 @@ mod tests {
                 "kchess-page-local",
                 "kchess-page-practice",
                 "kchess-page-studies",
+                "kchess-page-teams",
                 "kchess-page-watch",
                 "xtask",
                 "kchess-standin"
@@ -236,6 +240,7 @@ mod tests {
                 "kchess-page-local",
                 "kchess-page-practice",
                 "kchess-page-studies",
+                "kchess-page-teams",
                 "kchess-page-watch",
             ]
         );

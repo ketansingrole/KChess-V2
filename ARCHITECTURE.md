@@ -67,6 +67,7 @@ crates/
   kchess-page-practice/  The Practice page: drills, endgames, openings, your mistakes, Guess the move
   kchess-page-puzzles/   The Puzzles page: training, the daily puzzle, Puzzle Rush, stats, history
   kchess-page-studies/   The Studies page
+  kchess-page-teams/     The Teams page: Lichess teams found, joined, left and led
   kchess-page-watch/     The Watch page: Lichess TV, followed players' games, broadcasts
   kchess-background/     What keeps KChess running without its window: the menu bar or tray icon
                          and its menu, and opening at login
