@@ -21,7 +21,7 @@ use kchess_ui_board::{FlipBoard, notation};
 use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout};
 
 /// A game stepped through, as a view (`GameReplay::new`).
-pub struct GameReplay {
+pub(crate) struct GameReplay {
     setup: Setup,
     moves: Vec<String>,
     sans: Vec<String>,
@@ -48,7 +48,7 @@ impl Focusable for GameReplay {
 impl GameReplay {
     /// `moves` from `setup`, `orientation`'s side at the bottom, named `player`, against
     /// `opponent`.
-    pub fn new(
+    pub(crate) fn new(
         setup: Setup,
         moves: Vec<String>,
         orientation: Color,
@@ -85,7 +85,7 @@ impl GameReplay {
     }
 
     /// The move shown.
-    pub fn ply(&self) -> usize {
+    pub(crate) fn ply(&self) -> usize {
         self.ply
     }
 

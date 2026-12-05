@@ -17,7 +17,7 @@ use std::collections::HashSet;
 
 /// Which broadcasts the directory lists.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
-pub enum Filter {
+pub(super) enum Filter {
     /// Lichess's featured list.
     #[default]
     Top,
@@ -623,7 +623,7 @@ fn switch_row(
 }
 
 /// A broadcast's event: its name, what it says of itself, who sees it and what it shows.
-pub struct EventDialog {
+pub(super) struct EventDialog {
     page: WeakEntity<WatchPage>,
     account: String,
     /// The tournament being changed: Lichess empties what an edit leaves out, so what the form
@@ -890,7 +890,7 @@ impl Render for EventDialog {
 const KEEP_SOURCE: &str = "keep";
 
 /// A round's form: its name, where its games come from, when it starts and how long moves wait.
-pub struct RoundDialog {
+pub(super) struct RoundDialog {
     page: WeakEntity<WatchPage>,
     account: String,
     tour: String,
