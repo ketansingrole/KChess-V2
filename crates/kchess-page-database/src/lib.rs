@@ -92,11 +92,14 @@ const SPEEDS: [(&str, &str); 7] = [
 ];
 const STRUCTURES: [(&str, &str); 6] = [
     ("any", "Any structure"),
-    ("isolatedQueenPawn", "Isolated queen pawn"),
-    ("hangingPawns", "Hanging pawns"),
-    ("carlsbad", "Carlsbad"),
-    ("maroczyBind", "Maróczy bind"),
-    ("stonewall", "Stonewall"),
+    (
+        "isolatedQueenPawn",
+        GameDbStructure::IsolatedQueenPawn.label(),
+    ),
+    ("hangingPawns", GameDbStructure::HangingPawns.label()),
+    ("carlsbad", GameDbStructure::Carlsbad.label()),
+    ("maroczyBind", GameDbStructure::MaroczyBind.label()),
+    ("stonewall", GameDbStructure::Stonewall.label()),
 ];
 /// The most moves a moves field takes.
 const MOST_MOVES: u32 = 600;
@@ -206,14 +209,6 @@ fn speed_of(key: &str) -> Option<Speed> {
         "correspondence" => Speed::Correspondence,
         _ => return None,
     })
-}
-
-/// A pawn structure's name, as the Pawn structure filter lists it.
-pub fn structure_name(structure: GameDbStructure) -> &'static str {
-    STRUCTURES
-        .iter()
-        .find(|(key, _)| *key == structure.as_str())
-        .map_or(structure.as_str(), |(_, name)| name)
 }
 
 fn structure_of(key: &str) -> Option<GameDbStructure> {
@@ -1792,8 +1787,14 @@ impl PageView for DatabasePage {
     }
 
     fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
-        if let Link::GamesAt(fen) = link {
-            self.show_position(fen, window, cx);
+        match link {
+            Link::GamesAt(fen) => self.show_position(fen, window, cx),
+            Link::GamesWithStructure {
+                database,
+                player,
+                structure,
+            } => self.show_structure(database, player, structure, window, cx),
+            _ => {}
         }
     }
 
@@ -1856,19 +1857,6 @@ fn open_game_by_id(
     kchess_ui_board::analysis::open_database_game(database, game, white, black, window, cx);
 }
 
-/// The Database page with database `database`'s games of `player` that reach `structure`.
-pub fn games_with_structure(
-    database: String,
-    player: String,
-    structure: GameDbStructure,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    kchess_ui_nav::shell::show::<DatabasePage>(window, cx, move |page, window, cx| {
-        page.show_structure(database, player, structure, window, cx)
-    });
-}
-
 /// The Database page with the table of game `game`'s event `event` from database `database`
 /// (the screenshots, which are taken on macOS).
 #[cfg(all(feature = "test-support", target_os = "macos"))]
@@ -1918,7 +1906,7 @@ pub(crate) fn install_tcec(window: &mut Window, cx: &mut App) {
 mod tests {
     use super::{
         DatabasePage, GameDbQuery, GameDbSide, GameDbSort, MOST_MOVES, STRUCTURES, TypedFilters,
-        moves, page_window, sort_key, sort_of, speed_of, structure_name, structure_of, year,
+        moves, page_window, sort_key, sort_of, speed_of, structure_of, year,
     };
     use gpui_kit::AppContext as _;
     use kchess_contracts::types::Speed;
@@ -1962,7 +1950,10 @@ mod tests {
         for (key, name) in STRUCTURES.iter().skip(1) {
             let structure = structure_of(key);
             assert_eq!(structure.map(|structure| structure.as_str()), Some(*key));
-            assert_eq!(structure.map(structure_name), Some(*name));
+            assert_eq!(
+                structure.map(kchess_contracts::types::GameDbStructure::label),
+                Some(*name)
+            );
         }
         assert_eq!(structure_of("any"), None);
     }
@@ -2063,6 +2054,35 @@ mod tests {
             *shell.opened.borrow(),
             [format!("Database:GamesAt({fen:?})")]
         );
+    }
+
+    /// Insights' pawn structures follow a link that opens this page on a database's games of a
+    /// player that reach the structure, with More filters open to show it.
+    #[gpui_kit::test]
+    fn games_with_a_structure_open_here_through_a_link(cx: &mut gpui_kit::TestAppContext) {
+        use kchess_contracts::types::GameDbStructure;
+        let (mut app, _script) = kchess_ui_board::testing::Started::scripted(cx);
+        let (page, shell) = app.with_window(|window, cx| {
+            let page = cx.new(|cx| DatabasePage::new(window, cx));
+            let shell = std::rc::Rc::new(kchess_ui_nav::testing::OnlyPage::of(page.clone()));
+            cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone()));
+            (page, shell)
+        });
+        let link = Link::GamesWithStructure {
+            database: "own".into(),
+            player: "alice".into(),
+            structure: GameDbStructure::Carlsbad,
+        };
+        app.with_window(|window, cx| kchess_ui_nav::link::follow(link.clone(), window, cx));
+        let shown = app.with_window(|_, cx| {
+            let page = page.read(cx);
+            (page.database.clone(), page.structure, page.more)
+        });
+        assert_eq!(
+            shown,
+            (Some("own".into()), Some(GameDbStructure::Carlsbad), true)
+        );
+        assert_eq!(*shell.opened.borrow(), [format!("Database:{link:?}")]);
     }
 
     /// Two games guessed one after the other: only the later opens on Guess the move, whichever

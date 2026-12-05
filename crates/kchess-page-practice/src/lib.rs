@@ -666,6 +666,10 @@ impl PageView for PracticePage {
                 self.show_tab(Tab::Openings, window, cx);
             }
             Link::GuessMoves { pgn, side } => self.guess_moves(&pgn, side, window, cx),
+            Link::PractiseTactic { query, tactic } => {
+                self.practise_tactic(query, tactic, window, cx)
+            }
+            Link::YourEndgames(positions) => self.your_endgames(positions, cx),
             _ => {}
         }
     }
@@ -742,25 +746,6 @@ pub fn open_tab(tab: Tab, window: &mut Window, cx: &mut App) {
     });
 }
 
-/// Your endgames on `positions` (FEN) of them, on Practice.
-pub fn your_endgames(positions: Vec<String>, window: &mut Window, cx: &mut App) {
-    kchess_ui_nav::shell::show::<PracticePage>(window, cx, move |practice, _, cx| {
-        practice.your_endgames(positions, cx)
-    });
-}
-
-/// The drills of one kind of tactic from an Insights filter's reviewed games, on Practice.
-pub fn practise_tactic(
-    query: InsightsQuery,
-    tactic: MissedTactic,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    kchess_ui_nav::shell::show::<PracticePage>(window, cx, move |practice, window, cx| {
-        practice.practise_tactic(query, tactic, window, cx)
-    });
-}
-
 /// Guess the move through a game's PGN as `side`, on Practice.
 pub fn guess_moves(pgn: &str, side: Option<shakmaty::Color>, window: &mut Window, cx: &mut App) {
     let pgn = pgn.to_string();
@@ -770,6 +755,7 @@ pub fn guess_moves(pgn: &str, side: Option<shakmaty::Color>, window: &mut Window
 #[cfg(test)]
 mod tests {
     use super::{PracticePage, Tab};
+    use kchess_ui_nav::link::Link;
     use kchess_ui_nav::page::{PageTab as _, PageView as _};
 
     /// Other pages open Practice at a tab, or at Guess the move with a game; each asks the shell
@@ -794,13 +780,43 @@ mod tests {
             (Tab::stored(cx), page.read(cx).guess().is_some())
         });
         assert_eq!((tab, guessing), (Tab::Guess, true));
+        // Insights' endgames let go and tactics missed.
+        let tab = app.with_window(|window, cx| {
+            let positions = vec!["8/8/8/8/8/8/8/K6k w - - 0 1".to_string()];
+            kchess_ui_nav::link::follow(Link::YourEndgames(positions), window, cx);
+            Tab::stored(cx)
+        });
+        assert_eq!(tab, Tab::Endgames);
+        let tab = app.with_window(|window, cx| {
+            let query = kchess_contracts::types::InsightsQuery {
+                account: "Nobody".into(),
+                speed: None,
+                rated: None,
+                days: None,
+                variant: None,
+            };
+            let tactic = kchess_contracts::types::MissedTactic::MissedFork;
+            kchess_ui_nav::link::follow(Link::PractiseTactic { query, tactic }, window, cx);
+            Tab::stored(cx)
+        });
+        assert_eq!(tab, Tab::Mistakes);
+        let opened = shell.opened.borrow();
         assert_eq!(
-            *shell.opened.borrow(),
+            opened[..2],
             [
                 "Practice",
                 r#"Practice:GuessMoves { pgn: "1. e4 e5 *", side: None }"#
             ]
         );
+        assert!(
+            opened[2].starts_with("Practice:YourEndgames("),
+            "{opened:?}"
+        );
+        assert!(
+            opened[3].starts_with("Practice:PractiseTactic {"),
+            "{opened:?}"
+        );
+        drop(opened);
         let places = app.with_window(|_, cx| PracticePage::places(cx).len());
         assert_eq!(places, Tab::ALL.len());
     }

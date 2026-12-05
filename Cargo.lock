@@ -4887,6 +4887,7 @@ dependencies = [
  "kchess-page-database",
  "kchess-page-history",
  "kchess-page-home",
+ "kchess-page-insights",
  "kchess-page-local",
  "kchess-page-practice",
  "kchess-page-puzzles",
@@ -5087,6 +5088,21 @@ dependencies = [
  "kchess-ui-nav",
  "serde_json",
  "shakmaty",
+]
+
+[[package]]
+name = "kchess-page-insights"
+version = "2026.11.11"
+dependencies = [
+ "futures",
+ "gpui-kit",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-nav",
 ]
 
 [[package]]
