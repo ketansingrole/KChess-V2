@@ -169,7 +169,8 @@ pub fn report_key(
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .sql()?;
-    let filter = serde_json::to_string(query).map_err(|cause| CoreError::new(cause.to_string()))?;
+    let filter = serde_json::to_string(query)
+        .map_err(|cause| CoreError::wrap("Could not read that filter.", cause))?;
     Ok(format!("{filter} {:?} {offset:?}", tables.map(Arc::as_ptr)))
 }
 

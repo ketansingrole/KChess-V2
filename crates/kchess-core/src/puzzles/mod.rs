@@ -425,7 +425,7 @@ impl PuzzleService {
                     count.store(sampler.count(), Ordering::Relaxed);
                     Ok(())
                 })
-                .map_err(|e| CoreError::new(e.to_string()))?;
+                .map_err(|e| CoreError::wrap("Could not read the puzzle database.", e))?;
                 sampler.finish().map_err(CoreError::new)?;
                 let rows = sampler
                     .kept()

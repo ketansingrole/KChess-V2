@@ -160,8 +160,10 @@ const ARCHIVE_SIZE: &str = "SELECT COUNT(*) AS count, COALESCE(SUM(length(body))
 /// Add or replace a game; it becomes the most recent.
 pub fn write_game(db: &Connection, game: &PlayedGame) -> Result<()> {
     let id = game.id.as_str();
-    let body =
-        js_json(&serde_json::to_value(game).map_err(|cause| CoreError::new(cause.to_string()))?);
+    let body = js_json(
+        &serde_json::to_value(game)
+            .map_err(|cause| CoreError::wrap("Could not save the game.", cause))?,
+    );
     let (count, bytes): (i64, i64) = db
         .query_row(ARCHIVE_SIZE, params![id], |row| {
             Ok((row.get(0)?, row.get(1)?))
@@ -643,8 +645,8 @@ pub fn change_broadcast_alerts(
 
 fn write_misses(db: &Connection, misses: &RepertoireMisses) -> Result<()> {
     assert_replaceable(db, MISSES, None, Value::is_object)?;
-    let document =
-        serde_json::to_value(misses).map_err(|cause| CoreError::new(cause.to_string()))?;
+    let document = serde_json::to_value(misses)
+        .map_err(|cause| CoreError::wrap("Could not save the repertoire notes.", cause))?;
     write_document(
         db,
         MISSES,

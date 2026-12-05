@@ -8816,6 +8816,10 @@
         {
           "type": "string",
           "const": "withheld"
+        },
+        {
+          "type": "string",
+          "const": "damaged"
         }
       ]
     },

@@ -11,14 +11,14 @@ use std::sync::Arc;
 
 use super::StoreContext;
 use super::documents::{
-    DAMAGED_STUDIES, decode_archived_game_text, decode_mistakes_text, parse_text, read_document,
-    read_document_text, stored_studies, write_document,
+    DAMAGED_STUDIES, damaged_studies, decode_archived_game_text, decode_mistakes_text, parse_text,
+    read_document, read_document_text, stored_studies, write_document,
 };
 use super::library::{JOINED, MISSES, MISTAKES, SCHEDULE, STUDIES};
 use super::sql::{Sql as _, transaction};
 use super::studies::{Stored, study_text};
 use crate::host::{Host, Level};
-use kchess_contracts::error::{CoreError, Result};
+use kchess_contracts::error::Result;
 use kchess_domain::js::utf16_len;
 use kchess_domain::library::MAX_STUDIES;
 use kchess_domain::misc::value::J;
@@ -47,7 +47,7 @@ pub fn migrate_studies(db: &Connection) -> Result<()> {
             .query_row("SELECT COUNT(*) FROM studies", [], |row| row.get(0))
             .sql()?;
         if count != 0 {
-            return Err(CoreError::new(DAMAGED_STUDIES));
+            return Err(damaged_studies());
         }
         for (position, study) in items.iter().enumerate() {
             let units = utf16_len(&study_text(study)) as i64;
@@ -105,7 +105,7 @@ pub fn read_study_rows(db: &Connection, bodies: StudyBodies) -> Result<Vec<Store
         });
     }
     if items.len() > MAX_STUDIES {
-        return Err(CoreError::new(DAMAGED_STUDIES));
+        return Err(damaged_studies());
     }
     Ok(items)
 }
@@ -113,7 +113,7 @@ pub fn read_study_rows(db: &Connection, bodies: StudyBodies) -> Result<Vec<Store
 /// A study's row with its chapters' rows; a row that still holds its chapters (one stored before
 /// they had rows of their own, and left whole as it could not be read) is read as it is.
 fn decode_study_row(db: &Connection, id: &str, body: &str) -> Result<Study> {
-    let damaged = || CoreError::new(DAMAGED_STUDIES);
+    let damaged = || damaged_studies();
     let mut raw = parse_text(body).ok_or_else(damaged)?;
     if let Some(fields) = raw.as_object_mut()
         && !fields.contains_key("chapters")
@@ -237,7 +237,7 @@ pub fn library(host: &dyn Host, db: &Connection, now: f64) -> Result<Library> {
     joined.retain(|entry| entry.until > now);
     let (studies, study_error) = match read_studies(db) {
         Ok(studies) => (studies, None),
-        Err(error) if error.message == DAMAGED_STUDIES => {
+        Err(error) if error.kind == Some(kchess_contracts::ErrorKind::Damaged) => {
             host.log(Level::Warn, "library", DAMAGED_STUDIES);
             (Vec::new(), Some(error.message))
         }

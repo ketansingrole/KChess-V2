@@ -103,6 +103,9 @@ crate::union!(
         /// Engine help is held back: a live game, or Lichess not yet asked for one. Lent again
         /// once the game ends or the check answers, when the call can be made again.
         Withheld = "withheld",
+        /// What KChess saved can no longer be read; it is kept as it was, for a backup to
+        /// replace.
+        Damaged = "damaged",
     }
 );
 crate::union!(
