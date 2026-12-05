@@ -18,6 +18,7 @@ use std::time::Duration;
 use kchess_contracts::calls::CoreCall;
 use kchess_contracts::{CoreError, CoreEvent, HostReply, HostRequest, Level};
 use kchess_host::config::Config;
+use kchess_host::lock;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
@@ -250,12 +251,6 @@ impl CoreHandle {
             core.close().await;
         }
     }
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 async fn reply_to(client: Option<Client>, id: u64, reply: HostReply) -> Result<(), CoreError> {

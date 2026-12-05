@@ -1075,9 +1075,9 @@ impl StudyBar {
                         .size(px(14.)),
                     )
                     .child(
-                        error
-                            .map(str::to_string)
-                            .unwrap_or_else(|| format!("Saved {}", time_ago(saved, now_ms()))),
+                        error.map(str::to_string).unwrap_or_else(|| {
+                            format!("Saved {}", time_ago(saved, now_ms() as f64))
+                        }),
                     ),
             )
             .into_any_element()

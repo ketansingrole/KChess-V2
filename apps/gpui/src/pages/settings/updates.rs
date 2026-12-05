@@ -252,7 +252,7 @@ impl SettingsPage {
             }
             line.push_str(&format!(
                 "Checked {}",
-                widgets::time_ago(checked as f64, kchess_games::now_ms())
+                widgets::time_ago(checked as f64, kchess_games::now_ms() as f64)
             ));
         }
         let primary = primary_button(updates, target.is_some(), &handle);

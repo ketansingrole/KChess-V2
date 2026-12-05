@@ -153,7 +153,7 @@ impl Mistakes {
             }),
         ];
         let clock = crate::timer::every(CLOCK, cx, |this, cx| {
-            this.now = kchess_games::now_ms();
+            this.now = kchess_games::now_ms() as f64;
             cx.notify();
             true
         });
@@ -169,7 +169,7 @@ impl Mistakes {
             tactic_asked: false,
             done: false,
             show_all: false,
-            now: kchess_games::now_ms(),
+            now: kchess_games::now_ms() as f64,
             puzzle,
             layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
             _clock: clock,
@@ -196,7 +196,7 @@ impl Mistakes {
 
     /// The drills and games as they are now; a drill on the board stays.
     fn reload(&mut self, cx: &mut Context<Self>) {
-        self.now = kchess_games::now_ms();
+        self.now = kchess_games::now_ms() as f64;
         let turn = self.loading.start();
         let read = self.items_reads.start();
         let core = cx.global::<AppCore>().clone();

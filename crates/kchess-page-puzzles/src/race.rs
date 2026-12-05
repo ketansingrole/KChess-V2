@@ -55,7 +55,7 @@ impl RaceResults {
 
 /// Whether the race is still being run, by this computer's clock.
 fn racing(race: &PuzzleRace) -> bool {
-    race.finishes_at > now_ms()
+    race.finishes_at > kchess_host::now_ms()
 }
 
 /// How long until a race still running has finished and Lichess has its last scores: a second
@@ -63,22 +63,13 @@ fn racing(race: &PuzzleRace) -> bool {
 fn until_finish(race: &PuzzleRace) -> Option<std::time::Duration> {
     let left = race
         .finishes_at
-        .checked_sub(now_ms())
+        .checked_sub(kchess_host::now_ms())
         .filter(|left| *left > 0)?;
     Some(std::time::Duration::from_millis(
         u64::try_from(left)
             .unwrap_or(u64::MAX)
             .saturating_add(1_000),
     ))
-}
-
-/// This computer's clock, in milliseconds.
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| {
-            i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
-        })
 }
 
 impl Render for RaceResults {

@@ -33,7 +33,7 @@ fn host<'a>(source: Option<&'a Snapshot>, has_play: bool, games: &'a [PlayedGame
         has_play,
         source,
         games,
-        now: crate::now_ms(),
+        now: crate::now_ms() as f64,
         new_id: new_id(),
     }
 }

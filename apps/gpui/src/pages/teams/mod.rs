@@ -58,7 +58,7 @@ fn members(count: u64) -> String {
 
 /// "5 min ago", for a message or a request.
 fn ago(millis: i64) -> String {
-    widgets::time_ago(millis as f64, kchess_games::now_ms())
+    widgets::time_ago(millis as f64, kchess_games::now_ms() as f64)
 }
 
 /// A team as a row that opens it: its name, and how many members it has.

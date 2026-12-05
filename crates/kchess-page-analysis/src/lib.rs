@@ -275,9 +275,10 @@ fn lines_select(lines: usize, window: &mut Window, cx: &mut Context<LinesChoice>
     SelectState::new(
         (1..=5)
             .map(|count| {
-                SharedString::from(format!(
-                    "{count} {}",
-                    if count == 1 { "line" } else { "lines" }
+                SharedString::from(crate::widgets::format_counted(
+                    f64::from(count),
+                    "line",
+                    "lines",
                 ))
             })
             .collect(),

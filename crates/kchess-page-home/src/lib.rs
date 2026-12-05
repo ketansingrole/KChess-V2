@@ -618,7 +618,7 @@ impl HomePage {
                     return;
                 }
             };
-            let now = kchess_games::now_ms();
+            let now = kchess_games::now_ms() as f64;
             let today = cx
                 .background_spawn(async move {
                     let due = Due {
@@ -852,17 +852,6 @@ fn tiles(per_row: usize, palette: &Palette) -> Div {
 /// What a row of Today's practice opens.
 type Opens = Box<dyn Fn(&mut Window, &mut App)>;
 
-/// What practice is due today: each repertoire with lines due, the mistakes from your games, the
-/// endgames and the puzzles you missed, each opening that practice.
-/// "1 line", "3 lines".
-fn plural(count: usize, one: &str, many: &str) -> String {
-    if count == 1 {
-        format!("1 {one}")
-    } else {
-        format!("{count} {many}")
-    }
-}
-
 /// A recent game's name for a screen reader: its players, and its variant when it has one.
 fn game_label(game: &PlayedGame) -> String {
     let names = format!("{} vs {}", game.white, game.black);
@@ -881,6 +870,8 @@ fn game_detail(game: &PlayedGame) -> String {
     }
 }
 
+/// What practice is due today: each repertoire with lines due, the mistakes from your games, the
+/// endgames and the puzzles you missed, each opening that practice.
 fn today_card(today: &Today, palette: &Palette) -> Div {
     let row = |id: ElementId, label: String, count: String, open: Opens| {
         h_flex()
@@ -923,7 +914,7 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
         row(
             ("home-due-repertoire", index).into(),
             format!("{} · {side}", due.name),
-            plural(due.due, "line", "lines"),
+            widgets::format_counted(due.due as f64, "line", "lines"),
             Box::new(move |window, cx| {
                 kchess_ui_nav::link::follow(
                     Link::ReviewStudy {
@@ -940,7 +931,7 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
         row(
             "home-due-mistakes".into(),
             "Your mistakes".into(),
-            plural(today.mistakes, "position", "positions"),
+            widgets::format_counted(today.mistakes as f64, "position", "positions"),
             Box::new(|window, cx| kchess_ui_nav::link::follow(Link::Mistakes, window, cx)),
         )
     });
@@ -948,7 +939,7 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
         row(
             "home-due-endgames".into(),
             "Missed endgames".into(),
-            plural(today.endgames, "endgame", "endgames"),
+            widgets::format_counted(today.endgames as f64, "endgame", "endgames"),
             Box::new(|window, cx| kchess_ui_nav::link::follow(Link::MissedEndgames, window, cx)),
         )
     });
@@ -957,7 +948,7 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
         row(
             "home-due-puzzles".into(),
             "Missed puzzles".into(),
-            plural(due.len(), "puzzle", "puzzles"),
+            widgets::format_counted(due.len() as f64, "puzzle", "puzzles"),
             Box::new(move |window, cx| {
                 kchess_ui_nav::link::follow(Link::ReviewPuzzles(due.clone()), window, cx)
             }),
@@ -1147,7 +1138,7 @@ mod tests {
 
     use gpui_kit::px;
 
-    use super::{TILE, arrangement, game_detail, game_label, newest, plural};
+    use super::{TILE, arrangement, game_detail, game_label, newest};
     use kchess_contracts::types::PlayedGame;
 
     fn game(id: &str, source: &str, variant: &str, started_at: u64) -> PlayedGame {
@@ -1185,13 +1176,6 @@ mod tests {
         let atomic = game("g", "board", "atomic", 1);
         assert_eq!(game_label(&atomic), "Ann vs Bo, Atomic");
         assert_eq!(game_detail(&atomic), "Atomic · 2 moves");
-    }
-
-    #[test]
-    fn whats_due_is_counted_in_words() {
-        assert_eq!(plural(1, "line", "lines"), "1 line");
-        assert_eq!(plural(0, "line", "lines"), "0 lines");
-        assert_eq!(plural(12, "puzzle", "puzzles"), "12 puzzles");
     }
 
     /// Review opens the last game played in History.
