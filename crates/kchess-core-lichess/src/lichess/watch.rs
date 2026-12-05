@@ -148,10 +148,10 @@ impl Spectators {
     }
 
     fn all(&self) -> Vec<Spectator> {
-        self.watches
-            .lock()
-            .map(|watches| watches.values().cloned().collect())
-            .unwrap_or_default()
+        crate::tasks::lock(&self.watches)
+            .values()
+            .cloned()
+            .collect()
     }
 
     /// The games streams: players' games and boards watched side by side.
@@ -172,11 +172,7 @@ impl Spectators {
     /// after it, must not end the newer one.
     pub fn stop_mine(&self, session: Option<u64>) {
         let connection = crate::connection::current_or_app();
-        let spectator = self
-            .watches
-            .lock()
-            .ok()
-            .and_then(|watches| watches.get(&connection).cloned());
+        let spectator = crate::tasks::lock(&self.watches).get(&connection).cloned();
         if let Some(spectator) = spectator {
             match session {
                 Some(session) => spectator.stop_session(session),
@@ -188,11 +184,7 @@ impl Spectators {
     /// A client went away: its watch and games streams stop.
     pub fn forget(&self, connection: u64) {
         self.games.forget(connection);
-        let spectator = self
-            .watches
-            .lock()
-            .ok()
-            .and_then(|mut watches| watches.remove(&connection));
+        let spectator = crate::tasks::lock(&self.watches).remove(&connection);
         if let Some(spectator) = spectator {
             spectator.stop();
         }

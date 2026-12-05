@@ -210,9 +210,7 @@ impl OnlineSession {
     /// Sets the hook run before each state is reported, given whether a live game is in progress
     /// and whether assistance is blocked (see `Inner::state_hook`).
     pub fn set_state_hook(&self, hook: Arc<dyn Fn(bool, bool) + Send + Sync>) {
-        if let Ok(mut slot) = self.inner.state_hook.lock() {
-            *slot = Some(hook);
-        }
+        *crate::tasks::lock(&self.inner.state_hook) = Some(hook);
     }
 
     /// A game just stopped being live or protected: the engines' busy state follows now. It
@@ -273,14 +271,9 @@ impl OnlineSession {
     /// its turn: a run that read it and then stalled once overwrote a newer run's answer, and
     /// lent the engines to reviews in the middle of another account's game.
     pub(super) fn run_state_hook(&self, live_game: bool) {
-        let hook = self
-            .inner
-            .state_hook
-            .lock()
-            .ok()
-            .and_then(|slot| slot.clone());
+        let hook = crate::tasks::lock(&self.inner.state_hook).clone();
         if let Some(hook) = hook {
-            let _turn = self.inner.state_hook_turn.lock();
+            let _turn = crate::tasks::lock(&self.inner.state_hook_turn);
             hook(live_game, self.assistance_blocked());
         }
         self.report_assistance();
@@ -289,9 +282,7 @@ impl OnlineSession {
     /// Tells every frontend the assistance lent now, when it is not what they were last told: a
     /// check for a game that failed left help locked while the app took it as lent.
     fn report_assistance(&self) {
-        let Ok(mut reported) = self.inner.assistance_reported.lock() else {
-            return;
-        };
+        let mut reported = crate::tasks::lock(&self.inner.assistance_reported);
         let now = self.assistance();
         if *reported != Some(now) {
             *reported = Some(now);

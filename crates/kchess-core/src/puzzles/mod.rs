@@ -16,7 +16,7 @@ use std::time::Duration;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use crate::host::{Config, Host, Level};
+use crate::host::{Config, Host};
 use crate::store::sql::{Lane, LaneMessages, Sql as _, transaction};
 use crate::tasks::lock;
 use crate::usage::Meter;
@@ -196,11 +196,7 @@ impl Inner {
     }
 
     fn failed(&self, method: &str, error: &CoreError) {
-        self.host.log(
-            Level::Warn,
-            "puzzles",
-            &format!("Puzzle operation {method} failed {}", error.message),
-        );
+        crate::host::log_failure(&*self.host, "puzzles", "Puzzle operation", method, error);
     }
 }
 
@@ -227,10 +223,8 @@ impl PuzzleService {
     }
 
     fn logged<T>(&self, method: &str, result: Result<T>) -> Result<T> {
-        if let Err(error) = &result {
-            self.inner.failed(method, error);
-        }
-        result
+        let host = &*self.inner.host;
+        crate::host::logged(host, "puzzles", "Puzzle operation", method, result)
     }
 
     pub(crate) async fn status(&self) -> Result<PuzzleDbStatus> {
