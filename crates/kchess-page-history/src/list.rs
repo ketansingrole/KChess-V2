@@ -152,30 +152,8 @@ impl HistoryPage {
             .into_any_element();
         }
         let outcomes: Vec<String> = games.iter().map(|game| self.outcome_of(game, cx)).collect();
-        let count = |filter: Filter| match filter {
-            Filter::All => games.len(),
-            filter => outcomes
-                .iter()
-                .filter(|outcome| filter_of(outcome) == Some(filter))
-                .count(),
-        };
-        let filters: Vec<(Filter, &str)> = if self.source == Source::Computer {
-            vec![
-                (Filter::All, "All"),
-                (Filter::Win, "Wins"),
-                (Filter::Loss, "Losses"),
-                (Filter::Draw, "Draws"),
-                (Filter::Unfinished, "Unfinished"),
-            ]
-        } else {
-            vec![
-                (Filter::All, "All"),
-                (Filter::White, "White won"),
-                (Filter::Black, "Black won"),
-                (Filter::Draw, "Draws"),
-                (Filter::Unfinished, "Unfinished"),
-            ]
-        };
+        let count = |filter: Filter| filter.count(&outcomes);
+        let filters = filters(self.source);
         let page = cx.entity().downgrade();
         let choices: Vec<Filter> = filters.iter().map(|(filter, _)| *filter).collect();
         let filter_tabs = widgets::pills(
@@ -208,12 +186,10 @@ impl HistoryPage {
             .iter()
             .copied()
             .zip(&outcomes)
-            .filter(|(_, outcome)| {
-                self.filter == Filter::All || filter_of(outcome) == Some(self.filter)
-            })
+            .filter(|(_, outcome)| self.filter.shows(outcome))
             .collect();
         let nothing_shown = shown.is_empty();
-        let pages = shown.len().div_ceil(PAGE_SIZE).max(1);
+        let pages = page_count(shown.len());
         let current = self.page.min(pages - 1);
         let narrow = self.narrow();
         let columns = |row: Stateful<Div>, cells: [AnyElement; 5]| {
