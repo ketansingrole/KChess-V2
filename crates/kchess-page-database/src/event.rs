@@ -18,7 +18,7 @@ use crate::theme::{Palette, radii};
 use crate::widgets::{self, KeyboardFocus as _, Pressable as _};
 
 /// The most players whose results are shown each against each.
-pub const CROSSTABLE: usize = 16;
+pub(crate) const CROSSTABLE: usize = 16;
 const PLACE: Pixels = px(28.);
 const NAME: Pixels = px(168.);
 const NUMBER: Pixels = px(48.);
@@ -45,7 +45,7 @@ fn width(players: usize) -> Pixels {
 }
 
 /// Half points as a score: 5 is "2½", 1 "½".
-pub fn points(halves: u32) -> String {
+pub(crate) fn points(halves: u32) -> String {
     match (halves / 2, halves % 2) {
         (0, 1) => "½".to_string(),
         (whole, 1) => format!("{whole}½"),
@@ -54,7 +54,7 @@ pub fn points(halves: u32) -> String {
 }
 
 /// A Sonneborn–Berger score in quarter points: 11 is "2¾".
-pub fn quarters(quarters: u32) -> String {
+pub(crate) fn quarters(quarters: u32) -> String {
     let whole = quarters / 4;
     let part = ["", "¼", "½", "¾"][(quarters % 4) as usize];
     match (whole, part) {
@@ -101,7 +101,7 @@ fn summary(report: &GameDbEventReport) -> String {
 }
 
 /// Opens the table of game `game`'s event from database `database` of `page`.
-pub fn open(
+pub(crate) fn open(
     page: WeakEntity<DatabasePage>,
     database: String,
     game: u64,
@@ -124,7 +124,7 @@ pub fn open(
     });
 }
 
-pub struct EventTable {
+pub(crate) struct EventTable {
     /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     page: WeakEntity<DatabasePage>,

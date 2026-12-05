@@ -27,7 +27,7 @@ pub(super) struct Edits {
 }
 
 impl Edits {
-    pub fn new(root: &TreeNode, path: &str) -> Edits {
+    pub(crate) fn new(root: &TreeNode, path: &str) -> Edits {
         Edits {
             undo: Vec::new(),
             redo: Vec::new(),
@@ -40,14 +40,14 @@ impl Edits {
     }
 
     /// Forget every step: another document is on the board.
-    pub fn reset(&mut self, root: &TreeNode, path: &str) {
+    pub(crate) fn reset(&mut self, root: &TreeNode, path: &str) {
         *self = Edits::new(root, path);
     }
 
     /// The board settled at `root` and `path`. A changed tree is a new step (or, while one
     /// comment is typed, part of the last one); a move to another position only moves the board.
     /// `typing` names the move whose comment changed.
-    pub fn track(&mut self, root: &TreeNode, path: &str, typing: Option<String>) {
+    pub(crate) fn track(&mut self, root: &TreeNode, path: &str, typing: Option<String>) {
         if *root == self.current.root {
             self.current.path = path.to_string();
             if typing.is_none() {
@@ -70,16 +70,16 @@ impl Edits {
         self.typing = typing;
     }
 
-    pub fn can_undo(&self) -> bool {
+    pub(crate) fn can_undo(&self) -> bool {
         !self.undo.is_empty()
     }
 
-    pub fn can_redo(&self) -> bool {
+    pub(crate) fn can_redo(&self) -> bool {
         !self.redo.is_empty()
     }
 
     /// The tree before the last step, which becomes the current one.
-    pub fn undo(&mut self) -> Option<Snapshot> {
+    pub(crate) fn undo(&mut self) -> Option<Snapshot> {
         let previous = self.undo.pop()?;
         self.redo
             .push(std::mem::replace(&mut self.current, previous.clone()));
@@ -88,7 +88,7 @@ impl Edits {
     }
 
     /// The step last undone, again.
-    pub fn redo(&mut self) -> Option<Snapshot> {
+    pub(crate) fn redo(&mut self) -> Option<Snapshot> {
         let next = self.redo.pop()?;
         self.undo
             .push(std::mem::replace(&mut self.current, next.clone()));

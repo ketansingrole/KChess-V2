@@ -171,7 +171,7 @@ pub(super) fn setup_of(game: &BroadcastGame) -> Setup {
     Setup::standard_at(&game.start_fen)
 }
 
-pub struct Broadcasts {
+pub(crate) struct Broadcasts {
     list: Option<Vec<BroadcastSummary>>,
     /// `list`'s load.
     pub(super) loading: Loading,
@@ -213,7 +213,7 @@ pub struct Broadcasts {
 }
 
 impl Broadcasts {
-    pub fn new(window: &mut Window, cx: &mut Context<WatchPage>) -> Broadcasts {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<WatchPage>) -> Broadcasts {
         let query = cx.new(|cx| {
             InputState::new(window, cx).placeholder("Search broadcasts, or @name for a creator's")
         });
@@ -274,18 +274,18 @@ impl Broadcasts {
     }
 
     /// Some clock is running.
-    pub fn ticking(&self) -> bool {
+    pub(crate) fn ticking(&self) -> bool {
         self.clocks.values().any(|clock| clock.ticking.is_some())
     }
 
-    pub fn pause_clocks(&mut self) {
+    pub(crate) fn pause_clocks(&mut self) {
         for clock in self.clocks.values_mut() {
             clock.pause();
         }
     }
 
     /// The open tournament's round, to stream again after a tab switch or a return to the page.
-    pub fn resumable(&self) -> Option<String> {
+    pub(crate) fn resumable(&self) -> Option<String> {
         (self.tour.is_some() && !self.round.is_empty()).then(|| self.round.clone())
     }
 
@@ -294,7 +294,7 @@ impl Broadcasts {
     }
 
     /// A round's update: new boards and moves; an error once it ends badly.
-    pub fn update(&mut self, update: &BroadcastUpdate) -> Option<String> {
+    pub(crate) fn update(&mut self, update: &BroadcastUpdate) -> Option<String> {
         let ended = update.ended == Some(true);
         for game in &update.games {
             let id = game.id.clone();
@@ -369,13 +369,13 @@ impl Broadcasts {
     }
 
     /// The open board's move shown and how many there are.
-    pub fn steps(&self) -> Option<(usize, usize)> {
+    pub(crate) fn steps(&self) -> Option<(usize, usize)> {
         let game = self.current()?;
         Some((self.shown_ply(), game.moves.len()))
     }
 
     /// Show the open board's position after `ply` moves: the last follows the game.
-    pub fn go_to(&mut self, ply: usize, cx: &mut App) {
+    pub(crate) fn go_to(&mut self, ply: usize, cx: &mut App) {
         let Some((_, count)) = self.steps() else {
             return;
         };
@@ -428,7 +428,7 @@ impl Broadcasts {
             .any(|alert| alert.covers(tour, round))
     }
 
-    pub fn load(&mut self, cx: &mut Context<WatchPage>) {
+    pub(crate) fn load(&mut self, cx: &mut Context<WatchPage>) {
         if self.loading.busy() {
             return;
         }
@@ -883,7 +883,7 @@ impl WatchPage {
 
     /// A swipe steps out of a broadcast's board, then its tournament, before leaving the page;
     /// forward returns to what it left while that is still there.
-    pub fn can_step(&self, direction: kchess_ui_nav::swipe::Direction) -> bool {
+    pub(crate) fn can_step(&self, direction: kchess_ui_nav::swipe::Direction) -> bool {
         if self.tab != super::Tab::Broadcasts {
             return false;
         }
@@ -902,7 +902,7 @@ impl WatchPage {
         }
     }
 
-    pub fn step(
+    pub(crate) fn step(
         &mut self,
         direction: kchess_ui_nav::swipe::Direction,
         window: &mut Window,
