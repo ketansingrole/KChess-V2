@@ -392,8 +392,27 @@ mod tests {
         assert_eq!(locks.held(), 0);
     }
 
+    /// The core keeps one map of locks by key, `KeyedLocks`: the engines' folders and Lichess's
+    /// studies each wrote their own until #696. No source of the core holds another map of
+    /// locks or turns.
+    #[test]
+    fn the_core_keeps_one_map_of_keyed_locks() {
+        let found = crate::source_scan::lines_matching(&["tasks.rs"], |line| {
+            line.contains("Map<")
+                && ["Mutex<()>", "Semaphore", "RwLock<()>"]
+                    .iter()
+                    .any(|turn| line.contains(turn))
+        });
+        assert!(found.is_empty(), "a keyed-lock map of its own: {found:#?}");
+    }
+
     /// A poisoned lock is reached one way, `lock`, which says why the core does it: no source of
-    /// the core reaches inside one itself.
+    /// the core reaches inside one itself, and none locks a `std::sync::Mutex` but through it.
+    /// The core recovered a poisoned lock three ways: reaching inside (since #696, only through
+    /// `lock`), skipping the work (`.lock().ok()`, `if let Ok(..) = ….lock()`), which left a
+    /// closed watch running and a profile claimed for good, or failing every later call
+    /// (`.map_err`). A lock held as the `Result` `lock()` returns (`let _turn = m.lock();`) is
+    /// found too.
     #[test]
     fn the_core_reaches_a_poisoned_lock_only_through_lock() {
         let found =
@@ -402,6 +421,41 @@ mod tests {
             found.is_empty(),
             "a poisoned lock reached by hand: {found:#?}"
         );
+        let found = crate::source_scan::chains_matching(&["tasks.rs"], |chain| {
+            // The store's connection is the one lock with a policy of its own: a call that
+            // panicked holding it may have left its transaction open, so the connection is
+            // dropped (`sql::usable_connection`).
+            chain != "let mut db = match slot.lock() {" && locks_by_hand(chain)
+        });
+        assert!(found.is_empty(), "a lock taken by hand: {found:#?}");
+    }
+
+    /// Whether `chain` locks a `std::sync::Mutex` itself: a `.lock()` not awaited (a tokio lock)
+    /// and not a type's own `self.lock()`, which goes through `lock`.
+    fn locks_by_hand(chain: &str) -> bool {
+        chain.match_indices(".lock()").any(|(at, _)| {
+            !chain[at..].starts_with(".lock().await") && !chain[..at].ends_with("self")
+        })
+    }
+
+    #[test]
+    fn a_lock_by_hand_is_told_from_one_through_lock() {
+        for by_hand in [
+            "let held = self.state.lock().ok();",
+            "if let Ok(mut slot) = self.inner.slot.lock() {",
+            "let _turn = self.turn.lock();",
+            "let held = self.turn.lock().await; let other = self.other.lock();",
+        ] {
+            assert!(locks_by_hand(by_hand), "{by_hand}");
+        }
+        for through in [
+            "let held = lock(&self.state);",
+            "let held = self.turn.lock().await;",
+            "let mut state = self.lock();",
+            "if self.turn.try_lock().is_ok() {",
+        ] {
+            assert!(!locks_by_hand(through), "{through}");
+        }
     }
 
     /// Every task the core spawns belongs to its scope: no source of the core spawns with

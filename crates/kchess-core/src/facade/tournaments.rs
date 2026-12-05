@@ -43,15 +43,14 @@ impl MembershipChanges {
     /// The count now of the account's membership: the event's changes and its own. Both only
     /// grow, so their sum is the same only while neither changed.
     fn seen(&self, system: TournamentSystem, id: &str, account: &str) -> u64 {
-        self.0.lock().map_or(0, |counts| {
-            let count = |account| {
-                counts
-                    .get(&Self::key(system, id, account))
-                    .copied()
-                    .unwrap_or(0)
-            };
-            count(None) + count(Some(account))
-        })
+        let counts = crate::tasks::lock(&self.0);
+        let count = |account| {
+            counts
+                .get(&Self::key(system, id, account))
+                .copied()
+                .unwrap_or(0)
+        };
+        count(None) + count(Some(account))
     }
 
     /// Whether the account's count is still `seen`.
@@ -61,9 +60,9 @@ impl MembershipChanges {
 
     /// One account's membership changed, or every account's without one.
     fn changed(&self, system: TournamentSystem, id: &str, account: Option<&str>) {
-        if let Ok(mut counts) = self.0.lock() {
-            *counts.entry(Self::key(system, id, account)).or_default() += 1;
-        }
+        *crate::tasks::lock(&self.0)
+            .entry(Self::key(system, id, account))
+            .or_default() += 1;
     }
 }
 

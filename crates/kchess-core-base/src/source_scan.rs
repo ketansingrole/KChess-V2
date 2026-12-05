@@ -40,6 +40,18 @@ pub(crate) fn core_sources() -> Vec<std::path::PathBuf> {
 /// Where a line of the core's sources (`core_sources`), outside their tests, comments and the
 /// files named in `skip`, is `found`: as `path:line`.
 pub(crate) fn lines_matching(skip: &[&str], found: impl Fn(&str) -> bool) -> Vec<String> {
+    matching(skip, false, found)
+}
+
+/// Where a method chain of the core's sources is `found`, as `lines_matching` finds a line: the
+/// lines that go on with `.` or `?` (rustfmt puts a long chain's calls one to a line) are read
+/// with the line they continue, so `lock()` and the `.await` below it read as one. The chain is
+/// found at its first line.
+pub(crate) fn chains_matching(skip: &[&str], found: impl Fn(&str) -> bool) -> Vec<String> {
+    matching(skip, true, found)
+}
+
+fn matching(skip: &[&str], chains: bool, found: impl Fn(&str) -> bool) -> Vec<String> {
     let mut folders = core_sources();
     let mut hits = Vec::new();
     while let Some(folder) = folders.pop() {
@@ -60,10 +72,9 @@ pub(crate) fn lines_matching(skip: &[&str], found: impl Fn(&str) -> bool) -> Vec
                 continue;
             }
             let text = std::fs::read_to_string(&path).expect("a source");
-            for (number, line) in before_tests(&text).iter().enumerate() {
-                let line = line.trim_start();
-                if !line.starts_with("//") && found(line) {
-                    hits.push(format!("{}:{}", path.display(), number + 1));
+            for (number, line) in statements(&before_tests(&text), chains) {
+                if found(&line) {
+                    hits.push(format!("{}:{number}", path.display()));
                 }
             }
         }
@@ -71,8 +82,49 @@ pub(crate) fn lines_matching(skip: &[&str], found: impl Fn(&str) -> bool) -> Vec
     hits
 }
 
+/// The lines that are not comments, each with its number; with `chains`, a line that goes on
+/// with `.` or `?` is joined to the one before it.
+fn statements(lines: &[&str], chains: bool) -> Vec<(usize, String)> {
+    let mut statements: Vec<(usize, String)> = Vec::new();
+    for (index, line) in lines.iter().enumerate() {
+        let line = line.trim();
+        if line.starts_with("//") {
+            continue;
+        }
+        match statements.last_mut() {
+            Some((_, chain)) if chains && (line.starts_with('.') || line.starts_with('?')) => {
+                chain.push_str(line);
+            }
+            _ => statements.push((index + 1, line.to_string())),
+        }
+    }
+    statements
+}
+
 #[cfg(test)]
 mod tests {
+    /// A chain's calls one to a line read as one statement, found at its first line; comments
+    /// between them are passed over.
+    #[test]
+    fn a_chain_reads_as_one_statement() {
+        let lines = [
+            "let held = self",
+            "    .turn",
+            "    // its turn",
+            "    .lock()",
+            "    .await;",
+            "let other = 1;",
+        ];
+        assert_eq!(
+            super::statements(&lines, true),
+            [
+                (1, "let held = self.turn.lock().await;".to_string()),
+                (6, "let other = 1;".to_string())
+            ]
+        );
+        assert_eq!(super::statements(&lines, false).len(), 5);
+    }
+
     /// Every crate of the core is read: the guards read only `kchess-core` and this crate after
     /// the store, Lichess, the game databases and the engines became crates of their own
     /// (2026-12-03), so a spawn, a clock or a client there went unseen.
