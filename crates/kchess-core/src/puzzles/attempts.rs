@@ -157,9 +157,9 @@ fn attempt_from(row: &Row<'_>) -> rusqlite::Result<PuzzleAttempt> {
         at: row.get("at")?,
         day: row.get("day")?,
         puzzle,
-        mode: logged(row, "mode")?,
+        mode: word_column(row, "mode")?,
         retry: row.get("retry")?,
-        outcome: logged(row, "outcome")?,
+        outcome: word_column(row, "outcome")?,
         hinted: row.get("hinted")?,
         found,
         wrong: row.get::<_, u32>("tried")?.saturating_sub(found),
@@ -169,7 +169,7 @@ fn attempt_from(row: &Row<'_>) -> rusqlite::Result<PuzzleAttempt> {
 }
 
 /// A word column read as its wire enum; a word no build of KChess writes is an error.
-fn logged<T: serde::de::DeserializeOwned>(row: &Row<'_>, column: &str) -> rusqlite::Result<T> {
+fn word_column<T: serde::de::DeserializeOwned>(row: &Row<'_>, column: &str) -> rusqlite::Result<T> {
     let word: String = row.get(column)?;
     serde_json::from_value(serde_json::Value::String(word)).map_err(|error| {
         rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, error.into())

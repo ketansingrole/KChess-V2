@@ -9,6 +9,8 @@ use std::sync::{LazyLock, Mutex};
 
 use kchess_contracts::error::{CoreError, Result};
 
+use crate::tasks::lock;
+
 /// The profiles in use by a live core, by canonical data directory; each holds the claim's token,
 /// so a stale release never frees a profile a later core has claimed.
 static PROFILES: LazyLock<Mutex<HashMap<PathBuf, u64>>> =
@@ -32,9 +34,7 @@ impl ProfileClaim {
         let path = std::fs::canonicalize(data_dir)
             .map_err(|cause| CoreError::wrap("Could not open the profile folder.", cause))?;
         let token = CLAIMS.fetch_add(1, Ordering::SeqCst);
-        let mut profiles = PROFILES
-            .lock()
-            .map_err(|_| CoreError::new("The profiles are unavailable."))?;
+        let mut profiles = lock(&PROFILES);
         if profiles.contains_key(&path) {
             return Err(CoreError::new(
                 "A KChess core is already running for this profile.",
@@ -66,16 +66,14 @@ impl ProfileClaim {
 
     /// Frees the profile, once the core has closed it.
     pub fn release(&self) {
-        if let Ok(mut profiles) = PROFILES.lock()
-            && profiles.get(&self.path) == Some(&self.token)
-        {
+        let mut profiles = lock(&PROFILES);
+        if profiles.get(&self.path) == Some(&self.token) {
             profiles.remove(&self.path);
         }
+        drop(profiles);
         // Free the OS lock now, not at drop: a closed core must be reopenable
         // while its (shut down) object still exists.
-        if let Ok(mut held) = self.lock.lock()
-            && let Some(file) = held.take()
-        {
+        if let Some(file) = lock(&self.lock).take() {
             let _ = file.unlock();
         }
     }
@@ -84,5 +82,30 @@ impl ProfileClaim {
 impl Drop for ProfileClaim {
     fn drop(&mut self) {
         self.release();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A claim whose lock a panicking holder poisoned is still released: the profile opens again.
+    /// Its release skipped a poisoned lock (`if let Ok(..) = ….lock()`), so the OS lock stayed
+    /// held and the profile said a core was running there until the process ended.
+    #[test]
+    fn a_poisoned_claim_is_still_released() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let claim = ProfileClaim::claim(dir.path()).expect("the first claim");
+        std::thread::scope(|scope| {
+            let poisoned = scope.spawn(|| {
+                let _held = claim.lock.lock();
+                panic!("a holder panics");
+            });
+            assert!(poisoned.join().is_err());
+        });
+        assert!(claim.lock.is_poisoned());
+        claim.release();
+        let again = ProfileClaim::claim(dir.path()).expect("claimed again");
+        again.release();
     }
 }

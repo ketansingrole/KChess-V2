@@ -2,7 +2,9 @@
 //! nothing (`TestHost::quiet`) where a test measures what the core itself holds on to. It answers
 //! no host request; a test that needs answers replies through the core.
 
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
+
+use crate::tasks::lock;
 
 use serde_json::Value;
 
@@ -83,13 +85,6 @@ impl Host for TestHost {
             }
         }
     }
-}
-
-/// A test that panicked while holding a lock has already failed; the records stay readable.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 #[cfg(test)]

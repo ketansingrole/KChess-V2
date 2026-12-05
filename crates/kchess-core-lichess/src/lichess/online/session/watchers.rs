@@ -75,16 +75,7 @@ impl State {
 impl OnlineSession {
     /// Watch every connected account, as the profile has them now.
     pub async fn watch_accounts(&self) -> CoreResult<()> {
-        let accounts: Vec<String> = self
-            .inner
-            .lichess
-            .store()
-            .accounts()
-            .await?
-            .into_iter()
-            .filter(|row| row.connected)
-            .map(|row| row.username)
-            .collect();
+        let accounts: Vec<String> = self.inner.lichess.connected_accounts().await?;
         self.watch(accounts);
         Ok(())
     }
