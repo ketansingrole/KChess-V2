@@ -33,7 +33,12 @@ kchess-hack = { version = "0.1", path = "../kchess-hack" }
 packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-host/packaged"]
 
 [dev-dependencies]
+# A clock the tests stop and move on (`#[tokio::test(start_paused = true)]`, `lichess/policy.rs`).
 tokio = { version = "1", features = ["test-util"] }
+# The loopback HTTP fixture's request parsing and response heads (`tests/support/lichess_http.rs`).
+kchess-testkit.workspace = true
+# A gzip-compressed answer, as Lichess sends one (`tests/lichess/lichess_policy.rs`).
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
 [lints]
 workspace = true

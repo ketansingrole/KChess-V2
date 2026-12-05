@@ -16,11 +16,11 @@ use fixtures::{
 use kchess_contracts::Variant;
 use kchess_contracts::types::NewSwiss;
 use kchess_contracts::types::{TournamentStatus, TournamentSystem};
-use kchess_core::host::Host;
-use kchess_core::lichess::accounts::{Lichess, LichessStore, Reply as Outcome};
-use kchess_core::lichess::client::{LichessClient, TokenSource};
-use kchess_core::lichess::policy::Policy;
-use kchess_core::lichess::tournaments::{
+use kchess_core_lichess::host::Host;
+use kchess_core_lichess::lichess::accounts::{Lichess, LichessStore, Reply as Outcome};
+use kchess_core_lichess::lichess::client::{LichessClient, TokenSource};
+use kchess_core_lichess::lichess::policy::Policy;
+use kchess_core_lichess::lichess::tournaments::{
     NewArena, arena_extras, arena_form, create_swiss, create_tournament, created_tournaments,
     played_tournaments, schedule_swiss_round, swiss_trf, terminate_tournament, tournament,
     tournament_games, tournament_results, tournament_teams, tournaments, update_swiss,
@@ -33,7 +33,7 @@ use tokio_util::sync::CancellationToken;
 fn lichess(base: &str, host: &Arc<Recording>, tokens: Arc<MemoryTokens>) -> Lichess {
     let policy = Policy::with_timeout(
         Arc::clone(host) as Arc<dyn Host>,
-        Arc::clone(host) as Arc<dyn kchess_core::usage::Meter>,
+        Arc::clone(host) as Arc<dyn kchess_core_lichess::usage::Meter>,
         http_client(),
         CancellationToken::new(),
         Duration::from_secs(5),

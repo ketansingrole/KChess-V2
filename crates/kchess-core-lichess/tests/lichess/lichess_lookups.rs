@@ -12,8 +12,8 @@ use fixtures::{
     MemoryStore, MemoryTokens, Recording, Reply, Request, http_client, lichess_service, serve,
 };
 use kchess_contracts::types::{LookupOptions, PositionLookupKind as Kind};
-use kchess_core::lichess::accounts::Lichess;
-use kchess_core::lichess::lookups::{
+use kchess_core_lichess::lichess::accounts::Lichess;
+use kchess_core_lichess::lichess::lookups::{
     CloudCache, Endpoints, LOOKUP_TIMEOUT, LookupCache, PositionLookups, cloud_eval,
 };
 use serde_json::{Value, json};
@@ -850,7 +850,7 @@ fn service(base: &str, host: &Arc<Recording>) -> Arc<Lichess> {
 /// The explorer's login: the token of the account it is set to use, or none.
 struct FixedLogin(Option<String>);
 
-impl kchess_core::lichess::lookups::ExplorerLogin for FixedLogin {
+impl kchess_core_lichess::lichess::lookups::ExplorerLogin for FixedLogin {
     fn token(
         &self,
     ) -> futures_util::future::BoxFuture<'_, kchess_contracts::error::Result<Option<String>>> {

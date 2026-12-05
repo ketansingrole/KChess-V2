@@ -15,13 +15,13 @@ use futures_util::future::BoxFuture;
 use kchess_contracts::Variant;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{Assistance, ChallengeColor, ChatRoom, TournamentSystem};
-use kchess_core::host::Host;
-use kchess_core::lichess::accounts::Lichess;
-use kchess_core::lichess::challenges::{ChallengeInfo, PlayerRef, TimeControl};
-use kchess_core::lichess::client::{LichessClient, TokenSource};
-use kchess_core::lichess::online::{OnlineAction, OnlineOptions, OnlineSession, Resumed};
-use kchess_core::lichess::policy::Policy;
-use kchess_core::lichess::stream::Backoff;
+use kchess_core_lichess::host::Host;
+use kchess_core_lichess::lichess::accounts::Lichess;
+use kchess_core_lichess::lichess::challenges::{ChallengeInfo, PlayerRef, TimeControl};
+use kchess_core_lichess::lichess::client::{LichessClient, TokenSource};
+use kchess_core_lichess::lichess::online::{OnlineAction, OnlineOptions, OnlineSession, Resumed};
+use kchess_core_lichess::lichess::policy::Policy;
+use kchess_core_lichess::lichess::stream::Backoff;
 use serde_json::{Number, Value, json};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -109,7 +109,7 @@ impl TokenSource for ScriptedTokens {
 fn policy(host: &Arc<Recording>) -> Arc<Policy> {
     Policy::with_timeout(
         Arc::clone(host) as Arc<dyn Host>,
-        Arc::clone(host) as Arc<dyn kchess_core::usage::Meter>,
+        Arc::clone(host) as Arc<dyn kchess_core_lichess::usage::Meter>,
         http_client(),
         CancellationToken::new(),
         Duration::from_secs(5),
@@ -138,7 +138,7 @@ fn session_with(
     let lichess = Arc::new(Lichess::new(
         client,
         capabilities_for(host),
-        Arc::clone(store) as Arc<dyn kchess_core::lichess::accounts::LichessStore>,
+        Arc::clone(store) as Arc<dyn kchess_core_lichess::lichess::accounts::LichessStore>,
         Arc::clone(tokens) as Arc<dyn TokenSource>,
         Arc::clone(host) as Arc<dyn Host>,
     ));
@@ -3298,12 +3298,12 @@ async fn a_tournament_join_and_withdrawal_use_the_accounts_login() {
         Arc::new(Lichess::new(
             client,
             capabilities_for(&host),
-            Arc::clone(&store) as Arc<dyn kchess_core::lichess::accounts::LichessStore>,
+            Arc::clone(&store) as Arc<dyn kchess_core_lichess::lichess::accounts::LichessStore>,
             Arc::clone(&tokens) as Arc<dyn TokenSource>,
             Arc::clone(&host) as Arc<dyn Host>,
         ))
     };
-    let joined = kchess_core::lichess::tournaments::join_tournament(
+    let joined = kchess_core_lichess::lichess::tournaments::join_tournament(
         &lichess,
         TournamentSystem::Arena,
         "Abcd1234",
@@ -3315,7 +3315,7 @@ async fn a_tournament_join_and_withdrawal_use_the_accounts_login() {
     .unwrap();
     assert!(matches!(
         joined,
-        kchess_core::lichess::accounts::Reply::Done(())
+        kchess_core_lichess::lichess::accounts::Reply::Done(())
     ));
     let posted = fixture.to("/api/tournament/Abcd1234/join");
     assert_eq!(field(&posted[0], "password").as_deref(), Some("secret"));
@@ -3326,7 +3326,7 @@ async fn a_tournament_join_and_withdrawal_use_the_accounts_login() {
         posted[0].header("Authorization"),
         Some("Bearer Alice-token")
     );
-    let left = kchess_core::lichess::tournaments::leave_tournament(
+    let left = kchess_core_lichess::lichess::tournaments::leave_tournament(
         &lichess,
         TournamentSystem::Arena,
         "Abcd1234",
@@ -3336,7 +3336,7 @@ async fn a_tournament_join_and_withdrawal_use_the_accounts_login() {
     .unwrap();
     assert!(matches!(
         left,
-        kchess_core::lichess::accounts::Reply::Done(())
+        kchess_core_lichess::lichess::accounts::Reply::Done(())
     ));
     assert_eq!(fixture.to("/api/tournament/Abcd1234/withdraw").len(), 1);
 }
