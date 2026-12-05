@@ -58,8 +58,7 @@ pub const CLOCK_KEYS: &[PageKey<ClockKey>] = &[
 ];
 
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::dialog::AlertDialog;
+use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Undo};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{
@@ -719,20 +718,16 @@ impl LocalPage {
             "Black"
         };
         let page = cx.entity().downgrade();
-        crate::widgets::open_alert_dialog(window, cx, move |dialog: AlertDialog, _, _| {
-            let page = page.clone();
-            dialog
-                .title(format!("Resign for {name}?"))
-                .description("The other side wins. The game stays on the board.")
-                .ok_text("Resign")
-                .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
-                .cancel_text("Cancel")
-                .show_cancel(true)
-                .on_ok(move |_, _, cx| {
-                    page.update(cx, |page, cx| page.resign(color, cx)).ok();
-                    true
-                })
-        });
+        crate::widgets::confirm_danger(
+            window,
+            cx,
+            format!("Resign for {name}?"),
+            "The other side wins. The game stays on the board.",
+            "Resign",
+            move |_, cx| {
+                page.update(cx, |page, cx| page.resign(color, cx)).ok();
+            },
+        );
     }
 
     fn open_new_game(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -792,21 +787,19 @@ impl LocalPage {
         }
         let page = cx.entity().downgrade();
         let chosen = std::rc::Rc::new((setup, clock));
-        crate::widgets::open_alert_dialog(window, cx, move |dialog: AlertDialog, _, _| {
-            let (page, chosen) = (page.clone(), chosen.clone());
-            dialog
-                .title("Start a new game?")
-                .description("The game on the board is still in progress and will be lost")
-                .ok_text("New game")
-                .cancel_text("Cancel")
-                .show_cancel(true)
-                .on_ok(move |_, _, cx| {
-                    let (setup, clock) = (chosen.0.clone(), chosen.1);
-                    page.update(cx, |page, cx| page.start(setup, clock, cx))
-                        .ok();
-                    true
-                })
-        });
+        crate::widgets::confirm(
+            window,
+            cx,
+            ButtonVariant::Primary,
+            "Start a new game?",
+            "The game on the board is still in progress and will be lost",
+            ("New game", "Cancel"),
+            move |_, cx| {
+                let (setup, clock) = (chosen.0.clone(), chosen.1);
+                page.update(cx, |page, cx| page.start(setup, clock, cx))
+                    .ok();
+            },
+        );
     }
 
     /// The game as its Export saves it and the analysis board opens it, between "White" and

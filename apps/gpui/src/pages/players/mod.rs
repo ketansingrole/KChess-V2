@@ -660,26 +660,13 @@ impl PlayersPage {
         }
         let name = self.username().unwrap_or_default();
         let account = Self::active_account(cx).unwrap_or_default();
-        let apply = std::rc::Rc::new(apply);
-        crate::widgets::open_alert_dialog(
+        crate::widgets::confirm_danger(
             window,
             cx,
-            move |dialog: gpui_kit::component::dialog::AlertDialog, _, _| {
-                let apply = apply.clone();
-                dialog
-                    .title(format!("Block {name}?"))
-                    .description(format!(
-                        "@{account} stops seeing their messages, challenges and chat on Lichess"
-                    ))
-                    .ok_text("Block")
-                    .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
-                    .cancel_text("Cancel")
-                    .show_cancel(true)
-                    .on_ok(move |_, window, cx| {
-                        apply(window, cx);
-                        true
-                    })
-            },
+            format!("Block {name}?"),
+            format!("@{account} stops seeing their messages, challenges and chat on Lichess"),
+            "Block",
+            apply,
         );
     }
 
