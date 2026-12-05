@@ -410,50 +410,6 @@ fn a_crazyhouse_game_shows_its_pockets(cx: &mut gpui_kit::TestAppContext) {
     app.find("tree-e2e4 d7d5 e4d5 d8d5");
 }
 
-/// Insights offer a Variant choice only once the account has variant games, and choosing one asks
-/// for that variant's games alone.
-#[gpui_kit::test]
-fn insights_choose_a_variant_only_when_one_was_played(cx: &mut gpui_kit::TestAppContext) {
-    use crate::pages::insights::InsightsPage;
-    use gpui_kit::test::TestQueryExt as _;
-    let (mut app, _lichess) = Harness::signed_in(cx, false);
-    app.open("Insights");
-    let page = |app: &mut Harness| {
-        app.cx
-            .update(|cx| crate::shell::view::<InsightsPage>(cx))
-            .expect("the Insights page")
-    };
-    // The report read once the account's first sync ended: one read while it ran is read again
-    // at its end, and the variants shown below went with it (Windows, Stress, 2026-11-19).
-    app.wait_for("the report after the sync", |_, cx| page_settled(cx));
-    assert!(app.with_window(|window, _| window.try_find_by_label("Variant").is_none()));
-    assert!(app.with_window(|window, _| window.try_find_by_label("Speed").is_some()));
-
-    // The account turns out to have Chess960 games.
-    let insights = page(&mut app);
-    app.cx
-        .update(|cx| insights.update(cx, |page, cx| page.show_report_variants(&["chess960"], cx)));
-    app.wait_for("the Variant choice", |window, _| {
-        window.try_find_by_label("Variant").is_some()
-    });
-    assert_eq!(
-        app.cx.update(|cx| insights.read(cx).query(cx)).variant,
-        None,
-        "standard chess until a variant is chosen"
-    );
-    app.with_window(|window, cx| {
-        insights.update(cx, |page, cx| page.choose_variant("chess960", window, cx))
-    });
-    assert_eq!(
-        app.cx.update(|cx| insights.read(cx).query(cx)).variant,
-        Some(kchess_domain::variant::Variant::Chess960)
-    );
-
-    fn page_settled(cx: &gpui_kit::App) -> bool {
-        crate::shell::view::<InsightsPage>(cx).is_some_and(|page| page.read(cx).settled())
-    }
-}
-
 /// Insights opened while a new account's first sync still runs show its games once the sync ends,
 /// and ask again only then, not on every change to the accounts. Windows CI once opened the page
 /// before the showcase games landed, and its report stayed at no games
@@ -486,7 +442,8 @@ fn insights_read_again_when_a_sync_ends(cx: &mut gpui_kit::TestAppContext) {
         "no games while the sync runs"
     );
     // Loaded, but not settled: the sync's end replaces this report, and with it anything a test
-    // showed in it (`insights_choose_a_variant_only_when_one_was_played`, Windows, 2026-11-19).
+    // showed in it (the app's test of the Variant choice, now `kchess-page-insights`' own, Windows,
+    // 2026-11-19).
     assert!(!app.cx.update(|cx| insights.read(cx).settled()));
 
     // The accounts change while the sync still runs: nothing new to report.

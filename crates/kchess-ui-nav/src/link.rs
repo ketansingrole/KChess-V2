@@ -4,7 +4,9 @@
 //! crate never depends on another page crate to link into it, and each builds on its own.
 
 use gpui_kit::{App, Window};
-use kchess_contracts::types::{LichessGame, Puzzle, TournamentSystem};
+use kchess_contracts::types::{
+    GameDbStructure, InsightsQuery, LichessGame, MissedTactic, Puzzle, TournamentSystem,
+};
 use kchess_domain::variant::Setup;
 use shakmaty::Color;
 
@@ -29,6 +31,14 @@ pub enum Link {
     TrainStudy(String),
     /// Practice → Openings on a study's lines for a side, its due lines first.
     ReviewStudy { study: String, color: Color },
+    /// Practice → Your mistakes on the drills of one kind of tactic from an Insights filter's
+    /// reviewed games.
+    PractiseTactic {
+        query: InsightsQuery,
+        tactic: MissedTactic,
+    },
+    /// Practice → Endgames → Your endgames, on these positions (FEN) of them.
+    YourEndgames(Vec<String>),
     /// Guess the move through a game's PGN as a side (the winner's by default), on Practice.
     GuessMoves { pgn: String, side: Option<Color> },
     /// The missed puzzles that are due again, on Puzzles.
@@ -37,6 +47,12 @@ pub enum Link {
     EditPosition { setup: Setup, orientation: Color },
     /// The Database page listing the games that reached a FEN's position.
     GamesAt(String),
+    /// The Database page listing a database's games of a player that reach a pawn structure.
+    GamesWithStructure {
+        database: String,
+        player: String,
+        structure: GameDbStructure,
+    },
     /// A game against Stockfish (Fairy-Stockfish in another variant) from a setup's position,
     /// as the side to move; a position that cannot be played only opens the page.
     PlayComputerFrom(Setup),
@@ -64,10 +80,12 @@ impl Link {
             | Link::MissedEndgames
             | Link::TrainStudy(_)
             | Link::ReviewStudy { .. }
+            | Link::PractiseTactic { .. }
+            | Link::YourEndgames(_)
             | Link::GuessMoves { .. } => Page::Practice,
             Link::ReviewPuzzles(_) => Page::Puzzles,
             Link::EditPosition { .. } => Page::Editor,
-            Link::GamesAt(_) => Page::Database,
+            Link::GamesAt(_) | Link::GamesWithStructure { .. } => Page::Database,
             Link::PlayComputerFrom(_) => Page::Computer,
             Link::PlayFriendFrom(_) => Page::Local,
             Link::Challenge(_) => Page::Online,
@@ -117,6 +135,15 @@ mod tests {
                     id: "abcdEFGH".into(),
                 },
                 Page::Tournaments,
+            ),
+            (Link::YourEndgames(Vec::new()), Page::Practice),
+            (
+                Link::GamesWithStructure {
+                    database: "own".into(),
+                    player: "alice".into(),
+                    structure: kchess_contracts::types::GameDbStructure::Stonewall,
+                },
+                Page::Database,
             ),
         ] {
             assert_eq!(link.page(), page, "{link:?}");

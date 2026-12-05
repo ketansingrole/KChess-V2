@@ -38,7 +38,7 @@ pub const APP: &str = "kchess-gpui";
 
 /// The app's sources from the repository root: its own and its UI crates' (`ui()`), which
 /// the app's rules of look (`boundaries`) and its icons (`icons`) are read from.
-pub const APP_SOURCES: [&str; 18] = [
+pub const APP_SOURCES: [&str; 19] = [
     "apps/gpui/src",
     "crates/kchess-ui/src",
     "crates/kchess-ui-app/src",
@@ -50,6 +50,7 @@ pub const APP_SOURCES: [&str; 18] = [
     "crates/kchess-page-analysis/src",
     "crates/kchess-page-puzzles/src",
     "crates/kchess-page-history/src",
+    "crates/kchess-page-insights/src",
     "crates/kchess-page-database/src",
     "crates/kchess-page-home/src",
     "crates/kchess-page-local/src",
@@ -59,7 +60,7 @@ pub const APP_SOURCES: [&str; 18] = [
     "crates/kchess-page-watch/src",
 ];
 
-const ROLES: [(&str, Role); 28] = [
+const ROLES: [(&str, Role); 29] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-ui-app", Role::Ui),
@@ -71,6 +72,7 @@ const ROLES: [(&str, Role); 28] = [
     ("kchess-page-analysis", Role::Page),
     ("kchess-page-puzzles", Role::Page),
     ("kchess-page-history", Role::Page),
+    ("kchess-page-insights", Role::Page),
     ("kchess-page-database", Role::Page),
     ("kchess-page-home", Role::Page),
     ("kchess-page-local", Role::Page),
@@ -185,7 +187,7 @@ mod tests {
         assert!(!headless("kchess-ui-nav") && !headless("kchess-page-puzzles"));
         assert!(!headless("kchess-ui-explorer") && !headless("kchess-page-analysis"));
         assert!(!headless("kchess-page-history") && !headless("kchess-page-home"));
-        assert!(!headless("kchess-page-database"));
+        assert!(!headless("kchess-page-database") && !headless("kchess-page-insights"));
         assert!(!headless("kchess-page-local") && !headless("kchess-page-practice"));
         assert!(!headless("kchess-page-studies") && !headless("kchess-page-watch"));
         assert!(!headless("kchess-page-teams"));
@@ -211,6 +213,7 @@ mod tests {
                 "kchess-page-analysis",
                 "kchess-page-puzzles",
                 "kchess-page-history",
+                "kchess-page-insights",
                 "kchess-page-database",
                 "kchess-page-home",
                 "kchess-page-local",
@@ -235,6 +238,7 @@ mod tests {
                 "kchess-page-analysis",
                 "kchess-page-puzzles",
                 "kchess-page-history",
+                "kchess-page-insights",
                 "kchess-page-database",
                 "kchess-page-home",
                 "kchess-page-local",
