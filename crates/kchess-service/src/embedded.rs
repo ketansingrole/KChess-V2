@@ -67,15 +67,10 @@ mod tests {
     use kchess_client::{Answer, ClientEvent, CoreHandle, Hello, Log, Mode, Options};
     use kchess_contracts::{Capability, CoreError, CoreEvent, HostReply, HostRequest};
     use kchess_core::Config;
+    use kchess_host::lock;
     use serde_json::{Value, json};
 
     use super::*;
-
-    fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-        mutex
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
 
     fn quiet() -> Log {
         Arc::new(|_, _, _| {})

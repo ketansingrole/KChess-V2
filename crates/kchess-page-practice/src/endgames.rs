@@ -218,7 +218,7 @@ impl Endgames {
         });
         cx.spawn(async move |this, cx| match schedule.await {
             Ok(cards) => {
-                let now = kchess_games::now_ms();
+                let now = kchess_games::now_ms() as f64;
                 this.update(cx, |this, cx| {
                     if !this.reads.is_current(read) {
                         return;

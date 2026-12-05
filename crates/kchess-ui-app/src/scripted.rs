@@ -12,7 +12,7 @@
 use std::any::Any;
 use std::collections::HashMap;
 use std::future::Future;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use futures::channel::oneshot;
 use gpui_kit::{App, AppContext as _};
@@ -48,7 +48,7 @@ struct Inner {
 
 impl Script {
     fn inner(&self) -> MutexGuard<'_, Inner> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        kchess_host::lock(&self.0)
     }
 
     /// `C`'s calls are answered by `handler`, from now on.

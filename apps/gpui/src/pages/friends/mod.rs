@@ -138,7 +138,7 @@ fn rank(name: &str, status: &HashMap<String, UserPresence>) -> u8 {
 
 /// "5 min ago", for last seen and last synced.
 fn ago(millis: f64) -> String {
-    crate::widgets::time_ago(millis, kchess_games::now_ms())
+    crate::widgets::time_ago(millis, kchess_games::now_ms() as f64)
 }
 
 impl FriendsPage {
@@ -336,9 +336,9 @@ impl FriendsPage {
                     .warn_on_err()
                     && let Some(profile) = saved.profile
                 {
-                    let recent = saved
-                        .profile_fetched_at
-                        .is_some_and(|at| kchess_games::now_ms() - (at as f64) < PROFILE_FRESH_MS);
+                    let recent = saved.profile_fetched_at.is_some_and(|at| {
+                        kchess_games::now_ms() as f64 - (at as f64) < PROFILE_FRESH_MS
+                    });
                     if recent && !everyone {
                         fresh.insert(key(name));
                     }

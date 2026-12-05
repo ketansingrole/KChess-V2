@@ -250,7 +250,7 @@ impl CreateArena {
         if !self.later(cx) || self.started() {
             return None;
         }
-        let soon = kchess_games::now_ms() + 60_000.;
+        let soon = kchess_games::now_ms() as f64 + 60_000.;
         match crate::dates::parse_start(&self.start_at.read(cx).value()) {
             Some(at) if at >= soon => None,
             _ => Some("Pick a start time in the future"),

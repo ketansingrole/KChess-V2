@@ -238,7 +238,7 @@ impl SwissForm {
         if self.started {
             return None;
         }
-        let soon = kchess_games::now_ms() + 60_000.;
+        let soon = kchess_games::now_ms() as f64 + 60_000.;
         crate::dates::parse_start(&self.start_at.read(cx).value()).filter(|at| *at >= soon)
     }
 

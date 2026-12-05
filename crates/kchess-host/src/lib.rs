@@ -44,6 +44,29 @@ pub fn panic_message(info: &std::panic::PanicHookInfo<'_>) -> String {
     }
 }
 
+/// The wall clock: milliseconds since the Unix epoch; 0 for a clock set before it. What the core
+/// saves and what a frontend shows as "how long ago" read it here. Deadlines and elapsed times
+/// are measured on a monotonic clock instead (`kchess_core_base::time`).
+pub fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+        })
+}
+
+/// The value behind `mutex`, even when a holder panicked. Google's Rust style guide says never to
+/// reach inside a poisoned mutex; KChess does on purpose. A panic in spawned work is logged and
+/// reported as a failure and the process keeps serving, so a lock that every later request shares
+/// (the Lichess counters, an engine's pipes, the online state, a frontend's connection) must not
+/// fail them all. Every holder leaves its data whole between statements, so what a panic leaves is
+/// usable.
+pub fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// Whether this is the Mac App Store's KChess. Only that build runs in the App Sandbox, which
 /// sets `APP_SANDBOX_CONTAINER_ID` for the app and every program it starts. The App Store updates
 /// it and forbids downloading programs, so its updater and the Stockfish download stay off.
@@ -95,6 +118,17 @@ pub fn opens_in_browser(url: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The clock reads milliseconds since the epoch, as the system clock does.
+    #[test]
+    fn now_is_milliseconds_since_the_epoch() {
+        let before = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis();
+        let now = u128::try_from(now_ms()).unwrap();
+        assert!(now >= before && now < before + 60_000, "{now} vs {before}");
+    }
 
     /// Only a Mac build in the App Sandbox, which names its container, is the App Store's.
     #[test]

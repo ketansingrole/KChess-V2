@@ -144,8 +144,8 @@ impl StudiesPage {
             },
             if chapters > 0 {
                 format!(
-                    " · {chapters} {}",
-                    if chapters == 1 { "chapter" } else { "chapters" }
+                    " · {}",
+                    crate::widgets::format_counted(chapters as f64, "chapter", "chapters")
                 )
             } else {
                 String::new()
@@ -204,7 +204,7 @@ impl StudiesPage {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let (count, card_width) = widgets::columns(width, CARD_MIN, CARD_GAP);
-        let now = now_ms();
+        let now = now_ms() as f64;
         // Pictures of studies no longer listed are let go as the list changes (`let_go`).
         let rows = studies.len().div_ceil(count);
         let heights = {

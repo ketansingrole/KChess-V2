@@ -723,8 +723,8 @@ impl HistoryPage {
             let message: Option<SharedString> = match saved.await {
                 Some(Ok(())) => Some(
                     format!(
-                        "Saved {count} {}",
-                        if count == 1 { "game" } else { "games" }
+                        "Saved {}",
+                        widgets::format_counted(count as f64, "game", "games")
                     )
                     .into(),
                 ),
