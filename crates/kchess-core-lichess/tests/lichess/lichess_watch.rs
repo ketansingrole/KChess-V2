@@ -1271,10 +1271,10 @@ async fn a_stop_for_an_earlier_watch_leaves_the_newer_one_running() {
 #[derive(Default)]
 struct Delivered(Mutex<Vec<(Option<u64>, String, Value)>>);
 
-impl kchess_core_lichess::host::Host for Delivered {
-    fn log(&self, _: kchess_core_lichess::host::Level, _: &str, _: &str) {}
+impl kchess_core_base::host::Host for Delivered {
+    fn log(&self, _: kchess_core_base::host::Level, _: &str, _: &str) {}
 
-    fn emit(&self, event: kchess_core_lichess::host::CoreEvent) {
+    fn emit(&self, event: kchess_core_base::host::CoreEvent) {
         let name = event.name().to_string();
         self.0
             .lock()
@@ -1282,7 +1282,7 @@ impl kchess_core_lichess::host::Host for Delivered {
             .push((None, name, event.into_payload().unwrap()));
     }
 
-    fn emit_to(&self, connection: u64, event: kchess_core_lichess::host::CoreEvent) {
+    fn emit_to(&self, connection: u64, event: kchess_core_base::host::CoreEvent) {
         let name = event.name().to_string();
         let payload = event.into_payload().unwrap();
         self.0

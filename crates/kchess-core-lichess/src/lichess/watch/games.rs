@@ -28,7 +28,7 @@ use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{GamesUpdate, LiveGame, UsageKind};
 
 /// How often the boards' positions are read while one of their games is being played.
-pub const REFRESH: Duration = Duration::from_secs(10);
+pub(crate) const REFRESH: Duration = Duration::from_secs(10);
 /// The most boards one view follows: Lichess's export of a page of games.
 const MOST_BOARDS: usize = 100;
 
@@ -187,7 +187,7 @@ impl GameStreams {
     }
 
     /// A client went away: its streams end.
-    pub fn forget(&self, connection: u64) {
+    pub(crate) fn forget(&self, connection: u64) {
         let ended: Vec<Running> = {
             let mut registry = lock(&self.registry);
             let sessions: Vec<u64> = registry

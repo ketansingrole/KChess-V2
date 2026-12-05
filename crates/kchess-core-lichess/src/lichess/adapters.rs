@@ -266,13 +266,13 @@ fn games_json(games: &[LichessGame]) -> CoreResult<Vec<Value>> {
 }
 
 /// `TokenSource` over the encrypted tokens of `kchess.db`, decrypted by the host's secret store.
-pub struct DbTokens {
+pub(crate) struct DbTokens {
     database: Arc<Database>,
     capabilities: Arc<Capabilities>,
 }
 
 impl DbTokens {
-    pub fn new(database: Arc<Database>, capabilities: Arc<Capabilities>) -> DbTokens {
+    pub(crate) fn new(database: Arc<Database>, capabilities: Arc<Capabilities>) -> DbTokens {
         DbTokens {
             database,
             capabilities,
@@ -297,13 +297,13 @@ impl TokenSource for DbTokens {
 }
 
 /// The explorer's login: the account the position lookups are set to use, and its token.
-pub struct DbExplorerLogin {
+pub(crate) struct DbExplorerLogin {
     database: Arc<Database>,
     tokens: Arc<dyn TokenSource>,
 }
 
 impl DbExplorerLogin {
-    pub fn new(database: Arc<Database>, tokens: Arc<dyn TokenSource>) -> DbExplorerLogin {
+    pub(crate) fn new(database: Arc<Database>, tokens: Arc<dyn TokenSource>) -> DbExplorerLogin {
         DbExplorerLogin { database, tokens }
     }
 }
@@ -324,12 +324,12 @@ impl ExplorerLogin for DbExplorerLogin {
 }
 
 /// `LookupCache` over the saved position lookups.
-pub struct DbLookups {
+pub(crate) struct DbLookups {
     database: Arc<Database>,
 }
 
 impl DbLookups {
-    pub fn new(database: Arc<Database>) -> DbLookups {
+    pub(crate) fn new(database: Arc<Database>) -> DbLookups {
         DbLookups { database }
     }
 }

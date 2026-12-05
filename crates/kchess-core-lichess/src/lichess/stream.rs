@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 use kchess_contracts::error::CoreError;
 
 /// The default limit for one line, in bytes.
-pub const MAX_LINE_BYTES: usize = 2_000_000;
+pub(crate) const MAX_LINE_BYTES: usize = 2_000_000;
 /// The default idle deadline between chunks.
 pub const IDLE: Duration = Duration::from_secs(45);
 
@@ -44,7 +44,7 @@ impl Backoff {
 }
 
 #[derive(Clone, Debug)]
-pub struct LineOptions {
+pub(crate) struct LineOptions {
     /// Longest line accepted, measured in bytes from its first byte.
     pub max_line_bytes: usize,
     /// How long the stream may stay silent before it counts as stalled.
@@ -81,7 +81,7 @@ fn dropped() -> CoreError {
 /// arrives rather than at the end of the stream.
 /// `cancel` (when given) stops the read with an abort error; the body is dropped on every exit,
 /// so a cancelled or failed read releases the connection.
-pub async fn read_lines<S, B, E, F, Err>(
+pub(crate) async fn read_lines<S, B, E, F, Err>(
     body: S,
     cancel: Option<&CancellationToken>,
     options: &LineOptions,

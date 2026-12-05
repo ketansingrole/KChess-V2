@@ -65,7 +65,7 @@ struct StateUpdate<'a> {
 
 impl OnlineSession {
     /// A session over `lichess` (its client, logins, store and host).
-    pub fn new(lichess: Arc<Lichess>) -> OnlineSession {
+    pub(crate) fn new(lichess: Arc<Lichess>) -> OnlineSession {
         OnlineSession::with_backoff(lichess, Backoff::default())
     }
 

@@ -35,7 +35,7 @@ pub const SOON: Duration = Duration::from_secs(60);
 /// How long before a round's start the watch looks every minute.
 pub const NEAR: Duration = Duration::from_secs(10 * 60);
 /// How long a round may run late before the watch looks only every `LATER`.
-pub const LATE: Duration = Duration::from_secs(3 * 60 * 60);
+pub(crate) const LATE: Duration = Duration::from_secs(3 * 60 * 60);
 /// The longest wait between two looks at a tournament with something still to come.
 pub const LATER: Duration = Duration::from_secs(15 * 60);
 /// The first wait after Lichess could not be reached; each failure doubles it, up to `LATER * 2`.
@@ -411,7 +411,7 @@ async fn run(watching: Watching, signals: Signals) {
 
 /// What a look at a tournament changed: the rounds to announce, whether the alerts changed, and
 /// when to look again.
-pub struct Seen {
+pub(crate) struct Seen {
     pub started: Vec<BroadcastRoundStarted>,
     pub changed: bool,
     pub next: Duration,
