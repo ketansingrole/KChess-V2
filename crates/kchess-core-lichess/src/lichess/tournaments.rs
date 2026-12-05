@@ -499,7 +499,7 @@ fn compatibility(clock: &TournamentClock, variant: &str) -> (bool, Option<String
 /// `Date.parse(text) || 0` for the ISO 8601 forms Lichess sends (`YYYY-MM-DD`, with an optional
 /// time, fraction and offset). Anything else is 0, as an unreadable date is. A bare date or a
 /// time without an offset is read as UTC.
-pub fn parse_date(text: &str) -> i64 {
+pub(crate) fn parse_date(text: &str) -> i64 {
     kchess_domain::calendar::parse_iso_millis(text).unwrap_or(0)
 }
 
@@ -1406,7 +1406,7 @@ pub async fn played_tournaments(
 }
 
 /// The form fields of a Swiss event to create or edit. An unset field is left out.
-pub fn swiss_form(swiss: &NewSwiss) -> Vec<(&'static str, String)> {
+pub(crate) fn swiss_form(swiss: &NewSwiss) -> Vec<(&'static str, String)> {
     let mut form: Vec<(&'static str, String)> = Vec::new();
     if let Some(name) = swiss.name.as_deref().filter(|name| !name.is_empty()) {
         form.push(("name", name.to_string()));

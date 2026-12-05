@@ -419,7 +419,7 @@ pub struct Seen {
 
 /// The tournament `detail` as Lichess has it at `now` (ms), applied to its alerts: a round that
 /// went live is told once, and an alert with nothing left to wait for ends.
-pub fn look_at_broadcast(
+pub(crate) fn look_at_broadcast(
     host: &dyn Host,
     db: &Connection,
     detail: &BroadcastTourDetail,
