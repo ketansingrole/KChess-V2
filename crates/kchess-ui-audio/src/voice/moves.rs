@@ -353,22 +353,28 @@ impl VoiceMoves {
                 }
             };
         }
+        self.hear_move(heard, setup, immediate, &fen, cx)
+    }
+
+    /// A phrase that is neither the page's command nor a choice's number: cancel, confirm or a
+    /// move.
+    fn hear_move(
+        &mut self,
+        heard: &Heard,
+        setup: &Setup,
+        immediate: bool,
+        fen: &str,
+        cx: &mut App,
+    ) -> Action {
         let parsed = spoken_move(&heard.text, setup);
         match parsed {
             SpokenMove::Cancel if !heard.unclear => {
-                self.record(heard, VoiceOutcome::Command, Some("cancel"), &fen, true, cx);
+                self.record(heard, VoiceOutcome::Command, Some("cancel"), fen, true, cx);
                 self.cancel(cx);
                 Action::Nothing
             }
             SpokenMove::Confirm if !heard.unclear => {
-                self.record(
-                    heard,
-                    VoiceOutcome::Command,
-                    Some("confirm"),
-                    &fen,
-                    true,
-                    cx,
-                );
+                self.record(heard, VoiceOutcome::Command, Some("confirm"), fen, true, cx);
                 match self.choices.as_slice() {
                     [only] => {
                         let only = only.clone();
@@ -388,7 +394,7 @@ impl VoiceMoves {
                         san: choice.san,
                     })
                     .collect();
-                self.offer(heard, offered, immediate, &fen, cx)
+                self.offer(heard, offered, immediate, fen, cx)
             }
             _ => {
                 self.record(
@@ -399,7 +405,7 @@ impl VoiceMoves {
                         VoiceOutcome::Invalid
                     },
                     None,
-                    &fen,
+                    fen,
                     true,
                     cx,
                 );

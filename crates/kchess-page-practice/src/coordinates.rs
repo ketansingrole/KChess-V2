@@ -601,51 +601,9 @@ impl Render for Coordinates {
         // No player lines take height: only the row under the board.
         let (board_size, panel_height) = self.layout.board_and_panel(under_board::height(), window);
         // As on Lichess: the square to find over the board, so no row above it takes height.
-        let prompt = (running && self.mode == Mode::Find).then(|| {
-            v_flex()
-                .id("coordinates-target")
-                .test_support()
-                .aria_label(self.target.clone())
-                .absolute()
-                .inset_0()
-                .items_center()
-                .justify_center()
-                .line_height(relative(1.))
-                .child(shadowed(
-                    self.target.clone(),
-                    board_size * 0.2,
-                    FontWeight::MEDIUM,
-                    0.9,
-                ))
-                .child(shadowed(
-                    self.upcoming.clone(),
-                    board_size * 0.08,
-                    FontWeight::NORMAL,
-                    0.6,
-                ))
-        });
+        let prompt = (running && self.mode == Mode::Find).then(|| self.render_prompt(board_size));
         let page = cx.entity().downgrade();
-        let (row, voice_line) = if self.mode == Mode::Name {
-            let (voice, line) = self.voice.board_bar(
-                page.clone(),
-                |this: &mut Self| &mut this.voice,
-                BarSpec {
-                    id: "coordinates-voice",
-                    hint: "Say “E four” or “Echo four”",
-                    active: running,
-                    grammar: kchess_domain::voice::grammar(
-                        kchess_domain::voice::Grammar::Coordinate,
-                    )
-                    .to_vec(),
-                },
-                cx,
-            );
-            let row = under_board::row(Some((&self.square_box, running)), Some(voice), &palette);
-            (row, line)
-        } else {
-            // Find the square answers on the board alone: the row stays, empty.
-            (under_board::row(None, None, &palette), None)
-        };
+        let (row, voice_line) = self.render_row(page.clone(), running, &palette, cx);
         let board_column = under_board::column(
             "coordinates-column",
             board_size,
@@ -656,118 +614,14 @@ impl Render for Coordinates {
             row,
             voice_line,
         );
-        let modes = widgets::pills(
-            "coordinates-mode",
-            vec![
-                Pill {
-                    icon: Some(icon("mouse-pointer-click")),
-                    label: "Find the square".into(),
-                    badge: None,
-                    disabled: running,
-                },
-                Pill {
-                    icon: Some(icon("keyboard")),
-                    label: "Name the square".into(),
-                    badge: None,
-                    disabled: running,
-                },
-            ],
-            MODES
-                .iter()
-                .position(|mode| *mode == self.mode)
-                .unwrap_or(0),
-            {
-                let page = page.clone();
-                move |index, _, cx| {
-                    page.update(cx, |this, cx| {
-                        this.mode = MODES[index];
-                        // Leaving Name the square turns voice off, as its control goes away.
-                        if this.mode != Mode::Name && this.voice.enabled {
-                            this.voice.toggle(false, Vec::new(), false, cx);
-                        }
-                        this.starting = false;
-                        this.redraw(cx);
-                    })
-                    .ok();
-                }
-            },
-            false,
-            &palette,
-        );
-        let sides = ["white", "black", "random"];
-        let side_pills = widgets::pills(
-            "coordinates-side",
-            ["White", "Black", "Random"]
-                .into_iter()
-                .map(|label| Pill {
-                    icon: None,
-                    label: label.into(),
-                    badge: None,
-                    disabled: running,
-                })
-                .collect(),
-            sides
-                .iter()
-                .position(|side| *side == self.side)
-                .unwrap_or(0),
-            {
-                let page = page.clone();
-                move |index, _, cx| {
-                    page.update(cx, |this, cx| {
-                        this.side = sides[index];
-                        this.redraw(cx);
-                    })
-                    .ok();
-                }
-            },
-            false,
-            &palette,
-        );
+        let modes = self.mode_pills(page.clone(), running, &palette);
+        let side_pills = self.side_pills(page, running, &palette);
         let limited = crate::prefs::get(cx).coordinates_limited.unwrap_or(false);
         let length = Self::length(cx);
         // The run first: with limits showing, the settings fill the panel.
-        let mut drill = v_flex().gap(px(12.));
-        drill = drill.child(run::hud(
-            &self.run.clock,
-            f64::from(self.tally.score),
-            "correct",
-            &palette,
-        ));
-        if self.mode == Mode::Name {
-            let pending = self.pending_file.clone();
-            drill = drill.child(
-                v_flex()
-                    .gap(px(8.))
-                    .child(h_flex().gap(px(4.)).children(FILES.iter().map(|file| {
-                        let chosen = pending.as_deref() == Some(*file);
-                        Button::new(SharedString::from(format!("answer-{file}")))
-                            .small()
-                            .flex_1()
-                            .when(chosen, |button| button.primary())
-                            .when(!chosen, |button| button.outline())
-                            .label(*file)
-                            .on_click(cx.listener(move |this, _, _, cx| this.press(file, cx)))
-                    })))
-                    .child(h_flex().gap(px(4.)).children(RANKS.iter().map(|rank| {
-                        Button::new(SharedString::from(format!("answer-{rank}")))
-                            .small()
-                            .flex_1()
-                            .outline()
-                            .label(*rank)
-                            .disabled(pending.is_none())
-                            .on_click(cx.listener(move |this, _, _, cx| this.press(rank, cx)))
-                    }))),
-            );
-        }
-        drill = drill.child(
-            Button::new("coordinates-end")
-                .outline()
-                .icon(icon("flag"))
-                .label("End run")
-                .on_click(cx.listener(|this, _, _, cx| this.finish(cx))),
-        );
+        let drill = self.render_drill(&palette, cx);
 
-        let mut panel = widgets::side_panel(&palette)
+        let panel = widgets::side_panel(&palette)
             .id("coordinates-panel")
             .test_support()
             .overflow_y_scroll()
@@ -805,7 +659,218 @@ impl Render for Coordinates {
                 },
                 &palette,
             ))
-            .child(run::field("Board from the side of", side_pills, &palette))
+            .child(run::field("Board from the side of", side_pills, &palette));
+        let mut panel = self
+            .with_board_settings(panel, limited, running, cx)
+            .when(!running, |panel| {
+                panel.child(div().h(px(1.)).bg(palette.border))
+            });
+        if !running {
+            panel = self.with_results(panel, length, cx);
+        }
+        div().size_full().child(
+            self.layout
+                .render("coordinates", board_column, panel, window, cx),
+        )
+    }
+}
+
+impl Coordinates {
+    /// The square to find over the board, and the one after it.
+    fn render_prompt(&self, board_size: Pixels) -> impl IntoElement + use<> {
+        v_flex()
+            .id("coordinates-target")
+            .test_support()
+            .aria_label(self.target.clone())
+            .absolute()
+            .inset_0()
+            .items_center()
+            .justify_center()
+            .line_height(relative(1.))
+            .child(shadowed(
+                self.target.clone(),
+                board_size * 0.2,
+                FontWeight::MEDIUM,
+                0.9,
+            ))
+            .child(shadowed(
+                self.upcoming.clone(),
+                board_size * 0.08,
+                FontWeight::NORMAL,
+                0.6,
+            ))
+    }
+
+    /// The row under the board: the answer box and voice for Name the square, else empty.
+    fn render_row(
+        &self,
+        page: WeakEntity<Self>,
+        running: bool,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> (Div, Option<AnyElement>) {
+        if self.mode == Mode::Name {
+            let (voice, line) = self.voice.board_bar(
+                page.clone(),
+                |this: &mut Self| &mut this.voice,
+                BarSpec {
+                    id: "coordinates-voice",
+                    hint: "Say “E four” or “Echo four”",
+                    active: running,
+                    grammar: kchess_domain::voice::grammar(
+                        kchess_domain::voice::Grammar::Coordinate,
+                    )
+                    .to_vec(),
+                },
+                cx,
+            );
+            let row = under_board::row(Some((&self.square_box, running)), Some(voice), palette);
+            (row, line)
+        } else {
+            // Find the square answers on the board alone: the row stays, empty.
+            (under_board::row(None, None, palette), None)
+        }
+    }
+
+    /// Find the square or Name the square.
+    fn mode_pills(
+        &self,
+        page: WeakEntity<Self>,
+        running: bool,
+        palette: &Palette,
+    ) -> impl IntoElement {
+        widgets::pills(
+            "coordinates-mode",
+            vec![
+                Pill {
+                    icon: Some(icon("mouse-pointer-click")),
+                    label: "Find the square".into(),
+                    badge: None,
+                    disabled: running,
+                },
+                Pill {
+                    icon: Some(icon("keyboard")),
+                    label: "Name the square".into(),
+                    badge: None,
+                    disabled: running,
+                },
+            ],
+            MODES
+                .iter()
+                .position(|mode| *mode == self.mode)
+                .unwrap_or(0),
+            {
+                let page = page.clone();
+                move |index, _, cx| {
+                    page.update(cx, |this, cx| {
+                        this.mode = MODES[index];
+                        // Leaving Name the square turns voice off, as its control goes away.
+                        if this.mode != Mode::Name && this.voice.enabled {
+                            this.voice.toggle(false, Vec::new(), false, cx);
+                        }
+                        this.starting = false;
+                        this.redraw(cx);
+                    })
+                    .ok();
+                }
+            },
+            false,
+            palette,
+        )
+    }
+
+    /// The side the board is seen from.
+    fn side_pills(
+        &self,
+        page: WeakEntity<Self>,
+        running: bool,
+        palette: &Palette,
+    ) -> impl IntoElement {
+        let sides = ["white", "black", "random"];
+        widgets::pills(
+            "coordinates-side",
+            ["White", "Black", "Random"]
+                .into_iter()
+                .map(|label| Pill {
+                    icon: None,
+                    label: label.into(),
+                    badge: None,
+                    disabled: running,
+                })
+                .collect(),
+            sides
+                .iter()
+                .position(|side| *side == self.side)
+                .unwrap_or(0),
+            {
+                let page = page.clone();
+                move |index, _, cx| {
+                    page.update(cx, |this, cx| {
+                        this.side = sides[index];
+                        this.redraw(cx);
+                    })
+                    .ok();
+                }
+            },
+            false,
+            palette,
+        )
+    }
+
+    /// The run under way: its clock and score, the answer buttons, and End run.
+    fn render_drill(&self, palette: &Palette, cx: &Context<Self>) -> Div {
+        let mut drill = v_flex().gap(px(12.));
+        drill = drill.child(run::hud(
+            &self.run.clock,
+            f64::from(self.tally.score),
+            "correct",
+            palette,
+        ));
+        if self.mode == Mode::Name {
+            let pending = self.pending_file.clone();
+            drill = drill.child(
+                v_flex()
+                    .gap(px(8.))
+                    .child(h_flex().gap(px(4.)).children(FILES.iter().map(|file| {
+                        let chosen = pending.as_deref() == Some(*file);
+                        Button::new(SharedString::from(format!("answer-{file}")))
+                            .small()
+                            .flex_1()
+                            .when(chosen, |button| button.primary())
+                            .when(!chosen, |button| button.outline())
+                            .label(*file)
+                            .on_click(cx.listener(move |this, _, _, cx| this.press(file, cx)))
+                    })))
+                    .child(h_flex().gap(px(4.)).children(RANKS.iter().map(|rank| {
+                        Button::new(SharedString::from(format!("answer-{rank}")))
+                            .small()
+                            .flex_1()
+                            .outline()
+                            .label(*rank)
+                            .disabled(pending.is_none())
+                            .on_click(cx.listener(move |this, _, _, cx| this.press(rank, cx)))
+                    }))),
+            );
+        }
+        drill = drill.child(
+            Button::new("coordinates-end")
+                .outline()
+                .icon(icon("flag"))
+                .label("End run")
+                .on_click(cx.listener(|this, _, _, cx| this.finish(cx))),
+        );
+        drill
+    }
+
+    /// The board's settings: which files and ranks, coordinates and pieces.
+    fn with_board_settings<E: ParentElement + gpui_kit::prelude::FluentBuilder>(
+        &self,
+        panel: E,
+        limited: bool,
+        running: bool,
+        cx: &mut Context<Self>,
+    ) -> E {
+        panel
             .child(Self::switch(
                 "coordinates-limited",
                 "Practice only some files & ranks",
@@ -868,107 +933,104 @@ impl Render for Coordinates {
                 running,
                 cx,
             ))
-            .when(!running, |panel| {
-                panel.child(div().h(px(1.)).bg(palette.border))
-            });
-        if !running {
-            let variant = self.record_variant(cx);
-            let best = self.run.best(&variant);
-            if self.run.stage == Stage::Over {
-                let is_best = !self.run.clock.untimed && self.run.is_best;
-                let detail = if self.run_limited {
-                    "Not saved: some files & ranks only".to_string()
-                } else if self.run.clock.untimed {
-                    format!("in {}", self.run.clock.text())
-                } else if is_best {
-                    "New personal best".to_string()
-                } else {
-                    format!(
-                        "Best so far: {}",
-                        best.unwrap_or(f64::from(self.tally.score))
-                    )
-                };
-                panel = panel.child(
-                    widgets::StatusBanner::new(
-                        if is_best { Tone::Win } else { Tone::Plain },
-                        if is_best {
-                            icon("trophy")
-                        } else {
-                            icon("timer")
-                        },
-                        format!(
-                            "{} correct · {}% accuracy",
-                            self.tally.score,
-                            self.tally.accuracy()
-                        )
-                        .into(),
-                    )
-                    .announce()
-                    .detail(detail.into()),
-                );
-            }
-            if length != 0 {
-                for (color, scores, average) in self.side_scores(cx) {
-                    let name = if color == "white" { "White" } else { "Black" };
-                    panel = panel.child(
-                        v_flex()
-                            .gap(px(4.))
-                            .child(
-                                h_flex()
-                                    .gap(px(4.))
-                                    .text_size(px(14.))
-                                    .child(format!("Average as {name}:"))
-                                    .child(
-                                        div()
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .child(format!("{average}")),
-                                    ),
-                            )
-                            .when(scores.len() > 1, |row| {
-                                row.child(run::sparkline(scores, &palette))
-                            }),
-                    );
-                }
-            }
-            if self.run.stage != Stage::Over && length != 0 {
-                panel = panel.child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(format!(
-                            "Best ({}, {}): {}",
-                            match self.mode {
-                                Mode::Find => "find",
-                                Mode::Name if self.spoken() => "voice",
-                                Mode::Name => "name",
-                            },
-                            run::length_label(length),
-                            best.map_or_else(|| "—".to_string(), |best| best.to_string())
-                        )),
-                );
-            }
+    }
+
+    /// Between runs: the last run's result, the averages, the best, and Start.
+    fn with_results<E: ParentElement>(&self, mut panel: E, length: u32, cx: &Context<Self>) -> E {
+        let palette = *cx.global::<Palette>();
+        let variant = self.record_variant(cx);
+        let best = self.run.best(&variant);
+        if self.run.stage == Stage::Over {
+            let is_best = !self.run.clock.untimed && self.run.is_best;
+            let detail = if self.run_limited {
+                "Not saved: some files & ranks only".to_string()
+            } else if self.run.clock.untimed {
+                format!("in {}", self.run.clock.text())
+            } else if is_best {
+                "New personal best".to_string()
+            } else {
+                format!(
+                    "Best so far: {}",
+                    best.unwrap_or(f64::from(self.tally.score))
+                )
+            };
             panel = panel.child(
-                Button::new("coordinates-start")
-                    .primary()
-                    .large()
-                    .w_full()
-                    .icon(icon("play"))
-                    .label(if self.run.stage == Stage::Over {
-                        "Play again"
+                widgets::StatusBanner::new(
+                    if is_best { Tone::Win } else { Tone::Plain },
+                    if is_best {
+                        icon("trophy")
                     } else {
-                        "Start"
-                    })
-                    .loading(self.starting)
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.square_box.clear(window, cx);
-                        this.start(cx)
-                    })),
+                        icon("timer")
+                    },
+                    format!(
+                        "{} correct · {}% accuracy",
+                        self.tally.score,
+                        self.tally.accuracy()
+                    )
+                    .into(),
+                )
+                .announce()
+                .detail(detail.into()),
             );
         }
-        div().size_full().child(
-            self.layout
-                .render("coordinates", board_column, panel, window, cx),
-        )
+        if length != 0 {
+            for (color, scores, average) in self.side_scores(cx) {
+                let name = if color == "white" { "White" } else { "Black" };
+                panel = panel.child(
+                    v_flex()
+                        .gap(px(4.))
+                        .child(
+                            h_flex()
+                                .gap(px(4.))
+                                .text_size(px(14.))
+                                .child(format!("Average as {name}:"))
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .child(format!("{average}")),
+                                ),
+                        )
+                        .when(scores.len() > 1, |row| {
+                            row.child(run::sparkline(scores, &palette))
+                        }),
+                );
+            }
+        }
+        if self.run.stage != Stage::Over && length != 0 {
+            panel = panel.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child(format!(
+                        "Best ({}, {}): {}",
+                        match self.mode {
+                            Mode::Find => "find",
+                            Mode::Name if self.spoken() => "voice",
+                            Mode::Name => "name",
+                        },
+                        run::length_label(length),
+                        best.map_or_else(|| "—".to_string(), |best| best.to_string())
+                    )),
+            );
+        }
+        panel = panel.child(
+            Button::new("coordinates-start")
+                .primary()
+                .large()
+                .w_full()
+                .icon(icon("play"))
+                .label(if self.run.stage == Stage::Over {
+                    "Play again"
+                } else {
+                    "Start"
+                })
+                .loading(self.starting)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.square_box.clear(window, cx);
+                    this.start(cx)
+                })),
+        );
+        panel
     }
 }
 

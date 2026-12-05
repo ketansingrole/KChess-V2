@@ -124,6 +124,85 @@ impl SettingsPage {
         }
     }
 
+    /// Whether KChess may use the microphone, and what to do when it may not.
+    fn access_info(&self, palette: &Palette) -> Div {
+        let access = self.mic.access;
+        let (label, look) = match access {
+            Access::Granted => ("Allowed", Look::Success),
+            Access::Denied => ("Blocked", Look::Error),
+            Access::Restricted => ("Restricted", Look::Error),
+            Access::NotDetermined => ("Not asked yet", Look::NeutralSoft),
+            Access::Unknown => ("Unknown", Look::NeutralSoft),
+        };
+        let hint = match access {
+            Access::Granted => None,
+            Access::Denied if cfg!(target_os = "windows") => Some(
+                "Access was turned off. Turn on microphone access for desktop apps in your privacy settings.",
+            ),
+            Access::Denied => {
+                Some("Access was turned off. Allow KChess in your system privacy settings.")
+            }
+            Access::Restricted => Some("A device policy blocks the microphone for this app"),
+            Access::NotDetermined => Some("Your system will ask the first time voice input starts"),
+            Access::Unknown => Some("Voice input asks for access when you turn it on"),
+        };
+        let launcher = access != Access::Granted && self.mic.from_terminal;
+        v_flex()
+            .gap(px(4.))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(palette.highlighted)
+                            .child("Microphone access"),
+                    )
+                    .child(widgets::badge(label, look, palette)),
+            )
+            .children(hint.map(|hint| widgets::hint(hint, palette)))
+            .when(launcher, |info| {
+                info.child(widgets::hint(
+                    "Development build: macOS asks on behalf of the app that started KChess (your terminal or editor). Allow that app under Privacy & Security › Microphone.",
+                    palette,
+                ))
+            })
+    }
+
+    /// Asking for the microphone, or opening the system's privacy settings.
+    fn access_actions(&self, cx: &Context<Self>) -> Div {
+        let access = self.mic.access;
+        // Wraps: "Allow microphone" beside "Privacy settings" ran past a 640 px window's side.
+        h_flex()
+            .flex_wrap()
+            .gap(px(8.))
+            .when(access == Access::NotDetermined, |row| {
+                row.child(
+                    Button::new("voice-allow")
+                        .primary()
+                        .icon(icon("mic"))
+                        .label("Allow microphone")
+                        .loading(self.mic_asking)
+                        .on_click(cx.listener(|this, _, _, cx| this.ask_microphone(cx))),
+                )
+            })
+            // Allowed, the privacy page has nothing to change: Windows lists no switch of
+            // KChess's own until it has recorded, only the one every desktop app shares.
+            .children(
+                self.mic
+                    .privacy_settings
+                    .filter(|_| access != Access::Granted)
+                    .map(|url| {
+                        Button::new("voice-privacy")
+                            .ghost()
+                            .icon(icon("settings-2"))
+                            .label("Privacy settings")
+                            .on_click(move |_, _, cx| cx.open_url(url))
+                    }),
+            )
+    }
+
     pub(super) fn voice(
         &self,
         settings: &Settings,
@@ -159,76 +238,8 @@ impl SettingsPage {
                         .w(relative(test.level.max(0.02))),
                 )
         });
-        let access = self.mic.access;
-        let (label, look) = match access {
-            Access::Granted => ("Allowed", Look::Success),
-            Access::Denied => ("Blocked", Look::Error),
-            Access::Restricted => ("Restricted", Look::Error),
-            Access::NotDetermined => ("Not asked yet", Look::NeutralSoft),
-            Access::Unknown => ("Unknown", Look::NeutralSoft),
-        };
-        let hint = match access {
-            Access::Granted => None,
-            Access::Denied if cfg!(target_os = "windows") => Some(
-                "Access was turned off. Turn on microphone access for desktop apps in your privacy settings.",
-            ),
-            Access::Denied => {
-                Some("Access was turned off. Allow KChess in your system privacy settings.")
-            }
-            Access::Restricted => Some("A device policy blocks the microphone for this app"),
-            Access::NotDetermined => Some("Your system will ask the first time voice input starts"),
-            Access::Unknown => Some("Voice input asks for access when you turn it on"),
-        };
-        let launcher = access != Access::Granted && self.mic.from_terminal;
-        let access_info = v_flex()
-            .gap(px(4.))
-            .child(
-                h_flex()
-                    .gap(px(8.))
-                    .child(
-                        div()
-                            .text_size(px(14.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(palette.highlighted)
-                            .child("Microphone access"),
-                    )
-                    .child(widgets::badge(label, look, palette)),
-            )
-            .children(hint.map(|hint| widgets::hint(hint, palette)))
-            .when(launcher, |info| {
-                info.child(widgets::hint(
-                    "Development build: macOS asks on behalf of the app that started KChess (your terminal or editor). Allow that app under Privacy & Security › Microphone.",
-                    palette,
-                ))
-            });
-        // Wraps: "Allow microphone" beside "Privacy settings" ran past a 640 px window's side.
-        let access_actions = h_flex()
-            .flex_wrap()
-            .gap(px(8.))
-            .when(access == Access::NotDetermined, |row| {
-                row.child(
-                    Button::new("voice-allow")
-                        .primary()
-                        .icon(icon("mic"))
-                        .label("Allow microphone")
-                        .loading(self.mic_asking)
-                        .on_click(cx.listener(|this, _, _, cx| this.ask_microphone(cx))),
-                )
-            })
-            // Allowed, the privacy page has nothing to change: Windows lists no switch of
-            // KChess's own until it has recorded, only the one every desktop app shares.
-            .children(
-                self.mic
-                    .privacy_settings
-                    .filter(|_| access != Access::Granted)
-                    .map(|url| {
-                        Button::new("voice-privacy")
-                            .ghost()
-                            .icon(icon("settings-2"))
-                            .label("Privacy settings")
-                            .on_click(move |_, _, cx| cx.open_url(url))
-                    }),
-            );
+        let access_info = self.access_info(palette);
+        let access_actions = self.access_actions(cx);
         self.rows()
             .row_with(
                 "Microphone access",

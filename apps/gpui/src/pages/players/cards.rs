@@ -4,13 +4,9 @@
 use super::*;
 
 impl PlayersPage {
-    pub(super) fn search(
-        &self,
-        followed: &[String],
-        cx: &mut Context<Self>,
-        palette: &Palette,
-    ) -> Div {
-        let online = crate::network::online(cx);
+    /// The names to pick before one is typed: the players looked up lately, and those followed
+    /// (on Chess.com, the ones synced).
+    fn known_names(&self, typed: &str, followed: &[String], cx: &Context<Self>) -> Vec<NameGroup> {
         let site = self.site;
         let clear = Button::new("players-recent-clear")
             .ghost()
@@ -34,18 +30,9 @@ impl PlayersPage {
                 player_search::recent(site, cx),
             )
         };
-        let fide = self.fide_search;
-        let field_name = self.field_name();
-        let busy = self.profile_loading.busy() || self.fide_loading.busy();
-        let shown = if fide {
-            self.fide.as_ref().map(|player| player.name.clone())
-        } else {
-            self.shown_name()
-        };
-        let typed = self.input.read(cx).value().to_string();
         // FIDE's lists offer only what the name matches.
-        let known = match site {
-            _ if fide => Vec::new(),
+        match site {
+            _ if self.fide_search => Vec::new(),
             GameSite::Lichess => vec![
                 recent,
                 NameGroup::new("Following", "players-followed", followed.to_vec()),
@@ -68,7 +55,67 @@ impl PlayersPage {
                     })
                     .collect()
             }
+        }
+    }
+
+    /// The sites, then FIDE's rating lists.
+    fn site_pills(&self, palette: &Palette, cx: &Context<Self>) -> impl IntoElement {
+        let page = cx.entity().downgrade();
+        let sites = super::chesscom::SITES;
+        // The sites, then FIDE's rating lists.
+        widgets::pills(
+            "players-site",
+            sites
+                .iter()
+                .map(|site| super::chesscom::site_label(*site))
+                .chain(std::iter::once("FIDE"))
+                .map(|label| widgets::Pill {
+                    icon: None,
+                    label: SharedString::new_static(label),
+                    badge: None,
+                    disabled: false,
+                })
+                .collect(),
+            if self.fide_search {
+                sites.len()
+            } else {
+                sites
+                    .iter()
+                    .position(|chosen| *chosen == self.site)
+                    .unwrap_or_default()
+            },
+            move |index, window, cx| {
+                page.update(cx, |page, cx| match sites.get(index) {
+                    Some(&site) => {
+                        page.choose_fide(false, window, cx);
+                        page.choose_site(site, window, cx);
+                    }
+                    None => page.choose_fide(true, window, cx),
+                })
+                .ok();
+            },
+            true,
+            palette,
+        )
+    }
+
+    pub(super) fn search(
+        &self,
+        followed: &[String],
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> Div {
+        let online = crate::network::online(cx);
+        let fide = self.fide_search;
+        let field_name = self.field_name();
+        let busy = self.profile_loading.busy() || self.fide_loading.busy();
+        let shown = if fide {
+            self.fide.as_ref().map(|player| player.name.clone())
+        } else {
+            self.shown_name()
         };
+        let typed = self.input.read(cx).value().to_string();
+        let known = self.known_names(&typed, followed, cx);
         // Lichess answers the search: offline there is none. A name on its way spins at the end.
         let field = Input::new(&self.input)
             .prefix(icon("search").size(px(16.)))
@@ -102,43 +149,7 @@ impl PlayersPage {
                 .label("Leaderboard")
                 .on_click(cx.listener(|this, _, window, cx| this.show_leaderboard(window, cx)))
         });
-        let page = cx.entity().downgrade();
-        let sites = super::chesscom::SITES;
-        // The sites, then FIDE's rating lists.
-        let site_pills = widgets::pills(
-            "players-site",
-            sites
-                .iter()
-                .map(|site| super::chesscom::site_label(*site))
-                .chain(std::iter::once("FIDE"))
-                .map(|label| widgets::Pill {
-                    icon: None,
-                    label: SharedString::new_static(label),
-                    badge: None,
-                    disabled: false,
-                })
-                .collect(),
-            if fide {
-                sites.len()
-            } else {
-                sites
-                    .iter()
-                    .position(|chosen| *chosen == site)
-                    .unwrap_or_default()
-            },
-            move |index, window, cx| {
-                page.update(cx, |page, cx| match sites.get(index) {
-                    Some(&site) => {
-                        page.choose_fide(false, window, cx);
-                        page.choose_site(site, window, cx);
-                    }
-                    None => page.choose_fide(true, window, cx),
-                })
-                .ok();
-            },
-            true,
-            palette,
-        );
+        let site_pills = self.site_pills(palette, cx);
         v_flex()
             .w_full()
             .gap(px(8.))
@@ -167,6 +178,126 @@ impl PlayersPage {
             )
     }
 
+    /// Following, challenging, messaging, watching and blocking the player.
+    fn profile_actions(&self, username: &str, cx: &Context<Self>) -> Div {
+        let accounts = crate::accounts::handle(cx).read(cx);
+        let me = accounts.active(cx);
+        let connected = !accounts.connected().is_empty();
+        let followed = accounts
+            .all()
+            .iter()
+            .any(|account| account.username.eq_ignore_ascii_case(username));
+        let busy = accounts.busy;
+        let kid = accounts.kid_mode(cx);
+        let not_me = me
+            .as_deref()
+            .is_none_or(|me| !me.eq_ignore_ascii_case(username));
+        let playing = self.status.as_ref().is_some_and(|status| status.playing);
+        let (follow_name, challenge_name, watched) = (
+            username.to_string(),
+            username.to_string(),
+            username.to_string(),
+        );
+        h_flex()
+            .flex_wrap()
+            .gap(px(8.))
+            .when(!followed, |row| {
+                row.child(
+                    Button::new("players-follow")
+                        .small()
+                        .outline()
+                        .icon(icon("user-plus"))
+                        .label("Follow player")
+                        .disabled(busy)
+                        .on_click(move |_, window, cx| follow(follow_name.clone(), window, cx)),
+                )
+            })
+            .when(connected && not_me, |row| {
+                row.child(
+                    Button::new("players-challenge")
+                        .small()
+                        .primary()
+                        .icon(icon("swords"))
+                        .label("Challenge")
+                        .on_click(move |_, window, cx| {
+                            crate::pages::online::challenge(&challenge_name, window, cx)
+                        }),
+                )
+                .when(!kid, |row| {
+                    row.child(
+                        Button::new("players-message")
+                            .small()
+                            .outline()
+                            .icon(icon("message-circle"))
+                            .label("Message")
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.open_message(window, cx)),
+                            ),
+                    )
+                })
+            })
+            // Lichess finds the game they are playing.
+            .when(playing, |row| {
+                row.child(
+                    Button::new("players-watch")
+                        .small()
+                        .outline()
+                        .icon(icon("tv"))
+                        .label("Watch")
+                        .on_click(move |_, window, cx| {
+                            crate::pages::watch::watch_player(&watched, window, cx)
+                        }),
+                )
+            })
+            .children(self.relation.as_ref().map(|relation| {
+                let label = if relation.blocking {
+                    "Unblock"
+                } else {
+                    "Block"
+                };
+                let page = cx.entity().downgrade();
+                Button::new("players-more")
+                    .small()
+                    .ghost()
+                    .icon(icon("ellipsis"))
+                    .tooltip("More actions")
+                    .accessibility_label("More actions")
+                    .disabled(!crate::network::online(cx))
+                    .dropdown_menu(move |menu, _, _| {
+                        let page = page.clone();
+                        menu.item(PopupMenuItem::new(label).icon(icon("ban")).on_click(
+                            move |_, window, cx| {
+                                page.update(cx, |page, cx| page.toggle_block(window, cx))
+                                    .ok();
+                            },
+                        ))
+                    })
+            }))
+    }
+
+    /// Your score against the player, overall and today.
+    fn score_line(&self, me: Option<&str>, username: &str) -> Option<String> {
+        self.record.as_ref().zip(me).and_then(|(record, me)| {
+            let games = Some(record.nb_games).filter(|games| *games > 0)?;
+            let of = |users: &std::collections::BTreeMap<String, f64>, name: &str| {
+                users.get(&name.to_lowercase()).copied().unwrap_or_default()
+            };
+            let mut text = format!(
+                "You (@{me}) {} – {} {username} over {games} games",
+                of(&record.users, me),
+                of(&record.users, username)
+            );
+            if let Some(matchup) = record.matchup.as_ref().filter(|today| today.nb_games > 0) {
+                text.push_str(&format!(
+                    " · today {} – {}",
+                    of(&matchup.users, me),
+                    of(&matchup.users, username)
+                ));
+            }
+            Some(text)
+        })
+    }
+
     pub(super) fn profile_card(
         &self,
         profile: &LichessUser,
@@ -176,19 +307,7 @@ impl PlayersPage {
         let username = profile.username.clone();
         let accounts = crate::accounts::handle(cx).read(cx);
         let me = accounts.active(cx);
-        let connected = !accounts.connected().is_empty();
-        let followed = accounts
-            .all()
-            .iter()
-            .any(|account| account.username.eq_ignore_ascii_case(&username));
-        let busy = accounts.busy;
-        let kid = accounts.kid_mode(cx);
-        let not_me = me
-            .as_deref()
-            .is_none_or(|me| !me.eq_ignore_ascii_case(&username));
         let status = self.status.clone().unwrap_or_default();
-        let playing = status.playing;
-        let watched = username.clone();
         let title = profile.title.as_deref();
         let mut line = format!(
             "{} games · joined {}",
@@ -206,30 +325,7 @@ impl PlayersPage {
         if let Some(seen) = profile.seen_at {
             line.push_str(&format!(" · seen {}", local_date(seen as f64)));
         }
-        let score = self
-            .record
-            .as_ref()
-            .zip(me.as_ref())
-            .and_then(|(record, me)| {
-                let games = Some(record.nb_games).filter(|games| *games > 0)?;
-                let of = |users: &std::collections::BTreeMap<String, f64>, name: &str| {
-                    users.get(&name.to_lowercase()).copied().unwrap_or_default()
-                };
-                let mut text = format!(
-                    "You (@{me}) {} – {} {username} over {games} games",
-                    of(&record.users, me),
-                    of(&record.users, &username)
-                );
-                if let Some(matchup) = record.matchup.as_ref().filter(|today| today.nb_games > 0) {
-                    text.push_str(&format!(
-                        " · today {} – {}",
-                        of(&matchup.users, me),
-                        of(&matchup.users, &username)
-                    ));
-                }
-                Some(text)
-            });
-        let (follow_name, challenge_name) = (username.clone(), username.clone());
+        let score = self.score_line(me.as_deref(), &username);
         widgets::card(palette)
             .gap(px(12.))
             .child(
@@ -247,93 +343,7 @@ impl PlayersPage {
                         line,
                         palette,
                     ))
-                    .child(
-                        h_flex()
-                            .flex_wrap()
-                            .gap(px(8.))
-                            .when(!followed, |row| {
-                                row.child(
-                                    Button::new("players-follow")
-                                        .small()
-                                        .outline()
-                                        .icon(icon("user-plus"))
-                                        .label("Follow player")
-                                        .disabled(busy)
-                                        .on_click(move |_, window, cx| {
-                                            follow(follow_name.clone(), window, cx)
-                                        }),
-                                )
-                            })
-                            .when(connected && not_me, |row| {
-                                row.child(
-                                    Button::new("players-challenge")
-                                        .small()
-                                        .primary()
-                                        .icon(icon("swords"))
-                                        .label("Challenge")
-                                        .on_click(move |_, window, cx| {
-                                            crate::pages::online::challenge(
-                                                &challenge_name,
-                                                window,
-                                                cx,
-                                            )
-                                        }),
-                                )
-                                .when(!kid, |row| {
-                                    row.child(
-                                        Button::new("players-message")
-                                            .small()
-                                            .outline()
-                                            .icon(icon("message-circle"))
-                                            .label("Message")
-                                            .on_click(cx.listener(|this, _, window, cx| {
-                                                this.open_message(window, cx)
-                                            })),
-                                    )
-                                })
-                            })
-                            // Lichess finds the game they are playing.
-                            .when(playing, |row| {
-                                row.child(
-                                    Button::new("players-watch")
-                                        .small()
-                                        .outline()
-                                        .icon(icon("tv"))
-                                        .label("Watch")
-                                        .on_click(move |_, window, cx| {
-                                            crate::pages::watch::watch_player(&watched, window, cx)
-                                        }),
-                                )
-                            })
-                            .children(self.relation.as_ref().map(|relation| {
-                                let label = if relation.blocking {
-                                    "Unblock"
-                                } else {
-                                    "Block"
-                                };
-                                let page = cx.entity().downgrade();
-                                Button::new("players-more")
-                                    .small()
-                                    .ghost()
-                                    .icon(icon("ellipsis"))
-                                    .tooltip("More actions")
-                                    .accessibility_label("More actions")
-                                    .disabled(!crate::network::online(cx))
-                                    .dropdown_menu(move |menu, _, _| {
-                                        let page = page.clone();
-                                        menu.item(
-                                            PopupMenuItem::new(label).icon(icon("ban")).on_click(
-                                                move |_, window, cx| {
-                                                    page.update(cx, |page, cx| {
-                                                        page.toggle_block(window, cx)
-                                                    })
-                                                    .ok();
-                                                },
-                                            ),
-                                        )
-                                    })
-                            })),
-                    ),
+                    .child(self.profile_actions(&username, cx)),
             )
             .when(
                 self.relation
@@ -456,42 +466,7 @@ impl PlayersPage {
         };
         let counts = stats.count.clone().unwrap_or_default();
         let count = |value: Option<i64>| value.unwrap_or_default() as f64;
-        let mark = |mark: &Option<kchess_contracts::types::PerfMark>| match mark {
-            Some(mark) => format!(
-                "{} · {}",
-                mark.rating,
-                crate::dates::written_date(&mark.at)
-                    .map(|at| at.strftime("%-d %b %Y").to_string())
-                    .unwrap_or_default()
-            ),
-            None => "–".into(),
-        };
-        let streak = |streak: kchess_contracts::types::PerfStreak, word: &str| {
-            format!("{} now · {word} {}", streak.current, streak.best)
-        };
-        let rows = [
-            (
-                "Games",
-                format!("{} · {} rated", count(counts.all), count(counts.rated)),
-            ),
-            (
-                "Opponents' average",
-                counts.op_avg.unwrap_or_default().round().to_string(),
-            ),
-            ("Time played", hours(count(counts.seconds))),
-            (
-                "Tournament games",
-                format!(
-                    "{} · berserked {}",
-                    count(counts.tour),
-                    count(counts.berserk)
-                ),
-            ),
-            ("Highest", mark(&stats.highest)),
-            ("Lowest", mark(&stats.lowest)),
-            ("Winning streak", streak(stats.win_streak, "best")),
-            ("Losing streak", streak(stats.loss_streak, "worst")),
-        ];
+        let rows = record_rows(stats);
         card = card
             .child(widgets::result_row(
                 "Results",
@@ -500,81 +475,64 @@ impl PlayersPage {
                 palette,
             ))
             .child(detail_rows(rows, palette));
-        let opponents =
-            |title: &'static str, list: &[PerfResult], none: &'static str, id: &'static str| {
-                let entries = list.to_vec();
-                v_flex()
-                    .flex_1()
-                    .min_w(px(160.))
-                    .gap(px(4.))
-                    .text_size(px(13.))
-                    .child(div().font_weight(FontWeight::MEDIUM).child(title))
-                    .when(entries.is_empty(), |list| {
-                        list.child(div().text_color(palette.text_muted).child(none))
-                    })
-                    .children(entries.into_iter().enumerate().map(move |(index, entry)| {
-                        let name = entry.opponent.clone();
-                        h_flex()
-                            .justify_between()
-                            .gap(px(12.))
-                            .child(player_link((id, index), name, palette.primary))
-                            .child(
-                                div()
-                                    .text_color(palette.text_muted)
-                                    .child(entry.opponent_rating.to_string()),
-                            )
-                    }))
-            };
         card.child(
             h_flex()
                 .flex_wrap()
                 .items_start()
                 .gap(px(16.))
                 .mt(px(8.))
-                .child(opponents(
+                .child(opponent_list(
                     "Best rated wins",
                     &stats.best_wins,
                     "None yet",
                     "best-win",
+                    palette,
                 ))
-                .child(opponents(
+                .child(opponent_list(
                     "Worst rated losses",
                     &stats.worst_losses,
                     "None",
                     "worst-loss",
+                    palette,
                 )),
         )
     }
 
-    pub(super) fn board_card(&self, palette: &Palette, cx: &mut Context<Self>) -> Div {
-        let card = widgets::card(palette).gap(px(8.)).child(
-            // On a narrow window the filters drop under the heading.
-            h_flex()
-                .flex_wrap()
-                .gap(px(8.))
-                .justify_between()
-                .items_center()
-                .child(widgets::heading("Leaderboard", palette))
-                .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .child(
-                            div().w(px(144.)).child(
-                                Select::new(&self.title_select)
-                                    .small()
-                                    .disabled(self.board.is_none())
-                                    .accessibility_label("Leaderboard titles"),
-                            ),
-                        )
-                        .child(
-                            div().w(px(160.)).child(
-                                Select::new(&self.board_select)
-                                    .small()
-                                    .accessibility_label("Leaderboard speed"),
-                            ),
+    /// The leaderboard's heading and its title and speed filters; on a narrow window the filters
+    /// drop under the heading.
+    fn board_head(&self, palette: &Palette) -> Div {
+        // On a narrow window the filters drop under the heading.
+        h_flex()
+            .flex_wrap()
+            .gap(px(8.))
+            .justify_between()
+            .items_center()
+            .child(widgets::heading("Leaderboard", palette))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .child(
+                        div().w(px(144.)).child(
+                            Select::new(&self.title_select)
+                                .small()
+                                .disabled(self.board.is_none())
+                                .accessibility_label("Leaderboard titles"),
                         ),
-                ),
-        );
+                    )
+                    .child(
+                        div().w(px(160.)).child(
+                            Select::new(&self.board_select)
+                                .small()
+                                .accessibility_label("Leaderboard speed"),
+                        ),
+                    ),
+            )
+    }
+
+    pub(super) fn board_card(&self, palette: &Palette, cx: &mut Context<Self>) -> Div {
+        let card = widgets::card(palette)
+            .gap(px(8.))
+            .child(self.board_head(palette));
         if let Some(error) = self.board_loading.error() {
             return card.child(widgets::retry_line(
                 "players-board-retry",
@@ -619,84 +577,17 @@ impl PlayersPage {
                     ),
             );
         }
-        let numeric = |width: f32| {
-            div()
-                .w(px(width))
-                .flex_none()
-                .text_right()
-                .font_features(widgets::tabular())
-        };
         card.child(
             widgets::nested_scroll(
                 v_flex().id("players-board").max_h(px(512.)),
                 &self.list_scroll,
             )
             .text_size(px(13.))
-            .children(shown.into_iter().map(|(index, entry)| {
-                let name = entry.username.clone();
-                let progress = entry.progress;
-                // Rank, title, name, rating and change, each in its own column, so the
-                // names and the digits line up down the board.
-                h_flex()
-                    .id(("players-board-row", index))
-                    .test_support()
-                    .gap(px(12.))
-                    .py(px(4.))
-                    .border_t_1()
-                    .border_color(palette.border)
-                    .child(
-                        numeric(28.)
-                            .text_color(palette.text_muted)
-                            .child((index + 1).to_string()),
-                    )
-                    .child(
-                        div()
-                            .id(("players-board-title", index))
-                            .test_support()
-                            .w(px(32.))
-                            .flex_none()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(palette.warning)
-                            .children(entry.title.clone()),
-                    )
-                    .child(
-                        div()
-                            .id(("players-board-player", index))
-                            .test_support()
-                            .flex_1()
-                            .min_w_0()
-                            .child(player_link(
-                                ("players-board-name", index),
-                                name,
-                                palette.primary,
-                            )),
-                    )
-                    .child(numeric(48.).child(entry.rating.round().to_string()))
-                    .child(
-                        numeric(40.)
-                            .id(("players-board-change", index))
-                            // Lichess's progress counts games, not days.
-                            .tooltip(|window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(
-                                    "Rating change over the last 12 games",
-                                )
-                                .build(window, cx)
-                            })
-                            .text_size(px(12.))
-                            .text_color(if progress > 0. {
-                                palette.success
-                            } else if progress < 0. {
-                                palette.error
-                            } else {
-                                palette.text_muted
-                            })
-                            .child(match progress {
-                                p if p > 0. => format!("+{p}"),
-                                p if p < 0. => p.to_string(),
-                                _ => String::new(),
-                            }),
-                    )
-            })),
+            .children(
+                shown
+                    .into_iter()
+                    .map(|(index, entry)| board_row(index, entry, palette)),
+            ),
         )
     }
 
@@ -856,6 +747,158 @@ pub(super) fn player_heading(
                 .children(status.map(|status| widgets::badge(status, Look::Success, palette))),
         )
         .child(widgets::hint(line, palette))
+}
+/// The Record card's rows: games, opponents' average, time played, tournaments, highest and
+/// lowest, and streaks.
+fn record_rows(stats: &PerfStats) -> [(&'static str, String); 8] {
+    let counts = stats.count.clone().unwrap_or_default();
+    let count = |value: Option<i64>| value.unwrap_or_default() as f64;
+    let mark = |mark: &Option<kchess_contracts::types::PerfMark>| match mark {
+        Some(mark) => format!(
+            "{} · {}",
+            mark.rating,
+            crate::dates::written_date(&mark.at)
+                .map(|at| at.strftime("%-d %b %Y").to_string())
+                .unwrap_or_default()
+        ),
+        None => "–".into(),
+    };
+    let streak = |streak: kchess_contracts::types::PerfStreak, word: &str| {
+        format!("{} now · {word} {}", streak.current, streak.best)
+    };
+    [
+        (
+            "Games",
+            format!("{} · {} rated", count(counts.all), count(counts.rated)),
+        ),
+        (
+            "Opponents' average",
+            counts.op_avg.unwrap_or_default().round().to_string(),
+        ),
+        ("Time played", hours(count(counts.seconds))),
+        (
+            "Tournament games",
+            format!(
+                "{} · berserked {}",
+                count(counts.tour),
+                count(counts.berserk)
+            ),
+        ),
+        ("Highest", mark(&stats.highest)),
+        ("Lowest", mark(&stats.lowest)),
+        ("Winning streak", streak(stats.win_streak, "best")),
+        ("Losing streak", streak(stats.loss_streak, "worst")),
+    ]
+}
+
+/// A list of opponents with their ratings: the best wins or the worst losses.
+fn opponent_list(
+    title: &'static str,
+    list: &[PerfResult],
+    none: &'static str,
+    id: &'static str,
+    palette: &Palette,
+) -> Div {
+    let entries = list.to_vec();
+    v_flex()
+        .flex_1()
+        .min_w(px(160.))
+        .gap(px(4.))
+        .text_size(px(13.))
+        .child(div().font_weight(FontWeight::MEDIUM).child(title))
+        .when(entries.is_empty(), |list| {
+            list.child(div().text_color(palette.text_muted).child(none))
+        })
+        .children(entries.into_iter().enumerate().map(move |(index, entry)| {
+            let name = entry.opponent.clone();
+            h_flex()
+                .justify_between()
+                .gap(px(12.))
+                .child(player_link((id, index), name, palette.primary))
+                .child(
+                    div()
+                        .text_color(palette.text_muted)
+                        .child(entry.opponent_rating.to_string()),
+                )
+        }))
+}
+
+/// A right-aligned column of digits.
+fn numeric(width: f32) -> Div {
+    div()
+        .w(px(width))
+        .flex_none()
+        .text_right()
+        .font_features(widgets::tabular())
+}
+
+/// A leaderboard row: rank, title, name, rating and change, each in its own column, so the
+/// names and the digits line up down the board.
+fn board_row(index: usize, entry: &LeaderboardEntry, palette: &Palette) -> AnyElement {
+    let name = entry.username.clone();
+    let progress = entry.progress;
+    // Rank, title, name, rating and change, each in its own column, so the
+    // names and the digits line up down the board.
+    h_flex()
+        .id(("players-board-row", index))
+        .test_support()
+        .gap(px(12.))
+        .py(px(4.))
+        .border_t_1()
+        .border_color(palette.border)
+        .child(
+            numeric(28.)
+                .text_color(palette.text_muted)
+                .child((index + 1).to_string()),
+        )
+        .child(
+            div()
+                .id(("players-board-title", index))
+                .test_support()
+                .w(px(32.))
+                .flex_none()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(palette.warning)
+                .children(entry.title.clone()),
+        )
+        .child(
+            div()
+                .id(("players-board-player", index))
+                .test_support()
+                .flex_1()
+                .min_w_0()
+                .child(player_link(
+                    ("players-board-name", index),
+                    name,
+                    palette.primary,
+                )),
+        )
+        .child(numeric(48.).child(entry.rating.round().to_string()))
+        .child(
+            numeric(40.)
+                .id(("players-board-change", index))
+                // Lichess's progress counts games, not days.
+                .tooltip(|window, cx| {
+                    gpui_kit::component::tooltip::Tooltip::new(
+                        "Rating change over the last 12 games",
+                    )
+                    .build(window, cx)
+                })
+                .text_size(px(12.))
+                .text_color(if progress > 0. {
+                    palette.success
+                } else if progress < 0. {
+                    palette.error
+                } else {
+                    palette.text_muted
+                })
+                .child(match progress {
+                    p if p > 0. => format!("+{p}"),
+                    p if p < 0. => p.to_string(),
+                    _ => String::new(),
+                }),
+        )
+        .into_any_element()
 }
 
 /// Labelled values, one a row, each label at the left and its value at the right.

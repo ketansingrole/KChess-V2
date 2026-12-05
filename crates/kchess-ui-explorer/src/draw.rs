@@ -3,6 +3,14 @@
 
 use super::*;
 
+/// What every tile of the moves' grid shares: the position, its games and the tiles' width.
+#[derive(Clone, Copy)]
+struct TileGrid<'a> {
+    fen: &'a str,
+    total: u64,
+    tile: Pixels,
+}
+
 /// A tablebase result in words, from the side to move's view or (`opponent`) the other's.
 pub(super) fn category(value: &str, opponent: bool) -> String {
     let value = if opponent {
@@ -327,112 +335,7 @@ impl PositionExplorer {
         let moves = &result.saved.moves;
         let tablebase = result.saved.kind == PositionLookupKind::Tablebase;
         if self.layout == Layout::Grid {
-            let fen = result.saved.fen.clone();
-            let total = result
-                .saved
-                .total
-                .map(|n| n.max(0) as u64)
-                .filter(|total| *total > 0)
-                .unwrap_or_else(|| moves.iter().map(games).sum());
-            let width = self.area.size().width;
-            let (columns, tile) = widgets::columns(width.max(TILE_MIN), TILE_MIN, TILE_GAP);
-            let mut shown = std::collections::HashSet::new();
-            let tiles: Vec<AnyElement> = moves
-                .iter()
-                .enumerate()
-                .map(|(index, entry)| {
-                    let (uci, san) = (entry.uci.clone(), entry.san.clone());
-                    let next =
-                        kchess_domain::replay::replay_positions(&fen, std::slice::from_ref(&uci))
-                            .get(1)
-                            .map_or_else(|| fen.clone(), |position| position.fen.clone());
-                    let share = if total == 0 {
-                        0
-                    } else {
-                        (100. * games(entry) as f64 / total as f64).round() as u64
-                    };
-                    let opening = self.moves.as_ref().and_then(|moves| {
-                        let line: Vec<String> =
-                            moves.iter().cloned().chain([uci.clone()]).collect();
-                        kchess_domain::training::openings::opening_at(
-                            "standard",
-                            STANDARD_FEN,
-                            &line,
-                            line.len() as f64,
-                        )
-                        .map(|opening| opening.name)
-                    });
-                    let board = self.preview(&next, &uci, cx);
-                    shown.insert(format!("{next} {uci}"));
-                    let label = match &opening {
-                        Some(name) => format!("{san}, {name}"),
-                        None => san.clone(),
-                    };
-                    v_flex()
-                        .id(("explorer-tile", index))
-                        .test_support()
-                        .role(Role::Button)
-                        .keyboard_focus(palette.primary)
-                        .w(tile)
-                        .gap(px(4.))
-                        .p(px(6.))
-                        .border_1()
-                        .border_color(palette.border)
-                        .rounded(radii::BOX)
-                        .text_size(px(13.))
-                        .cursor_pointer()
-                        .pressable(palette)
-                        .aria_label(label)
-                        .on_click(
-                            cx.listener(move |_, _, _, cx| {
-                                cx.emit(ExplorerEvent::Play(uci.clone()))
-                            }),
-                        )
-                        .child(div().w_full().h(tile - px(14.)).child(board))
-                        .child(
-                            h_flex()
-                                .justify_between()
-                                .items_baseline()
-                                .gap(px(8.))
-                                .child(div().font_weight(FontWeight::MEDIUM).child(
-                                    crate::notation::shown(&san, &crate::notation::figurine(cx)),
-                                ))
-                                .child(
-                                    div()
-                                        .text_size(px(12.))
-                                        .text_color(palette.text_muted)
-                                        .child(format!("{share}%")),
-                                ),
-                        )
-                        .children(opening.map(|name| {
-                            div()
-                                .text_size(px(12.))
-                                .text_color(palette.text_muted)
-                                .truncate()
-                                .child(name)
-                        }))
-                        .child(h_flex().child(result_bar(entry, 20, palette)))
-                        .into_any_element()
-                })
-                .collect();
-            // Boards of positions no longer shown are let go: each position stepped through
-            // added a board per move, for as long as the page was open.
-            self.previews.retain(|key| shown.contains(key));
-            let mut rows = Vec::new();
-            let mut tiles = tiles.into_iter().peekable();
-            while tiles.peek().is_some() {
-                rows.push(
-                    h_flex()
-                        .gap(TILE_GAP)
-                        .items_start()
-                        .children(tiles.by_ref().take(columns)),
-                );
-            }
-            return v_flex()
-                .w_full()
-                .gap(TILE_GAP)
-                .children(rows)
-                .into_any_element();
+            return self.render_move_tiles(result, cx, palette);
         }
         let figurine = crate::notation::figurine(cx);
         let (fen, variant) = (&result.saved.fen, self.variant.unwrap_or_default());
@@ -491,6 +394,140 @@ impl PositionExplorer {
                     })
             }))
             .into_any_element()
+    }
+
+    /// The moves as a grid of boards, each the position its move reaches.
+    fn render_move_tiles(
+        &mut self,
+        result: &PositionLookup,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        let moves = &result.saved.moves;
+        let fen = result.saved.fen.clone();
+        let total = result
+            .saved
+            .total
+            .map(|n| n.max(0) as u64)
+            .filter(|total| *total > 0)
+            .unwrap_or_else(|| moves.iter().map(games).sum());
+        let width = self.area.size().width;
+        let (columns, tile) = widgets::columns(width.max(TILE_MIN), TILE_MIN, TILE_GAP);
+        let grid = TileGrid {
+            fen: &fen,
+            total,
+            tile,
+        };
+        let mut shown = std::collections::HashSet::new();
+        let tiles: Vec<AnyElement> = moves
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| {
+                let (element, key) = self.move_tile(index, entry, &grid, cx, palette);
+                shown.insert(key);
+                element
+            })
+            .collect();
+        // Boards of positions no longer shown are let go: each position stepped through
+        // added a board per move, for as long as the page was open.
+        self.previews.retain(|key| shown.contains(key));
+        let mut rows = Vec::new();
+        let mut tiles = tiles.into_iter().peekable();
+        while tiles.peek().is_some() {
+            rows.push(
+                h_flex()
+                    .gap(TILE_GAP)
+                    .items_start()
+                    .children(tiles.by_ref().take(columns)),
+            );
+        }
+        v_flex()
+            .w_full()
+            .gap(TILE_GAP)
+            .children(rows)
+            .into_any_element()
+    }
+
+    /// One move's tile in the grid: its board, its share of the games, its opening and results;
+    /// with the key of the board it shows.
+    fn move_tile(
+        &mut self,
+        index: usize,
+        entry: &LookupMove,
+        grid: &TileGrid,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> (AnyElement, String) {
+        let TileGrid { fen, total, tile } = *grid;
+        let (uci, san) = (entry.uci.clone(), entry.san.clone());
+        let next = kchess_domain::replay::replay_positions(fen, std::slice::from_ref(&uci))
+            .get(1)
+            .map_or_else(|| fen.to_string(), |position| position.fen.clone());
+        let share = if total == 0 {
+            0
+        } else {
+            (100. * games(entry) as f64 / total as f64).round() as u64
+        };
+        let opening = self.moves.as_ref().and_then(|moves| {
+            let line: Vec<String> = moves.iter().cloned().chain([uci.clone()]).collect();
+            kchess_domain::training::openings::opening_at(
+                "standard",
+                STANDARD_FEN,
+                &line,
+                line.len() as f64,
+            )
+            .map(|opening| opening.name)
+        });
+        let board = self.preview(&next, &uci, cx);
+        let key = format!("{next} {uci}");
+        let label = match &opening {
+            Some(name) => format!("{san}, {name}"),
+            None => san.clone(),
+        };
+        let element = v_flex()
+            .id(("explorer-tile", index))
+            .test_support()
+            .role(Role::Button)
+            .keyboard_focus(palette.primary)
+            .w(tile)
+            .gap(px(4.))
+            .p(px(6.))
+            .border_1()
+            .border_color(palette.border)
+            .rounded(radii::BOX)
+            .text_size(px(13.))
+            .cursor_pointer()
+            .pressable(palette)
+            .aria_label(label)
+            .on_click(cx.listener(move |_, _, _, cx| cx.emit(ExplorerEvent::Play(uci.clone()))))
+            .child(div().w_full().h(tile - px(14.)).child(board))
+            .child(
+                h_flex()
+                    .justify_between()
+                    .items_baseline()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(crate::notation::shown(&san, &crate::notation::figurine(cx))),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(palette.text_muted)
+                            .child(format!("{share}%")),
+                    ),
+            )
+            .children(opening.map(|name| {
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .truncate()
+                    .child(name)
+            }))
+            .child(h_flex().child(result_bar(entry, 20, palette)))
+            .into_any_element();
+        (element, key)
     }
 
     fn render_games(
@@ -593,21 +630,19 @@ impl PositionExplorer {
     }
 }
 
-impl Render for PositionExplorer {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *cx.global::<Palette>();
-        let prefs = self.shown_prefs(cx);
-        let kinds: Vec<PositionLookupKind> = KINDS
-            .into_iter()
-            .filter(|kind| self.layout.offers(*kind))
-            .filter(|kind| self.answers(*kind))
-            .collect();
+impl PositionExplorer {
+    /// The explorer's head: which lookup it shows, its filters' button and what the numbers mean.
+    fn render_head(
+        &self,
+        prefs: &Prefs,
+        kinds: Vec<PositionLookupKind>,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> Div {
         let chosen = kinds
             .iter()
             .position(|kind| *kind == prefs.kind)
             .unwrap_or_default();
-        let needs_player = self.needs_player(cx);
-        let needs_database = self.needs_database(cx);
         let about = if prefs.kind == PositionLookupKind::Database {
             "From a game database on this computer. Statistics describe games, not move quality."
         } else {
@@ -626,7 +661,7 @@ impl Render for PositionExplorer {
                     .ok();
             }
         };
-        let head = h_flex()
+        h_flex()
             .flex_wrap()
             .gap(px(8.))
             .child(widgets::pills(
@@ -643,7 +678,7 @@ impl Render for PositionExplorer {
                 chosen,
                 choose_kind,
                 true,
-                &palette,
+                palette,
             ))
             .when(
                 !matches!(
@@ -675,7 +710,165 @@ impl Render for PositionExplorer {
                         Tooltip::new(about).max_w(px(280.)).build(window, cx)
                     })
                     .child(icon("info").size(px(14.))),
-            );
+            )
+    }
+
+    /// A lookup's answer: its heading and count, the tablebase's DTZ, when it was saved, its
+    /// moves and its games.
+    fn render_result(
+        &mut self,
+        result: &PositionLookup,
+        prefs: &Prefs,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> Div {
+        let total = result.saved.total.filter(|total| *total > 0);
+        let fetched = crate::dates::local_format(result.saved.fetched_at as f64, "%b %-d, %Y");
+        let empty = result.saved.moves.is_empty();
+        v_flex()
+            .gap(px(8.))
+            .text_size(px(13.))
+            .child(
+                h_flex()
+                    .gap(px(4.))
+                    .child(self.heading(result, prefs, cx))
+                    .children(total.map(|total| {
+                        div()
+                            .text_color(palette.text_muted)
+                            .child(format!("· {} games", widgets::format_count(total as f64)))
+                    })),
+            )
+            .when(result.saved.kind == PositionLookupKind::Tablebase, |body| {
+                let dtz = result
+                    .saved
+                    .dtz
+                    .flatten()
+                    .map_or_else(|| "unknown".to_string(), |dtz| dtz.to_string());
+                body.child(
+                    div()
+                        .id("tablebase-dtz")
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .underline()
+                        .tooltip(|window, cx| {
+                            Tooltip::new(
+                                "Plies to a pawn move or capture; not distance to mate. \
+                                 Cursed wins and blessed losses account for the fifty-move rule.",
+                            )
+                            .build(window, cx)
+                        })
+                        .child(format!("DTZ {dtz}")),
+                )
+            })
+            .when(result.cached, |body| {
+                body.child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .child(format!(
+                            "{} · {fetched}",
+                            result.message.as_deref().unwrap_or("Saved lookup")
+                        )),
+                )
+            })
+            .when(empty, |body| body.child("No moves found for this position"))
+            .child(self.render_moves(result, cx, palette))
+            .children(self.render_games(result, cx, palette))
+    }
+
+    /// The list's Look up button and its Follow moves switch.
+    fn render_lookup_bar(&self, prefs: &Prefs, disabled: bool, cx: &mut Context<Self>) -> Div {
+        h_flex()
+            .flex_wrap()
+            .gap(px(12.))
+            .text_size(px(13.))
+            .child(
+                Button::new("explorer-lookup")
+                    .xsmall()
+                    .min_h(px(24.))
+                    .outline()
+                    .icon(icon("search"))
+                    .label("Look up this position")
+                    .loading(self.busy)
+                    .disabled(disabled)
+                    .on_click(
+                        cx.listener(|this, _, window, cx| {
+                            this.lookup(None, true, Some(window), cx)
+                        }),
+                    ),
+            )
+            .child(widgets::labelled_switch(
+                "explorer-follow",
+                "Follow moves",
+                prefs.follow,
+                false,
+                {
+                    let explorer = cx.entity().downgrade();
+                    move |on, _, cx| {
+                        let on = *on;
+                        explorer
+                            .update(cx, |this, cx| {
+                                this.update_prefs(cx, |prefs| prefs.follow = on);
+                                if on {
+                                    this.lookup(None, false, None, cx);
+                                }
+                            })
+                            .ok();
+                    }
+                },
+            ))
+    }
+
+    /// The last lookup's failure: Connect Lichess with no account, else its message, with Try
+    /// again in the grid.
+    fn render_failure(
+        &self,
+        failure: &CoreError,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        if failure.kind == Some(ErrorKind::Login) {
+            // The account is the way out, here rather than in Settings.
+            return h_flex()
+                .id("explorer-signed-out")
+                .flex_wrap()
+                .gap(px(8.))
+                .text_size(px(13.))
+                .text_color(palette.text_muted)
+                .child("No Lichess account connected")
+                .child(widgets::connect_lichess("explorer-connect", cx).small())
+                .into_any_element();
+        }
+        // The list has its own Look up beside the switch; the grid only this.
+        if self.layout == Layout::List {
+            return div()
+                .text_size(px(13.))
+                .text_color(palette.error)
+                .child(failure.message.clone())
+                .into_any_element();
+        }
+        widgets::retry_line(
+            "explorer-retry",
+            failure.message.clone(),
+            palette.error,
+            cx.listener(|this, _, window, cx| this.lookup(None, true, Some(window), cx)),
+        )
+        .into_any_element()
+    }
+}
+
+impl Render for PositionExplorer {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = *cx.global::<Palette>();
+        let prefs = self.shown_prefs(cx);
+        let kinds: Vec<PositionLookupKind> = KINDS
+            .into_iter()
+            .filter(|kind| self.layout.offers(*kind))
+            .filter(|kind| self.answers(*kind))
+            .collect();
+        let needs_player = self.needs_player(cx);
+        let needs_database = self.needs_database(cx);
+        let head = self.render_head(&prefs, kinds, cx, &palette);
         let status = if self.busy {
             Some(if prefs.kind == PositionLookupKind::Player {
                 "Indexing the player’s games — this can take a while the first time…"
@@ -686,60 +879,7 @@ impl Render for PositionExplorer {
             None
         };
         let result = self.result.clone();
-        let body = result.map(|result| {
-            let total = result.saved.total.filter(|total| *total > 0);
-            let fetched = crate::dates::local_format(result.saved.fetched_at as f64, "%b %-d, %Y");
-            let empty = result.saved.moves.is_empty();
-            v_flex()
-                .gap(px(8.))
-                .text_size(px(13.))
-                .child(
-                    h_flex()
-                        .gap(px(4.))
-                        .child(self.heading(&result, &prefs, cx))
-                        .children(total.map(|total| {
-                            div()
-                                .text_color(palette.text_muted)
-                                .child(format!("· {} games", widgets::format_count(total as f64)))
-                        })),
-                )
-                .when(result.saved.kind == PositionLookupKind::Tablebase, |body| {
-                    let dtz = result
-                        .saved
-                        .dtz
-                        .flatten()
-                        .map_or_else(|| "unknown".to_string(), |dtz| dtz.to_string());
-                    body.child(
-                        div()
-                            .id("tablebase-dtz")
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .underline()
-                            .tooltip(|window, cx| {
-                                Tooltip::new(
-                                    "Plies to a pawn move or capture; not distance to mate. \
-                                     Cursed wins and blessed losses account for the fifty-move rule.",
-                                )
-                                .build(window, cx)
-                            })
-                            .child(format!("DTZ {dtz}")),
-                    )
-                })
-                .when(result.cached, |body| {
-                    body.child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(format!(
-                                "{} · {fetched}",
-                                result.message.as_deref().unwrap_or("Saved lookup")
-                            )),
-                    )
-                })
-                .when(empty, |body| body.child("No moves found for this position"))
-                .child(self.render_moves(&result, cx, &palette))
-                .children(self.render_games(&result, cx, &palette))
-        });
+        let body = result.map(|result| self.render_result(&result, &prefs, cx, &palette));
         v_flex()
             .relative()
             .w_full()
@@ -757,45 +897,7 @@ impl Render for PositionExplorer {
                 |explorer| explorer.child(self.render_filters(&prefs, cx, &palette)),
             )
             .when(self.layout == Layout::List, |explorer| {
-                explorer.child(
-                    h_flex()
-                        .flex_wrap()
-                        .gap(px(12.))
-                        .text_size(px(13.))
-                        .child(
-                            Button::new("explorer-lookup")
-                                .xsmall()
-                                .min_h(px(24.))
-                                .outline()
-                                .icon(icon("search"))
-                                .label("Look up this position")
-                                .loading(self.busy)
-                                .disabled(needs_player || needs_database)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.lookup(None, true, Some(window), cx)
-                                })),
-                        )
-                        .child(widgets::labelled_switch(
-                            "explorer-follow",
-                            "Follow moves",
-                            prefs.follow,
-                            false,
-                            {
-                                let explorer = cx.entity().downgrade();
-                                move |on, _, cx| {
-                                    let on = *on;
-                                    explorer
-                                        .update(cx, |this, cx| {
-                                            this.update_prefs(cx, |prefs| prefs.follow = on);
-                                            if on {
-                                                this.lookup(None, false, None, cx);
-                                            }
-                                        })
-                                        .ok();
-                                }
-                            },
-                        )),
-                )
+                explorer.child(self.render_lookup_bar(&prefs, needs_player || needs_database, cx))
             })
             .when(needs_player, |explorer| {
                 explorer.child(widgets::hint(
@@ -804,35 +906,11 @@ impl Render for PositionExplorer {
                 ))
             })
             .children(status.map(|status| widgets::loading(status, &palette)))
-            .children(self.failure.as_ref().map(|failure| {
-                if failure.kind == Some(ErrorKind::Login) {
-                    // The account is the way out, here rather than in Settings.
-                    return h_flex()
-                        .id("explorer-signed-out")
-                        .flex_wrap()
-                        .gap(px(8.))
-                        .text_size(px(13.))
-                        .text_color(palette.text_muted)
-                        .child("No Lichess account connected")
-                        .child(widgets::connect_lichess("explorer-connect", cx).small())
-                        .into_any_element();
-                }
-                // The list has its own Look up beside the switch; the grid only this.
-                if self.layout == Layout::List {
-                    return div()
-                        .text_size(px(13.))
-                        .text_color(palette.error)
-                        .child(failure.message.clone())
-                        .into_any_element();
-                }
-                widgets::retry_line(
-                    "explorer-retry",
-                    failure.message.clone(),
-                    palette.error,
-                    cx.listener(|this, _, window, cx| this.lookup(None, true, Some(window), cx)),
-                )
-                .into_any_element()
-            }))
+            .children(
+                self.failure
+                    .as_ref()
+                    .map(|failure| self.render_failure(failure, cx, &palette)),
+            )
             .children(body)
     }
 }
