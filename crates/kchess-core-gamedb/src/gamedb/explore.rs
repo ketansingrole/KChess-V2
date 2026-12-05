@@ -285,7 +285,7 @@ impl Tally for HashMap<u16, Stats> {
 
 /// A game that reached a position, with what a list of them is sorted by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Reached {
+pub(crate) struct Reached {
     pub id: i64,
     pub rating: Option<i64>,
     pub date: i64,
@@ -341,7 +341,7 @@ fn read_game(row: &rusqlite::Row<'_>, batch: &mut Batch) -> Result<()> {
     let start = batch.moves.len();
     let moves = row.get_ref(2).sql()?.as_blob();
     batch.moves.extend_from_slice(
-        moves.map_err(|e| CoreError::wrap("A game's moves could not be read", e))?,
+        moves.map_err(|e| CoreError::wrap("A game's moves could not be read.", e))?,
     );
     batch.games.push(Game {
         id: row.get(0).sql()?,
@@ -769,12 +769,12 @@ fn reached_at(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) -> Result
 /// The games the last position search found, kept for its other pages and orders: they are
 /// found again only for another search, or once the database changed.
 #[derive(Default)]
-pub struct Listed(Mutex<Option<(String, std::sync::Arc<Vec<Reached>>)>>);
+pub(crate) struct Listed(Mutex<Option<(String, std::sync::Arc<Vec<Reached>>)>>);
 
 impl Listed {
     /// Forgets the games kept: their database was removed or written afresh, and a file written
     /// again counts its imports from the first, so the key alone would not tell.
-    pub fn forget(&self) {
+    pub(crate) fn forget(&self) {
         lock(&self.0).take();
     }
 }
@@ -792,7 +792,7 @@ pub(crate) fn ids_at(db: &Connection, query: &GameDbQuery, stop: &AtomicBool) ->
 
 /// One page of the games `query` matches that reached its position or that its deep filters
 /// keep, in its order.
-pub fn games_at(
+pub(crate) fn games_at(
     db: &Connection,
     query: &GameDbQuery,
     listed: &Listed,
@@ -872,7 +872,7 @@ fn listed(db: &Connection, game: i64, san: String) -> Result<Option<ExplorerGame
 
 /// The position `fen` looked up in database `database` (open as `db`) with `options`' filters;
 /// `now` is the lookup's time. Set, `stop` ends a lookup that replays games early.
-pub fn lookup(
+pub(crate) fn lookup(
     db: &Connection,
     database: &str,
     fen: &str,

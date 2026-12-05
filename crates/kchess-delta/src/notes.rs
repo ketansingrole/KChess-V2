@@ -25,9 +25,9 @@ pub const NEXT_README: &str = "README.md";
 pub const UNRELEASED: &str = "Unreleased";
 /// The longest item, title and text together: a player reads a line at a glance, and skips a
 /// longer one however much it holds.
-pub const MAX_ITEM: usize = 280;
+pub(crate) const MAX_ITEM: usize = 280;
 /// The longest summary: a few sentences on what the release is about.
-pub const MAX_SUMMARY: usize = 400;
+pub(crate) const MAX_SUMMARY: usize = 400;
 
 /// The group an item is listed in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -62,7 +62,7 @@ impl Kind {
 /// The item a file in [`NEXT`] holds: its group, from its name (`<name>.added.md`, `.changed.md`
 /// or `.fixed.md`), and its sentence as one `- ` line. Refused when the name names no group, or
 /// the file holds no sentence, more than one item, or a heading.
-pub fn next_item(name: &str, text: &str) -> Result<(Kind, String), String> {
+pub(crate) fn next_item(name: &str, text: &str) -> Result<(Kind, String), String> {
     let kind = name
         .strip_suffix(".md")
         .and_then(|stem| stem.rsplit_once('.'))
@@ -235,7 +235,7 @@ pub struct Item {
 
 impl Item {
     /// The characters a player reads.
-    pub fn length(&self) -> usize {
+    pub(crate) fn length(&self) -> usize {
         self.title.as_deref().unwrap_or_default().chars().count() + self.text.chars().count()
     }
 }
@@ -359,7 +359,7 @@ fn item_of(text: &str) -> Item {
 }
 
 /// `text` with each Markdown link `[label](target)` as its label.
-pub fn unlink(text: &str) -> String {
+pub(crate) fn unlink(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(open) = rest.find('[') {

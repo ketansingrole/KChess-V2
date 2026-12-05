@@ -53,7 +53,7 @@ pub fn failure(cause: &rusqlite::Error) -> CoreError {
 
 /// A JSON number bound as SQL: a whole number as an integer, any other as a real, and anything
 /// that is no number as NULL.
-pub fn number(value: Option<&serde_json::Value>) -> rusqlite::types::Value {
+pub(crate) fn number(value: Option<&serde_json::Value>) -> rusqlite::types::Value {
     use rusqlite::types::Value as Sql;
     match value.and_then(serde_json::Value::as_f64) {
         Some(n) if n.fract() == 0.0 && n.abs() < 9.0e15 => Sql::Integer(n as i64),
@@ -63,7 +63,8 @@ pub fn number(value: Option<&serde_json::Value>) -> rusqlite::types::Value {
 }
 
 /// Runs `work` inside `BEGIN IMMEDIATE`, committing on success and rolling back on any failure.
-/// The caller sees the failure that ended the work; a ROLLBACK that fails too is appended to it.
+/// The caller sees the failure that ended the work; a ROLLBACK that fails too joins its cause, for
+/// the log (`CoreError::with_rollback_failure`).
 pub fn transaction<T>(db: &Connection, work: impl FnOnce() -> Result<T>) -> Result<T> {
     db.execute_batch("BEGIN IMMEDIATE").sql()?;
     match work().and_then(|value| db.execute_batch("COMMIT").sql().map(|()| value)) {
@@ -138,7 +139,7 @@ pub struct LaneMessages {
 }
 
 /// The most a file's write-ahead log keeps on disk once a checkpoint has emptied it.
-pub const WAL_KEPT: i64 = 4 * 1024 * 1024;
+pub(crate) const WAL_KEPT: i64 = 4 * 1024 * 1024;
 
 /// How a lane's connection lets go of its file. Closed, a WAL connection checkpoints its log into
 /// the database and flushes both to disk. On a loaded Windows runner one flush took 1.3 to 1.4 s
@@ -326,7 +327,7 @@ impl Lane {
     }
 
     /// The lane's admission, held until the permit drops: no other async call runs meanwhile.
-    pub async fn hold(&self) -> Result<OwnedSemaphorePermit> {
+    pub(crate) async fn hold(&self) -> Result<OwnedSemaphorePermit> {
         Arc::clone(&self.execution)
             .acquire_owned()
             .await
@@ -350,7 +351,7 @@ impl Lane {
     }
 
     /// Releases the file; the next call opens it again (unless the lane is closed).
-    pub fn release(&self) {
+    pub(crate) fn release(&self) {
         usable_connection(&self.connection, self.host.as_ref(), self.scope).take();
     }
 
@@ -496,7 +497,8 @@ mod tests {
         }))
     }
 
-    /// A ROLLBACK that fails must not hide why the work failed: the cause comes first.
+    /// A ROLLBACK that fails must not hide why the work failed: the person reads that, and the
+    /// failed rollback joins its cause in the log.
     #[test]
     fn a_failed_rollback_is_added_to_the_cause_not_put_in_its_place() {
         let db = Connection::open_in_memory().expect("open");
@@ -506,10 +508,13 @@ mod tests {
             Err(CoreError::new("disk failure"))
         })
         .expect_err("the work failed");
+        assert_eq!(failed.message, "disk failure");
         assert!(
-            failed.message.starts_with("disk failure; rollback failed:"),
-            "{}",
-            failed.message
+            failed
+                .detail
+                .as_deref()
+                .is_some_and(|detail| detail.starts_with("rollback failed:")),
+            "{failed:#}"
         );
         let failed = transaction(&db, || -> Result<()> { Err(CoreError::new("refused")) })
             .expect_err("the work failed");

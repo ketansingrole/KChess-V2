@@ -40,14 +40,15 @@ const TEMPLATE: &str = r##"{
 "##;
 
 /// The folder custom theme files are read from.
-pub fn dir(data_dir: &Path) -> PathBuf {
+pub(crate) fn dir(data_dir: &Path) -> PathBuf {
     data_dir.join("themes")
 }
 
 /// Every valid theme file; a bad file is reported, never fatal.
-pub fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomThemeReport> {
+pub(crate) fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomThemeReport> {
     let dir = dir(data_dir);
-    std::fs::create_dir_all(&dir).map_err(|e| CoreError::wrap("The themes folder", e))?;
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| CoreError::wrap("Could not open the themes folder.", e))?;
     let template = dir.join("_template.json");
     if !template.exists() {
         host.log(
@@ -56,10 +57,10 @@ pub fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomThemeRepo
             "Theme template is missing, creating it.",
         );
         std::fs::write(&template, TEMPLATE)
-            .map_err(|e| CoreError::wrap("The theme template", e))?;
+            .map_err(|e| CoreError::wrap("Could not create the theme template.", e))?;
     }
     let mut files: Vec<String> = std::fs::read_dir(&dir)
-        .map_err(|e| CoreError::wrap("The themes folder", e))?
+        .map_err(|e| CoreError::wrap("Could not open the themes folder.", e))?
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .filter(|name| name.ends_with(".json") && !name.starts_with('_') && !name.starts_with('.'))
         .collect();

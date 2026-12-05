@@ -13,7 +13,7 @@ pub struct PinnedRelease {
 
 /// The Stockfish KChess packages, checked 2026-11-06 against the files GitHub served. Move it to
 /// a newer release by updating the tag and every digest together.
-pub const SHIPPED: PinnedRelease = PinnedRelease {
+pub(crate) const SHIPPED: PinnedRelease = PinnedRelease {
     tag: "sf_19",
     assets: &[
         (

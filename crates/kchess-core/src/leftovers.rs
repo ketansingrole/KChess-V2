@@ -7,7 +7,7 @@
 use std::path::Path;
 
 /// Chromium's files and folders in an Electron app's profile.
-pub const NAMES: &[&str] = &[
+pub(crate) const NAMES: &[&str] = &[
     "blob_storage",
     "Cache",
     "Code Cache",
@@ -50,7 +50,7 @@ pub const NAMES: &[&str] = &[
 ];
 
 /// The bytes they take in `profile`. It reads the file system: call it off the async workers.
-pub fn bytes(profile: &Path) -> u64 {
+pub(crate) fn bytes(profile: &Path) -> u64 {
     NAMES.iter().fold(0u64, |total, name| {
         total.saturating_add(kchess_host::disk::folder_bytes(&profile.join(name)))
     })
@@ -59,7 +59,7 @@ pub fn bytes(profile: &Path) -> u64 {
 /// Remove them from `profile`, links not followed. Every one is tried; the first failure is
 /// returned, and what could be removed is gone. It writes the file system: call it off the
 /// async workers.
-pub fn remove(profile: &Path) -> std::io::Result<()> {
+pub(crate) fn remove(profile: &Path) -> std::io::Result<()> {
     let mut first = None;
     for name in NAMES {
         let path = profile.join(name);

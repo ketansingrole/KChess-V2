@@ -104,7 +104,7 @@ fn date(cursor: &mut Cursor, expanded: bool) -> Option<i64> {
 }
 
 /// Days since 1970-01-01 of a `YYYY-MM-DD` calendar day (ASCII digits, exactly that shape).
-pub fn day_number(day: &str) -> Option<i64> {
+pub(crate) fn day_number(day: &str) -> Option<i64> {
     let mut cursor = Cursor(day.as_bytes());
     let days = date(&mut cursor, false)?;
     cursor.done().then_some(days)

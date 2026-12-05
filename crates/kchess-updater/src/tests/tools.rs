@@ -130,7 +130,9 @@ fn gone() -> u32 {
     id
 }
 
-/// Wait until `path` exists, as a program started in the background writes it.
+/// Wait until `path` exists, as a program started in the background writes it. A stand-in that
+/// writes what it was given writes it beside and renames it in, so it appears whole: a file
+/// read as soon as `echo` made it was once still empty (CI, 2026-12-05).
 #[cfg(all(unix, not(target_os = "macos")))]
 fn appears(path: &Path) -> bool {
     let started = std::time::Instant::now();
@@ -249,7 +251,7 @@ fn a_windows_program_is_signed_as_powershell_says() {
     script(
         &folder.join("powershell"),
         &format!(
-            r#"echo "$@" > '{args}'
+            r#"echo "$@" > '{args}.part' && mv '{args}.part' '{args}'
 case "$KCHESS_SIGNED" in
 *signed*) printf 'Valid\r\nCN=Ketan Singrole\r\n';;
 *) printf 'NotSigned\r\n\r\n';;
@@ -378,7 +380,10 @@ fn the_app_reopens_once_the_old_one_has_gone() {
     let opened = folder.join("opened");
     let app = script(
         &folder.join("KChess.AppImage"),
-        &format!("echo \"$@\" > '{}'", opened.display()),
+        &format!(
+            "echo \"$@\" > '{0}.part' && mv '{0}.part' '{0}'",
+            opened.display()
+        ),
     );
     let mut waiting = std::process::Command::new("sleep")
         .arg("30")
@@ -415,7 +420,7 @@ fn each_package_is_installed_its_own_way() {
     let installer = script(
         &folder.join("KChess-2026.11.1-win-x64.exe"),
         &format!(
-            r#"exec 9<&0 0</dev/null; echo "$@" > '{args}'
+            r#"exec 9<&0 0</dev/null; echo "$@" > '{args}.part' && mv '{args}.part' '{args}'
 while [ ! -e '{release}' ]; do sleep 0.02; done"#,
             args = args.display(),
             release = release.display()
@@ -459,7 +464,7 @@ while [ ! -e '{release}' ]; do sleep 0.02; done"#,
     script(
         &folder.join("pkexec"),
         &format!(
-            r#"echo "$@" > '{asked}'
+            r#"echo "$@" > '{asked}.part' && mv '{asked}.part' '{asked}'
 case "$3" in *refused*) exit 1;; esac"#,
             asked = asked.display()
         ),

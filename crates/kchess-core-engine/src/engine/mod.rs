@@ -30,7 +30,7 @@ pub mod uci;
 
 /// How a status becomes the process that runs it. The default runs the engine
 /// `status` names; tests substitute a scripted engine.
-pub type CommandFactory = Arc<dyn Fn(&EngineStatus) -> Command + Send + Sync>;
+pub(crate) type CommandFactory = Arc<dyn Fn(&EngineStatus) -> Command + Send + Sync>;
 
 /// What the engine services share with the core: the host, the process registry, the engine
 /// budget, and where engines are found.

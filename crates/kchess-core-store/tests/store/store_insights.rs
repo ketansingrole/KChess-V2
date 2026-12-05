@@ -49,7 +49,7 @@ fn insights(store: &Store) -> Value {
                 c.host,
                 c.db,
                 &insights_query(&json!({ "account": "Alice" })),
-                kchess_core_store::time::now_ms() as f64,
+                kchess_core_base::time::now_ms() as f64,
             )
         })
         .expect("insights")
@@ -279,7 +279,7 @@ fn variant_games_are_counted_apart_from_standard_chess() {
                     c.host,
                     c.db,
                     &insights_query(&json!({ "account": "Alice", "variant": variant })),
-                    kchess_core_store::time::now_ms() as f64,
+                    kchess_core_base::time::now_ms() as f64,
                 )
             })
             .expect("insights")

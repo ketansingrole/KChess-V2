@@ -300,6 +300,40 @@ fn describe(arena: &TournamentSummary) -> String {
 }
 
 impl TournamentsPage {
+    /// The arenas the schedule shows: every one listed, or only those the account may join.
+    fn shown_arenas(&self) -> Vec<TournamentSummary> {
+        self.list.as_ref().map_or_else(Vec::new, |list| {
+            list.arenas
+                .iter()
+                .filter(|arena| !self.playable_only || arena.playable)
+                .cloned()
+                .collect()
+        })
+    }
+
+    /// The schedule's scale, in pixels a minute, for the width its box was last laid out at.
+    fn per_minute(&self) -> f64 {
+        let box_width = f64::from(self.schedule_area.size().width.as_f32());
+        (box_width / VISIBLE_SPAN).clamp(MIN_PX_PER_MINUTE, MAX_PX_PER_MINUTE)
+    }
+
+    /// Open the schedule on now, once: when there are arenas to show and the box's width (and
+    /// so the scale) is known. Called where either is learned: the list's arrival, the filter,
+    /// the box's measure, an event closed back to the schedule.
+    pub(super) fn open_on_now(&mut self) {
+        let arenas = self.shown_arenas();
+        if self.scrolled_to_now || arenas.is_empty() || self.schedule_area.size().width <= px(0.) {
+            return;
+        }
+        self.scrolled_to_now = true;
+        let now = kchess_games::now_ms();
+        let (start, _) = range(&arenas, now);
+        let per_minute = self.per_minute();
+        let x = ((minute_of(now) - start) / MINUTE * per_minute) as f32;
+        let offset = (x - 30. * per_minute as f32).max(0.);
+        self.schedule.set_offset(point(px(-offset), px(0.)));
+    }
+
     pub(super) fn schedule_view(
         &mut self,
         _: &mut Window,
@@ -309,21 +343,7 @@ impl TournamentsPage {
         let mut body = v_flex().gap(px(12.));
         // With nothing listed, the failure takes the list's place, with the way to ask again.
         if let (None, Some(error)) = (&self.list, self.loading.error()) {
-            return widgets::card(palette)
-                .id("tournaments-error")
-                .test_support()
-                .child(
-                    widgets::empty_state(icon("triangle-alert"), error.clone(), None, palette)
-                        .child(
-                            h_flex().justify_center().mt(px(8.)).child(
-                                widgets::try_again("tournaments-try-again")
-                                    .loading(self.loading.busy())
-                                    .disabled(self.loading.busy())
-                                    .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
-                            ),
-                        ),
-                )
-                .into_any_element();
+            return self.schedule_error(error.clone(), cx, palette);
         }
         if let Some(error) = self.loading.error() {
             body = body.child(
@@ -345,12 +365,7 @@ impl TournamentsPage {
                 })
                 .into_any_element();
         };
-        let arenas: Vec<TournamentSummary> = list
-            .arenas
-            .iter()
-            .filter(|arena| !self.playable_only || arena.playable)
-            .cloned()
-            .collect();
+        let arenas = self.shown_arenas();
         let swiss = self.swiss_list(list, cx, palette);
         if arenas.is_empty() {
             return match swiss {
@@ -361,35 +376,12 @@ impl TournamentsPage {
         }
         let now = kchess_games::now_ms();
         let (start, end) = range(&arenas, now);
-        let box_width = f64::from(self.schedule_area.size().width.as_f32());
-        let per_minute = (box_width / VISIBLE_SPAN).clamp(MIN_PX_PER_MINUTE, MAX_PX_PER_MINUTE);
+        let per_minute = self.per_minute();
         let x = move |time: f64| ((minute_of(time) - start) / MINUTE * per_minute) as f32;
         let width = x(end);
         let lanes = rows(&arenas, (start, end));
         let account = Self::account(cx);
-        // Open on now, once the box's width (and so the scale) is known.
-        if !self.scrolled_to_now && box_width > 0. {
-            self.scrolled_to_now = true;
-            let offset = (x(now) - 30. * per_minute as f32).max(0.);
-            self.schedule.set_offset(point(px(-offset), px(0.)));
-        }
-        let mut ticks = Vec::new();
-        let mut time = start;
-        while time <= end {
-            let local = crate::dates::local(time);
-            let hour = local.as_ref().is_some_and(|local| local.minute() == 0);
-            let label = local
-                .map(|local| {
-                    if hour {
-                        local.strftime("%-I:%M %p").to_string()
-                    } else {
-                        format!(":{:02}", local.minute())
-                    }
-                })
-                .unwrap_or_default();
-            ticks.push((x(time), hour, label));
-            time += 10. * MINUTE;
-        }
+        let ticks = ticks((start, end), x);
         let height = AXIS + 8. + lanes.len() as f32 * (ROW + ROW_GAP) + 10.;
         // How far the schedule is scrolled: a bar that began before it keeps its name in view
         // (`.timeline-label { position: sticky; left: 10px }`).
@@ -404,161 +396,157 @@ impl TournamentsPage {
                         index += 1;
                         let left = x(start_of(arena)).max(0.);
                         let right = x(end_of(arena).min(end));
-                        let id = arena.id.clone();
-                        let color = CATEGORIES
-                            .iter()
-                            .find(|(category, _, _)| *category == category_of(arena))
-                            .map_or(0x3a8a30, |(_, _, color)| *color);
-                        let joined = self.is_joined("arena", &id, account.as_deref(), cx);
-                        let finished = arena.status == TournamentStatus::Finished;
-                        let players = arena.nb_players.as_f64().unwrap_or_default();
-                        let sub = format!(
-                            "{} {}",
-                            control(&arena.clock),
-                            if arena.rated { "Rated" } else { "Casual" }
-                        );
+                        let joined = self.is_joined("arena", &arena.id, account.as_deref(), cx);
                         let pinned = (scrolled - left).max(0.).min((right - left - 40.).max(0.));
-                        h_flex()
-                            .id(("arena", index))
-                            .role(Role::Button)
-                            .keyboard_focus(palette.primary)
-                            .aria_label(describe(arena))
-                            .absolute()
-                            .left(px(left))
-                            .top(px(AXIS + 8. + row as f32 * (ROW + ROW_GAP)))
-                            .w(px((right - left).max(1.)))
-                            .h(px(ROW))
-                            .pl(px(8. + pinned))
-                            .pr(px(12.))
-                            .gap(px(8.))
-                            .overflow_hidden()
-                            .rounded(radii::BOX)
-                            .border_1()
-                            .border_color(tint(rgb(color).into(), 40.))
-                            .bg(tint(
-                                rgb(color).into(),
-                                if palette.dark { 32. } else { 16. },
-                            ))
-                            .text_color(palette.highlighted)
-                            .when(finished, |bar| bar.opacity(0.42))
-                            .cursor_pointer()
-                            .pressable_fade(0.9)
-                            .tooltip({
-                                let text = SharedString::from(describe(arena));
-                                move |window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(text.clone())
-                                        .build(window, cx)
-                                }
-                            })
-                            .on_click(
-                                cx.listener(move |this, _, _, cx| {
-                                    this.show_event("arena", &id, cx)
-                                }),
-                            )
-                            .child(perf_icon(arena).size(px(22.)).flex_none())
-                            .child(
-                                v_flex()
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .text_size(px(14.))
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .truncate()
-                                            .child(arena.name.clone()),
-                                    )
-                                    .child(
-                                        h_flex()
-                                            .gap(px(4.))
-                                            .text_size(px(13.))
-                                            .opacity(0.9)
-                                            .child(div().truncate().child(sub))
-                                            // "· 👤 23": the count after its icon.
-                                            .when(players > 0., |line| {
-                                                line.child("·")
-                                                    .child(icon("user").size(px(12.)))
-                                                    .child(format!("{players}"))
-                                            })
-                                            .when(joined, |line| {
-                                                line.child(icon("check").size(px(12.)))
-                                            }),
-                                    ),
-                            )
-                            .into_any_element()
+                        self.schedule_bar(
+                            arena,
+                            (index, row),
+                            (left, right, pinned),
+                            joined,
+                            cx,
+                            palette,
+                        )
                     })
                     .collect::<Vec<_>>()
             })
             .collect();
-        let canvas = div()
-            .relative()
-            .w(px(width))
-            .h(px(height))
+        let canvas = schedule_canvas((width, height), ticks, bars, x(now), palette);
+        body.child(self.schedule_box(canvas, cx, palette))
+            .children(swiss)
+            .into_any_element()
+    }
+
+    /// The failure in the list's place, with the way to ask again.
+    fn schedule_error(
+        &self,
+        error: SharedString,
+        cx: &Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        widgets::card(palette)
+            .id("tournaments-error")
+            .test_support()
             .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .w(px(width))
-                    .h(px(AXIS))
-                    .border_b_1()
-                    .border_color(palette.border)
-                    .children(ticks.into_iter().map(|(at, hour, label)| {
-                        div()
-                            .absolute()
-                            .left(px(at))
-                            .top_0()
-                            .h(px(height))
-                            .pl(px(6.))
-                            .pt(px(8.))
-                            .border_l_1()
-                            .border_color(if hour {
-                                palette.border_accented
-                            } else {
-                                palette.border
-                            })
-                            .text_size(px(12.))
-                            .text_color(if hour {
-                                palette.highlighted
-                            } else {
-                                palette.dimmed
-                            })
-                            .when(hour, |tick| tick.font_weight(FontWeight::MEDIUM))
-                            .child(label)
-                    })),
+                widgets::empty_state(icon("triangle-alert"), error, None, palette).child(
+                    h_flex().justify_center().mt(px(8.)).child(
+                        widgets::try_again("tournaments-try-again")
+                            .loading(self.loading.busy())
+                            .disabled(self.loading.busy())
+                            .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+                    ),
+                ),
             )
-            .children(bars)
-            .child(
-                div()
-                    .absolute()
-                    .left(px(x(now)))
-                    .top_0()
-                    .w(px(2.))
-                    .h(px(height))
-                    .bg(palette.error),
-            );
-        body.child(
-            div().relative().child(self.schedule_area.probe(cx)).child(
-                div()
-                    .id("arena-schedule")
-                    .track_scroll(&self.schedule)
-                    .overflow_x_scroll()
-                    // A sideways scroll here moves the schedule, not between pages.
-                    .on_scroll(cx.listener(|_, event: &ScrollEvent, _, cx| {
-                        let delta = event.delta.pixel_delta(px(16.));
-                        if delta.x.abs() > delta.y.abs() {
-                            cx.stop_propagation();
-                        }
-                        // Redraw so the pinned names follow the scroll.
-                        cx.notify();
-                    }))
-                    .rounded(radii::BOX)
-                    .border_1()
-                    .border_color(palette.border)
-                    .bg(palette.bg)
-                    .child(canvas),
-            ),
+            .into_any_element()
+    }
+
+    /// The schedule's sideways-scrolling box around its canvas.
+    fn schedule_box(&self, canvas: Div, cx: &mut Context<Self>, palette: &Palette) -> Div {
+        let measured = self
+            .schedule_area
+            .probe_then(cx, |page: &mut Self, _| page.open_on_now());
+        div().relative().child(measured).child(
+            div()
+                .id("arena-schedule")
+                .track_scroll(&self.schedule)
+                .overflow_x_scroll()
+                // A sideways scroll here moves the schedule, not between pages.
+                .on_scroll(cx.listener(|_, event: &ScrollEvent, _, cx| {
+                    let delta = event.delta.pixel_delta(px(16.));
+                    if delta.x.abs() > delta.y.abs() {
+                        cx.stop_propagation();
+                    }
+                    // Redraw so the pinned names follow the scroll.
+                    cx.notify();
+                }))
+                .rounded(radii::BOX)
+                .border_1()
+                .border_color(palette.border)
+                .bg(palette.bg)
+                .child(canvas),
         )
-        .children(swiss)
-        .into_any_element()
+    }
+
+    /// One arena's bar on the schedule, in its lane, its name kept in view while scrolled.
+    fn schedule_bar(
+        &self,
+        arena: &TournamentSummary,
+        (index, row): (usize, usize),
+        (left, right, pinned): (f32, f32, f32),
+        joined: bool,
+        cx: &Context<Self>,
+        palette: &Palette,
+    ) -> AnyElement {
+        let id = arena.id.clone();
+        let color = CATEGORIES
+            .iter()
+            .find(|(category, _, _)| *category == category_of(arena))
+            .map_or(0x3a8a30, |(_, _, color)| *color);
+        let finished = arena.status == TournamentStatus::Finished;
+        let players = arena.nb_players.as_f64().unwrap_or_default();
+        let sub = format!(
+            "{} {}",
+            control(&arena.clock),
+            if arena.rated { "Rated" } else { "Casual" }
+        );
+        h_flex()
+            .id(("arena", index))
+            .role(Role::Button)
+            .keyboard_focus(palette.primary)
+            .aria_label(describe(arena))
+            .absolute()
+            .left(px(left))
+            .top(px(AXIS + 8. + row as f32 * (ROW + ROW_GAP)))
+            .w(px((right - left).max(1.)))
+            .h(px(ROW))
+            .pl(px(8. + pinned))
+            .pr(px(12.))
+            .gap(px(8.))
+            .overflow_hidden()
+            .rounded(radii::BOX)
+            .border_1()
+            .border_color(tint(rgb(color).into(), 40.))
+            .bg(tint(
+                rgb(color).into(),
+                if palette.dark { 32. } else { 16. },
+            ))
+            .text_color(palette.highlighted)
+            .when(finished, |bar| bar.opacity(0.42))
+            .cursor_pointer()
+            .pressable_fade(0.9)
+            .tooltip({
+                let text = SharedString::from(describe(arena));
+                move |window, cx| {
+                    gpui_kit::component::tooltip::Tooltip::new(text.clone()).build(window, cx)
+                }
+            })
+            .on_click(cx.listener(move |this, _, _, cx| this.show_event("arena", &id, cx)))
+            .child(perf_icon(arena).size(px(22.)).flex_none())
+            .child(
+                v_flex()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .truncate()
+                            .child(arena.name.clone()),
+                    )
+                    .child(
+                        h_flex()
+                            .gap(px(4.))
+                            .text_size(px(13.))
+                            .opacity(0.9)
+                            .child(div().truncate().child(sub))
+                            // "· 👤 23": the count after its icon.
+                            .when(players > 0., |line| {
+                                line.child("·")
+                                    .child(icon("user").size(px(12.)))
+                                    .child(format!("{players}"))
+                            })
+                            .when(joined, |line| line.child(icon("check").size(px(12.)))),
+                    ),
+            )
+            .into_any_element()
     }
 
     /// The Swiss events of the account's teams, soonest first; none, no card.
@@ -599,6 +587,85 @@ impl TournamentsPage {
                 })),
         )
     }
+}
+
+/// The schedule's time marks every ten minutes, the hours stressed.
+fn ticks((start, end): (f64, f64), x: impl Fn(f64) -> f32) -> Vec<(f32, bool, String)> {
+    let mut ticks = Vec::new();
+    let mut time = start;
+    while time <= end {
+        let local = crate::dates::local(time);
+        let hour = local.as_ref().is_some_and(|local| local.minute() == 0);
+        let label = local
+            .map(|local| {
+                if hour {
+                    local.strftime("%-I:%M %p").to_string()
+                } else {
+                    format!(":{:02}", local.minute())
+                }
+            })
+            .unwrap_or_default();
+        ticks.push((x(time), hour, label));
+        time += 10. * MINUTE;
+    }
+    ticks
+}
+
+/// The schedule's canvas: the time axis, the arena bars and the line at now.
+fn schedule_canvas(
+    (width, height): (f32, f32),
+    ticks: Vec<(f32, bool, String)>,
+    bars: Vec<AnyElement>,
+    now: f32,
+    palette: &Palette,
+) -> Div {
+    div()
+        .relative()
+        .w(px(width))
+        .h(px(height))
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .w(px(width))
+                .h(px(AXIS))
+                .border_b_1()
+                .border_color(palette.border)
+                .children(ticks.into_iter().map(|(at, hour, label)| {
+                    div()
+                        .absolute()
+                        .left(px(at))
+                        .top_0()
+                        .h(px(height))
+                        .pl(px(6.))
+                        .pt(px(8.))
+                        .border_l_1()
+                        .border_color(if hour {
+                            palette.border_accented
+                        } else {
+                            palette.border
+                        })
+                        .text_size(px(12.))
+                        .text_color(if hour {
+                            palette.highlighted
+                        } else {
+                            palette.dimmed
+                        })
+                        .when(hour, |tick| tick.font_weight(FontWeight::MEDIUM))
+                        .child(label)
+                })),
+        )
+        .children(bars)
+        .child(
+            div()
+                .absolute()
+                .left(px(now))
+                .top_0()
+                .w(px(2.))
+                .h(px(height))
+                .bg(palette.error),
+        )
 }
 
 #[cfg(test)]

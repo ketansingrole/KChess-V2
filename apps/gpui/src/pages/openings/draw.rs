@@ -155,20 +155,30 @@ impl OpeningsPage {
             .into_any_element()
     }
 
+    /// Let go of the pictures the browser no longer shows: openings that left Recent, and a
+    /// search's results once it is cleared; the popular ones are always shown. Called when Recent
+    /// or the search changes, so drawing only reads which to show.
+    pub(super) fn prune_previews(&mut self, cx: &App) {
+        if fold(&self.query).split_whitespace().next().is_some() {
+            return;
+        }
+        let recent: Vec<Entry> = Self::recent(cx)
+            .iter()
+            .filter_map(|choice| entry(&choice.moves, Some(&choice.name)))
+            .collect();
+        let catalog = &self.catalog;
+        self.previews.retain(|(fen, in_card)| match in_card {
+            true => catalog.popular.iter().any(|item| &item.fen == fen),
+            false => recent.iter().any(|item| &item.fen == fen),
+        });
+    }
+
     pub(super) fn render_browser(
         &mut self,
         window: &Window,
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> AnyElement {
-        let section = |title: &'static str| {
-            div()
-                .mb(px(8.))
-                .text_size(px(14.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(palette.highlighted)
-                .child(title)
-        };
         let folded = fold(&self.query);
         let words: Vec<&str> = folded.split_whitespace().collect();
         let mut body = v_flex().gap(px(24.)).w_full().max_w(BROWSER_MAX).child(
@@ -177,133 +187,22 @@ impl OpeningsPage {
                 .aria_label("Search openings"),
         );
         if !words.is_empty() {
-            let catalog = self.catalog.clone();
-            let matches: Vec<_> = catalog
-                .named
-                .iter()
-                .filter(|(_, _, _, key)| words.iter().all(|word| key.contains(word)))
-                .collect();
-            let total = matches.len();
-            let rows: Vec<AnyElement> = matches
-                .into_iter()
-                .take(LIMIT)
-                .map(|(name, eco, moves, _)| {
-                    let moves = moves.clone();
-                    h_flex()
-                        .id(SharedString::from(format!("result-{name}")))
-                        .test_support()
-                        .role(Role::Link)
-                        .aria_label(name.clone())
-                        .justify_between()
-                        .gap(px(12.))
-                        .py(px(4.))
-                        .child(
-                            div()
-                                .id(SharedString::from(format!("result-name-{name}")))
-                                .min_w_0()
-                                .cursor_pointer()
-                                .pressable_link()
-                                .child(widgets::highlighted(
-                                    name.clone(),
-                                    &quick_pick::found(name, &words, fold_char),
-                                    palette,
-                                )),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(palette.text_muted)
-                                .child(eco.clone()),
-                        )
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.show_line(Some(moves.clone()), window, cx)
-                        }))
-                        .into_any_element()
-                })
-                .collect();
-            body = body.child(
-                widgets::card(palette)
-                    .when(total == 0, |card| {
-                        card.child(
-                            div()
-                                .text_size(px(14.))
-                                .text_color(palette.text_muted)
-                                .child("No openings found"),
-                        )
-                    })
-                    .children(rows)
-                    .when(total > LIMIT, |card| {
-                        card.child(
-                            div()
-                                .mt(px(8.))
-                                .text_size(px(12.))
-                                .text_color(palette.text_muted)
-                                .child(format!("{LIMIT} of {total} openings")),
-                        )
-                    }),
-            );
-            return body.into_any_element();
+            return body
+                .child(self.render_results(&words, palette, cx))
+                .into_any_element();
         }
         let width = crate::play_layout::column_width(window, BROWSER_MAX, self.area.size().width);
         let recent: Vec<Entry> = Self::recent(cx)
             .iter()
             .filter_map(|choice| entry(&choice.moves, Some(&choice.name)))
             .collect();
-        // Pictures of openings that left Recent are let go; the popular ones are always shown.
         let catalog = self.catalog.clone();
-        self.previews.retain(|(fen, in_card)| match in_card {
-            true => catalog.popular.iter().any(|item| &item.fen == fen),
-            false => recent.iter().any(|item| &item.fen == fen),
-        });
         if !recent.is_empty() {
             let (count, item) = widgets::columns(width, px(220.), px(8.));
             let mut rows = Vec::new();
             let items: Vec<AnyElement> = recent
                 .iter()
-                .map(|recent| {
-                    let board = self.preview(&recent.fen, false, cx);
-                    let moves = recent.moves.clone();
-                    h_flex()
-                        .id(SharedString::from(format!("recent-{}", recent.name)))
-                        .test_support()
-                        .role(Role::Button)
-                        .keyboard_focus(palette.primary)
-                        .aria_label(recent.name.clone())
-                        .w(item)
-                        .gap(px(8.))
-                        .pl(px(6.))
-                        .pr(px(12.))
-                        .py(px(6.))
-                        .border_1()
-                        .border_color(palette.border)
-                        .rounded(radii::BOX)
-                        .bg(palette.elevated)
-                        .cursor_pointer()
-                        .pressable(palette)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.show_line(Some(moves.clone()), window, cx)
-                        }))
-                        .child(
-                            div()
-                                .w(px(44.))
-                                .flex_none()
-                                .child(crate::board::cached(&board)),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .child(recent.name.clone()),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .text_color(palette.text_muted)
-                                .child(recent.eco.clone()),
-                        )
-                        .into_any_element()
-                })
+                .map(|recent| self.recent_item(recent, item, palette, cx))
                 .collect();
             let mut items = items.into_iter().peekable();
             while items.peek().is_some() {
@@ -311,7 +210,7 @@ impl OpeningsPage {
             }
             body = body.child(
                 v_flex()
-                    .child(section("Recent"))
+                    .child(section_title("Recent", palette))
                     .child(v_flex().gap(px(8.)).children(rows)),
             );
         }
@@ -333,9 +232,139 @@ impl OpeningsPage {
         }
         body = body.child(
             v_flex()
-                .child(section("Popular"))
+                .child(section_title("Popular", palette))
                 .child(v_flex().gap(CARD_GAP).children(rows)),
         );
+        body = body.child(self.render_all_openings(&catalog, palette, cx));
+        body.into_any_element()
+    }
+
+    /// The openings whose names hold every word searched for, as far as `LIMIT`.
+    fn render_results(&self, words: &[&str], palette: &Palette, cx: &Context<Self>) -> Div {
+        let catalog = self.catalog.clone();
+        let matches: Vec<_> = catalog
+            .named
+            .iter()
+            .filter(|(_, _, _, key)| words.iter().all(|word| key.contains(word)))
+            .collect();
+        let total = matches.len();
+        let rows: Vec<AnyElement> = matches
+            .into_iter()
+            .take(LIMIT)
+            .map(|(name, eco, moves, _)| {
+                let moves = moves.clone();
+                h_flex()
+                    .id(SharedString::from(format!("result-{name}")))
+                    .test_support()
+                    .role(Role::Link)
+                    .aria_label(name.clone())
+                    .justify_between()
+                    .gap(px(12.))
+                    .py(px(4.))
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("result-name-{name}")))
+                            .min_w_0()
+                            .cursor_pointer()
+                            .pressable_link()
+                            .child(widgets::highlighted(
+                                name.clone(),
+                                &quick_pick::found(name, words, fold_char),
+                                palette,
+                            )),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(palette.text_muted)
+                            .child(eco.clone()),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.show_line(Some(moves.clone()), window, cx)
+                    }))
+                    .into_any_element()
+            })
+            .collect();
+        widgets::card(palette)
+            .when(total == 0, |card| {
+                card.child(
+                    div()
+                        .text_size(px(14.))
+                        .text_color(palette.text_muted)
+                        .child("No openings found"),
+                )
+            })
+            .children(rows)
+            .when(total > LIMIT, |card| {
+                card.child(
+                    div()
+                        .mt(px(8.))
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .child(format!("{LIMIT} of {total} openings")),
+                )
+            })
+    }
+
+    /// An opening seen lately, with its picture, to open again.
+    fn recent_item(
+        &mut self,
+        recent: &Entry,
+        item: Pixels,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let board = self.preview(&recent.fen, false, cx);
+        let moves = recent.moves.clone();
+        h_flex()
+            .id(SharedString::from(format!("recent-{}", recent.name)))
+            .test_support()
+            .role(Role::Button)
+            .keyboard_focus(palette.primary)
+            .aria_label(recent.name.clone())
+            .w(item)
+            .gap(px(8.))
+            .pl(px(6.))
+            .pr(px(12.))
+            .py(px(6.))
+            .border_1()
+            .border_color(palette.border)
+            .rounded(radii::BOX)
+            .bg(palette.elevated)
+            .cursor_pointer()
+            .pressable(palette)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.show_line(Some(moves.clone()), window, cx)
+            }))
+            .child(
+                div()
+                    .w(px(44.))
+                    .flex_none()
+                    .child(crate::board::cached(&board)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(recent.name.clone()),
+            )
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child(recent.eco.clone()),
+            )
+            .into_any_element()
+    }
+
+    /// Every opening of the group chosen, as a tree.
+    fn render_all_openings(
+        &self,
+        catalog: &Catalog,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let group = crate::prefs::get(cx)
             .openings_group
             .clone()
@@ -346,38 +375,35 @@ impl OpeningsPage {
             .filter(|node| group_of(node) == group)
             .map(|node| self.render_node(node, cx, palette))
             .collect();
-        body = body.child(
-            v_flex()
-                .child(section("All openings"))
-                .child(
-                    div().mb(px(12.)).child(widgets::header_pills(
-                        "openings-group",
-                        GROUPS
-                            .iter()
-                            .map(|(_, label, _)| Pill {
-                                icon: None,
-                                label: (*label).into(),
-                                badge: None,
-                                disabled: false,
-                            })
-                            .collect(),
-                        GROUPS
-                            .iter()
-                            .position(|(key, _, _)| *key == group)
-                            .unwrap_or(0),
-                        |index, window, cx| {
-                            crate::prefs::set(
-                                cx,
-                                ViewPreference::OpeningsGroup(Some(GROUPS[index].0.into())),
-                            );
-                            window.refresh();
-                        },
-                        palette,
-                    )),
-                )
-                .child(widgets::card(palette).children(families)),
-        );
-        body.into_any_element()
+        v_flex()
+            .child(section_title("All openings", palette))
+            .child(
+                div().mb(px(12.)).child(widgets::header_pills(
+                    "openings-group",
+                    GROUPS
+                        .iter()
+                        .map(|(_, label, _)| Pill {
+                            icon: None,
+                            label: (*label).into(),
+                            badge: None,
+                            disabled: false,
+                        })
+                        .collect(),
+                    GROUPS
+                        .iter()
+                        .position(|(key, _, _)| *key == group)
+                        .unwrap_or(0),
+                    |index, window, cx| {
+                        crate::prefs::set(
+                            cx,
+                            ViewPreference::OpeningsGroup(Some(GROUPS[index].0.into())),
+                        );
+                        window.refresh();
+                    },
+                    palette,
+                )),
+            )
+            .child(widgets::card(palette).children(families))
     }
 
     pub(super) fn render_detail(
@@ -399,8 +425,74 @@ impl OpeningsPage {
             .gap(widgets::STACK_GAP)
             .child(crate::board::resizable(&self.board))
             .child(self.move_box.lone(true, palette));
+        let moves = self.render_moves(&line, &steps, palette, cx);
+        let description = self.render_description(palette, cx);
+        let actions = detail_actions(&title, &line, steps.is_empty(), opening.clone());
+        let panel = widgets::side_panel(palette)
+            .h(board_size + px(36.) + widgets::STACK_GAP)
+            .flex_1()
+            .min_w(PANEL_MIN)
+            .max_w(PANEL_MAX)
+            .gap(px(14.))
+            .child(detail_head(cx))
+            .child(
+                v_flex()
+                    .child(
+                        div()
+                            .id("opening-title")
+                            .test_support()
+                            .aria_label(title.clone())
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(palette.highlighted)
+                            .child(title),
+                    )
+                    .children(opening.as_ref().map(|(_, eco)| {
+                        div()
+                            .text_size(px(14.))
+                            .text_color(palette.text_muted)
+                            .child(eco.clone())
+                    })),
+            )
+            .when(!steps.is_empty(), |panel| panel.child(moves))
+            .child(actions)
+            .child(
+                v_flex()
+                    .id("opening-more")
+                    .flex_1()
+                    .min_h_0()
+                    .gap(px(14.))
+                    .overflow_y_scroll()
+                    // The explorer comes first: the description and the popularity come from
+                    // the web after each move, and above it they pushed the next move you were
+                    // about to click down as they came (and up again at the next move).
+                    .child(self.explorer.clone())
+                    .when(self.popularity_months > 0, |more| {
+                        more.child(self.render_popularity(palette))
+                    })
+                    .children(description.map(|description| {
+                        div()
+                            .pt(px(14.))
+                            .border_t_1()
+                            .border_color(palette.border)
+                            .child(description)
+                    })),
+            );
+        self.layout
+            .render("opening-detail", board_column, panel, window, cx)
+            .into_any_element()
+    }
+
+    /// The line's moves, each going back to the position after it.
+    fn render_moves(
+        &self,
+        line: &[String],
+        steps: &[(String, String, String)],
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Div {
         let figurine = crate::notation::figurine(cx);
-        let moves = h_flex()
+        h_flex()
             .flex_wrap()
             .gap_x(px(8.))
             .gap_y(px(2.))
@@ -434,27 +526,26 @@ impl OpeningsPage {
                             }))
                             .child(crate::notation::shown(san, &figurine)),
                     )
-            }));
-        let train_choice = OpeningChoice {
-            name: title.clone(),
-            moves: line.clone(),
+            }))
+    }
+
+    /// The Wikibooks page's opening paragraph, or all of it, with its credit.
+    fn render_description(&self, palette: &Palette, cx: &Context<Self>) -> Option<Div> {
+        let page = self.description.clone()?;
+        let blocks = page.blocks;
+        let shown: Vec<DescriptionBlock> = if self.full_description {
+            blocks.clone()
+        } else {
+            blocks
+                .iter()
+                .find(|block| !block.heading)
+                .cloned()
+                .into_iter()
+                .collect()
         };
-        let analyse_line = line.clone();
-        let puzzles = opening.clone();
-        let description = self.description.clone().map(|page| {
-            let blocks = page.blocks;
-            let shown: Vec<DescriptionBlock> = if self.full_description {
-                blocks.clone()
-            } else {
-                blocks
-                    .iter()
-                    .find(|block| !block.heading)
-                    .cloned()
-                    .into_iter()
-                    .collect()
-            };
-            let more = blocks.len() > shown.len() || self.full_description;
-            let url = page.url;
+        let more = blocks.len() > shown.len() || self.full_description;
+        let url = page.url;
+        Some(
             v_flex()
                 .gap(px(8.))
                 .children(shown.into_iter().map(|block| {
@@ -512,141 +603,121 @@ impl OpeningsPage {
                                 })
                                 .child("CC BY-SA 4.0"),
                         ),
-                )
-        });
-        let panel = widgets::side_panel(palette)
-            .h(board_size + px(36.) + widgets::STACK_GAP)
-            .flex_1()
-            .min_w(PANEL_MIN)
-            .max_w(PANEL_MAX)
-            .gap(px(14.))
+                ),
+        )
+    }
+
+    /// The move's popularity by month, with what it measures.
+    fn render_popularity(&self, palette: &Palette) -> Div {
+        v_flex()
+            .pt(px(14.))
+            .border_t_1()
+            .border_color(palette.border)
+            .gap(px(4.))
             .child(
                 h_flex()
-                    .gap(px(8.))
+                    .gap(px(4.))
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(palette.text_muted)
+                    .child(format!("Popularity of {}", self.popularity_san))
                     .child(
-                        Button::new("all-openings")
-                            .ghost()
-                            .small()
-                            .icon(icon("arrow-left"))
-                            .label("All openings")
-                            .on_click(cx.listener(|this, _, window, cx| this.show_line(None, window, cx))),
-                    )
-                    .child(div().flex_1())
-                    .child(
-                        Button::new("openings-flip")
-                            .ghost()
-                            .small()
-                            .icon(icon("arrow-up-down"))
-                            .tooltip(crate::menu::flip_label(cx))
-                            .accessibility_label("Flip board")
-                            .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
+                        div()
+                            .id("popularity-about")
+                            .tooltip(|window, cx| {
+                                gpui_kit::component::tooltip::Tooltip::new(
+                                    "Share of Lichess blitz, rapid and classical \
+                                         games from the previous position that \
+                                         continued with this move, by month.",
+                                )
+                                .build(window, cx)
+                            })
+                            .child(icon("info").size(px(13.))),
                     ),
             )
-            .child(
-                v_flex()
-                    .child(
-                        div()
-                            .id("opening-title")
-                            .test_support()
-                            .aria_label(title.clone())
-                            .text_size(px(14.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(palette.highlighted)
-                            .child(title),
-                    )
-                    .children(opening.as_ref().map(|(_, eco)| {
-                        div()
-                            .text_size(px(14.))
-                            .text_color(palette.text_muted)
-                            .child(eco.clone())
-                    })),
-            )
-            .when(!steps.is_empty(), |panel| panel.child(moves))
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .child(
-                        Button::new("train-line")
-                            .primary()
-                            .icon(icon("graduation-cap"))
-                            .label("Train this line")
-                            .disabled(steps.is_empty())
-                            .on_click(move |_, window, cx| {
-                                Self::train(train_choice.clone(), window, cx)
-                            }),
-                    )
-                    .child(
-                        Button::new("analyse-line")
-                            .outline()
-                            .icon(icon("microscope"))
-                            .label("Analyse")
-                            .on_click(move |_, window, cx| {
-                                kchess_ui_board::analysis::open(kchess_ui_board::analysis::Open::Line(analyse_line.clone()), window, cx)
-                            }),
-                    )
-                    .children(puzzles.map(|(name, _)| {
-                        Button::new("train-puzzles")
-                            .outline()
-                            .icon(icon("puzzle"))
-                            .label("Train with puzzles")
-                            .on_click(move |_, window, cx| {
-                                crate::pages::puzzles::open_opening(&name, window, cx)
-                            })
-                    })),
-            )
-            .child(
-                v_flex()
-                    .id("opening-more")
-                    .flex_1()
-                    .min_h_0()
-                    .gap(px(14.))
-                    .overflow_y_scroll()
-                    // The explorer comes first: the description and the popularity come from
-                    // the web after each move, and above it they pushed the next move you were
-                    // about to click down as they came (and up again at the next move).
-                    .child(self.explorer.clone())
-                    .when(self.popularity_months > 0, |more| {
-                        more.child(
-                            v_flex()
-                                .pt(px(14.))
-                                .border_t_1()
-                                .border_color(palette.border)
-                                .gap(px(4.))
-                                .child(
-                                    h_flex()
-                                        .gap(px(4.))
-                                        .text_size(px(12.))
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(palette.text_muted)
-                                        .child(format!("Popularity of {}", self.popularity_san))
-                                        .child(
-                                            div()
-                                                .id("popularity-about")
-                                                .tooltip(|window, cx| {
-                                                    gpui_kit::component::tooltip::Tooltip::new(
-                                                        "Share of Lichess blitz, rapid and classical \
-                                                         games from the previous position that \
-                                                         continued with this move, by month.",
-                                                    )
-                                                    .build(window, cx)
-                                                })
-                                                .child(icon("info").size(px(13.))),
-                                        ),
-                                )
-                                .child(self.popularity.clone()),
-                        )
-                    })
-                    .children(description.map(|description| {
-                        div()
-                            .pt(px(14.))
-                            .border_t_1()
-                            .border_color(palette.border)
-                            .child(description)
-                    })),
-            );
-        self.layout
-            .render("opening-detail", board_column, panel, window, cx)
-            .into_any_element()
+            .child(self.popularity.clone())
     }
+}
+
+/// Back to every opening, and flipping the board.
+fn detail_head(cx: &Context<OpeningsPage>) -> Div {
+    h_flex()
+        .gap(px(8.))
+        .child(
+            Button::new("all-openings")
+                .ghost()
+                .small()
+                .icon(icon("arrow-left"))
+                .label("All openings")
+                .on_click(cx.listener(|this, _, window, cx| this.show_line(None, window, cx))),
+        )
+        .child(div().flex_1())
+        .child(
+            Button::new("openings-flip")
+                .ghost()
+                .small()
+                .icon(icon("arrow-up-down"))
+                .tooltip(crate::menu::flip_label(cx))
+                .accessibility_label("Flip board")
+                .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
+        )
+}
+
+/// Training the line, analysing it, or its opening's puzzles.
+fn detail_actions(
+    title: &str,
+    line: &[String],
+    no_moves: bool,
+    puzzles: Option<(String, String)>,
+) -> Div {
+    let train_choice = OpeningChoice {
+        name: title.to_string(),
+        moves: line.to_vec(),
+    };
+    let analyse_line = line.to_vec();
+    h_flex()
+        .flex_wrap()
+        .gap(px(8.))
+        .child(
+            Button::new("train-line")
+                .primary()
+                .icon(icon("graduation-cap"))
+                .label("Train this line")
+                .disabled(no_moves)
+                .on_click(move |_, window, cx| {
+                    OpeningsPage::train(train_choice.clone(), window, cx)
+                }),
+        )
+        .child(
+            Button::new("analyse-line")
+                .outline()
+                .icon(icon("microscope"))
+                .label("Analyse")
+                .on_click(move |_, window, cx| {
+                    kchess_ui_board::analysis::open(
+                        kchess_ui_board::analysis::Open::Line(analyse_line.clone()),
+                        window,
+                        cx,
+                    )
+                }),
+        )
+        .children(puzzles.map(|(name, _)| {
+            Button::new("train-puzzles")
+                .outline()
+                .icon(icon("puzzle"))
+                .label("Train with puzzles")
+                .on_click(move |_, window, cx| {
+                    crate::pages::puzzles::open_opening(&name, window, cx)
+                })
+        }))
+}
+
+/// A heading over one of the browser's sections.
+fn section_title(title: &'static str, palette: &Palette) -> Div {
+    div()
+        .mb(px(8.))
+        .text_size(px(14.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(palette.highlighted)
+        .child(title)
 }

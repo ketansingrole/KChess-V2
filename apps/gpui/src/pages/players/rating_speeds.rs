@@ -405,6 +405,37 @@ impl RatingSpeeds {
     }
 }
 
+impl RatingSpeeds {
+    /// The ranges of time to show, as the compact pills every page's small choices use, spaced
+    /// as they are.
+    fn range_pills(&self, palette: &Palette, cx: &Context<Self>) -> impl IntoElement {
+        let page = cx.entity().downgrade();
+        let ranges_of = self.wording.ranges;
+        widgets::pills(
+            "speeds-range",
+            ranges_of
+                .iter()
+                .map(|(label, _)| widgets::Pill {
+                    icon: None,
+                    label: (*label).into(),
+                    badge: None,
+                    disabled: false,
+                })
+                .collect(),
+            ranges_of
+                .iter()
+                .position(|(label, _)| self.range == *label)
+                .unwrap_or(ranges_of.len() - 1),
+            move |index, _, cx| {
+                page.update(cx, |this, cx| this.choose_range(ranges_of[index].0, cx))
+                    .ok();
+            },
+            true,
+            palette,
+        )
+    }
+}
+
 impl Render for RatingSpeeds {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
@@ -427,31 +458,7 @@ impl Render for RatingSpeeds {
             .iter()
             .map(|speed| self.chip(speed, cx, &palette).into_any_element())
             .collect();
-        // The compact pills every page's small choices use, spaced as they are.
-        let page = cx.entity().downgrade();
-        let ranges_of = self.wording.ranges;
-        let ranges = widgets::pills(
-            "speeds-range",
-            ranges_of
-                .iter()
-                .map(|(label, _)| widgets::Pill {
-                    icon: None,
-                    label: (*label).into(),
-                    badge: None,
-                    disabled: false,
-                })
-                .collect(),
-            ranges_of
-                .iter()
-                .position(|(label, _)| self.range == *label)
-                .unwrap_or(ranges_of.len() - 1),
-            move |index, _, cx| {
-                page.update(cx, |this, cx| this.choose_range(ranges_of[index].0, cx))
-                    .ok();
-            },
-            true,
-            &palette,
-        );
+        let ranges = self.range_pills(&palette, cx);
         // Every state takes the chart's height: the card held "No rated games yet" in one line
         // while the history loaded, then grew by the chart and pushed the cards under it down.
         let area = |child: AnyElement| {

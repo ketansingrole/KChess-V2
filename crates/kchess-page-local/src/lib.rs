@@ -4,6 +4,7 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
 #![cfg_attr(
     test,
@@ -231,10 +232,9 @@ impl Resumes for LocalPage {
 }
 
 impl LocalPage {
-    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> LocalPage {
-        let started = Instant::now();
-        // The pages are made afresh after a sign-out: the faces shown last release their
-        // textures with this one, deferred as the window being drawn is out of the app's list.
+    /// The pages are made afresh after a sign-out: the faces shown last release their textures
+    /// with this one, deferred as the window being drawn is out of the app's list.
+    fn release_faces_with_page(cx: &mut Context<Self>) {
         cx.on_release(|this: &mut LocalPage, cx| {
             let faces: Vec<_> = this.turned.drain().map(|(_, (_, image))| image).collect();
             cx.defer(move |cx| {
@@ -244,14 +244,18 @@ impl LocalPage {
             });
         })
         .detach();
-        let game = match LocalGame::resume(None, 0.) {
-            Ok(game) => game,
-            Err(cause) => panic!("a new local game always starts: {cause}"),
-        };
-        let board = cx
-            .new(|_| ChessBoard::new(view::board_state(game.setup(), &[], 0, Color::White, None)));
-        let (moves, typed) = MoveBox::new(Self::typed_move, window, cx);
-        let clock = OtbClock::default();
+    }
+
+    /// The clock's settings, as `clock` has them: each player's minutes and the increment, and
+    /// the faces' layout as last chosen.
+    fn clock_settings(
+        clock: &OtbClock,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (
+        [Entity<InputState>; 3],
+        Entity<SelectState<Vec<SharedString>>>,
+    ) {
         let number_input = |value: f64, window: &mut Window, cx: &mut Context<Self>| {
             cx.new(|cx| {
                 let mut input = InputState::new(window, cx);
@@ -275,6 +279,55 @@ impl LocalPage {
                 cx,
             )
         });
+        (clock_inputs, clock_layout)
+    }
+
+    /// The clocks' layout, kept for the next time, and their settings, which set up the clock.
+    fn subscribe_clock(
+        clock_layout: &Entity<SelectState<Vec<SharedString>>>,
+        clock_inputs: &[Entity<InputState>; 3],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        let mut subscriptions = vec![cx.subscribe_in(
+            clock_layout,
+            window,
+            |_, state, _: &SelectEvent<Vec<SharedString>>, _, cx| {
+                let row = state
+                    .read(cx)
+                    .selected_index(cx)
+                    .map_or(0, |index| index.row);
+                let layout = if row == 1 {
+                    ClockLayout::Vertical
+                } else {
+                    ClockLayout::Horizontal
+                };
+                crate::prefs::set(cx, ViewPreference::ClockLayout(Some(layout)));
+                cx.notify();
+            },
+        )];
+        for input in clock_inputs {
+            subscriptions.push(cx.subscribe(input, |this, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.configure_clock(cx);
+                }
+            }));
+        }
+        subscriptions
+    }
+
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> LocalPage {
+        let started = Instant::now();
+        Self::release_faces_with_page(cx);
+        let game = match LocalGame::resume(None, 0.) {
+            Ok(game) => game,
+            Err(cause) => panic!("a new local game always starts: {cause}"),
+        };
+        let board = cx
+            .new(|_| ChessBoard::new(view::board_state(game.setup(), &[], 0, Color::White, None)));
+        let (moves, typed) = MoveBox::new(Self::typed_move, window, cx);
+        let clock = OtbClock::default();
+        let (clock_inputs, clock_layout) = Self::clock_settings(&clock, window, cx);
         let settings = cx.global::<SettingsHandle>().0.clone();
         let voice = crate::voice::handle(cx);
         let mut subscriptions = vec![
@@ -299,31 +352,13 @@ impl LocalPage {
             cx.subscribe_in(&settings, window, |this, _, _: &SettingsChanged, _, cx| {
                 this.after_change(cx)
             }),
-            cx.subscribe_in(
-                &clock_layout,
-                window,
-                |_, state, _: &SelectEvent<Vec<SharedString>>, _, cx| {
-                    let row = state
-                        .read(cx)
-                        .selected_index(cx)
-                        .map_or(0, |index| index.row);
-                    let layout = if row == 1 {
-                        ClockLayout::Vertical
-                    } else {
-                        ClockLayout::Horizontal
-                    };
-                    crate::prefs::set(cx, ViewPreference::ClockLayout(Some(layout)));
-                    cx.notify();
-                },
-            ),
         ];
-        for input in &clock_inputs {
-            subscriptions.push(cx.subscribe(input, |this, _, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    this.configure_clock(cx);
-                }
-            }));
-        }
+        subscriptions.extend(Self::subscribe_clock(
+            &clock_layout,
+            &clock_inputs,
+            window,
+            cx,
+        ));
         let saver = SessionSaver::start(
             SessionKind::Local,
             &[HistoryKind::Board.session(), HistoryKind::Clock.session()],

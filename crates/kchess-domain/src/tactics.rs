@@ -62,7 +62,7 @@ pub struct LineFacts {
 }
 
 impl LineFacts {
-    pub fn ends_in_mate(&self) -> bool {
+    pub(crate) fn ends_in_mate(&self) -> bool {
         self.san.last().is_some_and(|san| san.ends_with('#'))
     }
 }
@@ -319,7 +319,7 @@ fn pin(start: &VariantPosition, steps: &[Step], side: Color, gain: i32) -> Optio
 }
 
 /// What `line`, played from `start`, wins for `side`.
-pub fn line_facts<S: AsRef<str>>(
+pub(crate) fn line_facts<S: AsRef<str>>(
     start: &VariantPosition,
     line: &[S],
     side: Color,
@@ -361,7 +361,7 @@ fn mate_for(score: Option<i32>, side: Color) -> Option<u32> {
 
 /// What `played` (UCI) did in `fen`. `best` starts with the engine's move there, `refutation` is
 /// the engine's line after `played`; either may be empty, as when Lichess did the analysis.
-pub fn move_facts<S: AsRef<str>, T: AsRef<str>>(
+pub(crate) fn move_facts<S: AsRef<str>, T: AsRef<str>>(
     fen: &str,
     played: &str,
     best: &[S],
@@ -390,7 +390,7 @@ pub fn move_facts<S: AsRef<str>, T: AsRef<str>>(
 }
 
 /// What a puzzle's solution wins: `solution` from the solver's position `fen`.
-pub fn puzzle_facts<S: AsRef<str>>(fen: &str, solution: &[S]) -> Option<LineFacts> {
+pub(crate) fn puzzle_facts<S: AsRef<str>>(fen: &str, solution: &[S]) -> Option<LineFacts> {
     let start = rules::standard_from_fen(fen)?;
     let side = start.turn();
     line_facts(&start, solution, side)
@@ -398,7 +398,7 @@ pub fn puzzle_facts<S: AsRef<str>>(fen: &str, solution: &[S]) -> Option<LineFact
 
 /// One move of a stored review, as its facts are read: the position before it, the move, the
 /// engine's line there and its line after the move, and the mates the scores held.
-pub struct Moment<'a> {
+pub(crate) struct Moment<'a> {
     pub fen: String,
     pub played: &'a str,
     pub best: Vec<String>,
@@ -407,7 +407,7 @@ pub struct Moment<'a> {
 }
 
 /// Move `index` of `review`, played from `fen`.
-pub fn moment(review: &StoredReview, index: usize, fen: String) -> Option<Moment<'_>> {
+pub(crate) fn moment(review: &StoredReview, index: usize, fen: String) -> Option<Moment<'_>> {
     let played = review.moves.get(index)?;
     let eval = |i: usize| review.evals.get(i).and_then(Option::as_ref);
     let (before, after) = (eval(index), eval(index + 1));
@@ -466,7 +466,7 @@ impl MissedTactic {
 
     /// The tactic behind a move, read as `coach::reason` words it: a mate before anything,
     /// then what the opponent's reply wins, then what the better move would have.
-    pub fn of(facts: &MoveFacts) -> Option<MissedTactic> {
+    pub(crate) fn of(facts: &MoveFacts) -> Option<MissedTactic> {
         let refutation = facts.refutation.as_ref();
         let better = facts.better.as_ref();
         if facts.mated_in.is_some() || refutation.is_some_and(LineFacts::ends_in_mate) {

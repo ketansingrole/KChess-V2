@@ -315,165 +315,112 @@ impl Focusable for SettingsPage {
     }
 }
 
+/// The sound volume's slider, at the volume set.
+fn volume_slider(volume: f64) -> SliderState {
+    SliderState::new()
+        .min(0.)
+        .max(1.)
+        .step(0.05)
+        .default_value(volume as f32)
+}
+
+/// Stockfish's levels, as the engine settings list them.
+fn level_ladder() -> Vec<Rung> {
+    engine_levels::ladder()
+        .iter()
+        .map(|rung| {
+            Ok(Rung {
+                id: level_id(&rung.id)?,
+                label: rung.label.clone(),
+                elo: rung.elo,
+            })
+        })
+        .collect::<Result<_, String>>()
+        .unwrap_or_else(|cause| {
+            crate::log::write(Level::Warn, "settings", &cause);
+            Vec::new()
+        })
+}
+
 impl SettingsPage {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> SettingsPage {
-        let handle = cx.global::<SettingsHandle>().0.clone();
-        let (volume_now, poll_now) = {
+    /// An interface size chosen, with a notice that puts the one before back.
+    fn zoom_chosen(
+        &mut self,
+        state: &Entity<SelectState<Vec<SharedString>>>,
+        _: &SelectEvent<Vec<SharedString>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::interface_zoom::{PERCENTS, Setting, choose};
+        let row = state.read(cx).selected_index(cx).map(|index| index.row);
+        let setting = match row {
+            Some(0) | None => Setting::Auto,
+            Some(row) => PERCENTS
+                .get(row - 1)
+                .map_or(Setting::Auto, |p| Setting::Percent(*p)),
+        };
+        let before = crate::interface_zoom::setting(cx);
+        if before == setting {
+            return;
+        }
+        choose(setting, window, cx);
+        self.zoom_shown = None;
+        self.sync_zoom(window, cx);
+        cx.notify();
+        let page = cx.entity().downgrade();
+        crate::setting_notice::offer(
+            "Interface size changed",
+            move |window, cx| {
+                choose(before, window, cx);
+                // The list shows the size again.
+                page.update(cx, |this, cx| {
+                    this.zoom_shown = None;
+                    this.sync_zoom(window, cx);
+                    cx.notify();
+                })
+                .ok();
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Settings changed elsewhere (the other app, a reload) show in the controls too.
+    fn settings_changed(
+        &mut self,
+        handle: &Entity<kchess_ui_app::settings::AppSettings>,
+        _: &SettingsChanged,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (volume, poll) = {
             let settings = &handle.read(cx).settings;
             (
                 settings.frontend.sound_volume,
                 settings.core.correspondence_poll,
             )
         };
-        let volume = cx.new(|_| {
-            SliderState::new()
-                .min(0.)
-                .max(1.)
-                .step(0.05)
-                .default_value(volume_now as f32)
+        self.volume.update(cx, |state, cx| {
+            if (f64::from(state.value().start()) - volume).abs() > 0.001 {
+                state.set_value(volume as f32, window, cx);
+            }
         });
-        let poll = cx.new(|cx| {
-            SelectState::new(
-                POLL.iter()
-                    .map(|(_, label)| SharedString::from(*label))
-                    .collect(),
-                poll_row(poll_now),
-                window,
-                cx,
-            )
+        self.poll.update(cx, |state, cx| {
+            if state.selected_index(cx) != poll_row(poll) {
+                state.set_selected_index(poll_row(poll), window, cx);
+            }
         });
-        let zoom = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
-        let ai_model = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
-        let ai_effort = cx.new(|cx| {
-            SelectState::new(
-                ai::EFFORTS
-                    .iter()
-                    .map(|(_, label)| SharedString::from(*label))
-                    .collect(),
-                Some(IndexPath::new(0)),
-                window,
-                cx,
-            )
-        });
-        let chesscom_input = cx.new(|cx| {
-            gpui_kit::component::input::InputState::new(window, cx)
-                .placeholder("Chess.com username")
-        });
-        let tablebases = kchess_ui_app::live::Live::new(
-            kchess_contracts::calls::TablebaseStatus {},
-            "tablebases",
-            cx,
-        );
-        let page = cx.entity().downgrade();
-        let subscriptions = vec![
-            // Whether the tray icon shows decides what closing the window can do.
-            cx.observe_global::<crate::background::Background>(|_, cx| cx.notify()),
-            crate::core::profile_changes(cx, &[ProfileArea::Engine], {
-                let page = page.clone();
-                move |cx| {
-                    page.update(cx, |page, cx| page.engine_changed(cx)).ok();
-                }
-            }),
-            // The tablebases as the profile keeps them, whichever window changed them.
-            cx.observe(&tablebases, |_, _, cx| cx.notify()),
-            // A tablebase download's progress, whichever window started it.
-            cx.subscribe(
-                &cx.global::<crate::core::AppCore>().events.clone(),
-                |this, _, event: &crate::core::ClientEvent, cx| {
-                    if let crate::core::ClientEvent::Event(
-                        crate::core::CoreEvent::TablebaseProgress(progress),
-                    ) = event
-                    {
-                        this.tablebase_progress(progress, cx);
-                    }
-                },
-            ),
-            crate::core::profile_changes(cx, &[ProfileArea::VoiceHistory], move |cx| {
-                page.update(cx, |page, cx| page.voice_history_changed(cx))
-                    .ok();
-            }),
-            cx.subscribe_in(
-                &chesscom_input,
-                window,
-                |this, _, event: &gpui_kit::component::input::InputEvent, window, cx| match event {
-                    gpui_kit::component::input::InputEvent::PressEnter { .. } => {
-                        this.add_chesscom(window, cx)
-                    }
-                    gpui_kit::component::input::InputEvent::Change => cx.notify(),
-                    _ => {}
-                },
-            ),
-            cx.subscribe(
-                &ai_model,
-                |this, _, _: &SelectEvent<Vec<SharedString>>, cx| {
-                    this.save_ai(cx);
-                },
-            ),
-            cx.subscribe(
-                &ai_effort,
-                |this, _, _: &SelectEvent<Vec<SharedString>>, cx| {
-                    this.save_ai(cx);
-                },
-            ),
-            cx.observe(&crate::ai::handle(cx), |_, _, cx| cx.notify()),
-            cx.subscribe_in(
-                &zoom,
-                window,
-                |this, state, _: &SelectEvent<Vec<SharedString>>, window, cx| {
-                    use crate::interface_zoom::{PERCENTS, Setting, choose};
-                    let row = state.read(cx).selected_index(cx).map(|index| index.row);
-                    let setting = match row {
-                        Some(0) | None => Setting::Auto,
-                        Some(row) => PERCENTS
-                            .get(row - 1)
-                            .map_or(Setting::Auto, |p| Setting::Percent(*p)),
-                    };
-                    let before = crate::interface_zoom::setting(cx);
-                    if before == setting {
-                        return;
-                    }
-                    choose(setting, window, cx);
-                    this.zoom_shown = None;
-                    cx.notify();
-                    let page = cx.entity().downgrade();
-                    crate::setting_notice::offer(
-                        "Interface size changed",
-                        move |window, cx| {
-                            choose(before, window, cx);
-                            // The list shows the size again (`sync_zoom`).
-                            page.update(cx, |this, cx| {
-                                this.zoom_shown = None;
-                                cx.notify();
-                            })
-                            .ok();
-                        },
-                        window,
-                        cx,
-                    );
-                },
-            ),
-            // Back from System Settings: the microphone permission may have changed there.
-            cx.observe_window_activation(window, |this, window, cx| {
-                if window.is_window_active() && this.section == Section::Voice {
-                    this.refresh_microphone(cx);
-                }
-            }),
-            cx.subscribe(&volume, |_, _, event: &SliderEvent, cx| {
-                let (SliderEvent::Change(value) | SliderEvent::Release(value)) = event;
-                // The slider's steps are f32: keep the hundredths the setting stores.
-                let volume = (f64::from(value.start()) * 100.).round() / 100.;
-                crate::settings::change(cx, move |s| s.frontend.sound_volume = volume);
-            }),
-            cx.subscribe_in(
-                &poll,
-                window,
-                |_, state, _: &SelectEvent<Vec<SharedString>>, _, cx| {
-                    let row = state.read(cx).selected_index(cx).map(|index| index.row);
-                    if let Some(&(minutes, _)) = row.and_then(|row| POLL.get(row)) {
-                        crate::settings::change(cx, move |s| s.core.correspondence_poll = minutes);
-                    }
-                },
-            ),
+        cx.notify();
+    }
+
+    /// What the page shows from the rest of the app: the background review, the puzzle and game
+    /// databases, updates, accounts, Lichess engines, and settings changed elsewhere.
+    fn follow_app(
+        handle: &Entity<kchess_ui_app::settings::AppSettings>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        vec![
             // The background review's progress and the puzzle database show as they change.
             cx.observe(
                 &cx.global::<crate::reviews::ReviewHandle>().0.clone(),
@@ -505,47 +452,153 @@ impl SettingsPage {
             ),
             cx.observe(&crate::accounts::handle(cx), |_, _, cx| cx.notify()),
             cx.observe(&crate::lichess_engines::handle(cx), |_, _, cx| cx.notify()),
-            // Settings changed elsewhere (the other app, a reload) show in the controls too.
-            cx.subscribe_in(
-                &handle,
-                window,
-                |this, handle, _: &SettingsChanged, window, cx| {
-                    let (volume, poll) = {
-                        let settings = &handle.read(cx).settings;
-                        (
-                            settings.frontend.sound_volume,
-                            settings.core.correspondence_poll,
-                        )
-                    };
-                    this.volume.update(cx, |state, cx| {
-                        if (f64::from(state.value().start()) - volume).abs() > 0.001 {
-                            state.set_value(volume as f32, window, cx);
-                        }
-                    });
-                    this.poll.update(cx, |state, cx| {
-                        if state.selected_index(cx) != poll_row(poll) {
-                            state.set_selected_index(poll_row(poll), window, cx);
-                        }
-                    });
-                    cx.notify();
+            cx.subscribe_in(handle, window, Self::settings_changed),
+        ]
+    }
+
+    /// What the page follows from the core: the engine, the tablebases and their download, and
+    /// the voice history.
+    fn follow_core(
+        tablebases: &Entity<kchess_ui_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        let page = cx.entity().downgrade();
+        vec![
+            crate::core::profile_changes(cx, &[ProfileArea::Engine], {
+                let page = page.clone();
+                move |cx| {
+                    page.update(cx, |page, cx| page.engine_changed(cx)).ok();
+                }
+            }),
+            // The tablebases as the profile keeps them, whichever window changed them.
+            cx.observe(tablebases, |_, _, cx| cx.notify()),
+            // A tablebase download's progress, whichever window started it.
+            cx.subscribe(
+                &cx.global::<crate::core::AppCore>().events.clone(),
+                |this, _, event: &crate::core::ClientEvent, cx| {
+                    if let crate::core::ClientEvent::Event(
+                        crate::core::CoreEvent::TablebaseProgress(progress),
+                    ) = event
+                    {
+                        this.tablebase_progress(progress, cx);
+                    }
                 },
             ),
+            crate::core::profile_changes(cx, &[ProfileArea::VoiceHistory], move |cx| {
+                page.update(cx, |page, cx| page.voice_history_changed(cx))
+                    .ok();
+            }),
+        ]
+    }
+
+    /// Return in the Chess.com field adds the player; typing shows Add.
+    fn chesscom_event(
+        &mut self,
+        _: &Entity<gpui_kit::component::input::InputState>,
+        event: &gpui_kit::component::input::InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            gpui_kit::component::input::InputEvent::PressEnter { .. } => {
+                self.add_chesscom(window, cx)
+            }
+            gpui_kit::component::input::InputEvent::Change => cx.notify(),
+            _ => {}
+        }
+    }
+
+    /// An AI model or effort chosen is saved.
+    fn ai_chosen(
+        &mut self,
+        _: Entity<SelectState<Vec<SharedString>>>,
+        _: &SelectEvent<Vec<SharedString>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.save_ai(cx);
+    }
+
+    /// The sound volume set.
+    fn volume_changed(
+        &mut self,
+        _: Entity<SliderState>,
+        event: &SliderEvent,
+        cx: &mut Context<Self>,
+    ) {
+        let (SliderEvent::Change(value) | SliderEvent::Release(value)) = event;
+        // The slider's steps are f32: keep the hundredths the setting stores.
+        let volume = (f64::from(value.start()) * 100.).round() / 100.;
+        crate::settings::change(cx, move |s| s.frontend.sound_volume = volume);
+    }
+
+    /// How often correspondence games are checked.
+    fn poll_chosen(
+        &mut self,
+        state: &Entity<SelectState<Vec<SharedString>>>,
+        _: &SelectEvent<Vec<SharedString>>,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let row = state.read(cx).selected_index(cx).map(|index| index.row);
+        if let Some(&(minutes, _)) = row.and_then(|row| POLL.get(row)) {
+            crate::settings::change(cx, move |s| s.core.correspondence_poll = minutes);
+        }
+    }
+
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> SettingsPage {
+        let handle = cx.global::<SettingsHandle>().0.clone();
+        let (volume_now, poll_now) = {
+            let settings = &handle.read(cx).settings;
+            (
+                settings.frontend.sound_volume,
+                settings.core.correspondence_poll,
+            )
+        };
+        let volume = cx.new(|_| volume_slider(volume_now));
+        let poll = cx.new(|cx| {
+            let labels = POLL.iter().map(|(_, label)| SharedString::from(*label));
+            SelectState::new(labels.collect(), poll_row(poll_now), window, cx)
+        });
+        let zoom = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
+        let ai_model = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
+        let ai_effort = cx.new(|cx| {
+            let labels = ai::EFFORTS
+                .iter()
+                .map(|(_, label)| SharedString::from(*label));
+            SelectState::new(labels.collect(), Some(IndexPath::new(0)), window, cx)
+        });
+        let chesscom_input = cx.new(|cx| {
+            gpui_kit::component::input::InputState::new(window, cx)
+                .placeholder("Chess.com username")
+        });
+        let tablebases = kchess_ui_app::live::Live::new(
+            kchess_contracts::calls::TablebaseStatus {},
+            "tablebases",
+            cx,
+        );
+        let mut subscriptions = vec![
+            // Whether the tray icon shows decides what closing the window can do.
+            cx.observe_global::<crate::background::Background>(|_, cx| cx.notify()),
         ];
-        let ladder = engine_levels::ladder()
-            .iter()
-            .map(|rung| {
-                Ok(Rung {
-                    id: level_id(&rung.id)?,
-                    label: rung.label.clone(),
-                    elo: rung.elo,
-                })
-            })
-            .collect::<Result<_, String>>()
-            .unwrap_or_else(|cause| {
-                crate::log::write(Level::Warn, "settings", &cause);
-                Vec::new()
-            });
-        SettingsPage {
+        subscriptions.extend(Self::follow_core(&tablebases, cx));
+        subscriptions.extend([
+            cx.subscribe_in(&chesscom_input, window, Self::chesscom_event),
+            cx.subscribe(&ai_model, Self::ai_chosen),
+            cx.subscribe(&ai_effort, Self::ai_chosen),
+            cx.subscribe_in(&zoom, window, Self::zoom_chosen),
+            // Back from System Settings: the microphone permission may have changed there.
+            cx.observe_window_activation(window, |this, window, cx| {
+                if window.is_window_active() && this.section == Section::Voice {
+                    this.refresh_microphone(cx);
+                }
+            }),
+            cx.subscribe(&volume, Self::volume_changed),
+            cx.subscribe_in(&poll, window, Self::poll_chosen),
+        ]);
+        subscriptions.extend(Self::follow_app(&handle, window, cx));
+        subscriptions.extend(Self::follow_pickers(window, cx));
+        let ladder = level_ladder();
+        let mut page = SettingsPage {
             section: Section::Appearance,
             area: Measured::default(),
             scroll: ScrollHandle::new(),
@@ -590,7 +643,25 @@ impl SettingsPage {
             chesscom_input,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
-        }
+        };
+        page.sync_zoom(window, cx);
+        page.sync_ai(window, cx);
+        page
+    }
+
+    /// The pickers that show what is chosen elsewhere: the account's AI models, and the
+    /// Interface size, wherever it is changed, with what Auto means on the window's display.
+    fn follow_pickers(window: &mut Window, cx: &mut Context<Self>) -> [Subscription; 3] {
+        [
+            cx.observe_in(&crate::ai::handle(cx), window, |this, _, window, cx| {
+                this.sync_ai(window, cx);
+                cx.notify();
+            }),
+            cx.observe_global_in::<crate::prefs::Preferences>(window, |this, window, cx| {
+                this.sync_zoom(window, cx);
+            }),
+            cx.observe_window_bounds(window, |this, window, cx| this.sync_zoom(window, cx)),
+        ]
     }
 
     pub fn section(&self) -> Section {
@@ -1099,8 +1170,6 @@ impl Render for SettingsPage {
             Section::Voice => self.voice(&settings, cx, &palette),
             Section::Storage => self.storage(cx, &palette),
         };
-        self.sync_zoom(window, cx);
-        self.sync_ai(window, cx);
         div()
             .id("settings-page")
             .test_support()

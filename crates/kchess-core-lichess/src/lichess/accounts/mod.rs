@@ -42,7 +42,7 @@ use kchess_domain::named::Named;
 use kchess_domain::perf::{Perf, Speed};
 
 /// The most games one sync keeps walking back through.
-pub const MAX_GAMES: usize = 5000;
+pub(crate) const MAX_GAMES: usize = 5000;
 /// Profile data changes slowly; five minutes of reuse saves a round trip per visit.
 const PROFILE_TTL: Duration = Duration::from_secs(5 * 60);
 const PROFILE_CACHE_MAX: usize = 100;
@@ -147,7 +147,7 @@ pub trait LichessStore: Send + Sync {
 /// The parts of a `GameJson` (`@lichess-org/types`) the sync reads.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct GameJson {
+pub(crate) struct GameJson {
     pub id: String,
     pub created_at: i64,
     pub last_move_at: i64,
@@ -171,7 +171,7 @@ pub struct GameJson {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Players {
+pub(crate) struct Players {
     pub white: Player,
     pub black: Player,
 }
@@ -179,7 +179,7 @@ pub struct Players {
 /// A side of a game: a Lichess user, or the Stockfish level an AI played.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Player {
+pub(crate) struct Player {
     #[serde(default)]
     pub user: Option<PlayerUser>,
     #[serde(default)]
@@ -193,13 +193,13 @@ pub struct Player {
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
-pub struct PlayerUser {
+pub(crate) struct PlayerUser {
     #[serde(default)]
     pub name: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
-pub struct Opening {
+pub(crate) struct Opening {
     pub name: String,
 }
 
@@ -294,7 +294,7 @@ struct PerfRatingRaw {
 /// What Lichess sent (or the cache kept of it) read as `T`.
 fn decoded<T: serde::de::DeserializeOwned>(raw: &Value, what: &str) -> CoreResult<T> {
     T::deserialize(raw)
-        .map_err(|cause| CoreError::new(format!("Lichess sent an unreadable {what}: {cause}")))
+        .map_err(|cause| CoreError::wrap(format!("Lichess sent an unreadable {what}."), cause))
 }
 
 pub(super) fn profile_key(username: &str, kind: &str) -> String {
@@ -355,19 +355,19 @@ impl Lichess {
         lock(&self.drawn_puzzles)
     }
 
-    pub fn client(&self) -> &LichessClient {
+    pub(crate) fn client(&self) -> &LichessClient {
         &self.client
     }
 
-    pub fn capabilities(&self) -> &Arc<Capabilities> {
+    pub(crate) fn capabilities(&self) -> &Arc<Capabilities> {
         &self.capabilities
     }
 
-    pub fn store(&self) -> &Arc<dyn LichessStore> {
+    pub(crate) fn store(&self) -> &Arc<dyn LichessStore> {
         &self.store
     }
 
-    pub fn host(&self) -> &Arc<dyn Host> {
+    pub(crate) fn host(&self) -> &Arc<dyn Host> {
         &self.host
     }
 
@@ -438,13 +438,13 @@ impl Lichess {
     }
 
     /// A caller without a login, counted as `kind` against nobody.
-    pub fn anonymous(&self, kind: UsageKind) -> Auth {
+    pub(crate) fn anonymous(&self, kind: UsageKind) -> Auth {
         self.client.anonymous(kind)
     }
 
     /// `account`'s login, counted as `kind` against it. Without a usable login it fails with
     /// the kind `Login`: the account must be connected again.
-    pub async fn signed_in(&self, account: &str, kind: UsageKind) -> CoreResult<Auth> {
+    pub(crate) async fn signed_in(&self, account: &str, kind: UsageKind) -> CoreResult<Auth> {
         match self.stored_login(account).await {
             Ok(Some(token)) => Ok(self.client.counted(account, kind).with_token(token)),
             _ => Err(login_unavailable(account)),
@@ -1167,7 +1167,7 @@ impl Lichess {
 /// A game record Lichess sent, read as a game.
 pub(crate) fn read_game(value: &Value) -> CoreResult<GameJson> {
     GameJson::deserialize(value)
-        .map_err(|cause| CoreError::new(format!("Lichess sent an unreadable game record: {cause}")))
+        .map_err(|cause| CoreError::wrap("Lichess sent an unreadable game record.", cause))
 }
 
 /// Lichess's generic 404 becomes a message that names the user.

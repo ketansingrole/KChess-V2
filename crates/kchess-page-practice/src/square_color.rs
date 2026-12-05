@@ -205,116 +205,12 @@ impl Drill for SquareColors {
 impl Render for SquareColors {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let best = self.run.best("standard");
-        let muted = |text: String| div().text_color(palette.text_muted).child(text);
-        let stage: Vec<AnyElement> = match self.run.stage {
-            Stage::Running => vec![
-                div()
-                    .text_size(px(18.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(if self.run.clock.low() {
-                        palette.loss
-                    } else {
-                        palette.text_muted
-                    })
-                    .child(self.run.clock.text())
-                    .into_any_element(),
-                div()
-                    .id("square-prompt")
-                    .test_support()
-                    .aria_label(self.square.clone())
-                    .text_size(px(72.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .line_height(relative(1.))
-                    .child(self.square.clone())
-                    .into_any_element(),
-                muted(format!("{} correct", self.tally.score))
-                    .id("square-score")
-                    .test_support()
-                    .aria_label(format!("{} correct", self.tally.score))
-                    .into_any_element(),
-            ],
-            Stage::Over => vec![
-                div()
-                    .text_size(px(36.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(format!("{} correct", self.tally.score))
-                    .into_any_element(),
-                muted(format!("{}% accuracy", self.tally.accuracy())).into_any_element(),
-                if self.run.is_best {
-                    div()
-                        .text_color(palette.success)
-                        .child("New personal best")
-                        .into_any_element()
-                } else {
-                    muted(format!(
-                        "Best so far: {}",
-                        best.unwrap_or(f64::from(self.tally.score))
-                    ))
-                    .into_any_element()
-                },
-            ],
-            Stage::Idle => vec![
-                div()
-                    .text_size(px(36.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child("Ready?")
-                    .into_any_element(),
-                muted(format!(
-                    "Best: {}",
-                    best.map_or_else(|| "—".to_string(), |best| best.to_string())
-                ))
-                .into_any_element(),
-            ],
-        };
-        let key = |key: &'static str| {
-            div()
-                .ml(px(6.))
-                .px(px(4.))
-                .rounded(radii::SMALL)
-                .border_1()
-                .border_color(palette.border_accented)
-                .text_size(px(11.))
-                .child(key)
-        };
-        // The answers in the squares' own colors (the light one a solid neutral button):
-        // GPUI Kit's custom buttons only tint, so these are drawn here.
-        let answer =
-            |id: &'static str, label: &'static str, shortcut: &'static str, light: bool| {
-                let (bg, fg) = if light {
-                    (rgb(0xf0d9b5).into(), rgb(0x3a2e1e).into())
-                } else {
-                    (palette.highlighted, palette.bg)
-                };
-                let color: &'static str = if light { "light" } else { "dark" };
-                h_flex()
-                    .id(id)
-                    .test_support()
-                    .role(Role::Button)
-                    .keyboard_focus(palette.primary)
-                    .aria_label(label)
-                    .flex_1()
-                    .h(px(44.))
-                    .justify_center()
-                    .gap(px(8.))
-                    .rounded(radii::BOX)
-                    .border_1()
-                    .border_color(if light { palette.border_accented } else { bg })
-                    .bg(bg)
-                    .text_color(fg)
-                    .text_size(px(16.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .cursor_pointer()
-                    .pressable_fade(0.9)
-                    .on_click(cx.listener(move |this, _, _, cx| this.answer(color, cx)))
-                    .child(label)
-                    .child(key(shortcut))
-            };
+        let stage = self.render_stage(&palette);
         let answers = if self.run.running() {
             h_flex()
                 .gap(px(8.))
-                .child(answer("answer-light", "Light", "L", true))
-                .child(answer("answer-dark", "Dark", "D", false))
+                .child(answer(("answer-light", "Light", "L"), true, &palette, cx))
+                .child(answer(("answer-dark", "Dark", "D"), false, &palette, cx))
         } else {
             h_flex().child(
                 Button::new("square-colors-start")
@@ -384,6 +280,125 @@ impl Render for SquareColors {
                     .child(card),
             )
     }
+}
+
+impl SquareColors {
+    /// The middle of the card: the clock, the square and the score while running, the result
+    /// once over, and the best before a run.
+    fn render_stage(&self, palette: &Palette) -> Vec<AnyElement> {
+        let best = self.run.best("standard");
+        let muted = |text: String| div().text_color(palette.text_muted).child(text);
+        match self.run.stage {
+            Stage::Running => vec![
+                div()
+                    .text_size(px(18.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(if self.run.clock.low() {
+                        palette.loss
+                    } else {
+                        palette.text_muted
+                    })
+                    .child(self.run.clock.text())
+                    .into_any_element(),
+                div()
+                    .id("square-prompt")
+                    .test_support()
+                    .aria_label(self.square.clone())
+                    .text_size(px(72.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .line_height(relative(1.))
+                    .child(self.square.clone())
+                    .into_any_element(),
+                muted(format!("{} correct", self.tally.score))
+                    .id("square-score")
+                    .test_support()
+                    .aria_label(format!("{} correct", self.tally.score))
+                    .into_any_element(),
+            ],
+            Stage::Over => vec![
+                div()
+                    .text_size(px(36.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(format!("{} correct", self.tally.score))
+                    .into_any_element(),
+                muted(format!("{}% accuracy", self.tally.accuracy())).into_any_element(),
+                if self.run.is_best {
+                    div()
+                        .text_color(palette.success)
+                        .child("New personal best")
+                        .into_any_element()
+                } else {
+                    muted(format!(
+                        "Best so far: {}",
+                        best.unwrap_or(f64::from(self.tally.score))
+                    ))
+                    .into_any_element()
+                },
+            ],
+            Stage::Idle => vec![
+                div()
+                    .text_size(px(36.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child("Ready?")
+                    .into_any_element(),
+                muted(format!(
+                    "Best: {}",
+                    best.map_or_else(|| "—".to_string(), |best| best.to_string())
+                ))
+                .into_any_element(),
+            ],
+        }
+    }
+}
+
+/// A key that answers, beside its answer.
+fn shortcut_key(key: &'static str, palette: &Palette) -> Div {
+    div()
+        .ml(px(6.))
+        .px(px(4.))
+        .rounded(radii::SMALL)
+        .border_1()
+        .border_color(palette.border_accented)
+        .text_size(px(11.))
+        .child(key)
+}
+
+// The answers in the squares' own colors (the light one a solid neutral button):
+// GPUI Kit's custom buttons only tint, so these are drawn here.
+fn answer(
+    (id, label, shortcut): (&'static str, &'static str, &'static str),
+    light: bool,
+    palette: &Palette,
+    cx: &Context<SquareColors>,
+) -> impl IntoElement + use<> {
+    let (bg, fg) = if light {
+        (rgb(0xf0d9b5).into(), rgb(0x3a2e1e).into())
+    } else {
+        (palette.highlighted, palette.bg)
+    };
+    let color: &'static str = if light { "light" } else { "dark" };
+    h_flex()
+        .id(id)
+        .test_support()
+        .role(Role::Button)
+        .keyboard_focus(palette.primary)
+        .aria_label(label)
+        .flex_1()
+        .h(px(44.))
+        .justify_center()
+        .gap(px(8.))
+        .rounded(radii::BOX)
+        .border_1()
+        .border_color(if light { palette.border_accented } else { bg })
+        .bg(bg)
+        .text_color(fg)
+        .text_size(px(16.))
+        .font_weight(FontWeight::MEDIUM)
+        .cursor_pointer()
+        .pressable_fade(0.9)
+        .on_click(cx.listener(move |this, _, _, cx| this.answer(color, cx)))
+        .child(label)
+        .child(shortcut_key(shortcut, palette))
 }
 
 #[cfg(test)]

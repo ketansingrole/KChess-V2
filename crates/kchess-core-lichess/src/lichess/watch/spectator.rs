@@ -617,9 +617,8 @@ impl Inner {
         live: &Arc<Mutex<TvLive>>,
         line: &str,
     ) -> CoreResult<()> {
-        let message: Value = serde_json::from_str(line).map_err(|cause| {
-            CoreError::new(format!("Lichess sent an unreadable TV record: {cause}"))
-        })?;
+        let message: Value = serde_json::from_str(line)
+            .map_err(|cause| CoreError::wrap("Lichess sent an unreadable TV record.", cause))?;
         match read::<TvRecord>(&message).unwrap_or(TvRecord::Other) {
             TvRecord::Featured(data) => {
                 if let Some(game) = Featured::read(data) {
@@ -958,9 +957,8 @@ impl Inner {
             .lines()
             .find(|line| !line.trim().is_empty())
             .ok_or_else(|| CoreError::new("Lichess has no such game."))?;
-        let raw: Value = serde_json::from_str(line).map_err(|cause| {
-            CoreError::new(format!("Lichess sent an unreadable game record: {cause}"))
-        })?;
+        let raw: Value = serde_json::from_str(line)
+            .map_err(|cause| CoreError::wrap("Lichess sent an unreadable game record.", cause))?;
         Ok(parse_tv_game(&raw))
     }
 
@@ -1071,7 +1069,7 @@ impl Inner {
                     }
                     // A malformed record ends the game as it arrives.
                     let data: Value = serde_json::from_str(line).map_err(|cause| {
-                        CoreError::new(format!("Lichess sent an unreadable game record: {cause}"))
+                        CoreError::wrap("Lichess sent an unreadable game record.", cause)
                     })?;
                     let record: GameRecord = read(&data).unwrap_or_default();
                     let fen = display_fen(record.fen.0.as_deref().unwrap_or(""));

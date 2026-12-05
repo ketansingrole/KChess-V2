@@ -82,7 +82,7 @@ impl OnBoard {
     }
 
     /// The solution's move at `index`.
-    pub fn solution(&self, index: usize) -> Option<String> {
+    pub(crate) fn solution(&self, index: usize) -> Option<String> {
         self.puzzle.solution.get(index).cloned()
     }
 
