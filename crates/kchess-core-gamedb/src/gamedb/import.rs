@@ -946,8 +946,10 @@ fn read_games(
         Ok(())
     })();
     if let Err(error) = result {
-        if open {
-            db.execute_batch("ROLLBACK").ok();
+        // As `sql::transaction` does: a rollback that fails is said with the failure, since the
+        // connection may still be inside the transaction.
+        if open && let Err(rollback) = db.execute_batch("ROLLBACK") {
+            return Err(error.with_rollback_failure(rollback));
         }
         return Err(error);
     }

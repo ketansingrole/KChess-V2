@@ -4584,6 +4584,7 @@ dependencies = [
  "kchess-hack",
  "kchess-host",
  "rustix",
+ "schemars",
  "serde",
  "serde_json",
  "sha2 0.11.1",

@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use kchess_contracts::CoreError;
 use kchess_contracts::CoreEvent;
-use kchess_contracts::{CoreError, ErrorKind};
 use kchess_host::config::Config;
 use serde_json::Value;
 use tokio::io::{ReadHalf, WriteHalf};
@@ -132,27 +132,13 @@ async fn read_frames(
             _ = &mut written => break,
         };
         match frame {
-            Frame::Result {
-                id,
-                value,
-                error,
-                kind,
-                aborted,
-            } => {
+            Frame::Result { id, answer } => {
                 let waiting = pending
                     .lock()
                     .ok()
                     .and_then(|mut p| p.as_mut().and_then(|p| p.remove(&id)));
                 if let Some(waiting) = waiting {
-                    let _ = waiting.send(match error {
-                        Some(error) => {
-                            let mut error = CoreError::new(error);
-                            error.kind = kind.as_deref().and_then(ErrorKind::from_key);
-                            error.aborted = aborted;
-                            Err(error)
-                        }
-                        None => Ok(value.unwrap_or(Value::Null)),
-                    });
+                    let _ = waiting.send(answer.into_result());
                 }
             }
             // The handshake matched the protocol, so every name is known and every
