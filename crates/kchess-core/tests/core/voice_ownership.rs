@@ -3,15 +3,31 @@
 //! A single-thread runtime makes the release task run only when the test yields, so the
 //! interleavings below are deterministic. The helper is the scripted `kchess-fake-voice`.
 
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
 use kchess_core::connection::ClientInfo;
 use kchess_core::test_host::TestHost;
 use kchess_core::{Config, Core};
 use serde_json::json;
 
+/// The scripted helper, `kchess-core-voice`'s, built once per test run.
+fn helper() -> PathBuf {
+    static HELPER: OnceLock<PathBuf> = OnceLock::new();
+    HELPER
+        .get_or_init(|| {
+            kchess_testkit::build::workspace_binary("kchess-core-voice", "kchess-fake-voice")
+                .expect("the scripted helper builds")
+                .path()
+                .to_path_buf()
+        })
+        .clone()
+}
+
 fn open(dir: &tempfile::TempDir) -> Core {
     std::fs::create_dir_all(kchess_core::voice::model_dir(dir.path())).expect("model folder");
     let mut config = Config::new(dir.path().into());
-    config.voice_helper_path = Some(env!("CARGO_BIN_EXE_kchess-fake-voice").into());
+    config.voice_helper_path = Some(helper());
     Core::open(config, TestHost::quiet()).expect("core")
 }
 

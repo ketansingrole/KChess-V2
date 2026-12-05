@@ -3,8 +3,8 @@
 //! its own, and gives the handler the pieces of a response. Every response closes its
 //! connection (`Connection: close`).
 //!
-//! The core's async fixture (`crates/kchess-core-lichess/tests/support/lichess_http.rs`) reads with tokio
-//! and shares the parsing and the response heads (`Request::from_head`, `sized_head`,
+//! The core's async fixture (`crates/kchess-core-base/tests/support/loopback_http.rs`) reads with
+//! tokio and shares the parsing and the response heads (`Request::from_head`, `sized_head`,
 //! `chunked_head`, `chunk`).
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
