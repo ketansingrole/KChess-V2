@@ -355,11 +355,7 @@ impl OnlinePage {
                 let mine = game.is_my_turn;
                 let mut sub = format!(
                     "{} · {} · you play {}",
-                    if game.correspondence() {
-                        kchess_domain::perf::Speed::Correspondence.label()
-                    } else {
-                        kchess_domain::perf::Speed::label_of(&game.speed)
-                    },
+                    game.speed.label(),
                     if game.rated { "Rated" } else { "Casual" },
                     game.color.map_or("", kchess_domain::color::name)
                 );

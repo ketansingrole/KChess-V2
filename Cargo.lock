@@ -4680,7 +4680,6 @@ dependencies = [
  "getrandom 0.4.3",
  "kchess-contracts",
  "kchess-core-base",
- "kchess-core-lichess",
  "kchess-core-store",
  "kchess-delta",
  "kchess-domain",
@@ -4821,7 +4820,6 @@ dependencies = [
 name = "kchess-gpui"
 version = "2026.11.11"
 dependencies = [
- "base64 0.23.1",
  "bzip2",
  "dirs 7.0.0",
  "embed-resource",
@@ -4856,21 +4854,17 @@ dependencies = [
  "kchess-ui-board",
  "kchess-ui-explorer",
  "kchess-ui-nav",
+ "kchess-updater",
  "nix",
  "notify-rust",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
- "reqwest",
- "ring",
  "rusqlite",
  "rust-embed",
- "rustix",
  "serde",
  "serde_json",
- "sha2 0.11.1",
  "shakmaty",
- "tar",
  "tempfile",
  "tokio",
  "windows 0.62.2",
@@ -5311,6 +5305,28 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "shakmaty",
+]
+
+[[package]]
+name = "kchess-updater"
+version = "2026.11.11"
+dependencies = [
+ "base64 0.23.1",
+ "dirs 7.0.0",
+ "futures",
+ "kchess-contracts",
+ "kchess-delta",
+ "kchess-hack",
+ "kchess-host",
+ "kchess-testkit",
+ "reqwest",
+ "ring",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tar",
+ "tokio",
 ]
 
 [[package]]
