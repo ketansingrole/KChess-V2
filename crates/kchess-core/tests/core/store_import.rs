@@ -446,6 +446,29 @@ fn an_earlier_database_that_fails_to_read_is_not_half_imported() {
     );
 }
 
+/// An earlier release's schema without a table or a column has nothing there to import, and the
+/// rest is imported once: the schema says so, where the text of a failed read once did.
+#[test]
+fn an_older_schema_imports_what_it_has_once() {
+    let (_earlier, legacy) = earlier_database(
+        "CREATE TABLE lichess_accounts (username TEXT, auth_kind TEXT, last_synced_at INTEGER);
+         INSERT INTO lichess_accounts VALUES ('Heidi', 'oauth', NULL);
+         CREATE TABLE lichess_games (game_id TEXT, account_username TEXT);
+         INSERT INTO lichess_games VALUES ('g1', 'Heidi');",
+    );
+    let store = Store::new(Some(legacy), Secrets::OFF);
+    let data = store
+        .read(|c| games::load_app_data(c.db))
+        .expect("loadData");
+    assert_eq!(usernames(&data), ["Heidi"]);
+    assert_eq!(
+        store
+            .read(import::legacy_import_pending)
+            .expect("legacyImportPending"),
+        json!(false)
+    );
+}
+
 /// 2026-11-24: an earlier database that could not be read on the first start was imported only
 /// while the profile stayed empty, so one setting changed meanwhile left its games out for good.
 /// A later start that reads it adds what the profile lacks and keeps what was done in it.

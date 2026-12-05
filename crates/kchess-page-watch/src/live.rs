@@ -36,16 +36,15 @@ fn plays_variant(frame: &WatchFrame) -> bool {
     Variant::from_key(&frame.variant).is_some()
 }
 
-fn speed_icon(speed: &str) -> Option<gpui_kit::component::Icon> {
-    Some(match speed {
-        "ultraBullet" => icon("rocket"),
-        "bullet" => icon("zap"),
-        "blitz" => icon("flame"),
-        "rapid" => icon("rabbit"),
-        "classical" => icon("turtle"),
-        "correspondence" => icon("mail"),
-        _ => return None,
-    })
+fn speed_icon(speed: Speed) -> gpui_kit::component::Icon {
+    match speed {
+        Speed::UltraBullet => icon("rocket"),
+        Speed::Bullet => icon("zap"),
+        Speed::Blitz => icon("flame"),
+        Speed::Rapid => icon("rabbit"),
+        Speed::Classical => icon("turtle"),
+        Speed::Correspondence => icon("mail"),
+    }
 }
 
 /// "Black won · Checkmate", or "Live" while the game goes on.
@@ -82,7 +81,6 @@ pub(crate) fn info_line(
     frame: &WatchFrame,
     channels: &[kchess_contracts::types::TvChannel],
 ) -> String {
-    let speed = frame.speed.as_deref().unwrap_or_default();
     let variant = if frame.source == WatchSource::Tv {
         frame
             .channel
@@ -113,12 +111,12 @@ pub(crate) fn info_line(
     if let Some(rated) = frame.rated {
         parts.push(if rated { "Rated" } else { "Casual" }.into());
     }
-    if !speed.is_empty() {
-        parts.push(
-            Speed::from_key(speed)
-                .map_or(speed, |known| known.label())
-                .to_string(),
-        );
+    if let Some(speed) = frame
+        .speed
+        .as_ref()
+        .filter(|speed| !speed.as_str().is_empty())
+    {
+        parts.push(speed.label().to_string());
     }
     parts.extend(variant);
     parts.join(" · ")
@@ -561,8 +559,9 @@ impl WatchPage {
         } else {
             frame
                 .speed
-                .as_deref()
-                .and_then(speed_icon)
+                .as_ref()
+                .and_then(|speed| speed.known())
+                .map(speed_icon)
                 .unwrap_or_else(|| {
                     super::channel_icon(frame.channel.as_deref().unwrap_or_default())
                 })

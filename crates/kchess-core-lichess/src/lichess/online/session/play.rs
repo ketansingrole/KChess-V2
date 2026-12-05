@@ -174,7 +174,10 @@ impl OnlineSession {
         let event = ServerEvent::read(&event).for_game(game_id);
         let status = match &event {
             ServerEvent::GameFull(full) => {
-                let correspondence = full.speed.as_deref() == Some(Speed::Correspondence.as_str());
+                let correspondence = full
+                    .speed
+                    .as_ref()
+                    .is_some_and(|speed| *speed == Speed::Correspondence);
                 let mut st = self.st();
                 // A replaced game's last event must not describe the game opened since.
                 if let Some(game) = st.live.as_mut().filter(|game| game.id == game_id) {

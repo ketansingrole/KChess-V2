@@ -14,6 +14,7 @@ use kchess_contracts::check::{Days, Username};
 use kchess_contracts::types::{
     LichessUser, PuzzleDashboard, RatingSeries, Reply, StormDashboard, StormHighs,
 };
+use kchess_ui_app::log::ResultExt as _;
 
 use super::{Theme, ViewPreference, theme_name};
 use crate::chart::{ChartPoint, LineChart};
@@ -274,9 +275,11 @@ impl PuzzleStats {
                 if !this.loading.answered(turn) {
                     return;
                 }
-                this.profile = profile.unwrap_or_default();
-                this.history = history.unwrap_or_default();
-                this.storm = storm.ok();
+                // The dashboard below is the page's answer; these fill in beside it, so a failure
+                // leaves its part empty and is logged.
+                this.profile = profile.warn_on_err().unwrap_or_default();
+                this.history = history.warn_on_err().unwrap_or_default();
+                this.storm = storm.warn_on_err();
                 match dashboard {
                     Ok(Reply::NeedsReconnect) => {
                         this.dashboard = None;

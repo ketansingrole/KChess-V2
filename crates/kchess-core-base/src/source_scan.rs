@@ -1,6 +1,8 @@
 //! The tests that read the core's own sources for a call it must not make: a raw spawn outside
-//! its scope (`tasks`), a clock other than the one tests can stop (`time`). They read this crate
-//! and `kchess-core`, which stands on it: both are the core.
+//! its scope (`tasks`), a clock other than the one tests can stop (`time`), a network that is not
+//! its host's or a body read without a limit (`net`). They read every crate of the core: this
+//! one, `kchess-core` and the services between them (`kchess-core-*`), found by name so a crate
+//! split off later is read too.
 
 use std::path::Path;
 
@@ -13,14 +15,33 @@ pub fn before_tests(text: &str) -> Vec<&str> {
     lines[..tests.unwrap_or(lines.len())].to_vec()
 }
 
-/// Where a line of the core's sources (this crate's and `kchess-core`'s), outside their tests,
-/// comments and the files named in `skip`, is `found`: as `path:line`.
+/// The source folders of the core's crates: every `kchess-core` and `kchess-core-*` beside this
+/// one.
+pub fn core_sources() -> Vec<std::path::PathBuf> {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("the crates folder");
+    let mut folders: Vec<_> = std::fs::read_dir(crates)
+        .expect("the crates")
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name == "kchess-core" || name.starts_with("kchess-core-"))
+        })
+        .map(|entry| entry.path().join("src"))
+        .filter(|src| src.is_dir())
+        .collect();
+    folders.sort();
+    folders
+}
+
+/// Where a line of the core's sources (`core_sources`), outside their tests, comments and the
+/// files named in `skip`, is `found`: as `path:line`.
 pub fn lines_matching(skip: &[&str], found: impl Fn(&str) -> bool) -> Vec<String> {
-    let crates = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let core = crates.join("../kchess-core/src");
-    assert!(core.is_dir(), "kchess-core's sources beside this crate's");
+    let mut folders = core_sources();
     let mut hits = Vec::new();
-    let mut folders = vec![crates.join("src"), core];
     while let Some(folder) = folders.pop() {
         for entry in std::fs::read_dir(&folder).expect("the sources") {
             let path = entry.expect("an entry").path();
@@ -48,4 +69,28 @@ pub fn lines_matching(skip: &[&str], found: impl Fn(&str) -> bool) -> Vec<String
         }
     }
     hits
+}
+
+#[cfg(test)]
+mod tests {
+    /// Every crate of the core is read: the guards read only `kchess-core` and this crate after
+    /// the store, Lichess, the game databases and the engines became crates of their own
+    /// (2026-12-03), so a spawn, a clock or a client there went unseen.
+    #[test]
+    fn every_crate_of_the_core_is_read() {
+        let names: Vec<String> = super::core_sources()
+            .iter()
+            .filter_map(|src| src.parent()?.file_name()?.to_str().map(str::to_string))
+            .collect();
+        for name in [
+            "kchess-core",
+            "kchess-core-base",
+            "kchess-core-engine",
+            "kchess-core-gamedb",
+            "kchess-core-lichess",
+            "kchess-core-store",
+        ] {
+            assert!(names.iter().any(|found| found == name), "{name}: {names:?}");
+        }
+    }
 }
