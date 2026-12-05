@@ -16,7 +16,7 @@ use kchess_contracts::check::{
 };
 use kchess_contracts::types::{
     BroadcastScope, DatabaseInfo, GameDbImported, GameDbPhase, GameDbProgress, GameDbQuery,
-    GameDbSaved, GameDbStatus, LichessGames, PlayerGames, TournamentSystem,
+    GameDbSaved, LichessGames, PlayerGames, TournamentSystem,
 };
 use kchess_ui_app::log::ResultExt as _;
 
@@ -178,11 +178,6 @@ impl GameDb {
         self.error = None;
         self.status.update(cx, |status, cx| status.refresh(cx));
         cx.notify();
-    }
-
-    /// Shows the list as an edit left it.
-    fn adopt(&mut self, status: GameDbStatus, cx: &mut Context<Self>) {
-        self.status.update(cx, |live, cx| live.adopt(status, cx));
     }
 
     fn failed(&mut self, cause: &kchess_contracts::CoreError) {
@@ -433,18 +428,24 @@ impl GameDb {
         .detach();
     }
 
-    /// Deletes database `id`; the list follows the core's answer.
+    /// Deletes database `id`; the list follows the core's answer, unless a later delete or
+    /// rename was sent before it came (`Live::write`): two deletes answered the other way round
+    /// listed the second database again.
     pub fn delete(&mut self, id: String, cx: &mut Context<Self>) {
         self.error = None;
-        let delete = cx.global::<AppCore>().request(calls::GameDbDelete {
-            database: DatabaseId(id),
+        let delete = self.status.update(cx, |live, cx| {
+            live.write(
+                calls::GameDbDelete {
+                    database: DatabaseId(id),
+                },
+                cx,
+            )
         });
         cx.spawn(async move |this, cx| {
-            let result = delete.await;
+            let deleted = delete.await;
             this.update(cx, |this, cx| {
-                match result {
-                    Ok(status) => this.adopt(status, cx),
-                    Err(cause) => this.failed(&cause),
+                if let Err(cause) = deleted {
+                    this.failed(&cause);
                 }
                 cx.notify();
             })
@@ -453,22 +454,23 @@ impl GameDb {
         .detach();
     }
 
-    /// Renames database `id` to `name`; the list follows the core's answer. A refusal (a name
-    /// another database has, say) is the asker's to show, so it is answered, not shown here.
+    /// Renames database `id` to `name`; the list follows the core's answer as a delete's does. A
+    /// refusal (a name another database has, say) is the asker's to show, so it is answered, not
+    /// shown here.
     pub fn rename(
         &mut self,
         id: String,
         name: String,
         cx: &mut Context<Self>,
     ) -> Task<Result<(), kchess_contracts::CoreError>> {
-        let rename = cx.global::<AppCore>().request(calls::GameDbRename {
-            database: DatabaseId(id),
-            name: DatabaseName(name),
-        });
-        cx.spawn(async move |this, cx| {
-            let status = rename.await?;
-            this.update(cx, |this, cx| this.adopt(status, cx)).ok();
-            Ok(())
+        self.status.update(cx, |live, cx| {
+            live.write(
+                calls::GameDbRename {
+                    database: DatabaseId(id),
+                    name: DatabaseName(name),
+                },
+                cx,
+            )
         })
     }
 
@@ -673,5 +675,65 @@ mod room_tests {
         assert_eq!(super::grown(Some(27)), Some(81));
         assert_eq!(super::grown(None), None);
         assert_eq!(super::grown(Some(u64::MAX)), Some(u64::MAX));
+    }
+}
+
+#[cfg(test)]
+mod write_tests {
+    use super::GameDbHandle;
+    use kchess_contracts::calls;
+    use kchess_contracts::types::{DatabaseInfo, DatabaseSource, GameDbStatus};
+
+    fn database(id: &str) -> DatabaseInfo {
+        DatabaseInfo {
+            id: id.into(),
+            name: id.into(),
+            source: DatabaseSource::Imported,
+            games: 1,
+            bytes: 1,
+            updated_at: 0,
+            index_depth: 0,
+            attribution: None,
+            player: None,
+            lichess_rating: None,
+        }
+    }
+
+    /// Two databases deleted, the second delete answered first: the first delete's answer,
+    /// which still lists the second database, arriving last does not list it again.
+    #[gpui_kit::test]
+    fn an_earlier_deletes_answer_does_not_list_a_later_deleted_database(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        let (mut app, script) = crate::testing::Started::scripted(cx);
+        let mut kept = vec![database("a"), database("b"), database("c")];
+        script.on::<calls::GameDbDelete>(move |call| {
+            kept.retain(|database| database.id != call.database.0);
+            Ok(GameDbStatus {
+                databases: kept.clone(),
+                busy: false,
+            })
+        });
+        let held = script.hold::<calls::GameDbDelete>();
+        app.with_window(|_, cx| {
+            let db = cx.global::<GameDbHandle>().0.clone();
+            db.update(cx, |db, cx| {
+                db.delete("a".into(), cx);
+                db.delete("b".into(), cx);
+            });
+        });
+        app.cx().run_until_parked();
+        held.release_one(1);
+        app.cx().run_until_parked();
+        held.release_one(0);
+        app.cx().run_until_parked();
+        let listed: Vec<String> = app.with_window(|_, cx| {
+            let db = cx.global::<GameDbHandle>().0.read(cx);
+            db.databases(cx)
+                .iter()
+                .map(|database| database.id.clone())
+                .collect()
+        });
+        assert_eq!(listed, ["c"]);
     }
 }
