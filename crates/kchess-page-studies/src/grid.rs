@@ -144,8 +144,8 @@ impl StudiesPage {
             },
             if chapters > 0 {
                 format!(
-                    " · {chapters} {}",
-                    if chapters == 1 { "chapter" } else { "chapters" }
+                    " · {}",
+                    crate::widgets::format_counted(chapters as f64, "chapter", "chapters")
                 )
             } else {
                 String::new()

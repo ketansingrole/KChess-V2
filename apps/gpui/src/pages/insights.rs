@@ -597,8 +597,8 @@ fn headline(report: &InsightsReport, palette: &Palette) -> Div {
     let current = report.streaks.current;
     let now = if current > 0 {
         format!(
-            "{current} {} in a row now",
-            if current == 1 { "win" } else { "wins" }
+            "{} in a row now",
+            widgets::format_counted(current as f64, "win", "wins")
         )
     } else if current < 0 {
         format!(

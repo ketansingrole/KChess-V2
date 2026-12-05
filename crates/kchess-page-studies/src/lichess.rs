@@ -786,8 +786,8 @@ fn location(offline: bool, chapters: Option<usize>) -> String {
         },
         chapters
             .map(|count| format!(
-                " · {count} {}",
-                if count == 1 { "chapter" } else { "chapters" }
+                " · {}",
+                widgets::format_counted(count as f64, "chapter", "chapters")
             ))
             .unwrap_or_default()
     )

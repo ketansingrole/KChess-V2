@@ -57,8 +57,7 @@ pub fn badge(outcome: &str, width: Option<Pixels>, palette: &Palette) -> impl In
 
 /// Full moves, a lone white move counting as one.
 pub fn move_count(plies: usize) -> String {
-    let moves = plies.div_ceil(2);
-    format!("{moves} {}", if moves == 1 { "move" } else { "moves" })
+    widgets::format_counted(plies.div_ceil(2) as f64, "move", "moves")
 }
 
 /// Who the game was against: the engine for computer games, both names at the board.
