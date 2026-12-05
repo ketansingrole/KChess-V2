@@ -85,10 +85,12 @@ mod tests {
         for name in [
             "kchess-core",
             "kchess-core-base",
+            "kchess-core-chesscom",
             "kchess-core-engine",
             "kchess-core-gamedb",
             "kchess-core-lichess",
             "kchess-core-store",
+            "kchess-core-voice",
         ] {
             assert!(names.iter().any(|found| found == name), "{name}: {names:?}");
         }

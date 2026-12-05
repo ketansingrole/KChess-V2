@@ -1,0 +1,50 @@
+[package]
+name = "kchess-core-voice"
+description = "The KChess core's voice input: the offline speech model it downloads and keeps, and the speech helper it runs."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kchess-contracts.workspace = true
+kchess-core-base.workspace = true
+# The network usage counters a model download adds to (`usage::Meter`).
+kchess-core-store.workspace = true
+# The SHA-256 of the model archive and of each of its files (`file_digest`).
+kchess-delta.workspace = true
+# The speech helper's pipe protocol (`voice/recognizer.rs`, the fake helper).
+kchess-voice.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+futures-util = "0.3"
+# Audio reaches the helper base64-encoded.
+base64 = "0.23"
+# An earlier release's `model.tar.gz`, unpacked rather than downloaded again.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# A private staging folder for each preparation.
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "process", "net"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+kchess-hack = { version = "0.1", path = "../kchess-hack" }
+
+[features]
+# Set by `cargo xtask package` through `kchess-core/packaged`: the development overrides are ignored.
+packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged"]
+
+[dev-dependencies]
+# The model's digest as the tests' fixture publishes it (`tests/voice/voice_model.rs`).
+sha2 = { version = "0.11", default-features = false }
+# The model zip the tests serve, and an earlier release's `model.tar.gz`.
+zip = { version = "9", default-features = false, features = ["deflate"] }
+tar = { version = "0.4", default-features = false }
+# `KCHESS_WRITE_WIRE`, which rewrites the wire recordings (`tests/support/wire.rs`).
+kchess-host.workspace = true
+
+# A scripted speech recognition helper for the voice tests (see tests/support/fake_voice.rs).
+[[bin]]
+name = "kchess-fake-voice"
+path = "tests/support/fake_voice.rs"
+
+[lints]
+workspace = true
