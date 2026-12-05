@@ -226,6 +226,7 @@ impl SettingsPage {
         let clearing = cx
             .global::<AppCore>()
             .request(calls::ClearRuns { kind: None });
+        // gpui-lints: allow(unguarded_answer) every answer writes the same note: an earlier one cannot hide a later one
         cx.spawn(async move |this, cx| {
             let cleared = clearing.await;
             this.update(cx, |this, cx| {

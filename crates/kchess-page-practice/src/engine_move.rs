@@ -36,6 +36,7 @@ impl EngineMove {
         let status = cx
             .global::<AppCore>()
             .request(calls::EngineStatus { variant: None });
+        // gpui-lints: allow(unguarded_answer) asked once, as the page is built
         cx.spawn(async move |this, cx| {
             let ready = matches!(status.await, Ok(status) if status.ready);
             this.update(cx, |view, cx| {

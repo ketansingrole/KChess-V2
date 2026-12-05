@@ -1237,6 +1237,7 @@ impl Repertoire {
         let library = cx.global::<StudyHandle>().0.clone();
         self.making = true;
         cx.notify();
+        // gpui-lints: allow(unguarded_answer) one build at a time: `making` hides the button until it ends
         cx.spawn_in(window, async move |this, cx| {
             let whose = name
                 .as_deref()
