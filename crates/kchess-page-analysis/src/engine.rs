@@ -161,13 +161,10 @@ impl AnalysisPage {
             return;
         }
         let context = self.engine_context();
-        let known = self.evaluations.get(&context);
         if !infinite
-            && known.is_some_and(|known| {
-                known.reason == Some(AnalysisReason::Completed)
-                    && Some(&known.engine) == self.current_engine().as_ref()
-                    && known.lines.len() >= lines
-            })
+            && self
+                .evaluations
+                .settled(&context, self.current_engine().as_deref(), lines)
         {
             self.search.stop(false, cx);
             cx.notify();
@@ -224,31 +221,7 @@ impl AnalysisPage {
     /// `remember`: keep the deepest evaluation of each position, a completed one over an
     /// interrupted one, and never a failed search.
     pub(super) fn remember(&mut self, update: &AnalysisUpdate) {
-        let key = update.context.clone();
-        let lines = update.lines.len();
-        if lines == 0 || update.error.is_some() || update.reason == Some(AnalysisReason::Failed) {
-            return;
-        }
-        if let Some(known) = self.evaluations.get(&key) {
-            let completed = Some(AnalysisReason::Completed);
-            if known.reason == completed
-                && update.reason != completed
-                && known.engine == update.engine
-            {
-                return;
-            }
-            if known.depth > update.depth && known.lines.len() >= lines {
-                return;
-            }
-        }
-        self.order.retain(|entry| *entry != key);
-        self.order.push_back(key.clone());
-        self.evaluations.insert(key, update.clone());
-        while self.order.len() > CACHE_SIZE {
-            if let Some(oldest) = self.order.pop_front() {
-                self.evaluations.remove(&oldest);
-            }
-        }
+        self.evaluations.remember(update);
     }
 
     /// The deepest evaluation known for the position shown.
@@ -406,11 +379,7 @@ impl AnalysisPage {
         if self.using_cloud(cx)
             && let Some(cloud) = &self.cloud
         {
-            return format!(
-                "Lichess cloud · depth {} · {}M nodes",
-                cloud.depth,
-                (cloud.knodes as f64 / 1000.).round()
-            );
+            return cloud_status(cloud.depth, cloud.knodes);
         }
         match self.engine_ready {
             _ if self.lichess_engine.is_some() => {}
@@ -430,36 +399,12 @@ impl AnalysisPage {
         if let Some(pause) = Self::pause(cx) {
             return pause.text().into();
         }
-        let threat = if self.threat_position().is_some() {
-            "Threat · "
-        } else {
-            ""
-        };
-        let Some(update) = self.evaluation(cx) else {
-            return format!("{threat}Starting…");
-        };
         let infinite = crate::prefs::get(cx).analysis_infinite.unwrap_or(false);
-        let depth = format!(
-            "Depth {}{}",
-            update.depth,
-            if infinite { "" } else { "/26" }
-        );
-        let nps = update.nps.unwrap_or_default();
-        let speed = if nps >= 1e6 {
-            format!(" · {:.1}M nodes/s", nps / 1e6)
-        } else if nps > 0. {
-            format!(" · {}k nodes/s", (nps / 1000.).round())
-        } else {
-            String::new()
-        };
-        let tail = if update.reason == Some(AnalysisReason::Interrupted) {
-            " · Interrupted — retry or change position"
-        } else if update.done {
-            ""
-        } else {
-            "…"
-        };
-        format!("{threat}{depth}{speed}{tail}")
+        search_status(
+            self.threat_position().is_some(),
+            self.evaluation(cx),
+            infinite,
+        )
     }
 
     /// The engine's head row, the cloud's line and the engine lines.
@@ -774,6 +719,46 @@ impl AnalysisPage {
     }
 }
 
+/// The engine's status while Lichess's cloud evaluation is shown: its depth, and its nodes in
+/// millions (`knodes` thousands).
+fn cloud_status(depth: u64, knodes: u64) -> String {
+    format!(
+        "Lichess cloud · depth {depth} · {}M nodes",
+        (knodes as f64 / 1000.).round()
+    )
+}
+
+/// The engine's status while it searches, for the threat when `threat`: "Starting…" before its
+/// first update, then the depth reached (of 26 unless `infinite`), its speed, and whether it is
+/// still searching or was interrupted.
+fn search_status(threat: bool, update: Option<&AnalysisUpdate>, infinite: bool) -> String {
+    let threat = if threat { "Threat · " } else { "" };
+    let Some(update) = update else {
+        return format!("{threat}Starting…");
+    };
+    let depth = format!(
+        "Depth {}{}",
+        update.depth,
+        if infinite { "" } else { "/26" }
+    );
+    let nps = update.nps.unwrap_or_default();
+    let speed = if nps >= 1e6 {
+        format!(" · {:.1}M nodes/s", nps / 1e6)
+    } else if nps > 0. {
+        format!(" · {}k nodes/s", (nps / 1000.).round())
+    } else {
+        String::new()
+    };
+    let tail = if update.reason == Some(AnalysisReason::Interrupted) {
+        " · Interrupted — retry or change position"
+    } else if update.done {
+        ""
+    } else {
+        "…"
+    };
+    format!("{threat}{depth}{speed}{tail}")
+}
+
 /// The engine lines chosen (1–5, three by default).
 pub(super) fn prefs_lines(cx: &App) -> usize {
     crate::prefs::get(cx)
@@ -846,4 +831,72 @@ fn engine_choice(page: &WeakEntity<AnalysisPage>, cx: &App) -> Option<AnyElement
             })
             .into_any_element(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AnalysisReason, AnalysisUpdate, cloud_status, search_status};
+
+    fn update(depth: f64, nps: Option<f64>, done: bool) -> AnalysisUpdate {
+        AnalysisUpdate {
+            id: 1,
+            fen: "fen".into(),
+            depth,
+            nps,
+            lines: Vec::new(),
+            done,
+            context: "c".into(),
+            client_id: None,
+            reason: done.then_some(AnalysisReason::Completed),
+            engine: "sf".into(),
+            error: None,
+        }
+    }
+
+    #[test]
+    fn the_cloud_says_its_depth_and_nodes_in_millions() {
+        assert_eq!(
+            cloud_status(40, 85_400),
+            "Lichess cloud · depth 40 · 85M nodes"
+        );
+        assert_eq!(cloud_status(22, 500), "Lichess cloud · depth 22 · 1M nodes");
+    }
+
+    #[test]
+    fn a_search_starts_before_its_first_update() {
+        assert_eq!(search_status(false, None, false), "Starting…");
+        assert_eq!(search_status(true, None, false), "Threat · Starting…");
+    }
+
+    #[test]
+    fn a_search_says_its_depth_of_26_while_it_runs() {
+        let running = update(12., None, false);
+        assert_eq!(search_status(false, Some(&running), false), "Depth 12/26…");
+        let done = update(26., None, true);
+        assert_eq!(search_status(false, Some(&done), false), "Depth 26/26");
+        // An endless search has no last depth.
+        assert_eq!(
+            search_status(true, Some(&running), true),
+            "Threat · Depth 12…"
+        );
+    }
+
+    #[test]
+    fn a_search_says_its_speed_in_thousands_or_millions_of_nodes() {
+        let at = |nps: f64| search_status(false, Some(&update(20., Some(nps), true)), false);
+        assert_eq!(at(0.), "Depth 20/26");
+        assert_eq!(at(850_400.), "Depth 20/26 · 850k nodes/s");
+        assert_eq!(at(1_000_000.), "Depth 20/26 · 1.0M nodes/s");
+        assert_eq!(at(2_460_000.), "Depth 20/26 · 2.5M nodes/s");
+    }
+
+    #[test]
+    fn an_interrupted_search_says_how_to_go_on() {
+        let mut cut = update(14., None, true);
+        cut.reason = Some(AnalysisReason::Interrupted);
+        assert_eq!(
+            search_status(false, Some(&cut), false),
+            "Depth 14/26 · Interrupted — retry or change position"
+        );
+    }
 }

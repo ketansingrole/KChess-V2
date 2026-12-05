@@ -1035,7 +1035,9 @@ fn the_session_holds_still_as_a_rated_result_comes_back(cx: &mut gpui_kit::TestA
         );
         crate::prefs::set(
             cx,
-            crate::prefs::ViewPreference::PuzzleMode(Some("rated".into())),
+            crate::prefs::ViewPreference::PuzzleMode(Some(
+                kchess_contracts::types::PuzzleTrainMode::Rated,
+            )),
         );
         crate::settings::change(cx, |settings| settings.frontend.puzzle_auto_next = false);
     });

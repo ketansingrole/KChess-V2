@@ -112,6 +112,33 @@ fn holds_variant(kind: PositionLookupKind, variant: Variant) -> bool {
     }
 }
 
+/// Whether only the databases that hold variants can answer for a position of `variant`:
+/// Chess960 is standard chess from another start, so the masters' games and the tablebase
+/// still do.
+fn variants_only(variant: Option<Variant>) -> bool {
+    variant.is_some_and(|variant| variant != Variant::Chess960)
+}
+
+/// Whether database `kind` can answer for a position of `variant` (none: standard chess).
+fn answers(kind: PositionLookupKind, variant: Option<Variant>) -> bool {
+    !variants_only(variant) || variant.is_some_and(|variant| holds_variant(kind, variant))
+}
+
+/// The variant a lookup in `kind` names: the position's, when the database holds it.
+fn looked_up_variant(kind: PositionLookupKind, variant: Option<Variant>) -> Option<Variant> {
+    variant.filter(|variant| holds_variant(kind, *variant))
+}
+
+/// A game database's results' heading: its name (or "Game database" when it is gone), and the
+/// player searched for.
+fn database_heading(name: Option<String>, player: &str) -> String {
+    let name = name.unwrap_or_else(|| "Game database".into());
+    match player.trim() {
+        "" => name,
+        player => format!("{name} · {player}"),
+    }
+}
+
 /// How the explorer shows a position's continuations.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Layout {
@@ -168,6 +195,9 @@ pub struct PositionExplorer {
     follow_task: Option<Task<()>>,
     previews: crate::board::Previews,
     area: Measured,
+    /// The game asked for last to guess the moves of, until it opens: replaced, an earlier one
+    /// asked for answers to no one. Game A asked for, then game B, once opened B and then A.
+    guessing: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -290,6 +320,7 @@ impl PositionExplorer {
             follow_task: None,
             previews: Default::default(),
             area: Measured::default(),
+            guessing: None,
             _subscriptions: subscriptions,
         };
         explorer.load_accounts(window, cx);
@@ -369,19 +400,9 @@ impl PositionExplorer {
             .unwrap_or_default()
     }
 
-    /// Whether only the databases that hold variants can answer: Chess960 is standard chess
-    /// from another start, so the masters' games and the tablebase still do.
-    fn variants_only(&self) -> bool {
-        self.variant
-            .is_some_and(|variant| variant != Variant::Chess960)
-    }
-
     /// Whether a database can answer for this position.
     fn answers(&self, kind: PositionLookupKind) -> bool {
-        !self.variants_only()
-            || self
-                .variant
-                .is_some_and(|variant| holds_variant(kind, variant))
+        answers(kind, self.variant)
     }
 
     /// The settings as this position uses them: a variant is looked up in Lichess's database
@@ -395,13 +416,10 @@ impl PositionExplorer {
     }
 
     fn options(&self, prefs: &Prefs) -> LookupOptions {
-        let mut options = prefs.options();
-        if let Some(variant) = self.variant
-            && holds_variant(prefs.kind, variant)
-        {
-            options.variant = Some(variant);
+        LookupOptions {
+            variant: looked_up_variant(prefs.kind, self.variant),
+            ..prefs.options()
         }
-        options
     }
 
     fn save_prefs(cx: &mut App, prefs: Prefs) {
@@ -704,7 +722,7 @@ impl PositionExplorer {
         } else {
             Color::White
         };
-        cx.spawn_in(window, async move |_, cx| {
+        self.guessing = Some(cx.spawn_in(window, async move |_, cx| {
             let outcome = call.await;
             cx.update(|window, cx| match outcome {
                 Ok(pgn) => kchess_ui_nav::link::follow(
@@ -722,8 +740,7 @@ impl PositionExplorer {
                 ),
             })
             .ok();
-        })
-        .detach();
+        }));
     }
 
     fn preview(&mut self, fen: &str, uci: &str, cx: &mut Context<Self>) -> Entity<ChessBoard> {
@@ -760,12 +777,8 @@ impl PositionExplorer {
                 let name = self
                     .result_database
                     .as_deref()
-                    .and_then(|id| Self::database_name(id, cx))
-                    .unwrap_or_else(|| "Game database".into());
-                match prefs.db_player.trim() {
-                    "" => name,
-                    player => format!("{name} · {player}"),
-                }
+                    .and_then(|id| Self::database_name(id, cx));
+                database_heading(name, &prefs.db_player)
             }
         }
     }

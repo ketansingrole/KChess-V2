@@ -188,7 +188,8 @@ pub fn open(open: Open, window: &mut Window, cx: &mut App) {
 
 /// Open game `game` of the game database `database`, between `white` and `black`, on the
 /// analysis board once the core has read it (the Database page's games, Analysis's opening
-/// report); one that cannot be read is said in a notification.
+/// report); one that cannot be read is said in a notification. Only while it is the latest game
+/// asked to open (`start_open`): game A clicked, then game B, once opened B and then A over it.
 pub fn open_database_game(
     database: String,
     game: u64,
@@ -204,6 +205,7 @@ pub fn open_database_game(
 
     use crate::game::played::DatabaseGame;
 
+    let turn = start_open(cx);
     let request = cx
         .global::<kchess_ui_app::core::AppCore>()
         .request(calls::GameDbGame {
@@ -223,6 +225,7 @@ pub fn open_database_game(
         .spawn(cx, async move |cx| {
             let pgn = request.await;
             cx.update(|window, cx| match pgn {
+                _ if !is_latest_open(turn, cx) => {}
                 Ok(pgn) => open(
                     Open::Pgn {
                         pgn,
@@ -288,6 +291,7 @@ mod tests {
         fn open(&self, open: Open, _: &mut Window, _: &mut App) {
             match open {
                 Open::Study(id) => self.0.borrow_mut().push(id),
+                Open::Pgn { pgn, .. } => self.0.borrow_mut().push(pgn),
                 Open::Exported {
                     id,
                     white,
@@ -368,5 +372,34 @@ mod tests {
             futures::executor::block_on(saved),
             Err("refused".to_string())
         );
+    }
+
+    /// Two database games asked to open, answered the other way round: the board opens the one
+    /// asked for last, and the earlier one, answered after it, opens nothing over it.
+    #[gpui_kit::test]
+    fn an_earlier_database_game_does_not_open_over_a_later_one(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        use kchess_contracts::calls;
+        let window = cx.add_window(|_, _| Blank);
+        let board = Rc::new(Kept::default());
+        let script = cx.update(|cx| {
+            let script = kchess_ui_app::scripted::start(cx);
+            cx.set_global(Analysis(board.clone()));
+            script
+        });
+        script.on::<calls::GameDbGame>(|call| Ok(format!("game {}", call.game.0)));
+        let held = script.hold::<calls::GameDbGame>();
+        cx.update_window(window.into(), |_, window, cx| {
+            for game in [1, 2] {
+                open_database_game("db".into(), game, "a".into(), "b".into(), window, cx);
+            }
+        })
+        .unwrap();
+        cx.run_until_parked();
+        held.release_one(1);
+        cx.run_until_parked();
+        held.release_one(0);
+        cx.run_until_parked();
+        assert_eq!(*board.0.borrow(), ["game 2"]);
     }
 }
