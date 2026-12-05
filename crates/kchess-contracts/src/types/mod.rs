@@ -103,7 +103,7 @@ pub use watch::*;
 /// Returned instead of data when the account's Lichess login lacks (or lost) the puzzle permission.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct NeedsReconnect {
+pub(crate) struct NeedsReconnect {
     pub needs_reconnect: bool,
 }
 

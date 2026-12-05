@@ -31,7 +31,7 @@ impl Validate for GameIds {
 
 /// The request's moves replay from its position, by its variant's rules for a variant game; a
 /// variant with standard rules is dropped and the account is trimmed.
-pub fn review_request(mut request: ReviewRequest) -> Result<ReviewRequest, Refusal> {
+pub(crate) fn review_request(mut request: ReviewRequest) -> Result<ReviewRequest, Refusal> {
     let variant = other_variant(request.variant.as_deref())?;
     match variant {
         Some(_) => max_chars(&request.fen, 120, Some("Invalid position."), "fen")?,
@@ -85,7 +85,7 @@ impl Validate for ReviewRequest {
 
 /// `reviewGet`'s position and moves: without a variant the position alone is checked first, as
 /// analysis would take it; then they must make a review.
-pub fn review_get(
+pub(crate) fn review_get(
     (Fen(fen), Moves(moves), variant): &(Fen, Moves, Option<String>),
 ) -> Result<(), Refusal> {
     if variant.is_none() {

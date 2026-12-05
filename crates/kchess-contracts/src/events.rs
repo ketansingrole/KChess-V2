@@ -11,7 +11,7 @@ use kchess_domain::online_game::server::ServerEvent;
 use crate::types::*;
 
 /// What an event holds: its contract type, read from and written to the JSON it crosses as.
-pub trait EventPayload: Serialize + DeserializeOwned {
+pub(crate) trait EventPayload: Serialize + DeserializeOwned {
     fn into_json(self) -> serde_json::Result<Value> {
         serde_json::to_value(self)
     }
@@ -158,7 +158,7 @@ impl CoreEvent {
 
     /// The last update of a progress event: no later one follows to carry the state. The voice
     /// model's download has none: its method's answer ends it.
-    pub fn is_terminal(&self) -> bool {
+    pub(crate) fn is_terminal(&self) -> bool {
         match self {
             CoreEvent::Analysis(update) => update.done,
             CoreEvent::PuzzleDbProgress(progress) => progress.phase.is_terminal(),

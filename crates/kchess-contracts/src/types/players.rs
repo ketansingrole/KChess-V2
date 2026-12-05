@@ -209,7 +209,7 @@ pub mod ordered_map {
     use serde::ser::SerializeMap;
     use serde::{Deserializer, Serialize, Serializer};
 
-    pub fn serialize<S: Serializer, T: Serialize>(
+    pub(crate) fn serialize<S: Serializer, T: Serialize>(
         entries: &[(String, T)],
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
