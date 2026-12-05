@@ -29,7 +29,6 @@ use tokio_util::sync::CancellationToken;
 use super::job;
 use super::scheduler::Priority;
 use super::slot::{EngineSlot, OpenEngine};
-use super::status::fairy_variant;
 use super::uci::search_cancelled;
 use super::{EngineContext, after, clear_timer, replace_timer};
 use crate::host::Level;
@@ -201,9 +200,8 @@ pub trait ReviewHost: Send + Sync + 'static {
 /// One review job: the moves of a game and where its work stands.
 struct Job {
     key: String,
-    /// The Lichess key of a variant game Fairy-Stockfish reviews; empty for standard chess and
-    /// Chess960.
-    variant: String,
+    /// The variant of a game Fairy-Stockfish reviews; none for standard chess and Chess960.
+    variant: Option<Variant>,
     fen: String,
     moves: Vec<String>,
     positions: Vec<ReplayedPosition>,
@@ -321,7 +319,7 @@ impl Reviews {
         &self,
         fen: &str,
         moves: &[String],
-        variant: Option<&str>,
+        variant: Option<Variant>,
     ) -> Result<Option<StoredReview>> {
         let variant = fairy_key(variant);
         let positions = replay_positions_in(variant, fen, moves);
@@ -535,9 +533,8 @@ impl Reviews {
 
 /// The variant a review plays by: a variant Fairy-Stockfish reviews, or standard chess (for
 /// Chess960 too).
-fn fairy_key(variant: Option<&str>) -> Variant {
+fn fairy_key(variant: Option<Variant>) -> Variant {
     variant
-        .and_then(Variant::from_key)
         .filter(|variant| variant.fairy_name().is_some())
         .unwrap_or_default()
 }
@@ -550,7 +547,7 @@ fn review_key(fen: &str, moves: &[String], variant: Variant) -> String {
 /// The job for a request, or None when its moves reach no position.
 /// `requested` orders requests (0 for automatic reviews).
 fn job_for(request: &ReviewRequest, background: bool, requested: u64) -> Result<Option<Job>> {
-    let variant = fairy_key(request.variant.as_deref());
+    let variant = fairy_key(request.variant);
     let positions = replay_positions_in(variant, &request.fen, &request.moves);
     if positions.len() < 2 {
         return Ok(None);
@@ -571,11 +568,7 @@ fn job_for(request: &ReviewRequest, background: bool, requested: u64) -> Result<
     let key = review_key(&fen, &moves, variant);
     Ok(Some(Job {
         key,
-        variant: if variant.is_standard() {
-            String::new()
-        } else {
-            variant.as_str().to_string()
-        },
+        variant: (!variant.is_standard()).then_some(variant),
         fen,
         moves,
         positions,
@@ -609,7 +602,7 @@ fn empty_review(job: &Job) -> StoredReview {
         game_id: job.game_id.clone(),
         judgments: None,
         accuracy: None,
-        variant: (!job.variant.is_empty()).then(|| job.variant.clone()),
+        variant: job.variant.map(|variant| variant.as_str().to_string()),
         rest: kchess_domain::records::review::Unread::default(),
     }
 }
@@ -628,7 +621,7 @@ async fn tablebase_evals(s: &Shared, job: &Job) -> Vec<Option<ReviewEval>> {
         .tablebases
         .get()
         .cloned()
-        .filter(|_| job.variant.is_empty())
+        .filter(|_| job.variant.is_none())
     else {
         return Vec::new();
     };
@@ -911,9 +904,7 @@ fn review_request(game: &GameToReview) -> ReviewRequest {
                 .unwrap_or_default()
         }
     };
-    let variant = synced
-        .filter(|variant| variant.fairy_name().is_some())
-        .map(|variant| variant.as_str().to_string());
+    let variant = synced.filter(|variant| variant.fairy_name().is_some());
     ReviewRequest {
         fen,
         moves,
@@ -1218,10 +1209,10 @@ async fn run_job(s: &Arc<Shared>, job: &Arc<Job>, review: &mut StoredReview) -> 
     if job.cancelled.load(Ordering::SeqCst) || host_of(s).is_none() {
         return Ok(());
     }
-    if !job.variant.is_empty() {
-        review.variant = Some(job.variant.clone());
+    if let Some(variant) = job.variant {
+        review.variant = Some(variant.as_str().to_string());
     }
-    let target = open_engine(s, &settings.engine_path, &job.variant, &job.cancelled).await?;
+    let target = open_engine(s, &settings.engine_path, job.variant, &job.cancelled).await?;
     if review.engine.as_deref() != Some(target.key.as_str()) {
         review.engine = Some(target.key.clone());
         review.complete = false;
@@ -1333,17 +1324,16 @@ fn left_incomplete(s: &Shared, job: &Job) {
     }
 }
 
-/// The review engine for `configured`, started or reused. A variant game (`variant`, a Lichess
-/// key) gets the bundled Fairy-Stockfish. Refused once `cancelled` (`EngineSlot::open`): a
+/// The review engine for `configured`, started or reused. A variant game (`variant`) gets the bundled Fairy-Stockfish. Refused once `cancelled` (`EngineSlot::open`): a
 /// review stopped while the engine was being found closes it, and must not find it open again.
 async fn open_engine(
     s: &Arc<Shared>,
     configured: &str,
-    variant: &str,
+    variant: Option<Variant>,
     cancelled: &AtomicBool,
 ) -> Result<OpenEngine> {
     s.engine.keep();
-    let located = s.engine.locate(configured, !variant.is_empty()).await?;
+    let located = s.engine.locate(configured, variant.is_some()).await?;
     let engine = s
         .engine
         .open(&located, || cancelled.load(Ordering::SeqCst))?;
@@ -1417,7 +1407,7 @@ async fn search_once(
             };
             let threads_text = threads.to_string();
             // A variant game tells Fairy-Stockfish its variant instead.
-            let rules = job::rules_option(fairy_variant(&job.variant));
+            let rules = job::rules_option(job.variant.and_then(Variant::fairy_name));
             target
                 .uci
                 .ensure_options(&[("Threads", threads_text.as_str()), ("Hash", "64"), rules])

@@ -75,7 +75,7 @@ impl Validate for BestMoveOptions {
             ["variant"] => Some("Invalid variant."),
             _ => Some("Invalid engine options."),
         })?;
-        if let Some(variant) = other_variant(options.variant.as_deref())? {
+        if let Some(variant) = other_variant(options.variant) {
             let position = options.fen.as_deref().ok_or("Invalid position.")?;
             max_chars(position, 120, Some("Invalid position."), "fen")?;
             if kchess_domain::rules::setup_start(variant, position).is_none() {
@@ -138,7 +138,7 @@ impl Validate for AnalysisRequest {
             None => Ok(()),
         };
         // Standard chess and Chess960 are checked as they always were, below.
-        if let Some(variant) = other_variant(request.variant.as_deref())? {
+        if let Some(variant) = other_variant(request.variant) {
             within(request.lines, 1, 5, LINES, "")?;
             client(&request)?;
             variant_analysis_position(&request, variant)?;
@@ -231,7 +231,16 @@ mod tests {
                 "variant": "crazyhouse",
             })
         };
-        assert!(checked::<AnalysisRequest>(request(after)).is_ok());
+        assert_eq!(
+            check::<AnalysisRequest>(request(after)).map(|r| r.variant),
+            Ok(Some(Variant::Crazyhouse))
+        );
+        let mut unknown = request(after);
+        unknown["variant"] = json!("bughouse");
+        assert_eq!(
+            checked::<AnalysisRequest>(unknown),
+            Err("Invalid variant.".into())
+        );
         assert_eq!(
             checked::<AnalysisRequest>(request(start)),
             Err("Invalid analysis position or move history.".into())
@@ -277,7 +286,7 @@ mod tests {
             check::<BestMoveOptions>(search),
             Ok(BestMoveOptions {
                 fen: Some(horde.into()),
-                variant: Some("horde".into()),
+                variant: Some(Variant::Horde),
                 ..BestMoveOptions::default()
             })
         );

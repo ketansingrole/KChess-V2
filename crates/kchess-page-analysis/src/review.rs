@@ -230,9 +230,7 @@ impl AnalysisPage {
                 let found = cx.global::<AppCore>().request(calls::ReviewGet {
                     fen: Fen(self.root.fen.clone()),
                     moves: Moves(moves),
-                    variant: self
-                        .fairy_variant()
-                        .map(|variant| variant.as_str().to_string()),
+                    variant: self.fairy_variant(),
                 });
                 let store = store.clone();
                 cx.spawn(async move |this, cx| match found.await {
@@ -420,9 +418,7 @@ impl AnalysisPage {
             fen: self.root.fen.clone(),
             moves,
             // Fairy-Stockfish reviews the other variants.
-            variant: self
-                .fairy_variant()
-                .map(|variant| variant.as_str().to_string()),
+            variant: self.fairy_variant(),
             account: origin.game_id.as_ref().and(origin.account.clone()),
             game_id: origin.game_id,
         };

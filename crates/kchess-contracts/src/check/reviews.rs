@@ -32,7 +32,7 @@ impl Validate for GameIds {
 /// The request's moves replay from its position, by its variant's rules for a variant game; a
 /// variant with standard rules is dropped and the account is trimmed.
 pub(crate) fn review_request(mut request: ReviewRequest) -> Result<ReviewRequest, Refusal> {
-    let variant = other_variant(request.variant.as_deref())?;
+    let variant = other_variant(request.variant);
     match variant {
         Some(_) => max_chars(&request.fen, 120, Some("Invalid position."), "fen")?,
         None => {
@@ -86,7 +86,7 @@ impl Validate for ReviewRequest {
 /// `reviewGet`'s position and moves: without a variant the position alone is checked first, as
 /// analysis would take it; then they must make a review.
 pub(crate) fn review_get(
-    (Fen(fen), Moves(moves), variant): &(Fen, Moves, Option<String>),
+    (Fen(fen), Moves(moves), variant): &(Fen, Moves, Option<Variant>),
 ) -> Result<(), Refusal> {
     if variant.is_none() {
         analysis_position(fen, None)?;
@@ -94,7 +94,7 @@ pub(crate) fn review_get(
     review_request(ReviewRequest {
         fen: fen.clone(),
         moves: moves.clone(),
-        variant: variant.clone(),
+        variant: *variant,
         game_id: None,
         account: None,
     })
@@ -150,9 +150,29 @@ mod tests {
         let asked = (
             Fen(start.into()),
             Moves(vec!["e2e4".into()]),
-            Some("chess960".into()),
+            Some(Variant::Chess960),
         );
         assert_eq!(review_get(&asked), Ok(()));
+    }
+
+    /// A variant KChess does not play is refused by name; one it plays reads as itself.
+    #[test]
+    fn a_review_s_variant_is_one_kchess_plays() {
+        let request = |variant: &str| {
+            json!({
+                "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1",
+                "moves": ["e2e4"],
+                "variant": variant,
+            })
+        };
+        assert_eq!(
+            check::<ReviewRequest>(request("bughouse")).map(|r| r.variant),
+            Err("Invalid variant.".into())
+        );
+        assert_eq!(
+            check::<ReviewRequest>(request("crazyhouse")).map(|r| r.variant),
+            Ok(Some(Variant::Crazyhouse))
+        );
     }
 
     /// A game id given as `null` is refused where one left out is none, and moves sent as an

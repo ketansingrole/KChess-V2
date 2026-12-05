@@ -20,7 +20,7 @@ use crate::lichess::client::{Auth, Lane};
 use crate::lichess::decode::{Loose, read};
 use crate::lichess::stream::Followed;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
-use kchess_contracts::types::{UsageKind, WatchPhase, WatchSource};
+use kchess_contracts::types::{Named, UsageKind, WatchPhase, WatchSource};
 use kchess_domain::color::Color;
 
 /// A TV feed record, `{ t, d }`: a featured game or a move. Other kinds, and records whose
@@ -155,10 +155,9 @@ impl Featured {
             black_clock: self.black_clock,
             // A variant's channel shows that variant; any other (a speed, the best
             // players, bots) shows standard chess until the export says otherwise.
-            variant: kchess_domain::variant::Variant::from_key(channel)
-                .unwrap_or_default()
-                .as_str()
-                .to_string(),
+            variant: Named::Known(
+                kchess_domain::variant::Variant::from_key(channel).unwrap_or_default(),
+            ),
             speed: None,
             rated: None,
             clock: None,
@@ -188,7 +187,7 @@ struct FeedMove {
 }
 
 #[derive(Default, Deserialize)]
-struct Named {
+struct WithName {
     #[serde(default)]
     name: Loose<String>,
 }
@@ -211,7 +210,7 @@ struct GameRecord {
     #[serde(default)]
     id: Loose<String>,
     #[serde(default)]
-    status: Loose<Named>,
+    status: Loose<WithName>,
     #[serde(default)]
     players: Loose<Map<String, Value>>,
     #[serde(default)]
@@ -897,7 +896,7 @@ impl Inner {
                         true
                     }
                     Some(setup) => {
-                        current.variant = setup.variant.as_str().to_string();
+                        current.variant = Named::Known(setup.variant);
                         // Brought up to the feed as it is now, under the lock its moves take.
                         let moves = lined.map_or(TvMoves::Unknown, |lined| lined.caught_up(&track));
                         let (moves, behind) = match moves {
@@ -1117,7 +1116,10 @@ impl Inner {
                             variant: {
                                 let key = record.variant.0.and_then(|variant| variant.key.0);
                                 kchess_domain::variant::Variant::from_lichess(key.as_deref())
-                                    .map_or_else(|| key.unwrap_or_default(), |v| v.as_str().into())
+                                    .map_or_else(
+                                        || Named::from(key.unwrap_or_default()),
+                                        Named::Known,
+                                    )
                             },
                             speed: details.speed,
                             rated: details.rated,

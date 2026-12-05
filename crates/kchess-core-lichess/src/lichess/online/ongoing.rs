@@ -61,10 +61,7 @@ pub(crate) fn ongoing_game(game: &Value, account: &str) -> OngoingGame {
             .map(str::to_string),
         is_my_turn: game["isMyTurn"].as_bool().unwrap_or(false),
         seconds_left: game["secondsLeft"].as_number().cloned(),
-        variant: game["variant"]["key"]
-            .as_str()
-            .unwrap_or("standard")
-            .to_string(),
+        variant: game["variant"]["key"].as_str().unwrap_or("standard").into(),
         speed: game["speed"].as_str().unwrap_or("").into(),
         rated: game["rated"].as_bool().unwrap_or(false),
         tournament_id: game["tournamentId"].as_str().map(str::to_string),

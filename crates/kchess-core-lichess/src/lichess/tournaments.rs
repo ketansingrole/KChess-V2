@@ -30,6 +30,7 @@ use kchess_contracts::types::{TournamentStatus, TournamentSystem, UsageKind};
 use kchess_domain::color::Color;
 use kchess_domain::js;
 use kchess_domain::named::Named;
+use kchess_domain::variant::Variant;
 use tokio_util::sync::CancellationToken;
 
 /* ── Lichess's shapes (see `decode` for the key rules) ─────────────────── */
@@ -48,12 +49,12 @@ enum RawVariant {
 
 impl RawVariant {
     /// The key and its name.
-    fn into_parts(self) -> (String, String) {
+    fn into_parts(self) -> (Named<Variant>, String) {
         match self {
-            RawVariant::Key(key) => (key.0.clone(), key.0),
+            RawVariant::Key(key) => (Named::from(key.0.as_str()), key.0),
             RawVariant::Object { key, name } => {
                 let name = name.map_or_else(|| key.0.clone(), String::from);
-                (key.0, name)
+                (Named::from(key.0), name)
             }
         }
     }
@@ -476,8 +477,8 @@ struct RawArenaVerdict {
 /* ── Eligibility and dates ─────────────────────────────────────────────── */
 
 /// `compatibility(clock, variant)`: whether KChess can play the games through the Board API.
-fn compatibility(clock: &TournamentClock, variant: &str) -> (bool, Option<String>) {
-    if kchess_domain::variant::Variant::from_lichess(Some(variant)).is_none() {
+fn compatibility(clock: &TournamentClock, variant: &Named<Variant>) -> (bool, Option<String>) {
+    if variant.played().is_none() {
         return (
             false,
             Some(format!("KChess cannot show {variant} games yet.")),
@@ -981,11 +982,11 @@ async fn arena_detail(
 /// The summary of one arena as Lichess sends it on its own. None when its clock is unreadable.
 fn arena_detail_summary(id: &str, detail: &RawArenaDetail) -> Option<TournamentSummary> {
     let clock = detail.clock.0.clone()?;
-    let variant_key = detail
+    let variant_key: Named<Variant> = detail
         .variant
         .0
-        .clone()
-        .unwrap_or_else(|| "standard".to_string());
+        .as_deref()
+        .map_or(Named::Known(Variant::Standard), Named::from);
     let status = if detail.is_finished.0 == Some(true) {
         TournamentStatus::Finished
     } else if detail
@@ -1015,8 +1016,8 @@ fn arena_detail_summary(id: &str, detail: &RawArenaDetail) -> Option<TournamentS
         system: TournamentSystem::Arena,
         name: first_units(detail.full_name.0.as_deref().unwrap_or(id), 120),
         status,
-        variant: variant_key.clone(),
-        variant_name: variant_key,
+        variant_name: variant_key.as_str().to_string(),
+        variant: variant_key,
         // Rated unless Lichess says it is not.
         rated: detail.rated.0 != Some(false),
         clock,

@@ -89,7 +89,7 @@ fn a_computer_search_is_sent_as_its_options() {
             fen: options.fen.clone(),
             movetime: Some(500),
             chess960: Some(true),
-            variant: Some("atomic".into()),
+            variant: Some(Variant::Atomic),
         }
     );
     let plain = BestMoveOptions::from(&SearchOptions::default());
@@ -240,4 +240,62 @@ fn an_activity_line_keeps_its_kind_s_name() {
         ]
     );
     assert!(serde_json::from_str::<ActivityItem>(r#"{"kind":"other","text":"x"}"#).is_err());
+}
+
+/// A Lichess variant key reads as the variant KChess knows and writes back as it came: a known
+/// key as before, and one KChess does not play (or `fromPosition`) kept as Lichess sent it.
+#[test]
+fn a_lichess_variant_key_keeps_its_bytes() {
+    for (key, known) in [
+        ("standard", Some(Variant::Standard)),
+        ("kingOfTheHill", Some(Variant::KingOfTheHill)),
+        ("fromPosition", None),
+        ("bughouse", None),
+    ] {
+        let text = format!(
+            concat!(
+                r#"{{"id":"abcd","games":[],"variant":"{key}","rated":true,"#,
+                r#""pairAt":1,"scheduledAt":2}}"#
+            ),
+            key = key
+        );
+        let bulk: BulkPairing = serde_json::from_str(&text).unwrap();
+        assert_eq!(bulk.variant.known(), known, "{key}");
+        assert_eq!(bulk.variant.as_str(), key);
+        assert_eq!(serde_json::to_string(&bulk).unwrap(), text);
+        let live = serde_json::json!({
+            "id": "abcd1234",
+            "white": { "name": "a" },
+            "black": { "name": "b" },
+            "variant": key,
+            "finished": false,
+        });
+        let game: LiveGame = serde_json::from_value(live.clone()).unwrap();
+        assert_eq!(game.variant.known(), known);
+        assert_eq!(serde_json::to_value(&game).unwrap(), live);
+    }
+    let played = |key: &str| Named::<Variant>::from(key).played();
+    assert_eq!(played("fromPosition"), Some(Variant::Standard));
+    assert_eq!(played("bughouse"), None);
+}
+
+/// A variant KChess analyses is sent by the key it always had.
+#[test]
+fn an_analysis_variant_is_its_key() {
+    let request = AnalysisRequest {
+        fen: "8/8/8/8/8/8/8/K6k w - - 0 1".into(),
+        lines: 1,
+        infinite: None,
+        root_fen: None,
+        moves: None,
+        client_id: None,
+        variant: Some(Variant::ThreeCheck),
+        lichess_engine: None,
+    };
+    let json = serde_json::to_value(&request).unwrap();
+    assert_eq!(json["variant"], "threeCheck");
+    assert_eq!(
+        serde_json::from_value::<AnalysisRequest>(json).unwrap(),
+        request
+    );
 }

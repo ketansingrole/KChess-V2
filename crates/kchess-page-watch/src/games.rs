@@ -109,8 +109,7 @@ pub(super) fn game_card(
 /// A preview of a listed game's position, as White sees it.
 fn preview_state(game: &LiveGame) -> Option<BoardState> {
     let fen = game.fen.as_deref()?;
-    let variant =
-        kchess_domain::variant::Variant::from_lichess(Some(&game.variant)).unwrap_or_default();
+    let variant = game.variant.played().unwrap_or_default();
     Some(BoardState::preview(
         fen,
         variant,
@@ -1155,7 +1154,7 @@ mod tests {
                 name: "Bo".into(),
                 ..WatchPlayer::default()
             },
-            variant: "standard".into(),
+            variant: kchess_domain::variant::Variant::Standard.into(),
             speed: None,
             finished,
             status: Some(status.into()),

@@ -4117,9 +4117,13 @@
           "name": "variant",
           "optional": true,
           "schema": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Variant"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         }
@@ -6432,9 +6436,13 @@
           "minimum": 0
         },
         "variant": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Variant"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "lichessEngine": {
@@ -6707,9 +6715,13 @@
           ]
         },
         "variant": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Variant"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       }
@@ -7538,7 +7550,7 @@
           }
         },
         "variant": {
-          "type": "string"
+          "$ref": "#/$defs/Named_Variant"
         },
         "clock": {
           "anyOf": [
@@ -7706,7 +7718,7 @@
           "$ref": "#/$defs/PlayerRef"
         },
         "variant": {
-          "type": "string"
+          "$ref": "#/$defs/Named_Variant"
         },
         "variantName": {
           "type": "string"
@@ -11760,7 +11772,7 @@
           "$ref": "#/$defs/WatchPlayer"
         },
         "variant": {
-          "type": "string"
+          "$ref": "#/$defs/Named_Variant"
         },
         "speed": {
           "anyOf": [
@@ -12373,6 +12385,16 @@
         }
       ]
     },
+    "Named_Variant": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Variant"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
     "NeedsReconnect": {
       "type": "object",
       "properties": {
@@ -12839,7 +12861,7 @@
           ]
         },
         "variant": {
-          "type": "string"
+          "$ref": "#/$defs/Named_Variant"
         },
         "speed": {
           "$ref": "#/$defs/Named_Speed"
@@ -15023,9 +15045,13 @@
           }
         },
         "variant": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Variant"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "gameId": {
@@ -17412,7 +17438,7 @@
           "$ref": "#/$defs/TournamentStatus"
         },
         "variant": {
-          "type": "string"
+          "$ref": "#/$defs/Named_Variant"
         },
         "variantName": {
           "type": "string"
@@ -17921,7 +17947,7 @@
           "$ref": "#/$defs/TournamentStatus"
         },
         "variant": {
-          "type": "string"
+          "$ref": "#/$defs/Named_Variant"
         },
         "variantName": {
           "type": "string"
@@ -20694,7 +20720,7 @@
           "format": "double"
         },
         "variant": {
-          "type": "string"
+          "$ref": "#/$defs/Named_Variant"
         },
         "speed": {
           "anyOf": [
@@ -22193,7 +22219,7 @@
             ]
           },
           "variant": {
-            "type": "string"
+            "$ref": "#/$defs/Named_Variant"
           },
           "speed": {
             "$ref": "#/$defs/Named_Speed"

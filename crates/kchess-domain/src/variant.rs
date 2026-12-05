@@ -161,6 +161,26 @@ impl Variant {
     }
 }
 
+impl crate::named::Named<Variant> {
+    /// The variant a Lichess game of this key is played in (`Variant::from_lichess`):
+    /// `fromPosition` and the empty key are standard chess; none for a variant KChess does not
+    /// play.
+    pub fn played(&self) -> Option<Variant> {
+        match self.known() {
+            Some(variant) => Some(variant),
+            None => Variant::from_lichess(Some(self.as_str())),
+        }
+    }
+
+    /// Its name; a key KChess does not know reads as itself.
+    pub fn label(&self) -> &str {
+        match self.known() {
+            Some(variant) => variant.label(),
+            None => self.as_str(),
+        }
+    }
+}
+
 /// Where a game starts: its variant and the position before the first move.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct Setup {
@@ -258,6 +278,34 @@ mod tests {
         assert!(Variant::Crazyhouse.default_fen().contains("[]"));
         assert_eq!(Variant::Horde.win_reason(), Some("Horde captured"));
         assert_eq!(Variant::Crazyhouse.win_reason(), None);
+    }
+
+    /// A Lichess variant key reads as the variant KChess plays, and writes back as it came:
+    /// every known key unchanged, and one KChess does not know kept as Lichess sent it.
+    #[test]
+    fn a_lichess_variant_key_round_trips() {
+        use crate::named::Named;
+        for &variant in Variant::ALL {
+            let json = serde_json::to_string(&variant).unwrap();
+            assert_eq!(json, format!("\"{}\"", variant.as_str()));
+            let read: Named<Variant> = serde_json::from_str(&json).unwrap();
+            assert_eq!(read, Named::Known(variant));
+            assert_eq!(read.played(), Some(variant));
+            assert_eq!(read.label(), variant.label());
+            assert_eq!(serde_json::to_string(&read).unwrap(), json);
+        }
+        for (key, played) in [
+            ("fromPosition", Some(Variant::Standard)),
+            ("", Some(Variant::Standard)),
+            ("bughouse", None),
+        ] {
+            let json = serde_json::to_string(key).unwrap();
+            let read: Named<Variant> = serde_json::from_str(&json).unwrap();
+            assert_eq!(read, Named::Other(key.to_string()));
+            assert_eq!(read.played(), played);
+            assert_eq!(read.label(), key);
+            assert_eq!(serde_json::to_string(&read).unwrap(), json);
+        }
     }
 
     #[test]
