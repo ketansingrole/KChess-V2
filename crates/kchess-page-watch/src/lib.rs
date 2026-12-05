@@ -1627,7 +1627,7 @@ mod tests {
             })
             .expect("the window");
         let covers = app.with_window(|_, cx| crate::remote_image::handle(cx));
-        // Each frame draws the cards, which ask for their covers.
+        // The list asks for its covers as it comes; each frame draws those arrived.
         app.wait_for("the covers", |_, cx| {
             window.update(cx, |_, window, _| window.refresh()).ok();
             let covers = covers.read(cx);
