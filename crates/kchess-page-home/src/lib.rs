@@ -178,11 +178,12 @@ pub enum Action {
 /// Your newest `limit` saved games, newest first; the chess clock's are not games to show.
 /// Only those are copied: Home reads this on every render, and up to 500 games are saved.
 fn played_games(cx: &App, limit: usize) -> Vec<PlayedGame> {
-    let mut games: Vec<&PlayedGame> = cx
-        .global::<PlayedHandle>()
-        .0
-        .read(cx)
-        .games()
+    newest(cx.global::<PlayedHandle>().0.read(cx).games(), limit)
+}
+
+/// The newest `limit` of `games`, newest first, without the chess clock's sessions.
+fn newest(games: &[PlayedGame], limit: usize) -> Vec<PlayedGame> {
+    let mut games: Vec<&PlayedGame> = games
         .iter()
         .filter(|game| game.source != HistoryKind::Clock)
         .collect();
@@ -823,14 +824,34 @@ type Opens = Box<dyn Fn(&mut Window, &mut App)>;
 
 /// What practice is due today: each repertoire with lines due, the mistakes from your games, the
 /// endgames and the puzzles you missed, each opening that practice.
+/// "1 line", "3 lines".
+fn plural(count: usize, one: &str, many: &str) -> String {
+    if count == 1 {
+        format!("1 {one}")
+    } else {
+        format!("{count} {many}")
+    }
+}
+
+/// A recent game's name for a screen reader: its players, and its variant when it has one.
+fn game_label(game: &PlayedGame) -> String {
+    let names = format!("{} vs {}", game.white, game.black);
+    match variant_of(game) {
+        Some(variant) => format!("{names}, {variant}"),
+        None => names,
+    }
+}
+
+/// What a recent game's row says of it: its variant when it has one, and its length.
+fn game_detail(game: &PlayedGame) -> String {
+    let count = kchess_ui_board::game_rows::move_count(game.moves.len());
+    match variant_of(game) {
+        Some(variant) => format!("{variant} · {count}"),
+        None => count,
+    }
+}
+
 fn today_card(today: &Today, palette: &Palette) -> Div {
-    let plural = |count: usize, one: &str, many: &str| {
-        if count == 1 {
-            format!("1 {one}")
-        } else {
-            format!("{count} {many}")
-        }
-    };
     let row = |id: ElementId, label: String, count: String, open: Opens| {
         h_flex()
             .id(id)
@@ -932,7 +953,6 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
 
 /// The last games played, each opening in Game history.
 fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
-    let names = |game: &PlayedGame| format!("{} vs {}", game.white, game.black);
     widgets::card(palette)
         .flex_1()
         .min_w_0()
@@ -956,10 +976,7 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
                         .test_support()
                         .role(Role::Button)
                         .keyboard_focus(palette.primary)
-                        .aria_label(match variant_of(&game) {
-                            Some(variant) => format!("{}, {variant}", names(&game)),
-                            None => names(&game),
-                        })
+                        .aria_label(game_label(&game))
                         .gap(px(12.))
                         .px(px(12.))
                         .py(px(8.))
@@ -994,14 +1011,7 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
                                 .flex_none()
                                 .text_right()
                                 .text_color(palette.text_muted)
-                                .child({
-                                    let count =
-                                        kchess_ui_board::game_rows::move_count(game.moves.len());
-                                    match variant_of(&game) {
-                                        Some(variant) => format!("{variant} · {count}"),
-                                        None => count,
-                                    }
-                                }),
+                                .child(game_detail(&game)),
                         )
                         .child(
                             div()
@@ -1107,7 +1117,52 @@ mod tests {
 
     use gpui_kit::px;
 
-    use super::{TILE, arrangement};
+    use super::{TILE, arrangement, game_detail, game_label, newest, plural};
+    use kchess_contracts::types::PlayedGame;
+
+    fn game(id: &str, source: &str, variant: &str, started_at: u64) -> PlayedGame {
+        let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+        serde_json::from_value(json!({
+            "id": id, "source": source, "white": "Ann", "black": "Bo",
+            "result": "1-0", "finished": true, "reason": "-", "startedAt": started_at,
+            "updatedAt": started_at, "timeControl": "-", "moves": ["e2e4", "e7e5", "g1f3"],
+            "setup": { "variant": variant, "fen": fen },
+        }))
+        .expect("a played game")
+    }
+
+    #[test]
+    fn recent_games_are_the_newest_without_clock_sessions() {
+        let games = [
+            game("old", "computer", "standard", 1),
+            game("clock", "clock", "standard", 9),
+            game("new", "board", "standard", 5),
+            game("mid", "computer", "standard", 3),
+        ];
+        let ids = |shown: Vec<PlayedGame>| -> Vec<String> {
+            shown.into_iter().map(|game| game.id).collect()
+        };
+        assert_eq!(ids(newest(&games, 6)), ["new", "mid", "old"]);
+        assert_eq!(ids(newest(&games, 2)), ["new", "mid"]);
+        assert!(newest(&[], 6).is_empty());
+    }
+
+    #[test]
+    fn a_recent_game_names_its_variant_only_when_it_has_one() {
+        let standard = game("g", "board", "standard", 1);
+        assert_eq!(game_label(&standard), "Ann vs Bo");
+        assert_eq!(game_detail(&standard), "2 moves");
+        let atomic = game("g", "board", "atomic", 1);
+        assert_eq!(game_label(&atomic), "Ann vs Bo, Atomic");
+        assert_eq!(game_detail(&atomic), "Atomic · 2 moves");
+    }
+
+    #[test]
+    fn whats_due_is_counted_in_words() {
+        assert_eq!(plural(1, "line", "lines"), "1 line");
+        assert_eq!(plural(0, "line", "lines"), "0 lines");
+        assert_eq!(plural(12, "puzzle", "puzzles"), "12 puzzles");
+    }
 
     /// Review opens the last game played in History.
     #[gpui_kit::test]
@@ -1254,5 +1309,29 @@ mod tests {
             "color": "black",
         });
         assert_eq!(card(usual), ["Move 2", "You play Black", "Your move"]);
+    }
+
+    /// A game the computer and you have not begun, or one that is over, is nothing to continue.
+    #[test]
+    fn only_a_game_begun_and_not_over_is_offered_to_continue() {
+        let host = kchess_domain::games::Host {
+            now: 0.,
+            allowed: true,
+            ready: false,
+        };
+        let line = |saved: serde_json::Value| {
+            let saved = serde_json::from_value(saved).expect("a saved game");
+            let game = kchess_domain::games::computer::ComputerGame::resume(Some(saved), &host)
+                .expect("a game");
+            super::continue_line(&game.session(0.)).map(|line| (line.opponent, line.state))
+        };
+        assert!(line(json!({ "moves": [], "level": "club", "color": "white" })).is_none());
+        let fools_mate = ["f2f3", "e7e5", "g2g4", "d8h4"];
+        assert!(line(json!({ "moves": fools_mate, "level": "club", "color": "white" })).is_none());
+        let (opponent, state) =
+            line(json!({ "moves": ["e2e4"], "level": "max", "color": "white" })).expect("a game");
+        assert_eq!(opponent.1.as_deref(), Some("Full strength"));
+        assert!(opponent.0.starts_with("Stockfish · "), "{opponent:?}");
+        assert_eq!(state, ["Move 1", "You play White", "Stockfish to move"]);
     }
 }

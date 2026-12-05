@@ -30,6 +30,7 @@ use kchess_ui_nav::{part, play_layout};
 mod computer_practice;
 mod edits;
 mod engine;
+mod evaluations;
 mod import;
 mod load;
 mod notes;
@@ -110,7 +111,6 @@ pub use review::Opening;
 
 use crate::voice::moves::{Access, Action, BoardBar, Reply, Turn, VoiceMoves, board_bar};
 use kchess_domain::voice::AnalysisCommand;
-use std::collections::{HashMap, VecDeque};
 use std::future::Future;
 use std::time::Duration;
 
@@ -353,9 +353,7 @@ pub struct AnalysisPage {
     /// The engine registered on Lichess the board analyses with, while it is still registered
     /// and plays this variant; this computer's engine otherwise.
     lichess_engine: Option<kchess_contracts::types::LichessEngineChoice>,
-    evaluations: HashMap<String, AnalysisUpdate>,
-    /// The cache's keys, oldest first.
-    order: VecDeque<String>,
+    evaluations: evaluations::Evaluations,
     /// The search of the position shown, as every board searches one: its latest update, error
     /// and whether it runs.
     search: crate::position_engine::PositionEngine,
@@ -635,8 +633,7 @@ impl AnalysisPage {
             engine_ready: None,
             engine_identity: None,
             lichess_engine: None,
-            evaluations: HashMap::new(),
-            order: VecDeque::new(),
+            evaluations: evaluations::Evaluations::new(CACHE_SIZE),
             search: Default::default(),
             cloud: None,
             cloud_busy: false,
@@ -1116,7 +1113,6 @@ impl AnalysisPage {
 
     fn clear_evaluations(&mut self) {
         self.evaluations.clear();
-        self.order.clear();
         self.search.update = None;
     }
 
@@ -1587,3 +1583,99 @@ impl AnalysisPage {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod position_tests {
+    use super::{Tool, Variant, game_over, now_square, position_of, result_of, threat_fen};
+    use shakmaty::Square;
+
+    /// Why `fen` in `variant` ends the analysis, and its result.
+    fn ended(variant: Variant, fen: &str) -> (Option<&'static str>, Option<&'static str>) {
+        let position = position_of(variant, fen);
+        assert!(position.is_some(), "{variant:?} reads {fen}");
+        let over = game_over(position.as_ref());
+        (over, over.and(position.as_ref().map(result_of)))
+    }
+
+    #[test]
+    fn a_position_still_in_play_is_analysed() {
+        assert_eq!(game_over(None), None);
+        assert_eq!(
+            ended(Variant::Standard, crate::game::STANDARD_FEN),
+            (None, None)
+        );
+    }
+
+    #[test]
+    fn checkmate_ends_the_analysis_with_the_mating_sides_win() {
+        let fools_mate = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
+        assert_eq!(
+            ended(Variant::Standard, fools_mate),
+            (Some("Checkmate"), Some("0-1"))
+        );
+    }
+
+    #[test]
+    fn stalemate_and_bare_kings_end_the_analysis_drawn() {
+        assert_eq!(
+            ended(Variant::Standard, "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"),
+            (Some("Stalemate"), Some("½-½"))
+        );
+        assert_eq!(
+            ended(Variant::Standard, "8/8/8/4k3/8/8/4K3/8 w - - 0 1"),
+            (Some("Insufficient material"), Some("½-½"))
+        );
+    }
+
+    #[test]
+    fn a_variants_own_ending_is_named() {
+        assert_eq!(
+            ended(Variant::KingOfTheHill, "8/8/8/4k3/8/8/8/4K3 w - - 0 1"),
+            (Some("King reached the centre"), Some("0-1"))
+        );
+        assert_eq!(
+            ended(Variant::Antichess, "8/8/8/8/8/8/8/k7 w - - 0 1"),
+            (Some("No pieces left"), Some("1-0"))
+        );
+        assert_eq!(
+            ended(Variant::RacingKings, "4K3/8/8/8/8/8/k7/8 b - - 0 1"),
+            (Some("King reached the last rank"), Some("1-0"))
+        );
+    }
+
+    #[test]
+    fn the_threat_is_the_position_with_the_other_side_to_move() {
+        let after_e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+        let threat = threat_fen(Variant::Standard, after_e4);
+        assert_eq!(
+            threat.as_deref().and_then(|fen| fen.split(' ').nth(1)),
+            Some("w")
+        );
+        assert_eq!(
+            threat.as_deref().and_then(|fen| fen.split(' ').next()),
+            after_e4.split(' ').next()
+        );
+    }
+
+    #[test]
+    fn a_position_the_rules_refuse_has_no_threat() {
+        assert_eq!(threat_fen(Variant::Standard, "not-a-fen"), None);
+    }
+
+    #[test]
+    fn a_moves_squares_are_read_from_its_uci() {
+        assert_eq!(now_square("e2e4", 0..2), Some(Square::E2));
+        assert_eq!(now_square("e7e8q", 2..4), Some(Square::E8));
+        // A drop starts from no square; a root has no move.
+        assert_eq!(now_square("P@e4", 0..2), None);
+        assert_eq!(now_square("", 2..4), None);
+    }
+
+    #[test]
+    fn the_tools_tab_is_kept_by_its_key_and_an_unknown_one_shows_the_moves() {
+        for tool in [Tool::Moves, Tool::Review, Tool::Explorer] {
+            assert_eq!(Tool::of(tool.key()), tool);
+        }
+        assert_eq!(Tool::of("openings"), Tool::Moves);
+    }
+}
