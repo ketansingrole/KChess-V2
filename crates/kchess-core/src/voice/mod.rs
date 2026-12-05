@@ -71,7 +71,7 @@ impl VoiceModel {
 }
 
 /// The archive and model this core prepares: the official download, or the test switches' model.
-pub fn active_model(test: Option<&crate::host::TestVoiceModel>) -> (Archive, VoiceModel) {
+pub(crate) fn active_model(test: Option<&crate::host::TestVoiceModel>) -> (Archive, VoiceModel) {
     if let Some(test) = test {
         let model = VoiceModel {
             name: test.name.clone(),

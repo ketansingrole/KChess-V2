@@ -228,7 +228,7 @@ impl<R: Seek> Seek for Counted<R> {
 
 /// Whether an archive's entry named `name` is a PGN file to read: a `.pgn` that is not macOS's
 /// record of another file's attributes (`__MACOSX/`, `._name.pgn`).
-pub fn archived_pgn(name: &str) -> bool {
+pub(crate) fn archived_pgn(name: &str) -> bool {
     let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
     name.to_ascii_lowercase().ends_with(".pgn")
         && !name.starts_with("__MACOSX/")
@@ -579,7 +579,7 @@ pub struct Indexed<'a> {
 
 /// `index_game` for a game read back from its row, as the indexes are built again after games
 /// are removed (`edit`).
-pub fn index_moves(
+pub(crate) fn index_moves(
     tree: &mut TreeBuilder,
     deep: &mut DeepBuilder,
     game: &Indexed<'_>,
@@ -915,7 +915,7 @@ fn read_games(
 }
 
 /// The files of a database: the file itself and SQLite's journal beside it.
-pub fn remove_files(file: &Path) {
+pub(crate) fn remove_files(file: &Path) {
     for suffix in ["", "-wal", "-shm", "-journal"] {
         let mut name = file.as_os_str().to_owned();
         name.push(suffix);

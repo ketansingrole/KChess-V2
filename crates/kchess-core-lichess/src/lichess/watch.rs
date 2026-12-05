@@ -28,9 +28,10 @@ mod listings;
 mod organise;
 mod spectator;
 
+pub(crate) use feed::display_fen;
 pub use feed::{
-    GameDetails, TvGame, TvMoves, align_tv_moves, broadcast_game, display_fen, live_game,
-    parse_game_details, parse_tv_game, streamed_game, tv_moves, tv_moves_since,
+    GameDetails, TvGame, TvMoves, align_tv_moves, broadcast_game, live_game, parse_game_details,
+    parse_tv_game, tv_moves, tv_moves_since,
 };
 pub use games::GameStreams;
 pub use listings::{

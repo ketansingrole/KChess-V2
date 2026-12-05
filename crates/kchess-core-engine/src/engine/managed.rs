@@ -53,7 +53,7 @@ fn download_allowed(release_url: &str, tag: &str, asset: &str, url: &str) -> boo
 }
 
 /// The release endpoint of one tag.
-pub fn tag_url(tag: &str) -> String {
+pub(crate) fn tag_url(tag: &str) -> String {
     format!("{}{tag}", crate::sources::STOCKFISH_TAGS)
 }
 
@@ -71,7 +71,7 @@ const COULD_NOT_START: &str =
     "The downloaded Stockfish could not start. The previous engine was retained.";
 
 /// The executable name of the managed engine on this host.
-pub fn executable_name() -> &'static str {
+pub(crate) fn executable_name() -> &'static str {
     if cfg!(windows) {
         "stockfish.exe"
     } else {
@@ -89,7 +89,7 @@ pub fn default_dir(data_dir: &Path, managed_override: Option<&Path>) -> PathBuf 
 
 /// The running platform as the asset choice names it (`darwin`, `win32`, `linux`). Unsupported
 /// values map to "", which matches no asset.
-pub fn node_platform() -> &'static str {
+pub(crate) fn node_platform() -> &'static str {
     match std::env::consts::OS {
         "macos" => "darwin",
         "linux" => "linux",
@@ -98,7 +98,7 @@ pub fn node_platform() -> &'static str {
     }
 }
 
-pub fn node_arch() -> &'static str {
+pub(crate) fn node_arch() -> &'static str {
     match std::env::consts::ARCH {
         "x86_64" => "x64",
         "aarch64" => "arm64",
@@ -216,7 +216,7 @@ pub struct ReleaseAsset {
 }
 
 /// The Stockfish directory's install state. The version is the recorded release tag, if any.
-pub async fn managed_engine(host: &dyn Host, dir: &Path) -> ManagedEngine {
+pub(crate) async fn managed_engine(host: &dyn Host, dir: &Path) -> ManagedEngine {
     let path = dir.join(executable_name());
     let bytes = match tokio::fs::metadata(&path).await {
         Ok(metadata) if metadata.is_file() => metadata.len(),
@@ -800,7 +800,7 @@ async fn discard(paths: &[PathBuf]) {
 
 /// The asset of a release for `platform` and `arch`, named as `node_platform` and `node_arch`
 /// name them.
-pub fn pick_stockfish_asset<'a>(
+pub(crate) fn pick_stockfish_asset<'a>(
     assets: &'a [ReleaseAsset],
     platform: &str,
     arch: &str,
@@ -833,7 +833,10 @@ pub fn pick_stockfish_asset<'a>(
 
 /// The macOS build for this CPU; the universal binary runs on both architectures. The first
 /// matching asset, in preference order, wins.
-pub fn pick_mac_asset<'a>(assets: &'a [ReleaseAsset], arch: &str) -> Option<&'a ReleaseAsset> {
+pub(crate) fn pick_mac_asset<'a>(
+    assets: &'a [ReleaseAsset],
+    arch: &str,
+) -> Option<&'a ReleaseAsset> {
     let preferred: &[(&str, &str)] = if arch == "arm64" {
         &[
             ("macos", "m1-apple-silicon"),
