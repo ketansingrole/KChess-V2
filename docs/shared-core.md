@@ -119,8 +119,10 @@ The goal is to keep **exactly one core per profile** and let **any number of cli
     (`kchess_core::tasks::started`), and the core takes calls in turn up to their first wait
     (`Core::call_unscoped`). So a stop made before a start stops what came first, and two writes
     land in the order they were made. An embedded core keeps the same order (`embedded.rs`).
-  - `result`: `{ id, value }` or `{ id, error, kind?, aborted? }`, never both (`protocol::Answer`):
-    the core's `CoreError` message unchanged, its `ErrorKind` and whether it was a cancellation.
+  - `result`: `{ id, value }` or `{ id, error, kind?, aborted?, detail? }`, never both
+    (`protocol::Answer`): the core's `CoreError` message unchanged, its `ErrorKind`, whether it was
+    a cancellation, and the low-level cause behind the message (`CoreError::detail`), which the
+    client's log keeps (`{:#}`) and a person is never shown.
   - `cancel`: `{ id }`. Cancellation must reach the work (the repository rule for `UciController`
     and `RequestScope`), so the service maps it to the task's cancellation, not to dropping the
     reply. A client sends it when the caller drops a call before its answer (`Client::call`).

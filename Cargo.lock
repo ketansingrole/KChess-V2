@@ -4899,6 +4899,7 @@ dependencies = [
  "kchess-ui-board",
  "kchess-ui-explorer",
  "kchess-ui-nav",
+ "kchess-ui-reader",
  "kchess-updater",
  "nix",
  "notify-rust",
@@ -5302,13 +5303,10 @@ dependencies = [
  "gpui-kit",
  "image",
  "jiff",
- "kchess-books",
  "kchess-contracts",
  "kchess-domain",
  "kchess-games",
  "kchess-hack",
- "kchess-host",
- "kchess-recognise",
  "kchess-testkit",
  "kchess-ui",
  "kchess-ui-app",
@@ -5350,6 +5348,23 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "shakmaty",
+]
+
+[[package]]
+name = "kchess-ui-reader"
+version = "2026.11.11"
+dependencies = [
+ "gpui-kit",
+ "image",
+ "kchess-books",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-host",
+ "kchess-recognise",
+ "kchess-testkit",
+ "kchess-ui-board",
+ "shakmaty",
+ "tempfile",
 ]
 
 [[package]]

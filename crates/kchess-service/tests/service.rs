@@ -657,6 +657,57 @@ async fn a_call_after_the_core_closed_fails_at_once() {
     assert_eq!(answer, Err("The KChess core stopped.".into()));
 }
 
+/// A failure crosses the socket with the cause behind its message: the window shows the plain
+/// words, and its log can say why.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_failures_cause_reaches_the_window_beside_its_message() {
+    let profile = tempfile::tempdir().expect("profile");
+    let _core = fake_core(profile.path(), |mut stream| async move {
+        read_frame(&mut stream).await.expect("hello");
+        let welcome = Frame::Welcome {
+            connection: 1,
+            release: protocol::release(),
+            protocol: protocol::protocol(),
+        };
+        write_frame(&mut stream, &welcome).await.expect("welcome");
+        let id = loop {
+            match read_frame(&mut stream).await.expect("a frame") {
+                Some(Frame::Call { id, .. }) => break id,
+                Some(_) => {}
+                None => panic!("no call"),
+            }
+        };
+        let failed = Frame::Result {
+            id,
+            answer: CoreError::wrap(
+                "Could not save the games.",
+                "No space left on device (os error 28)",
+            )
+            .into(),
+        };
+        write_frame(&mut stream, &failed).await.expect("result");
+        std::future::pending::<()>().await;
+    })
+    .await;
+    let (client, _events) = Client::connect(profile.path(), &window("gpui"))
+        .await
+        .expect("connected");
+    let failed = tokio::time::timeout(WAIT, client.call("library", vec![]))
+        .await
+        .expect("answered")
+        .expect_err("a failure");
+    assert_eq!(failed.to_string(), "Could not save the games.");
+    assert_eq!(
+        failed.detail.as_deref(),
+        Some("No space left on device (os error 28)")
+    );
+    assert_eq!(
+        format!("{failed:#}"),
+        "Could not save the games. (No space left on device (os error 28))"
+    );
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_core_that_never_answers_hello_fails_the_connection() {

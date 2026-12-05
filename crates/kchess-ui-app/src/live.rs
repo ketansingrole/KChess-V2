@@ -222,7 +222,7 @@ where
         cx.spawn(async move |this, cx| {
             let answer = sent.await;
             if let Err(cause) = &answer {
-                crate::log::write(Level::Warn, area, &cause.message);
+                crate::log::write(Level::Warn, area, &format!("{cause:#}"));
             }
             this.update(cx, |live, cx| live.refresh(cx)).ok();
             answer

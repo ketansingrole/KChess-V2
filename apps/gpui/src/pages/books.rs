@@ -1,6 +1,6 @@
 //! Books: a chess book read beside a board. The book's page on the left, as printed; its
 //! diagrams outlined on it, and one clicked set up on the board at the right, read from the
-//! picture (`kchess_ui_board::book`). Moves played there are checked against the rules, and
+//! picture (`kchess_ui_reader::book`). Moves played there are checked against the rules, and
 //! Stockfish under the board is off until asked for, so the reader works the position out first.
 //! The two sides, and the board and the engine, are split by dividers that keep where they were
 //! dragged.
@@ -20,8 +20,8 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{AnalysisRequest, AnalysisUpdate};
 use kchess_domain::variant::{Setup, Variant};
-use kchess_ui_board::book::{self, Book, Cover, DrawnPage};
-use kchess_ui_board::picture::{Area, Recognised};
+use kchess_ui_reader::book::{self, Book, Cover, DrawnPage};
+use kchess_ui_reader::picture::{Area, Recognised};
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Color, Position as _, Square};
 
@@ -1464,13 +1464,14 @@ impl BooksPage {
             .into_any_element()
     }
 
-    /// Stockfish's switch, score and lines; the moves played; what to do with the position.
-    fn render_panel(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let active = self.engine_active(cx);
-        let allowed = self.engine_ready && assistance(cx);
-        let on = self.engine_on(cx);
-        let ended = self.ended();
-        let status: SharedString = if !assistance(cx) {
+    /// What the engine head says about the engine now.
+    fn engine_status(
+        &self,
+        on: bool,
+        ended: Option<&'static str>,
+        cx: &Context<Self>,
+    ) -> SharedString {
+        if !assistance(cx) {
             "Paused during your game".into()
         } else if !self.engine_ready {
             "Engine unavailable".into()
@@ -1487,51 +1488,15 @@ impl BooksPage {
                 None => "Starting…".into(),
                 Some(update) => format!("Depth {}", update.depth).into(),
             }
-        };
-        let score = if active && ended.is_none() {
-            crate::game::tree::format_eval(self.engine.best())
-        } else {
-            "—".into()
-        };
-        let head = crate::engine_view::engine_head(
-            crate::engine_view::EngineHead {
-                switch: Switch::new("books-engine")
-                    .large()
-                    .checked(on && allowed)
-                    .disabled(!allowed)
-                    .accessibility_label("Engine analysis")
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_engine(cx)))
-                    .into_any_element(),
-                score: score.into(),
-                live: active,
-                busy: active && ended.is_none() && self.engine.update.is_none(),
-                status,
-                failed: self.engine.error.is_some(),
-                after_status: None,
-                actions: None,
-            },
-            palette,
-        );
-        let page = cx.entity().downgrade();
-        let lines = self.study.as_ref().filter(|_| active).map(|study| {
-            crate::engine_view::engine_lines(
-                crate::engine_view::EngineLines {
-                    fen: &kchess_domain::rules::make_fen(study.position()),
-                    variant: Variant::Standard,
-                    orientation: study.orientation,
-                    lines: self.engine.lines(),
-                    pending: LINES as usize,
-                    ended: ended.map(|_| "Nothing to analyse"),
-                },
-                std::rc::Rc::new(move |pv: &[String], at, _: &mut Window, cx: &mut App| {
-                    let moves = pv[..(at + 1).min(pv.len())].to_vec();
-                    page.update(cx, |page, cx| page.play(&moves, cx)).ok();
-                }),
-                palette,
-                crate::notation::figurine(cx),
-            )
-        });
-        let has_position = self.study.is_some();
+        }
+    }
+
+    /// The side to move, flipping, and leaving with the position to edit or analyse it.
+    fn render_position_row(
+        &self,
+        has_position: bool,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
         // The side to move now; switched only at the diagram, which starts its moves again.
         let turn = self
             .study
@@ -1547,29 +1512,6 @@ impl BooksPage {
             .study
             .as_ref()
             .is_some_and(|study| study.moves.is_empty());
-        // The moves played from the diagram, as the game pages list them; a click goes back to one.
-        let moves = self
-            .study
-            .as_ref()
-            .filter(|study| !study.moves.is_empty())
-            .map(|study| {
-                let sans: Vec<String> = study.moves.iter().map(|(_, san, _)| san.clone()).collect();
-                let page = cx.entity().downgrade();
-                widgets::moves_list(
-                    "books-moves",
-                    widgets::MoveSheet {
-                        sans: &sans,
-                        shown: sans.len(),
-                        first: first_move(&study.start),
-                    },
-                    SharedString::new_static(""),
-                    move |ply, _, cx| {
-                        page.update(cx, |page, cx| page.back_to(ply, cx)).ok();
-                    },
-                    crate::notation::figurine(cx),
-                    palette,
-                )
-            });
         // Leaving for another page takes what it needs first: the switch hides this page,
         // which stops its engine, and must not happen inside an update of this page.
         let page = cx.entity().downgrade();
@@ -1583,7 +1525,7 @@ impl BooksPage {
                 }
             }
         };
-        let position_row = h_flex()
+        h_flex()
             .flex_wrap()
             .gap(px(8.))
             .child(
@@ -1637,7 +1579,118 @@ impl BooksPage {
                             )
                         },
                     )),
-            );
+            )
+    }
+
+    /// Taking a move back, or all of them.
+    fn render_move_actions(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        h_flex()
+            .gap(px(8.))
+            .child(
+                Button::new("books-take-back")
+                    .small()
+                    .outline()
+                    .icon(icon("undo-2"))
+                    .label("Take back")
+                    .on_click(cx.listener(|this, _, _, cx| this.take_back(cx))),
+            )
+            .child(
+                Button::new("books-restart")
+                    .small()
+                    .ghost()
+                    .icon(icon("rotate-ccw"))
+                    .label("Back to the diagram")
+                    .on_click(cx.listener(|this, _, _, cx| this.restart(cx))),
+            )
+    }
+
+    /// The engine's switch, score and state.
+    fn render_engine_head(
+        &self,
+        active: bool,
+        ended: Option<&'static str>,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let allowed = self.engine_ready && assistance(cx);
+        let on = self.engine_on(cx);
+        let status = self.engine_status(on, ended, cx);
+        let score = if active && ended.is_none() {
+            crate::game::tree::format_eval(self.engine.best())
+        } else {
+            "—".into()
+        };
+        crate::engine_view::engine_head(
+            crate::engine_view::EngineHead {
+                switch: Switch::new("books-engine")
+                    .large()
+                    .checked(on && allowed)
+                    .disabled(!allowed)
+                    .accessibility_label("Engine analysis")
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_engine(cx)))
+                    .into_any_element(),
+                score: score.into(),
+                live: active,
+                busy: active && ended.is_none() && self.engine.update.is_none(),
+                status,
+                failed: self.engine.error.is_some(),
+                after_status: None,
+                actions: None,
+            },
+            palette,
+        )
+        .into_any_element()
+    }
+
+    /// Stockfish's switch, score and lines; the moves played; what to do with the position.
+    fn render_panel(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let active = self.engine_active(cx);
+        let ended = self.ended();
+        let head = self.render_engine_head(active, ended, palette, cx);
+        let page = cx.entity().downgrade();
+        let lines = self.study.as_ref().filter(|_| active).map(|study| {
+            crate::engine_view::engine_lines(
+                crate::engine_view::EngineLines {
+                    fen: &kchess_domain::rules::make_fen(study.position()),
+                    variant: Variant::Standard,
+                    orientation: study.orientation,
+                    lines: self.engine.lines(),
+                    pending: LINES as usize,
+                    ended: ended.map(|_| "Nothing to analyse"),
+                },
+                std::rc::Rc::new(move |pv: &[String], at, _: &mut Window, cx: &mut App| {
+                    let moves = pv[..(at + 1).min(pv.len())].to_vec();
+                    page.update(cx, |page, cx| page.play(&moves, cx)).ok();
+                }),
+                palette,
+                crate::notation::figurine(cx),
+            )
+        });
+        let has_position = self.study.is_some();
+        // The moves played from the diagram, as the game pages list them; a click goes back to one.
+        let moves = self
+            .study
+            .as_ref()
+            .filter(|study| !study.moves.is_empty())
+            .map(|study| {
+                let sans: Vec<String> = study.moves.iter().map(|(_, san, _)| san.clone()).collect();
+                let page = cx.entity().downgrade();
+                widgets::moves_list(
+                    "books-moves",
+                    widgets::MoveSheet {
+                        sans: &sans,
+                        shown: sans.len(),
+                        first: first_move(&study.start),
+                    },
+                    SharedString::new_static(""),
+                    move |ply, _, cx| {
+                        page.update(cx, |page, cx| page.back_to(ply, cx)).ok();
+                    },
+                    crate::notation::figurine(cx),
+                    palette,
+                )
+            });
+        let position_row = self.render_position_row(has_position, cx);
         let doubtful = self
             .study
             .as_ref()
@@ -1663,26 +1716,7 @@ impl BooksPage {
                     v_flex()
                         .gap(px(8.))
                         .child(div().w_full().child(moves))
-                        .child(
-                            h_flex()
-                                .gap(px(8.))
-                                .child(
-                                    Button::new("books-take-back")
-                                        .small()
-                                        .outline()
-                                        .icon(icon("undo-2"))
-                                        .label("Take back")
-                                        .on_click(cx.listener(|this, _, _, cx| this.take_back(cx))),
-                                )
-                                .child(
-                                    Button::new("books-restart")
-                                        .small()
-                                        .ghost()
-                                        .icon(icon("rotate-ccw"))
-                                        .label("Back to the diagram")
-                                        .on_click(cx.listener(|this, _, _, cx| this.restart(cx))),
-                                ),
-                        ),
+                        .child(self.render_move_actions(cx)),
                 )
             })
             .when_some(self.problem.clone(), |panel, problem| {
@@ -1699,46 +1733,10 @@ impl BooksPage {
                 panel.child(widgets::hint("Click a diagram to set it up", palette))
             })
     }
-}
 
-impl Render for BooksPage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *cx.global::<Palette>();
-        // The page area as the shell measured it, so the first frame is laid out for the window
-        // the page opens in; the dividers keep their proportions as the window changes.
-        let area = kchess_ui_nav::play_layout::page_area(window).unwrap_or_else(|| {
-            let viewport = window.viewport_size();
-            size(
-                viewport.width,
-                viewport.height - crate::shell::TOPBAR_HEIGHT,
-            )
-        });
-        // The side column keeps its width and the engine panel its height (`fixed`), as the
-        // dividers left them: the book and the board take what the window adds or loses.
-        let side_width = kept(
-            self.split.read(cx).sizes(),
-            crate::prefs::get(cx)
-                .book_split
-                .as_deref()
-                .unwrap_or_default(),
-            (area.width * 0.45).min(area.width - BOOK_MIN),
-        )
-        .max(SIDE_MIN);
-        let body = (area.height - TOOLBAR).max(px(0.));
-        let engine_height = kept(
-            self.stack.read(cx).sizes(),
-            crate::prefs::get(cx)
-                .book_stack
-                .as_deref()
-                .unwrap_or_default(),
-            (body * 0.4).min(body - SIDE_MIN),
-        )
-        .max(ENGINE_MIN);
-        let board_height = (body - engine_height).max(SIDE_MIN);
-        // Under the board, the way through the book's diagrams: what it sets up is the board's.
-        let board_side =
-            (side_width.min(board_height - DIAGRAM_ROW) - BOARD_MARGIN * 2.).max(px(120.));
-        let board = v_flex()
+    /// The board, and under it the way through the book's diagrams.
+    fn render_board(&self, board_side: Pixels, cx: &Context<Self>) -> impl IntoElement + use<> {
+        v_flex()
             .size_full()
             .items_center()
             .justify_center()
@@ -1779,7 +1777,48 @@ impl Render for BooksPage {
                                 })),
                         )
                     }),
-            );
+            )
+    }
+}
+
+impl Render for BooksPage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = *cx.global::<Palette>();
+        // The page area as the shell measured it, so the first frame is laid out for the window
+        // the page opens in; the dividers keep their proportions as the window changes.
+        let area = kchess_ui_nav::play_layout::page_area(window).unwrap_or_else(|| {
+            let viewport = window.viewport_size();
+            size(
+                viewport.width,
+                viewport.height - crate::shell::TOPBAR_HEIGHT,
+            )
+        });
+        // The side column keeps its width and the engine panel its height (`fixed`), as the
+        // dividers left them: the book and the board take what the window adds or loses.
+        let side_width = kept(
+            self.split.read(cx).sizes(),
+            crate::prefs::get(cx)
+                .book_split
+                .as_deref()
+                .unwrap_or_default(),
+            (area.width * 0.45).min(area.width - BOOK_MIN),
+        )
+        .max(SIDE_MIN);
+        let body = (area.height - TOOLBAR).max(px(0.));
+        let engine_height = kept(
+            self.stack.read(cx).sizes(),
+            crate::prefs::get(cx)
+                .book_stack
+                .as_deref()
+                .unwrap_or_default(),
+            (body * 0.4).min(body - SIDE_MIN),
+        )
+        .max(ENGINE_MIN);
+        let board_height = (body - engine_height).max(SIDE_MIN);
+        // Under the board, the way through the book's diagrams: what it sets up is the board's.
+        let board_side =
+            (side_width.min(board_height - DIAGRAM_ROW) - BOARD_MARGIN * 2.).max(px(120.));
+        let board = self.render_board(board_side, cx);
         let book_panel = resizable_panel()
             .size_range(BOOK_MIN..Pixels::MAX)
             .child(self.render_book(&palette, cx));

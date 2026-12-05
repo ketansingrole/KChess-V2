@@ -2,16 +2,16 @@
 //! the games in progress.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_contracts::types::{ChallengeInfo, DeclineReason, OnlinePhase};
+use kchess_contracts::types::{ChallengeInfo, DeclineReason, LobbyState, OngoingGame, OnlinePhase};
 use serde_json::Number;
 
 use super::OnlinePage;
 use crate::assets::icon;
-use crate::board::BoardState;
+use crate::board::{BoardState, ChessBoard};
 use crate::online::OnlineHandle;
 use crate::pages::Page;
 use crate::pages::players::player_link;
@@ -105,48 +105,9 @@ impl OnlinePage {
             .core
             .receive_challenges;
         let several = crate::accounts::handle(cx).read(cx).connected().len() > 1;
-        let (status, tone) = match &online.lobby {
-            _ if !receive => (
-                "Not listening for challenges (Settings → Online play)".to_string(),
-                palette.text_muted,
-            ),
-            None => (
-                "Listening for challenges while a game is open".to_string(),
-                palette.text_muted,
-            ),
-            Some(lobby) => match lobby.phase {
-                OnlinePhase::Connected => (
-                    format!("Listening for challenges to @{}", lobby.account),
-                    palette.success,
-                ),
-                OnlinePhase::AuthRequired => (
-                    lobby
-                        .message
-                        .clone()
-                        .unwrap_or_else(|| "Sign in to Lichess again in Settings".into()),
-                    palette.error,
-                ),
-                OnlinePhase::Disconnected => (
-                    lobby
-                        .message
-                        .clone()
-                        .unwrap_or_else(|| "Not connected to Lichess".into()),
-                    palette.error,
-                ),
-                _ => ("Connecting to Lichess…".to_string(), palette.text_muted),
-            },
-        };
+        let (status, tone) = lobby_status(online.lobby.as_ref(), receive, palette);
         let busy = online.busy_challenge.clone();
         let challenges = online.challenges.clone();
-        let row = |glyph: &'static str| {
-            h_flex()
-                .gap(px(8.))
-                .py(px(8.))
-                .border_t_1()
-                .border_color(palette.border)
-                .text_size(px(13.))
-                .child(icon(glyph).size(px(16.)).flex_none())
-        };
         widgets::card(palette)
             .gap(px(8.))
             .child(
@@ -163,114 +124,7 @@ impl OnlinePage {
                     .filter(|c| c.direction == kchess_contracts::types::ChallengeDirection::In)
                     .enumerate()
                     .map(|(index, challenge)| {
-                        let opponent = &challenge.opponent;
-                        let mut sub = String::new();
-                        if challenge.rematch_of.is_some() {
-                            sub.push_str("Rematch · ");
-                        }
-                        sub.push_str(&format!(
-                            "{} · {} · {} · {}",
-                            challenge.variant_name,
-                            describe_control(&challenge.time_control),
-                            if challenge.rated { "Rated" } else { "Casual" },
-                            color_text(challenge)
-                        ));
-                        if several {
-                            sub.push_str(&format!(" · to @{}", challenge.account));
-                        }
-                        let id = challenge.id.clone();
-                        let (accept, decline) = (challenge.clone(), challenge.clone());
-                        row(if challenge.rematch_of.is_some() {
-                            "repeat"
-                        } else {
-                            "swords"
-                        })
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .child(
-                                    h_flex()
-                                        .gap(px(4.))
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .children(opponent.title.clone())
-                                        .child(player_link(
-                                            ("challenge-from", index),
-                                            opponent.name.clone(),
-                                            palette.primary,
-                                        ))
-                                        .children(rating(&opponent.rating).map(|rating| {
-                                            div().text_color(palette.text_muted).child(format!(
-                                                "({rating}{})",
-                                                if opponent.provisional == Some(true) {
-                                                    "?"
-                                                } else {
-                                                    ""
-                                                }
-                                            ))
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(12.))
-                                        .text_color(palette.text_muted)
-                                        .child(sub),
-                                )
-                                .children(challenge.problem.clone().map(|problem| {
-                                    div()
-                                        .text_size(px(12.))
-                                        .text_color(palette.warning)
-                                        .child(problem)
-                                })),
-                        )
-                        .child(
-                            Button::new(("challenge-accept", index))
-                                .small()
-                                .primary()
-                                .icon(icon("check"))
-                                .label("Accept")
-                                .loading(busy == id)
-                                .disabled(!challenge.playable)
-                                .on_click(move |_, window, cx| {
-                                    let challenge = accept.clone();
-                                    let opened = crate::online::handle(cx)
-                                        .update(cx, |online, cx| online.accept(&challenge, cx));
-                                    window
-                                        .spawn(cx, async move |cx| {
-                                            if opened.await {
-                                                cx.update(|window, cx| {
-                                                    crate::shell::open(Page::Online, window, cx)
-                                                })
-                                                .ok();
-                                            }
-                                        })
-                                        .detach();
-                                }),
-                        )
-                        .child(
-                            Button::new(("challenge-decline", index))
-                                .small()
-                                .outline()
-                                .icon(icon("x"))
-                                .label("Decline")
-                                .disabled(busy == id)
-                                .dropdown_menu(move |menu, _, _| {
-                                    DECLINE.iter().fold(menu, |menu, (reason, label)| {
-                                        let challenge = decline.clone();
-                                        menu.item(PopupMenuItem::new(*label).on_click(
-                                            move |_, _, cx| {
-                                                let challenge = challenge.clone();
-                                                crate::online::handle(cx).update(
-                                                    cx,
-                                                    |online, cx| {
-                                                        online.decline(&challenge, *reason, cx)
-                                                    },
-                                                )
-                                            },
-                                        ))
-                                    })
-                                }),
-                        )
+                        incoming_row(index, challenge, (several, &busy), palette)
                     }),
             )
             .children(
@@ -278,53 +132,7 @@ impl OnlinePage {
                     .iter()
                     .filter(|c| c.direction == kchess_contracts::types::ChallengeDirection::Out)
                     .enumerate()
-                    .map(|(index, challenge)| {
-                        let id = challenge.id.clone();
-                        let withdraw = challenge.clone();
-                        row("send")
-                            .child(
-                                v_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(
-                                        h_flex()
-                                            .gap(px(4.))
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .child("To")
-                                            .child(player_link(
-                                                ("challenge-to", index),
-                                                challenge.opponent.name.clone(),
-                                                palette.primary,
-                                            )),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(12.))
-                                            .text_color(palette.text_muted)
-                                            .child(format!(
-                                                "{} · {} · {} · {} · waiting",
-                                                challenge.variant_name,
-                                                describe_control(&challenge.time_control),
-                                                if challenge.rated { "Rated" } else { "Casual" },
-                                                color_text(challenge)
-                                            )),
-                                    ),
-                            )
-                            .child(
-                                Button::new(("challenge-withdraw", index))
-                                    .small()
-                                    .outline()
-                                    .icon(icon("x"))
-                                    .label("Withdraw")
-                                    .loading(busy == id)
-                                    .on_click(move |_, _, cx| {
-                                        let challenge = withdraw.clone();
-                                        crate::online::handle(cx).update(cx, |online, cx| {
-                                            online.withdraw(&challenge, cx)
-                                        })
-                                    }),
-                            )
-                    }),
+                    .map(|(index, challenge)| outgoing_row(index, challenge, &busy, palette)),
             )
     }
 
@@ -336,14 +144,10 @@ impl OnlinePage {
         let current =
             (online.phase == crate::online::Phase::Playing).then(|| online.id().to_string());
         let several = crate::accounts::handle(cx).read(cx).connected().len() > 1;
-        // Boards of games no longer ongoing are let go.
-        self.previews
-            .retain(|id| games.iter().any(|game| game.game_id == *id));
         let rows: Vec<AnyElement> = games
             .iter()
             .enumerate()
             .map(|(index, game)| {
-                let id = game.game_id.clone();
                 let orientation = game.color.unwrap_or(shakmaty::Color::White);
                 let state = BoardState::preview(
                     &game.fen,
@@ -351,100 +155,8 @@ impl OnlinePage {
                     orientation,
                     game.last_move.as_deref().filter(|uci| uci.len() >= 4),
                 );
-                let board = self.previews.show(id.clone(), state, cx);
-                let mine = game.is_my_turn;
-                let mut sub = format!(
-                    "{} · {} · you play {}",
-                    game.speed.label(),
-                    if game.rated { "Rated" } else { "Casual" },
-                    game.color.map_or("", kchess_domain::color::name)
-                );
-                if several {
-                    sub.push_str(&format!(" · @{}", game.account));
-                }
-                // Lichess lets apps play only some games; the others are watched here.
-                let playable = game.playable;
-                let mut turn = if !playable {
-                    "Played elsewhere".to_string()
-                } else if mine {
-                    "Your move".to_string()
-                } else {
-                    "Waiting for opponent".to_string()
-                };
-                if let Some(left) = time_left(game.seconds_left.as_ref().and_then(Number::as_f64)) {
-                    turn.push_str(&format!(" · {left}"));
-                }
-                let open_now = current.as_deref() == Some(id.as_str());
-                let account = game.account.clone();
-                h_flex()
-                    .gap(px(8.))
-                    .py(px(8.))
-                    .border_t_1()
-                    .border_color(palette.border)
-                    .text_size(px(13.))
-                    .child(div().size(px(56.)).flex_none().child(board))
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                h_flex()
-                                    .gap(px(4.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(player_link(
-                                        ("ongoing-opponent", index),
-                                        game.opponent.name.clone(),
-                                        palette.primary,
-                                    ))
-                                    .children(rating(&game.opponent.rating).map(|rating| {
-                                        div()
-                                            .text_color(palette.text_muted)
-                                            .child(format!("({rating})"))
-                                    })),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(12.))
-                                    .text_color(palette.text_muted)
-                                    .child(sub),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(12.))
-                                    .when(mine, |text| {
-                                        text.text_color(palette.primary)
-                                            .font_weight(FontWeight::MEDIUM)
-                                    })
-                                    .when(!mine, |text| text.text_color(palette.text_muted))
-                                    .child(turn),
-                            ),
-                    )
-                    .child(
-                        Button::new(("ongoing-play", index))
-                            .small()
-                            .when(mine && playable, |button| button.primary())
-                            .when(!mine || !playable, |button| button.outline())
-                            .label(if !playable {
-                                "Watch"
-                            } else if open_now {
-                                "Open"
-                            } else {
-                                "Play"
-                            })
-                            .on_click(move |_, window, cx| {
-                                if !playable {
-                                    crate::pages::watch::watch_game(&id, window, cx);
-                                    return;
-                                }
-                                if !open_now {
-                                    let (account, id) = (account.clone(), id.clone());
-                                    crate::online::handle(cx)
-                                        .update(cx, |online, cx| online.open(&account, &id, cx));
-                                }
-                                crate::shell::open(Page::Online, window, cx);
-                            }),
-                    )
-                    .into_any_element()
+                let board = self.previews.show(game.game_id.clone(), state, cx);
+                ongoing_row(index, game, board, (several, current.as_deref()), palette)
             })
             .collect();
         widgets::card(palette)
@@ -476,6 +188,319 @@ impl OnlinePage {
             })
             .children(rows)
     }
+}
+
+/// What the lobby's connection says about challenges, and its colour.
+fn lobby_status(lobby: Option<&LobbyState>, receive: bool, palette: &Palette) -> (String, Hsla) {
+    match lobby {
+        _ if !receive => (
+            "Not listening for challenges (Settings → Online play)".to_string(),
+            palette.text_muted,
+        ),
+        None => (
+            "Listening for challenges while a game is open".to_string(),
+            palette.text_muted,
+        ),
+        Some(lobby) => match lobby.phase {
+            OnlinePhase::Connected => (
+                format!("Listening for challenges to @{}", lobby.account),
+                palette.success,
+            ),
+            OnlinePhase::AuthRequired => (
+                lobby
+                    .message
+                    .clone()
+                    .unwrap_or_else(|| "Sign in to Lichess again in Settings".into()),
+                palette.error,
+            ),
+            OnlinePhase::Disconnected => (
+                lobby
+                    .message
+                    .clone()
+                    .unwrap_or_else(|| "Not connected to Lichess".into()),
+                palette.error,
+            ),
+            _ => ("Connecting to Lichess…".to_string(), palette.text_muted),
+        },
+    }
+}
+
+/// A challenge's row, after its icon.
+fn challenge_row(glyph: &'static str, palette: &Palette) -> Div {
+    h_flex()
+        .gap(px(8.))
+        .py(px(8.))
+        .border_t_1()
+        .border_color(palette.border)
+        .text_size(px(13.))
+        .child(icon(glyph).size(px(16.)).flex_none())
+}
+
+/// A challenge to you: who, what game, and Accept or Decline with a reason.
+fn incoming_row(
+    index: usize,
+    challenge: &ChallengeInfo,
+    (several, busy): (bool, &str),
+    palette: &Palette,
+) -> Div {
+    let opponent = &challenge.opponent;
+    let mut sub = String::new();
+    if challenge.rematch_of.is_some() {
+        sub.push_str("Rematch · ");
+    }
+    sub.push_str(&format!(
+        "{} · {} · {} · {}",
+        challenge.variant_name,
+        describe_control(&challenge.time_control),
+        if challenge.rated { "Rated" } else { "Casual" },
+        color_text(challenge)
+    ));
+    if several {
+        sub.push_str(&format!(" · to @{}", challenge.account));
+    }
+    let id = challenge.id.clone();
+    let (accept, decline) = (challenge.clone(), challenge.clone());
+    challenge_row(
+        if challenge.rematch_of.is_some() {
+            "repeat"
+        } else {
+            "swords"
+        },
+        palette,
+    )
+    .child(
+        v_flex()
+            .flex_1()
+            .min_w_0()
+            .child(
+                h_flex()
+                    .gap(px(4.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .children(opponent.title.clone())
+                    .child(player_link(
+                        ("challenge-from", index),
+                        opponent.name.clone(),
+                        palette.primary,
+                    ))
+                    .children(rating(&opponent.rating).map(|rating| {
+                        div().text_color(palette.text_muted).child(format!(
+                            "({rating}{})",
+                            if opponent.provisional == Some(true) {
+                                "?"
+                            } else {
+                                ""
+                            }
+                        ))
+                    })),
+            )
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child(sub),
+            )
+            .children(challenge.problem.clone().map(|problem| {
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.warning)
+                    .child(problem)
+            })),
+    )
+    .child(
+        Button::new(("challenge-accept", index))
+            .small()
+            .primary()
+            .icon(icon("check"))
+            .label("Accept")
+            .loading(*busy == id)
+            .disabled(!challenge.playable)
+            .on_click(move |_, window, cx| {
+                let challenge = accept.clone();
+                let opened = crate::online::handle(cx)
+                    .update(cx, |online, cx| online.accept(&challenge, cx));
+                window
+                    .spawn(cx, async move |cx| {
+                        if opened.await {
+                            cx.update(|window, cx| crate::shell::open(Page::Online, window, cx))
+                                .ok();
+                        }
+                    })
+                    .detach();
+            }),
+    )
+    .child(
+        Button::new(("challenge-decline", index))
+            .small()
+            .outline()
+            .icon(icon("x"))
+            .label("Decline")
+            .disabled(*busy == id)
+            .dropdown_menu(move |menu, _, _| decline_menu(menu, &decline)),
+    )
+}
+
+/// The reasons to decline a challenge.
+fn decline_menu(menu: PopupMenu, decline: &ChallengeInfo) -> PopupMenu {
+    DECLINE.iter().fold(menu, |menu, (reason, label)| {
+        let challenge = decline.clone();
+        menu.item(PopupMenuItem::new(*label).on_click(move |_, _, cx| {
+            let challenge = challenge.clone();
+            crate::online::handle(cx)
+                .update(cx, |online, cx| online.decline(&challenge, *reason, cx))
+        }))
+    })
+}
+
+/// A challenge you sent, waiting, to withdraw.
+fn outgoing_row(index: usize, challenge: &ChallengeInfo, busy: &str, palette: &Palette) -> Div {
+    let id = challenge.id.clone();
+    let withdraw = challenge.clone();
+    challenge_row("send", palette)
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    h_flex()
+                        .gap(px(4.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child("To")
+                        .child(player_link(
+                            ("challenge-to", index),
+                            challenge.opponent.name.clone(),
+                            palette.primary,
+                        )),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .child(format!(
+                            "{} · {} · {} · {} · waiting",
+                            challenge.variant_name,
+                            describe_control(&challenge.time_control),
+                            if challenge.rated { "Rated" } else { "Casual" },
+                            color_text(challenge)
+                        )),
+                ),
+        )
+        .child(
+            Button::new(("challenge-withdraw", index))
+                .small()
+                .outline()
+                .icon(icon("x"))
+                .label("Withdraw")
+                .loading(*busy == id)
+                .on_click(move |_, _, cx| {
+                    let challenge = withdraw.clone();
+                    crate::online::handle(cx)
+                        .update(cx, |online, cx| online.withdraw(&challenge, cx))
+                }),
+        )
+}
+
+/// A game of yours in progress: its board, opponent, whose move, and Play, Open or Watch.
+fn ongoing_row(
+    index: usize,
+    game: &OngoingGame,
+    board: Entity<ChessBoard>,
+    (several, current): (bool, Option<&str>),
+    palette: &Palette,
+) -> AnyElement {
+    let id = game.game_id.clone();
+    let mine = game.is_my_turn;
+    let mut sub = format!(
+        "{} · {} · you play {}",
+        game.speed.label(),
+        if game.rated { "Rated" } else { "Casual" },
+        game.color.map_or("", kchess_domain::color::name)
+    );
+    if several {
+        sub.push_str(&format!(" · @{}", game.account));
+    }
+    // Lichess lets apps play only some games; the others are watched here.
+    let playable = game.playable;
+    let mut turn = if !playable {
+        "Played elsewhere".to_string()
+    } else if mine {
+        "Your move".to_string()
+    } else {
+        "Waiting for opponent".to_string()
+    };
+    if let Some(left) = time_left(game.seconds_left.as_ref().and_then(Number::as_f64)) {
+        turn.push_str(&format!(" · {left}"));
+    }
+    let open_now = current == Some(id.as_str());
+    let account = game.account.clone();
+    h_flex()
+        .gap(px(8.))
+        .py(px(8.))
+        .border_t_1()
+        .border_color(palette.border)
+        .text_size(px(13.))
+        .child(div().size(px(56.)).flex_none().child(board))
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    h_flex()
+                        .gap(px(4.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(player_link(
+                            ("ongoing-opponent", index),
+                            game.opponent.name.clone(),
+                            palette.primary,
+                        ))
+                        .children(rating(&game.opponent.rating).map(|rating| {
+                            div()
+                                .text_color(palette.text_muted)
+                                .child(format!("({rating})"))
+                        })),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .child(sub),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .when(mine, |text| {
+                            text.text_color(palette.primary)
+                                .font_weight(FontWeight::MEDIUM)
+                        })
+                        .when(!mine, |text| text.text_color(palette.text_muted))
+                        .child(turn),
+                ),
+        )
+        .child(
+            Button::new(("ongoing-play", index))
+                .small()
+                .when(mine && playable, |button| button.primary())
+                .when(!mine || !playable, |button| button.outline())
+                .label(if !playable {
+                    "Watch"
+                } else if open_now {
+                    "Open"
+                } else {
+                    "Play"
+                })
+                .on_click(move |_, window, cx| {
+                    if !playable {
+                        crate::pages::watch::watch_game(&id, window, cx);
+                        return;
+                    }
+                    if !open_now {
+                        let (account, id) = (account.clone(), id.clone());
+                        crate::online::handle(cx)
+                            .update(cx, |online, cx| online.open(&account, &id, cx));
+                    }
+                    crate::shell::open(Page::Online, window, cx);
+                }),
+        )
+        .into_any_element()
 }
 
 #[cfg(test)]

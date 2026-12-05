@@ -181,7 +181,9 @@ impl Chesscom {
             None,
             host.transport(),
         )
-        .map_err(|cause| CoreError::new(format!("Could not start HTTP: {cause}")))?;
+        .map_err(|cause| {
+            CoreError::wrap("Could not start a connection.", cause)
+        })?;
         Ok(Chesscom {
             http,
             base: origin.unwrap_or_else(|| BASE_URL.to_string()),

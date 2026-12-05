@@ -191,6 +191,79 @@ impl Focusable for PlayersPage {
 }
 
 impl PlayersPage {
+    /// Typing a name looks it up; Return picks the row chosen, or the name typed.
+    fn input_event(
+        &mut self,
+        input: &Entity<InputState>,
+        event: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let focused = input.read(cx).focus_handle(cx).is_focused(window);
+        self.names.follow(event, focused);
+        match event {
+            // The row chosen in the list under the field, or else the name typed.
+            InputEvent::PressEnter { .. } if self.fide_search => self.enter_fide(window, cx),
+            InputEvent::PressEnter { .. } => {
+                let typed = self.input.read(cx).value().to_string();
+                match self.names.entered(&typed) {
+                    Some(name) => self.pick(name, window, cx),
+                    None => self.lookup(None, window, cx),
+                }
+            }
+            InputEvent::Change => {
+                // A message about what was typed before goes with it.
+                self.profile_loading.clear_error();
+                self.fide_loading.clear_error();
+                if self.fide_search {
+                    self.search_fide(cx)
+                } else {
+                    self.search_names(cx)
+                }
+            }
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    /// A speed chosen for the record.
+    fn perf_chosen(
+        &mut self,
+        _: Entity<SelectState<Vec<Choice>>>,
+        event: &SelectEvent<Vec<Choice>>,
+        cx: &mut Context<Self>,
+    ) {
+        if let SelectEvent::Confirm(Some(value)) = event
+            && self.site == GameSite::Chesscom
+        {
+            self.choose_chesscom_speed(value, cx);
+        } else if let SelectEvent::Confirm(Some(value)) = event
+            && *value != self.perf.as_str()
+        {
+            self.perf = value.to_string();
+            self.load_stats(cx);
+        }
+    }
+
+    /// A speed chosen for the leaderboard, kept for next time.
+    fn board_chosen(
+        &mut self,
+        _: Entity<SelectState<Vec<Choice>>>,
+        event: &SelectEvent<Vec<Choice>>,
+        cx: &mut Context<Self>,
+    ) {
+        if let SelectEvent::Confirm(Some(value)) = event
+            && *value != self.board_perf.as_str()
+        {
+            self.board_perf = value.to_string();
+            crate::prefs::set(
+                cx,
+                ViewPreference::LeaderboardPerf(Some(self.board_perf.clone())),
+            );
+            self.load_board(cx);
+        }
+    }
+
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> PlayersPage {
         let fide_search = crate::prefs::get(cx).players_fide == Some(true);
         let input = cx.new(|cx| {
@@ -224,69 +297,9 @@ impl PlayersPage {
             .unwrap_or_else(|| "all".into());
         let title_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let subscriptions = vec![
-            cx.subscribe_in(
-                &input,
-                window,
-                |this, input, event: &InputEvent, window, cx| {
-                    let focused = input.read(cx).focus_handle(cx).is_focused(window);
-                    this.names.follow(event, focused);
-                    match event {
-                        // The row chosen in the list under the field, or else the name typed.
-                        InputEvent::PressEnter { .. } if this.fide_search => {
-                            this.enter_fide(window, cx)
-                        }
-                        InputEvent::PressEnter { .. } => {
-                            let typed = this.input.read(cx).value().to_string();
-                            match this.names.entered(&typed) {
-                                Some(name) => this.pick(name, window, cx),
-                                None => this.lookup(None, window, cx),
-                            }
-                        }
-                        InputEvent::Change => {
-                            // A message about what was typed before goes with it.
-                            this.profile_loading.clear_error();
-                            this.fide_loading.clear_error();
-                            if this.fide_search {
-                                this.search_fide(cx)
-                            } else {
-                                this.search_names(cx)
-                            }
-                        }
-                        _ => {}
-                    }
-                    cx.notify();
-                },
-            ),
-            cx.subscribe(
-                &perf_select,
-                |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    if let SelectEvent::Confirm(Some(value)) = event
-                        && this.site == GameSite::Chesscom
-                    {
-                        this.choose_chesscom_speed(value, cx);
-                    } else if let SelectEvent::Confirm(Some(value)) = event
-                        && *value != this.perf.as_str()
-                    {
-                        this.perf = value.to_string();
-                        this.load_stats(cx);
-                    }
-                },
-            ),
-            cx.subscribe(
-                &board_select,
-                |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    if let SelectEvent::Confirm(Some(value)) = event
-                        && *value != this.board_perf.as_str()
-                    {
-                        this.board_perf = value.to_string();
-                        crate::prefs::set(
-                            cx,
-                            ViewPreference::LeaderboardPerf(Some(this.board_perf.clone())),
-                        );
-                        this.load_board(cx);
-                    }
-                },
-            ),
+            cx.subscribe_in(&input, window, Self::input_event),
+            cx.subscribe(&perf_select, Self::perf_chosen),
+            cx.subscribe(&board_select, Self::board_chosen),
             cx.subscribe(
                 &title_select,
                 |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
@@ -374,7 +387,10 @@ impl PlayersPage {
             "players",
             |this: &mut Self| &mut this.board_loading,
             board,
-            |this, answer, _| this.board = answer.ok(),
+            |this, answer, cx| {
+                this.board = answer.ok();
+                kchess_ui::with_window(cx, Self::sync_title_choices);
+            },
         );
         cx.notify();
     }
@@ -403,11 +419,13 @@ impl PlayersPage {
             );
             // The chosen filter is offered even when the board has none of its players.
             self.title_choices_for = None;
+            kchess_ui::with_window(cx, Self::sync_title_choices);
             cx.notify();
         }
     }
 
-    /// Offer the titles the loaded leaderboard has, each with how many of its players hold it.
+    /// Offer the titles the loaded leaderboard has, each with how many of its players hold it:
+    /// as it comes, and as the filter changes.
     fn sync_title_choices(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(board) = &self.board else {
             return;
@@ -1040,11 +1058,8 @@ impl Render for PlayersPage {
             })
         });
         let open = self.profile.is_some() || self.fide.is_some();
-        let board =
-            (self.site == GameSite::Lichess && !open && crate::network::online(cx)).then(|| {
-                self.sync_title_choices(window, cx);
-                self.board_card(&palette, cx)
-            });
+        let board = (self.site == GameSite::Lichess && !open && crate::network::online(cx))
+            .then(|| self.board_card(&palette, cx));
         div()
             .id("players-page")
             .track_focus(&self.focus)

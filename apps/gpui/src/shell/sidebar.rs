@@ -239,13 +239,15 @@ impl Workspace {
     }
 
     /// Follow the window across `NARROW_WINDOW`: the rail below it, and above it the sidebar as
-    /// kept. A resize changes the width at once, without the toggle's easing.
-    pub(super) fn fit_window(&mut self, window: &Window) {
+    /// kept. A resize changes the width at once, without the toggle's easing. Called as the
+    /// window opens, is resized or zoomed.
+    pub(super) fn fit_window(&mut self, window: &Window, cx: &mut Context<Self>) {
         let narrow = window.viewport_size().width < NARROW_WINDOW;
         if narrow != self.narrow {
             self.narrow = narrow;
             self.narrow_open = false;
             self.sidebar_width_from = sidebar_width(self.shown());
+            cx.notify();
         }
     }
 

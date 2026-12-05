@@ -1046,3 +1046,45 @@ fn going_berserk_sounds(cx: &mut gpui_kit::TestAppContext) {
     app.wait_gone("online-berserk");
     assert_eq!(game_sounds(&mut app), [Sound::Berserk]);
 }
+
+/// The chat's bar counts the opponent's lines that came while it was closed; opening it reads
+/// them, and they stay read once it closes, until another comes. The chat was marked read while
+/// it was drawn; it is now as the lines come and as it opens.
+#[gpui_kit::test]
+fn the_chat_counts_what_came_while_it_was_closed(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_contracts::types::ChatRoom;
+    use kchess_domain::online_game::model::ChatEntry;
+    let (mut app, _lichess) = in_a_game(cx);
+    let say = |app: &mut Harness, user: &str, text: &str| {
+        app.with_window(|_, cx| {
+            let line = ChatEntry {
+                user: Some(user.to_string()),
+                text: Some(text.to_string()),
+                room: ChatRoom::Player,
+            };
+            crate::online::handle(cx).update(cx, |online, cx| online.hear_chat(line, cx));
+        });
+        app.settle();
+    };
+    let unread = |app: &mut Harness| {
+        app.with_window(|_, cx| {
+            crate::shell::view::<crate::pages::online::OnlinePage>(cx)
+                .expect("the page")
+                .read(cx)
+                .chat_unread_now(cx)
+        })
+    };
+    app.find("chat-toggle");
+    say(&mut app, "Opponent", "Good luck");
+    let me = app.with_window(|_, cx| crate::online::handle(cx).read(cx).account().to_string());
+    say(&mut app, &me, "You too");
+    assert_eq!(unread(&mut app), 1, "the opponent's line, not mine");
+    app.click("chat-toggle");
+    assert_eq!(unread(&mut app), 0, "opened");
+    say(&mut app, "Opponent", "Have fun!");
+    assert_eq!(unread(&mut app), 0, "seen as it came");
+    app.click("chat-toggle");
+    assert_eq!(unread(&mut app), 0, "closed, what was seen stays read");
+    say(&mut app, "Opponent", "Well played");
+    assert_eq!(unread(&mut app), 1);
+}

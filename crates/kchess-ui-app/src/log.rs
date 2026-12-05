@@ -119,8 +119,8 @@ pub fn read() -> Vec<String> {
 
 use kchess_host::redact;
 
-/// A failure nobody returns is logged, with the file and line that dropped it, rather than lost to
-/// `let _ =` (Zed's `log_err`). The value comes back as an `Option` for the caller to go on with.
+/// A failure nobody returns is logged, with the file and line that dropped it and the cause behind
+/// it, rather than lost to `let _ =` (Zed's `log_err`). The value comes back as an `Option` for the caller to go on with.
 pub trait ResultExt<T> {
     /// The value, or `None` with the error logged as an error: a failure needing attention.
     #[track_caller]
@@ -145,11 +145,13 @@ impl<T, E: std::fmt::Display> ResultExt<T> for Result<T, E> {
     }
 }
 
+/// The error as a log line says it: `{:#}`, so a core error's cause (`CoreError::detail`), or an
+/// error chain's, is written beside its message.
 fn dropped(level: Level, error: &dyn std::fmt::Display, at: &std::panic::Location<'_>) {
     write(
         level,
         "app",
-        &format!("{error} (at {}:{})", at.file(), at.line()),
+        &format!("{error:#} (at {}:{})", at.file(), at.line()),
     );
 }
 
@@ -168,17 +170,25 @@ impl IoResultExt for std::io::Result<()> {
     }
 }
 
+/// The log as this crate's tests read it.
 #[cfg(test)]
-mod tests {
-    use super::*;
+pub mod testing {
+    use super::{OnceLock, init, read};
 
     /// The tests' log, one per test process: the log starts once, so every test writes to it.
-    fn logged() -> String {
+    pub fn logged() -> String {
         static DIR: OnceLock<tempfile::TempDir> = OnceLock::new();
         let dir = DIR.get_or_init(|| tempfile::tempdir().expect("a temporary folder"));
         init(dir.path());
         read().join("")
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use super::testing::logged;
 
     /// A line reaches the profile's log with its time and level, redacted as it is written.
     #[test]
@@ -216,6 +226,33 @@ mod tests {
             log.lines()
                 .any(|entry| entry.contains(" WARN [app] a leftover stayed ")
                     && entry.ends_with(&next)),
+            "{log}"
+        );
+    }
+
+    /// A dropped core error is logged with the cause behind its message, which a person never
+    /// reads but the log keeps.
+    #[test]
+    fn a_dropped_core_errors_cause_reaches_the_log() {
+        logged();
+        let wrapped = kchess_contracts::CoreError::wrap(
+            "Could not write the opening tree.",
+            "No space left on device (os error 28)",
+        );
+        assert_eq!(wrapped.to_string(), "Could not write the opening tree.");
+        assert_eq!(Err::<u8, _>(wrapped.clone()).log_err(), None);
+        assert_eq!(Err::<u8, _>(wrapped).warn_on_err(), None);
+        let log = logged();
+        let expected =
+            "[app] Could not write the opening tree. (No space left on device (os error 28)) (at ";
+        assert!(
+            log.lines()
+                .any(|entry| entry.contains(" ERROR ") && entry.contains(expected)),
+            "{log}"
+        );
+        assert!(
+            log.lines()
+                .any(|entry| entry.contains(" WARN ") && entry.contains(expected)),
             "{log}"
         );
     }

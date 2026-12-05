@@ -26,6 +26,19 @@ pub(super) struct Frame {
     pub(super) sliding: Vec<Square>,
 }
 
+/// A destination dot in the middle of `cell`, Chessground's.
+fn paint_dot(window: &mut Window, cell: Bounds<Pixels>, side: Pixels, color: u32) {
+    let diameter = side * DOT;
+    let dot = Bounds::new(
+        point(
+            cell.center().x - diameter / 2.,
+            cell.center().y - diameter / 2.,
+        ),
+        size(diameter, diameter),
+    );
+    window.paint_quad(gpui_kit::fill(dot, rgba(color)).corner_radii(diameter / 2.));
+}
+
 pub(super) fn paint_frame(frame: Frame, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
     let side = bounds.size.width / 8.;
     let place = |square: Square| -> (u32, u32) {
@@ -64,17 +77,7 @@ pub(super) fn paint_frame(frame: Frame, bounds: Bounds<Pixels>, window: &mut Win
                 } else if frame.pieces.piece_at(to).is_some() {
                     paint_corners(window, cell, rounded(to), rgba(DEST_CORNER));
                 } else {
-                    let diameter = side * DOT;
-                    let dot = Bounds::new(
-                        point(
-                            cell.center().x - diameter / 2.,
-                            cell.center().y - diameter / 2.,
-                        ),
-                        size(diameter, diameter),
-                    );
-                    window.paint_quad(
-                        gpui_kit::fill(dot, rgba(DEST_DOT)).corner_radii(diameter / 2.),
-                    );
+                    paint_dot(window, cell, side, DEST_DOT);
                 }
             }
         }
@@ -86,15 +89,7 @@ pub(super) fn paint_frame(frame: Frame, bounds: Bounds<Pixels>, window: &mut Win
                 continue;
             }
             let cell = at(to);
-            let diameter = side * DOT;
-            let dot = Bounds::new(
-                point(
-                    cell.center().x - diameter / 2.,
-                    cell.center().y - diameter / 2.,
-                ),
-                size(diameter, diameter),
-            );
-            window.paint_quad(gpui_kit::fill(dot, rgba(DEST_DOT)).corner_radii(diameter / 2.));
+            paint_dot(window, cell, side, DEST_DOT);
         }
     }
     for &(from, to) in &frame.queued {
@@ -112,15 +107,7 @@ pub(super) fn paint_frame(frame: Frame, bounds: Bounds<Pixels>, window: &mut Win
                 paint_corners(window, cell, rounded(to), rgba(PREMOVE_CORNER));
                 continue;
             }
-            let diameter = side * DOT;
-            let dot = Bounds::new(
-                point(
-                    cell.center().x - diameter / 2.,
-                    cell.center().y - diameter / 2.,
-                ),
-                size(diameter, diameter),
-            );
-            window.paint_quad(gpui_kit::fill(dot, rgba(PREMOVE_DOT)).corner_radii(diameter / 2.));
+            paint_dot(window, cell, side, PREMOVE_DOT);
         }
     }
     if let Some(square) = frame.state.hint {

@@ -65,15 +65,15 @@ impl ImportDialog {
     }
 }
 
-impl Render for ImportDialog {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *cx.global::<Palette>();
-        let users: Vec<FollowedUser> = self
-            .report
-            .as_ref()
-            .map(|report| report.users.clone())
-            .unwrap_or_default();
-        let candidates = self.candidates(cx);
+impl ImportDialog {
+    /// The followed players to pick from, with the counts of those left out.
+    fn render_report(
+        &self,
+        users: &[FollowedUser],
+        candidates: &[FollowedUser],
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let already = users.iter().filter(|user| user.already_added).count();
         let removed = users
             .iter()
@@ -84,170 +84,202 @@ impl Render for ImportDialog {
                 .iter()
                 .all(|user| self.selected.contains(&user.username));
         let several = crate::accounts::handle(cx).read(cx).connected().len() > 1;
+        v_flex()
+            .gap(px(8.))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(Input::new(&self.filter).aria_label("Filter followed players")),
+                    )
+                    .child(
+                        Button::new("import-all")
+                            .outline()
+                            .label(if all_selected { "Clear" } else { "Select all" })
+                            .disabled(candidates.is_empty())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let names: Vec<String> = this
+                                    .candidates(cx)
+                                    .into_iter()
+                                    .map(|user| user.username)
+                                    .collect();
+                                if all_selected {
+                                    this.selected.clear();
+                                } else {
+                                    this.selected.extend(names);
+                                }
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(if candidates.is_empty() {
+                widgets::empty_state(
+                    icon("users"),
+                    if users.is_empty() {
+                        "No followed players found"
+                    } else {
+                        "Nobody new to add"
+                    },
+                    Some(
+                        if users.is_empty() {
+                            "Follow players on lichess.org and they will show up here"
+                        } else {
+                            "Everyone they follow is already in Following"
+                        }
+                        .into(),
+                    ),
+                    palette,
+                )
+                .into_any_element()
+            } else {
+                widgets::nested_scroll(
+                    v_flex().id("import-list").max_h(px(320.)),
+                    &self.list_scroll,
+                )
+                .children(
+                    candidates.iter().enumerate().map(|(index, user)| {
+                        self.render_candidate(index, user, several, palette, cx)
+                    }),
+                )
+                .into_any_element()
+            })
+            .child(
+                h_flex()
+                    .gap(px(4.))
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child(format!("{already} already added"))
+                    .when(removed > 0, |row| {
+                        row.child(self.render_removed_toggle(removed, palette, cx))
+                    }),
+            )
+            .into_any_element()
+    }
+
+    /// A followed player to tick, with their title, ratings and who follows them.
+    fn render_candidate(
+        &self,
+        index: usize,
+        user: &FollowedUser,
+        several: bool,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Div {
+        let name = user.username.clone();
+        let checked = self.selected.contains(&name);
+        let mut ratings = Vec::new();
+        if let Some(blitz) = user.ratings.blitz {
+            ratings.push(format!("Blitz {blitz}"));
+        }
+        if let Some(rapid) = user.ratings.rapid {
+            ratings.push(format!("Rapid {rapid}"));
+        }
+        let via: Vec<String> = user
+            .followed_by
+            .iter()
+            .map(|name| format!("@{name}"))
+            .collect();
+        let toggled = name.clone();
+        h_flex()
+            .gap(px(8.))
+            .py(px(6.))
+            .child(
+                Checkbox::new(("import-user", index))
+                    .checked(checked)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !this.selected.remove(&toggled) {
+                            this.selected.insert(toggled.clone());
+                        }
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(format!("@{name}")),
+            )
+            .children(
+                user.title
+                    .clone()
+                    .map(|title| widgets::badge(title, Look::Primary, palette)),
+            )
+            .when(user.dismissed, |row| {
+                row.child(widgets::badge("Removed before", Look::NeutralSoft, palette))
+            })
+            .child(div().flex_1())
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(palette.text_muted)
+                    .child(ratings.join(" · ")),
+            )
+            .when(several, |row| {
+                row.child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(palette.text_muted)
+                        .child(format!("via {}", via.join(", "))),
+                )
+            })
+    }
+
+    /// Showing or hiding the players removed before.
+    fn render_removed_toggle(
+        &self,
+        removed: usize,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        div()
+            .id("import-removed")
+            .role(Role::Button)
+            .keyboard_focus(palette.primary)
+            .aria_label(format!(
+                "{} {removed} you removed earlier",
+                if self.show_removed { "Hide" } else { "Show" }
+            ))
+            .underline()
+            .cursor_pointer()
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.show_removed = !this.show_removed;
+                cx.notify();
+            }))
+            .child(format!(
+                "{} {removed} you removed earlier",
+                if self.show_removed { "Hide" } else { "Show" }
+            ))
+    }
+}
+
+impl Render for ImportDialog {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = *cx.global::<Palette>();
+        let users: Vec<FollowedUser> = self
+            .report
+            .as_ref()
+            .map(|report| report.users.clone())
+            .unwrap_or_default();
+        let candidates = self.candidates(cx);
         let problems: Vec<FollowingProblem> = self
             .report
             .as_ref()
             .map(|report| report.problems.clone())
             .unwrap_or_default();
         let count = self.selected.len();
-        let body: AnyElement =
-            if self.loading.busy() {
-                h_flex()
-                    .gap(px(8.))
-                    .text_color(palette.text_muted)
-                    .child(crate::widgets::spinner(px(14.)))
-                    .child("Asking Lichess…")
-                    .into_any_element()
-            } else if self.report.is_some() {
-                v_flex()
-                    .gap(px(8.))
-                    .child(
-                        h_flex()
-                            .gap(px(8.))
-                            .child(div().flex_1().child(
-                                Input::new(&self.filter).aria_label("Filter followed players"),
-                            ))
-                            .child(
-                                Button::new("import-all")
-                                    .outline()
-                                    .label(if all_selected { "Clear" } else { "Select all" })
-                                    .disabled(candidates.is_empty())
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        let names: Vec<String> = this
-                                            .candidates(cx)
-                                            .into_iter()
-                                            .map(|user| user.username)
-                                            .collect();
-                                        if all_selected {
-                                            this.selected.clear();
-                                        } else {
-                                            this.selected.extend(names);
-                                        }
-                                        cx.notify();
-                                    })),
-                            ),
-                    )
-                    .child(if candidates.is_empty() {
-                        widgets::empty_state(
-                            icon("users"),
-                            if users.is_empty() {
-                                "No followed players found"
-                            } else {
-                                "Nobody new to add"
-                            },
-                            Some(
-                                if users.is_empty() {
-                                    "Follow players on lichess.org and they will show up here"
-                                } else {
-                                    "Everyone they follow is already in Following"
-                                }
-                                .into(),
-                            ),
-                            &palette,
-                        )
-                        .into_any_element()
-                    } else {
-                        widgets::nested_scroll(
-                            v_flex().id("import-list").max_h(px(320.)),
-                            &self.list_scroll,
-                        )
-                        .children(candidates.iter().enumerate().map(|(index, user)| {
-                            let name = user.username.clone();
-                            let checked = self.selected.contains(&name);
-                            let mut ratings = Vec::new();
-                            if let Some(blitz) = user.ratings.blitz {
-                                ratings.push(format!("Blitz {blitz}"));
-                            }
-                            if let Some(rapid) = user.ratings.rapid {
-                                ratings.push(format!("Rapid {rapid}"));
-                            }
-                            let via: Vec<String> = user
-                                .followed_by
-                                .iter()
-                                .map(|name| format!("@{name}"))
-                                .collect();
-                            let toggled = name.clone();
-                            h_flex()
-                                .gap(px(8.))
-                                .py(px(6.))
-                                .child(
-                                    Checkbox::new(("import-user", index))
-                                        .checked(checked)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            if !this.selected.remove(&toggled) {
-                                                this.selected.insert(toggled.clone());
-                                            }
-                                            cx.notify();
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .child(format!("@{name}")),
-                                )
-                                .children(
-                                    user.title.clone().map(|title| {
-                                        widgets::badge(title, Look::Primary, &palette)
-                                    }),
-                                )
-                                .when(user.dismissed, |row| {
-                                    row.child(widgets::badge(
-                                        "Removed before",
-                                        Look::NeutralSoft,
-                                        &palette,
-                                    ))
-                                })
-                                .child(div().flex_1())
-                                .child(
-                                    div()
-                                        .text_size(px(12.))
-                                        .text_color(palette.text_muted)
-                                        .child(ratings.join(" · ")),
-                                )
-                                .when(several, |row| {
-                                    row.child(
-                                        div()
-                                            .text_size(px(12.))
-                                            .text_color(palette.text_muted)
-                                            .child(format!("via {}", via.join(", "))),
-                                    )
-                                })
-                        }))
-                        .into_any_element()
-                    })
-                    .child(
-                        h_flex()
-                            .gap(px(4.))
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(format!("{already} already added"))
-                            .when(removed > 0, |row| {
-                                row.child(
-                                    div()
-                                        .id("import-removed")
-                                        .role(Role::Button)
-                                        .keyboard_focus(palette.primary)
-                                        .aria_label(format!(
-                                            "{} {removed} you removed earlier",
-                                            if self.show_removed { "Hide" } else { "Show" }
-                                        ))
-                                        .underline()
-                                        .cursor_pointer()
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.show_removed = !this.show_removed;
-                                            cx.notify();
-                                        }))
-                                        .child(format!(
-                                            "{} {removed} you removed earlier",
-                                            if self.show_removed { "Hide" } else { "Show" }
-                                        )),
-                                )
-                            }),
-                    )
-                    .into_any_element()
-            } else {
-                div().into_any_element()
-            };
+        let body: AnyElement = if self.loading.busy() {
+            h_flex()
+                .gap(px(8.))
+                .text_color(palette.text_muted)
+                .child(crate::widgets::spinner(px(14.)))
+                .child("Asking Lichess…")
+                .into_any_element()
+        } else if self.report.is_some() {
+            self.render_report(&users, &candidates, &palette, cx)
+        } else {
+            div().into_any_element()
+        };
         v_flex()
             .gap(px(12.))
             .child(widgets::hint(

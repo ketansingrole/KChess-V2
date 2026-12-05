@@ -52,20 +52,7 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
             None,
             move |window, cx| crate::pages::analysis::open_study(&study, &chapter, window, cx),
         )],
-        Pasted::Broadcast(link) => vec![command(
-            ActionInfo::new("pasted:broadcast", "Watch this broadcast", "radio", ""),
-            None,
-            move |window, cx| {
-                let link = match &link {
-                    BroadcastLink::Tour(tour) => BroadcastLink::Tour(tour.clone()),
-                    BroadcastLink::Round { round, game } => BroadcastLink::Round {
-                        round: round.clone(),
-                        game: game.clone(),
-                    },
-                };
-                crate::pages::watch::open_broadcast(link, window, cx)
-            },
-        )],
+        Pasted::Broadcast(link) => broadcast_commands(link),
         Pasted::Tv(channel) => vec![command(
             ActionInfo::new(
                 format!("pasted:tv:{channel}"),
@@ -152,46 +139,72 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
             None,
             move |window, cx| crate::pages::analysis::open_synced(&id, window, cx),
         )],
-        Pasted::Moves(pgn) => vec![command(
-            ActionInfo::new("pasted:moves", "Analyse these moves", "microscope", ""),
+        Pasted::Moves(pgn) => moves_commands(pgn),
+        Pasted::Position(fen) => position_commands(fen),
+    }
+}
+
+/// Watch the pasted broadcast.
+fn broadcast_commands(link: BroadcastLink) -> Vec<PageCommand> {
+    vec![command(
+        ActionInfo::new("pasted:broadcast", "Watch this broadcast", "radio", ""),
+        None,
+        move |window, cx| {
+            let link = match &link {
+                BroadcastLink::Tour(tour) => BroadcastLink::Tour(tour.clone()),
+                BroadcastLink::Round { round, game } => BroadcastLink::Round {
+                    round: round.clone(),
+                    game: game.clone(),
+                },
+            };
+            crate::pages::watch::open_broadcast(link, window, cx)
+        },
+    )]
+}
+
+/// Analyse the pasted moves.
+fn moves_commands(pgn: String) -> Vec<PageCommand> {
+    vec![command(
+        ActionInfo::new("pasted:moves", "Analyse these moves", "microscope", ""),
+        None,
+        move |window, cx| {
+            let pgn = pgn.clone();
+            crate::pages::analysis::replace(window, cx, move |analysis, _, cx| {
+                let opening = Opening {
+                    ply: usize::MAX,
+                    ..Opening::default()
+                };
+                analysis.open_pgn(&pgn, opening, cx)
+            });
+        },
+    )]
+}
+
+/// Analyse or edit the pasted position.
+fn position_commands(fen: String) -> Vec<PageCommand> {
+    let orientation = kchess_domain::rules::fen_turn(&fen);
+    let (analysed, edited) = (fen.clone(), fen);
+    vec![
+        command(
+            ActionInfo::new("pasted:analyse", "Analyse this position", "microscope", ""),
             None,
             move |window, cx| {
-                let pgn = pgn.clone();
+                let fen = analysed.clone();
                 crate::pages::analysis::replace(window, cx, move |analysis, _, cx| {
-                    let opening = Opening {
-                        ply: usize::MAX,
-                        ..Opening::default()
-                    };
-                    analysis.open_pgn(&pgn, opening, cx)
+                    analysis.load(Some(&fen), cx);
+                    true
                 });
             },
-        )],
-        Pasted::Position(fen) => {
-            let orientation = kchess_domain::rules::fen_turn(&fen);
-            let (analysed, edited) = (fen.clone(), fen);
-            vec![
-                command(
-                    ActionInfo::new("pasted:analyse", "Analyse this position", "microscope", ""),
-                    None,
-                    move |window, cx| {
-                        let fen = analysed.clone();
-                        crate::pages::analysis::replace(window, cx, move |analysis, _, cx| {
-                            analysis.load(Some(&fen), cx);
-                            true
-                        });
-                    },
-                ),
-                command(
-                    ActionInfo::new("pasted:edit", "Edit this position", "pencil-ruler", ""),
-                    None,
-                    move |window, cx| {
-                        let setup = crate::game::setup_from_fen(&edited);
-                        crate::pages::editor::edit_position(setup, orientation, window, cx)
-                    },
-                ),
-            ]
-        }
-    }
+        ),
+        command(
+            ActionInfo::new("pasted:edit", "Edit this position", "pencil-ruler", ""),
+            None,
+            move |window, cx| {
+                let setup = crate::game::setup_from_fen(&edited);
+                crate::pages::editor::edit_position(setup, orientation, window, cx)
+            },
+        ),
+    ]
 }
 
 /// What a pasted FEN, moves, Lichess or Chess.com link can open, for Quick Pick.
@@ -237,7 +250,7 @@ pub fn clipboard_picture(item: &ClipboardItem) -> Option<Vec<u8>> {
 /// picture without one says so.
 pub fn open_picture(bytes: Vec<u8>, window: &mut Window, cx: &mut App) {
     let read =
-        cx.background_spawn(async move { kchess_ui_board::picture::read_board_picture(&bytes) });
+        cx.background_spawn(async move { kchess_ui_reader::picture::read_board_picture(&bytes) });
     window
         .spawn(cx, async move |cx| {
             let read = read.await;
@@ -248,7 +261,7 @@ pub fn open_picture(bytes: Vec<u8>, window: &mut Window, cx: &mut App) {
 
 /// What a picture was read as: its position in the board editor, or why there is none.
 fn show_picture(
-    read: Result<kchess_ui_board::picture::Recognised, kchess_ui_board::picture::Refusal>,
+    read: Result<kchess_ui_reader::picture::Recognised, kchess_ui_reader::picture::Refusal>,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -285,19 +298,19 @@ pub fn open_dropped(paths: &ExternalPaths, window: &mut Window, cx: &mut App) {
     };
     // A picture of a board: its position in the board editor. Read and recognised off the main
     // thread.
-    if kchess_ui_board::picture::is_picture_file(&path) {
+    if kchess_ui_reader::picture::is_picture_file(&path) {
         let read = cx.background_spawn(async move {
             use crate::log::ResultExt as _;
             let size = std::fs::metadata(&path)
                 .warn_on_err()
                 .map(|file| file.len());
             if size.is_none_or(|size| size > MAX_PICTURE_FILE) {
-                return Err(kchess_ui_board::picture::Refusal::Unreadable);
+                return Err(kchess_ui_reader::picture::Refusal::Unreadable);
             }
             std::fs::read(&path)
                 .warn_on_err()
-                .ok_or(kchess_ui_board::picture::Refusal::Unreadable)
-                .and_then(|bytes| kchess_ui_board::picture::read_board_picture(&bytes))
+                .ok_or(kchess_ui_reader::picture::Refusal::Unreadable)
+                .and_then(|bytes| kchess_ui_reader::picture::read_board_picture(&bytes))
         });
         window
             .spawn(cx, async move |cx| {

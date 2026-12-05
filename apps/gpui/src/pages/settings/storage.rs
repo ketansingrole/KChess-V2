@@ -132,6 +132,58 @@ impl Kind {
     }
 }
 
+/// Everything KChess keeps, the largest first, under what it takes in all and its bar.
+fn kept_list(headline: String, kept: Vec<(u64, (Kind, DownloadRow))>, palette: &Palette) -> Div {
+    let bar = usage_bar(&kept, palette);
+    let rows = kept
+        .into_iter()
+        .map(|(_, (kind, row))| row.tint(kind.color(palette)))
+        .collect();
+    widgets::card(palette)
+        .gap(px(4.))
+        .child(
+            div()
+                .id("storage-total")
+                .test_support()
+                .aria_label(headline.clone())
+                .pb(px(4.))
+                .text_size(px(20.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(headline),
+        )
+        .child(div().pb(px(4.)).child(bar))
+        .children(separated(rows, palette))
+}
+
+/// What each kind takes, as segments of one bar: the rows fill it between them, in the list's
+/// order.
+fn usage_bar(kept: &[(u64, (Kind, DownloadRow))], palette: &Palette) -> Div {
+    let filled = kept
+        .iter()
+        .fold(0u64, |total, (bytes, _)| total.saturating_add(*bytes))
+        .max(1);
+    h_flex()
+        .h(px(10.))
+        .w_full()
+        .rounded_full()
+        .overflow_hidden()
+        .bg(palette.accented)
+        .children(
+            kept.iter()
+                .enumerate()
+                .filter(|(_, (bytes, _))| *bytes > 0)
+                .map(|(index, (bytes, (kind, _)))| {
+                    div()
+                        .id(("storage-segment", index))
+                        .test_support()
+                        .aria_label(kind.title())
+                        .h_full()
+                        .w(relative(*bytes as f32 / filled as f32))
+                        .bg(kind.color(palette))
+                }),
+        )
+}
+
 impl SettingsPage {
     /// The bytes free on the profile's disk, what the profile holds, what the Electron app left
     /// in it, and what the app and its service take, read again.
@@ -268,6 +320,32 @@ impl SettingsPage {
         DownloadRow::new(id, icon(glyph), kind.title(), format_bytes(bytes as f64))
     }
 
+    /// What KChess can still download, under what the disk has left.
+    fn downloads_card(&self, offered: Vec<DownloadRow>, palette: &Palette) -> Option<Div> {
+        let free = self
+            .free_space
+            .map(|free| format!("{} free on this disk", format_bytes(free as f64)));
+        (!offered.is_empty()).then(|| {
+            widgets::card(palette)
+                .gap(px(4.))
+                .child(
+                    v_flex()
+                        .gap(px(2.))
+                        .child(widgets::heading("Downloads", palette))
+                        .children(free.map(|free| {
+                            div()
+                                .id("storage-free")
+                                .test_support()
+                                .aria_label(free.clone())
+                                .text_size(px(12.))
+                                .text_color(palette.text_muted)
+                                .child(free)
+                        })),
+                )
+                .children(separated(offered, palette))
+        })
+    }
+
     /// Everything KChess keeps on this computer, the largest first, under what it takes in all;
     /// then what it can still download, under what the disk has left. A download stays with
     /// those to download until it is done, so a row never moves while it runs.
@@ -352,71 +430,8 @@ impl SettingsPage {
         }
         let headline = headline(measured.total());
         let kept = largest_first(kept);
-        // The rows fill the bar between them, in the list's order.
-        let filled = kept
-            .iter()
-            .fold(0u64, |total, (bytes, _)| total.saturating_add(*bytes))
-            .max(1);
-        let bar = h_flex()
-            .h(px(10.))
-            .w_full()
-            .rounded_full()
-            .overflow_hidden()
-            .bg(palette.accented)
-            .children(
-                kept.iter()
-                    .enumerate()
-                    .filter(|(_, (bytes, _))| *bytes > 0)
-                    .map(|(index, (bytes, (kind, _)))| {
-                        div()
-                            .id(("storage-segment", index))
-                            .test_support()
-                            .aria_label(kind.title())
-                            .h_full()
-                            .w(relative(*bytes as f32 / filled as f32))
-                            .bg(kind.color(palette))
-                    }),
-            );
-        let rows = kept
-            .into_iter()
-            .map(|(_, (kind, row))| row.tint(kind.color(palette)))
-            .collect();
-        let list = widgets::card(palette)
-            .gap(px(4.))
-            .child(
-                div()
-                    .id("storage-total")
-                    .test_support()
-                    .aria_label(headline.clone())
-                    .pb(px(4.))
-                    .text_size(px(20.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(headline),
-            )
-            .child(div().pb(px(4.)).child(bar))
-            .children(separated(rows, palette));
-        let free = self
-            .free_space
-            .map(|free| format!("{} free on this disk", format_bytes(free as f64)));
-        let downloads = (!offered.is_empty()).then(|| {
-            widgets::card(palette)
-                .gap(px(4.))
-                .child(
-                    v_flex()
-                        .gap(px(2.))
-                        .child(widgets::heading("Downloads", palette))
-                        .children(free.map(|free| {
-                            div()
-                                .id("storage-free")
-                                .test_support()
-                                .aria_label(free.clone())
-                                .text_size(px(12.))
-                                .text_color(palette.text_muted)
-                                .child(free)
-                        })),
-                )
-                .children(separated(offered, palette))
-        });
+        let list = kept_list(headline, kept, palette);
+        let downloads = self.downloads_card(offered, palette);
         (list, downloads)
     }
 
