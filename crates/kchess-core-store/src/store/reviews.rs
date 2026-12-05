@@ -72,7 +72,11 @@ pub struct ReviewLine {
 }
 
 /// `read_review`'s line alone: the scores, most of a review, are skipped rather than read.
-pub fn read_review_line(host: &dyn Host, db: &Connection, key: &str) -> Result<Option<ReviewLine>> {
+pub(crate) fn read_review_line(
+    host: &dyn Host,
+    db: &Connection,
+    key: &str,
+) -> Result<Option<ReviewLine>> {
     let data = db
         .query_row(
             "SELECT data FROM reviews WHERE key = ?1",
@@ -91,7 +95,7 @@ fn rank(review: &StoredReview) -> u8 {
 
 /// The scores a review keeps for the game list, which fails for a review the core could not
 /// have written.
-pub fn summarize_stored(review: &StoredReview) -> Result<ReviewSummary> {
+pub(crate) fn summarize_stored(review: &StoredReview) -> Result<ReviewSummary> {
     kchess_domain::review::summarize(review).map_err(cannot_analyse)
 }
 

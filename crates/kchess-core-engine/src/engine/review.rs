@@ -112,7 +112,7 @@ impl ReviewStore {
     /// finished one beats one in progress), links its game, and returns what is stored with its
     /// summary. Nothing is written, and None returned, when `current` no longer holds once the
     /// database admits the write.
-    pub async fn write_review_if(
+    pub(crate) async fn write_review_if(
         &self,
         review: StoredReview,
         current: &(dyn Fn() -> bool + Sync),

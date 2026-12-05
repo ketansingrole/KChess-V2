@@ -171,7 +171,7 @@ where
 /// idle deadline or line limit here: the caller bounds what it keeps, and a slow sender pausing
 /// mid-body is tolerated. Cancellation returns an abort error and
 /// drops the body.
-pub async fn read_chunks<S, B, E, F, Err>(
+pub(crate) async fn read_chunks<S, B, E, F, Err>(
     body: S,
     cancel: &CancellationToken,
     mut on_chunk: F,

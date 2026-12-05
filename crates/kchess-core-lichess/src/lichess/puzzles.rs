@@ -113,7 +113,7 @@ struct RacerRaw {
 }
 
 /// A Lichess puzzle as KChess reads it.
-pub fn puzzle_from_api(raw: &Value) -> Option<Puzzle> {
+pub(crate) fn puzzle_from_api(raw: &Value) -> Option<Puzzle> {
     serde_json::from_value(training::puzzle::from_api(raw)?).ok()
 }
 

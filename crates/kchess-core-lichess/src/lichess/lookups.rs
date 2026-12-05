@@ -729,7 +729,7 @@ fn not_lichess() -> CoreError {
 
 /// The variants Lichess keeps a tablebase of besides standard chess (Chess960 positions without
 /// castling rights are standard ones).
-pub fn has_tablebase(variant: Variant) -> bool {
+pub(crate) fn has_tablebase(variant: Variant) -> bool {
     matches!(
         variant,
         Variant::Atomic | Variant::Antichess | Variant::Chess960
