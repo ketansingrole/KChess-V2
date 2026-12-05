@@ -31,11 +31,29 @@ fn games(entry: &LookupMove) -> u64 {
     count(entry.white) + count(entry.draws) + count(entry.black)
 }
 
+/// How many of a move's games White won, were drawn and Black won; a count missing or below
+/// zero is none.
+fn results(entry: &LookupMove) -> [u64; 3] {
+    [count(entry.white), count(entry.draws), count(entry.black)]
+}
+
+/// Each of `counts` as a whole percent of them all; none of no games.
+fn shares(counts: [u64; 3]) -> [u64; 3] {
+    let total: u64 = counts.iter().sum();
+    counts.map(|part| {
+        if total == 0 {
+            0
+        } else {
+            (100. * part as f64 / total as f64).round() as u64
+        }
+    })
+}
+
 /// How the games from a position ended, White, draws and Black; a share is
 /// labelled once it is wider than `min_label` percent.
 pub fn result_bar(entry: &LookupMove, min_label: u64, palette: &Palette) -> impl IntoElement {
-    let counts = [count(entry.white), count(entry.draws), count(entry.black)];
-    let total: u64 = counts.iter().sum();
+    let counts = results(entry);
+    let percents = shares(counts);
     let looks = [
         (rgb(0xf5f5f5), rgb(0x222222)),
         (rgb(0x9e9e9e), rgb(0xffffff)),
@@ -62,13 +80,8 @@ pub fn result_bar(entry: &LookupMove, min_label: u64, palette: &Palette) -> impl
         .text_size(px(11.))
         .line_height(px(14.))
         .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
-        .children(counts.into_iter().zip(looks).enumerate().map(
-            move |(index, (part, (bg, fg)))| {
-                let pct = if total == 0 {
-                    0
-                } else {
-                    (100. * part as f64 / total as f64).round() as u64
-                };
+        .children(percents.into_iter().zip(looks).enumerate().map(
+            move |(index, (pct, (bg, fg)))| {
                 let ends = (Some(index) == first, Some(index) == last);
                 widgets::bar_segment(div(), ends, radii::SMALL - px(1.))
                     .h_full()
@@ -821,5 +834,36 @@ impl Render for PositionExplorer {
                 .into_any_element()
             }))
             .children(body)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LookupMove, results, shares};
+
+    #[test]
+    fn each_result_is_a_whole_percent_of_the_games() {
+        assert_eq!(shares([50, 25, 25]), [50, 25, 25]);
+        assert_eq!(shares([1, 1, 1]), [33, 33, 33]);
+        assert_eq!(shares([2, 1, 0]), [67, 33, 0]);
+    }
+
+    #[test]
+    fn a_move_without_games_has_no_shares() {
+        assert_eq!(shares([0, 0, 0]), [0, 0, 0]);
+    }
+
+    #[test]
+    fn a_count_missing_or_below_zero_is_none() {
+        let entry = LookupMove {
+            uci: "e2e4".into(),
+            san: "e4".into(),
+            white: Some(7),
+            draws: None,
+            black: Some(-3),
+            category: None,
+            dtz: None,
+        };
+        assert_eq!(results(&entry), [7, 0, 0]);
     }
 }

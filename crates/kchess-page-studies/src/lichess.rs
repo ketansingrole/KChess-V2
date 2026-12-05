@@ -503,19 +503,7 @@ impl StudiesPage {
                             }
                         }
                     }
-                    let mut note = format!(
-                        "{} available offline",
-                        widgets::format_counted(kept as f64, "study", "studies")
-                    );
-                    if skipped > 0 {
-                        note.push_str(&format!(
-                            " · {skipped} in variants KChess does not play left out"
-                        ));
-                    }
-                    if let Some(cause) = failure {
-                        note = format!("{note} · {cause}");
-                    }
-                    note
+                    downloaded_note(kept, skipped, failure)
                 }
             };
             this.update(cx, |this, cx| {
@@ -698,20 +686,7 @@ impl StudiesPage {
                     .as_ref()
                     .map(|copy| copy.chapters.len())
                     .filter(|count| *count > 0);
-                let location = format!(
-                    "{}{}",
-                    if copy.is_some() {
-                        "Offline · Lichess"
-                    } else {
-                        "Lichess"
-                    },
-                    chapters
-                        .map(|count| format!(
-                            " · {count} {}",
-                            if count == 1 { "chapter" } else { "chapters" }
-                        ))
-                        .unwrap_or_default()
-                );
+                let location = location(copy.is_some(), chapters);
                 let page = cx.entity().downgrade();
                 let (opened, downloaded) = (item.clone(), item.clone());
                 widgets::StudyCard {
@@ -771,13 +746,73 @@ impl StudiesPage {
     }
 }
 
+/// What Download all says once it ends: the studies kept offline, those in variants KChess does
+/// not play left out, and why it stopped early (`failure`).
+fn downloaded_note(kept: usize, skipped: usize, failure: Option<impl std::fmt::Display>) -> String {
+    let mut note = format!(
+        "{} available offline",
+        widgets::format_counted(kept as f64, "study", "studies")
+    );
+    if skipped > 0 {
+        note.push_str(&format!(
+            " · {skipped} in variants KChess does not play left out"
+        ));
+    }
+    if let Some(cause) = failure {
+        note = format!("{note} · {cause}");
+    }
+    note
+}
+
+/// Where a Lichess study is: on Lichess, and offline too when it is kept (`offline`) with its
+/// `chapters`.
+fn location(offline: bool, chapters: Option<usize>) -> String {
+    format!(
+        "{}{}",
+        if offline {
+            "Offline · Lichess"
+        } else {
+            "Lichess"
+        },
+        chapters
+            .map(|count| format!(
+                " · {count} {}",
+                if count == 1 { "chapter" } else { "chapters" }
+            ))
+            .unwrap_or_default()
+    )
+}
+
 #[cfg(test)]
 mod tests {
+    use super::{downloaded_note, location};
     use crate::StudiesPage;
     use gpui_kit::AppContext as _;
     use kchess_contracts::types::LichessStudy;
     use std::cell::RefCell;
     use std::rc::Rc;
+
+    #[test]
+    fn download_all_counts_the_studies_kept_and_left_out() {
+        let none: Option<&str> = None;
+        assert_eq!(downloaded_note(1, 0, none), "1 study available offline");
+        assert_eq!(
+            downloaded_note(3, 2, none),
+            "3 studies available offline · 2 in variants KChess does not play left out"
+        );
+        assert_eq!(
+            downloaded_note(0, 0, Some("The library is full")),
+            "0 studies available offline · The library is full"
+        );
+    }
+
+    #[test]
+    fn a_lichess_study_says_whether_it_is_kept_offline_and_its_chapters() {
+        assert_eq!(location(false, None), "Lichess");
+        assert_eq!(location(true, None), "Offline · Lichess");
+        assert_eq!(location(true, Some(1)), "Offline · Lichess · 1 chapter");
+        assert_eq!(location(true, Some(12)), "Offline · Lichess · 12 chapters");
+    }
 
     /// The app with Lichess answering nothing and an account that holds no sign-in, so the core
     /// asks for it to be connected again; a Studies page of its own.
