@@ -21,7 +21,6 @@ use crate::replay;
 use crate::rules;
 
 pub use crate::records::games::Outcome;
-pub use crate::rules::INITIAL_FEN;
 pub use crate::variant::Setup;
 
 pub const ILLEGAL_SETUP: &str = "the setup is not a legal position";
@@ -46,7 +45,7 @@ pub struct Clock {
 
 impl Clock {
     /// Whether a saved session may keep it: 0 to 180 minutes and seconds.
-    pub fn fits(self) -> bool {
+    pub(crate) fn fits(self) -> bool {
         let fits = |value: f64| (0.0..=180.0).contains(&value);
         fits(self.minutes) && fits(self.increment)
     }
@@ -71,14 +70,14 @@ pub struct Times {
 }
 
 impl Times {
-    pub fn get(&self, color: Color) -> f64 {
+    pub(crate) fn get(&self, color: Color) -> f64 {
         match color {
             Color::White => self.white,
             Color::Black => self.black,
         }
     }
 
-    pub fn set(&mut self, color: Color, value: f64) {
+    pub(crate) fn set(&mut self, color: Color, value: f64) {
         match color {
             Color::White => self.white = value,
             Color::Black => self.black = value,
@@ -143,7 +142,7 @@ impl Board {
         &self.sans
     }
 
-    pub fn info(&self) -> &Info {
+    pub(crate) fn info(&self) -> &Info {
         &self.info
     }
 
@@ -153,27 +152,27 @@ impl Board {
     }
 
     /// The repetition or fifty-move draw reached, if any.
-    pub fn draw(&self) -> Option<&str> {
+    pub(crate) fn draw(&self) -> Option<&str> {
         self.draw.as_deref()
     }
 
     /// How the position ended the game (or the draw reached); none while it goes on.
-    pub fn end(&self) -> Option<&GameEnd> {
+    pub(crate) fn end(&self) -> Option<&GameEnd> {
         self.end.as_ref()
     }
 
     /// The winner the position itself names, if any.
-    pub fn outcome_winner(&self) -> Option<Color> {
+    pub(crate) fn outcome_winner(&self) -> Option<Color> {
         self.end.as_ref().and_then(|end| end.winner)
     }
 
     /// Who wins when `flagged` runs out of time here: the other side, unless it cannot mate.
-    pub fn timeout_winner(&self, flagged: Color) -> Option<Color> {
+    pub(crate) fn timeout_winner(&self, flagged: Color) -> Option<Color> {
         results::timeout_winner(&self.position, flagged)
     }
 
     /// The board once `uci` is played, with its SAN; none when it is not legal here.
-    pub fn with_move(&self, uci: &str) -> Option<(Board, String)> {
+    pub(crate) fn with_move(&self, uci: &str) -> Option<(Board, String)> {
         let mut next = self.moves.clone();
         next.push(uci.to_string());
         let replayed = replay::replay_setup(self.setup.variant, &self.setup.fen, &next)?;
@@ -185,7 +184,7 @@ impl Board {
     }
 
     /// The side to move after the first `count` moves.
-    pub fn turn_after(&self, count: usize) -> Color {
+    pub(crate) fn turn_after(&self, count: usize) -> Color {
         let moves = &self.moves[..count.min(self.moves.len())];
         replay::replay_setup_turn(self.setup.variant, &self.setup.fen, moves)
             .map_or(Color::White, |(_, turn)| turn)
@@ -202,7 +201,7 @@ pub(crate) struct Clocking {
 }
 
 impl Clocking {
-    pub fn remaining(&self, color: Color, at: f64) -> f64 {
+    pub(crate) fn remaining(&self, color: Color, at: f64) -> f64 {
         let left = self.times.map_or(0.0, |times| times.get(color));
         if self.running && self.turn == color {
             (left - (at - self.turn_started)).max(0.0)
@@ -212,7 +211,7 @@ impl Clocking {
     }
 
     /// Both sides' time at `at`: what a clock keeps when it stops.
-    pub fn times_at(&self, at: f64) -> Times {
+    pub(crate) fn times_at(&self, at: f64) -> Times {
         Times {
             white: self.remaining(Color::White, at),
             black: self.remaining(Color::Black, at),
@@ -220,12 +219,12 @@ impl Clocking {
     }
 
     /// The side to move, when its time has run out at `at` on a running clock.
-    pub fn out_of_time(&self, at: f64) -> Option<Color> {
+    pub(crate) fn out_of_time(&self, at: f64) -> Option<Color> {
         (self.running && self.remaining(self.turn, at) <= 0.0).then_some(self.turn)
     }
 
     /// The clock once `mover` moves at `at` and gains `increment` milliseconds; none without one.
-    pub fn charged(&self, mover: Color, at: f64, increment: f64) -> Option<Times> {
+    pub(crate) fn charged(&self, mover: Color, at: f64, increment: f64) -> Option<Times> {
         let mut times = self.times?;
         let spent = if self.running {
             at - self.turn_started

@@ -17,7 +17,7 @@ const MAX_THEMES: usize = 256;
 /// can offer some offline.
 const PER_OPENING: usize = 120;
 const MAX_OPENINGS: usize = 512;
-pub const OVERSIZED: &str = "Puzzle database contains an oversized CSV line.";
+pub(crate) const OVERSIZED: &str = "Puzzle database contains an oversized CSV line.";
 
 /// A puzzle theme, as Lichess keys and names it.
 #[derive(Deserialize, Debug, Clone, schemars::JsonSchema)]
@@ -42,7 +42,7 @@ pub fn theme_groups() -> &'static [ThemeGroup] {
 }
 
 /// A lichess.org/training page that is not one puzzle: the daily puzzle's or a theme's.
-pub fn is_training_page(key: &str) -> bool {
+pub(crate) fn is_training_page(key: &str) -> bool {
     key == "daily"
         || theme_groups()
             .iter()
@@ -212,7 +212,8 @@ impl Sampler {
 
     /// One CSV line: `PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,
     /// OpeningTags`; the last two may be missing.
-    pub fn add(&mut self, line: &str) -> Result<(), &'static str> {
+    #[cfg(test)]
+    pub(crate) fn add(&mut self, line: &str) -> Result<(), &'static str> {
         self.add_bytes(line.as_bytes())
     }
 
@@ -390,7 +391,8 @@ impl Sampler {
     }
 
     /// Free the sample once it has been taken, keeping the counts for progress reports.
-    pub fn release(&mut self) {
+    #[cfg(test)]
+    pub(crate) fn release(&mut self) {
         self.released = Some(self.count());
         self.buckets = Vec::new();
         self.themes = Vec::new();

@@ -8,7 +8,7 @@ pub fn total_seconds(minutes: f64, increment: f64) -> f64 {
 }
 
 /// The Lichess speed of a time control.
-pub fn speed_for(minutes: f64, increment: f64) -> Speed {
+pub(crate) fn speed_for(minutes: f64, increment: f64) -> Speed {
     let total = total_seconds(minutes, increment);
     if total < 30.0 {
         Speed::UltraBullet

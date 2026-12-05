@@ -31,7 +31,7 @@ fn moves_of(text: Option<&str>) -> Vec<String> {
 impl Run<'_> {
     /// One server event. Events for other games, and types that carry no
     /// game state, are ignored.
-    pub fn read_event(&mut self, event: &ServerEvent) {
+    pub(crate) fn read_event(&mut self, event: &ServerEvent) {
         let default = GameRef::default();
         match event {
             ServerEvent::GameStart { game } => self.game_start(game.as_ref().unwrap_or(&default)),
@@ -45,7 +45,7 @@ impl Run<'_> {
     }
 
     /// A connection report, which the epoch makes authoritative. The report is kept as it came.
-    pub fn read_connection(&mut self, report: &OnlineConnection) {
+    pub(crate) fn read_connection(&mut self, report: &OnlineConnection) {
         let session = report.epoch();
         if session < self.m.state_epoch {
             return;
@@ -105,7 +105,7 @@ impl Run<'_> {
     }
 
     /// The game is unreachable while Lichess is asked about it.
-    pub fn checking(&mut self) {
+    pub(crate) fn checking(&mut self) {
         self.m.online_phase = GamePhase::Disconnected;
         self.m.online_status = "Checking Lichess for an ongoing game…".into();
         self.m.online_connection = Some(OnlineConnection {

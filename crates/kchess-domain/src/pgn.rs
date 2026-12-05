@@ -23,7 +23,7 @@ impl Default for San {
 }
 
 impl San {
-    pub fn new(text: &str) -> San {
+    pub(crate) fn new(text: &str) -> San {
         if text.len() > 15 {
             return San::Heap(text.into());
         }
@@ -34,7 +34,7 @@ impl San {
         San::Inline(bytes, text.len() as u8)
     }
 
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         match self {
             San::Inline(bytes, len) => {
                 let text = bytes.get(..usize::from(*len)).unwrap_or_default();
@@ -127,7 +127,7 @@ impl Game {
     /// A node by id. Ids come only from this game (0 is the start, `add_move` returns the rest),
     /// and nodes are never removed, so an id always indexes `nodes`.
     #[allow(clippy::indexing_slicing)]
-    pub fn node(&self, id: usize) -> &PgnNode {
+    pub(crate) fn node(&self, id: usize) -> &PgnNode {
         &self.nodes[id]
     }
 
@@ -137,7 +137,7 @@ impl Game {
     }
 
     /// The moves played from `node`, main line first.
-    pub fn children(&self, node: usize) -> impl Iterator<Item = usize> + '_ {
+    pub(crate) fn children(&self, node: usize) -> impl Iterator<Item = usize> + '_ {
         std::iter::successors(self.node(node).first_child, |&child| {
             self.node(child).next_sibling
         })
@@ -178,12 +178,12 @@ impl Game {
         }
     }
 
-    pub fn remove_header(&mut self, name: &str) {
+    pub(crate) fn remove_header(&mut self, name: &str) {
         self.headers.retain(|(k, _)| k != name);
     }
 
     /// A parsed header: `Result` is normalized.
-    pub fn set_header(&mut self, name: &str, value: String) {
+    pub(crate) fn set_header(&mut self, name: &str, value: String) {
         let value = if name == "Result" {
             outcome(&value).to_string()
         } else {
@@ -867,7 +867,7 @@ pub fn study_matches<S: AsRef<str>>(chapters: &[(S, S)], downloaded: &str) -> Op
 }
 
 /// The moves and annotations, without headers Lichess adds or rewrites.
-pub fn study_content(pgn: &str) -> String {
+pub(crate) fn study_content(pgn: &str) -> String {
     parse_pgn(pgn)
         .into_iter()
         .map(|mut game| {
@@ -896,7 +896,7 @@ pub fn parse_pgn(pgn: &str) -> Vec<Game> {
 
 /// The most text one game may take; a longer one is skipped whole (`PgnItem::TooLarge`), so a
 /// damaged or hostile file cannot make the reader hold more than this.
-pub const MAX_GAME_BYTES: usize = 4 * 1024 * 1024;
+pub(crate) const MAX_GAME_BYTES: usize = 4 * 1024 * 1024;
 
 /// What `PgnReader` reads next.
 #[derive(Debug)]
@@ -935,11 +935,6 @@ impl<R: std::io::BufRead> PgnReader<R> {
             after_blank: false,
             ended: false,
         }
-    }
-
-    /// The bytes read from the input so far.
-    pub fn bytes_read(&self) -> u64 {
-        self.read
     }
 
     /// The next line into `self.line` without its line ending, at most `MAX_GAME_BYTES` of it

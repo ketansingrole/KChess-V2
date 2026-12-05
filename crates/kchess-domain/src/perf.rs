@@ -73,7 +73,7 @@ impl Perf {
 }
 
 /// Every perf's key, in `Perf::ALL`'s order.
-pub const PERF_KEYS: [&str; 14] = {
+pub(crate) const PERF_KEYS: [&str; 14] = {
     let mut keys = [""; 14];
     let mut i = 0;
     while i < keys.len() {

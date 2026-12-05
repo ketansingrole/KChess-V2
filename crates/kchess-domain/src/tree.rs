@@ -77,7 +77,7 @@ pub fn tree_from_pgn(text: &str) -> Option<TreeNode> {
 }
 
 /// One game read as a tree, as `tree_from_pgn` reads it, or None when it cannot be without loss.
-pub fn tree_from_game(game: &Game) -> Option<TreeNode> {
+pub(crate) fn tree_from_game(game: &Game) -> Option<TreeNode> {
     let start = starting_position(game)?;
     let root_pos = root_position(&start);
     let root = TreeNode {
@@ -229,7 +229,7 @@ pub fn valid_pgn(text: &str) -> bool {
 /// the main line's final position and length, the moves and root with comments, the variations,
 /// and the headers. Building the tree writes SAN, UCI and a FEN for every move, and was most of
 /// opening the Studies page.
-pub struct PgnSummary {
+pub(crate) struct PgnSummary {
     pub fen: String,
     pub plies: u32,
     pub comments: usize,
@@ -237,7 +237,7 @@ pub struct PgnSummary {
     pub headers: Vec<(String, String)>,
 }
 
-pub fn summarize_pgn(text: &str) -> Option<PgnSummary> {
+pub(crate) fn summarize_pgn(text: &str) -> Option<PgnSummary> {
     if js::utf16_len(text) > MAX_TEXT {
         return None;
     }
@@ -335,7 +335,7 @@ pub struct PvMove {
 /// Each move of a line as `(ply, SAN)`, `ply` the half-moves before it (0 for White's first),
 /// with the number a scoresheet writes before it: "12." before White's moves, "12…" before the
 /// line's first move when Black plays it, nothing before Black's others.
-pub fn numbered<'a>(
+pub(crate) fn numbered<'a>(
     moves: impl IntoIterator<Item = (u32, &'a str)>,
 ) -> Vec<(Option<String>, &'a str)> {
     moves

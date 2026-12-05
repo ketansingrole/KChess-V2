@@ -55,7 +55,7 @@ fn color_name(color: Color) -> &'static str {
 }
 
 /// What stands on a square, as a choice names it: "White knight", or "Empty".
-pub fn piece_name(piece: Option<Piece>) -> String {
+pub(crate) fn piece_name(piece: Option<Piece>) -> String {
     match piece {
         None => "Empty".to_string(),
         Some(piece) => format!("{} {}", color_name(piece.color), role_name(piece.role)),
@@ -134,7 +134,8 @@ impl Round {
     }
 
     /// The position after every move: the one the question is about.
-    pub fn end(&self) -> Chess {
+    #[cfg(test)]
+    pub(crate) fn end(&self) -> Chess {
         self.position_after(self.moves.len())
     }
 
@@ -265,7 +266,7 @@ fn moved(moves: &[Move], start: &Chess) -> Vec<Piece> {
 
 /// A question on where `moves` lead from `start`, of a kind and on a square the draws pick among
 /// those that fit: a square the moves touch, or a piece they move that is the only one of its kind.
-pub fn ask(start: Chess, moves: Vec<Move>, draw: &mut dyn FnMut() -> f64) -> Option<Round> {
+pub(crate) fn ask(start: Chess, moves: Vec<Move>, draw: &mut dyn FnMut() -> f64) -> Option<Round> {
     // The moves must be the game's: each legal where it is played.
     let mut position = start.clone();
     let mut sans = Vec::with_capacity(moves.len());

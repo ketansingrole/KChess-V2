@@ -28,13 +28,13 @@ const EXTRA_TEXT: u8 = 2;
 
 /// The headers a database keeps as columns. A game with no other header, comment, NAG or
 /// variation is stored with no `extra` and written again from them (`pgn_of`).
-pub const KEPT_HEADERS: [&str; 11] = [
+pub(crate) const KEPT_HEADERS: [&str; 11] = [
     "Event", "Site", "Date", "Round", "White", "Black", "Result", "WhiteElo", "BlackElo", "ECO",
     "Opening",
 ];
 
 /// The longest main line a database keeps, in plies; a longer game is skipped.
-pub const MAX_PLIES: usize = 1200;
+pub(crate) const MAX_PLIES: usize = 1200;
 
 /// The key of a position: equal for equal positions however they were reached, with an en passant
 /// square only when a capture there is legal.
@@ -186,7 +186,7 @@ pub enum Outcome {
 }
 
 impl Outcome {
-    pub fn from_header(result: Option<&str>) -> Outcome {
+    pub(crate) fn from_header(result: Option<&str>) -> Outcome {
         match result {
             Some("1-0") => Outcome::White,
             Some("0-1") => Outcome::Black,

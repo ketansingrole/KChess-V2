@@ -38,7 +38,7 @@ pub struct TimeUse {
 
 impl TimeUse {
     /// The clock the side playing ply `ply` had before it.
-    pub fn before(&self, ply: usize) -> Option<f64> {
+    pub(crate) fn before(&self, ply: usize) -> Option<f64> {
         if ply < 2 {
             Some(self.initial)
         } else {
@@ -77,7 +77,7 @@ impl TimeUse {
 
 /// `TimeControl` as Lichess and Chess.com write it (`180+2`, or `600`): the start and increment
 /// in seconds. None for correspondence (`-`, `1/259200`) or anything else.
-pub fn time_control(text: &str) -> Option<(f64, f64)> {
+pub(crate) fn time_control(text: &str) -> Option<(f64, f64)> {
     let (base, increment) = text.split_once('+').unwrap_or((text, "0"));
     let parse = |part: &str| {
         (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
