@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use reqwest::StatusCode;
-use reqwest::header::{ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED, RETRY_AFTER};
+use reqwest::header::{ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -61,11 +61,12 @@ pub struct Chesscom {
 /// Whether the add or sync that asks still owns its player: no removal and no close since.
 type Current<'a> = &'a (dyn Fn() -> bool + Sync);
 
-/// An answer: its status, validators and body.
+/// An answer: its status, validators, how long a 429 asks to wait, and body.
 struct Answer {
     status: StatusCode,
     etag: Option<String>,
     last_modified: Option<String>,
+    retry_after: Option<Duration>,
     body: Vec<u8>,
 }
 
@@ -260,10 +261,8 @@ impl Chesscom {
                 return Ok(answer);
             }
             let wait = answer
-                .etag
-                .as_deref()
-                .and_then(|seconds| seconds.parse::<u64>().ok())
-                .map_or(Duration::from_secs(5), Duration::from_secs)
+                .retry_after
+                .unwrap_or(Duration::from_secs(5))
                 .min(MAX_RETRY_WAIT);
             self.host.log(
                 Level::Info,
@@ -278,7 +277,7 @@ impl Chesscom {
         Err(unreachable())
     }
 
-    /// Sends a request and reads its answer, bounded. A 429's `Retry-After` is carried in `etag`.
+    /// Sends a request and reads its answer, bounded.
     async fn read(request: crate::net::Builder) -> Result<Answer> {
         let mut response = request.send().await.map_err(|_| unreachable())?;
         let status = response.status();
@@ -289,10 +288,10 @@ impl Chesscom {
                 .and_then(|value: &reqwest::header::HeaderValue| value.to_str().ok())
                 .map(str::to_string)
         };
-        let (etag, last_modified) = if status == StatusCode::TOO_MANY_REQUESTS {
-            (header(RETRY_AFTER), None)
+        let (etag, last_modified, retry_after) = if status == StatusCode::TOO_MANY_REQUESTS {
+            (None, None, crate::net::retry_after(response.headers()))
         } else {
-            (header(ETAG), header(LAST_MODIFIED))
+            (header(ETAG), header(LAST_MODIFIED), None)
         };
         let body = crate::net::read_bounded(&mut response, MAX_BODY)
             .await
@@ -302,6 +301,7 @@ impl Chesscom {
             status,
             etag,
             last_modified,
+            retry_after,
             body,
         })
     }

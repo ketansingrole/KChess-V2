@@ -369,6 +369,28 @@ pub async fn read_bounded(
     Ok(Some(body))
 }
 
+/// How long an answer's `Retry-After` asks to be waited, in seconds; `None` when it has none or
+/// it is not a number of seconds. Each caller decides what to do with it: how long it waits at
+/// most, and how long when there is no number. Every `Retry-After` the core reads is read here.
+///
+/// The number may have spaces around it and a fraction ("1.5"): the core's three readers of
+/// the header (downloads, Lichess, Chess.com) read it three ways, and Lichess's, the one the
+/// most requests go through, read a fraction. A negative, endless or not-a-number value is
+/// none; one too large for a `Duration` is the longest there is, for the caller's cap. The date
+/// form (RFC 9110 allows `Retry-After: <HTTP-date>`) is not read: none of the services the core
+/// calls sends it.
+pub fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
+    let seconds: f64 = headers
+        .get(reqwest::header::RETRY_AFTER)?
+        .to_str()
+        .ok()?
+        .trim()
+        .parse()
+        .ok()?;
+    (seconds.is_finite() && seconds >= 0.0)
+        .then(|| Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -404,6 +426,46 @@ mod tests {
             .any(|read| line.contains(read))
         });
         assert!(found.is_empty(), "a body read without a limit: {found:#?}");
+    }
+
+    /// No source of the core reads `Retry-After` itself: three did, three ways (an integer with
+    /// spaces trimmed, one without, a fraction), so one server's answer waited three lengths.
+    /// Use `retry_after`.
+    #[test]
+    fn the_core_reads_retry_after_only_through_retry_after() {
+        let found = crate::source_scan::lines_matching(&["net.rs"], |line| {
+            let header = line
+                .match_indices("RETRY_AFTER")
+                .any(|(at, _)| !line[..at].ends_with('_'));
+            header || line.to_ascii_lowercase().contains("\"retry-after\"")
+        });
+        assert!(found.is_empty(), "Retry-After read by hand: {found:#?}");
+    }
+
+    /// `Retry-After` in seconds, spaces and a fraction allowed; anything else is none.
+    #[test]
+    fn retry_after_reads_seconds() {
+        let read = |value: &str| {
+            let mut headers = reqwest::header::HeaderMap::new();
+            headers.insert(reqwest::header::RETRY_AFTER, value.parse().unwrap());
+            retry_after(&headers)
+        };
+        assert_eq!(retry_after(&reqwest::header::HeaderMap::new()), None);
+        assert_eq!(read("0"), Some(Duration::ZERO));
+        assert_eq!(read("20"), Some(Duration::from_secs(20)));
+        assert_eq!(read(" 7 "), Some(Duration::from_secs(7)));
+        assert_eq!(read("1.5"), Some(Duration::from_millis(1500)));
+        assert_eq!(read("1e300"), Some(Duration::MAX));
+        for none in [
+            "soon",
+            "-1",
+            "inf",
+            "NaN",
+            "",
+            "Wed, 21 Oct 2026 07:28:00 GMT",
+        ] {
+            assert_eq!(read(none), None, "{none:?}");
+        }
     }
 
     /// A body is read whole up to its limit, and refused past it.

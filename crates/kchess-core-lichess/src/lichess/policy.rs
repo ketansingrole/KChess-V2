@@ -38,8 +38,8 @@ const MAX_WAITING: usize = 500;
 const BULK_HOLD: Duration = Duration::from_secs(600);
 const DEFAULT_COOLDOWN: Duration = Duration::from_secs(60);
 const MAX_COOLDOWN: Duration = Duration::from_secs(300);
-/// The shortest cooldown, in seconds: `Retry-After: 0` must not let a refused burst repeat at once.
-const MIN_COOLDOWN: f64 = 1.0;
+/// The shortest cooldown: `Retry-After: 0` must not let a refused burst repeat at once.
+const MIN_COOLDOWN: Duration = Duration::from_secs(1);
 
 /// Which kind of request this is: how it is admitted and how long its answer may take.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -253,16 +253,9 @@ use crate::tasks::aborted;
 /// The cooldown a 429 starts: `Retry-After` in seconds, at most 5 minutes; 60 seconds when the
 /// header is missing or not a number, and at least a second when it says 0.
 pub(crate) fn cooldown_for(headers: &HeaderMap) -> Duration {
-    let seconds = headers
-        .get(reqwest::header::RETRY_AFTER)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|text| text.trim().parse::<f64>().ok());
-    match seconds {
-        Some(seconds) if seconds.is_finite() && seconds >= 0.0 => {
-            Duration::from_secs_f64(seconds.clamp(MIN_COOLDOWN, MAX_COOLDOWN.as_secs_f64()))
-        }
-        _ => DEFAULT_COOLDOWN,
-    }
+    crate::net::retry_after(headers).map_or(DEFAULT_COOLDOWN, |wait| {
+        wait.clamp(MIN_COOLDOWN, MAX_COOLDOWN)
+    })
 }
 
 impl Policy {
@@ -507,12 +500,8 @@ impl Policy {
             if self.lookups {
                 return Err(rate_limited(cooldown));
             }
-            let retry = response
-                .headers()
-                .get(reqwest::header::RETRY_AFTER)
-                .and_then(|value| value.to_str().ok())
-                .unwrap_or("none")
-                .to_string();
+            let retry = crate::net::retry_after(response.headers())
+                .map_or("none".to_string(), |wait| wait.as_secs_f64().to_string());
             let path: String = url_path(&url).chars().take(80).collect();
             self.host.log(
                 Level::Warn,
