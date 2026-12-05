@@ -705,7 +705,7 @@ impl Repertoire {
         repetition::summary(
             lines.iter().map(|(_, _, id)| id.as_str()),
             table,
-            kchess_games::now_ms(),
+            kchess_games::now_ms() as f64,
         )
     }
 
@@ -714,7 +714,7 @@ impl Repertoire {
         let lines = self.lines();
         let ids: Vec<&str> = lines.iter().map(|(_, _, id)| id.as_str()).collect();
         let table = self.schedule.get(&self.miss_key(cx));
-        let index = repetition::most_overdue(&ids, table, kchess_games::now_ms())?;
+        let index = repetition::most_overdue(&ids, table, kchess_games::now_ms() as f64)?;
         let (root, path, _) = lines.into_iter().nth(index)?;
         Some((root, path))
     }
@@ -1037,9 +1037,13 @@ impl Repertoire {
         let (key, line, correct) = (self.miss_key(cx), line_id(tree, &path), !self.line_missed);
         // At once here, so the next line is chosen by it; the core's answer replaces it.
         let mut schedule = self.schedule.clone();
-        if let Err(cause) =
-            repetition::record(&mut schedule, &key, &line, correct, kchess_games::now_ms())
-        {
+        if let Err(cause) = repetition::record(
+            &mut schedule,
+            &key,
+            &line,
+            correct,
+            kchess_games::now_ms() as f64,
+        ) {
             crate::log::write(
                 Level::Warn,
                 "repertoire",
@@ -1576,7 +1580,7 @@ impl Render for Repertoire {
         let help = help_popover(drills_opening);
         let chapters = self.study(cx).map_or(0, |study| study.chapters.len());
         let summary = self.summary(cx);
-        let schedule = schedule_text(&summary, kchess_games::now_ms());
+        let schedule = schedule_text(&summary, kchess_games::now_ms() as f64);
         let panel = widgets::side_panel(&palette)
             .id("repertoire-panel")
             .test_support()

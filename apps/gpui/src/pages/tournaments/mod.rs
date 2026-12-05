@@ -392,7 +392,7 @@ impl TournamentsPage {
 
     /// Joined from KChess by `account` and not over yet.
     fn is_joined(&self, system: &str, id: &str, account: Option<&str>, cx: &App) -> bool {
-        let now = kchess_games::now_ms();
+        let now = kchess_games::now_ms() as f64;
         let Some(account) = account else {
             return false;
         };

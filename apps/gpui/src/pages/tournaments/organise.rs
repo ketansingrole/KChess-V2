@@ -494,7 +494,7 @@ impl NextRound {
 
     /// The time typed, when it is in the future.
     fn date(&self, cx: &App) -> Option<f64> {
-        let soon = kchess_games::now_ms() + 60_000.;
+        let soon = kchess_games::now_ms() as f64 + 60_000.;
         crate::dates::parse_start(&self.at.read(cx).value()).filter(|at| *at >= soon)
     }
 

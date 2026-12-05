@@ -618,7 +618,7 @@ impl HomePage {
                     return;
                 }
             };
-            let now = kchess_games::now_ms();
+            let now = kchess_games::now_ms() as f64;
             let today = cx
                 .background_spawn(async move {
                     let due = Due {

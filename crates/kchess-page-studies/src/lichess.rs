@@ -110,7 +110,7 @@ impl StudiesPage {
         }
         let key = account.to_lowercase();
         let entry = self.lichess.entries.entry(key.clone()).or_default();
-        let at = now_ms();
+        let at = now_ms() as f64;
         if entry.loading
             || (!force
                 && (entry.needs_reconnect
@@ -137,7 +137,7 @@ impl StudiesPage {
                     Ok(Reply::NeedsReconnect) => entry.needs_reconnect = true,
                     Ok(Reply::Done(studies)) => {
                         entry.items = Some(studies);
-                        entry.fetched_at = now_ms();
+                        entry.fetched_at = now_ms() as f64;
                         entry.needs_reconnect = false;
                     }
                     Err(cause) => entry.error = kchess_ui_app::loading::failure("studies", &cause),
@@ -730,7 +730,7 @@ impl StudiesPage {
             .child(send);
         let items = entry.items.unwrap_or_default();
         let (count, card_width) = widgets::columns(width, CARD_MIN, CARD_GAP);
-        let at = now_ms();
+        let at = now_ms() as f64;
         let cards: Vec<AnyElement> = items
             .iter()
             .map(|item| self.lichess_card(item, busy, card_width, at, cx))

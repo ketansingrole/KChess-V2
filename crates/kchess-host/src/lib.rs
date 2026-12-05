@@ -44,6 +44,17 @@ pub fn panic_message(info: &std::panic::PanicHookInfo<'_>) -> String {
     }
 }
 
+/// The wall clock: milliseconds since the Unix epoch; 0 for a clock set before it. What the core
+/// saves and what a frontend shows as "how long ago" read it here. Deadlines and elapsed times
+/// are measured on a monotonic clock instead (`kchess_core_base::time`).
+pub fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+        })
+}
+
 /// The value behind `mutex`, even when a holder panicked. Google's Rust style guide says never to
 /// reach inside a poisoned mutex; KChess does on purpose. A panic in spawned work is logged and
 /// reported as a failure and the process keeps serving, so a lock that every later request shares
@@ -107,6 +118,17 @@ pub fn opens_in_browser(url: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The clock reads milliseconds since the epoch, as the system clock does.
+    #[test]
+    fn now_is_milliseconds_since_the_epoch() {
+        let before = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis();
+        let now = u128::try_from(now_ms()).unwrap();
+        assert!(now >= before && now < before + 60_000, "{now} vs {before}");
+    }
 
     /// Only a Mac build in the App Sandbox, which names its container, is the App Store's.
     #[test]
