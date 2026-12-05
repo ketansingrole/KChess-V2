@@ -374,7 +374,7 @@ mod tests {
             last_move: Some("e2e4".into()),
             white_clock: Some(599.),
             black_clock: Some(12.5),
-            variant: "standard".into(),
+            variant: crate::Variant::Standard.into(),
             speed: Some("rapid".into()),
             rated: Some(true),
             clock: Some(WatchClock {
@@ -406,7 +406,7 @@ mod tests {
             last_move: None,
             white_clock: None,
             black_clock: None,
-            variant: "standard".into(),
+            variant: crate::Variant::Standard.into(),
             speed: None,
             rated: None,
             clock: None,

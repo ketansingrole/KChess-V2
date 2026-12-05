@@ -10,10 +10,9 @@ union!(#[doc = "Why automatic review is paused."] ReviewPause { Battery = "batte
 pub struct ReviewRequest {
     pub fen: String,
     pub moves: Vec<String>,
-    /// The Lichess key of a variant game's variant (`crazyhouse`, `atomic`…), which
-    /// Fairy-Stockfish reviews.
+    /// A variant game's variant (`crazyhouse`, `atomic`…), which Fairy-Stockfish reviews.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub variant: Option<String>,
+    pub variant: Option<Variant>,
     /// A Lichess game: its own analysis is fetched first when it has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub game_id: Option<String>,

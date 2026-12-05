@@ -74,7 +74,7 @@ pub fn position(game: &OngoingGame) -> Option<String> {
 /// `text` as a legal move of `game` on your move: SAN or UCI, as the move box takes it.
 pub fn read(game: &OngoingGame, text: &str) -> Option<Reply> {
     let fen = position(game)?;
-    let variant = kchess_domain::variant::Variant::from_key(&game.variant)?;
+    let variant = game.variant.known()?;
     let start = kchess_domain::rules::setup_start(variant, &fen)?;
     let uci = kchess_domain::position::typed_uci(&start, text)?;
     let played = kchess_domain::position::play_uci(&start, &uci)?;

@@ -587,8 +587,7 @@ impl BulkPairings {
     ) -> Div {
         let players = Self::players(cx);
         let paired = bulk.paired_at.is_some();
-        let variant = Variant::from_key(&bulk.variant)
-            .map_or(bulk.variant.clone(), |variant| variant.label().to_string());
+        let variant = bulk.variant.label();
         let summary = format!(
             "{} {} · {} · {} · {}",
             bulk.games.len(),

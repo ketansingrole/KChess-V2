@@ -186,9 +186,7 @@ impl AnalysisPage {
             }),
             client_id: None,
             // Fairy-Stockfish analyses the other variants.
-            variant: self
-                .fairy_variant()
-                .map(|variant| variant.as_str().to_string()),
+            variant: self.fairy_variant(),
             lichess_engine: self.lichess_engine.clone(),
         };
         // Every look searches again: the board asks only when what it shows changed, or to retry.

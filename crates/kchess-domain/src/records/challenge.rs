@@ -10,6 +10,7 @@ use serde_json::{Map, Number, Value};
 
 use crate::named::Named;
 use crate::perf::Speed;
+use crate::variant::Variant;
 
 crate::wire_enum!(#[doc = "Which color the challenger requests."] ChallengeColor, CHALLENGE_COLORS {
     Random = "random",
@@ -93,7 +94,8 @@ pub struct ChallengeInfo {
     pub account: String,
     pub direction: ChallengeDirection,
     pub opponent: PlayerRef,
-    pub variant: String,
+    /// Lichess's variant key (`fromPosition` for standard chess from another start).
+    pub variant: Named<Variant>,
     pub variant_name: String,
     pub rated: bool,
     pub speed: Named<Speed>,
@@ -316,14 +318,12 @@ pub fn read_challenge_event(account: &str, raw: &Value, now: i64) -> Option<Chal
     } else {
         parsed.challenger.as_ref()
     };
-    let variant_key = parsed.variant_key.clone();
     let variant_name = parsed
         .variant_name
-        .as_deref()
-        .unwrap_or(&variant_key)
-        .to_owned();
-    let playable_variant = crate::variant::Variant::from_lichess(Some(variant_key.as_str()));
-    let problem = if playable_variant.is_none() {
+        .clone()
+        .unwrap_or_else(|| parsed.variant_key.clone());
+    let variant = Named::<Variant>::from(parsed.variant_key);
+    let problem = if variant.played().is_none() {
         Some(format!("KChess cannot play {variant_name}."))
     } else if !board_ok {
         Some(format!(
@@ -352,7 +352,7 @@ pub fn read_challenge_event(account: &str, raw: &Value, now: i64) -> Option<Chal
             ChallengeDirection::In
         },
         opponent,
-        variant: variant_key,
+        variant,
         variant_name,
         rated: parsed.rated,
         speed: parsed.speed,

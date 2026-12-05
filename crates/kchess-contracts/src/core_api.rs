@@ -293,13 +293,13 @@ core_api! {
             client: Option<AnalysisClient>
         ) -> ();
         /// The stored review of these moves from this position, if any; `variant` is a variant
-        /// game's Lichess key.
+        /// game's variant.
         #[assist(Review)]
         #[check(crate::check::review_get)]
         ReviewGet = "reviewGet" fn review_get(
             fen: Fen,
             moves: Moves;
-            variant: Option<String>
+            variant: Option<crate::Variant>
         ) -> Option<StoredReview>;
         /// Review a game now, ahead of automatic reviews (a Lichess game is looked up on Lichess
         /// first). Returns what is stored so far; the rest arrives on `review:update`.

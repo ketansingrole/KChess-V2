@@ -75,7 +75,8 @@ pub struct OngoingGame {
     /// Seconds left on your clock (or for your correspondence move), when Lichess says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seconds_left: Option<Number>,
-    pub variant: String,
+    /// Lichess's variant key (`fromPosition` for standard chess from another start).
+    pub variant: Named<Variant>,
     pub speed: Named<Speed>,
     pub rated: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
