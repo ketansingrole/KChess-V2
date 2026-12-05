@@ -46,7 +46,9 @@ pub use kchess_domain::records::review::{
     Judgment, ReviewAccuracy, ReviewEval, ReviewSide, ReviewSource, ReviewSummary, StoredReview,
 };
 pub use kchess_domain::tactics::MissedTactic;
-pub use kchess_domain::training::puzzle::Puzzle;
+pub use kchess_domain::training::puzzle::{
+    PUZZLE_DIFFICULTIES, PUZZLE_TRAIN_MODES, Puzzle, PuzzleColor, PuzzleDifficulty, PuzzleTrainMode,
+};
 pub use kchess_domain::training::repetition::{RepertoireMisses, RepertoireSchedule};
 
 mod accounts;
