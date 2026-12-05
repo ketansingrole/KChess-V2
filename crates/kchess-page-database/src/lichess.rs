@@ -26,7 +26,7 @@ const RATINGS: [(u32, &str); 4] = [
     (2400, "Both 2400+"),
     (2500, "Both 2500+"),
 ];
-pub const RATING: u32 = 2400;
+pub(crate) const RATING: u32 = 2400;
 
 /// "2026-10" as "October 2026".
 fn month_label(month: &str) -> String {
@@ -69,7 +69,7 @@ fn missing_months(archive: &LichessArchive, rating: u32) -> Vec<String> {
 
 /// Opens the dialog for the floor `rating` (a Lichess database's, to add a month to it), or the
 /// usual one.
-pub fn open(rating: Option<u32>, window: &mut Window, cx: &mut App) {
+pub(crate) fn open(rating: Option<u32>, window: &mut Window, cx: &mut App) {
     let dialog = cx.new(|cx| LichessDialog::new(rating.unwrap_or(RATING), window, cx));
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
         dialog_box
@@ -79,7 +79,7 @@ pub fn open(rating: Option<u32>, window: &mut Window, cx: &mut App) {
     });
 }
 
-pub struct LichessDialog {
+pub(crate) struct LichessDialog {
     rating: u32,
     rating_select: Entity<SelectState<Vec<Choice>>>,
     month_select: Entity<SelectState<Vec<Choice>>>,

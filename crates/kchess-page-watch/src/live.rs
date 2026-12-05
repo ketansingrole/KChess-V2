@@ -48,7 +48,7 @@ fn speed_icon(speed: Speed) -> gpui_kit::component::Icon {
 }
 
 /// "Black won · Checkmate", or "Live" while the game goes on.
-pub fn result_line(frame: &WatchFrame) -> String {
+pub(crate) fn result_line(frame: &WatchFrame) -> String {
     if !frame.finished {
         return "Live".into();
     }
@@ -77,7 +77,10 @@ pub fn result_line(frame: &WatchFrame) -> String {
 }
 
 /// "1+0 · Rated · Bullet", the line Lichess shows above a TV game.
-pub fn info_line(frame: &WatchFrame, channels: &[kchess_contracts::types::TvChannel]) -> String {
+pub(crate) fn info_line(
+    frame: &WatchFrame,
+    channels: &[kchess_contracts::types::TvChannel],
+) -> String {
     let variant = if frame.source == WatchSource::Tv {
         frame
             .channel
@@ -176,7 +179,7 @@ struct CrossRows {
     current_games: Option<i64>,
 }
 
-pub struct Live {
+pub(crate) struct Live {
     pub frame: Option<WatchFrame>,
     frame_at: Instant,
     /// The ply looked at, or `None` to follow the game.
@@ -202,7 +205,7 @@ fn placement(fen: &str) -> String {
 }
 
 impl Live {
-    pub fn new(cx: &mut App) -> Live {
+    pub(crate) fn new(cx: &mut App) -> Live {
         Live {
             frame: None,
             frame_at: Instant::now(),
@@ -222,12 +225,12 @@ impl Live {
         }
     }
 
-    pub fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.frame = None;
         self.ply = None;
     }
 
-    pub fn set_frame(&mut self, frame: WatchFrame, cx: &mut Context<WatchPage>) {
+    pub(crate) fn set_frame(&mut self, frame: WatchFrame, cx: &mut Context<WatchPage>) {
         if self.frame.as_ref().map(|old| &old.game_id) != Some(&frame.game_id) {
             self.ply = None;
             self.flipped = false;
@@ -270,7 +273,7 @@ impl Live {
     }
 
     /// The feed stopped: the running clock keeps what it had left.
-    pub fn freeze_clock(&mut self) {
+    pub(crate) fn freeze_clock(&mut self) {
         let elapsed = self.frame_at.elapsed().as_secs_f64();
         if let Some(frame) = &mut self.frame
             && !frame.finished
@@ -345,7 +348,7 @@ impl Live {
         self.ply = (ply < self.end()).then_some(ply);
     }
 
-    pub fn redraw(&mut self, cx: &mut App) {
+    pub(crate) fn redraw(&mut self, cx: &mut App) {
         let Some(frame) = &self.frame else {
             return;
         };
@@ -385,14 +388,14 @@ impl Live {
     }
 
     /// The move shown and how many there are, once the moves are known.
-    pub fn steps(&self) -> Option<(usize, usize)> {
+    pub(crate) fn steps(&self) -> Option<(usize, usize)> {
         self.frame.as_ref()?;
         self.setup()?;
         Some((self.shown_ply(), self.end()))
     }
 
     /// Show the position after `ply` moves.
-    pub fn go_to(&mut self, ply: usize, cx: &mut App) {
+    pub(crate) fn go_to(&mut self, ply: usize, cx: &mut App) {
         self.select(ply);
         self.redraw(cx);
     }
@@ -446,7 +449,7 @@ impl Live {
 
     /// A channel's earlier games (`Previously on this channel`), each opened on the analysis
     /// board.
-    pub fn past_games(&mut self, cx: &mut App, palette: &Palette) -> Option<AnyElement> {
+    pub(crate) fn past_games(&mut self, cx: &mut App, palette: &Palette) -> Option<AnyElement> {
         let previous = self.frame.as_ref()?.previous.clone()?;
         // Boards of games the channel no longer lists are let go: a channel left on for hours
         // added one per game.

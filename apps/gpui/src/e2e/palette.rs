@@ -205,7 +205,8 @@ fn a_page_opening_after_its_read_leaves_quick_pick_open(cx: &mut gpui_kit::TestA
     use crate::game::session::{Resumes, SessionSaver};
     let mut app = Harness::start(cx);
     let board = app.with_window(|window, cx| {
-        crate::pages::analysis::board(window, cx).expect("the analysis board")
+        crate::shell::made::<crate::pages::analysis::AnalysisPage>(window, cx)
+            .expect("the analysis board")
     });
     app.wait_for("the board's saved session to be read", |_, cx| {
         board.update(cx, |page, _| page.saver().loaded())

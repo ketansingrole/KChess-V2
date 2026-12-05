@@ -29,7 +29,7 @@ const BOARD_GAP: Pixels = px(12.);
 
 /// What the lists of live games hold.
 #[derive(Default)]
-pub struct Games {
+pub(crate) struct Games {
     /// The followed players' games against each other, from the games stream.
     pub(super) following: Vec<LiveGame>,
     following_session: Option<u64>,
@@ -446,7 +446,7 @@ impl WatchPage {
     /* ── A player's game ── */
 
     /// Watch the game `name` is playing, as Lichess finds it; says so when they are not playing.
-    pub fn watch_player(&mut self, name: &str, cx: &mut Context<Self>) {
+    pub(crate) fn watch_player(&mut self, name: &str, cx: &mut Context<Self>) {
         if !matches!(self.tab, Tab::Streamers | Tab::Simuls | Tab::Friends) {
             self.tab = Tab::Friends;
             crate::prefs::set(

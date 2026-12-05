@@ -20,13 +20,13 @@ use kchess_ui::icon;
 use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, tab_bar_height};
 
 /// The page's way out when the daily puzzle cannot be fetched.
-pub enum DailyEvent {
+pub(crate) enum DailyEvent {
     UseDownloaded,
 }
 
 impl EventEmitter<DailyEvent> for DailyPuzzle {}
 
-pub struct DailyPuzzle {
+pub(crate) struct DailyPuzzle {
     puzzle: Option<Puzzle>,
     error: Option<String>,
     loading: bool,
@@ -61,7 +61,11 @@ impl DailyPuzzle {
         self.puzzle.as_ref().map(|_| self.board.clone())
     }
 
-    pub fn new(themes: Vec<Theme>, window: &mut Window, cx: &mut Context<Self>) -> DailyPuzzle {
+    pub(crate) fn new(
+        themes: Vec<Theme>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> DailyPuzzle {
         let board = cx.new(|cx| PuzzleBoard::new(true, window, cx));
         let mut daily = DailyPuzzle {
             puzzle: None,
@@ -82,7 +86,7 @@ impl DailyPuzzle {
 
     /// Fetch today's puzzle unless it is already shown (`force` fetches again): when the view is
     /// made, when the Puzzles page is shown again, and when the day ends.
-    pub fn load(&mut self, force: bool, cx: &mut Context<Self>) {
+    pub(crate) fn load(&mut self, force: bool, cx: &mut Context<Self>) {
         // A failed fetch stays on screen for Try again.
         if self.loading
             || self.linked.is_some()
@@ -109,7 +113,7 @@ impl DailyPuzzle {
     }
 
     /// Show the puzzle a lichess.org/training link names.
-    pub fn open(&mut self, id: String, cx: &mut Context<Self>) {
+    pub(crate) fn open(&mut self, id: String, cx: &mut Context<Self>) {
         self.linked = Some(id.clone());
         self.loading = true;
         self.error = None;

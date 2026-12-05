@@ -120,9 +120,7 @@ fn a_coordinates_run_keeps_one_flash_timer(cx: &mut gpui_kit::TestAppContext) {
 }
 
 /// The Coordinates drill on screen.
-fn coordinates(
-    app: &mut Harness,
-) -> gpui_kit::Entity<crate::pages::practice::coordinates::Coordinates> {
+fn coordinates(app: &mut Harness) -> gpui_kit::Entity<crate::pages::practice::Coordinates> {
     app.cx.update(|cx| {
         crate::shell::view::<crate::pages::practice::PracticePage>(cx)
             .and_then(|page| page.read(cx).coordinates())
@@ -368,7 +366,7 @@ fn a_knight_run_asks_for_a_path_and_a_skip_shows_the_shortest(cx: &mut gpui_kit:
 }
 
 /// The Visualise drill on screen.
-fn visualise(app: &mut Harness) -> gpui_kit::Entity<crate::pages::practice::visualise::Visualise> {
+fn visualise(app: &mut Harness) -> gpui_kit::Entity<crate::pages::practice::Visualise> {
     app.cx.update(|cx| {
         crate::shell::view::<crate::pages::practice::PracticePage>(cx)
             .and_then(|page| page.read(cx).visualise())
@@ -379,7 +377,7 @@ fn visualise(app: &mut Harness) -> gpui_kit::Entity<crate::pages::practice::visu
 /// Answer the Visualise round on screen, rightly or not: a choice by its number key when right
 /// and by its button when wrong, or a square clicked on the board.
 fn answer_visualise(app: &mut Harness, right: bool) {
-    use crate::pages::practice::visualise::Expected;
+    use crate::pages::practice::Expected;
     let drill = visualise(app);
     let expected = app
         .cx
@@ -1206,7 +1204,7 @@ fn return_goes_on_to_the_next_due_mistake(cx: &mut gpui_kit::TestAppContext) {
         !mistakes
             .read(cx)
             .actions()
-            .contains(&crate::pages::practice::mistakes::MistakeAction::Next)
+            .contains(&crate::pages::practice::MistakeAction::Next)
     });
     app.cx
         .update(|cx| mistakes.update(cx, |mistakes, cx| mistakes.seed(vec![mate("second")], cx)));
@@ -1253,7 +1251,7 @@ fn next_said_goes_on_to_the_next_due_mistake(cx: &mut gpui_kit::TestAppContext) 
         !mistakes
             .read(cx)
             .actions()
-            .contains(&crate::pages::practice::mistakes::MistakeAction::Next)
+            .contains(&crate::pages::practice::MistakeAction::Next)
     });
     // With nothing due, “next” leaves the solved drill.
     app.cx

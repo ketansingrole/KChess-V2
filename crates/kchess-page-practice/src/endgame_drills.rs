@@ -69,12 +69,12 @@ impl HasEngine for EndgameDrills {
 
 impl EndgameDrills {
     /// The shared drills.
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> EndgameDrills {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> EndgameDrills {
         Self::of(drills().to_vec(), GROUPS.to_vec(), window, cx)
     }
 
     /// `set`, listed under `groups` in that order: the endgames of your games, say. Not empty.
-    pub fn of(
+    pub(crate) fn of(
         set: Vec<Drill>,
         groups: Vec<&'static str>,
         window: &mut Window,
@@ -127,6 +127,7 @@ impl EndgameDrills {
     }
 
     /// The drill on the board.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn drill(&self) -> &Drill {
         &self.drill
     }
@@ -313,7 +314,7 @@ impl EndgameDrills {
     }
 
     /// What the drill's buttons can do now.
-    pub fn actions(&self) -> Vec<DrillAction> {
+    pub(crate) fn actions(&self) -> Vec<DrillAction> {
         let thinking = self.engine.thinking;
         let mut actions = Vec::new();
         if self.your_turn() && !thinking {
