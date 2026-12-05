@@ -248,7 +248,7 @@ mod tests {
             judgments: None,
             accuracy: None,
             variant: None,
-            rest: serde_json::Map::new(),
+            rest: kchess_domain::records::review::Unread::default(),
         }
     }
 
