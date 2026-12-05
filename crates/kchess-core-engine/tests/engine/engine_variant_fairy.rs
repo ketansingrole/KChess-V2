@@ -7,8 +7,8 @@ use crate::support;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kchess_core::engine::EngineContext;
-use kchess_core::engine::analysis::{Analysis, AnalysisSink, AnalysisUpdate};
+use kchess_core_engine::engine::EngineContext;
+use kchess_core_engine::engine::analysis::{Analysis, AnalysisSink, AnalysisUpdate};
 use serde_json::json;
 
 /// The first update of the search that `done` accepts.
@@ -115,7 +115,7 @@ async fn an_atomic_capture_that_explodes_the_king_is_mate() {
     ignore = "needs Fairy-Stockfish: set KCHESS_VARIANT_ENGINE_PATH"
 )]
 async fn a_crazyhouse_game_is_reviewed_with_its_drops() {
-    use kchess_core::engine::review::{ReviewRequest, ReviewSettings, Reviews};
+    use kchess_core_engine::engine::review::{ReviewRequest, ReviewSettings, Reviews};
     use support::reviews::{ReviewDb, ScriptedHost};
     let engine = support::engine("KCHESS_VARIANT_ENGINE_PATH");
     let host = support::host();
@@ -176,7 +176,7 @@ async fn a_crazyhouse_game_is_reviewed_with_its_drops() {
 
 async fn wait_until_review(
     host: &support::reviews::ScriptedHost,
-) -> kchess_core::engine::review::StoredReview {
+) -> kchess_core_engine::engine::review::StoredReview {
     support::wait_until(Duration::from_secs(60), "the complete review", || {
         host.complete_updates().into_iter().next()
     })
@@ -185,7 +185,10 @@ async fn wait_until_review(
 
 /// The computer's search over the real Fairy-Stockfish, which `random` makes play its random
 /// move (the weakest levels) or its best.
-fn variant_search(engine: std::path::PathBuf, random: f64) -> kchess_core::engine::search::Search {
+fn variant_search(
+    engine: std::path::PathBuf,
+    random: f64,
+) -> kchess_core_engine::engine::search::Search {
     let host = support::host();
     let mut locations = support::locations();
     locations.variant = engine;
@@ -195,7 +198,7 @@ fn variant_search(engine: std::path::PathBuf, random: f64) -> kchess_core::engin
         support::scheduler(2, false),
         locations,
     );
-    kchess_core::engine::search::Search::with_random(ctx, Arc::new(move || random))
+    kchess_core_engine::engine::search::Search::with_random(ctx, Arc::new(move || random))
 }
 
 /// The computer plays Crazyhouse and Horde by their rules, from their own starts: its moves
