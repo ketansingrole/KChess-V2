@@ -67,6 +67,7 @@ crates/
   kchess-page-friends/   The Following page: the Lichess players followed, their games and timeline
   kchess-page-local/     The Over the board page and its chess clock
   kchess-page-openings/  The Openings page: named openings browsed and searched, one on a board
+  kchess-page-players/   The Players page: a Lichess, Chess.com or FIDE player and the leaderboards
   kchess-page-practice/  The Practice page: drills, endgames, openings, your mistakes, Guess the move
   kchess-page-puzzles/   The Puzzles page: training, the daily puzzle, Puzzle Rush, stats, history
   kchess-page-studies/   The Studies page

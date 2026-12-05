@@ -136,8 +136,8 @@ impl PlayersPage {
     }
 
     /// The Chess.com player open, the speed of their record and the speeds offered for it.
-    #[cfg(test)]
-    pub(crate) fn chesscom_record(&self) -> Option<(String, &'static str, Vec<&'static str>)> {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn chesscom_record(&self) -> Option<(String, &'static str, Vec<&'static str>)> {
         let player = self.chesscom.as_ref()?;
         let speeds = played_speeds(player)
             .into_iter()

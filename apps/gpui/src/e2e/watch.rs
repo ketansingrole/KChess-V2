@@ -106,7 +106,13 @@ fn following_watch_finds_the_game_the_player_is_playing(cx: &mut gpui_kit::TestA
 #[gpui_kit::test]
 fn a_player_who_is_not_playing_is_not_watched(cx: &mut gpui_kit::TestAppContext) {
     let mut app = Harness::start(cx);
-    app.with_window(|window, cx| crate::pages::watch::watch_player(IDLE_PLAYER, window, cx));
+    app.with_window(|window, cx| {
+        kchess_ui_nav::link::follow(
+            kchess_ui_nav::link::Link::WatchPlayer(IDLE_PLAYER.into()),
+            window,
+            cx,
+        )
+    });
     wait_for_sent(&mut app, &format!("/api/user/{IDLE_PLAYER}/current-game"));
     app.find("watch-error");
     assert!(watch_sent("/api/stream/game/kcIvoOld").is_empty());

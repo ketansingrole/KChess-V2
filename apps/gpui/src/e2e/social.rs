@@ -1,7 +1,6 @@
 //! Lichess beyond playing, on the pages that show it: the puzzles failed on Lichess played
-//! again, a puzzle race's results, every leaderboard's top ten, private notes about a player,
-//! bookmarks added and removed, and the games the account imported. Each test reads what the
-//! app asked `fake_lichess`.
+//! again, a puzzle race's results, private notes about a player, bookmarks added and removed,
+//! and the games the account imported. Each test reads what the app asked `fake_lichess`.
 
 use super::Harness;
 use super::fake_lichess::{self, LINKED_PUZZLE, RACE, RIVAL};
@@ -97,36 +96,6 @@ fn a_running_races_results_are_read_again_at_its_finish(cx: &mut gpui_kit::TestA
     wait_for_label(&mut app, ("puzzle-race-row", 0usize), "1. Racer1, 2");
 }
 
-/// All categories shows every leaderboard's top ten; a category's name opens its whole
-/// leaderboard.
-#[gpui_kit::test]
-fn all_categories_lists_every_top_ten(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.open("Players");
-    app.find(("players-board-row", 0usize));
-    // All categories is the first choice, three above Blitz.
-    app.click_label("Leaderboard speed");
-    for _ in 0..3 {
-        app.press("up");
-    }
-    app.press("enter");
-    wait_for_label(&mut app, ("players-tops-category", 0usize), "Bullet");
-    wait_for_label(
-        &mut app,
-        ("players-tops-row", 0usize),
-        "1. BulletKing, 3200",
-    );
-    // Blitz's list follows Bullet's ten places.
-    wait_for_label(
-        &mut app,
-        ("players-tops-row", 10usize),
-        "1. BlitzQueen, 3050",
-    );
-    app.click(("players-tops-category", 0usize));
-    app.find(("players-board-row", 0usize));
-    app.wait_gone("players-tops");
-}
-
 /// A note about a player is written to Lichess and listed first.
 #[gpui_kit::test]
 fn a_note_about_a_player_is_saved_on_lichess(cx: &mut gpui_kit::TestAppContext) {
@@ -155,27 +124,6 @@ fn a_note_about_a_player_is_saved_on_lichess(cx: &mut gpui_kit::TestAppContext) 
         ("players-note", 0usize),
         "Plays the London every time",
     );
-}
-
-/// An account in kid mode on Lichess keeps no notes: Players neither reads nor shows them.
-#[gpui_kit::test]
-fn kid_mode_hides_notes(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.connect_with("Tester", false, |session| session.kid = true);
-    app.wait_for("kid mode read", |_, cx| {
-        crate::accounts::handle(cx).read(cx).kid_mode(cx)
-    });
-    app.open("Players");
-    app.with_window(|window, cx| {
-        let page = crate::shell::view::<crate::pages::players::PlayersPage>(cx).expect("Players");
-        page.update(cx, |page, cx| page.show_player(RIVAL, window, cx));
-    });
-    app.find("players-challenge");
-    assert!(!app.shows("players-note-add"));
-    app.with_window(|_, cx| {
-        let page = crate::shell::view::<crate::pages::players::PlayersPage>(cx).expect("Players");
-        assert!(!page.read(cx).notes_read());
-    });
 }
 
 /// Bookmarks lists the account's bookmarked games; removing one takes it off Lichess and the

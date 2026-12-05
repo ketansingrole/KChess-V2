@@ -408,7 +408,6 @@ fn the_analysis_moves_hold_still_off_the_start(cx: &mut gpui_kit::TestAppContext
 /// range with no points, moving what is under it.
 #[gpui_kit::test]
 fn the_home_rating_chart_keeps_its_height_as_points_come(cx: &mut gpui_kit::TestAppContext) {
-    use crate::rating_history::RatingHistory;
     use gpui_kit::component::v_flex;
     use gpui_kit::test::TestSupportExt as _;
     use gpui_kit::{
@@ -416,6 +415,7 @@ fn the_home_rating_chart_keeps_its_height_as_points_come(cx: &mut gpui_kit::Test
         Render, Styled as _, Window, div,
     };
     use kchess_contracts::types::RatingSeries;
+    use kchess_ui_board::rating_history::RatingHistory;
     /// The chart with something under it.
     struct Card(Entity<RatingHistory>);
     impl Render for Card {

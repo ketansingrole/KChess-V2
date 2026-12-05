@@ -12,13 +12,15 @@ use std::collections::BTreeMap;
 
 use kchess_contracts::types::{RatingSeries, UserPerf};
 
-use crate::chart::{ChartDate, LineChart, Series};
-use crate::rating_history::{DAY_MS, Retry, chart_dates, has_points, rating_domain, series_points};
-use crate::theme::{Palette, radii};
-use crate::widgets;
-use crate::widgets::KeyboardFocus as _;
-use crate::widgets::Pressable as _;
 use kchess_domain::records::ratings::{merge_rating_series, rating_display_name};
+use kchess_ui::chart::{ChartDate, LineChart, Series};
+use kchess_ui::theme::{Palette, radii};
+use kchess_ui_board::rating_history::{
+    DAY_MS, Retry, chart_dates, has_points, rating_domain, series_points,
+};
+use kchess_ui_board::widgets;
+use kchess_ui_board::widgets::KeyboardFocus as _;
+use kchess_ui_board::widgets::Pressable as _;
 
 /// Colour follows the speed, never its rank: each keeps its slot when others are hidden. One
 /// variant, the most played, takes the last slot.
@@ -35,7 +37,7 @@ const VARIANT_SLOT: usize = 8;
 
 /// The ranges a chart offers, as labels and days (0 for all of it), and what it says with no
 /// line to draw.
-pub struct Wording {
+pub(crate) struct Wording {
     ranges: &'static [(&'static str, f64)],
     none: &'static str,
     too_few: &'static str,
@@ -70,7 +72,7 @@ fn slot_color(slot: usize, dark: bool) -> Hsla {
 
 /// One speed's line.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Speed {
+pub(crate) struct Speed {
     /// Its perf key (`blitz`): what hiding and current ratings go by.
     pub key: String,
     pub name: String,
@@ -80,7 +82,7 @@ pub struct Speed {
 }
 
 /// The speeds in a rating history with points, in slot order; puzzles are left out.
-pub fn speeds(history: &[RatingSeries]) -> Vec<Speed> {
+pub(crate) fn speeds(history: &[RatingSeries]) -> Vec<Speed> {
     let with_points: Vec<Speed> = history
         .iter()
         .filter(|series| !series.name.is_empty() && !series.is_puzzles())
@@ -124,7 +126,7 @@ pub fn speeds(history: &[RatingSeries]) -> Vec<Speed> {
 /// One row per day any shown speed changed, each speed with the rating it had then (a rating
 /// holds until the next rated game; before its first game a speed has none). From `since` on,
 /// with the ratings at `since` first so the lines begin at the left edge; 0 for all of them.
-pub fn rows(shown: &[&Speed], since: f64) -> Vec<(f64, Vec<Option<f64>>)> {
+pub(crate) fn rows(shown: &[&Speed], since: f64) -> Vec<(f64, Vec<Option<f64>>)> {
     let mut dates: Vec<f64> = shown
         .iter()
         .flat_map(|speed| speed.points.iter().map(|(date, _)| *date))
@@ -160,7 +162,7 @@ pub fn rows(shown: &[&Speed], since: f64) -> Vec<(f64, Vec<Option<f64>>)> {
         .collect()
 }
 
-pub struct RatingSpeeds {
+pub(crate) struct RatingSpeeds {
     official: Vec<RatingSeries>,
     fallback: Vec<RatingSeries>,
     /// The player's ratings now by perf key.
@@ -181,12 +183,12 @@ pub struct RatingSpeeds {
 const CHART_HEIGHT: Pixels = px(260.);
 
 impl RatingSpeeds {
-    pub fn new(games_hint: impl Into<SharedString>, cx: &mut Context<Self>) -> RatingSpeeds {
+    pub(crate) fn new(games_hint: impl Into<SharedString>, cx: &mut Context<Self>) -> RatingSpeeds {
         RatingSpeeds::with(games_hint, &LICHESS, cx)
     }
 
     /// A FIDE player's history: by the year, ratings from FIDE's monthly lists.
-    pub fn fide(cx: &mut Context<Self>) -> RatingSpeeds {
+    pub(crate) fn fide(cx: &mut Context<Self>) -> RatingSpeeds {
         RatingSpeeds::with("", &FIDE, cx)
     }
 
@@ -211,7 +213,7 @@ impl RatingSpeeds {
 
     /// Lichess's history and the one from games (either empty while unknown). Another
     /// player's history shows every speed again.
-    pub fn set(
+    pub(crate) fn set(
         &mut self,
         official: Vec<RatingSeries>,
         fallback: Vec<RatingSeries>,
@@ -225,18 +227,22 @@ impl RatingSpeeds {
     }
 
     /// Another player is looked up: their history is on its way.
-    pub fn clear(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn clear(&mut self, cx: &mut Context<Self>) {
         self.set(Vec::new(), Vec::new(), cx);
         self.loaded = false;
         self.withheld = None;
     }
 
-    pub fn set_current(&mut self, current: BTreeMap<String, UserPerf>, cx: &mut Context<Self>) {
+    pub(crate) fn set_current(
+        &mut self,
+        current: BTreeMap<String, UserPerf>,
+        cx: &mut Context<Self>,
+    ) {
         self.current = current;
         cx.notify();
     }
 
-    pub fn set_withheld(
+    pub(crate) fn set_withheld(
         &mut self,
         withheld: Option<(SharedString, Retry)>,
         cx: &mut Context<Self>,
@@ -496,7 +502,7 @@ impl Render for RatingSpeeds {
                         Some((text, retry)) => {
                             let retry = retry.clone();
                             area(
-                                crate::widgets::retry_line(
+                                kchess_ui_board::widgets::retry_line(
                                     "rating-speeds-retry",
                                     text.clone(),
                                     palette.text_muted,
@@ -543,10 +549,16 @@ mod tests {
         use gpui_kit::test::TestWindowExt as _;
         use std::cell::Cell;
         use std::rc::Rc;
-        let mut app = crate::e2e::Harness::start(cx);
-        app.set_online(false);
+        let (mut app, _script) = kchess_ui_board::testing::Started::scripted(cx);
+        app.with_window(|_, cx| {
+            let network = cx.new(|_| kchess_ui_app::network::Network {
+                online: false,
+                pinned: true,
+            });
+            cx.set_global(kchess_ui_app::network::NetworkHandle(network));
+        });
         let asked = Rc::new(Cell::new(0));
-        let window = app.cx.add_window({
+        let window = app.cx().add_window({
             let asked = asked.clone();
             move |_, cx| {
                 let mut chart = super::RatingSpeeds::new("", cx);
@@ -558,7 +570,7 @@ mod tests {
                 chart
             }
         });
-        app.cx
+        app.cx()
             .update_window(window.into(), |_, window, cx| {
                 window.render_frame(cx);
                 window.click("rating-speeds-retry", cx);
@@ -574,29 +586,30 @@ mod tests {
     fn the_rating_chart_keeps_its_place_as_it_loads(cx: &mut gpui_kit::TestAppContext) {
         use gpui_kit::AppContext as _;
         use gpui_kit::test::TestWindowExt as _;
+        use kchess_ui_board::testing::Started;
         use std::rc::Rc;
-        let mut app = crate::e2e::Harness::start(cx);
-        let window = app.cx.add_window(|_, cx| super::RatingSpeeds::new("", cx));
-        let height = |app: &mut crate::e2e::Harness| {
-            app.cx
+        let (mut app, _script) = Started::scripted(cx);
+        let window = app
+            .cx()
+            .add_window(|_, cx| super::RatingSpeeds::new("", cx));
+        let height = |app: &mut Started| {
+            app.cx()
                 .update_window(window.into(), |_, window, cx| {
                     window.render_frame(cx);
                     window.find("rating-speeds-area").bounds().size.height
                 })
                 .expect("the window")
         };
-        let set = |app: &mut crate::e2e::Harness, official: Vec<RatingSeries>| {
+        let set = |app: &mut Started, official: Vec<RatingSeries>| {
             window
-                .update(&mut app.cx, |chart, _, cx| {
-                    chart.set(official, Vec::new(), cx)
-                })
+                .update(app.cx(), |chart, _, cx| chart.set(official, Vec::new(), cx))
                 .expect("the window");
         };
         let loading = height(&mut app);
         set(&mut app, Vec::new());
         let none = height(&mut app);
         window
-            .update(&mut app.cx, |chart, _, cx| {
+            .update(app.cx(), |chart, _, cx| {
                 chart.set_withheld(Some(("Withheld".into(), Rc::new(|_, _| {}))), cx)
             })
             .expect("the window");

@@ -15,10 +15,10 @@ use shakmaty::Color;
 use super::{RESULTS_PAGE, TournamentsPage, control};
 use crate::assets::icon;
 use crate::board::{BoardState, ChessBoard};
-use crate::pages::players::player_link;
 use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
 use crate::widgets::{self, KeyboardFocus as _, Look};
+use kchess_ui_board::player_search::player_link;
 
 /// A number Lichess may leave out.
 fn number(value: Option<&Number>) -> Option<f64> {

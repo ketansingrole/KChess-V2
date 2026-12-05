@@ -1,6 +1,6 @@
 //! Settings → My accounts and what Lichess says of the account itself: its email address, kid
-//! mode switched on Lichess (which hides messages), and its Lichess settings used in KChess once
-//! the changes are seen. Each test reads what the app asked `fake_lichess`.
+//! mode switched on Lichess, and its Lichess settings used in KChess once the changes are seen.
+//! Each test reads what the app asked `fake_lichess`.
 
 use super::Harness;
 use super::fake_lichess::{self, ACCOUNT_EMAIL};
@@ -72,30 +72,4 @@ fn lichess_settings_are_listed_then_applied(cx: &mut gpui_kit::TestAppContext) {
     app.wait_for_saved("boardTheme", json!("blue"));
     app.wait_for_saved("promotion", json!("queen"));
     app.wait_for_saved("coordinates", json!("outside"));
-}
-
-/// An account in kid mode on Lichess sends no messages: Players offers no Message.
-#[gpui_kit::test]
-fn kid_mode_hides_messages(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.connect_with("Tester", false, |session| session.kid = true);
-    app.wait_for("kid mode read", |_, cx| {
-        crate::accounts::handle(cx).read(cx).kid_mode(cx)
-    });
-    app.open("Players");
-    app.with_window(|_, cx| {
-        let page =
-            crate::shell::view::<crate::pages::players::PlayersPage>(cx).expect("the Players page");
-        page.update(cx, |page, cx| {
-            page.show_profile(
-                kchess_contracts::types::LichessUser {
-                    username: "Rival".into(),
-                    ..Default::default()
-                },
-                cx,
-            )
-        });
-    });
-    app.find("players-challenge");
-    assert!(!app.shows("players-message"));
 }

@@ -13,16 +13,6 @@ fn open(cx: &mut gpui_kit::TestAppContext, label: &str, online: bool) -> Harness
     app
 }
 
-/// Wait until the element's accessible label is `label`.
-fn wait_for_label(app: &mut Harness, id: &'static str, label: &str) {
-    use gpui_kit::test::TestWindowExt as _;
-    app.wait_for(&format!("{id} to read {label:?}"), |window, _| {
-        window
-            .try_find(id)
-            .is_some_and(|element| element.label() == Some(label))
-    });
-}
-
 /// Wait until the pill or tab is the chosen one.
 fn wait_until_selected(app: &mut Harness, id: (&'static str, usize)) {
     use gpui_kit::test::TestWindowExt as _;
@@ -259,87 +249,6 @@ fn a_broadcast_rounds_alert_opens_the_round(cx: &mut gpui_kit::TestAppContext) {
         crate::shell::view::<crate::pages::watch::WatchPage>(cx)
             .is_some_and(|watch| watch.read(cx).broadcast_round() == BROADCAST_ROUNDS[1])
     });
-}
-
-#[gpui_kit::test]
-fn a_player_lookup_checks_the_name_and_survives_a_failed_request(
-    cx: &mut gpui_kit::TestAppContext,
-) {
-    let mut app = open(cx, "Players", true);
-    app.click_label("Lichess username");
-    app.type_text("!");
-    app.press("enter");
-    wait_for_label(
-        &mut app,
-        "players-error",
-        "Lichess usernames are 2–30 letters, digits, - or _",
-    );
-
-    // A real name goes out, fails and leaves the lookup ready for another try.
-    app.click_label("Lichess username");
-    app.press("secondary-a");
-    app.type_text("carol");
-    app.press("enter");
-    // The field spins while the request is out (a refused connection takes a while on Windows),
-    // so wait for the failure itself.
-    use gpui_kit::test::TestWindowExt as _;
-    app.wait_for("the failed lookup's message", |window, _| {
-        window
-            .try_find("players-error")
-            .and_then(|error| error.label().map(str::to_string))
-            .is_some_and(|error| !error.is_empty() && !error.starts_with("Lichess usernames"))
-    });
-    // The name stays to try again.
-    app.with_window(|window, _| {
-        use gpui_kit::test::TestQueryExt as _;
-        let field = window
-            .try_find_by_label("Lichess username")
-            .expect("the field");
-        assert_eq!(field.value(), Some("carol"));
-    });
-}
-
-#[gpui_kit::test]
-fn the_player_search_drops_a_stale_message_and_forgets_recent_names(
-    cx: &mut gpui_kit::TestAppContext,
-) {
-    let mut app = open(cx, "Players", true);
-    app.cx.update(|cx| {
-        crate::prefs::set(
-            cx,
-            crate::prefs::ViewPreference::PlayersRecent(Some(vec!["alice".into(), "bob".into()])),
-        );
-    });
-    app.click_label("Lichess username");
-    app.type_text("!");
-    app.press("enter");
-    wait_for_label(
-        &mut app,
-        "players-error",
-        "Lichess usernames are 2–30 letters, digits, - or _",
-    );
-    // Typing again takes the message about the old text away.
-    app.type_text("x");
-    app.wait_for("the message to go", |window, _| {
-        use gpui_kit::test::TestWindowExt as _;
-        window.try_find("players-error").is_none()
-    });
-    // Emptied, the field lists the players looked up lately under it, to clear.
-    app.press("secondary-a");
-    app.press("backspace");
-    app.find(("players-suggestion", 1usize));
-    app.click("players-recent-clear");
-    app.wait_for("the recent names to go", |window, _| {
-        use gpui_kit::test::TestWindowExt as _;
-        window.try_find(("players-suggestion", 0usize)).is_none()
-    });
-    let kept: Vec<String> = app.cx.update(|cx| {
-        crate::prefs::get(cx)
-            .players_recent
-            .clone()
-            .unwrap_or_else(|| vec!["?".to_string()])
-    });
-    assert!(kept.is_empty());
 }
 
 #[gpui_kit::test]
@@ -610,48 +519,6 @@ fn insights_without_games_lead_to_following_or_analysis(cx: &mut gpui_kit::TestA
     app.wait_for_page(Page::Friends);
 }
 
-/// A saved title the leaderboard lacks says so and offers everyone back; then titles have their
-/// own column, so every name starts at one place.
-#[gpui_kit::test]
-fn the_leaderboard_lines_up_names_and_offers_everyone_back(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, _lichess) = Harness::signed_in(cx, false);
-    app.cx.update(|cx| {
-        crate::prefs::set(
-            cx,
-            crate::prefs::ViewPreference::LeaderboardTitle(Some("WGM".to_string())),
-        )
-    });
-    app.open("Players");
-    app.click("players-board-all");
-    let starts =
-        [0usize, 1, 2].map(|row| app.find(("players-board-player", row)).bounds().origin.x);
-    assert!(starts.iter().all(|x| *x == starts[0]), "{starts:?}");
-    let shown: String = app.cx.update(|cx| {
-        crate::prefs::get(cx)
-            .leaderboard_title
-            .clone()
-            .unwrap_or_default()
-    });
-    assert_eq!(shown, "all");
-}
-
-/// One title shows only its players, each at their rank in the whole board.
-#[gpui_kit::test]
-fn the_leaderboard_shows_one_title(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, _lichess) = Harness::signed_in(cx, false);
-    app.cx.update(|cx| {
-        crate::prefs::set(
-            cx,
-            crate::prefs::ViewPreference::LeaderboardTitle(Some("GM".to_string())),
-        )
-    });
-    app.open("Players");
-    app.find(("players-board-row", 0usize));
-    app.find(("players-board-row", 3usize));
-    assert!(!app.shows(("players-board-row", 1usize)));
-    assert!(!app.shows(("players-board-row", 2usize)));
-}
-
 /// An open player's buttons are in Quick Pick: a message is written from there.
 #[gpui_kit::test]
 fn a_player_is_messaged_from_quick_pick(cx: &mut gpui_kit::TestAppContext) {
@@ -692,47 +559,6 @@ fn a_player_is_messaged_from_quick_pick(cx: &mut gpui_kit::TestAppContext) {
     app.find("message-send");
 }
 
-/// The search offers the name typed under the field, as Quick Pick does, and Enter looks it up;
-/// an open player has a way back to the leaderboard, which before had none.
-#[gpui_kit::test]
-fn a_player_is_found_and_left_for_the_leaderboard(cx: &mut gpui_kit::TestAppContext) {
-    use gpui_kit::test::TestQueryExt as _;
-    let (mut app, _lichess) = Harness::signed_in(cx, false);
-    app.open("Players");
-    app.click_label("Lichess username");
-    app.type_text("Rival");
-    assert_eq!(
-        app.find("players-match-typed").label(),
-        Some("Look up Rival")
-    );
-    app.cx.update(|cx| {
-        let page =
-            crate::shell::view::<crate::pages::players::PlayersPage>(cx).expect("the Players page");
-        page.update(cx, |page, cx| {
-            page.show_profile(
-                kchess_contracts::types::LichessUser {
-                    username: "Rival".into(),
-                    ..Default::default()
-                },
-                cx,
-            )
-        });
-    });
-    app.click("players-back");
-    app.wait_gone("players-back");
-    app.with_window(|window, _| {
-        let field = window
-            .try_find_by_label("Lichess username")
-            .expect("the field");
-        assert_eq!(field.value().unwrap_or_default(), "");
-    });
-    let open = app.cx.update(|cx| {
-        crate::shell::view::<crate::pages::players::PlayersPage>(cx)
-            .is_some_and(|page| page.read(cx).username().is_some())
-    });
-    assert!(!open, "no player is open");
-}
-
 /// With players followed and none of them playing, Watch's Following tab says so.
 #[gpui_kit::test]
 fn watch_says_when_no_followed_player_is_playing(cx: &mut gpui_kit::TestAppContext) {
@@ -751,25 +577,6 @@ fn watch_says_when_no_followed_player_is_playing(cx: &mut gpui_kit::TestAppConte
         Some(true)
     );
     app.find("watch-friends-none");
-}
-
-/// A leaderboard that could not load says so with Try again, which loads it once Lichess answers.
-#[gpui_kit::test]
-fn a_failed_leaderboard_can_be_tried_again(cx: &mut gpui_kit::TestAppContext) {
-    use std::sync::atomic::Ordering;
-    let (mut app, _lichess) = Harness::signed_in(cx, false);
-    super::fake_lichess::RACING_KINGS_FAILS.store(true, Ordering::SeqCst);
-    app.cx.update(|cx| {
-        crate::prefs::set(
-            cx,
-            crate::prefs::ViewPreference::LeaderboardPerf(Some("racingKings".to_string())),
-        )
-    });
-    app.open("Players");
-    app.find("players-board-retry");
-    super::fake_lichess::RACING_KINGS_FAILS.store(false, Ordering::SeqCst);
-    app.click("players-board-retry");
-    app.find(("players-board-row", 0usize));
 }
 
 /// Follow `name` from the Following page. Following waits while the accounts are busy, as they
