@@ -11,8 +11,8 @@ use kchess_contracts::check::{
     Bounded, OptionalAccount, TeamId, TournamentId, TournamentPassword, Username,
 };
 use kchess_contracts::types::{
-    Reply, TeamStanding, TournamentClock, TournamentDetail, TournamentList, TournamentStanding,
-    TournamentStatus, TournamentSummary, TournamentSystem,
+    Reply, TeamStanding, TournamentDetail, TournamentList, TournamentStanding, TournamentStatus,
+    TournamentSummary, TournamentSystem,
 };
 use kchess_ui_app::live::Live;
 use std::time::{Duration, Instant};
@@ -37,7 +37,7 @@ mod pairings;
 mod swiss;
 mod timeline;
 
-pub(crate) use timeline::event_row;
+use kchess_ui_board::event_rows::control;
 
 /// A finished arena's results are shown this many players a page.
 const RESULTS_PAGE: usize = 25;
@@ -96,14 +96,6 @@ fn system_named(name: &str) -> TournamentSystem {
     } else {
         TournamentSystem::Arena
     }
-}
-
-/// "3+2", "½+0".
-pub fn control(clock: &TournamentClock) -> String {
-    crate::widgets::time_control(
-        clock.limit.as_f64().unwrap_or_default() / 60.,
-        clock.increment.as_f64().unwrap_or_default(),
-    )
 }
 
 /// The tournament open, and what is known of it.
@@ -1061,6 +1053,18 @@ impl PageView for TournamentsPage {
 
     fn hidden(this: &Entity<Self>, _window: &mut Window, cx: &mut App) {
         this.update(cx, |tournaments, _| tournaments.hidden());
+    }
+
+    /// A tournament another page links to (a team's events on Teams).
+    fn follow(
+        &mut self,
+        link: kchess_ui_nav::link::Link,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let kchess_ui_nav::link::Link::Tournament { system, id } = link {
+            self.show_event(system.as_str(), &id, cx);
+        }
     }
 
     fn actions(&self, cx: &App) -> Vec<Action> {

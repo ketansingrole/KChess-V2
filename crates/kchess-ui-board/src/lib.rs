@@ -4,9 +4,10 @@
 //! widgets (`widgets`), the engine's evaluation as they show it (`engine_view`), pictures of a
 //! game (`game_image`), the puzzle database (`puzzle_db`) and the game databases (`game_db`), the
 //! ChatGPT explainer (`ai`), a player's rating history (`rating_history`), the puzzle board
-//! (`puzzle_board`), exporting games (`export`) and finding players (`player_search`). Move and
-//! game sounds (`sound`) and moves said aloud (`voice`) through the microphone (`microphone`) are
-//! `kchess-ui-audio`'s, under the names the pages use here.
+//! (`puzzle_board`), exporting games (`export`), finding players (`player_search`) and a
+//! tournament's row (`event_rows`). Move and game sounds (`sound`) and moves said aloud (`voice`)
+//! through the microphone (`microphone`) are `kchess-ui-audio`'s, under the names the pages use
+//! here.
 //! It depends on the design system (`kchess-ui`), the app's services (`kchess-ui-app`) and the
 //! sounds and voice (`kchess-ui-audio`), never on the app.
 
@@ -32,6 +33,7 @@ pub mod board;
 pub mod broadcast_push;
 pub mod database_target;
 pub mod engine_view;
+pub mod event_rows;
 pub mod export;
 pub mod game;
 pub mod game_db;

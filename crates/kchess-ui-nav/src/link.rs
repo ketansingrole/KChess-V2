@@ -6,6 +6,7 @@
 use gpui_kit::{App, Window};
 use kchess_contracts::types::{
     GameDbStructure, InsightsQuery, LichessGame, MissedTactic, OpeningChoice, Puzzle,
+    TournamentSystem,
 };
 use kchess_domain::variant::Setup;
 use shakmaty::Color;
@@ -65,6 +66,11 @@ pub enum Link {
     PlayFriendFrom(Setup),
     /// A Lichess challenge by its id, on Play on Lichess, to accept or decline.
     Challenge(String),
+    /// A Lichess tournament on Tournaments, by its system (arena or Swiss) and its id.
+    Tournament {
+        system: TournamentSystem,
+        id: String,
+    },
 }
 
 impl Link {
@@ -89,6 +95,7 @@ impl Link {
             Link::PlayComputerFrom(_) => Page::Computer,
             Link::PlayFriendFrom(_) => Page::Local,
             Link::Challenge(_) => Page::Online,
+            Link::Tournament { .. } => Page::Tournaments,
         }
     }
 }
@@ -129,6 +136,13 @@ mod tests {
             (Link::PlayFriendFrom(setup), Page::Local),
             (Link::Challenge("abcdEFGH".into()), Page::Online),
             (Link::Mistakes, Page::Practice),
+            (
+                Link::Tournament {
+                    system: kchess_contracts::types::TournamentSystem::Swiss,
+                    id: "abcdEFGH".into(),
+                },
+                Page::Tournaments,
+            ),
             (Link::YourEndgames(Vec::new()), Page::Practice),
             (
                 Link::TrainOpening(kchess_contracts::types::OpeningChoice {

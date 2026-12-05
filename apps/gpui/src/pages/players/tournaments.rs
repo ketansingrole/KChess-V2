@@ -92,7 +92,7 @@ impl PlayersPage {
                                 entry.rank.as_f64().unwrap_or_default(),
                                 entry.score.as_f64().unwrap_or_default()
                             );
-                            crate::pages::tournaments::event_row(
+                            kchess_ui_board::event_rows::event_row(
                                 ("players-played", index),
                                 event,
                                 Some(detail.into()),
@@ -109,7 +109,7 @@ impl PlayersPage {
                         .iter()
                         .enumerate()
                         .map(|(index, event)| {
-                            crate::pages::tournaments::event_row(
+                            kchess_ui_board::event_rows::event_row(
                                 ("players-organised", index),
                                 event,
                                 None,
