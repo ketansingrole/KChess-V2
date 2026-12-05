@@ -825,7 +825,7 @@ impl PlayersPage {
                     None,
                     RowDetail::NoReview,
                     move |window, cx| {
-                        kchess_board::analysis::open_lichess_game(chosen.clone(), window, cx)
+                        kchess_ui_board::analysis::open_lichess_game(chosen.clone(), window, cx)
                     },
                     palette,
                 )

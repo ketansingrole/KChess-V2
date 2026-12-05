@@ -17,7 +17,6 @@ use kchess_domain::games::local::{self, LocalGame};
 use kchess_domain::games::{Host, Setup};
 use kchess_domain::variant::Variant;
 use kchess_games::history::{self, HistoryPlace, Write};
-use serde_json::{Value, json};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::core::{ClientEvent, CoreClient};
@@ -26,6 +25,28 @@ use crate::wait::{Next, Wait};
 enum Game {
     Computer(ComputerGame),
     Local(LocalGame),
+}
+
+/// How a game ended, as each kind of game tells it.
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+enum Ended<'a> {
+    Computer(kchess_domain::games::computer::Verdict),
+    Local(&'a kchess_domain::records::games::GameEnd),
+}
+
+/// What the game prints after each move: the position, the moves and how it ended.
+#[derive(serde::Serialize)]
+struct Shown<'a> {
+    fen: String,
+    moves: &'a [String],
+    result: Option<Ended<'a>>,
+}
+
+/// What `pgn` prints.
+#[derive(serde::Serialize)]
+struct ShownPgn {
+    pgn: String,
 }
 
 struct Session<'a> {
@@ -69,10 +90,10 @@ impl Session<'_> {
     }
 
     /// The result once the game has ended, as the status line shows it.
-    fn result(&self) -> Option<Value> {
+    fn result(&self) -> Option<Ended<'_>> {
         match &self.game {
-            Game::Computer(game) => game.result().map(|result| json!(result)),
-            Game::Local(game) => game.result().map(|result| json!(result)),
+            Game::Computer(game) => game.result().map(Ended::Computer),
+            Game::Local(game) => game.result().map(Ended::Local),
         }
     }
 
@@ -127,7 +148,11 @@ impl Session<'_> {
     }
 
     fn show(&self) {
-        crate::print(json!({ "fen": self.fen(), "moves": self.moves(), "result": self.result() }));
+        crate::print_json(&Shown {
+            fen: self.fen(),
+            moves: self.moves(),
+            result: self.result(),
+        });
     }
 
     async fn save<C: CoreCall>(&mut self, call: C) -> bool {
@@ -575,7 +600,7 @@ impl Session<'_> {
             "status" => Typed::Refresh,
             "pgn" => {
                 match self.pgn() {
-                    Ok(pgn) => crate::print(json!({ "pgn": pgn })),
+                    Ok(pgn) => crate::print_json(&ShownPgn { pgn }),
                     Err(cause) => eprintln!("{cause}"),
                 }
                 Typed::Skip

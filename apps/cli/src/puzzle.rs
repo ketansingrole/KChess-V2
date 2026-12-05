@@ -7,7 +7,6 @@ use kchess_contracts::types::Puzzle;
 use kchess_domain::position::{play_san, play_uci};
 use kchess_domain::rules::setup_start;
 use kchess_games::puzzle::OnBoard;
-use serde_json::json;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::core::{ClientEvent, CoreClient};
@@ -18,6 +17,40 @@ use crate::wait::{Next, Wait};
 /// checkmate is), and play the opponent's replies.
 pub struct Solving {
     board: OnBoard,
+}
+
+/// Each line the puzzle prints, one JSON object each.
+#[derive(serde::Serialize)]
+#[serde(untagged, rename_all_fields = "camelCase")]
+enum Shown {
+    Start {
+        puzzle: String,
+        #[serde(with = "kchess_domain::js::number")]
+        rating: f64,
+        themes: Vec<String>,
+        fen: String,
+        to_move: &'static str,
+    },
+    Hint {
+        hint: Option<String>,
+    },
+    Solution {
+        solution: Vec<String>,
+        fen: String,
+    },
+    Wrong {
+        #[serde(rename = "move")]
+        played: String,
+        correct: bool,
+    },
+    Right {
+        #[serde(rename = "move")]
+        played: String,
+        correct: bool,
+        reply: Option<String>,
+        solved: bool,
+        fen: String,
+    },
 }
 
 /// What a typed move did.
@@ -130,15 +163,15 @@ pub async fn interactive(
         }
         None => core.request(calls::PuzzleDaily {}).await?,
     };
-    let sent = json!(puzzle);
+    let (id, rating, themes) = (puzzle.id.clone(), puzzle.rating, puzzle.themes.clone());
     let mut solving = Solving::new(puzzle).ok_or("Lichess sent a puzzle KChess could not read.")?;
-    crate::print(json!({
-        "puzzle": sent["id"],
-        "rating": sent["rating"],
-        "themes": sent["themes"],
-        "fen": solving.fen(),
-        "toMove": solving.solver(),
-    }));
+    crate::print_json(&Shown::Start {
+        puzzle: id,
+        rating,
+        themes,
+        fen: solving.fen(),
+        to_move: solving.solver(),
+    });
     let mut wait = Wait::new(events).typed();
     loop {
         let line = match wait.next().await {
@@ -149,27 +182,35 @@ pub async fn interactive(
         let shown = match line.as_str() {
             "" => continue,
             "quit" => break,
-            "hint" => json!({ "hint": solving.hint() }),
+            "hint" => Shown::Hint {
+                hint: solving.hint(),
+            },
             "solution" => {
-                let moves = solving.give_up();
-                json!({ "solution": moves, "fen": solving.fen() })
+                let solution = solving.give_up();
+                Shown::Solution {
+                    solution,
+                    fen: solving.fen(),
+                }
             }
             text => match solving.answer(text) {
                 Answer::Illegal => {
                     eprintln!("Illegal move.");
                     continue;
                 }
-                Answer::Wrong { san } => json!({ "move": san, "correct": false }),
-                Answer::Right { san, reply, solved } => json!({
-                    "move": san,
-                    "correct": true,
-                    "reply": reply,
-                    "solved": solved,
-                    "fen": solving.fen(),
-                }),
+                Answer::Wrong { san } => Shown::Wrong {
+                    played: san,
+                    correct: false,
+                },
+                Answer::Right { san, reply, solved } => Shown::Right {
+                    played: san,
+                    correct: true,
+                    reply,
+                    solved,
+                    fen: solving.fen(),
+                },
             },
         };
-        crate::print(shown);
+        crate::print_json(&shown);
         if solving.solved() {
             break;
         }

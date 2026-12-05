@@ -31,9 +31,9 @@ fn format() -> Result {
 /// they once stopped compiling unnoticed when the pages they drive changed. Then the app as it
 /// ships, without `embedded-core` or the tests' features. The first run unifies `bench`, which
 /// turns `embedded-core` on, and the tests' `test-support` into every UI crate, so the app as it
-/// ships was otherwise built only by packaging and never linted: `kchess-app`'s shipped code once
+/// ships was otherwise built only by packaging and never linted: `kchess-ui-app`'s shipped code once
 /// failed clippy unseen on `main`. After the first run it takes 5 s with the UI crates to check,
-/// 2–3 s after a one-file edit in `kchess-app` (this Mac, 2026-12-03).
+/// 2–3 s after a one-file edit in `kchess-ui-app` (this Mac, 2026-12-03).
 fn clippy_workspace() -> Result {
     run(
         "cargo",
@@ -1148,7 +1148,7 @@ mod tests {
             assert!(is_packaging(file, &modules), "{file}");
         }
         for file in [
-            "crates/kchess-explorer/src/lib.rs",
+            "crates/kchess-ui-explorer/src/lib.rs",
             "tooling/xtask/src/bench.rs",
             "docs/releasing.md",
             ".github/workflows/fuzz.yml",
@@ -1395,22 +1395,22 @@ checksum = "aa"
         assert_eq!(
             select(&scopes, &packages),
             Selection::Packages(vec![
-                "kchess-analysis".to_string(),
-                "kchess-app".to_string(),
-                "kchess-audio".to_string(),
-                "kchess-board".to_string(),
-                "kchess-database".to_string(),
-                "kchess-explorer".to_string(),
                 APP.to_string(),
-                "kchess-history".to_string(),
-                "kchess-home".to_string(),
-                "kchess-local".to_string(),
-                "kchess-nav".to_string(),
-                "kchess-practice".to_string(),
-                "kchess-puzzles".to_string(),
-                "kchess-studies".to_string(),
+                "kchess-page-analysis".to_string(),
+                "kchess-page-database".to_string(),
+                "kchess-page-history".to_string(),
+                "kchess-page-home".to_string(),
+                "kchess-page-local".to_string(),
+                "kchess-page-practice".to_string(),
+                "kchess-page-puzzles".to_string(),
+                "kchess-page-studies".to_string(),
+                "kchess-page-watch".to_string(),
                 "kchess-ui".to_string(),
-                "kchess-watch".to_string()
+                "kchess-ui-app".to_string(),
+                "kchess-ui-audio".to_string(),
+                "kchess-ui-board".to_string(),
+                "kchess-ui-explorer".to_string(),
+                "kchess-ui-nav".to_string()
             ])
         );
     }
@@ -1435,7 +1435,7 @@ checksum = "aa"
         let roots = unwrap_free_roots(&metadata);
         for expected in [
             "crates/kchess-core/src/lib.rs",
-            "crates/kchess-board/src/lib.rs",
+            "crates/kchess-ui-board/src/lib.rs",
             "crates/kchess-service/src/bin/kchess-service.rs",
             "apps/cli/src/main.rs",
             "crates/kchess-voice/src/main.rs",
@@ -1476,20 +1476,20 @@ checksum = "aa"
             [
                 APP,
                 "kchess-ui",
-                "kchess-app",
-                "kchess-audio",
-                "kchess-board",
-                "kchess-nav",
-                "kchess-explorer",
-                "kchess-analysis",
-                "kchess-puzzles",
-                "kchess-history",
-                "kchess-database",
-                "kchess-home",
-                "kchess-local",
-                "kchess-practice",
-                "kchess-studies",
-                "kchess-watch",
+                "kchess-ui-app",
+                "kchess-ui-audio",
+                "kchess-ui-board",
+                "kchess-ui-nav",
+                "kchess-ui-explorer",
+                "kchess-page-analysis",
+                "kchess-page-puzzles",
+                "kchess-page-history",
+                "kchess-page-database",
+                "kchess-page-home",
+                "kchess-page-local",
+                "kchess-page-practice",
+                "kchess-page-studies",
+                "kchess-page-watch",
                 "xtask",
                 "kchess-standin"
             ]

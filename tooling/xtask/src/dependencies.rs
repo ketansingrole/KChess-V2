@@ -1,7 +1,7 @@
 //! Every dependency a member's manifest lists is named in its Rust: a crate left behind when the
 //! code using it moved still compiled and linked into every build (the app kept `resvg`, `image`
 //! and `getrandom` after the code drawing a game's picture and drawing a Chess960 start had moved
-//! to `kchess-board` and `kchess-games`; the command line kept `kchess-core`). `cargo machete`
+//! to `kchess-ui-board` and `kchess-games`; the command line kept `kchess-core`). `cargo machete`
 //! finds the same from the same reading: a crate is used when its name is a path's first segment
 //! (`serde::`, `use serde`) somewhere in the member's sources.
 
@@ -143,13 +143,98 @@ mod tests {
         assert!(names("let x = serde_json::json!({});", "serde_json"));
         assert!(names("use futures;", "futures"));
         assert!(!names("use serde_json::Value;", "serde"));
-        assert!(!names("kchess_board::image::draw()", "image"));
+        assert!(!names("kchess_ui_board::image::draw()", "image"));
         assert!(!names("// an image of the board", "image"));
         assert_eq!(
             dependencies(
                 "[dependencies]\nserde.workspace = true\n# a note\nimage = { version = \"0.25\" }\n\n[target.'cfg(windows)'.dependencies]\nwindows = \"0.61\"\n[lints]\nworkspace = true\n"
             ),
             ["serde", "image", "windows"]
+        );
+    }
+
+    /// The features `features` turn on in a package whose feature table is `table`, its own
+    /// features followed through (`real-core` turns on `test-support`).
+    fn closure(table: &serde_json::Value, features: &[String]) -> Vec<String> {
+        let mut on: Vec<String> = features.to_vec();
+        let mut next = 0;
+        while next < on.len() {
+            for entry in table[&on[next]].as_array().into_iter().flatten() {
+                if let Some(feature) = entry.as_str()
+                    && !feature.contains(['/', ':'])
+                    && !on.iter().any(|known| known == feature)
+                {
+                    on.push(feature.to_string());
+                }
+            }
+            next += 1;
+        }
+        on
+    }
+
+    /// What a member's `test-support` feature turns on in its dependencies, its own tests turn on
+    /// too. Its `cfg(any(test, feature = "test-support"))` code builds in both, and calls into
+    /// what those dependencies build only under their own `test-support`: `kchess-ui-board`'s
+    /// puzzle board heard a phrase through `kchess-ui-audio`'s, which its tests never turned on.
+    /// A workspace run unifies the features, so only `cargo test -p kchess-ui-board` failed to
+    /// compile.
+    #[test]
+    fn a_members_tests_turn_on_what_its_test_support_does() {
+        let text = crate::util::output(
+            "cargo",
+            &["metadata", "--no-deps", "--format-version", "1", "--locked"],
+        )
+        .expect("cargo metadata");
+        let metadata: serde_json::Value = serde_json::from_str(&text).expect("its JSON");
+        let packages = metadata["packages"].as_array().expect("its packages");
+        let table = |name: &str| {
+            packages
+                .iter()
+                .find(|package| package["name"] == name)
+                .map(|package| package["features"].clone())
+        };
+        let mut missing = Vec::new();
+        for package in packages {
+            let name = package["name"].as_str().expect("a name");
+            let wanted = package["features"]["test-support"]
+                .as_array()
+                .into_iter()
+                .flatten();
+            for entry in wanted.filter_map(|entry| entry.as_str()) {
+                let Some((dependency, feature)) = entry.split_once('/') else {
+                    continue;
+                };
+                let dependency = dependency.trim_end_matches('?');
+                let Some(features) = table(dependency) else {
+                    continue;
+                };
+                let mut asked = Vec::new();
+                for listed in package["dependencies"].as_array().into_iter().flatten() {
+                    let named = listed["rename"].as_str().or(listed["name"].as_str());
+                    let built = listed["kind"].is_null() || listed["kind"] == "dev";
+                    if named == Some(dependency) && built {
+                        if listed["uses_default_features"] == true {
+                            asked.push("default".to_string());
+                        }
+                        asked.extend(
+                            listed["features"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|feature| feature.as_str())
+                                .map(str::to_string),
+                        );
+                    }
+                }
+                if !closure(&features, &asked).iter().any(|on| on == feature) {
+                    missing.push(format!("{name}: {dependency}/{feature}"));
+                }
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "a member's tests build its test-support code without what that code calls: turn \
+             these on in its [dev-dependencies]: {missing:?}"
         );
     }
 }

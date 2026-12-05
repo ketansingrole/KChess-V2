@@ -1,6 +1,10 @@
 //! A frontend's `CoreHandle` on the shared core, against a stand-in core on a real local socket:
 //! what it sends the core, what it hands on, and how it reconnects when the core stops.
 
+#![allow(
+    clippy::disallowed_types,
+    reason = "tests write their fixtures as JSON"
+)]
 #![cfg(unix)]
 
 use std::path::Path;
@@ -201,10 +205,7 @@ async fn an_answered_call_is_not_cancelled() {
     };
     let answer = Frame::Result {
         id,
-        value: Some(json!(1)),
-        error: None,
-        kind: None,
-        aborted: false,
+        answer: Ok(json!(1)).into(),
     };
     write_frame(&mut stream, &answer).await.expect("answer");
     assert_eq!(calling.await.expect("joined"), Ok(json!(1)));

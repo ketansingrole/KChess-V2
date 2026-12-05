@@ -296,7 +296,10 @@ impl InsightsPage {
             }),
         );
         // A player's games downloaded, or their database deleted, changes what can be chosen.
-        let databases = cx.global::<kchess_board::game_db::GameDbHandle>().0.clone();
+        let databases = cx
+            .global::<kchess_ui_board::game_db::GameDbHandle>()
+            .0
+            .clone();
         subscriptions.push(cx.observe_in(&databases, window, |this, _, window, cx| {
             this.sync_accounts(window, cx)
         }));
@@ -326,7 +329,7 @@ impl InsightsPage {
     fn sources(cx: &App) -> Vec<(String, String)> {
         let accounts = crate::accounts::handle(cx).read(cx);
         let players = cx
-            .global::<kchess_board::game_db::GameDbHandle>()
+            .global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)
@@ -766,7 +769,7 @@ fn structure_parts(
             .iter()
             .enumerate()
             .map(|(index, line)| {
-                let name = kchess_database::structure_name(line.structure);
+                let name = kchess_page_database::structure_name(line.structure);
                 let row =
                     widgets::result_row(name.to_string(), None, record(&line.record), palette);
                 let Some(own) = own else {
@@ -780,7 +783,7 @@ fn structure_parts(
                     row,
                     palette,
                     move |window, cx| {
-                        kchess_database::games_with_structure(
+                        kchess_page_database::games_with_structure(
                             own.clone(),
                             player.clone(),
                             structure,
@@ -847,7 +850,7 @@ fn tactic_parts(
                 row,
                 palette,
                 move |window, cx| {
-                    kchess_practice::practise_tactic(query.clone(), tactic, window, cx)
+                    kchess_page_practice::practise_tactic(query.clone(), tactic, window, cx)
                 },
             )
         })
@@ -873,7 +876,11 @@ fn endgame_parts(
             .outline()
             .label("Get the tablebases")
             .on_click(|_, window, cx| {
-                kchess_nav::shell::open_settings(kchess_nav::sections::Section::Storage, window, cx)
+                kchess_ui_nav::shell::open_settings(
+                    kchess_ui_nav::sections::Section::Storage,
+                    window,
+                    cx,
+                )
             });
         return vec![("Endgames", vec![h_flex().child(get).into_any_element()])];
     }
@@ -898,7 +905,9 @@ fn endgame_parts(
                     format!("{}: {let_go} let go", line.material),
                     row,
                     palette,
-                    move |window, cx| kchess_practice::your_endgames(positions.clone(), window, cx),
+                    move |window, cx| {
+                        kchess_page_practice::your_endgames(positions.clone(), window, cx)
+                    },
                 )
             })
             .collect()
@@ -1061,7 +1070,7 @@ impl Render for InsightsPage {
             let own = match self.player_database() {
                 Some(database) => Some(database.to_string()),
                 None => cx
-                    .global::<kchess_board::game_db::GameDbHandle>()
+                    .global::<kchess_ui_board::game_db::GameDbHandle>()
                     .0
                     .read(cx)
                     .databases(cx)
@@ -1131,7 +1140,7 @@ impl InsightsPage {
                     .by_speed
                     .iter()
                     .map(|entry| {
-                        let name = Speed::label_of(&entry.speed);
+                        let name = entry.speed.label();
                         (name.to_string(), record(&entry.record))
                     })
                     .collect(),

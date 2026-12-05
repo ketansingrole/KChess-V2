@@ -4,19 +4,51 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
+#[expect(
+    clippy::disallowed_types,
+    reason = "the typed calls' plumbing: arguments and answers travel as JSON"
+)]
 mod api;
+#[expect(
+    clippy::disallowed_types,
+    reason = "the wire check reads what a caller sent as JSON, before it has a type"
+)]
 pub mod check;
+#[expect(
+    clippy::disallowed_types,
+    reason = "core_api! declares the plumbing that turns JSON into typed calls"
+)]
 pub mod core_api;
 pub mod defaults;
 pub mod error;
+#[expect(
+    clippy::disallowed_types,
+    reason = "an event travels as its name and a JSON payload"
+)]
 pub mod events;
+#[expect(
+    clippy::disallowed_types,
+    reason = "a host request and its reply travel as JSON"
+)]
 pub mod host;
+pub mod setting_key;
 pub mod types;
 pub mod voice;
+#[expect(
+    clippy::disallowed_types,
+    reason = "the wire schema is a JSON Schema document, written and read as JSON"
+)]
 pub mod wire;
 
 pub use core_api::calls;

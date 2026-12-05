@@ -4,7 +4,7 @@
 use super::*;
 
 /// Why engine help is held back now (`OnlineState::pause`), as the board and the pages know it.
-pub use kchess_board::live_game::Pause;
+pub use kchess_ui_board::live_game::Pause;
 
 /// The first wait before a failed check for a game in progress is tried again, and the longest.
 pub(super) const RECHECK_FIRST: Duration = Duration::from_secs(15);

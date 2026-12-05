@@ -186,10 +186,10 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
   `_subscriptions: Vec<Subscription>` field.
 - A spawned closure holds `WeakEntity` (`cx.spawn(async move |this, cx| …)`): the view may close
   before it resumes, so its `update` returns `Err`, which is expected and is the one result that may
-  go unread (`.ok()`). Every other failure is returned or logged: `kchess_app::log::ResultExt`
+  go unread (`.ok()`). Every other failure is returned or logged: `kchess_ui_app::log::ResultExt`
   (`.log_err()`, `.warn_on_err()`) logs it with its file and line, never `let _ =`. A page loads
-  from the core through `kchess_app::loading::Loading` (`load`, or `start` and `settle`), or,
-  for what it shows from the profile, `kchess_app::live::Live` (GUARDRAILS.md): the
+  from the core through `kchess_ui_app::loading::Loading` (`load`, or `start` and `settle`), or,
+  for what it shows from the profile, `kchess_ui_app::live::Live` (GUARDRAILS.md): the
   latest request's answer alone counts, and a failure it shows is logged too; a failure shown
   outside one goes through `loading::failure`.
 - A kit button is at least `.small()` (24 px): `.xsmall()` is 20 px, too small a target, and
@@ -224,12 +224,20 @@ before, `// gpui-lints: allow(<lint>) <reason>`.
   share a core.
 - Frontends call the core with typed calls (`kchess_contracts::calls`, `AppCore::request`). A
   call by name (`call("…")`) is only for the plumbing in `core.rs`; xtask's `boundaries` test
-  refuses it elsewhere. An answer is `Value` until a caller reads it as a contract type: give it
-  that type in its `core_api!` declaration when you do.
+  refuses it elsewhere. Every method's answer has its contract type in `core_api!`.
+- Data that crosses the core boundary, and data a frontend reads, has a type: a contract type
+  (`kchess_contracts::types`), or a struct of the frontend's own for what it prints or keeps,
+  never a `serde_json::Value` read by key or a `json!({ … })` built by hand. Clippy refuses
+  `serde_json::Value` (`disallowed-types`, `clippy.toml`); it cannot refuse `json!` or
+  `serde_json::Map`, which schemars' derive expands to, so review keeps those out. JSON stays only
+  where it is the right type: transport frames, `call`'s pass-through, serde plumbing and the
+  crates whose job is JSON (the core, the domain's stored documents, the stand-in Lichess), each
+  allowed at its crate root with its reason. A use elsewhere that must stay says why on it with
+  `#[expect(clippy::disallowed_types, reason = "…")]`; tests allow it at the crate's root.
 - Frontends import `CoreError`, `ErrorKind` and `Level` from `kchess-contracts`. Only the files
   that start, configure or host the core name `kchess_core`: xtask's `boundaries` test holds the
   list (`tooling/xtask/src/boundaries.rs`, run by CI). Add to it only for host wiring, never to
-  reach a service. The app's own HTTP is the updater (`updates.rs`, which replaces the app) and
+  reach a service. The app's own HTTP is the updater (`crates/kchess-updater`, which replaces the app) and
   Lichess's pictures (`remote_image.rs`), neither with a login; any other download (the engine,
   the puzzle database, the voice model) is a core method with a progress event.
 - Pure chess and training rules live in `crates/kchess-domain`, called as typed functions;

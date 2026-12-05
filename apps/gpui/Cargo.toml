@@ -33,32 +33,32 @@ kchess-games.workspace = true
 kchess-contracts.workspace = true
 # The design system: the theme, motion and the chart (`crates/kchess-ui`).
 kchess-ui.workspace = true
-# The app's services: the core as the app holds it, Settings, preferences, the log (`crates/kchess-app`).
-kchess-app.workspace = true
-# The board and the games on it (`crates/kchess-board`).
-kchess-board.workspace = true
-# The pages as the shell drives them (`crates/kchess-nav`).
-kchess-nav.workspace = true
-# The opening explorer and tablebases (`crates/kchess-explorer`).
-kchess-explorer.workspace = true
-# The Puzzles page (`crates/kchess-puzzles`).
-kchess-puzzles.workspace = true
-# The History page (`crates/kchess-history`).
-kchess-history.workspace = true
-# The Analysis page (`crates/kchess-analysis`).
-kchess-analysis.workspace = true
-# The Database page (`crates/kchess-database`).
-kchess-database.workspace = true
-# The Home page (`crates/kchess-home`).
-kchess-home.workspace = true
-# The Over the board page (`crates/kchess-local`).
-kchess-local.workspace = true
-# The Practice page (`crates/kchess-practice`).
-kchess-practice.workspace = true
-# The Studies page (`crates/kchess-studies`).
-kchess-studies.workspace = true
-# The Watch page (`crates/kchess-watch`).
-kchess-watch.workspace = true
+# The app's services: the core as the app holds it, Settings, preferences, the log (`crates/kchess-ui-app`).
+kchess-ui-app.workspace = true
+# The board and the games on it (`crates/kchess-ui-board`).
+kchess-ui-board.workspace = true
+# The pages as the shell drives them (`crates/kchess-ui-nav`).
+kchess-ui-nav.workspace = true
+# The opening explorer and tablebases (`crates/kchess-ui-explorer`).
+kchess-ui-explorer.workspace = true
+# The Puzzles page (`crates/kchess-page-puzzles`).
+kchess-page-puzzles.workspace = true
+# The History page (`crates/kchess-page-history`).
+kchess-page-history.workspace = true
+# The Analysis page (`crates/kchess-page-analysis`).
+kchess-page-analysis.workspace = true
+# The Database page (`crates/kchess-page-database`).
+kchess-page-database.workspace = true
+# The Home page (`crates/kchess-page-home`).
+kchess-page-home.workspace = true
+# The Over the board page (`crates/kchess-page-local`).
+kchess-page-local.workspace = true
+# The Practice page (`crates/kchess-page-practice`).
+kchess-page-practice.workspace = true
+# The Studies page (`crates/kchess-page-studies`).
+kchess-page-studies.workspace = true
+# The Watch page (`crates/kchess-page-watch`).
+kchess-page-watch.workspace = true
 # The menu bar or system tray icon and the login entry (`src/background.rs`).
 kchess-background.workspace = true
 # Pinned: a newer gpui-kit requires a newer gpui-pre than the patched copy in vendor/gpui-pre
@@ -77,14 +77,11 @@ rust-embed = "8"
 jiff = "1.0"
 # The Downloads folder exports start in.
 dirs = "7"
-# App updates: the release feed and its packages (the core's HTTP client), checked against the
-# release's SHA-256 sums; both already in Cargo.lock through the core.
-reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "json", "http2", "gzip"] }
-sha2 = { version = "0.11", default-features = false }
-# Small updates: the next release rebuilt from the installed files (`updates/patch.rs`), and a
-# .deb of them for the package manager (tar, already in Cargo.lock through the tooling).
+# App updates: fetching, checking and installing them (`crates/kchess-updater`), which
+# `updates.rs` drives from Settings.
+kchess-updater.workspace = true
+# The repository releases come from, the release key's format and the release notes.
 kchess-delta.workspace = true
-tar = { version = "0.4", default-features = false }
 # Desktop notifications while KChess is in the background (already in Cargo.lock through GPUI).
 notify-rust = "4.18"
 kchess-hack = { version = "0.1", path = "../../crates/kchess-hack" }
@@ -96,10 +93,8 @@ workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSData", "NSBundle"] }
-# Swapping an update's bundle with the installed one in one step (`renamex_np` behind rustix's
-# safe `renameat_with`), and the benchmark's CPU time and peak memory (`getrusage` behind nix's
-# safe wrapper); both already in Cargo.lock.
-rustix = { version = "1", features = ["fs"] }
+# The benchmark's CPU time and peak memory (`getrusage` behind nix's safe wrapper); already in
+# Cargo.lock.
 nix = { version = "0.32", default-features = false, features = ["resource"] }
 # The Dock icon: NSApplication's icon image.
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSImage", "NSResponder", "NSAccessibility"] }
@@ -127,34 +122,32 @@ embed-resource = "3"
 # its fixtures (`kchess_core::puzzles`).
 kchess-service.workspace = true
 kchess-core.workspace = true
-# The updater tests' signed checksums, as base64 (already in Cargo.lock through the core).
-base64 = "0.23"
 # A `.zip` of PGN files for the Database page's import (already in Cargo.lock through the core).
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # A `.pgn.bz2` (FICS's games) for the Database page's import (already in Cargo.lock through the
 # core).
 bzip2 = "0.6"
 # The slow calls a frame made, which the end-to-end tests fail on (`slow_calls::drawing`).
-kchess-app = { workspace = true, features = ["test-support"] }
+kchess-ui-app = { workspace = true, features = ["test-support"] }
 # The sounds played and the board images kept, which the end-to-end tests read, and the pages'
 # test app on a real core (`online::tests`).
-kchess-board = { workspace = true, features = ["real-core"] }
+kchess-ui-board = { workspace = true, features = ["real-core"] }
 # The Puzzles page's board and puzzle, which the end-to-end tests read.
-kchess-puzzles = { workspace = true, features = ["test-support"] }
+kchess-page-puzzles = { workspace = true, features = ["test-support"] }
 # The History page's Lichess list, which the end-to-end tests read.
-kchess-history = { workspace = true, features = ["test-support"] }
-kchess-analysis = { workspace = true, features = ["test-support"] }
-kchess-database = { workspace = true, features = ["test-support"] }
+kchess-page-history = { workspace = true, features = ["test-support"] }
+kchess-page-analysis = { workspace = true, features = ["test-support"] }
+kchess-page-database = { workspace = true, features = ["test-support"] }
 # The Home page's Lichess activity card, which the end-to-end tests read.
-kchess-home = { workspace = true, features = ["test-support"] }
+kchess-page-home = { workspace = true, features = ["test-support"] }
 # The Over the board page's turned faces and saved game, which the end-to-end tests read.
-kchess-local = { workspace = true, features = ["test-support"] }
+kchess-page-local = { workspace = true, features = ["test-support"] }
 # The Practice page's trainers, which the end-to-end tests read.
-kchess-practice = { workspace = true, features = ["test-support"] }
+kchess-page-practice = { workspace = true, features = ["test-support"] }
 # The Studies page's grid and summaries, which the end-to-end tests read.
-kchess-studies = { workspace = true, features = ["test-support"] }
+kchess-page-studies = { workspace = true, features = ["test-support"] }
 # The Watch page's channels and broadcasts, which the end-to-end tests read.
-kchess-watch = { workspace = true, features = ["test-support"] }
+kchess-page-watch = { workspace = true, features = ["test-support"] }
 # Headless windows for the rendering regressions (`#[gpui_kit::test]`).
 gpui-kit = { version = "=0.12.0", features = ["test-support"] }
 # A fresh profile per end-to-end test (`src/e2e`).
@@ -166,8 +159,6 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 # loopback server the stand-in Chess.com answers through (`src/e2e/fake_chesscom.rs`).
 kchess-standin.workspace = true
 kchess-testkit.workspace = true
-# Release keys that sign the updater tests' checksums (`src/updates/tests.rs`).
-ring = "0.17"
 # A profile document the core cannot read, written beside the running core (`src/e2e`); the
 # core's own version, already in Cargo.lock.
 rusqlite = { version = "0.43", features = ["bundled"] }

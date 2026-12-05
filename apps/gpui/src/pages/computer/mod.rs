@@ -4,7 +4,6 @@
 //! unfinished game in the profile, to resume it.
 
 use crate::pages::PageView;
-use kchess_app::log::ResultExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, Fen, Moves};
 use kchess_contracts::types::{
@@ -13,7 +12,8 @@ use kchess_contracts::types::{
 use kchess_domain::games::archive::Snapshot;
 use kchess_domain::training::clock::format_clock;
 use kchess_domain::variant::{Setup, Variant};
-use kchess_nav::link::Link;
+use kchess_ui_app::log::ResultExt as _;
+use kchess_ui_nav::link::Link;
 use std::time::Instant;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -695,8 +695,8 @@ impl ComputerPage {
             Opponent::Engine => level(),
         };
         let game = self.played_game(&engine);
-        kchess_board::analysis::open(
-            kchess_board::analysis::Open::Played { game, review: true },
+        kchess_ui_board::analysis::open(
+            kchess_ui_board::analysis::Open::Played { game, review: true },
             window,
             cx,
         );
@@ -1277,5 +1277,5 @@ pub fn play_level(level: &str, color: &'static str, window: &mut Window, cx: &mu
 /// Play Stockfish (Fairy-Stockfish in another variant) from a setup's position, as the side to
 /// move. A position that cannot be played only opens the page.
 pub fn play_from(setup: Setup, window: &mut Window, cx: &mut App) {
-    kchess_nav::link::follow(Link::PlayComputerFrom(setup), window, cx);
+    kchess_ui_nav::link::follow(Link::PlayComputerFrom(setup), window, cx);
 }

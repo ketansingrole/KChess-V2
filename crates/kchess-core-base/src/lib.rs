@@ -5,6 +5,10 @@
 
 // A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![allow(
+    clippy::disallowed_types,
+    reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; what it answers is typed by `core_api!`"
+)]
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
@@ -14,6 +18,7 @@ pub mod capabilities;
 pub mod connection;
 pub mod disk;
 pub mod download;
+pub mod external_engine;
 pub mod host;
 pub mod ids;
 pub mod loopback;

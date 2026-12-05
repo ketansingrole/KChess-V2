@@ -1,6 +1,13 @@
 //! KChess as a GPUI Kit application over the Rust core: the profile's games, settings and
 //! accounts, drawn natively.
 
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
 // A Windows GUI program: release builds open no console window beside the app (logs go to the
 // profile's log file). Debug builds keep the console for `cargo run` output.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -13,6 +20,10 @@ mod activity;
 mod assets;
 mod background;
 #[cfg(feature = "bench")]
+#[expect(
+    clippy::disallowed_types,
+    reason = "the benchmark writes its report as JSON for the tools that compare runs"
+)]
 mod bench;
 mod core;
 mod dock_icon;
@@ -44,20 +55,20 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 // The design system (`crates/kchess-ui`), under the names the app's modules use.
 use kchess_ui::{chart, dates, motion, name_dialog, quick_pick};
-// The app's services (`crates/kchess-app`), under the names the app's modules use.
-use kchess_app::{
+// The app's services (`crates/kchess-ui-app`), under the names the app's modules use.
+use kchess_ui_app::{
     accounts, lichess_engines, loading, log, network, played, prefs, quit, reviews, settings,
     slow_calls, studies, timer,
 };
-// The board and the games on it (`crates/kchess-board`).
-use kchess_board::{
+// The board and the games on it (`crates/kchess-ui-board`).
+use kchess_ui_board::{
     ai, board, engine_view, export, game, game_db, microphone, notation, player_search,
     position_engine, puzzle_db, rating_history, room, sound, voice, widgets,
 };
-// The pages as the shell drives them (`crates/kchess-nav`).
-use kchess_nav::{part, play_layout, swipe};
-// The opening explorer and tablebases (`crates/kchess-explorer`).
-use kchess_explorer as explorer;
+// The pages as the shell drives them (`crates/kchess-ui-nav`).
+use kchess_ui_nav::{part, play_layout, swipe};
+// The opening explorer and tablebases (`crates/kchess-ui-explorer`).
+use kchess_ui_explorer as explorer;
 
 fn main() {
     pages::register_pages();
@@ -111,7 +122,7 @@ fn main() {
             return;
         }
         // From here on a quit removes the mark: an exit before it is not a crash.
-        kchess_app::crashes::watch(&data_dir, &updates::current_version());
+        kchess_ui_app::crashes::watch(&data_dir, &updates::current_version());
         cx.on_app_quit(quit::quit).detach();
         dock_icon::apply(cx);
         startup::start(cx);
@@ -134,7 +145,7 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
     let library = &library;
     settings::init(settings, themes, cx);
     prefs::start(view_preferences, cx);
-    kchess_app::notifications::init(cx);
+    kchess_ui_app::notifications::init(cx);
     let profile_dir = profile::data_dir().unwrap_or_default();
     interface_zoom::init(&profile_dir, cx);
     window_state::init(&profile_dir, cx);

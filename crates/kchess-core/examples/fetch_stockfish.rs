@@ -6,6 +6,11 @@
 //!
 //! cargo run --release -p kchess-core --example fetch_stockfish -- <folder>
 
+#![allow(
+    clippy::disallowed_types,
+    reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; what it answers is typed by `core_api!`"
+)]
+
 use kchess_contracts::CoreEvent;
 use std::path::PathBuf;
 use std::process::ExitCode;

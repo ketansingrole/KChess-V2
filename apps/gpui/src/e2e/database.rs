@@ -202,9 +202,9 @@ fn an_imports_progress_follows_the_core_with_a_database_shown(cx: &mut gpui_kit:
 /// arrive was shown.
 #[gpui_kit::test]
 fn an_earlier_status_read_does_not_undo_a_rename_elsewhere(cx: &mut gpui_kit::TestAppContext) {
-    use kchess_board::game_db::GameDbHandle;
     use kchess_contracts::calls::{GameDbRename, GameDbStatus};
     use kchess_contracts::check::{DatabaseId, DatabaseName};
+    use kchess_ui_board::game_db::GameDbHandle;
     let mut app = Harness::start(cx);
     app.open("Game database");
     import_games(&mut app);
@@ -244,10 +244,10 @@ fn an_earlier_status_read_does_not_undo_a_rename_elsewhere(cx: &mut gpui_kit::Te
 /// Manage, which renames too.
 #[gpui_kit::test]
 fn a_database_is_renamed_unless_another_has_the_name(cx: &mut gpui_kit::TestAppContext) {
-    use kchess_board::game_db::GameDbHandle;
     use kchess_contracts::calls::GameDbImport;
     use kchess_contracts::check::{DatabaseName, PgnFilePath};
     use kchess_contracts::types::ProfileArea;
+    use kchess_ui_board::game_db::GameDbHandle;
     let mut app = Harness::start(cx);
     import_games(&mut app);
     let files = tempfile::tempdir().expect("a folder for the file");
@@ -314,7 +314,7 @@ fn the_databases_are_listed_with_their_size_to_manage(cx: &mut gpui_kit::TestApp
     app.find("database-manage");
     import_games(&mut app);
     let bytes = app.cx.update(|cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)[0]
@@ -434,7 +434,7 @@ fn a_bzip2_pgn_file_dropped_on_the_page_is_imported(cx: &mut gpui_kit::TestAppCo
     );
     app.wait_for_app("its database, named after the file", |cx| {
         let db = cx
-            .global::<kchess_board::game_db::GameDbHandle>()
+            .global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx);
         db.databases(cx)
@@ -499,7 +499,7 @@ fn an_archive_of_pgn_files_dropped_on_the_page_is_imported(cx: &mut gpui_kit::Te
     let names = |app: &mut Harness| -> Vec<String> {
         app.with_window(|_, cx| {
             let mut names: Vec<String> = cx
-                .global::<kchess_board::game_db::GameDbHandle>()
+                .global::<kchess_ui_board::game_db::GameDbHandle>()
                 .0
                 .read(cx)
                 .databases(cx)
@@ -517,7 +517,7 @@ fn an_archive_of_pgn_files_dropped_on_the_page_is_imported(cx: &mut gpui_kit::Te
         include_bytes!("../../../../crates/kchess-core-gamedb/src/gamedb/fixtures/many.7z");
     let _folder = app.drop_file("Lumbra OTB Elite.7z", packed);
     app.wait_for_app("the 7z's database", |cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)
@@ -539,7 +539,7 @@ fn a_players_games_are_downloaded_to_prepare_against_them(cx: &mut gpui_kit::Tes
     app.fill_in_dialog("Username", "Nobody_Here");
     app.click("player-download");
     app.wait_for_app("the refusal", |cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .error(cx)
@@ -559,7 +559,7 @@ fn a_players_games_are_downloaded_to_prepare_against_them(cx: &mut gpui_kit::Tes
     );
     app.wait_for_app("their database, made from the request", |cx| {
         let db = cx
-            .global::<kchess_board::game_db::GameDbHandle>()
+            .global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx);
         db.databases(cx).len() == 1
@@ -615,7 +615,7 @@ fn the_player_download_offers_names_to_pick(cx: &mut gpui_kit::TestAppContext) {
     app.fill_in_dialog("Username", SCOUTED);
     app.press("enter");
     app.wait_for_app("their database", |cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)
@@ -653,7 +653,7 @@ fn the_broadcast_games_are_downloaded_and_listed(cx: &mut gpui_kit::TestAppConte
     );
     app.wait_for_app("the archive's attribution", |cx| {
         let db = cx
-            .global::<kchess_board::game_db::GameDbHandle>()
+            .global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx);
         db.databases(cx).iter().any(|info| {
@@ -674,6 +674,22 @@ fn the_broadcast_games_are_downloaded_and_listed(cx: &mut gpui_kit::TestAppConte
     });
 }
 
+/// Every test's disk has room, whatever the disk running it has: one filled by a build made a
+/// download ask first, and the test waited for an answer it never gave.
+#[gpui_kit::test]
+fn a_test_has_room_whatever_the_real_disk_has(cx: &mut gpui_kit::TestAppContext) {
+    let app = Harness::start(cx);
+    let free = app.cx.update(|cx| {
+        cx.try_global::<kchess_ui_board::room::PinnedFreeSpace>()
+            .map(|pinned| pinned.0)
+    });
+    let broadcasts = 100 * 1024 * 1024 * 1024;
+    assert_eq!(
+        kchess_ui_board::room::short_of_room(free, Some(broadcasts)),
+        None
+    );
+}
+
 /// With the disk almost full, a download asks first, saying how much is free: Cancel leaves
 /// everything as it was, and Download anyway downloads.
 #[gpui_kit::test]
@@ -683,7 +699,7 @@ fn a_download_asks_first_when_the_disk_is_almost_full(cx: &mut gpui_kit::TestApp
     app.open("Game database");
     // The disk then reads as having 1 GB free.
     app.cx
-        .update(|cx| cx.set_global(kchess_board::room::PinnedFreeSpace(1024 * 1024 * 1024)));
+        .update(|cx| cx.set_global(kchess_ui_board::room::PinnedFreeSpace(1024 * 1024 * 1024)));
     add_games(&mut app, "Engine games · 27 MB");
     app.wait_for("the warning", |window, _| {
         window.try_find_by_label("Download anyway").is_some()
@@ -694,7 +710,7 @@ fn a_download_asks_first_when_the_disk_is_almost_full(cx: &mut gpui_kit::TestApp
     });
     assert!(
         app.cx.update(|cx| !cx
-            .global::<kchess_board::game_db::GameDbHandle>()
+            .global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .busy(cx)),
@@ -704,7 +720,7 @@ fn a_download_asks_first_when_the_disk_is_almost_full(cx: &mut gpui_kit::TestApp
     add_games(&mut app, "Engine games · 27 MB");
     app.click_label("Download anyway");
     app.wait_for_app("the engine games in", |cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)
@@ -728,7 +744,7 @@ fn the_engine_games_are_downloaded_and_listed(cx: &mut gpui_kit::TestAppContext)
     );
     app.wait_for_app("the release's attribution", |cx| {
         let db = cx
-            .global::<kchess_board::game_db::GameDbHandle>()
+            .global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx);
         db.databases(cx).iter().any(|info| {
@@ -773,7 +789,7 @@ fn a_month_of_strong_lichess_games_is_downloaded(cx: &mut gpui_kit::TestAppConte
     );
     app.wait_for_app("its database, named for its floor", |cx| {
         let db = cx
-            .global::<kchess_board::game_db::GameDbHandle>()
+            .global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx);
         db.databases(cx).iter().any(|info| {
@@ -854,7 +870,7 @@ fn a_new_search_does_not_draw_the_last_ones_games(cx: &mut gpui_kit::TestAppCont
 /// The databases listed now, by name and games.
 fn databases(app: &mut Harness) -> Vec<(String, u64)> {
     app.cx.update(|cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)
@@ -1044,7 +1060,7 @@ fn the_board_saves_its_game_to_a_database(cx: &mut gpui_kit::TestAppContext) {
     // between the two, four of them (2026-11-25).
     let changed_at = |app: &mut Harness| {
         app.cx.update(|cx| {
-            cx.global::<kchess_board::game_db::GameDbHandle>()
+            cx.global::<kchess_ui_board::game_db::GameDbHandle>()
                 .0
                 .read(cx)
                 .databases(cx)
@@ -1070,7 +1086,7 @@ fn the_board_saves_its_game_to_a_database(cx: &mut gpui_kit::TestAppContext) {
     }
     let pgn = |app: &mut Harness, database: &str| -> Vec<String> {
         let id = app.cx.update(|cx| {
-            cx.global::<kchess_board::game_db::GameDbHandle>()
+            cx.global::<kchess_ui_board::game_db::GameDbHandle>()
                 .0
                 .read(cx)
                 .databases(cx)
@@ -1135,7 +1151,7 @@ fn a_save_that_ends_after_another_game_opened_leaves_it_unlinked(
     app.click_label(SMITH_JONES);
     app.wait_for_page(crate::pages::Page::Analysis);
     let before = app.cx.update(|cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)[0]
@@ -1149,7 +1165,7 @@ fn a_save_that_ends_after_another_game_opened_leaves_it_unlinked(
             .database_game()
             .cloned()
             .expect("from tata");
-        kchess_analysis::study_bar::save_game(
+        kchess_page_analysis::study_bar::save_game(
             &analysis,
             Some(game.database),
             None,
@@ -1163,7 +1179,7 @@ fn a_save_that_ends_after_another_game_opened_leaves_it_unlinked(
         });
     });
     app.wait_for("the save", |_, cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)[0]
@@ -1531,7 +1547,7 @@ fn train_repertoire(app: &mut Harness, pgn: &str, color: &str) -> String {
             cx,
             crate::prefs::ViewPreference::RepertoireColor(Some(color.into())),
         );
-        kchess_practice::repertoire::train_study(id.clone(), window, cx);
+        kchess_page_practice::repertoire::train_study(id.clone(), window, cx);
     });
     id
 }
@@ -1791,7 +1807,7 @@ fn an_insights_structure_opens_its_games(cx: &mut gpui_kit::TestAppContext) {
         ];
     });
     app.wait_for_app("Your games", |cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)
@@ -1845,7 +1861,7 @@ fn insights_show_a_downloaded_players_games(cx: &mut gpui_kit::TestAppContext) {
     use crate::pages::insights::InsightsPage;
     let (mut app, _lichess) = Harness::signed_in_showcase(cx);
     app.wait_for_app("Your games", |cx| {
-        cx.global::<kchess_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)
@@ -1929,7 +1945,7 @@ pub(super) fn add_games(app: &mut Harness, label: &str) {
 #[gpui_kit::test]
 fn typing_a_filter_searches_once_it_settles(cx: &mut gpui_kit::TestAppContext) {
     use kchess_contracts::calls::GameDbGames;
-    let settle = kchess_board::player_search::SEARCH_WAIT;
+    let settle = kchess_ui_board::player_search::SEARCH_WAIT;
     let mut app = Harness::start(cx);
     import_games(&mut app);
 

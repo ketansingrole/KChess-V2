@@ -2,12 +2,12 @@
 
 use gpui_kit::{Action, App, FocusHandle, KeyBinding, Modifiers, Window};
 
-/// The key context a board's element (`kchess_board::board`) carries while it has the keys.
+/// The key context a board's element (`kchess_ui_board::board`) carries while it has the keys.
 pub const BOARD_CONTEXT: &str = "ChessBoard";
 
 /// Whether a page's keys reach it: the page itself has them, or the board on it does (a board
 /// takes the arrows, Enter, Space and Escape and passes every other key on to its page). Here
-/// rather than with the board, so the shell (`kchess_nav::page`) asks it without the board.
+/// rather than with the board, so the shell (`kchess_ui_nav::page`) asks it without the board.
 pub fn page_has_keys(page: &FocusHandle, window: &Window, cx: &App) -> bool {
     page.is_focused(window)
         || (page.contains_focused(window, cx)

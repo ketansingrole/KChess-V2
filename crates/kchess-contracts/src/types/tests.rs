@@ -165,7 +165,10 @@ fn a_study_command_names_what_it_changes() {
         ),
         (json!({ "op": "remove", "id": "s3" }), Some("s3"), None),
         (
-            json!({ "op": "restore", "study": { "id": "s4" } }),
+            json!({ "op": "restore", "study": {
+                "id": "s4", "name": "n", "pgn": "*", "updatedAt": 1,
+                "chapters": [{ "id": "c1", "name": "n", "pgn": "*" }],
+            } }),
             Some("s4"),
             None,
         ),

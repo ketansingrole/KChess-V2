@@ -4534,71 +4534,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kchess-analysis"
-version = "2026.11.11"
-dependencies = [
- "futures",
- "gpui-kit",
- "kchess-app",
- "kchess-board",
- "kchess-contracts",
- "kchess-domain",
- "kchess-explorer",
- "kchess-games",
- "kchess-hack",
- "kchess-nav",
- "kchess-ui",
- "serde_json",
- "shakmaty",
-]
-
-[[package]]
-name = "kchess-app"
-version = "2026.11.11"
-dependencies = [
- "futures",
- "getrandom 0.4.3",
- "gpui-kit",
- "jiff",
- "kchess-client",
- "kchess-contracts",
- "kchess-core",
- "kchess-domain",
- "kchess-hack",
- "kchess-host",
- "kchess-service",
- "kchess-testkit",
- "kchess-ui",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "kchess-audio"
-version = "2026.11.11"
-dependencies = [
- "base64 0.23.1",
- "block2 0.6.2",
- "cpal",
- "futures",
- "gpui-kit",
- "kchess-app",
- "kchess-contracts",
- "kchess-domain",
- "kchess-hack",
- "kchess-ui",
- "objc2 0.6.5",
- "objc2-av-foundation",
- "rodio",
- "rust-embed",
- "serde_json",
- "windows 0.62.2",
- "windows-registry 0.100.0",
-]
-
-[[package]]
 name = "kchess-background"
 version = "2026.11.11"
 dependencies = [
@@ -4611,34 +4546,6 @@ dependencies = [
  "png",
  "tempfile",
  "windows 0.62.2",
-]
-
-[[package]]
-name = "kchess-board"
-version = "2026.11.11"
-dependencies = [
- "dirs 7.0.0",
- "futures",
- "gpui-kit",
- "image",
- "jiff",
- "kchess-app",
- "kchess-audio",
- "kchess-books",
- "kchess-contracts",
- "kchess-domain",
- "kchess-games",
- "kchess-hack",
- "kchess-host",
- "kchess-recognise",
- "kchess-testkit",
- "kchess-ui",
- "resvg 0.50.0",
- "rust-embed",
- "serde",
- "serde_json",
- "shakmaty",
- "tempfile",
 ]
 
 [[package]]
@@ -4661,6 +4568,7 @@ dependencies = [
  "kchess-host",
  "kchess-service",
  "kchess-testkit",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",
@@ -4676,6 +4584,7 @@ dependencies = [
  "kchess-hack",
  "kchess-host",
  "rustix",
+ "schemars",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -4771,7 +4680,6 @@ dependencies = [
  "getrandom 0.4.3",
  "kchess-contracts",
  "kchess-core-base",
- "kchess-core-lichess",
  "kchess-core-store",
  "kchess-delta",
  "kchess-domain",
@@ -4865,21 +4773,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kchess-database"
-version = "2026.11.11"
-dependencies = [
- "gpui-kit",
- "kchess-app",
- "kchess-board",
- "kchess-contracts",
- "kchess-domain",
- "kchess-hack",
- "kchess-nav",
- "kchess-ui",
- "shakmaty",
-]
-
-[[package]]
 name = "kchess-delta"
 version = "2026.11.11"
 dependencies = [
@@ -4913,23 +4806,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kchess-explorer"
-version = "2026.11.11"
-dependencies = [
- "futures",
- "gpui-kit",
- "kchess-app",
- "kchess-board",
- "kchess-contracts",
- "kchess-domain",
- "kchess-hack",
- "kchess-nav",
- "kchess-ui",
- "serde_json",
- "shakmaty",
-]
-
-[[package]]
 name = "kchess-games"
 version = "2026.11.11"
 dependencies = [
@@ -4944,7 +4820,6 @@ dependencies = [
 name = "kchess-gpui"
 version = "2026.11.11"
 dependencies = [
- "base64 0.23.1",
  "bzip2",
  "dirs 7.0.0",
  "embed-resource",
@@ -4953,47 +4828,43 @@ dependencies = [
  "gpui-pre-apple",
  "image",
  "jiff",
- "kchess-analysis",
- "kchess-app",
  "kchess-background",
- "kchess-board",
  "kchess-client",
  "kchess-contracts",
  "kchess-core",
- "kchess-database",
  "kchess-delta",
  "kchess-domain",
- "kchess-explorer",
  "kchess-games",
  "kchess-hack",
- "kchess-history",
- "kchess-home",
  "kchess-host",
- "kchess-local",
- "kchess-nav",
- "kchess-practice",
- "kchess-puzzles",
+ "kchess-page-analysis",
+ "kchess-page-database",
+ "kchess-page-history",
+ "kchess-page-home",
+ "kchess-page-local",
+ "kchess-page-practice",
+ "kchess-page-puzzles",
+ "kchess-page-studies",
+ "kchess-page-watch",
  "kchess-service",
  "kchess-standin",
- "kchess-studies",
  "kchess-testkit",
  "kchess-ui",
- "kchess-watch",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-explorer",
+ "kchess-ui-nav",
+ "kchess-updater",
  "nix",
  "notify-rust",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
- "reqwest",
- "ring",
  "rusqlite",
  "rust-embed",
- "rustix",
  "serde",
  "serde_json",
- "sha2 0.11.1",
  "shakmaty",
- "tar",
  "tempfile",
  "tokio",
  "windows 0.62.2",
@@ -5089,40 +4960,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kchess-history"
-version = "2026.11.11"
-dependencies = [
- "gpui-kit",
- "kchess-app",
- "kchess-board",
- "kchess-contracts",
- "kchess-domain",
- "kchess-hack",
- "kchess-nav",
- "kchess-testkit",
- "kchess-ui",
- "serde_json",
- "shakmaty",
-]
-
-[[package]]
-name = "kchess-home"
-version = "2026.11.11"
-dependencies = [
- "gpui-kit",
- "kchess-app",
- "kchess-board",
- "kchess-contracts",
- "kchess-domain",
- "kchess-games",
- "kchess-hack",
- "kchess-nav",
- "kchess-ui",
- "serde_json",
- "shakmaty",
-]
-
-[[package]]
 name = "kchess-host"
 version = "2026.11.11"
 dependencies = [
@@ -5138,72 +4975,164 @@ dependencies = [
 ]
 
 [[package]]
-name = "kchess-local"
+name = "kchess-page-analysis"
 version = "2026.11.11"
 dependencies = [
+ "futures",
  "gpui-kit",
- "kchess-app",
- "kchess-board",
  "kchess-contracts",
  "kchess-domain",
  "kchess-games",
  "kchess-hack",
- "kchess-nav",
  "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-explorer",
+ "kchess-ui-nav",
  "serde_json",
  "shakmaty",
 ]
 
 [[package]]
-name = "kchess-nav"
+name = "kchess-page-database"
 version = "2026.11.11"
 dependencies = [
  "gpui-kit",
- "kchess-app",
  "kchess-contracts",
  "kchess-domain",
  "kchess-hack",
- "kchess-host",
  "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-nav",
  "shakmaty",
 ]
 
 [[package]]
-name = "kchess-practice"
+name = "kchess-page-history"
 version = "2026.11.11"
 dependencies = [
  "gpui-kit",
- "kchess-app",
- "kchess-board",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-testkit",
+ "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-nav",
+ "serde_json",
+ "shakmaty",
+]
+
+[[package]]
+name = "kchess-page-home"
+version = "2026.11.11"
+dependencies = [
+ "gpui-kit",
  "kchess-contracts",
  "kchess-domain",
  "kchess-games",
  "kchess-hack",
- "kchess-nav",
+ "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-nav",
+ "serde_json",
+ "shakmaty",
+]
+
+[[package]]
+name = "kchess-page-local"
+version = "2026.11.11"
+dependencies = [
+ "gpui-kit",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-games",
+ "kchess-hack",
+ "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-nav",
+ "shakmaty",
+]
+
+[[package]]
+name = "kchess-page-practice"
+version = "2026.11.11"
+dependencies = [
+ "gpui-kit",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-games",
+ "kchess-hack",
  "kchess-testkit",
  "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-nav",
  "serde_json",
  "shakmaty",
  "tempfile",
 ]
 
 [[package]]
-name = "kchess-puzzles"
+name = "kchess-page-puzzles"
 version = "2026.11.11"
 dependencies = [
  "gpui-kit",
  "jiff",
- "kchess-app",
- "kchess-board",
  "kchess-contracts",
  "kchess-domain",
  "kchess-hack",
- "kchess-nav",
  "kchess-testkit",
  "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-nav",
  "serde",
  "serde_json",
  "shakmaty",
+]
+
+[[package]]
+name = "kchess-page-studies"
+version = "2026.11.11"
+dependencies = [
+ "gpui-kit",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-games",
+ "kchess-hack",
+ "kchess-testkit",
+ "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-nav",
+ "shakmaty",
+]
+
+[[package]]
+name = "kchess-page-watch"
+version = "2026.11.11"
+dependencies = [
+ "futures",
+ "gpui-kit",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-games",
+ "kchess-hack",
+ "kchess-host",
+ "kchess-testkit",
+ "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-nav",
+ "reqwest",
+ "serde_json",
+ "shakmaty",
+ "tokio",
 ]
 
 [[package]]
@@ -5228,6 +5157,7 @@ dependencies = [
  "kchess-hack",
  "kchess-host",
  "kchess-testkit",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",
@@ -5245,24 +5175,6 @@ dependencies = [
  "serde_json",
  "sha2 0.11.1",
  "zip",
-]
-
-[[package]]
-name = "kchess-studies"
-version = "2026.11.11"
-dependencies = [
- "gpui-kit",
- "kchess-app",
- "kchess-board",
- "kchess-contracts",
- "kchess-domain",
- "kchess-games",
- "kchess-hack",
- "kchess-nav",
- "kchess-testkit",
- "kchess-ui",
- "serde_json",
- "shakmaty",
 ]
 
 [[package]]
@@ -5291,6 +5203,133 @@ dependencies = [
 ]
 
 [[package]]
+name = "kchess-ui-app"
+version = "2026.11.11"
+dependencies = [
+ "futures",
+ "getrandom 0.4.3",
+ "gpui-kit",
+ "jiff",
+ "kchess-client",
+ "kchess-contracts",
+ "kchess-core",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-host",
+ "kchess-service",
+ "kchess-testkit",
+ "kchess-ui",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "kchess-ui-audio"
+version = "2026.11.11"
+dependencies = [
+ "base64 0.23.1",
+ "block2 0.6.2",
+ "cpal",
+ "futures",
+ "gpui-kit",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-ui",
+ "kchess-ui-app",
+ "objc2 0.6.5",
+ "objc2-av-foundation",
+ "rodio",
+ "rust-embed",
+ "serde_json",
+ "windows 0.62.2",
+ "windows-registry 0.100.0",
+]
+
+[[package]]
+name = "kchess-ui-board"
+version = "2026.11.11"
+dependencies = [
+ "dirs 7.0.0",
+ "futures",
+ "gpui-kit",
+ "image",
+ "jiff",
+ "kchess-books",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-games",
+ "kchess-hack",
+ "kchess-host",
+ "kchess-recognise",
+ "kchess-testkit",
+ "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-audio",
+ "resvg 0.50.0",
+ "rust-embed",
+ "serde",
+ "serde_json",
+ "shakmaty",
+ "tempfile",
+]
+
+[[package]]
+name = "kchess-ui-explorer"
+version = "2026.11.11"
+dependencies = [
+ "futures",
+ "gpui-kit",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-nav",
+ "serde_json",
+ "shakmaty",
+]
+
+[[package]]
+name = "kchess-ui-nav"
+version = "2026.11.11"
+dependencies = [
+ "gpui-kit",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-host",
+ "kchess-ui",
+ "kchess-ui-app",
+ "shakmaty",
+]
+
+[[package]]
+name = "kchess-updater"
+version = "2026.11.11"
+dependencies = [
+ "base64 0.23.1",
+ "dirs 7.0.0",
+ "futures",
+ "kchess-contracts",
+ "kchess-delta",
+ "kchess-hack",
+ "kchess-host",
+ "kchess-testkit",
+ "reqwest",
+ "ring",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tar",
+ "tokio",
+]
+
+[[package]]
 name = "kchess-voice"
 version = "2026.11.11"
 dependencies = [
@@ -5298,28 +5337,6 @@ dependencies = [
  "libloading 0.9.1",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "kchess-watch"
-version = "2026.11.11"
-dependencies = [
- "futures",
- "gpui-kit",
- "kchess-app",
- "kchess-board",
- "kchess-contracts",
- "kchess-domain",
- "kchess-games",
- "kchess-hack",
- "kchess-host",
- "kchess-nav",
- "kchess-testkit",
- "kchess-ui",
- "reqwest",
- "serde_json",
- "shakmaty",
- "tokio",
 ]
 
 [[package]]

@@ -378,9 +378,7 @@ impl Drop for Watching<'_> {
 }
 
 fn lock_watched(watched: &Watched) -> MutexGuard<'_, Option<Arc<AtomicBool>>> {
-    watched
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    crate::tasks::lock(watched)
 }
 
 /// The connection behind `slot`, as a call may use it. A call that panicked holding the lock may

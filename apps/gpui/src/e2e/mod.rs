@@ -86,7 +86,7 @@ fn draw(window: &mut Window, cx: &mut App) {
     });
 }
 
-/// The app's tests build `kchess-app` with its `test-support` feature, or `call` records nothing
+/// The app's tests build `kchess-ui-app` with its `test-support` feature, or `call` records nothing
 /// and every frame drawn here passes: the check went quiet when `slow_calls` left the app.
 #[test]
 fn a_frame_that_waits_outside_the_main_thread_fails() {
@@ -98,6 +98,9 @@ fn a_frame_that_waits_outside_the_main_thread_fails() {
 
 /// How often a wait looks again.
 const POLL: Duration = Duration::from_millis(5);
+
+/// The free space every test's disk has (`room::PinnedFreeSpace`), whatever the real one has.
+const ROOMY: u64 = 1024 * 1024 * 1024 * 1024;
 
 /// The app, started over its own profile in a headless window.
 pub struct Harness {
@@ -294,6 +297,11 @@ impl Harness {
             // click could otherwise land on a dialog still sliding in and be lost (seen once
             // dependencies were optimized and the tests outran the 250 ms slide).
             cx.set_reduce_motion(true);
+            // A download asks first when the disk would be left almost full (`room`), and the
+            // disk is the one running the tests: one filled by a build made
+            // `the_broadcast_games_are_downloaded_and_listed` wait for that question until it
+            // timed out. Every test has room, then, unless it pins less.
+            cx.set_global(crate::room::PinnedFreeSpace(ROOMY));
         });
         // A restart opens the profile in the same process, where the earlier core may still be
         // letting it go (quit waits for it only so long); a relaunched app is a new process.
@@ -930,7 +938,7 @@ impl Harness {
     /// it once released, after the answers to later calls, as a loaded machine can deliver them.
     pub fn hold_answers<C: kchess_contracts::calls::CoreCall>(
         &mut self,
-    ) -> kchess_app::core::HeldAnswers {
+    ) -> kchess_ui_app::core::HeldAnswers {
         self.cx
             .update(|cx| cx.global::<crate::core::AppCore>().bridge.hold(C::METHOD))
     }

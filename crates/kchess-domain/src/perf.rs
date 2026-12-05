@@ -1,6 +1,7 @@
 //! Lichess rating categories (perfs): a game speed, or a variant other than standard chess. The
 //! one list every rule, check and label reads its keys from.
 
+use crate::named::{Named, WireKey};
 use crate::variant::Variant;
 
 crate::wire_enum!(#[doc = "How fast a game is played, as Lichess groups ratings and explorer games; fastest first."] Speed, SPEEDS {
@@ -23,14 +24,37 @@ impl Speed {
             Speed::Correspondence => "Correspondence",
         }
     }
+}
 
-    /// The label of a speed Lichess names by `key`; a key KChess does not know reads as itself.
-    pub fn label_of(key: &str) -> &str {
-        Speed::from_key(key).map_or(key, |speed| speed.label())
+impl Named<Speed> {
+    /// Its label; a key KChess does not know reads as itself.
+    pub fn label(&self) -> &str {
+        match self.known() {
+            Some(speed) => speed.label(),
+            None => self.as_str(),
+        }
     }
 }
 
-/// A Lichess rating category.
+impl Named<Perf> {
+    /// Its label; a key KChess does not know reads as itself.
+    pub fn label(&self) -> &str {
+        match self.known() {
+            Some(perf) => perf.label(),
+            None => self.as_str(),
+        }
+    }
+
+    /// The speed it rates, when it is one.
+    pub fn speed(&self) -> Option<Speed> {
+        match self.known()? {
+            Perf::Speed(speed) => Some(speed),
+            Perf::Variant(_) => None,
+        }
+    }
+}
+
+/// A Lichess rating category, by its key on the wire.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Perf {
     Speed(Speed),
@@ -69,6 +93,45 @@ impl Perf {
             Perf::Speed(speed) => speed.label(),
             Perf::Variant(variant) => variant.label(),
         }
+    }
+
+    /// The perf a key names; `None` for any other key (`standard` is not a perf).
+    pub fn from_key(key: &str) -> Option<Perf> {
+        Perf::ALL.into_iter().find(|perf| perf.key() == key)
+    }
+}
+
+impl WireKey for Perf {
+    fn from_key(key: &str) -> Option<Perf> {
+        Perf::from_key(key)
+    }
+
+    fn as_str(self) -> &'static str {
+        self.key()
+    }
+}
+
+impl serde::Serialize for Perf {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.key())
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Perf {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let key = std::borrow::Cow::<'de, str>::deserialize(deserializer)?;
+        Perf::from_key(&key).ok_or_else(|| serde::de::Error::unknown_variant(&key, &PERF_KEYS))
+    }
+}
+
+/// Its schema: one of `PERF_KEYS`.
+impl schemars::JsonSchema for Perf {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "Perf".into()
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({ "type": "string", "enum": PERF_KEYS })
     }
 }
 
@@ -113,9 +176,29 @@ mod tests {
 
     #[test]
     fn a_speed_key_reads_as_its_label() {
-        assert_eq!(Speed::label_of("ultraBullet"), "UltraBullet");
-        assert_eq!(Speed::label_of("blitz"), "Blitz");
-        assert_eq!(Speed::label_of("hyper"), "hyper");
+        assert_eq!(Named::<Speed>::from("ultraBullet").label(), "UltraBullet");
+        assert_eq!(Named::<Speed>::from("blitz").label(), "Blitz");
+        assert_eq!(Named::<Speed>::from("hyper").label(), "hyper");
+    }
+
+    /// Every perf reads back from its key, as itself on the wire; no other key is one.
+    #[test]
+    fn a_perf_reads_from_its_key() {
+        for perf in Perf::ALL {
+            assert_eq!(Perf::from_key(perf.key()), Some(perf));
+            let json = serde_json::to_string(&perf).unwrap();
+            assert_eq!(json, format!("\"{}\"", perf.key()));
+            assert_eq!(serde_json::from_str::<Perf>(&json).unwrap(), perf);
+        }
+        assert_eq!(Perf::from_key("standard"), None);
+        assert!(serde_json::from_str::<Perf>("\"puzzle\"").is_err());
+        assert_eq!(
+            Named::<Perf>::from("kingOfTheHill").label(),
+            "King of the Hill"
+        );
+        assert_eq!(Named::<Perf>::from("puzzle").label(), "puzzle");
+        assert_eq!(Named::<Perf>::from("rapid").speed(), Some(Speed::Rapid));
+        assert_eq!(Named::<Perf>::from("horde").speed(), None);
     }
 
     /// A perf is labelled as its speed or its variant is.

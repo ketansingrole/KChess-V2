@@ -49,7 +49,7 @@ pub struct TournamentSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub perf: Option<String>,
+    pub perf: Option<Named<Perf>>,
     /// How often Lichess runs it (`hourly`, `eastern`, `weekly`…); absent for player-made events.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub freq: Option<String>,
