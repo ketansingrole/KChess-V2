@@ -1,16 +1,16 @@
-//! Chess.com game sync (`crates/kchess-core/src/chesscom.rs`) against a local fixture of its public
-//! API: the archive list, months read once they have ended, conditional requests for the current
-//! month, a rate limit waited out, a removal that overtakes an add or a sync, and an unknown
-//! player.
+//! Chess.com game sync (`crates/kchess-core-chesscom/src/chesscom.rs`) against a local fixture of
+//! its public API: the archive list, months read once they have ended, conditional requests for
+//! the current month, a rate limit waited out, a removal that overtakes an add or a sync, and an
+//! unknown player.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kchess_contracts::types::ChesscomAccount;
-use kchess_core::Config;
-use kchess_core::chesscom::Chesscom;
-use kchess_core::store::{Database, chesscom, games, reviews};
+use kchess_core_base::host::Config;
+use kchess_core_chesscom::chesscom::Chesscom;
+use kchess_core_store::store::{Database, chesscom, games, reviews};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;

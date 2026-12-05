@@ -12,9 +12,10 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_contracts::types::{LocalLadderQuery, Puzzle, RunKind, RunRecord, RunSaved, RunSummary};
+use kchess_contracts::types::{LocalLadderQuery, Puzzle, RunKind, RunRecord, RunSaved};
 use kchess_domain::training::data::data;
 use kchess_domain::training::rush::{RushConfig, RushState, combo_progress, format_run_clock};
+use kchess_ui_app::runs::Records;
 
 use super::stats::PuzzleStats;
 use crate::core::AppCore;
@@ -81,7 +82,7 @@ pub(crate) struct PuzzleRush {
     index: usize,
     state: RushState,
     /// `runSummary` by mode.
-    summaries: BTreeMap<String, RunSummary>,
+    summaries: BTreeMap<String, Records>,
     saved: Option<RunSaved>,
     bonus: Option<f64>,
     started: Option<Instant>,
@@ -164,19 +165,28 @@ impl PuzzleRush {
     }
 
     fn load_summaries(&mut self, cx: &mut Context<Self>) {
-        let core = cx.global::<AppCore>().clone();
         for kind in [RunKind::Storm, RunKind::Streak, RunKind::Rush] {
-            let summary = core.request(calls::RunSummary { kind });
-            crate::loading::fetch(cx, "puzzles", summary, move |this, summary, _| {
-                this.summaries.insert(kind.as_str().to_string(), summary);
-            });
+            self.summaries
+                .entry(kind.as_str().to_string())
+                .or_default()
+                .load(
+                    kind,
+                    "puzzles",
+                    move |this: &mut Self| this.records(kind.as_str()),
+                    cx,
+                );
         }
+    }
+
+    /// The saved runs of a mode.
+    fn records(&mut self, mode: &str) -> &mut Records {
+        self.summaries.entry(mode.to_string()).or_default()
     }
 
     /// The best score of a kind of run, kept here.
     fn best_of(&self, key: &str) -> Option<f64> {
         let config = self.configs.get(key)?;
-        kchess_ui_app::runs::best(self.summaries.get(&config.mode), &config.variant)
+        self.summaries.get(&config.mode)?.best(&config.variant)
     }
 
     fn stop_timers(&mut self) {
@@ -440,40 +450,34 @@ impl PuzzleRush {
             ],
         );
         let mode = config.mode.clone();
-        let save = cx.global::<AppCore>().request(calls::SaveRun { run });
-        cx.spawn(async move |this, cx| {
-            let saved = save.await.map_err(|cause| cause.message);
-            this.update(cx, |this, cx| this.run_saved(generation, mode, saved, cx))
-                .ok();
-        })
-        .detach();
+        let slot = mode.clone();
+        self.records(&mode).save(
+            run,
+            "rush",
+            move |this: &mut Self| this.records(&slot),
+            move |this, saved, cx| {
+                this.run_saved(generation, saved.map_err(|cause| cause.message), cx)
+            },
+            cx,
+        );
         cx.notify();
     }
 
-    /// The answer to saving the run of `generation`: the mode's best scores either way, and the
-    /// result or failure shown only while that run is still the one on screen. A late failure
-    /// showed in the next run.
+    /// The answer to saving the run of `generation` (its mode's records already keep its
+    /// summary): the result or failure shown only while that run is still the one on screen. A
+    /// late failure, logged by the records, showed in the next run.
     fn run_saved(
         &mut self,
         generation: Turn,
-        mode: String,
         saved: Result<RunSaved, String>,
         cx: &mut Context<Self>,
     ) {
-        let current = self.generation.is_current(generation);
+        if !self.generation.is_current(generation) {
+            return;
+        }
         match saved {
-            Ok(saved) => {
-                self.summaries.insert(mode, saved.summary.clone());
-                if current {
-                    self.saved = Some(saved);
-                }
-            }
-            Err(message) if current => self.error = Some(message),
-            Err(message) => crate::log::write(
-                kchess_contracts::Level::Warn,
-                "rush",
-                &format!("Saving an earlier run failed: {message}"),
-            ),
+            Ok(saved) => self.saved = Some(saved),
+            Err(message) => self.error = Some(message),
         }
         cx.notify();
     }
@@ -539,6 +543,7 @@ impl PuzzleRush {
         let recent: Vec<RunRecord> = self
             .summaries
             .get(mode)
+            .and_then(Records::summary)
             .map(|summary| summary.recent.iter().take(6).cloned().collect())
             .unwrap_or_default();
         (!recent.is_empty()).then(|| {
@@ -1023,6 +1028,7 @@ impl Render for PuzzleRush {
 #[cfg(test)]
 mod tests {
     use kchess_domain::training::rush::RushState;
+    use kchess_ui_app::runs::Records;
 
     /// Saving a finished run failed after the next run had begun: the failure showed in it.
     #[gpui_kit::test]
@@ -1035,9 +1041,9 @@ mod tests {
             rush.update(cx, |rush, cx| {
                 let earlier = rush.generation.start();
                 let latest = rush.generation.start();
-                rush.run_saved(earlier, "storm".into(), Err("The disk is full".into()), cx);
+                rush.run_saved(earlier, Err("The disk is full".into()), cx);
                 let late = rush.error.clone();
-                rush.run_saved(latest, "storm".into(), Err("The disk is full".into()), cx);
+                rush.run_saved(latest, Err("The disk is full".into()), cx);
                 (late, rush.error.clone())
             })
         });
@@ -1082,8 +1088,10 @@ mod tests {
                     "total": 1,
                 });
                 let mode = config.mode.clone();
-                rush.summaries
-                    .insert(mode, serde_json::from_value(summary).expect("a summary"));
+                rush.summaries.insert(
+                    mode,
+                    Records::new(Some(serde_json::from_value(summary).expect("a summary"))),
+                );
                 rush.stage = super::Stage::Running;
                 rush.end_run(cx);
                 (

@@ -32,6 +32,9 @@ pub struct Ai {
     /// connecting, disconnecting or choosing makes every earlier one out of date. A read from
     /// before a disconnect showed ChatGPT connected again; one from before a choice undid it.
     reads: crate::loading::Epoch,
+    /// Connecting, disconnecting and choosing, each answered with the status it left: only the
+    /// latest one's answer counts. Two choices answered the other way round kept the first.
+    writes: crate::loading::Epoch,
     /// The reads of `models`, likewise; a disconnect makes them out of date.
     model_reads: crate::loading::Epoch,
 }
@@ -47,6 +50,7 @@ pub fn init(cx: &mut App) {
         models: Vec::new(),
         busy: false,
         reads: crate::loading::Epoch::default(),
+        writes: crate::loading::Epoch::default(),
         model_reads: crate::loading::Epoch::default(),
     });
     cx.set_global(AiHandle(ai.clone()));
@@ -125,6 +129,7 @@ impl Ai {
         self.busy = true;
         cx.notify();
         let first = !self.status.registered;
+        let turn = self.writes.start();
         let connected = cx.global::<AppCore>().request(calls::AiConnect {});
         cx.spawn_in(window, async move |this, cx| {
             let result = connected.await;
@@ -133,8 +138,10 @@ impl Ai {
                 cx.notify();
                 match result {
                     Ok(status) => {
-                        this.reads.invalidate();
-                        this.adopt(status, cx);
+                        if this.writes.is_current(turn) {
+                            this.reads.invalidate();
+                            this.adopt(status, cx);
+                        }
                         if first {
                             welcome(window, cx);
                         }
@@ -150,14 +157,17 @@ impl Ai {
     }
 
     pub fn disconnect(&mut self, cx: &mut Context<Self>) {
+        let turn = self.writes.start();
         let done = cx.global::<AppCore>().request(calls::AiDisconnect {});
         cx.spawn(async move |this, cx| {
             let Some(status) = done.await.warn_on_err() else {
                 return;
             };
             this.update(cx, |this, cx| {
-                this.reads.invalidate();
-                this.adopt(status, cx);
+                if this.writes.is_current(turn) {
+                    this.reads.invalidate();
+                    this.adopt(status, cx);
+                }
             })
             .ok();
         })
@@ -166,6 +176,7 @@ impl Ai {
 
     /// The model and effort every AI feature uses.
     pub fn choose(&mut self, model: Option<String>, effort: AiEffort, cx: &mut Context<Self>) {
+        let turn = self.writes.start();
         let saved = cx.global::<AppCore>().request(calls::AiSetOptions {
             model: model.map(AiModelName),
             effort,
@@ -175,9 +186,11 @@ impl Ai {
                 return;
             };
             this.update(cx, |this, cx| {
-                this.reads.invalidate();
-                this.status = status;
-                cx.notify();
+                if this.writes.is_current(turn) {
+                    this.reads.invalidate();
+                    this.status = status;
+                    cx.notify();
+                }
             })
             .ok();
         })
@@ -477,6 +490,38 @@ mod tests {
         ] {
             assert!(!super::refusal_text(problem).contains(action), "{action}");
         }
+    }
+
+    /// Two models chosen, the second choice answered first: the first's answer, arriving last,
+    /// does not choose its model again.
+    #[gpui_kit::test]
+    fn an_earlier_choices_answer_does_not_replace_a_later_ones(cx: &mut gpui_kit::TestAppContext) {
+        use kchess_contracts::calls;
+        use kchess_contracts::types::{AiConnection, AiEffort};
+        let (mut app, script) = crate::testing::Started::scripted(cx);
+        script.on::<calls::AiSetOptions>(|call| {
+            Ok(AiConnection {
+                model: call.model.map(|model| model.0),
+                effort: call.effort,
+                ..AiConnection::default()
+            })
+        });
+        app.with_window(|_, cx| super::init(cx));
+        app.cx().run_until_parked();
+        let held = script.hold::<calls::AiSetOptions>();
+        app.with_window(|_, cx| {
+            super::handle(cx).update(cx, |ai, cx| {
+                ai.choose(Some("first".into()), AiEffort::Auto, cx);
+                ai.choose(Some("second".into()), AiEffort::Auto, cx);
+            })
+        });
+        app.cx().run_until_parked();
+        held.release_one(1);
+        app.cx().run_until_parked();
+        held.release_one(0);
+        app.cx().run_until_parked();
+        let model = app.with_window(|_, cx| super::handle(cx).read(cx).status.model.clone());
+        assert_eq!(model.as_deref(), Some("second"));
     }
 
     fn started_ai(cx: &mut gpui_kit::TestAppContext) -> crate::testing::Started {

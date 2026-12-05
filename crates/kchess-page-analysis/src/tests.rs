@@ -20,6 +20,19 @@ const AFTER_E4: &str = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0
 /// The page as the shell holds it, alone, answering other pages (`init`), with no session
 /// kept from an earlier run.
 fn analysis(cx: &mut gpui_kit::TestAppContext) -> (Started, Entity<AnalysisPage>, Rc<OnlyPage>) {
+    let (app, page, shell, _) = scripted_analysis(cx);
+    (app, page, shell)
+}
+
+/// `analysis`, with the scripted core it runs on.
+fn scripted_analysis(
+    cx: &mut gpui_kit::TestAppContext,
+) -> (
+    Started,
+    Entity<AnalysisPage>,
+    Rc<OnlyPage>,
+    kchess_ui_app::scripted::Script,
+) {
     let (mut app, script) = Started::scripted(cx);
     script
         .answer::<calls::Session>(None)
@@ -53,7 +66,7 @@ fn analysis(cx: &mut gpui_kit::TestAppContext) -> (Started, Entity<AnalysisPage>
         (page, shell)
     });
     app.cx().run_until_parked();
-    (app, page, shell)
+    (app, page, shell, script)
 }
 
 /// A position another page sends (`kchess_ui_board::analysis::Open`), without naming this crate,
@@ -87,4 +100,53 @@ fn the_engine_says_why_the_live_game_holds_it_back(cx: &mut gpui_kit::TestAppCon
     assert!(held.contains(Pause::Unverified.text()), "{held}");
     let lent = pause(&mut app, None);
     assert!(!lent.contains(Pause::Unverified.text()), "{lent}");
+}
+
+/// A review asked for one game, then another game opened before the core answered (it looks a
+/// Lichess game up first): the answer, arriving on the second game, is the first game's.
+fn review_answered_on_the_next_game(
+    cx: &mut gpui_kit::TestAppContext,
+    answer: Result<Option<kchess_contracts::types::StoredReview>, &str>,
+) -> (Option<String>, String, String) {
+    let (mut app, page, _shell, script) = scripted_analysis(cx);
+    script.answer::<calls::ReviewGet>(None);
+    match answer {
+        Ok(stored) => script.answer::<calls::ReviewRequest>(stored),
+        Err(message) => script.fail::<calls::ReviewRequest>(message),
+    };
+    let held = script.hold::<calls::ReviewRequest>();
+    let first = app.with_window(|_, cx| {
+        page.update(cx, |page, cx| {
+            assert!(page.load_pgn("1. e4 e5 2. Nf3 *", cx));
+            page.request_review(cx);
+            let first = page.mainline_key();
+            assert!(page.load_pgn("1. d4 d5 2. c4 *", cx));
+            first
+        })
+    });
+    app.cx().run_until_parked();
+    held.release_one(0);
+    app.cx().run_until_parked();
+    app.with_window(|_, cx| {
+        let page = page.read(cx);
+        (
+            page.review.request_error.clone(),
+            page.review.shown.clone(),
+            first,
+        )
+    })
+}
+
+/// The first game's review request failed: why is not shown on the second game.
+#[gpui_kit::test]
+fn a_failed_review_of_the_game_before_is_not_shown(cx: &mut gpui_kit::TestAppContext) {
+    let (error, _, _) = review_answered_on_the_next_game(cx, Err("Lichess could not be reached"));
+    assert_eq!(error, None);
+}
+
+/// The first game's review request was queued: the second game does not show the first's.
+#[gpui_kit::test]
+fn a_review_of_the_game_before_is_not_shown(cx: &mut gpui_kit::TestAppContext) {
+    let (_, shown, first) = review_answered_on_the_next_game(cx, Ok(None));
+    assert_ne!(shown, first);
 }

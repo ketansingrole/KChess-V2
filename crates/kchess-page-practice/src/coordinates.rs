@@ -179,7 +179,7 @@ impl Coordinates {
         ];
         let mut drill = Coordinates {
             mode: Mode::Find,
-            run: DrillRun::default(),
+            run: DrillRun::loaded(RunKind::Coordinates, cx),
             tally: Tally::default(),
             side: "white",
             orientation: Color::White,
@@ -200,7 +200,6 @@ impl Coordinates {
             question: 0,
             _subscriptions: subscriptions,
         };
-        DrillRun::load(RunKind::Coordinates, cx);
         drill.redraw(cx);
         drill
     }
@@ -487,8 +486,9 @@ impl Coordinates {
         let variant = self.record_variant(cx);
         let runs: Vec<&RunRecord> = self
             .run
-            .summary
-            .iter()
+            .records
+            .summary()
+            .into_iter()
             .flat_map(|summary| &summary.recent)
             .filter(|entry| entry.variant == variant)
             .collect();
@@ -590,7 +590,7 @@ impl Drill for Coordinates {
                 ),
             ],
         );
-        DrillRun::save(run, cx);
+        self.run.save(run, cx);
     }
 }
 

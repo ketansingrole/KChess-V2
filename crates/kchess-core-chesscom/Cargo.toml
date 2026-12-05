@@ -1,0 +1,34 @@
+[package]
+name = "kchess-core-chesscom"
+description = "The KChess core's Chess.com client: a player's profile, their monthly archives and the sync that keeps their games."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kchess-contracts.workspace = true
+kchess-core-base.workspace = true
+kchess-core-store.workspace = true
+kchess-domain.workspace = true
+# The core's HTTP client builder (`kchess_host::http::client`).
+kchess-host.workspace = true
+# Its status codes and headers; the client itself is the core's (`kchess_core_base::net::Http`).
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "json", "form", "http2", "gzip"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+serde_json.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "process", "net"] }
+kchess-hack = { version = "0.1", path = "../kchess-hack" }
+
+[features]
+# Set by `cargo xtask package` through `kchess-core/packaged`: the development overrides are ignored.
+packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-host/packaged"]
+
+[dev-dependencies]
+# The loopback HTTP fixture's request parsing and response heads
+# (`kchess-core-base/tests/support/loopback_http.rs`).
+kchess-testkit.workspace = true
+tempfile = "3"
+
+[lints]
+workspace = true
