@@ -10,11 +10,13 @@ use serde_json::{Value, json};
 
 use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, lichess_service, serve};
 use kchess_contracts::types::{PuzzleDifficulty, PuzzleGlicko, PuzzleRequest, PuzzleSolveRequest};
-use kchess_core::lichess::accounts::Reply as Outcome;
-use kchess_core::lichess::puzzles::{puzzle_next, puzzle_race, puzzle_replay, puzzle_solve};
+use kchess_core_lichess::lichess::accounts::Reply as Outcome;
+use kchess_core_lichess::lichess::puzzles::{
+    puzzle_next, puzzle_race, puzzle_replay, puzzle_solve,
+};
 use kchess_domain::color::Color;
 
-fn service(base: &str) -> Arc<kchess_core::lichess::accounts::Lichess> {
+fn service(base: &str) -> Arc<kchess_core_lichess::lichess::accounts::Lichess> {
     lichess_service(
         base,
         &Arc::new(Recording::default()),
@@ -251,7 +253,7 @@ async fn requests_name_the_app() {
     puzzle_next(&lichess, &request).await.unwrap();
     assert_eq!(
         fixture.requests()[0].header("user-agent"),
-        Some(kchess_core::USER_AGENT)
+        Some(kchess_contracts::USER_AGENT)
     );
 }
 

@@ -14,8 +14,8 @@ use fixtures::{
 };
 use kchess_contracts::check::{BroadcastQuery, WatchSession, check};
 use kchess_contracts::types::{BroadcastSection, WatchPhase};
-use kchess_core::lichess::accounts::Lichess;
-use kchess_core::lichess::watch::{
+use kchess_core_lichess::lichess::accounts::Lichess;
+use kchess_core_lichess::lichess::watch::{
     BroadcastUpdate, LineUpTiming, Spectator, TvMoves, WatchFrame, WatchSink, WatchState,
     WatchTarget, align_tv_moves, broadcast_game, broadcast_summaries, parse_game_details,
     parse_tv_game, tv_moves, tv_moves_since,
@@ -888,7 +888,7 @@ async fn broadcast_search_lists_recent_official_broadcasts() {
     .await;
     let host = Arc::new(Recording::default());
     let lichess = service(&fixture.base, &host);
-    let found = kchess_core::lichess::watch::broadcasts(&lichess, Some(" Historical "))
+    let found = kchess_core_lichess::lichess::watch::broadcasts(&lichess, Some(" Historical "))
         .await
         .unwrap();
     crate::support::wire::assert_wire("broadcasts.search", &found);
@@ -1272,10 +1272,10 @@ async fn a_stop_for_an_earlier_watch_leaves_the_newer_one_running() {
 #[derive(Default)]
 struct Delivered(Mutex<Vec<(Option<u64>, String, Value)>>);
 
-impl kchess_core::host::Host for Delivered {
-    fn log(&self, _: kchess_core::host::Level, _: &str, _: &str) {}
+impl kchess_core_lichess::host::Host for Delivered {
+    fn log(&self, _: kchess_core_lichess::host::Level, _: &str, _: &str) {}
 
-    fn emit(&self, event: kchess_core::host::CoreEvent) {
+    fn emit(&self, event: kchess_core_lichess::host::CoreEvent) {
         let name = event.name().to_string();
         self.0
             .lock()
@@ -1283,7 +1283,7 @@ impl kchess_core::host::Host for Delivered {
             .push((None, name, event.into_payload().unwrap()));
     }
 
-    fn emit_to(&self, connection: u64, event: kchess_core::host::CoreEvent) {
+    fn emit_to(&self, connection: u64, event: kchess_core_lichess::host::CoreEvent) {
         let name = event.name().to_string();
         let payload = event.into_payload().unwrap();
         self.0
@@ -1297,7 +1297,7 @@ impl kchess_core::host::Host for Delivered {
 /// client watching when it has one, and to every client otherwise.
 #[test]
 fn the_hosts_sink_sends_each_update_as_its_event_to_the_client_watching() {
-    use kchess_core::lichess::watch::HostSink;
+    use kchess_core_lichess::lichess::watch::HostSink;
     let player = json!({ "name": "Alice" });
     let state: WatchState =
         serde_json::from_value(json!({ "session": 3, "phase": "connected" })).expect("a state");
@@ -1337,7 +1337,7 @@ fn the_hosts_sink_sends_each_update_as_its_event_to_the_client_watching() {
 #[test]
 fn every_listed_tv_channel_is_a_valid_watch_target() {
     // Atomic, Horde and Racing Kings were listed but refused by the watch validator.
-    for (channel, _) in kchess_core::lichess::watch::TV_CHANNELS {
+    for (channel, _) in kchess_core_lichess::lichess::watch::TV_CHANNELS {
         assert!(
             check::<WatchTarget>(json!({ "channel": channel })).is_ok(),
             "{channel}"

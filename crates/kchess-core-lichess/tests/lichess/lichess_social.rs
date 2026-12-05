@@ -10,7 +10,7 @@ use serde_json::json;
 
 use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, form_fields, lichess_service, serve};
 use kchess_contracts::types::PerfType;
-use kchess_core::lichess::accounts::{Lichess, Reply as Outcome};
+use kchess_core_lichess::lichess::accounts::{Lichess, Reply as Outcome};
 
 fn service(base: &str) -> Arc<Lichess> {
     lichess_service(

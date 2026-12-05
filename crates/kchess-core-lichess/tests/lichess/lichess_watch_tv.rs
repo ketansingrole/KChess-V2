@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, Request, lichess_service, serve};
-use kchess_core::lichess::watch::{
+use kchess_core_lichess::lichess::watch::{
     BroadcastUpdate, Spectator, WatchFrame, WatchSink, WatchState, WatchTarget,
 };
 use kchess_domain::perf::Speed;

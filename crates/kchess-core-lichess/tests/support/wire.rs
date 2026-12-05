@@ -1,12 +1,13 @@
 //! What the core answers, byte for byte, as recorded: a method's answer is compared with the JSON
-//! kept in `tests/wire/<name>.json`, so a change of its Rust type (a contract type in place of
+//! kept in the testing crate's `tests/wire/<name>.json` (this file serves `kchess-core`'s tests
+//! too), so a change of its Rust type (a contract type in place of
 //! `Value` or of a mirror) is shown to leave the bytes a frontend reads as they were: field names
 //! and order, `null` against absent, and integers against `1.0`.
 //!
 //! `KCHESS_WRITE_WIRE=1` (re)writes the recordings instead of comparing. Record before the change,
 //! on the code being replaced, then change it and run the test again without the variable.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
@@ -18,14 +19,19 @@ fn recording(name: &str) -> PathBuf {
 
 /// `answer` as the core sends it, the same as the recording `name`.
 pub fn assert_wire(name: &str, answer: &impl Serialize) {
+    assert_recorded(&recording(name), name, answer);
+}
+
+/// `answer` the same as the recording at `path`, which may be another crate's: `kchess-core`'s
+/// tests read the Lichess service's (`kchess-core-lichess/tests/wire`).
+pub fn assert_recorded(path: &Path, name: &str, answer: &impl Serialize) {
     let sent = serde_json::to_string(answer).expect("the answer is JSON");
-    let path = recording(name);
     if kchess_host::env::var_os("KCHESS_WRITE_WIRE").is_some() {
         std::fs::create_dir_all(path.parent().expect("a folder")).expect("the folder is made");
-        std::fs::write(&path, format!("{sent}\n")).expect("the recording is written");
+        std::fs::write(path, format!("{sent}\n")).expect("the recording is written");
         return;
     }
-    let recorded = std::fs::read_to_string(&path)
+    let recorded = std::fs::read_to_string(path)
         .unwrap_or_else(|cause| panic!("no recording {}: {cause}", path.display()));
     assert_eq!(
         sent,
