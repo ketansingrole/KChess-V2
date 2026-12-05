@@ -69,8 +69,35 @@ impl OnlinePage {
             })
             .count();
         let presets = matches!(online.phase, Phase::Playing | Phase::Finished);
-        let typed = !self.chat_input.read(cx).value().trim().is_empty();
-        let head = h_flex()
+        let head = self.chat_head((open, spectators), unread, palette, cx);
+        let body = open.then(|| self.chat_body(&lines, presets, palette, cx));
+        Some(
+            v_flex()
+                .id("chat-dock")
+                .occlude()
+                .absolute()
+                .right(px(16.))
+                .bottom_0()
+                .w(px(320.))
+                .rounded_t(radii::BOX)
+                .border_1()
+                .border_color(palette.border)
+                .bg(palette.elevated)
+                .shadow_lg()
+                .child(head)
+                .children(body)
+                .into_any_element(),
+        )
+    }
+    /// The dock's bar: opens and closes it, says what is unread, and shows spectators' messages.
+    fn chat_head(
+        &self,
+        (open, spectators): (bool, bool),
+        unread: usize,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        h_flex()
             .id("chat-toggle")
             .role(Role::Button)
             .keyboard_focus(palette.primary)
@@ -116,77 +143,69 @@ impl OnlinePage {
                     icon("chevron-up")
                 }
                 .size(px(16.)),
-            );
-        let body = open.then(|| {
-            v_flex()
-                .gap(px(8.))
-                .px(px(12.))
-                .pb(px(12.))
-                .child(widgets::chat_log(
-                    "chat-log",
-                    lines
-                        .iter()
-                        .map(|line| widgets::ChatRow {
-                            user: line.user.clone().unwrap_or_default().into(),
-                            text: line.text.clone().unwrap_or_default().into(),
-                            muted: !line.players(),
-                        })
-                        .collect(),
-                    px(200.),
-                    palette,
+            )
+    }
+
+    /// The messages, the quick messages and the field to write one.
+    fn chat_body(
+        &self,
+        lines: &[ChatEntry],
+        presets: bool,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Div {
+        let typed = !self.chat_input.read(cx).value().trim().is_empty();
+        v_flex()
+            .gap(px(8.))
+            .px(px(12.))
+            .pb(px(12.))
+            .child(widgets::chat_log(
+                "chat-log",
+                lines
+                    .iter()
+                    .map(|line| widgets::ChatRow {
+                        user: line.user.clone().unwrap_or_default().into(),
+                        text: line.text.clone().unwrap_or_default().into(),
+                        muted: !line.players(),
+                    })
+                    .collect(),
+                px(200.),
+                palette,
+            ))
+            .when(presets, |body| {
+                body.child(h_flex().flex_wrap().gap(px(4.)).children(
+                    PRESETS.iter().enumerate().map(|(index, preset)| {
+                        Button::new(("chat-preset", index))
+                            .small()
+                            .ghost()
+                            .label(*preset)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.send_chat(Some(preset), window, cx)
+                            }))
+                    }),
                 ))
-                .when(presets, |body| {
-                    body.child(h_flex().flex_wrap().gap(px(4.)).children(
-                        PRESETS.iter().enumerate().map(|(index, preset)| {
-                            Button::new(("chat-preset", index))
+            })
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .child(
+                        div().flex_1().child(
+                            Input::new(&self.chat_input)
                                 .small()
-                                .ghost()
-                                .label(*preset)
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.send_chat(Some(preset), window, cx)
-                                }))
-                        }),
-                    ))
-                })
-                .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .child(
-                            div().flex_1().child(
-                                Input::new(&self.chat_input)
-                                    .small()
-                                    .aria_label("Chat message"),
-                            ),
-                        )
-                        .child(
-                            Button::new("chat-send")
-                                .small()
-                                .primary()
-                                .icon(icon("send"))
-                                .accessibility_label("Send")
-                                .disabled(!typed)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.send_chat(None, window, cx)
-                                })),
+                                .aria_label("Chat message"),
                         ),
-                )
-        });
-        Some(
-            v_flex()
-                .id("chat-dock")
-                .occlude()
-                .absolute()
-                .right(px(16.))
-                .bottom_0()
-                .w(px(320.))
-                .rounded_t(radii::BOX)
-                .border_1()
-                .border_color(palette.border)
-                .bg(palette.elevated)
-                .shadow_lg()
-                .child(head)
-                .children(body)
-                .into_any_element(),
-        )
+                    )
+                    .child(
+                        Button::new("chat-send")
+                            .small()
+                            .primary()
+                            .icon(icon("send"))
+                            .accessibility_label("Send")
+                            .disabled(!typed)
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.send_chat(None, window, cx)),
+                            ),
+                    ),
+            )
     }
 }
