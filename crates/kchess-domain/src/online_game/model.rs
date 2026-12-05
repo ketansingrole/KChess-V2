@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::named::Named;
+use crate::perf::Speed;
 use crate::records::challenge::OnlineOptions;
 use crate::variant::Variant;
 
@@ -95,7 +97,10 @@ pub struct Model {
     pub online_game_rated: bool,
     pub online_setup: Setup,
     pub online_unsupported: String,
-    pub online_speed: String,
+    /// The speed Lichess names the game's; absent (`""` on the wire) until it says.
+    #[serde(with = "crate::named::empty_as_none")]
+    #[schemars(with = "String")]
+    pub online_speed: Option<Named<Speed>>,
     pub online_clock_config: Option<ClockConfig>,
     pub online_days_per_turn: Option<f64>,
     pub online_tournament: String,
@@ -527,7 +532,9 @@ impl Model {
 
     /// A correspondence game: days per move, or a speed Lichess names so.
     pub fn correspondence(&self) -> bool {
-        self.online_speed == crate::perf::Speed::Correspondence.as_str()
+        self.online_speed
+            .as_ref()
+            .is_some_and(|speed| *speed == Speed::Correspondence)
             || self.online_days_per_turn.is_some()
     }
 
@@ -567,7 +574,7 @@ impl Model {
             online_game_rated: false,
             online_setup: Setup::standard(),
             online_unsupported: String::new(),
-            online_speed: String::new(),
+            online_speed: None,
             online_clock_config: None,
             online_days_per_turn: None,
             online_tournament: String::new(),

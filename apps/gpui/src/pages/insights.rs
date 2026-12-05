@@ -1140,7 +1140,7 @@ impl InsightsPage {
                     .by_speed
                     .iter()
                     .map(|entry| {
-                        let name = Speed::label_of(&entry.speed);
+                        let name = entry.speed.label();
                         (name.to_string(), record(&entry.record))
                     })
                     .collect(),
