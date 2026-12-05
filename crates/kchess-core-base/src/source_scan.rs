@@ -85,6 +85,7 @@ mod tests {
         for name in [
             "kchess-core",
             "kchess-core-base",
+            "kchess-core-chesscom",
             "kchess-core-engine",
             "kchess-core-gamedb",
             "kchess-core-lichess",

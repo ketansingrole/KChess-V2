@@ -4616,6 +4616,7 @@ dependencies = [
  "getrandom 0.4.3",
  "kchess-contracts",
  "kchess-core-base",
+ "kchess-core-chesscom",
  "kchess-core-engine",
  "kchess-core-gamedb",
  "kchess-core-lichess",
@@ -4668,6 +4669,24 @@ dependencies = [
  "uuid",
  "windows-sys 0.61.2",
  "zip",
+]
+
+[[package]]
+name = "kchess-core-chesscom"
+version = "2026.11.11"
+dependencies = [
+ "kchess-contracts",
+ "kchess-core-base",
+ "kchess-core-store",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-host",
+ "kchess-testkit",
+ "reqwest",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]

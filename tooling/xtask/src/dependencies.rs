@@ -12,11 +12,19 @@ mod tests {
     use crate::util::root;
 
     /// A dependency named nowhere in its member's Rust that it still needs, and why.
-    const KEPT: [(&str, &str, &str); 1] = [(
-        "apps/gpui",
-        "gpui-pre-apple",
-        "its library is named `gpui_apple` (the screenshots' text system, `src/e2e/screens.rs`)",
-    )];
+    const KEPT: [(&str, &str, &str); 2] = [
+        (
+            "apps/gpui",
+            "gpui-pre-apple",
+            "its library is named `gpui_apple` (the screenshots' text system, `src/e2e/screens.rs`)",
+        ),
+        (
+            "crates/kchess-core-chesscom",
+            "kchess-testkit",
+            "its tests include the loopback fixture by `#[path]`, which names it \
+             (`crates/kchess-core-base/tests/support/loopback_http.rs`)",
+        ),
+    ];
 
     /// The `[workspace] members` of the root manifest.
     fn members(manifest: &str) -> Vec<String> {

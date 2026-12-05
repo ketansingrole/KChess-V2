@@ -13,7 +13,6 @@ use kchess_hack as _;
 pub use kchess_contracts::USER_AGENT;
 
 pub mod ai;
-pub mod chesscom;
 pub mod core;
 pub mod downloads;
 pub mod facade;
@@ -32,6 +31,7 @@ pub use kchess_core_base::{
 pub(crate) use kchess_core_base::{panics, process, zst};
 
 // The services in crates of their own, under the names they always had here.
+pub use kchess_core_chesscom::chesscom;
 pub use kchess_core_engine::engine;
 pub use kchess_core_gamedb::gamedb;
 pub use kchess_core_lichess::lichess;

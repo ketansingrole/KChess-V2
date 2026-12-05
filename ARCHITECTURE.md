@@ -23,12 +23,13 @@ crates/
   kchess-core-store/     The core's store (`kchess.db` and the profile's documents), the endgame
                          tablebases it reads and the network usage counters; it names no service
   kchess-core-lichess/   The core's Lichess client: accounts, play, streams, studies, tournaments
+  kchess-core-chesscom/  The core's Chess.com client: a player's profile, archives and game sync
   kchess-core-gamedb/    The core's game databases: imports, downloads, their explorer, Your
                          endgames' scans
   kchess-core-engine/    The core's engines: UCI processes, the scheduler, analysis, reviews and
                          engine downloads, beside the Lichess client
   kchess-core/           The headless core: `Core` and its facade over the services above, the
-                         puzzles, voice, the AI coach and Chess.com
+                         puzzles, voice and the AI coach
   kchess-client/         The core as a frontend holds it, without the core: the handle, the
                          service's protocol and socket, the profile's layout
   kchess-service/        One core per profile, served to every KChess window and the CLI, and the
@@ -122,9 +123,9 @@ sounds, notifications and the microphone.
 
 Inside the core, what its services stand on is `crates/kchess-core-base`, and the services stand
 in layers over it: the store, with the tablebases it reads and the usage counters
-(`kchess-core-store`); Lichess, the game databases and the engines side by side over the store
-(`kchess-core-lichess`, `kchess-core-gamedb`, `kchess-core-engine`); and `kchess-core`, the
-facade and the smaller services, over all of them. Each is a crate, so the compiler holds the
+(`kchess-core-store`); Lichess, Chess.com, the game databases and the engines side by side over
+the store (`kchess-core-lichess`, `kchess-core-chesscom`, `kchess-core-gamedb`,
+`kchess-core-engine`); and `kchess-core`, the facade and the smaller services, over all of them. Each is a crate, so the compiler holds the
 layers (the store names no service), and `kchess-core` re-exports them under the paths they
 always had (`kchess_core::store`, `kchess_core::lichess`, …). What the engines need of Lichess
 the core hands them: Lichess's engine host, which its registered engines are served and asked

@@ -850,10 +850,11 @@ c136acdf343293c45252906fee91e3b561fb26a936979f52dbe04bb649a2fd86  lichess_db_sta
     }
 
     /// The core's shipped sources: the crate its services stand on, and the services.
-    const CORE_SOURCES: [&str; 6] = [
+    const CORE_SOURCES: [&str; 7] = [
         "crates/kchess-core-base/src",
         "crates/kchess-core-store/src",
         "crates/kchess-core-lichess/src",
+        "crates/kchess-core-chesscom/src",
         "crates/kchess-core-gamedb/src",
         "crates/kchess-core-engine/src",
         "crates/kchess-core/src",
