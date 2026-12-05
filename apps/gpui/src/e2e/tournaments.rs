@@ -367,6 +367,21 @@ fn edit_and_next_round_save_the_accounts_own_swiss(cx: &mut gpui_kit::TestAppCon
     );
 }
 
+/// A link to a tournament from another page, as a team's events on Teams follow one, opens it on
+/// Tournaments.
+#[gpui_kit::test]
+fn a_link_to_a_tournament_opens_it(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui_nav::link::{Link, follow};
+    let (mut app, _lichess) = Harness::signed_in(cx, false);
+    app.with_window(|window, cx| {
+        let system = kchess_contracts::types::TournamentSystem::Swiss;
+        let id = SWISS.to_string();
+        follow(Link::Tournament { system, id }, window, cx)
+    });
+    app.wait_for_page(crate::pages::Page::Tournaments);
+    app.find("tournament-edit");
+}
+
 /// Save TRF writes a Swiss event's report file where the person picks.
 #[gpui_kit::test]
 fn save_trf_writes_the_swiss_report_file(cx: &mut gpui_kit::TestAppContext) {

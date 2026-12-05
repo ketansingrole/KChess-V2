@@ -12,14 +12,14 @@ use kchess_contracts::check::{MessageText, TeamId, TeamJoinMessage, TeamPassword
 use kchess_contracts::types::{LichessTeam, Reply};
 
 use super::{TeamsPage, members};
-use crate::assets::icon;
 use crate::core::AppCore;
 use crate::loading::Loading;
 use crate::theme::Palette;
 use crate::widgets;
+use kchess_ui::icon;
 
 /// Joining a team that asks for something first.
-pub struct JoinDialog {
+pub(crate) struct JoinDialog {
     page: WeakEntity<TeamsPage>,
     account: String,
     team: LichessTeam,
@@ -163,7 +163,7 @@ impl Render for JoinDialog {
 }
 
 /// A leader's message to every member of a team.
-pub struct MessageMembersDialog {
+pub(crate) struct MessageMembersDialog {
     account: String,
     team: LichessTeam,
     pub(super) text: Entity<TextareaState>,

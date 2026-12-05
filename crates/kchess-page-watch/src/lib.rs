@@ -43,6 +43,7 @@ use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
 use crate::widgets::{KeyboardFocus as _, Look};
 use kchess_ui::icon;
+use kchess_ui_board::event_rows::channel_icon;
 use kchess_ui_nav::page::{
     ActionInfo, NavGroup, Page, PageAction, PageCommand, PageInfo, PageTab, PageView, TabInfo,
 };
@@ -165,29 +166,6 @@ impl Target {
 enum Pending {
     Watch,
     Round,
-}
-
-/// `TvChannel`'s icon.
-pub fn channel_icon(key: &str) -> gpui_kit::component::Icon {
-    match key {
-        "best" => icon("crown"),
-        "bullet" => icon("zap"),
-        "blitz" => icon("flame"),
-        "rapid" => icon("rabbit"),
-        "classical" => icon("turtle"),
-        "ultraBullet" => icon("rocket"),
-        "chess960" => icon("dices"),
-        "kingOfTheHill" => icon("mountain"),
-        "threeCheck" => icon("layers"),
-        "antichess" => icon("shield-off"),
-        "atomic" => icon("atom"),
-        "horde" => icon("layout-grid"),
-        "racingKings" => icon("flag"),
-        "crazyhouse" => icon("house"),
-        "bot" => icon("bot"),
-        "computer" => icon("cpu"),
-        _ => icon("tv"),
-    }
 }
 
 /// "GM Name (2800)": a player as Lichess labels them.

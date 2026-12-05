@@ -15,6 +15,7 @@ use crate::theme::{Palette, radii, tint};
 use crate::widgets;
 use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
+use kchess_ui_board::event_rows::{describe, event_row, perf_icon};
 
 const MINUTE: f64 = 60_000.;
 /// About this much of the schedule fits across the box, so the scale follows the window.
@@ -205,98 +206,6 @@ pub fn legend(palette: &Palette) -> impl IntoElement {
                 .child(div().size(px(10.)).rounded(radii::SMALL).bg(rgb(*color)))
                 .child(*label)
         }))
-}
-
-fn perf_icon(arena: &TournamentSummary) -> gpui_kit::component::Icon {
-    if arena.freq.as_deref() == Some("shield") {
-        return icon("shield");
-    }
-    match &arena.perf {
-        Some(perf) => crate::pages::watch::channel_icon(perf.as_str()),
-        None => icon("trophy"),
-    }
-}
-
-/// One event as a row that opens it: its icon, name, clock, start, and `detail` (a player's
-/// rank and score, say) at the end. The Swiss list and a player's tournaments draw these.
-pub(crate) fn event_row(
-    id: impl Into<ElementId>,
-    event: &TournamentSummary,
-    detail: Option<SharedString>,
-    open: impl Fn(&mut Window, &mut App) + 'static,
-    palette: &Palette,
-) -> AnyElement {
-    let start = crate::dates::local_format(start_of(event), "%b %-d, %H:%M");
-    let sub = format!(
-        "{} {} · {start}",
-        control(&event.clock),
-        if event.rated { "Rated" } else { "Casual" }
-    );
-    h_flex()
-        .id(id)
-        .role(Role::Button)
-        .keyboard_focus(palette.primary)
-        .aria_label(describe(event))
-        .gap(px(10.))
-        .px(px(8.))
-        .py(px(6.))
-        .rounded(radii::BOX)
-        .cursor_pointer()
-        .hover(|row| row.bg(palette.elevated))
-        .on_click(move |_, window, cx| open(window, cx))
-        .child(perf_icon(event).size(px(20.)).flex_none())
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .child(
-                    div()
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .truncate()
-                        .child(event.name.clone()),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .truncate()
-                        .child(sub),
-                ),
-        )
-        .children(detail.map(|detail| {
-            div()
-                .flex_none()
-                .text_size(px(13.))
-                .text_color(palette.text_muted)
-                .child(detail)
-        }))
-        .test_support()
-        .into_any_element()
-}
-
-/// "Hourly Blitz Arena, 3+0 rated, 120 players, running".
-fn describe(arena: &TournamentSummary) -> String {
-    let state = match arena.status {
-        TournamentStatus::Finished => "finished".to_string(),
-        TournamentStatus::Started => "running".to_string(),
-        TournamentStatus::Created => format!(
-            "starts {}",
-            crate::dates::local_format(start_of(arena), "%H:%M")
-        ),
-    };
-    format!(
-        "{}, {} {}, {} players, {state}{}",
-        arena.name,
-        control(&arena.clock),
-        if arena.rated { "rated" } else { "casual" },
-        arena.nb_players.as_f64().unwrap_or_default(),
-        if arena.playable {
-            ""
-        } else {
-            ", watch only in KChess"
-        }
-    )
 }
 
 impl TournamentsPage {

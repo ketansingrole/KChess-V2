@@ -1,27 +1,48 @@
-//! Teams: the Lichess teams of the active account first, the messages their leaders sent, and
-//! finding teams by name (the most popular while the search is empty); a team opens with its
-//! description, leaders, events, members and messages, where you join or leave it, and a leader
-//! answers join requests, removes members and messages every member.
+//! The Teams page: the Lichess teams of the active account first, the messages their leaders
+//! sent, and finding teams by name (the most popular while the search is empty); a team opens with
+//! its description, leaders, events, members and messages, where you join or leave it, and a
+//! leader answers join requests, removes members and messages every member.
+
+// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
+
+// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_hack as _;
+
+// The app's services, the design system and the board, under the names this page's modules use.
+use kchess_ui::theme;
+use kchess_ui_app::{accounts, core, loading};
+use kchess_ui_board::widgets;
 
 mod dialogs;
 mod team;
 
 use crate::loading::Loading;
-use crate::pages::PageView;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, TeamQuery, Username};
 use kchess_contracts::types::{LichessTeam, Reply, TeamList, TeamUpdate, TeamUpdatePage};
+use kchess_ui_nav::page::{NavGroup, Page, PageInfo, PageView};
 
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::assets::icon;
 use crate::core::AppCore;
-use crate::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
 use crate::theme::{Palette, radii};
-use crate::widgets::{self, KeyboardFocus as _};
+use crate::widgets::KeyboardFocus as _;
+use kchess_ui::icon;
+use kchess_ui_nav::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
 use team::TeamView;
 
 pub struct TeamsPage {
@@ -429,7 +450,7 @@ impl Render for TeamsPage {
             let search = widgets::search_input(&self.search, "Search teams");
             v_flex()
                 .gap(px(16.))
-                .child(crate::player_search::centred_search(search, None))
+                .child(kchess_ui_board::player_search::centred_search(search, None))
                 .children(self.mine_card(cx, &palette))
                 .children(self.updates_card(cx, &palette))
                 .child(self.found_card(cx, &palette))
@@ -442,7 +463,7 @@ impl Render for TeamsPage {
             // Escape goes back to the lists from a team, while no text field has the keys.
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if this.view.id.is_some()
-                    && crate::board::page_has_keys(&this.focus, window, cx)
+                    && kchess_ui::keys::page_has_keys(&this.focus, window, cx)
                     && widgets::is_escape(event)
                 {
                     this.close_team(cx);
@@ -463,12 +484,12 @@ impl Render for TeamsPage {
 }
 
 impl PageView for TeamsPage {
-    const INFO: crate::pages::PageInfo = crate::pages::PageInfo {
-        page: crate::pages::Page::Teams,
+    const INFO: PageInfo = PageInfo {
+        page: Page::Teams,
         label: "Teams",
         short: "Teams",
         icon: "people-team",
-        group: Some(crate::pages::NavGroup::Lichess),
+        group: Some(NavGroup::Lichess),
         keywords: "team club members join",
     };
 
@@ -490,8 +511,11 @@ impl PageView for TeamsPage {
 }
 
 /// The team `id`'s page.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn open_team(id: &str, window: &mut Window, cx: &mut App) {
     let id = id.to_string();
-    crate::shell::show::<TeamsPage>(window, cx, move |page, _, cx| page.show_team(&id, cx));
+    kchess_ui_nav::shell::show::<TeamsPage>(window, cx, move |page, _, cx| page.show_team(&id, cx));
 }
+
+#[cfg(test)]
+mod tests;
