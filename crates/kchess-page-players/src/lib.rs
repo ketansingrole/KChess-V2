@@ -3,6 +3,23 @@
 //! recent games and tournaments — and follow, challenge, message or watch them. A Chess.com
 //! player is looked up too, with their rating, best rating and record in each speed (`chesscom`).
 //! Or look a player up on FIDE's rating lists, for their FIDE ratings and history (`fide`).
+//! Challenge opens Play on Lichess, Watch opens Watch and a tournament opens Tournaments, each
+//! through the shell (`kchess_ui_nav::link`), never naming the page.
+
+// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
+
+// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_hack as _;
 
 mod cards;
 mod chesscom;
@@ -12,16 +29,17 @@ mod notes;
 mod rating_speeds;
 mod tournaments;
 
-use crate::loading::{Epoch, Loading, Turn};
-use crate::pages::PageView;
-use crate::prefs::ViewPreference;
 use kchess_contracts::calls;
 use kchess_contracts::check::{MessageText, PresenceUsers, Username};
 use kchess_contracts::types::{
     ActivityDay, Crosstable, GameSite, LeaderboardEntry, LichessGame, LichessRelation, PerfResult,
     PerfStats, PerfType, RelationAction, Reply, TopList, UserPresence,
 };
+use kchess_ui_app::loading::{Epoch, Loading, Turn};
 use kchess_ui_app::log::ResultExt as _;
+use kchess_ui_app::prefs::ViewPreference;
+use kchess_ui_nav::link::{Link, follow as follow_link};
+use kchess_ui_nav::page::PageView;
 use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -34,14 +52,14 @@ use gpui_kit::*;
 use kchess_contracts::types::{FidePlayer, LichessUser};
 use kchess_domain::perf::{Perf, Speed};
 
-use crate::assets::icon;
-use crate::core::AppCore;
-use crate::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
-use crate::player_search::{self, NameField, NameGroup, NameMatches};
-use crate::rating_history::{Retry, has_points};
-use crate::theme::{Palette, radii};
-use crate::widgets::{self, Choice, Look};
+use kchess_ui::icon;
+use kchess_ui::theme::{Palette, radii};
+use kchess_ui_app::core::AppCore;
 use kchess_ui_board::game_rows::{RowDetail, game_row};
+use kchess_ui_board::player_search::{self, NameField, NameGroup, NameMatches, player_link};
+use kchess_ui_board::rating_history::{Retry, has_points};
+use kchess_ui_board::widgets::{self, Choice, Look};
+use kchess_ui_nav::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
 use message::MessageDialog;
 use rating_speeds::RatingSpeeds;
 
@@ -94,7 +112,7 @@ fn hours(seconds: f64) -> String {
 }
 
 fn local_date(millis: f64) -> String {
-    crate::dates::local(millis)
+    kchess_ui::dates::local(millis)
         .map(|date| date.strftime("%-d %b %Y").to_string())
         .unwrap_or_else(|| "?".into())
 }
@@ -110,7 +128,7 @@ pub enum Action {
 
 /// Follow a player with the active account.
 fn follow(name: String, window: &mut Window, cx: &mut App) {
-    crate::accounts::handle(cx).update(cx, |accounts, cx| {
+    kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| {
         accounts.follow(name, window, cx, |_, _, _| {})
     });
 }
@@ -241,7 +259,7 @@ impl PlayersPage {
             && *value != self.board_perf.as_str()
         {
             self.board_perf = value.to_string();
-            crate::prefs::set(
+            kchess_ui_app::prefs::set(
                 cx,
                 ViewPreference::LeaderboardPerf(Some(self.board_perf.clone())),
             );
@@ -250,7 +268,7 @@ impl PlayersPage {
     }
 
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> PlayersPage {
-        let fide_search = crate::prefs::get(cx).players_fide == Some(true);
+        let fide_search = kchess_ui_app::prefs::get(cx).players_fide == Some(true);
         let input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(if fide_search {
                 "FIDE player"
@@ -261,8 +279,8 @@ impl PlayersPage {
         let perf_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let history = cx.new(|cx| RatingSpeeds::new("Built from the last 200 rated games", cx));
         let fide_history = cx.new(RatingSpeeds::fide);
-        let accounts = crate::accounts::handle(cx);
-        let board_perf: String = crate::prefs::get(cx)
+        let accounts = kchess_ui_app::accounts::handle(cx);
+        let board_perf: String = kchess_ui_app::prefs::get(cx)
             .leaderboard_perf
             .clone()
             .unwrap_or_else(|| "blitz".into());
@@ -276,7 +294,7 @@ impl PlayersPage {
             select.set_selected_value(&chosen, window, cx);
             select
         });
-        let board_title: String = crate::prefs::get(cx)
+        let board_title: String = kchess_ui_app::prefs::get(cx)
             .leaderboard_title
             .clone()
             .unwrap_or_else(|| "all".into());
@@ -394,7 +412,7 @@ impl PlayersPage {
             select.set_selected_value(&chosen, window, cx)
         });
         self.board_perf = key;
-        crate::prefs::set(
+        kchess_ui_app::prefs::set(
             cx,
             ViewPreference::LeaderboardPerf(Some(self.board_perf.clone())),
         );
@@ -405,7 +423,7 @@ impl PlayersPage {
     fn show_titles(&mut self, filter: String, cx: &mut Context<Self>) {
         if filter != self.board_title {
             self.board_title = filter;
-            crate::prefs::set(
+            kchess_ui_app::prefs::set(
                 cx,
                 ViewPreference::LeaderboardTitle(Some(self.board_title.clone())),
             );
@@ -493,7 +511,7 @@ impl PlayersPage {
     }
 
     fn active_account(cx: &App) -> Option<String> {
-        crate::accounts::handle(cx).read(cx).active(cx)
+        kchess_ui_app::accounts::handle(cx).read(cx).active(cx)
     }
 
     /// `lookup`: the profile first, then everything else about the player at once.
@@ -502,7 +520,7 @@ impl PlayersPage {
         if self.site == GameSite::Chesscom {
             return self.lookup_chesscom(name, window, cx);
         }
-        if !crate::game::is_username(&name) {
+        if !kchess_ui_board::game::is_username(&name) {
             // This search replaces one still on its way: its answer would show that profile
             // under this error and put its name back in the box over what was typed.
             self.profile_loading.refuse(if name.is_empty() {
@@ -595,7 +613,7 @@ impl PlayersPage {
                 match answer {
                     Ok(days) => this.days = Some(days),
                     Err(cause) => {
-                        crate::loading::failure("players", &cause);
+                        kchess_ui_app::loading::failure("players", &cause);
                         this.days_error = true;
                     }
                 }
@@ -616,7 +634,7 @@ impl PlayersPage {
         let page = cx.entity().downgrade();
         let apply = move |window: &mut Window, cx: &mut App| {
             let page = page.clone();
-            crate::accounts::handle(cx).update(cx, |accounts, cx| {
+            kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| {
                 accounts.set_relation(
                     username.clone(),
                     if blocking {
@@ -652,7 +670,7 @@ impl PlayersPage {
         }
         let name = self.username().unwrap_or_default();
         let account = Self::active_account(cx).unwrap_or_default();
-        crate::widgets::confirm_danger(
+        kchess_ui_board::widgets::confirm_danger(
             window,
             cx,
             format!("Block {name}?"),
@@ -680,7 +698,7 @@ impl PlayersPage {
                 match answer {
                     Ok(report) => this.status = report.users.get(&key).cloned(),
                     Err(cause) => {
-                        crate::loading::failure("players", &cause);
+                        kchess_ui_app::loading::failure("players", &cause);
                         this.extras_failed.push("online status");
                     }
                 }
@@ -725,7 +743,7 @@ impl PlayersPage {
             return;
         };
         // Kid mode on Lichess keeps no notes.
-        if !crate::accounts::handle(cx).read(cx).kid_mode(cx) {
+        if !kchess_ui_app::accounts::handle(cx).read(cx).kid_mode(cx) {
             self.load_notes(me.clone(), username, cx);
         }
         let core = cx.global::<AppCore>().clone();
@@ -759,7 +777,7 @@ impl PlayersPage {
                 match answer {
                     Ok(record) => this.record = Some(record),
                     Err(cause) => {
-                        crate::loading::failure("players", &cause);
+                        kchess_ui_app::loading::failure("players", &cause);
                         this.extras_failed.push("your record");
                     }
                 }
@@ -814,7 +832,7 @@ impl PlayersPage {
                     Ok(games) => this.games = Some(games),
                     // Lichess sometimes answers "not found" for every player's games.
                     Err(cause) => {
-                        crate::loading::failure("players", &cause);
+                        kchess_ui_app::loading::failure("players", &cause);
                         this.games_error = true;
                     }
                 }
@@ -879,7 +897,7 @@ impl PlayersPage {
             .or_else(|| self.chesscom.as_ref().map(|player| player.username.clone()))
     }
 
-    pub(crate) fn username(&self) -> Option<String> {
+    pub fn username(&self) -> Option<String> {
         self.profile
             .as_ref()
             .map(|profile| profile.username.clone())
@@ -895,21 +913,21 @@ impl PlayersPage {
         };
         match action {
             Action::Follow => follow(username, window, cx),
-            Action::Challenge => crate::pages::online::challenge(&username, window, cx),
+            Action::Challenge => follow_link(Link::ChallengePlayer(username), window, cx),
             Action::Message => self.open_message(window, cx),
             // Lichess finds the game they are playing.
-            Action::Watch => crate::pages::watch::watch_player(&username, window, cx),
+            Action::Watch => follow_link(Link::WatchPlayer(username), window, cx),
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn show_profile(&mut self, profile: LichessUser, cx: &mut Context<Self>) {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn show_profile(&mut self, profile: LichessUser, cx: &mut Context<Self>) {
         self.profile = Some(profile);
         cx.notify();
     }
 
     fn open_message(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if crate::accounts::handle(cx).read(cx).kid_mode(cx) {
+        if kchess_ui_app::accounts::handle(cx).read(cx).kid_mode(cx) {
             return;
         }
         let (Some(username), Some(account)) = (self.username(), Self::active_account(cx)) else {
@@ -917,7 +935,7 @@ impl PlayersPage {
         };
         let dialog = cx.new(|cx| MessageDialog::new(account, username.clone(), window, cx));
         let field = dialog.read(cx).text.clone();
-        crate::widgets::open_dialog(window, cx, move |modal, _, _| {
+        kchess_ui_board::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
                 .title(format!("Message {username}"))
                 .w(px(480.))
@@ -959,13 +977,10 @@ fn title_choices(board: &[LeaderboardEntry], chosen: &str) -> Vec<Choice> {
     choices
 }
 
-// A name that opens the player's profile, on any page (`kchess_ui_board::player_search`).
-pub use crate::player_search::player_link;
-
 impl Render for PlayersPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let followed: Vec<String> = crate::accounts::handle(cx)
+        let followed: Vec<String> = kchess_ui_app::accounts::handle(cx)
             .read(cx)
             .tracked()
             .into_iter()
@@ -1037,7 +1052,7 @@ impl Render for PlayersPage {
             })
         });
         let open = self.profile.is_some() || self.fide.is_some();
-        let board = (self.site == GameSite::Lichess && !open && crate::network::online(cx))
+        let board = (self.site == GameSite::Lichess && !open && kchess_ui_app::network::online(cx))
             .then(|| self.board_card(&palette, cx));
         div()
             .id("players-page")
@@ -1058,9 +1073,9 @@ impl Render for PlayersPage {
     }
 }
 
-impl crate::pages::PageAction for Action {
-    fn info(&self) -> crate::pages::ActionInfo {
-        use crate::pages::ActionInfo;
+impl kchess_ui_nav::page::PageAction for Action {
+    fn info(&self) -> kchess_ui_nav::page::ActionInfo {
+        use kchess_ui_nav::page::ActionInfo;
         match self {
             Action::Follow => {
                 ActionInfo::new("players:follow", "Follow player", "user-plus", "friend add")
@@ -1080,12 +1095,12 @@ impl crate::pages::PageAction for Action {
 }
 
 impl PageView for PlayersPage {
-    const INFO: crate::pages::PageInfo = crate::pages::PageInfo {
-        page: crate::pages::Page::Players,
+    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
+        page: kchess_ui_nav::page::Page::Players,
         label: "Players",
         short: "Players",
         icon: "user-search",
-        group: Some(crate::pages::NavGroup::Lichess),
+        group: Some(kchess_ui_nav::page::NavGroup::Lichess),
         keywords: "lookup profile user",
     };
 
@@ -1103,7 +1118,7 @@ impl PageView for PlayersPage {
         let Some(username) = self.username() else {
             return Vec::new();
         };
-        let accounts = crate::accounts::handle(cx).read(cx);
+        let accounts = kchess_ui_app::accounts::handle(cx).read(cx);
         let followed = accounts
             .all()
             .iter()
@@ -1137,107 +1152,17 @@ impl PageView for PlayersPage {
 /// A player's profile on Players.
 pub fn open_player(username: &str, window: &mut Window, cx: &mut App) {
     let username = username.to_string();
-    crate::shell::show::<PlayersPage>(window, cx, move |players, window, cx| {
+    kchess_ui_nav::shell::show::<PlayersPage>(window, cx, move |players, window, cx| {
         players.show_player(&username, window, cx)
     });
 }
 
 /// A FIDE player's card on Players, by their FIDE id.
 pub fn open_fide_player(id: u64, window: &mut Window, cx: &mut App) {
-    crate::shell::show::<PlayersPage>(window, cx, move |players, window, cx| {
+    kchess_ui_nav::shell::show::<PlayersPage>(window, cx, move |players, window, cx| {
         players.show_fide(id, window, cx)
     });
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{hours, played_perfs, title_choices, title_shown};
-    use crate::game::is_username;
-    use serde_json::json;
-
-    /// An invalid name searched while a lookup was on its way left that lookup current: its
-    /// answer showed the old player under the error and put their name back over the typing.
-    #[gpui_kit::test]
-    fn an_invalid_search_replaces_the_lookup_on_its_way(cx: &mut gpui_kit::TestAppContext) {
-        use gpui_kit::AppContext as _;
-        let mut app = crate::e2e::Harness::start(cx);
-        let (loading, stale) = app.with_window(|window, cx| {
-            let page = cx.new(|cx| super::PlayersPage::new(window, cx));
-            page.update(cx, |page, cx| {
-                page.lookup(Some("Alice".into()), window, cx);
-                let asked = page.profile_loading.current();
-                page.lookup(Some("a".into()), window, cx);
-                (
-                    page.profile_loading.busy(),
-                    page.profile_loading.is_current(asked),
-                )
-            })
-        });
-        assert!(!loading && !stale);
-    }
-
-    #[test]
-    fn usernames_are_checked_before_asking() {
-        assert!(is_username("Magnus_C-1"));
-        assert!(!is_username("a"));
-        assert!(!is_username("two words"));
-        assert!(!is_username(&"x".repeat(31)));
-    }
-
-    #[test]
-    fn played_speeds_come_most_played_first() {
-        let profile: kchess_contracts::types::LichessUser =
-            serde_json::from_value(json!({ "perfs": {
-                "blitz": { "games": 10 },
-                "rapid": { "games": 40 },
-                "bullet": { "games": 0 },
-                "puzzle": { "games": 900 },
-            }}))
-            .expect("a user");
-        let keys: Vec<_> = played_perfs(&profile)
-            .into_iter()
-            .map(|(key, _)| key)
-            .collect();
-        assert_eq!(keys, ["rapid", "blitz"]);
-    }
-
-    #[test]
-    fn play_time_reads_in_hours_or_minutes() {
-        assert_eq!(hours(7200.), "2 h");
-        assert_eq!(hours(1500.), "25 min");
-    }
-
-    #[test]
-    fn titles_are_offered_as_the_board_holds_them() {
-        let entry = |title: Option<&str>| kchess_contracts::types::LeaderboardEntry {
-            username: "p".into(),
-            title: title.map(str::to_string),
-            rating: 2500.,
-            progress: 0.,
-            online: None,
-        };
-        let board = [
-            entry(Some("GM")),
-            entry(None),
-            entry(Some("IM")),
-            entry(Some("GM")),
-        ];
-        let labels = |chosen: &str| {
-            title_choices(&board, chosen)
-                .into_iter()
-                .map(|choice| choice.label.to_string())
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(
-            labels("all"),
-            ["All players", "Titled (3)", "GM (2)", "IM (1)"]
-        );
-        // A saved title the board lacks stays choosable, at none.
-        assert_eq!(
-            labels("WGM"),
-            ["All players", "Titled (3)", "GM (2)", "IM (1)", "WGM (0)"]
-        );
-        assert!(!title_shown("titled", Some("BOT")));
-        assert!(!title_shown("GM", None));
-    }
-}
+mod tests;

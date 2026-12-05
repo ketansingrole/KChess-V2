@@ -38,7 +38,7 @@ pub const APP: &str = "kchess-gpui";
 
 /// The app's sources from the repository root: its own and its UI crates' (`ui()`), which
 /// the app's rules of look (`boundaries`) and its icons (`icons`) are read from.
-pub const APP_SOURCES: [&str; 21] = [
+pub const APP_SOURCES: [&str; 22] = [
     "apps/gpui/src",
     "crates/kchess-ui/src",
     "crates/kchess-ui-app/src",
@@ -56,13 +56,14 @@ pub const APP_SOURCES: [&str; 21] = [
     "crates/kchess-page-home/src",
     "crates/kchess-page-local/src",
     "crates/kchess-page-openings/src",
+    "crates/kchess-page-players/src",
     "crates/kchess-page-practice/src",
     "crates/kchess-page-studies/src",
     "crates/kchess-page-teams/src",
     "crates/kchess-page-watch/src",
 ];
 
-const ROLES: [(&str, Role); 31] = [
+const ROLES: [(&str, Role); 32] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-ui-app", Role::Ui),
@@ -80,6 +81,7 @@ const ROLES: [(&str, Role); 31] = [
     ("kchess-page-home", Role::Page),
     ("kchess-page-local", Role::Page),
     ("kchess-page-openings", Role::Page),
+    ("kchess-page-players", Role::Page),
     ("kchess-page-practice", Role::Page),
     ("kchess-page-studies", Role::Page),
     ("kchess-page-teams", Role::Page),
@@ -198,6 +200,7 @@ mod tests {
         assert!(!headless("kchess-background") && !headless("kchess-books"));
         assert!(!headless("kchess-recognise") && !headless("kchess-ui-reader"));
         assert!(!headless("kchess-updater") && !headless("kchess-page-openings"));
+        assert!(!headless("kchess-page-players"));
     }
 
     /// The app, its UI crates and this tooling are outside the coverage totals; the programs ship.
@@ -223,6 +226,7 @@ mod tests {
                 "kchess-page-home",
                 "kchess-page-local",
                 "kchess-page-openings",
+                "kchess-page-players",
                 "kchess-page-practice",
                 "kchess-page-studies",
                 "kchess-page-teams",
@@ -250,6 +254,7 @@ mod tests {
                 "kchess-page-home",
                 "kchess-page-local",
                 "kchess-page-openings",
+                "kchess-page-players",
                 "kchess-page-practice",
                 "kchess-page-studies",
                 "kchess-page-teams",

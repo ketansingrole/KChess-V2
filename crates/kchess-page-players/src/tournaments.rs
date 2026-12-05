@@ -5,12 +5,13 @@ use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::Username;
-use kchess_contracts::types::{PlayedTournament, TournamentSummary};
+use kchess_contracts::types::{PlayedTournament, TournamentSummary, TournamentSystem};
+use kchess_ui_nav::link::Link;
 
 use super::PlayersPage;
-use crate::core::AppCore;
-use crate::theme::Palette;
-use crate::widgets::{self, Pill};
+use kchess_ui::theme::Palette;
+use kchess_ui_app::core::AppCore;
+use kchess_ui_board::widgets::{self, Pill};
 
 /// Which of a player's tournaments the card shows.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -51,7 +52,7 @@ impl PlayersPage {
                     return;
                 }
                 this.events.played = Some(played.map_err(|cause| {
-                    crate::loading::failure("players", &cause);
+                    kchess_ui_app::loading::failure("players", &cause);
                 }));
                 cx.notify();
             })
@@ -62,7 +63,7 @@ impl PlayersPage {
                     return;
                 }
                 this.events.organised = Some(organised.map_err(|cause| {
-                    crate::loading::failure("players", &cause);
+                    kchess_ui_app::loading::failure("players", &cause);
                 }));
                 cx.notify();
             })
@@ -76,7 +77,14 @@ impl PlayersPage {
         let open = |id: &str| {
             let id = id.to_string();
             move |window: &mut Window, cx: &mut App| {
-                crate::pages::tournaments::open_event("arena", &id, window, cx)
+                kchess_ui_nav::link::follow(
+                    Link::Tournament {
+                        system: TournamentSystem::Arena,
+                        id: id.clone(),
+                    },
+                    window,
+                    cx,
+                )
             }
         };
         match tab {

@@ -13,7 +13,7 @@ pub use kchess_page_insights as insights;
 pub use kchess_page_local as local;
 pub mod online;
 pub use kchess_page_openings as openings;
-pub mod players;
+pub use kchess_page_players as players;
 pub use kchess_page_practice as practice;
 pub use kchess_page_puzzles as puzzles;
 pub mod settings;

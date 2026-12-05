@@ -54,7 +54,7 @@ mod window_state;
 use gpui_kit::*;
 use kchess_contracts::Level;
 // The design system (`crates/kchess-ui`), under the names the app's modules use.
-use kchess_ui::{chart, dates, motion, name_dialog, quick_pick};
+use kchess_ui::{dates, motion, name_dialog, quick_pick};
 // The app's services (`crates/kchess-ui-app`), under the names the app's modules use.
 use kchess_ui_app::{
     accounts, lichess_engines, loading, log, network, played, prefs, quit, reviews, settings,
@@ -62,8 +62,8 @@ use kchess_ui_app::{
 };
 // The board and the games on it (`crates/kchess-ui-board`).
 use kchess_ui_board::{
-    activity, ai, board, engine_view, export, game, game_db, microphone, notation, player_search,
-    position_engine, puzzle_db, rating_history, room, sound, voice, widgets,
+    ai, board, engine_view, export, game, game_db, microphone, notation, player_search,
+    position_engine, puzzle_db, room, sound, voice, widgets,
 };
 // The pages as the shell drives them (`crates/kchess-ui-nav`).
 use kchess_ui_nav::{part, play_layout, swipe};
