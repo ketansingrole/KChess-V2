@@ -25,7 +25,7 @@ use kchess_ui_app::log::ResultExt as _;
 use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{InputState, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
@@ -37,7 +37,7 @@ use kchess_domain::perf::{Perf, Speed};
 use crate::assets::icon;
 use crate::core::AppCore;
 use crate::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
-use crate::player_search::{self, NameGroup, NameMatches};
+use crate::player_search::{self, NameField, NameGroup, NameMatches};
 use crate::rating_history::{Retry, has_points};
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, Choice, Look};
@@ -192,26 +192,13 @@ impl Focusable for PlayersPage {
 
 impl PlayersPage {
     /// Typing a name looks it up; Return picks the row chosen, or the name typed.
-    fn input_event(
-        &mut self,
-        input: &Entity<InputState>,
-        event: &InputEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let focused = input.read(cx).focus_handle(cx).is_focused(window);
-        self.names.follow(event, focused);
-        match event {
+    fn name_field(&mut self, field: NameField, window: &mut Window, cx: &mut Context<Self>) {
+        match field {
             // The row chosen in the list under the field, or else the name typed.
-            InputEvent::PressEnter { .. } if self.fide_search => self.enter_fide(window, cx),
-            InputEvent::PressEnter { .. } => {
-                let typed = self.input.read(cx).value().to_string();
-                match self.names.entered(&typed) {
-                    Some(name) => self.pick(name, window, cx),
-                    None => self.lookup(None, window, cx),
-                }
-            }
-            InputEvent::Change => {
+            NameField::Entered(entered) if self.fide_search => self.enter_fide(entered, window, cx),
+            NameField::Entered(Some(name)) => self.pick(name, window, cx),
+            NameField::Entered(None) => self.lookup(None, window, cx),
+            NameField::Changed => {
                 // A message about what was typed before goes with it.
                 self.profile_loading.clear_error();
                 self.fide_loading.clear_error();
@@ -221,9 +208,7 @@ impl PlayersPage {
                     self.search_names(cx)
                 }
             }
-            _ => {}
         }
-        cx.notify();
     }
 
     /// A speed chosen for the record.
@@ -297,7 +282,14 @@ impl PlayersPage {
             .unwrap_or_else(|| "all".into());
         let title_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let subscriptions = vec![
-            cx.subscribe_in(&input, window, Self::input_event),
+            player_search::follow_name_field(
+                &input,
+                |page: &mut Self| &mut page.names,
+                true,
+                window,
+                cx,
+                Self::name_field,
+            ),
             cx.subscribe(&perf_select, Self::perf_chosen),
             cx.subscribe(&board_select, Self::board_chosen),
             cx.subscribe(

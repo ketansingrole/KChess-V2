@@ -28,6 +28,7 @@ use crate::accounts::{Accounts, AccountsHandle};
 use crate::assets::icon;
 use crate::core::AppCore;
 use crate::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
+use crate::player_search::NameField;
 use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
 use crate::widgets::{self, KeyboardFocus as _, Look};
@@ -145,25 +146,18 @@ impl FriendsPage {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Lichess username"));
         let accounts = crate::accounts::handle(cx);
         let subscriptions = vec![
-            cx.subscribe_in(
+            crate::player_search::follow_name_field(
                 &input,
+                |page: &mut Self| &mut page.names,
+                true,
                 window,
-                |this, input, event: &InputEvent, window, cx| {
-                    let focused = input.read(cx).focus_handle(cx).is_focused(window);
-                    this.names.follow(event, focused);
-                    match event {
-                        // The row chosen in the list under the field, or else the name typed, is
-                        // followed.
-                        InputEvent::PressEnter { .. } => {
-                            let typed = this.input.read(cx).value().to_string();
-                            if let Some(name) = this.names.entered(&typed) {
-                                this.pick(name, window, cx);
-                            }
-                        }
-                        InputEvent::Change => this.search_names(cx),
-                        _ => {}
-                    }
-                    cx.notify();
+                cx,
+                |this, field, window, cx| match field {
+                    // The row chosen in the list under the field, or else the name typed, is
+                    // followed.
+                    NameField::Entered(Some(name)) => this.pick(name, window, cx),
+                    NameField::Entered(None) => {}
+                    NameField::Changed => this.search_names(cx),
                 },
             ),
             cx.observe(&accounts, |this, accounts, cx| {

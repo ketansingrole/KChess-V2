@@ -2,7 +2,7 @@
 //! up as on Players, or a famous game.
 
 use crate::loading::Epoch;
-use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::input::InputState;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -13,7 +13,7 @@ use shakmaty::Color;
 use super::classics::{CLASSICS, eras, winner};
 use super::guess_db::DatabaseFinder;
 use crate::core::AppCore;
-use crate::player_search::{self, NameGroup, NameMatches};
+use crate::player_search::{self, NameField, NameGroup, NameMatches};
 use crate::theme::{Palette, radii};
 use crate::widgets;
 use crate::widgets::{KeyboardFocus as _, Pressable as _};
@@ -46,25 +46,17 @@ impl GameFinder {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> GameFinder {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Lichess username"));
         let databases = cx.new(|cx| DatabaseFinder::new(window, cx));
-        let mut subscriptions = vec![cx.subscribe_in(
+        let mut subscriptions = vec![player_search::follow_name_field(
             &input,
+            |finder: &mut Self| &mut finder.names,
+            true,
             window,
-            |this, input, event: &InputEvent, window, cx| {
-                let focused = input.read(cx).focus_handle(cx).is_focused(window);
-                this.names.follow(event, focused);
-                match event {
-                    InputEvent::Change => this.search_names(cx),
-                    // The row chosen in the list under the field, or else the name typed.
-                    InputEvent::PressEnter { .. } => {
-                        let typed = this.input.read(cx).value().to_string();
-                        match this.names.entered(&typed) {
-                            Some(name) => this.pick(name, window, cx),
-                            None => this.show_games(None, cx),
-                        }
-                    }
-                    _ => {}
-                }
-                cx.notify();
+            cx,
+            |this, field, window, cx| match field {
+                NameField::Changed => this.search_names(cx),
+                // The row chosen in the list under the field, or else the name typed.
+                NameField::Entered(Some(name)) => this.pick(name, window, cx),
+                NameField::Entered(None) => this.show_games(None, cx),
             },
         )];
         subscriptions.push(cx.subscribe(&databases, |_, _, found: &Found, cx| {
