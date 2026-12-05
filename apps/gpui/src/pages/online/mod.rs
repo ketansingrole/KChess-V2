@@ -922,18 +922,13 @@ fn open_challenge(id: &str, window: &mut Window, cx: &mut App) {
 
 /// Lichess refused `account`'s login for a challenge: connect it again.
 fn ask_reconnect(account: String, window: &mut Window, cx: &mut App) {
-    widgets::open_alert_dialog(window, cx, move |dialog, _, _| {
-        dialog
-            .title(format!("Connect @{account} again"))
-            .description("Lichess needs a new permission to show this challenge.")
-            .ok_text("Reconnect")
-            .cancel_text("Close")
-            .show_cancel(true)
-            .on_ok(|_, window, cx| {
-                crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.connect(window, cx));
-                true
-            })
-    });
+    widgets::ask_connect(
+        window,
+        cx,
+        format!("Connect @{account} again"),
+        "Lichess needs a new permission to show this challenge.",
+        ("Reconnect", "Close"),
+    );
 }
 
 /// Challenge a player to a casual game on Lichess.

@@ -672,17 +672,15 @@ fn engine_toggle(
     cx: &App,
 ) -> Div {
     let page = page.clone();
-    h_flex()
-        .gap(px(8.))
-        .child(
-            Switch::new(id)
-                .large()
-                .checked(kept(crate::prefs::get(cx)).unwrap_or(default))
-                .accessibility_label(label)
-                .on_click(move |on, _, cx| {
-                    crate::prefs::set(cx, keep(Some(*on)));
-                    page.update(cx, |page, cx| page.engine_changed(cx)).ok();
-                }),
-        )
-        .child(div().text_size(px(14.)).child(label))
+    crate::widgets::labelled_switch(
+        id,
+        label,
+        kept(crate::prefs::get(cx)).unwrap_or(default),
+        false,
+        move |on, _, cx| {
+            crate::prefs::set(cx, keep(Some(*on)));
+            page.update(cx, |page, cx| page.engine_changed(cx)).ok();
+        },
+    )
+    .text_size(px(14.))
 }

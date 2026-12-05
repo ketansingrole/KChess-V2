@@ -63,7 +63,28 @@ pub fn confirm_danger(
     ok: impl Into<SharedString>,
     act: impl Fn(&mut Window, &mut App) + 'static,
 ) {
-    use gpui_kit::component::button::ButtonVariant;
+    confirm(
+        window,
+        cx,
+        gpui_kit::component::button::ButtonVariant::Danger,
+        title,
+        description,
+        (ok, "Cancel"),
+        act,
+    );
+}
+
+/// Asks before doing something: `title`, what it does, and `ok` in `variant` beside `cancel`;
+/// `ok` runs `act`, `cancel` (and Escape) only closes the dialog.
+pub fn confirm(
+    window: &mut Window,
+    cx: &mut App,
+    variant: gpui_kit::component::button::ButtonVariant,
+    title: impl Into<SharedString>,
+    description: impl Into<SharedString>,
+    (ok, cancel): (impl Into<SharedString>, &'static str),
+    act: impl Fn(&mut Window, &mut App) + 'static,
+) {
     let (title, description, ok) = (title.into(), description.into(), ok.into());
     let act = std::rc::Rc::new(act);
     open_alert_dialog(window, cx, move |dialog, _, _| {
@@ -72,8 +93,8 @@ pub fn confirm_danger(
             .title(title.clone())
             .description(description.clone())
             .ok_text(ok.clone())
-            .ok_variant(ButtonVariant::Danger)
-            .cancel_text("Cancel")
+            .ok_variant(variant)
+            .cancel_text(cancel)
             .show_cancel(true)
             .on_ok(move |_, window, cx| {
                 act(window, cx);

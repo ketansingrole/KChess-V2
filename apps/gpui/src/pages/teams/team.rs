@@ -632,32 +632,33 @@ impl TeamsPage {
         let card = widgets::card(palette)
             .gap(px(8.))
             .child(widgets::heading("Join requests", palette));
-        match (&self.view.requests, self.view.requests_loading.error()) {
-            (_, Some(error)) => card.child(widgets::retry_line(
-                "teams-requests-retry",
-                error.clone(),
-                palette.error,
-                cx.listener(|this, _, _, cx| this.load_member_parts(cx)),
-            )),
-            (None, None) if self.view.requests_loading.busy() => card.child(widgets::loading_rows(
-                "teams-requests-loading",
-                "Loading…",
-                2,
-                palette,
-            )),
-            (None, None) => card,
-            (Some(requests), None) if requests.is_empty() => {
-                card.child(widgets::hint("No requests", palette))
-            }
-            (Some(requests), None) => card.child(
-                v_flex().gap(px(4.)).children(
-                    requests
-                        .iter()
-                        .enumerate()
-                        .map(|(index, request)| self.request_row(index, request, cx, palette)),
-                ),
+        widgets::loaded_list(
+            card,
+            (
+                self.view.requests.as_ref(),
+                self.view.requests_loading.error(),
             ),
-        }
+            (
+                "teams-requests-retry",
+                cx.listener(|this, _, _, cx| this.load_member_parts(cx)),
+            ),
+            self.view
+                .requests_loading
+                .busy()
+                .then(|| widgets::loading_rows("teams-requests-loading", "Loading…", 2, palette)),
+            ("No requests", |requests| requests.is_empty()),
+            |card, requests| {
+                card.child(
+                    v_flex().gap(px(4.)).children(
+                        requests
+                            .iter()
+                            .enumerate()
+                            .map(|(index, request)| self.request_row(index, request, cx, palette)),
+                    ),
+                )
+            },
+            palette,
+        )
     }
 
     fn request_row(
@@ -725,25 +726,22 @@ impl TeamsPage {
         let card = widgets::card(palette)
             .gap(px(8.))
             .child(widgets::heading("Messages", palette));
-        match (&self.view.updates, self.view.updates_loading.error()) {
-            (_, Some(error)) => card.child(widgets::retry_line(
+        widgets::loaded_list(
+            card,
+            (
+                self.view.updates.as_ref(),
+                self.view.updates_loading.error(),
+            ),
+            (
                 "teams-team-updates-retry",
-                error.clone(),
-                palette.error,
                 cx.listener(|this, _, _, cx| this.load_team_updates(this.view.updates_page, cx)),
-            )),
-            (None, None) if self.view.updates_loading.busy() => card.child(widgets::loading_rows(
-                "teams-team-updates-loading",
-                "Loading…",
-                2,
-                palette,
-            )),
-            (None, None) => card,
-            (Some(updates), None) if updates.updates.is_empty() => {
-                card.child(widgets::hint("No messages", palette))
-            }
-            (Some(updates), None) => card
-                .child(v_flex().children(updates.updates.iter().enumerate().map(
+            ),
+            self.view.updates_loading.busy().then(|| {
+                widgets::loading_rows("teams-team-updates-loading", "Loading…", 2, palette)
+            }),
+            ("No messages", |updates| updates.updates.is_empty()),
+            |card, updates| {
+                card.child(v_flex().children(updates.updates.iter().enumerate().map(
                     |(index, update)| update_row(("teams-team-update", index), update, palette),
                 )))
                 .when(updates.pages > 1, |card| {
@@ -753,49 +751,52 @@ impl TeamsPage {
                         updates.pages as usize,
                         cx.listener(|this, page: &usize, _, cx| this.load_team_updates(*page, cx)),
                     ))
-                }),
-        }
+                })
+            },
+            palette,
+        )
     }
 
     fn events_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let card = widgets::card(palette)
             .gap(px(8.))
             .child(widgets::heading("Tournaments", palette));
-        match (&self.view.events, self.view.events_loading.error()) {
-            (_, Some(error)) => card.child(widgets::retry_line(
+        widgets::loaded_list(
+            card,
+            (self.view.events.as_ref(), self.view.events_loading.error()),
+            (
                 "teams-events-retry",
-                error.clone(),
-                palette.error,
                 cx.listener(|this, _, _, cx| {
                     if let Some(id) = this.view.id.clone() {
                         this.load_team(&id, cx);
                     }
                 }),
-            )),
-            (None, None) => card.child(widgets::loading_rows(
+            ),
+            Some(widgets::loading_rows(
                 "teams-events-loading",
                 "Loading…",
                 2,
                 palette,
             )),
-            (Some(events), None) if events.is_empty() => {
-                card.child(widgets::hint("No tournaments", palette))
-            }
-            (Some(events), None) => card.child(v_flex().children(events.iter().enumerate().map(
-                |(index, event)| {
-                    let (system, id) = (event.system.as_str(), event.id.clone());
-                    crate::pages::tournaments::event_row(
-                        ("teams-event", index),
-                        event,
-                        None,
-                        move |window, cx| {
-                            crate::pages::tournaments::open_event(system, &id, window, cx)
-                        },
-                        palette,
-                    )
-                },
-            ))),
-        }
+            ("No tournaments", |events| events.is_empty()),
+            |card, events| {
+                card.child(
+                    v_flex().children(events.iter().enumerate().map(|(index, event)| {
+                        let (system, id) = (event.system.as_str(), event.id.clone());
+                        crate::pages::tournaments::event_row(
+                            ("teams-event", index),
+                            event,
+                            None,
+                            move |window, cx| {
+                                crate::pages::tournaments::open_event(system, &id, window, cx)
+                            },
+                            palette,
+                        )
+                    })),
+                )
+            },
+            palette,
+        )
     }
 
     fn members_card(
@@ -808,23 +809,24 @@ impl TeamsPage {
         let card = widgets::card(palette)
             .gap(px(8.))
             .child(widgets::heading("Members", palette));
-        match (&self.view.members, self.view.members_loading.error()) {
-            (_, Some(error)) => card.child(widgets::retry_line(
+        widgets::loaded_list(
+            card,
+            (
+                self.view.members.as_ref(),
+                self.view.members_loading.error(),
+            ),
+            (
                 "teams-members-retry",
-                error.clone(),
-                palette.error,
                 cx.listener(|this, _, _, cx| this.load_members(cx)),
-            )),
-            (None, None) => card.child(widgets::loading_rows(
+            ),
+            Some(widgets::loading_rows(
                 "teams-members-loading",
                 "Loading…",
                 4,
                 palette,
             )),
-            (Some(list), None) if list.is_empty() => {
-                card.child(widgets::hint("No members to show", palette))
-            }
-            (Some(list), None) => {
+            ("No members to show", |list| list.is_empty()),
+            |card, list| {
                 let pages = list.len().div_ceil(MEMBERS_PAGE);
                 let page = self.view.members_page.min(pages.saturating_sub(1));
                 let shown = list.iter().skip(page * MEMBERS_PAGE).take(MEMBERS_PAGE);
@@ -844,8 +846,9 @@ impl TeamsPage {
                         }),
                     ))
                 })
-            }
-        }
+            },
+            palette,
+        )
     }
 
     fn member_row(
