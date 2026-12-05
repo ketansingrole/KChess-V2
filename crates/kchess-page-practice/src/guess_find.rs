@@ -2,7 +2,7 @@
 //! up as on Players, or a famous game.
 
 use crate::loading::Epoch;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -17,7 +17,6 @@ use crate::player_search::{self, NameGroup, NameMatches};
 use crate::theme::{Palette, radii};
 use crate::widgets;
 use crate::widgets::{KeyboardFocus as _, Pressable as _};
-use kchess_ui::icon;
 use kchess_ui_board::game_rows::{RowDetail, game_row};
 
 /// A game picked to guess through, as the side to guess.
@@ -196,11 +195,7 @@ impl GameFinder {
     fn player_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         // Before a name is typed, the players looked up lately; then the players it starts.
         let typed = self.input.read(cx).value().to_string();
-        let field = Input::new(&self.input)
-            .prefix(icon("search").size(px(16.)))
-            .cleanable(true)
-            .aria_label("Lichess username")
-            .into_any_element();
+        let field = widgets::search_input(&self.input, "Lichess username").into_any_element();
         let search = player_search::name_search(
             player_search::NameSearch {
                 id: "guess-player-match",

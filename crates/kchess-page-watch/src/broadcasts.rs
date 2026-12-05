@@ -1215,13 +1215,10 @@ impl WatchPage {
                     .when(organise::account(cx).is_some(), |row| {
                         row.child(self.new_broadcast_button(cx))
                     })
-                    .child(
-                        div().w(px(300.)).child(
-                            Input::new(&broadcasts.query)
-                                .prefix(icon("search").size(px(14.)))
-                                .aria_label("Search broadcasts"),
-                        ),
-                    ),
+                    .child(div().w(px(300.)).child(widgets::search_input(
+                        &broadcasts.query,
+                        "Search broadcasts",
+                    ))),
             )
     }
 

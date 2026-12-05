@@ -4,7 +4,7 @@
 
 use crate::loading::{Epoch, Loading};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -634,14 +634,10 @@ impl HistoryPage {
                     .w(px(160.))
                     .child(Select::new(&tab.rated_select).accessibility_label("Rated or casual")),
             )
-            .child(
-                div().w(px(200.)).child(
-                    Input::new(&tab.search_input)
-                        .cleanable(true)
-                        .prefix(icon("search").size(px(14.)))
-                        .aria_label("Search by opponent or opening"),
-                ),
-            )
+            .child(div().w(px(200.)).child(widgets::search_input(
+                &tab.search_input,
+                "Search by opponent or opening",
+            )))
             .when(filtered, |row| {
                 row.child(
                     Button::new("lichess-clear")

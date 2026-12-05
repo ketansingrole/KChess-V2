@@ -181,11 +181,11 @@ impl OpeningsPage {
     ) -> AnyElement {
         let folded = fold(&self.query);
         let words: Vec<&str> = folded.split_whitespace().collect();
-        let mut body = v_flex().gap(px(24.)).w_full().max_w(BROWSER_MAX).child(
-            Input::new(&self.search)
-                .prefix(icon("search"))
-                .aria_label("Search openings"),
-        );
+        let mut body = v_flex()
+            .gap(px(24.))
+            .w_full()
+            .max_w(BROWSER_MAX)
+            .child(widgets::search_input(&self.search, "Search openings"));
         if !words.is_empty() {
             return body
                 .child(self.render_results(&words, palette, cx))

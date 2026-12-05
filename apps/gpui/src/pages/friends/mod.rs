@@ -985,11 +985,8 @@ impl Render for FriendsPage {
             crate::player_search::NameSearch {
                 id: "friends-match",
                 // As Players' search: the players a name starts, picked to follow.
-                field: Input::new(&self.input)
-                    .prefix(icon("search").size(px(16.)))
-                    .cleanable(true)
+                field: widgets::search_input(&self.input, "Lichess username to follow")
                     .when(busy, |field| field.suffix(widgets::spinner(px(14.))))
-                    .aria_label("Lichess username to follow")
                     .into_any_element(),
                 typed: &typed_name,
                 typed_hint: Some("Follow"),

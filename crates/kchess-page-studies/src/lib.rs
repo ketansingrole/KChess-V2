@@ -787,11 +787,10 @@ impl StudiesPage {
             .gap(px(8.))
             .mb(px(16.))
             .child(
-                div().flex_1().min_w(px(192.)).child(
-                    Input::new(&self.search)
-                        .prefix(icon("search"))
-                        .aria_label("Search studies"),
-                ),
+                div()
+                    .flex_1()
+                    .min_w(px(192.))
+                    .child(widgets::search_input(&self.search, "Search studies")),
             )
             .child(
                 div()
