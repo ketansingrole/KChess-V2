@@ -447,33 +447,7 @@ impl Chesscom {
     async fn run(&self, name: &str, epoch: u64) -> Result<usize> {
         let current = || self.current(name, epoch);
         let started_at = crate::time::now_ms();
-        let player = name.to_lowercase();
-        let list = self
-            .get(
-                &format!("/pub/player/{player}/games/archives"),
-                (None, None),
-                &current,
-            )
-            .await?;
-        match list.status {
-            StatusCode::OK => {}
-            StatusCode::NOT_FOUND | StatusCode::GONE => return Err(no_such_player(name)),
-            _ => return Err(unreachable()),
-        }
-        // An answer without its list is not an empty one: it once marked the account synced
-        // with nothing read.
-        let index = Self::json(&list)?;
-        let listed = index
-            .get("archives")
-            .and_then(Value::as_array)
-            .ok_or_else(|| CoreError::new("Chess.com sent an answer KChess cannot read."))?;
-        let mut months: Vec<String> = listed
-            .iter()
-            .filter_map(Value::as_str)
-            .filter_map(archive_month)
-            .collect();
-        months.sort();
-        months.dedup();
+        let months = self.listed_months(name, &current).await?;
         let owner = name.to_string();
         let stored = self
             .database
@@ -511,55 +485,9 @@ impl Chesscom {
                 self.save(name, archive, &current).await?;
                 continue;
             }
-            let validator = |key| {
-                previous
-                    .and_then(|row| row.get(key))
-                    .and_then(Value::as_str)
-            };
-            let answer = self
-                .get(
-                    &format!("/pub/player/{player}/games/{month}"),
-                    (validator("etag"), validator("lastModified")),
-                    &current,
-                )
+            fetched += self
+                .read_month(name, month, previous.copied(), ended, &current)
                 .await?;
-            match answer.status {
-                StatusCode::NOT_MODIFIED => {
-                    if ended {
-                        let archive = MonthArchive {
-                            month,
-                            etag: validator("etag"),
-                            last_modified: validator("lastModified"),
-                            complete: true,
-                            games: &[],
-                        };
-                        self.save(name, archive, &current).await?;
-                    }
-                }
-                StatusCode::OK => {
-                    // A month without its list of games is not read as an empty one: a past
-                    // month saved so was marked imported and never asked for again.
-                    let body = Self::json(&answer)?;
-                    let listed = body.get("games").and_then(Value::as_array).ok_or_else(|| {
-                        CoreError::new("Chess.com sent an answer KChess cannot read.")
-                    })?;
-                    let games: Vec<Value> = listed
-                        .iter()
-                        .filter_map(|game| game_row(name, game))
-                        .collect();
-                    fetched += games.len();
-                    let archive = MonthArchive {
-                        month,
-                        etag: answer.etag.as_deref(),
-                        last_modified: answer.last_modified.as_deref(),
-                        complete: ended,
-                        games: &games,
-                    };
-                    self.save(name, archive, &current).await?;
-                }
-                StatusCode::NOT_FOUND | StatusCode::GONE => {}
-                _ => return Err(unreachable()),
-            }
         }
         if !current() {
             return Err(cancelled());
@@ -574,6 +502,101 @@ impl Chesscom {
             })
             .await?;
         Ok(fetched)
+    }
+
+    /// The months of `name`'s archives Chess.com lists, oldest first, each once.
+    async fn listed_months(&self, name: &str, current: Current<'_>) -> Result<Vec<String>> {
+        let player = name.to_lowercase();
+        let list = self
+            .get(
+                &format!("/pub/player/{player}/games/archives"),
+                (None, None),
+                current,
+            )
+            .await?;
+        match list.status {
+            StatusCode::OK => {}
+            StatusCode::NOT_FOUND | StatusCode::GONE => return Err(no_such_player(name)),
+            _ => return Err(unreachable()),
+        }
+        // An answer without its list is not an empty one: it once marked the account synced
+        // with nothing read.
+        let index = Self::json(&list)?;
+        let listed = index
+            .get("archives")
+            .and_then(Value::as_array)
+            .ok_or_else(|| CoreError::new("Chess.com sent an answer KChess cannot read."))?;
+        let mut months: Vec<String> = listed
+            .iter()
+            .filter_map(Value::as_str)
+            .filter_map(archive_month)
+            .collect();
+        months.sort();
+        months.dedup();
+        Ok(months)
+    }
+
+    /// Reads one month of `name`'s archive, unless it is unchanged since `previous` (its stored
+    /// row) read it, and saves it, `ended` or not. Answers how many games it brought.
+    async fn read_month(
+        &self,
+        name: &str,
+        month: &str,
+        previous: Option<&Value>,
+        ended: bool,
+        current: Current<'_>,
+    ) -> Result<usize> {
+        let validator = |key| {
+            previous
+                .and_then(|row| row.get(key))
+                .and_then(Value::as_str)
+        };
+        let player = name.to_lowercase();
+        let answer = self
+            .get(
+                &format!("/pub/player/{player}/games/{month}"),
+                (validator("etag"), validator("lastModified")),
+                current,
+            )
+            .await?;
+        match answer.status {
+            StatusCode::NOT_MODIFIED => {
+                if ended {
+                    let archive = MonthArchive {
+                        month,
+                        etag: validator("etag"),
+                        last_modified: validator("lastModified"),
+                        complete: true,
+                        games: &[],
+                    };
+                    self.save(name, archive, current).await?;
+                }
+            }
+            StatusCode::OK => {
+                // A month without its list of games is not read as an empty one: a past
+                // month saved so was marked imported and never asked for again.
+                let body = Self::json(&answer)?;
+                let listed = body.get("games").and_then(Value::as_array).ok_or_else(|| {
+                    CoreError::new("Chess.com sent an answer KChess cannot read.")
+                })?;
+                let games: Vec<Value> = listed
+                    .iter()
+                    .filter_map(|game| game_row(name, game))
+                    .collect();
+                let archive = MonthArchive {
+                    month,
+                    etag: answer.etag.as_deref(),
+                    last_modified: answer.last_modified.as_deref(),
+                    complete: ended,
+                    games: &games,
+                };
+                self.save(name, archive, current).await?;
+                return Ok(games.len());
+            }
+            StatusCode::NOT_FOUND | StatusCode::GONE => {}
+            _ => return Err(unreachable()),
+        }
+        Ok(0)
     }
 
     /// Every game of `name`'s monthly archives, from the month `from` (`YYYY/MM`) on when given,

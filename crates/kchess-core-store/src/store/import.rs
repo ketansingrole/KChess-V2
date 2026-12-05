@@ -109,14 +109,84 @@ enum Target {
     Used,
 }
 
+/// A JSON file, or why it could not be read or parsed.
+fn read_json(path: &Path) -> std::result::Result<Value, String> {
+    fs::read_to_string(path)
+        .map_err(|cause| cause.to_string())
+        .and_then(|text| serde_json::from_str(&text).map_err(|cause| cause.to_string()))
+}
+
+/// The JSON backup's games, newest first, at most `MAX_GAMES`. Games that are not a list fail
+/// the whole import, not one game.
+fn newest_games(games: Option<Value>) -> Result<Vec<Value>> {
+    let mut games: Vec<Value> = match games {
+        None => Vec::new(),
+        Some(Value::Array(items)) => items,
+        Some(_) => return Err(CoreError::new("The old profile's games are not a list.")),
+    };
+    // `sort((a, b) => b.createdAt - a.createdAt)`, newest first. A missing or invalid time sorts
+    // last: treating NaN as equal to everything is not a total order, and Rust's sort may panic
+    // on one (poisoning the database lock).
+    let created = |game: &Value| {
+        let time = js::to_number(game.get("createdAt"));
+        if time.is_nan() {
+            f64::NEG_INFINITY
+        } else {
+            time
+        }
+    };
+    games.sort_by(|a, b| created(b).total_cmp(&created(a)));
+    games.truncate(MAX_GAMES as usize);
+    Ok(games)
+}
+
+/// The JSON backup's accounts, each with a name.
+fn insert_backup_accounts(db: &Connection, accounts: &Value) -> Result<()> {
+    let Some(accounts) = accounts.as_array() else {
+        return Err(CoreError::new("The old profile's accounts are not a list."));
+    };
+    for account in accounts {
+        // `accounts.username` is a nullable primary key; a NULL row breaks every load.
+        if account
+            .get("username")
+            .and_then(Value::as_str)
+            .is_none_or(|name| name.trim().is_empty())
+        {
+            continue;
+        }
+        db.execute(
+            "INSERT OR REPLACE INTO accounts (username, connected, lastSyncedAt) VALUES (?, ?, ?)",
+            params_from_iter([
+                to_sql(account.get("username"))?,
+                SqlValue::Integer(i64::from(!js::falsy(account.get("connected")))),
+                SqlValue::Null,
+            ]),
+        )
+        .sql()?;
+    }
+    Ok(())
+}
+
+/// The token backup's encrypted tokens, stored as they are.
+fn insert_backup_tokens(db: &Connection, tokens: &Value) -> Result<()> {
+    let Some(entries) = tokens.as_object() else {
+        return Err(CoreError::new("tokens is not an object"));
+    };
+    for (username, encrypted) in entries {
+        db.execute(
+            "INSERT OR REPLACE INTO tokens (username, encrypted) VALUES (?, ?)",
+            params_from_iter([SqlValue::Text(username.clone()), to_sql(Some(encrypted))?]),
+        )
+        .sql()?;
+    }
+    Ok(())
+}
+
 /// True when the JSON backup was imported (and archived).
 fn from_json(ctx: &StoreContext) -> Result<bool> {
     let data_path = ctx.config.data_dir.join("kchess-data.json");
     let token_path = ctx.config.data_dir.join("lichess-tokens.json");
-    let raw: Value = match fs::read_to_string(&data_path)
-        .map_err(|cause| cause.to_string())
-        .and_then(|text| serde_json::from_str(&text).map_err(|cause| cause.to_string()))
-    {
+    let raw: Value = match read_json(&data_path) {
         Ok(raw) => raw,
         Err(cause) => {
             log(
@@ -137,30 +207,9 @@ fn from_json(ctx: &StoreContext) -> Result<bool> {
     };
     let settings = backup_settings(&stored_settings);
     let accounts = field("accounts").unwrap_or_else(|| json!([]));
-    // Games that are not a list fail the whole import, not one game.
-    let mut games: Vec<Value> = match field("games") {
-        None => Vec::new(),
-        Some(Value::Array(items)) => items,
-        Some(_) => return Err(CoreError::new("The old profile's games are not a list.")),
-    };
-    // `sort((a, b) => b.createdAt - a.createdAt)`, newest first. A missing or invalid time sorts
-    // last: treating NaN as equal to everything is not a total order, and Rust's sort may panic
-    // on one (poisoning the database lock).
-    let created = |game: &Value| {
-        let time = js::to_number(game.get("createdAt"));
-        if time.is_nan() {
-            f64::NEG_INFINITY
-        } else {
-            time
-        }
-    };
-    games.sort_by(|a, b| created(b).total_cmp(&created(a)));
-    games.truncate(MAX_GAMES as usize);
+    let games = newest_games(field("games"))?;
 
-    let tokens: Option<Value> = match fs::read_to_string(&token_path)
-        .map_err(|cause| cause.to_string())
-        .and_then(|text| serde_json::from_str(&text).map_err(|cause| cause.to_string()))
-    {
+    let tokens: Option<Value> = match read_json(&token_path) {
         Ok(value) => Some(value),
         Err(cause) => {
             log(
@@ -174,48 +223,13 @@ fn from_json(ctx: &StoreContext) -> Result<bool> {
 
     let imported = transaction(ctx.db, || {
         save_settings(ctx.db, &settings)?;
-        let Some(accounts) = accounts.as_array() else {
-            return Err(CoreError::new("The old profile's accounts are not a list."));
-        };
-        for account in accounts {
-            // `accounts.username` is a nullable primary key; a NULL row breaks every load.
-            if account
-                .get("username")
-                .and_then(Value::as_str)
-                .is_none_or(|name| name.trim().is_empty())
-            {
-                continue;
-            }
-            ctx.db
-                    .execute(
-                        "INSERT OR REPLACE INTO accounts (username, connected, lastSyncedAt) VALUES (?, ?, ?)",
-                        params_from_iter([
-                            to_sql(account.get("username"))?,
-                            SqlValue::Integer(i64::from(!js::falsy(account.get("connected")))),
-                            SqlValue::Null,
-                        ]),
-                    )
-                    .sql()?;
-        }
+        insert_backup_accounts(ctx.db, &accounts)?;
         let mut rows = GameRows::new(ctx.db)?;
         for game in &games {
             insert_game(&mut rows, ctx.db, game)?;
         }
         if let Some(tokens) = &tokens {
-            let Some(entries) = tokens.as_object() else {
-                return Err(CoreError::new("tokens is not an object"));
-            };
-            for (username, encrypted) in entries {
-                ctx.db
-                    .execute(
-                        "INSERT OR REPLACE INTO tokens (username, encrypted) VALUES (?, ?)",
-                        params_from_iter([
-                            SqlValue::Text(username.clone()),
-                            to_sql(Some(encrypted))?,
-                        ]),
-                    )
-                    .sql()?;
-            }
+            insert_backup_tokens(ctx.db, tokens)?;
         }
         Ok(())
     });
@@ -348,25 +362,6 @@ pub fn due_legacy_logins(ctx: &StoreContext) -> Result<LegacyLogins> {
             }
         },
     };
-    // `Err` when the earlier database cannot be read now: a busy or damaged file is not a login
-    // gone, which a read failure once counted as, and the login was never sealed nor removed.
-    let legacy_token = |username: &str| -> rusqlite::Result<Option<(Option<String>, String)>> {
-        let Some(legacy) = legacy.as_ref() else {
-            return Ok(None);
-        };
-        if !has_columns(legacy, "lichess_tokens", &["username", "token"])? {
-            return Ok(None);
-        }
-        legacy
-            .query_row(
-                "SELECT username, token FROM lichess_tokens
-                 WHERE (username IS ?1 OR (?1 IS NOT NULL AND username = ?1 COLLATE NOCASE))
-                   AND token IS NOT NULL LIMIT 1",
-                [account_of(username.to_string())],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .optional()
-    };
     let mut logins = LegacyLogins::default();
     transaction(db, || {
         for (username, attempts, scrub) in &waiting {
@@ -374,7 +369,7 @@ pub fn due_legacy_logins(ctx: &StoreContext) -> Result<LegacyLogins> {
                 logins.done.push(account_of(username.clone()));
                 continue;
             }
-            let token = match legacy_token(username) {
+            let token = match legacy_token(legacy.as_ref(), username) {
                 Ok(token) => token,
                 Err(cause) => {
                     log(
@@ -418,6 +413,30 @@ pub fn due_legacy_logins(ctx: &StoreContext) -> Result<LegacyLogins> {
         Ok(())
     })?;
     Ok(logins)
+}
+
+/// The account and plaintext token of a recorded login in the earlier database, if it holds one.
+/// `Err` when the earlier database cannot be read now: a busy or damaged file is not a login
+/// gone, which a read failure once counted as, and the login was never sealed nor removed.
+fn legacy_token(
+    legacy: Option<&Connection>,
+    username: &str,
+) -> rusqlite::Result<Option<(Option<String>, String)>> {
+    let Some(legacy) = legacy else {
+        return Ok(None);
+    };
+    if !has_columns(legacy, "lichess_tokens", &["username", "token"])? {
+        return Ok(None);
+    }
+    legacy
+        .query_row(
+            "SELECT username, token FROM lichess_tokens
+             WHERE (username IS ?1 OR (?1 IS NOT NULL AND username = ?1 COLLATE NOCASE))
+               AND token IS NOT NULL LIMIT 1",
+            [account_of(username.to_string())],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
 }
 
 /// The logins whose plaintext is gone from the earlier database: no longer recorded.
@@ -516,11 +535,92 @@ fn from_legacy(ctx: &StoreContext, into: Target) {
             return;
         }
     };
+    let Some(LegacyRows {
+        settings: setting_rows,
+        accounts: account_rows,
+        games: game_rows,
+        tokens: token_rows,
+    }) = read_legacy_rows(ctx, &legacy)
+    else {
+        log(
+            ctx,
+            Level::Warn,
+            "The earlier database could not be read; its import is retried on the next start.",
+        );
+        set_deferred(ctx.db, true).log_failure(ctx);
+        return;
+    };
+
+    let settings = legacy_settings(&setting_rows);
+
+    let games: Vec<Value> = game_rows.iter().map(|row| legacy_game(row)).collect();
+    // The accounts with a login to seal (a NULL token is none), and whether there is a login of
+    // no account, whose plaintext is only removed.
+    let logins: Vec<Option<String>> = token_rows
+        .iter()
+        .filter(|row| !matches!(row[1], SqlValue::Null))
+        .map(|row| match &row[0] {
+            SqlValue::Null => None,
+            name => Some(js::to_string(Some(&sql_json(name.clone())))),
+        })
+        .collect();
+
+    let used = into == Target::Used;
+    let imported = transaction(ctx.db, || {
+        // A used profile keeps the settings chosen in it.
+        let chosen = used
+            && ctx
+                .db
+                .query_row("SELECT EXISTS(SELECT 1 FROM settings)", [], |row| {
+                    row.get::<_, bool>(0)
+                })
+                .sql()?;
+        if !chosen {
+            save_settings(ctx.db, &settings)?;
+        }
+        insert_legacy_accounts(ctx.db, &account_rows, used)?;
+        let mut rows = GameRows::new(ctx.db)?;
+        for game in &games {
+            // A game the used profile has (synced since, with its PGN) stays as it is.
+            if used && stored_game(ctx.db, game)? {
+                continue;
+            }
+            insert_game(&mut rows, ctx.db, game)?;
+        }
+        if used {
+            for account in games.iter().filter_map(|game| game["account"].as_str()) {
+                super::games::trim_games(ctx.db, account)?;
+            }
+        }
+        record_legacy_logins(ctx.db, &logins, used)?;
+        set_deferred(ctx.db, false)
+    });
+    if let Err(cause) = imported {
+        log(
+            ctx,
+            Level::Warn,
+            &format!("Legacy migration failed: {cause}"),
+        );
+        set_deferred(ctx.db, true).log_failure(ctx);
+    }
+}
+
+/// What the import reads from the earlier database.
+struct LegacyRows {
+    settings: Vec<Vec<SqlValue>>,
+    accounts: Vec<Vec<SqlValue>>,
+    games: Vec<Vec<SqlValue>>,
+    tokens: Vec<Vec<SqlValue>>,
+}
+
+/// The earlier database's settings, accounts, newest games and logins; a table an older schema
+/// lacks is empty. None when any could not be read (busy, damaged, unreadable).
+fn read_legacy_rows(ctx: &StoreContext, legacy: &Connection) -> Option<LegacyRows> {
     let unreadable = std::cell::Cell::new(false);
     let rows = |table: &str, columns: &[&str], rest: &str| -> Vec<Vec<SqlValue>> {
         let width = columns.len();
         let read = || -> rusqlite::Result<Vec<Vec<SqlValue>>> {
-            if !has_columns(&legacy, table, columns)? {
+            if !has_columns(legacy, table, columns)? {
                 // An older schema without them has nothing to import.
                 log(
                     ctx,
@@ -586,18 +686,20 @@ fn from_legacy(ctx: &StoreContext, into: Target) {
     );
     let token_rows = rows("lichess_tokens", &["username", "token"], "");
     if unreadable.get() {
-        log(
-            ctx,
-            Level::Warn,
-            "The earlier database could not be read; its import is retried on the next start.",
-        );
-        set_deferred(ctx.db, true).log_failure(ctx);
-        return;
+        return None;
     }
+    Some(LegacyRows {
+        settings: setting_rows,
+        accounts: account_rows,
+        games: game_rows,
+        tokens: token_rows,
+    })
+}
 
+/// The settings an earlier database's `app_settings` rows chose, the rest left at their defaults.
+fn legacy_settings(rows: &[Vec<SqlValue>]) -> Settings {
     let get = |key: &str| -> SqlValue {
-        setting_rows
-            .iter()
+        rows.iter()
             .find(|row| matches!(&row[0], SqlValue::Text(name) if name == key))
             .map(|row| row[1].clone())
             .unwrap_or(SqlValue::Null)
@@ -653,131 +755,93 @@ fn from_legacy(ctx: &StoreContext, into: Target) {
         }),
     );
     stored.insert("enginePath".into(), json!(engine_path));
-    let settings = backup_settings(&stored);
+    backup_settings(&stored)
+}
 
-    let games: Vec<Value> = game_rows.iter().map(|row| legacy_game(row)).collect();
-    // The accounts with a login to seal (a NULL token is none), and whether there is a login of
-    // no account, whose plaintext is only removed.
-    let logins: Vec<Option<String>> = token_rows
-        .iter()
-        .filter(|row| !matches!(row[1], SqlValue::Null))
-        .map(|row| match &row[0] {
-            SqlValue::Null => None,
-            name => Some(js::to_string(Some(&sql_json(name.clone())))),
-        })
-        .collect();
-
-    let used = into == Target::Used;
-    let imported = transaction(ctx.db, || {
-        // A used profile keeps the settings chosen in it.
-        let chosen = used
-            && ctx
-                .db
-                .query_row("SELECT EXISTS(SELECT 1 FROM settings)", [], |row| {
-                    row.get::<_, bool>(0)
-                })
-                .sql()?;
-        if !chosen {
-            save_settings(ctx.db, &settings)?;
+/// The earlier database's accounts with a name. A used profile keeps its own accounts, in any
+/// case, as they are.
+fn insert_legacy_accounts(
+    db: &Connection,
+    account_rows: &[Vec<SqlValue>],
+    used: bool,
+) -> Result<()> {
+    let account_sql = if used {
+        "INSERT OR IGNORE INTO accounts (username, connected, lastSyncedAt) VALUES (?, ?, ?)"
+    } else {
+        "INSERT OR REPLACE INTO accounts (username, connected, lastSyncedAt) VALUES (?, ?, ?)"
+    };
+    for row in account_rows {
+        if !matches!(&row[0], SqlValue::Text(name) if !name.trim().is_empty()) {
+            continue;
         }
-        let account_sql = if used {
-            "INSERT OR IGNORE INTO accounts (username, connected, lastSyncedAt) VALUES (?, ?, ?)"
-        } else {
-            "INSERT OR REPLACE INTO accounts (username, connected, lastSyncedAt) VALUES (?, ?, ?)"
-        };
-        for row in &account_rows {
-            if !matches!(&row[0], SqlValue::Text(name) if !name.trim().is_empty()) {
-                continue;
-            }
-            // `accounts.username` compares case-sensitively; a used profile's account of
-            // another case is the same Lichess account.
-            if used
-                && ctx
-                    .db
-                    .query_row(
-                        "SELECT EXISTS(SELECT 1 FROM accounts WHERE username = ? COLLATE NOCASE)",
-                        [&row[0]],
-                        |found| found.get::<_, bool>(0),
-                    )
-                    .sql()?
-            {
-                continue;
-            }
-            let auth_oauth = matches!(&row[1], SqlValue::Text(kind) if kind == "oauth");
-            ctx.db
-                .execute(
-                    account_sql,
-                    params_from_iter([
-                        row[0].clone(),
-                        SqlValue::Integer(i64::from(auth_oauth)),
-                        SqlValue::Null,
-                    ]),
+        // `accounts.username` compares case-sensitively; a used profile's account of
+        // another case is the same Lichess account.
+        if used
+            && db
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM accounts WHERE username = ? COLLATE NOCASE)",
+                    [&row[0]],
+                    |found| found.get::<_, bool>(0),
+                )
+                .sql()?
+        {
+            continue;
+        }
+        let auth_oauth = matches!(&row[1], SqlValue::Text(kind) if kind == "oauth");
+        db.execute(
+            account_sql,
+            params_from_iter([
+                row[0].clone(),
+                SqlValue::Integer(i64::from(auth_oauth)),
+                SqlValue::Null,
+            ]),
+        )
+        .sql()?;
+    }
+    Ok(())
+}
+
+/// Records the earlier database's logins as waiting to be sealed (`legacy_logins`), their
+/// accounts disconnected until they are; a login of no account, or of an account a used profile
+/// has its own login for, only waits for its plaintext to be removed.
+fn record_legacy_logins(db: &Connection, logins: &[Option<String>], used: bool) -> Result<()> {
+    for account in logins {
+        match account {
+            // A used profile's own login of the account stays, and so does whether the
+            // account is connected: the earlier plaintext is only removed.
+            Some(name) if used && has_login(db, name)? => {
+                db.execute(
+                    "INSERT OR REPLACE INTO legacy_logins (username, connect, attempts, scrub)
+                         VALUES (?, 0, 0, 1)",
+                    [name],
                 )
                 .sql()?;
-        }
-        let mut rows = GameRows::new(ctx.db)?;
-        for game in &games {
-            // A game the used profile has (synced since, with its PGN) stays as it is.
-            if used && stored_game(ctx.db, game)? {
-                continue;
             }
-            insert_game(&mut rows, ctx.db, game)?;
-        }
-        if used {
-            for account in games.iter().filter_map(|game| game["account"].as_str()) {
-                super::games::trim_games(ctx.db, account)?;
+            Some(name) => {
+                db.execute(
+                    "INSERT OR REPLACE INTO legacy_logins (username, connect, attempts, scrub)
+                         VALUES (?1, COALESCE((SELECT connected FROM accounts
+                           WHERE username = ?1 COLLATE NOCASE), 0), 0, 0)",
+                    [name],
+                )
+                .sql()?;
+                db.execute(
+                    "UPDATE accounts SET connected = 0 WHERE username = ? COLLATE NOCASE",
+                    [name],
+                )
+                .sql()?;
             }
-        }
-        for account in &logins {
-            match account {
-                // A used profile's own login of the account stays, and so does whether the
-                // account is connected: the earlier plaintext is only removed.
-                Some(name) if used && has_login(ctx.db, name)? => {
-                    ctx.db
-                        .execute(
-                            "INSERT OR REPLACE INTO legacy_logins (username, connect, attempts, scrub)
-                             VALUES (?, 0, 0, 1)",
-                            [name],
-                        )
-                        .sql()?;
-                }
-                Some(name) => {
-                    ctx.db
-                        .execute(
-                            "INSERT OR REPLACE INTO legacy_logins (username, connect, attempts, scrub)
-                             VALUES (?1, COALESCE((SELECT connected FROM accounts
-                               WHERE username = ?1 COLLATE NOCASE), 0), 0, 0)",
-                            [name],
-                        )
-                        .sql()?;
-                    ctx.db
-                        .execute(
-                            "UPDATE accounts SET connected = 0 WHERE username = ? COLLATE NOCASE",
-                            [name],
-                        )
-                        .sql()?;
-                }
-                None => {
-                    ctx.db
-                        .execute(
-                            "INSERT OR REPLACE INTO legacy_logins (username, connect, attempts, scrub)
-                             VALUES (?, 0, 0, 1)",
-                            [NO_ACCOUNT],
-                        )
-                        .sql()?;
-                }
+            None => {
+                db.execute(
+                    "INSERT OR REPLACE INTO legacy_logins (username, connect, attempts, scrub)
+                         VALUES (?, 0, 0, 1)",
+                    [NO_ACCOUNT],
+                )
+                .sql()?;
             }
         }
-        set_deferred(ctx.db, false)
-    });
-    if let Err(cause) = imported {
-        log(
-            ctx,
-            Level::Warn,
-            &format!("Legacy migration failed: {cause}"),
-        );
-        set_deferred(ctx.db, true).log_failure(ctx);
     }
+    Ok(())
 }
 
 /// Whether the profile has this game of its account already.
