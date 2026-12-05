@@ -43,12 +43,12 @@ const AHEAD: usize = 64;
 const ID_PREFIX: &str = "lichess-";
 
 /// The database of the strong games of floor `min_rating`.
-pub fn id(min_rating: u32) -> String {
+pub(crate) fn id(min_rating: u32) -> String {
     format!("{ID_PREFIX}{min_rating}")
 }
 
 /// Its name as first listed; the person may rename it.
-pub fn name(min_rating: u32) -> String {
+pub(crate) fn name(min_rating: u32) -> String {
     format!("Lichess {min_rating}+")
 }
 
@@ -90,7 +90,7 @@ fn speed(time_control: &str) -> Option<Speed> {
 
 /// Whether a game with these header lines is one of the strong games of floor `min_rating`:
 /// both players rated at least that, neither a bot, and slower than bullet.
-pub fn strong(headers: &[u8], min_rating: u32) -> bool {
+pub(crate) fn strong(headers: &[u8], min_rating: u32) -> bool {
     let (mut white, mut black, mut speed_of, mut bot) = (None, None, None, false);
     for line in headers.split(|&b| b == b'\n') {
         let Some(line) = std::str::from_utf8(line).ok() else {

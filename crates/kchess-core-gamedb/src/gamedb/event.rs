@@ -14,9 +14,9 @@ use kchess_domain::gamedb::standings::{self, Played};
 
 /// The most games of one event name read to find an edition: a name this common ("Rated Blitz
 /// game", "Casual game") names no tournament.
-pub const MOST_SCANNED: i64 = 100_000;
+pub(crate) const MOST_SCANNED: i64 = 100_000;
 /// The most games of an edition tabled.
-pub const MOST_GAMES: usize = 5_000;
+pub(crate) const MOST_GAMES: usize = 5_000;
 
 const TOO_MANY: &str = "This event has too many games for one table.";
 
@@ -41,7 +41,7 @@ fn round_key(round: Option<&str>) -> Vec<u32> {
 }
 
 /// The edition of game `game`'s event in `db`.
-pub fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
+pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
     let visible = search::visible(db)?;
     let chosen: Option<(Option<i64>, Option<String>)> = db
         .query_row(

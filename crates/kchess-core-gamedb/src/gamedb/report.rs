@@ -13,14 +13,14 @@ use kchess_domain::gamedb::{self, Outcome};
 use kchess_domain::rules;
 
 /// The openings listed for each colour, the most played first.
-pub const OPENINGS: usize = 8;
+pub(crate) const OPENINGS: usize = 8;
 /// The best wins listed.
-pub const BEST: usize = 5;
+pub(crate) const BEST: usize = 5;
 
 /// An opening's name as a player's report groups it: the family of its name ("Sicilian
 /// Defense" of "Sicilian Defense: Najdorf Variation"), else its ECO code, else its first two
 /// moves ("1. e4 c5"); "Other" when the game has none of them.
-pub fn opening_name(opening: Option<&str>, eco: Option<&str>, first: &[String]) -> String {
+pub(crate) fn opening_name(opening: Option<&str>, eco: Option<&str>, first: &[String]) -> String {
     let family = opening
         .and_then(|name| name.split([':', ',']).next())
         .map(str::trim)
@@ -66,7 +66,7 @@ fn count(record: &mut GameDbRecord, outcome: Outcome, white: bool) {
 }
 
 /// The report of the player named `name` in `db`.
-pub fn player(db: &Connection, name: &str) -> Result<GameDbPlayerReport> {
+pub(crate) fn player(db: &Connection, name: &str) -> Result<GameDbPlayerReport> {
     let visible = search::visible(db)?;
     let id: Option<i64> = db
         .query_row("SELECT id FROM players WHERE name = ?1", [name], |row| {

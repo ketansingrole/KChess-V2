@@ -20,7 +20,7 @@ use kchess_contracts::types::YourEndgame;
 use kchess_domain::gamedb;
 
 /// The most endgames an answer lists.
-pub const MOST: usize = 200;
+pub(crate) const MOST: usize = 200;
 
 /// The slip as Your endgames lists it, of `game` against `opponent` on `date`.
 fn endgame(
@@ -52,7 +52,7 @@ fn endgame(
 /// The games of Your games (`db`) where one of `names` (in any case) played, the newest first,
 /// each replayed for the first of their moves that gave away a win or a draw in `tables`. Answers
 /// the games gone through and at most `MOST` such moves.
-pub fn your_endgames(
+pub(crate) fn your_endgames(
     db: &Connection,
     names: &[String],
     tables: &Tablebase<Chess>,

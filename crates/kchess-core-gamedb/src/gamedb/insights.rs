@@ -48,7 +48,7 @@ struct Kept {
 /// alone, `rated_download`), a period only of dated games. A variant has no games: a database
 /// holds standard chess. The newest `ROW_LIMIT` games are counted, and of those the newest are
 /// replayed, and their clocks and evals read, within the limits an account's are.
-pub fn insights(
+pub(crate) fn insights(
     host: &dyn Host,
     db: &Connection,
     query: &InsightsQuery,
