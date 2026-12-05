@@ -266,6 +266,47 @@ pub fn card(palette: &Palette) -> Div {
         .border_color(palette.border)
         .bg(palette.elevated)
 }
+/// How a stat tile's value reads: `Figure` at the size of a card's figures, `Headline` larger
+/// and highlighted, as a dashboard's leading numbers.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum StatSize {
+    Figure,
+    Headline,
+}
+
+/// A number with its name above it and an optional muted line under it. The caller sets its
+/// width, and puts it in a `card` where it stands on its own.
+pub fn stat_tile(
+    label: impl Into<SharedString>,
+    value: impl Into<SharedString>,
+    sub: Option<AnyElement>,
+    size: StatSize,
+    palette: &Palette,
+) -> Div {
+    let headline = size == StatSize::Headline;
+    v_flex()
+        .gap(px(if headline { 4. } else { 2. }))
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(palette.text_muted)
+                .child(label.into()),
+        )
+        .child(
+            div()
+                .text_size(px(if headline { 28. } else { 20. }))
+                .font_weight(FontWeight::MEDIUM)
+                .when(headline, |value| value.text_color(palette.highlighted))
+                .child(value.into()),
+        )
+        .children(sub.map(|sub| {
+            div()
+                .text_size(px(12.))
+                .text_color(palette.text_muted)
+                .child(sub)
+        }))
+}
+
 /// An icon, a title and an optional line under it; the caller adds the actions.
 pub fn empty_state(
     glyph: Icon,
