@@ -263,9 +263,9 @@ fn root_of(tree: &TreeNode) -> TreeNode {
     root.headers = Some(
         tree.headers
             .iter()
-            .flatten()
+            .flat_map(super::Headers::iter)
             .filter(|(name, _)| *name == "Variant")
-            .map(|(name, value)| (name.clone(), value.clone()))
+            .map(|(name, value)| (name.to_string(), value.to_string()))
             .collect(),
     );
     root

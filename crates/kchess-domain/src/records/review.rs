@@ -73,9 +73,21 @@ pub struct StoredReview {
     /// The Lichess key of a variant game's variant, which Fairy-Stockfish reviews.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variant: Option<String>,
-    /// What another release stored beside these, kept as it was.
+    /// What another release stored beside these, kept as it was and never read.
     #[serde(flatten)]
-    pub rest: serde_json::Map<String, serde_json::Value>,
+    pub rest: Unread,
+}
+
+/// Fields a later release stored that this one does not know: written back as they were read,
+/// and never read by key here, so JSON is their type.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
+#[serde(transparent)]
+pub struct Unread(serde_json::Map<String, serde_json::Value>);
+
+impl Unread {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
 }
 
 /// One player's side of a review. Figures keep the form they were stored in (`100` when read

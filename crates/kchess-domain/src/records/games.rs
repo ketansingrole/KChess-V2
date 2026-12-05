@@ -78,10 +78,7 @@ pub fn board_result(
             "Insufficient material"
         };
         return Some(GameEnd {
-            winner: outcome
-                .get("winner")
-                .and_then(Value::as_str)
-                .and_then(crate::color::from_name),
+            winner: outcome.winner.and_then(crate::color::from_name),
             reason: reason.to_string(),
         });
     }

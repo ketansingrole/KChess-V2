@@ -5,7 +5,7 @@
 //! the storage trait the wiring provides.
 
 use serde::Deserialize;
-use serde_json::{Map, Number, Value};
+use serde_json::{Number, Value};
 
 use super::accounts::Lichess;
 use super::client::Lane;
@@ -172,7 +172,7 @@ pub fn review_from_lichess(raw: &Value) -> Option<StoredReview> {
         judgments: Some(judgments),
         accuracy: Some(ReviewAccuracy { white, black }),
         variant: None,
-        rest: Map::new(),
+        rest: kchess_domain::records::review::Unread::default(),
     })
 }
 

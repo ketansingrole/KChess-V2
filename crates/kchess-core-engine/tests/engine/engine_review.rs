@@ -15,7 +15,7 @@ use kchess_core_engine::engine::review::{
 };
 use kchess_core_engine::engine::scheduler::Scheduler;
 use kchess_core_engine::engine::search::Search;
-use serde_json::{Map, json};
+use serde_json::json;
 use support::reviews::{GameRow, ReviewDb, ScriptedHost, settings};
 use support::{Recording, context, fake_path, log_path, received, scheduler, wait_until};
 
@@ -662,7 +662,7 @@ async fn a_cached_lichess_review_is_linked_to_the_requesting_game() {
         judgments: None,
         accuracy: None,
         variant: None,
-        rest: Map::new(),
+        rest: kchess_domain::records::review::Unread::default(),
     });
     let mut asking = request(&["e2e4", "e7e5"]);
     asking.game_id = Some("Game0002".into());
@@ -870,7 +870,7 @@ fn stored(list: &[&str], source: kchess_contracts::types::ReviewSource) -> Store
         judgments: None,
         accuracy: None,
         variant: None,
-        rest: Map::new(),
+        rest: kchess_domain::records::review::Unread::default(),
     }
 }
 

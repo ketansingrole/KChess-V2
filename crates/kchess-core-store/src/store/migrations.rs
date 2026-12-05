@@ -351,6 +351,79 @@ pub fn migrate(db: &Connection) -> Result<()> {
 mod tests {
     use super::*;
 
+    /// FNV-1a over a migration's text: stable across Rust releases, unlike `DefaultHasher`, and
+    /// without carriage returns, which a Windows checkout may add.
+    fn fingerprint(sql: &str) -> u64 {
+        sql.bytes()
+            .filter(|byte| *byte != b'\r')
+            .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+                (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+            })
+    }
+
+    /// Each shipped migration's fingerprint, in order. A profile that ran one never runs it again,
+    /// so an edit to it reaches nobody who has it: append a new migration instead, and add its
+    /// fingerprint here.
+    const SHIPPED: &[u64] = &[
+        0x463137cf835d74ce,
+        0x1cbfe1100bba8756,
+        0xb445d9aea18468e1,
+        0x685bec30f714bbfb,
+        0xc1d92e1ad9cab7c9,
+        0x3f5f3ca15a815967,
+        0x2565749277a5329b,
+        0xee1d9b01e4d79942,
+        0xc1c8f871f16a9afd,
+        0x1955cd0544aa1509,
+        0xd1c5e49f54df8f5a,
+        0x246764cc92c3e03c,
+        0xeb1a1f7ee56b0bca,
+        0x6ba4839292c1caec,
+        0xced261e8a7de8db9,
+        0x960a57901e42fcfe,
+        0x8fe0fa25c4a4b1ae,
+        0x452ae0608254afb0,
+        0x908b39294d410f1d,
+        0xb694b9e40bdce963,
+        0x7ed6ce184c96edca,
+        0x6dc14ee45bdd81fc,
+        0x7f244faee48830ed,
+        0x00406b3ad5001e2c,
+        0x30a150390b1dc004,
+        0x55450be036e058fa,
+        0x335dc70cc39ffb28,
+        0x8ae9b388d9aca118,
+        0x4bdda05b8a206cbb,
+        0xe9d51ffce9698074,
+        0xabf3c17a007a51db,
+        0xc79f887ca39df026,
+        0x90445b7a8694cea5,
+        0xb4be01397a147860,
+        0xe3b4b1a9fa1e8a9c,
+        0x6e4b9b3aeb65d480,
+        0x0e865b2611ba9d18,
+        0xfb146ee484d7fbfa,
+        0xf3d84c59377dec90,
+        0xb3ffe71262824499,
+    ];
+
+    #[test]
+    fn shipped_migrations_are_never_edited() {
+        let now: Vec<u64> = MIGRATIONS.iter().map(|sql| fingerprint(sql)).collect();
+        for (index, (shipped, now)) in SHIPPED.iter().zip(&now).enumerate() {
+            assert_eq!(
+                shipped, now,
+                "migration {index} changed after it shipped: undo the edit and append a new \
+                 migration instead (migrations are append-only)"
+            );
+        }
+        assert!(
+            SHIPPED.len() == now.len(),
+            "add the new migrations' fingerprints to SHIPPED: {:#x?}",
+            &now[SHIPPED.len().min(now.len())..]
+        );
+    }
+
     fn version(db: &Connection) -> i64 {
         db.query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap()
