@@ -65,6 +65,7 @@ crates/
   kchess-page-insights/  The Insights page: an account's or a downloaded player's games broken down
   kchess-page-database/  The Database page: a game database's games, searched and opened
   kchess-page-local/     The Over the board page and its chess clock
+  kchess-page-openings/  The Openings page: named openings browsed and searched, one on a board
   kchess-page-practice/  The Practice page: drills, endgames, openings, your mistakes, Guess the move
   kchess-page-puzzles/   The Puzzles page: training, the daily puzzle, Puzzle Rush, stats, history
   kchess-page-studies/   The Studies page

@@ -2017,18 +2017,13 @@ pub(crate) fn choose_study(id: String, color: Option<Color>, cx: &mut App) {
     );
 }
 
-/// Practice → Repertoire on an opening.
-pub fn train_opening(
-    choice: &kchess_ui_board::game::OpeningChoice,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    crate::prefs::set(cx, ViewPreference::RepertoireOpening(Some(choice.clone())));
+/// The repertoire the Openings tab drills next: an opening's line (`Link::TrainOpening`).
+pub(crate) fn choose_opening(choice: kchess_ui_board::game::OpeningChoice, cx: &mut App) {
+    crate::prefs::set(cx, ViewPreference::RepertoireOpening(Some(choice)));
     crate::prefs::set(
         cx,
         ViewPreference::RepertoireStudy(Some("opening".to_string())),
     );
-    super::open_tab(super::Tab::Openings, window, cx);
 }
 
 #[cfg(test)]

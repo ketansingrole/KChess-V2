@@ -767,6 +767,13 @@ impl PuzzlesPage {
     }
 
     /// Show a linked puzzle on the Daily tab's board.
+    /// Train on puzzles from one opening, by the key Lichess names its puzzles by.
+    fn train_opening(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let key = kchess_domain::training::openings::opening_key(name);
+        Self::choose_opening(&key, name, cx);
+        self.opening_chosen(window, cx);
+    }
+
     pub(crate) fn open_puzzle(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
         Tab::Daily.store(cx);
         self.daily_view(window, cx)
@@ -846,9 +853,18 @@ impl PageView for PuzzlesPage {
         PuzzlesPage::new(window, cx)
     }
 
-    fn follow(&mut self, link: kchess_ui_nav::link::Link, _: &mut Window, cx: &mut Context<Self>) {
-        if let kchess_ui_nav::link::Link::ReviewPuzzles(puzzles) = link {
-            self.review(puzzles, cx);
+    fn follow(
+        &mut self,
+        link: kchess_ui_nav::link::Link,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match link {
+            kchess_ui_nav::link::Link::ReviewPuzzles(puzzles) => self.review(puzzles, cx),
+            kchess_ui_nav::link::Link::OpeningPuzzles(name) => {
+                self.train_opening(&name, window, cx)
+            }
+            _ => {}
         }
     }
 
@@ -922,17 +938,6 @@ pub fn open_race(id: String, window: &mut Window, cx: &mut App) {
                 .child(results.clone())
         });
     });
-}
-
-/// Puzzles from one opening, by the key Lichess names its puzzles by.
-pub fn open_opening(name: &str, window: &mut Window, cx: &mut App) {
-    let key = kchess_domain::training::openings::opening_key(name);
-    PuzzlesPage::choose_opening(&key, name, cx);
-    // A page made now starts with the opening; one made before is told.
-    if let Some(puzzles) = kchess_ui_nav::shell::view::<PuzzlesPage>(cx) {
-        puzzles.update(cx, |puzzles, cx| puzzles.opening_chosen(window, cx));
-    }
-    kchess_ui_nav::shell::open(kchess_ui_nav::page::Page::Puzzles, window, cx);
 }
 
 #[cfg(test)]
@@ -1024,7 +1029,8 @@ mod tests {
         assert_eq!(tab_and_angle(&mut app).0, Tab::Daily);
         app.with_window(|window, cx| {
             Tab::Rush.store(cx);
-            super::open_opening("Sicilian Defense", window, cx);
+            let link = kchess_ui_nav::link::Link::OpeningPuzzles("Sicilian Defense".into());
+            kchess_ui_nav::link::follow(link, window, cx);
         });
         let opening = kchess_domain::training::openings::opening_key("Sicilian Defense");
         assert_eq!(tab_and_angle(&mut app), (Tab::Train, opening));
@@ -1034,7 +1040,10 @@ mod tests {
         });
         app.cx().run_until_parked();
         assert_eq!(tab_and_angle(&mut app), (Tab::Train, "fork".to_string()));
-        assert_eq!(*shell.opened.borrow(), ["Puzzles", "Puzzles"]);
+        assert_eq!(
+            *shell.opened.borrow(),
+            ["Puzzles", r#"Puzzles:OpeningPuzzles("Sicilian Defense")"#]
+        );
     }
 
     /// A tab is told it is shown where it is chosen, never while the page draws: History and
