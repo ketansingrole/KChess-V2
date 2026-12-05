@@ -42,6 +42,15 @@ packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-h
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }
+# The review queue's profile, read back by its tests (`tests/support/reviews.rs`).
+rusqlite = { version = "0.43", features = ["bundled", "hooks"] }
+
+# A scripted UCI engine for the engine tests (see tests/support/fake_uci.rs). `kchess-core` builds
+# the same program as `kchess-fake-uci` for its own tests; a name of its own here keeps the two
+# builds from writing one file in the target folder.
+[[bin]]
+name = "kchess-engine-fake-uci"
+path = "tests/support/fake_uci.rs"
 
 [lints]
 workspace = true

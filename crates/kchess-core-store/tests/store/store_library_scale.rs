@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use crate::support;
 
-use kchess_core::store::{
+use kchess_core_store::store::{
     games::{self, MAX_GAMES},
     insights, reviews, usage,
 };
@@ -141,7 +141,12 @@ fn reads() -> Vec<(&'static str, Read)> {
                 let query = insights_query(&json!({ "account": "Alice" }));
                 store
                     .read_direct(|c| {
-                        insights::insights(c.host, c.db, &query, kchess_core::time::now_ms() as f64)
+                        insights::insights(
+                            c.host,
+                            c.db,
+                            &query,
+                            kchess_core_store::time::now_ms() as f64,
+                        )
                     })
                     .expect("insights")
             }),
@@ -155,7 +160,7 @@ fn reads() -> Vec<(&'static str, Read)> {
                         insights::replayed_games(
                             c.db,
                             &query,
-                            kchess_core::time::now_ms() as f64,
+                            kchess_core_store::time::now_ms() as f64,
                             None,
                         )
                     })
@@ -357,7 +362,7 @@ fn the_games_storage_is_kept_until_the_games_change() {
 }
 
 #[test]
-#[ignore = "a timing probe: cargo test --release -p kchess-core --test core library_scale_probe -- --ignored --nocapture"]
+#[ignore = "a timing probe: cargo test --release -p kchess-core-store --test store library_scale_probe -- --ignored --nocapture"]
 fn library_scale_probe() {
     let store = seeded(MAX_GAMES);
     eprintln!("{} games", MAX_GAMES * ACCOUNTS.len() as i64);

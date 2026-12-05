@@ -250,7 +250,7 @@ pub fn clipboard_picture(item: &ClipboardItem) -> Option<Vec<u8>> {
 /// picture without one says so.
 pub fn open_picture(bytes: Vec<u8>, window: &mut Window, cx: &mut App) {
     let read =
-        cx.background_spawn(async move { kchess_ui_board::picture::read_board_picture(&bytes) });
+        cx.background_spawn(async move { kchess_ui_reader::picture::read_board_picture(&bytes) });
     window
         .spawn(cx, async move |cx| {
             let read = read.await;
@@ -261,7 +261,7 @@ pub fn open_picture(bytes: Vec<u8>, window: &mut Window, cx: &mut App) {
 
 /// What a picture was read as: its position in the board editor, or why there is none.
 fn show_picture(
-    read: Result<kchess_ui_board::picture::Recognised, kchess_ui_board::picture::Refusal>,
+    read: Result<kchess_ui_reader::picture::Recognised, kchess_ui_reader::picture::Refusal>,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -298,19 +298,19 @@ pub fn open_dropped(paths: &ExternalPaths, window: &mut Window, cx: &mut App) {
     };
     // A picture of a board: its position in the board editor. Read and recognised off the main
     // thread.
-    if kchess_ui_board::picture::is_picture_file(&path) {
+    if kchess_ui_reader::picture::is_picture_file(&path) {
         let read = cx.background_spawn(async move {
             use crate::log::ResultExt as _;
             let size = std::fs::metadata(&path)
                 .warn_on_err()
                 .map(|file| file.len());
             if size.is_none_or(|size| size > MAX_PICTURE_FILE) {
-                return Err(kchess_ui_board::picture::Refusal::Unreadable);
+                return Err(kchess_ui_reader::picture::Refusal::Unreadable);
             }
             std::fs::read(&path)
                 .warn_on_err()
-                .ok_or(kchess_ui_board::picture::Refusal::Unreadable)
-                .and_then(|bytes| kchess_ui_board::picture::read_board_picture(&bytes))
+                .ok_or(kchess_ui_reader::picture::Refusal::Unreadable)
+                .and_then(|bytes| kchess_ui_reader::picture::read_board_picture(&bytes))
         });
         window
             .spawn(cx, async move |cx| {

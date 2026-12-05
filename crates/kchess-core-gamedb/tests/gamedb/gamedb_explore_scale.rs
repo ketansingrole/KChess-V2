@@ -2,13 +2,13 @@
 //! Ignored by default. `KCHESS_GAMEDB_PROFILE` names a profile folder kept between runs: the
 //! first run imports `KCHESS_GAMEDB_SCALE` (a `.pgn` or `.pgn.zst` file) into it, later runs
 //! reuse that database. Run
-//! `cargo test --release -p kchess-core --test core gamedb_explore_scale -- --ignored --nocapture`.
+//! `cargo test --release -p kchess-core-gamedb --test gamedb gamedb_explore_scale -- --ignored --nocapture`.
 
 use std::time::{Duration, Instant};
 
 use kchess_contracts::types::{DatabaseSource, LookupOptions};
-use kchess_core::Config;
-use kchess_core::gamedb::{GameDbService, schema};
+use kchess_core_gamedb::gamedb::{GameDbService, schema};
+use kchess_core_gamedb::host::Config;
 
 use crate::support;
 

@@ -175,11 +175,13 @@ async fn analysis_and_review_events_carry_the_contract_payloads() {
 fn typed_events_cross_as_recorded() {
     use kchess_contracts::CoreEvent;
     let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/wire");
-    // The challenge listing is recorded by the Lichess service's tests.
+    // The challenge listing is recorded by the Lichess service's tests, the analysis and the
+    // review by the engine service's.
     let lichess = Path::new(env!("CARGO_MANIFEST_DIR")).join("../kchess-core-lichess/tests/wire");
+    let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../kchess-core-engine/tests/wire");
     for (name, folder, recording) in [
-        ("engine:analysis", &core, "engine-analysis.completed"),
-        ("review:update", &core, "review-update.complete"),
+        ("engine:analysis", &engine, "engine-analysis.completed"),
+        ("review:update", &engine, "review-update.complete"),
         ("review:status", &core, "review-status.failed"),
         ("challenges:update", &lichess, "challenges.listed"),
         ("settings:saved", &core, "settings"),

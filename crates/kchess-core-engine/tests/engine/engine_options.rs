@@ -5,7 +5,7 @@ use crate::support;
 
 use std::time::Duration;
 
-use kchess_core::engine::uci::{DEFAULT_DEADLINE, UciController};
+use kchess_core_engine::engine::uci::{DEFAULT_DEADLINE, UciController};
 use tempfile::TempDir;
 
 /// The handshake deadline for an engine that answers: the core's own (`DEFAULT_DEADLINE`). None of

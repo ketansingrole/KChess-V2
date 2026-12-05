@@ -73,10 +73,12 @@ kchess-testkit.workspace = true
 # A clock the tests stop and move on (`#[tokio::test(start_paused = true)]`, `time.rs`).
 tokio = { version = "1", features = ["test-util"] }
 
-# A scripted UCI engine for the engine tests (see tests/support/fake_uci.rs).
+# A scripted UCI engine for the core's tests, the app's and the command line's: the engine
+# service's (`kchess-core-engine/tests/support/fake_uci.rs`), whose tests run its own tests.
 [[bin]]
 name = "kchess-fake-uci"
-path = "tests/support/fake_uci.rs"
+path = "../kchess-core-engine/tests/support/fake_uci.rs"
+test = false
 
 # A scripted speech recognition helper for the voice tests (see tests/support/fake_voice.rs).
 [[bin]]

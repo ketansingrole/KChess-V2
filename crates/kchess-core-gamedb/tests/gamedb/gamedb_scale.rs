@@ -1,13 +1,13 @@
 //! How the game database holds up at scale: import time, file size, tree lookups and searches on
 //! a real file. Ignored by default; set `KCHESS_GAMEDB_SCALE` to a `.pgn` or `.pgn.zst` file and
-//! run `cargo test --release -p kchess-core --test core gamedb_scale -- --ignored --nocapture`.
+//! run `cargo test --release -p kchess-core-gamedb --test gamedb gamedb_scale -- --ignored --nocapture`.
 //! Monthly `.pgn.zst` files concatenate into one: zstd frames follow each other.
 
 use std::time::{Duration, Instant};
 
 use kchess_contracts::types::{DatabaseSource, GameDbQuery, GameDbSort};
-use kchess_core::Config;
-use kchess_core::gamedb::{GameDbService, schema};
+use kchess_core_gamedb::gamedb::{GameDbService, schema};
+use kchess_core_gamedb::host::Config;
 use rusqlite::OptionalExtension as _;
 
 use crate::support;

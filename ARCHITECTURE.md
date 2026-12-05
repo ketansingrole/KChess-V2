@@ -54,6 +54,8 @@ crates/
                          another, the board pages' layout (beside the board, which it never names)
   kchess-ui-explorer/    The opening explorer and tablebases, shown by Analysis, Openings and the
                          Computer page
+  kchess-ui-reader/      Positions read from a picture of a board and from a chess book's pages,
+                         for the app alone, so no page waits for the recogniser or PDF renderer
   kchess-page-home/      The Home page
   kchess-page-analysis/  The Analysis page: the analysis board, its engine, reviews, studies,
                          practice and the study bar
