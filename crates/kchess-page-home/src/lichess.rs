@@ -287,7 +287,7 @@ fn local_profile(
         let games = report
             .into_iter()
             .flat_map(|report| &report.by_speed)
-            .find(|speed| speed.speed == key)
+            .find(|speed| speed.speed.as_str() == key)
             .map(|speed| speed.record.total);
         if rating.is_some() || games.is_some() {
             perfs.insert(
