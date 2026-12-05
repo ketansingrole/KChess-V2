@@ -475,7 +475,7 @@ fn moves_from_before_the_read_are_saved_when_the_app_quits_first(
     use crate::game::session::{Resumes, SessionSaver};
     let mut app = analysis(cx);
     let board = app.with_window(|window, cx| {
-        crate::shell::made::<crate::pages::analysis::AnalysisPage>(window, cx)
+        kchess_ui_nav::shell::made::<crate::pages::analysis::AnalysisPage>(window, cx)
             .expect("the analysis board")
     });
     app.wait_for("the board's saved session to be read", |_, cx| {
@@ -867,86 +867,8 @@ fn a_position_can_be_taken_from_the_analysis_board_to_the_editor(
     assert_eq!(app.find(("editor-turn", 1usize)).selected(), Some(true));
 }
 
-#[gpui_kit::test]
-fn the_editor_starts_from_the_standard_position(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = editor(cx);
-    assert!(
-        !app.shows("status-banner"),
-        "a legal position has no banner"
-    );
-    assert!(app.enabled("analyse-position"));
-    assert_eq!(app.find(("editor-turn", 0usize)).selected(), Some(true));
-    for key in ["K", "Q", "k", "q"] {
-        assert_eq!(app.find(format!("castling-{key}")).checked(), Some(true));
-    }
-}
-
-/// Set the board sets up an opening as the Openings page lists it and an endgame Practice
-/// drills, side to move and castling with them, and shows no choice after: the same one sets the
-/// edited board up again.
-#[gpui_kit::test]
-fn set_the_board_sets_up_an_opening_and_an_endgame(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = editor(cx);
-    set_board(&mut app, "Ruy Lopez");
-    wait_for_fen(
-        &mut app,
-        "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 1",
-    );
-    assert_eq!(app.find(("editor-turn", 1usize)).selected(), Some(true));
-    assert!(
-        !app.shows("status-banner"),
-        "a legal position has no banner"
-    );
-    assert!(app.enabled("analyse-position"));
-
-    const LUCENA: &str = "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1";
-    set_board(&mut app, "Lucena");
-    wait_for_fen(&mut app, LUCENA);
-    // The choice is not left showing once the board is set: it would name the board after edits.
-    let shown = app.with_window(|window, _| {
-        window
-            .try_find_by_label("Set the board")
-            .and_then(|select| select.value().map(str::to_string))
-    });
-    assert_eq!(shown.as_deref(), Some("Set the board"));
-    assert_eq!(app.find(("editor-turn", 0usize)).selected(), Some(true));
-    assert_eq!(app.find("castling-K").checked(), Some(false));
-    // Edited, the same endgame is set up again from the start.
-    app.click("remove-pieces-White");
-    app.click_square("b7", true);
-    wait_for_fen(&mut app, "1K1k4/8/8/8/8/8/r7/2R5 w - - 0 1");
-    set_board(&mut app, "Lucena");
-    wait_for_fen(&mut app, LUCENA);
-}
-
-/// ⌘Z takes back the editor's changes one by one, and ⇧⌘Z redoes them.
-#[gpui_kit::test]
-fn the_editor_undoes_and_redoes_its_changes(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = editor(cx);
-    set_board(&mut app, "Empty board");
-    wait_for_fen(&mut app, "8/8/8/8/8/8/8/8 w - - 0 1");
-    app.click(("editor-turn", 1usize));
-    wait_for_fen(&mut app, "8/8/8/8/8/8/8/8 b - - 0 1");
-    app.press("secondary-z");
-    wait_for_fen(&mut app, "8/8/8/8/8/8/8/8 w - - 0 1");
-    app.press("secondary-z");
-    wait_for_fen(&mut app, START_FEN);
-    // Nothing more to undo: the start stays.
-    app.press("secondary-z");
-    wait_for_fen(&mut app, START_FEN);
-    app.press("shift-secondary-z");
-    wait_for_fen(&mut app, "8/8/8/8/8/8/8/8 w - - 0 1");
-    // A new change drops what was undone.
-    set_board(&mut app, "Starting position");
-    wait_for_fen(&mut app, START_FEN);
-    app.press("shift-secondary-z");
-    wait_for_fen(&mut app, START_FEN);
-    app.press("secondary-z");
-    wait_for_fen(&mut app, "8/8/8/8/8/8/8/8 w - - 0 1");
-}
-
 /// The editor sets up positions in the other variants: Horde's start, read by Horde's rules and
-/// analysed as a Horde game; a pasted Crazyhouse FEN brings its variant and keeps its pockets.
+/// analysed as a Horde game.
 #[gpui_kit::test]
 fn the_editor_sets_up_a_variant_position(cx: &mut gpui_kit::TestAppContext) {
     let mut app = editor(cx);
@@ -974,68 +896,6 @@ fn the_editor_sets_up_a_variant_position(cx: &mut gpui_kit::TestAppContext) {
                 && page.shown_fen().starts_with("rnbqkbnr/pppppppp/8/1PP2PP1")
         })
     });
-
-    app.open("Board editor");
-    let crazyhouse = "rnb1kbnr/ppp1pppp/8/q7/8/2N5/PPPP1PPP/R1BQKBNR[Pp] w KQkq - 2 4";
-    app.click_label("FEN");
-    app.press("secondary-a");
-    app.type_text(crazyhouse);
-    app.press("enter");
-    // The editor starts the move counters again, as for any position.
-    wait_for_fen(
-        &mut app,
-        "rnb1kbnr/ppp1pppp/8/q7/8/2N5/PPPP1PPP/R1BQKBNR[Pp] w KQkq - 0 1",
-    );
-    assert!(
-        !app.shows("status-banner"),
-        "a legal position has no banner"
-    );
-    let variant = app.cx.update(|cx| {
-        crate::shell::view::<crate::pages::editor::EditorPage>(cx)
-            .map(|page| page.read(cx).game_setup())
-    });
-    assert_eq!(
-        variant.expect("the editor").variant,
-        kchess_domain::variant::Variant::Crazyhouse
-    );
-}
-
-/// The spare pieces are buttons a screen reader names, chosen as the tools beside them are.
-#[gpui_kit::test]
-fn a_spare_piece_is_a_named_button_that_is_chosen(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = editor(cx);
-    let queen = app.find("spare-White-Queen");
-    assert_eq!(queen.role(), Some(gpui_kit::Role::Button));
-    assert_eq!(queen.label(), Some("White queen"));
-    assert_eq!(queen.selected(), Some(false));
-    app.click("spare-White-Queen");
-    app.wait_for("the queen to be chosen", |window, _| {
-        use gpui_kit::test::TestWindowExt as _;
-        window
-            .try_find("spare-White-Queen")
-            .is_some_and(|queen| queen.selected() == Some(true))
-    });
-    assert_eq!(app.find("spare-Black-Queen").selected(), Some(false));
-}
-
-#[gpui_kit::test]
-fn an_empty_board_is_no_position_to_analyse(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = editor(cx);
-    set_board(&mut app, "Empty board");
-    wait_for_fen(&mut app, "8/8/8/8/8/8/8/8 w - - 0 1");
-    assert_eq!(app.status(), "Not a legal position yet");
-    for action in ["analyse-position", "play-stockfish", "play-friend"] {
-        assert!(!app.enabled(action), "{action} needs a legal position");
-    }
-    // Castling needs the king and rook at home.
-    assert!(!app.enabled("castling-K"));
-
-    set_board(&mut app, "Starting position");
-    wait_for_fen(&mut app, START_FEN);
-    assert!(
-        !app.shows("status-banner"),
-        "a legal position has no banner"
-    );
 }
 
 #[gpui_kit::test]
@@ -1070,111 +930,6 @@ fn a_position_set_up_with_pieces_is_analysed(cx: &mut gpui_kit::TestAppContext) 
 }
 
 #[gpui_kit::test]
-fn the_bin_and_a_dragged_piece_remove_and_move_pieces(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = editor(cx);
-    app.click("remove-pieces-White");
-    app.click_square("a2", true);
-    wait_for_fen(
-        &mut app,
-        "rnbqkbnr/pppppppp/8/8/8/8/1PPPPPPP/RNBQKBNR w KQkq - 0 1",
-    );
-    app.click("move-pieces-White");
-    app.drag_square("e2", "e4", true);
-    wait_for_fen(
-        &mut app,
-        "rnbqkbnr/pppppppp/8/8/4P3/8/1PPP1PPP/RNBQKBNR w KQkq - 0 1",
-    );
-}
-
-#[gpui_kit::test]
-fn the_side_to_move_and_castling_rights_show_in_the_fen(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = editor(cx);
-    app.click(("editor-turn", 1usize));
-    wait_for_fen(
-        &mut app,
-        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1",
-    );
-    assert!(
-        !app.shows("status-banner"),
-        "a legal position has no banner"
-    );
-    app.click("castling-K");
-    app.click("castling-q");
-    wait_for_fen(
-        &mut app,
-        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b Qk - 0 1",
-    );
-}
-
-/// A pasted Chess960 position keeps its castling; a king moved off e1 in a standard one loses
-/// White's, rather than castling Chess960-style from d1.
-#[gpui_kit::test]
-fn chess960_castling_is_kept_and_a_moved_king_drops_its_own(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = editor(cx);
-    app.drag_square("e1", "d1", true);
-    wait_for_fen(
-        &mut app,
-        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBK1BNR w kq - 0 1",
-    );
-    // Castling from d1 is allowed in Chess960, and offered, but not ticked for you.
-    assert!(app.enabled("castling-Q"));
-    assert_eq!(app.find("castling-Q").checked(), Some(false));
-
-    app.click_label("FEN");
-    app.press("secondary-a");
-    app.type_text("bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w HFhf - 0 1");
-    app.press("enter");
-    wait_for_fen(
-        &mut app,
-        "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w KQkq - 0 1",
-    );
-    for key in ["K", "Q", "k", "q"] {
-        assert_eq!(
-            app.find(format!("castling-{key}")).checked(),
-            Some(true),
-            "{key}"
-        );
-    }
-    assert!(
-        !app.shows("status-banner"),
-        "a legal position has no banner"
-    );
-}
-
-#[gpui_kit::test]
-fn a_typed_fen_sets_the_board_and_one_that_is_not_legal_is_not_analysed(
-    cx: &mut gpui_kit::TestAppContext,
-) {
-    let mut app = editor(cx);
-    app.click_label("FEN");
-    app.press("secondary-a");
-    app.type_text("bad-fen");
-    app.press("enter");
-    // Nothing changed behind the refused text.
-    assert!(
-        !app.shows("status-banner"),
-        "a legal position has no banner"
-    );
-
-    app.press("secondary-a");
-    app.type_text("4k3/8/8/8/8/8/4P3/4K3 b - - 0 1");
-    app.press("enter");
-    wait_for_fen(&mut app, "4k3/8/8/8/8/8/4P3/4K3 b - - 0 1");
-    assert_eq!(app.find(("editor-turn", 1usize)).selected(), Some(true));
-
-    // Seventeen pieces to a side is more than Stockfish will take.
-    app.press("secondary-a");
-    app.type_text("rnbqkbnr/pppppppp/8/8/3q4/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
-    app.press("enter");
-    wait_for_fen(
-        &mut app,
-        "rnbqkbnr/pppppppp/8/8/3q4/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-    );
-    assert_eq!(app.status(), "Not a legal position yet");
-    assert!(!app.enabled("analyse-position"));
-}
-
-#[gpui_kit::test]
 fn the_position_can_be_played_over_the_board(cx: &mut gpui_kit::TestAppContext) {
     let mut app = editor(cx);
     app.click_label("FEN");
@@ -1187,6 +942,30 @@ fn the_position_can_be_played_over_the_board(cx: &mut gpui_kit::TestAppContext) 
     // 2026-11-20, Windows CI: the move was typed before the page had read its saved game, while
     // the move box takes nothing, so it was lost. The position starts once that read is in.
     super::local::wait_resumed(&mut app);
+    app.click_label("Enter a chess move in SAN or UCI");
+    app.type_text("Kd2");
+    app.press("enter");
+    app.wait_for_moves(&["Kd2"]);
+}
+
+/// Play Stockfish follows its link to Play with computer, which starts the game from the position
+/// set up, as the side to move.
+#[gpui_kit::test]
+fn the_position_can_be_played_against_stockfish(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = editor(cx);
+    let ending = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1";
+    app.click_label("FEN");
+    app.press("secondary-a");
+    app.type_text(ending);
+    app.press("enter");
+    wait_for_fen(&mut app, ending);
+    app.click("play-stockfish");
+    app.wait_for_page(crate::pages::Page::Computer);
+    app.wait_for("the game from the position set up", |_, cx| {
+        crate::shell::view::<crate::pages::computer::ComputerPage>(cx)
+            .is_some_and(|page| page.read(cx).setup_fen() == ending)
+    });
+    super::computer::wait_playable(&mut app);
     app.click_label("Enter a chess move in SAN or UCI");
     app.type_text("Kd2");
     app.press("enter");
@@ -1895,93 +1674,6 @@ fn a_picture_of_a_board_is_set_up_in_the_editor(cx: &mut gpui_kit::TestAppContex
         app.cx.update(|cx| crate::shell::current_page(cx)),
         Some(crate::pages::Page::Puzzles)
     );
-}
-
-/// The squares a picture was read with little certainty are ringed with one line saying so,
-/// until a piece is put on each or the board is set up again.
-#[gpui_kit::test]
-fn the_squares_to_check_are_marked_until_changed(cx: &mut gpui_kit::TestAppContext) {
-    use shakmaty::Square;
-    let mut app = editor(cx);
-    let marked = |app: &mut Harness| {
-        app.cx.update(|cx| {
-            crate::shell::view::<crate::pages::editor::EditorPage>(cx)
-                .map(|page| page.read(cx).marked().to_vec())
-                .unwrap_or_default()
-        })
-    };
-    app.with_window(|window, cx| {
-        if let Some(editor) = crate::shell::view::<crate::pages::editor::EditorPage>(cx) {
-            editor.update(cx, |editor, cx| {
-                editor.set_picture_position(
-                    "4k3/8/8/8/4P3/8/8/4K3 w - - 0 1",
-                    shakmaty::Color::White,
-                    vec![Square::E4, Square::A3],
-                    window,
-                    cx,
-                )
-            });
-        }
-    });
-    wait_for_fen(&mut app, "4k3/8/8/8/4P3/8/8/4K3 w - - 0 1");
-    assert!(app.shows("editor-marked"));
-    // A piece put on a marked square has been checked.
-    app.click("spare-White-Queen");
-    app.click_square("a3", true);
-    wait_for_fen(&mut app, "4k3/8/8/8/4P3/Q7/8/4K3 w - - 0 1");
-    assert_eq!(marked(&mut app), [Square::E4]);
-    set_board(&mut app, "Starting position");
-    wait_for_fen(&mut app, START_FEN);
-    assert!(marked(&mut app).is_empty());
-    assert!(!app.shows("editor-marked"));
-}
-
-/// A picture read from White's side that was drawn from Black's: one click puts every piece on
-/// the opposite square and turns the board, the rings moving with their pieces, and back again.
-/// Another position set up is no picture's, so the choice goes.
-#[gpui_kit::test]
-fn a_picture_read_from_the_wrong_side_is_turned_around(cx: &mut gpui_kit::TestAppContext) {
-    use shakmaty::Square;
-    let mut app = editor(cx);
-    let page = |app: &mut Harness| {
-        app.cx.update(|cx| {
-            crate::shell::view::<crate::pages::editor::EditorPage>(cx)
-                .map(|page| page.read(cx).marked().to_vec())
-                .unwrap_or_default()
-        })
-    };
-    assert!(!app.shows("editor-turn-around"));
-    app.with_window(|window, cx| {
-        if let Some(editor) = crate::shell::view::<crate::pages::editor::EditorPage>(cx) {
-            editor.update(cx, |editor, cx| {
-                editor.set_picture_position(
-                    "1k6/8/8/8/8/8/1P6/R3K2R w KQ - 0 1",
-                    shakmaty::Color::White,
-                    vec![Square::B2],
-                    window,
-                    cx,
-                )
-            });
-        }
-    });
-    wait_for_fen(&mut app, "1k6/8/8/8/8/8/1P6/R3K2R w KQ - 0 1");
-    assert_eq!(
-        app.find("editor-turn-around").label(),
-        Some("Picture was from Black's side")
-    );
-    app.click("editor-turn-around");
-    wait_for_fen(&mut app, "R2K3R/6P1/8/8/8/8/8/6k1 w - - 0 1");
-    assert_eq!(page(&mut app), [Square::G7]);
-    assert_eq!(
-        app.find("editor-turn-around").label(),
-        Some("Picture was from White's side")
-    );
-    app.click("editor-turn-around");
-    wait_for_fen(&mut app, "1k6/8/8/8/8/8/1P6/R3K2R w KQ - 0 1");
-    assert_eq!(page(&mut app), [Square::B2]);
-    set_board(&mut app, "Starting position");
-    wait_for_fen(&mut app, START_FEN);
-    assert!(!app.shows("editor-turn-around"));
 }
 
 /// The import's Open file… reads a PGN file from disk, as if it were pasted.

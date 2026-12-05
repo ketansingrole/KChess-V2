@@ -1000,12 +1000,6 @@ impl PageView for LocalPage {
     }
 }
 
-/// A game over the board from a setup's position. A position that cannot be played only opens
-/// the page.
-pub fn play_from(setup: Setup, window: &mut Window, cx: &mut App) {
-    kchess_ui_nav::link::follow(Link::PlayFriendFrom(setup), window, cx);
-}
-
 #[cfg(test)]
 mod tests {
     use super::{Action, board_actions, looking_back, shown_ply, timed_out};

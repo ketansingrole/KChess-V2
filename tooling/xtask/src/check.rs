@@ -1577,6 +1577,7 @@ checksum = "aa"
                 APP.to_string(),
                 "kchess-page-analysis".to_string(),
                 "kchess-page-database".to_string(),
+                "kchess-page-editor".to_string(),
                 "kchess-page-friends".to_string(),
                 "kchess-page-history".to_string(),
                 "kchess-page-home".to_string(),
@@ -1725,6 +1726,7 @@ checksum = "aa"
                 "kchess-page-history",
                 "kchess-page-insights",
                 "kchess-page-database",
+                "kchess-page-editor",
                 "kchess-page-friends",
                 "kchess-page-home",
                 "kchess-page-local",
@@ -1800,7 +1802,7 @@ checksum = "aa"
             expected.extend(["-p", package]);
         }
         assert_eq!(args[..expected.len()], expected[..]);
-        assert_eq!(expected.len(), 2 + 2 * 22);
+        assert_eq!(expected.len(), 2 + 2 * 23);
         assert!(!args.contains(&"--workspace"), "{args:?}");
         assert!(!args.contains(&APP), "{args:?}");
         assert!(args.ends_with(&["--output-path", "ui.json"]), "{args:?}");

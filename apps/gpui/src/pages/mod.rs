@@ -5,7 +5,7 @@ pub use kchess_page_analysis as analysis;
 pub mod books;
 pub mod computer;
 pub use kchess_page_database as database;
-pub mod editor;
+pub use kchess_page_editor as editor;
 pub use kchess_page_friends as friends;
 pub use kchess_page_history as history;
 pub use kchess_page_home as home;

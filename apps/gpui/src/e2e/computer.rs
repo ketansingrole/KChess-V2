@@ -330,8 +330,10 @@ fn an_unfinished_game_is_kept_when_the_app_restarts(cx: &mut gpui_kit::TestAppCo
 fn a_chess960_position_is_played_from_the_analysis_board(cx: &mut gpui_kit::TestAppContext) {
     let mut app = computer(cx);
     app.with_window(|window, cx| {
-        crate::pages::computer::play_from(
-            crate::game::setup_from_fen("1rk4r/pppppppp/8/8/8/8/PPPPPPPP/1RK4R w HBhb - 0 1"),
+        kchess_ui_nav::link::follow(
+            kchess_ui_nav::link::Link::PlayComputerFrom(crate::game::setup_from_fen(
+                "1rk4r/pppppppp/8/8/8/8/PPPPPPPP/1RK4R w HBhb - 0 1",
+            )),
             window,
             cx,
         )
