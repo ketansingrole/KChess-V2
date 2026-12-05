@@ -197,7 +197,7 @@ fn headers_and_positions_load_with_the_board(cx: &mut gpui_kit::TestAppContext) 
             assert_eq!(page.header("White"), "Cleo");
             page.load(Some(AFTER_E4), cx);
             assert_eq!(page.shown_fen(), AFTER_E4);
-            assert_eq!(page.pgn().contains("Cleo"), false, "another board");
+            assert!(!page.pgn().contains("Cleo"), "another board");
             page.load_line(&["e2e4".into(), "e7e5".into(), "g1f3".into()], cx);
             assert_eq!(page.node().san, "Nf3");
         })
