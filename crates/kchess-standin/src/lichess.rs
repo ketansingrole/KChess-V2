@@ -20,7 +20,7 @@ const GAME: &str = "E2eGame1";
 /// The game link the account makes.
 pub const GAME_LINK: &str = "E2eLink1";
 /// The correspondence game `Session::correspondence_turn` lists.
-const CORRESPONDENCE_GAME: &str = "E2eCorr1";
+pub const CORRESPONDENCE_GAME: &str = "E2eCorr1";
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 /// Black answers White's moves from this line while the game follows it.
 const REPLIES: [(&str, &str); 3] = [("e2e4", "e7e5"), ("g1f3", "b8c6"), ("f1c4", "g8f6")];
