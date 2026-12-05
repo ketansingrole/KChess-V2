@@ -90,6 +90,29 @@ pub fn retry_line(
         )
 }
 
+/// A card's list as its load stands: what went wrong, with Try again (`retry`: its id and what it
+/// runs); `loading`, if any, until the list comes; the hint `empty` when it came with nothing (`is_empty`);
+/// else the card as `show` fills it.
+pub fn loaded_list<T>(
+    card: Div,
+    (data, error): (Option<T>, Option<&SharedString>),
+    (retry_id, retry): (
+        &'static str,
+        impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ),
+    loading: Option<impl IntoElement>,
+    (empty, is_empty): (&'static str, impl Fn(&T) -> bool),
+    show: impl FnOnce(Div, T) -> Div,
+    palette: &Palette,
+) -> Div {
+    match (data, error) {
+        (_, Some(error)) => card.child(retry_line(retry_id, error.clone(), palette.error, retry)),
+        (None, None) => card.children(loading),
+        (Some(data), None) if is_empty(&data) => card.child(hint(empty, palette)),
+        (Some(data), None) => show(card, data),
+    }
+}
+
 /// Something loading: the turning spinner and a muted line ("Loading…"), as a hint reads.
 pub fn loading(text: impl Into<SharedString>, palette: &Palette) -> Div {
     h_flex()
