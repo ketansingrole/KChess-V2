@@ -104,10 +104,7 @@ fn total(usage: &UsageReport, field: fn(&UsageCell) -> i64) -> f64 {
 
 /// A muted line of the usage table.
 fn muted(text: String, palette: &Palette) -> Div {
-    div()
-        .text_size(px(12.))
-        .text_color(palette.text_muted)
-        .child(text)
+    widgets::caption(text, palette)
 }
 
 /// A heading of the usage table.

@@ -1,7 +1,7 @@
 //! A game from your databases to guess through: the games of the database picked, or of a player
 //! in it, listed as the Database page lists them. Shown only when there is a database.
 
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
@@ -18,7 +18,6 @@ use crate::game_db_list;
 use crate::loading::{Epoch, Loading};
 use crate::theme::Palette;
 use crate::widgets::{self, Choice};
-use kchess_ui::icon;
 
 /// How many games are listed: the latest, or a player's latest.
 const LISTED: u32 = 20;
@@ -226,13 +225,11 @@ impl Render for DatabaseFinder {
                 ),
             )
             .child(
-                div().flex_1().min_w_0().max_w(px(320.)).child(
-                    Input::new(&self.player)
-                        .small()
-                        .prefix(icon("search").size(px(14.)))
-                        .cleanable(true)
-                        .aria_label("Player"),
-                ),
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .max_w(px(320.))
+                    .child(widgets::search_input(&self.player, "Player").small()),
             );
         let error = self.loading.error().or(self.open_error.as_ref()).cloned();
         // What the list holds right now: its games, or the line said in their place.

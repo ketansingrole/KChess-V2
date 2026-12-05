@@ -121,12 +121,11 @@ impl HistoryPage {
                             .label("Open analysis")
                             .on_click(move |_, window, cx| analyse(&opened, window, cx))
                     })
-                    .children(self.message.clone().map(|message| {
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(message)
-                    })),
+                    .children(
+                        self.message
+                            .clone()
+                            .map(|message| widgets::caption(message, palette)),
+                    ),
             )
             .child(div().flex_1().min_h_0().child(replay.clone()))
             .into_any_element()
@@ -196,14 +195,10 @@ impl HistoryPage {
                     .flex_wrap()
                     .gap(px(12.))
                     .child(filter_tabs)
-                    .child(
-                        div().w(px(200.)).child(
-                            Input::new(&self.search_input)
-                                .cleanable(true)
-                                .prefix(icon("search").size(px(14.)))
-                                .aria_label("Search by opponent or opening"),
-                        ),
-                    )
+                    .child(div().w(px(200.)).child(widgets::search_input(
+                        &self.search_input,
+                        "Search by opponent or opening",
+                    )))
                     .child(
                         Button::new("history-export-all")
                             .outline()
@@ -356,12 +351,7 @@ impl HistoryPage {
             } else {
                 move_count(game.moves.len())
             })
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(kind),
-            );
+            .child(widgets::caption(kind, palette));
         let actions = row_actions(&id, game, clock, cx);
         let opened = id.clone();
         columns(

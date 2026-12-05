@@ -501,12 +501,7 @@ impl PositionExplorer {
                             .font_weight(FontWeight::MEDIUM)
                             .child(crate::notation::shown(&san, &crate::notation::figurine(cx))),
                     )
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(format!("{share}%")),
-                    ),
+                    .child(widgets::caption(format!("{share}%"), palette)),
             )
             .children(opening.map(|name| {
                 div()
@@ -750,15 +745,13 @@ impl PositionExplorer {
                 )
             })
             .when(result.cached, |body| {
-                body.child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(palette.text_muted)
-                        .child(format!(
-                            "{} · {fetched}",
-                            result.message.as_deref().unwrap_or("Saved lookup")
-                        )),
-                )
+                body.child(widgets::caption(
+                    format!(
+                        "{} · {fetched}",
+                        result.message.as_deref().unwrap_or("Saved lookup")
+                    ),
+                    palette,
+                ))
             })
             .when(empty, |body| body.child("No moves found for this position"))
             .child(self.render_moves(result, cx, palette))

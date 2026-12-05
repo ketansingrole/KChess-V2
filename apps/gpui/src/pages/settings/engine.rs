@@ -358,12 +358,7 @@ impl SettingsPage {
                         head.child(widgets::badge(badge, Look::Primary, palette))
                     }),
             )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(description),
-            );
+            .child(widgets::caption(description, palette));
         // The buttons wrap rather than run past a narrow window.
         let controls = h_flex().flex_wrap().gap(px(8.)).children(buttons);
         if self.narrow() {

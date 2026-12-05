@@ -1214,12 +1214,7 @@ fn review_head(
                 .font_weight(FontWeight::MEDIUM)
                 .child("Game review"),
         )
-        .children(source.map(|source| {
-            div()
-                .text_size(px(12.))
-                .text_color(palette.text_muted)
-                .child(source)
-        }))
+        .children(source.map(|source| widgets::caption(source, palette)))
         .child(div().flex_1())
         .when(stop, |head| {
             head.child(

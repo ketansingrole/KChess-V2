@@ -668,12 +668,7 @@ impl Mistakes {
                             .font_weight(FontWeight::MEDIUM)
                             .child(title(game)),
                     )
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(palette.text_muted)
-                            .child(sub),
-                    ),
+                    .child(widgets::caption(sub, palette)),
             )
             .child(
                 h_flex()

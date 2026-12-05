@@ -1114,12 +1114,9 @@ impl DatabasePage {
             .flex_wrap()
             .gap(px(8.))
             .child(
-                div().w(px(180.)).child(
-                    Input::new(&self.player_input)
-                        .cleanable(true)
-                        .prefix(icon("search").size(px(14.)))
-                        .aria_label("Player"),
-                ),
+                div()
+                    .w(px(180.))
+                    .child(widgets::search_input(&self.player_input, "Player")),
             )
             .when(player, |row| {
                 row.child(select(&self.side_select, 130., "Player's side"))
@@ -1375,14 +1372,14 @@ impl DatabasePage {
                 ),
             )
             .children(self.shown_database(cx).map(|info| {
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child(format!(
+                widgets::caption(
+                    format!(
                         "{} · {}",
                         widgets::format_counted(info.games as f64, "game", "games"),
                         widgets::format_bytes(info.bytes as f64)
-                    ))
+                    ),
+                    palette,
+                )
             }))
             .child(div().flex_1())
             .children(

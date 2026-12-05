@@ -566,12 +566,7 @@ pub fn choose_and_import(window: &mut Window, cx: &mut App) {
 pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoElement + use<> {
     let handle = cx.global::<GameDbHandle>().0.clone();
     let this = handle.read(cx);
-    let hint = |text: String| {
-        div()
-            .text_size(px(12.))
-            .text_color(palette.text_muted)
-            .child(text)
-    };
+    let hint = |text: String| widgets::caption(text, palette);
     let body: AnyElement = if this.busy(cx) {
         let progress = this.progress.clone();
         let (share, text) = match &progress {

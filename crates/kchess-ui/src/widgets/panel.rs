@@ -34,6 +34,14 @@ pub fn hint(text: impl Into<SharedString>, palette: &Palette) -> Div {
         .child(text.into())
 }
 
+/// Small muted text: a detail, a count, a note beside what it is about.
+pub fn caption(text: impl IntoElement, palette: &Palette) -> Div {
+    div()
+        .text_size(px(12.))
+        .text_color(palette.text_muted)
+        .child(text)
+}
+
 /// One choice of a row of filters (a speed, a rating) that is on or off: filled while on.
 pub fn toggle_button(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Button {
     Button::new(id)

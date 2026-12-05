@@ -338,20 +338,10 @@ impl InsightsPage {
             .map(|database| (format!("{PLAYER}{}", database.id), database.name.clone()))
             .collect::<Vec<_>>();
         accounts
-            .all()
-            .iter()
-            .map(|account| account.username.clone())
-            .chain(
-                accounts
-                    .chesscom()
-                    .iter()
-                    .map(|player| kchess_domain::chesscom::account_of(&player.username)),
-            )
+            .with_chesscom()
+            .into_iter()
             .map(|name| {
-                let label = match kchess_domain::chesscom::username_of(&name) {
-                    Some(player) => format!("@{player} · Chess.com"),
-                    None => format!("@{name}"),
-                };
+                let label = crate::accounts::account_label(&name);
                 (name, label)
             })
             .chain(players)

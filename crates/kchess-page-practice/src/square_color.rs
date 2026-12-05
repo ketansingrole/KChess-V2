@@ -231,12 +231,10 @@ impl Render for SquareColors {
             .test_support()
             .w_full()
             .max_w(PANEL_MAX)
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.text_muted)
-                    .child("Name each square’s color · 30 seconds"),
-            )
+            .child(widgets::caption(
+                "Name each square’s color · 30 seconds",
+                &palette,
+            ))
             .child(
                 v_flex()
                     .items_center()
