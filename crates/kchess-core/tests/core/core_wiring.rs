@@ -174,21 +174,22 @@ async fn analysis_and_review_events_carry_the_contract_payloads() {
 #[test]
 fn typed_events_cross_as_recorded() {
     use kchess_contracts::CoreEvent;
-    for (name, recording) in [
-        ("engine:analysis", "engine-analysis.completed"),
-        ("review:update", "review-update.complete"),
-        ("review:status", "review-status.failed"),
-        ("challenges:update", "challenges.listed"),
-        ("settings:saved", "settings"),
-        ("settings:saved", "saveSettings"),
+    let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/wire");
+    // The challenge listing is recorded by the Lichess service's tests.
+    let lichess = Path::new(env!("CARGO_MANIFEST_DIR")).join("../kchess-core-lichess/tests/wire");
+    for (name, folder, recording) in [
+        ("engine:analysis", &core, "engine-analysis.completed"),
+        ("review:update", &core, "review-update.complete"),
+        ("review:status", &core, "review-status.failed"),
+        ("challenges:update", &lichess, "challenges.listed"),
+        ("settings:saved", &core, "settings"),
+        ("settings:saved", &core, "saveSettings"),
     ] {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/wire")
-            .join(format!("{recording}.json"));
+        let path = folder.join(format!("{recording}.json"));
         let recorded = std::fs::read_to_string(&path).expect("the recording");
         let payload: Value = serde_json::from_str(&recorded).expect("JSON");
         let event = CoreEvent::from_wire(name, payload).expect("the event's shape");
-        support::wire::assert_wire(recording, &event.into_payload().unwrap());
+        support::wire::assert_recorded(&path, recording, &event.into_payload().unwrap());
     }
 }
 

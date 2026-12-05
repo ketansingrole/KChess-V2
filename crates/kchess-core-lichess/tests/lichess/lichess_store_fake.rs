@@ -5,10 +5,10 @@
 
 use std::sync::Arc;
 
-use kchess_core::Config;
-use kchess_core::lichess::accounts::LichessStore;
-use kchess_core::lichess::adapters::DbLichessStore;
-use kchess_core::store::Database;
+use kchess_core_lichess::host::Config;
+use kchess_core_lichess::lichess::accounts::LichessStore;
+use kchess_core_lichess::lichess::adapters::DbLichessStore;
+use kchess_core_lichess::store::Database;
 use serde_json::json;
 
 use crate::fixtures::{MemoryStore, Recording};
@@ -18,7 +18,7 @@ async fn script(store: &dyn LichessStore) -> Vec<String> {
     let mut seen = Vec::new();
     let yes = || true;
     let no = || false;
-    let row = |rows: Vec<kchess_core::lichess::accounts::AccountRow>| {
+    let row = |rows: Vec<kchess_core_lichess::lichess::accounts::AccountRow>| {
         rows.iter()
             .map(|row| {
                 format!(

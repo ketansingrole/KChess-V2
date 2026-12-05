@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, serve};
 use kchess_contracts::types::LichessPreferences;
-use kchess_core::lichess::accounts::{Lichess, Reply as Outcome};
+use kchess_core_lichess::lichess::accounts::{Lichess, Reply as Outcome};
 use serde_json::json;
 
 fn alice(base: &str) -> Arc<Lichess> {
