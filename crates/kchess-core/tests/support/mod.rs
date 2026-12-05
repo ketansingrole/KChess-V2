@@ -15,7 +15,17 @@ use tokio::process::Command;
 
 pub mod reviews;
 pub mod store;
+// The waits and the wire recordings live with the Lichess service's own tests, which share them.
+#[path = "../../../kchess-core-lichess/tests/support/waits.rs"]
+mod waits;
+#[path = "../../../kchess-core-lichess/tests/support/wire.rs"]
 pub mod wire;
+
+#[allow(
+    unused_imports,
+    reason = "each test binary that includes this module uses part of it"
+)]
+pub use waits::{UNTIL_LIMIT, until, wait_until};
 
 /// The engine tests' host: it keeps every log line and event.
 pub type Recording = TestHost;
@@ -119,32 +129,6 @@ pub fn context(
     let log = log.to_path_buf();
     ctx.command = Arc::new(move |_status| fake(&mode, Some(&log)));
     ctx
-}
-
-/// How long `until` waits before it fails the test: a ceiling for a condition that never comes,
-/// not a pause, so it is generous for a loaded Windows runner.
-pub const UNTIL_LIMIT: Duration = Duration::from_secs(30);
-
-/// Polls `check` every 10 ms until it holds, failing the test after `UNTIL_LIMIT`: a test never
-/// carries on in a state it did not reach.
-pub async fn until(what: &str, mut check: impl FnMut() -> bool) {
-    wait_until(UNTIL_LIMIT, what, || check().then_some(())).await;
-}
-
-/// Polls `check` every 10 ms until it returns `Some`, failing after `timeout`.
-pub async fn wait_until<T>(
-    timeout: Duration,
-    what: &str,
-    mut check: impl FnMut() -> Option<T>,
-) -> T {
-    let started = std::time::Instant::now();
-    loop {
-        if let Some(value) = check() {
-            return value;
-        }
-        assert!(started.elapsed() < timeout, "timed out waiting for {what}");
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
 }
 
 /// The first connection to `listener`, once the code under test has made it: the work that

@@ -14,8 +14,8 @@ use kchess_contracts::types::{
     BroadcastForm, BroadcastInfo, BroadcastRoundForm, BroadcastScope, BroadcastSource,
     BroadcastSourceKind, BroadcastVisibility, Reply as Outcome,
 };
-use kchess_core::lichess::accounts::Lichess;
-use kchess_core::lichess::watch::{
+use kchess_core_lichess::lichess::accounts::Lichess;
+use kchess_core_lichess::lichess::watch::{
     BroadcastUpdate, Spectator, WatchFrame, WatchSink, WatchState, broadcast_games,
     broadcast_player_games, broadcast_players, broadcast_teams, create_broadcast,
     create_broadcast_round, my_broadcast_rounds, official_broadcasts, push_broadcast_round,

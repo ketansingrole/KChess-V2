@@ -2,6 +2,7 @@
 //! (every response closes its connection once the client hangs up; bodies can stream in chunks
 //! or wait on a gate), a host
 //! that records logs and events, and the in-memory store and token source the account code uses.
+//! `kchess-core`'s tests include this file too (`tests/core/main.rs`).
 
 use kchess_contracts::{CoreEvent, HostAsk, HostReply, HostRequest};
 use std::collections::HashMap;
@@ -11,11 +12,11 @@ use std::time::Duration;
 use futures_util::future::BoxFuture;
 use kchess_contracts::error::Result as CoreResult;
 use kchess_contracts::types::{LichessGame, StoredReview};
-use kchess_core::capabilities::Capabilities;
-use kchess_core::host::{Host, Level};
-use kchess_core::lichess::accounts::{AccountRow, CachedValue, LichessStore};
-use kchess_core::lichess::client::TokenSource;
-use kchess_core::loopback::close_after_client;
+use kchess_core_lichess::capabilities::Capabilities;
+use kchess_core_lichess::host::{Host, Level};
+use kchess_core_lichess::lichess::accounts::{AccountRow, CachedValue, LichessStore};
+use kchess_core_lichess::lichess::client::TokenSource;
+use kchess_core_lichess::loopback::close_after_client;
 use serde_json::Value;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -350,7 +351,7 @@ impl Recording {
     }
 }
 
-impl kchess_core::usage::Meter for Recording {
+impl kchess_core_lichess::usage::Meter for Recording {
     fn count(
         &self,
         account: &str,
@@ -429,7 +430,7 @@ pub fn capabilities_for(host: &Arc<Recording>) -> Arc<Capabilities> {
 
 /// The HTTP client every test uses (no proxy, so the fixtures are reached directly).
 pub fn http_client() -> reqwest::Client {
-    kchess_core::lichess::client::http_client_builder()
+    kchess_core_lichess::lichess::client::http_client_builder()
         .no_proxy()
         .build()
         .expect("http client")
@@ -722,13 +723,13 @@ pub fn lichess_service(
     host: &Arc<Recording>,
     store: Arc<dyn LichessStore>,
     tokens: Arc<dyn TokenSource>,
-) -> Arc<kchess_core::lichess::accounts::Lichess> {
+) -> Arc<kchess_core_lichess::lichess::accounts::Lichess> {
     lichess_service_with_idle(
         base,
         host,
         store,
         tokens,
-        kchess_core::lichess::stream::IDLE,
+        kchess_core_lichess::lichess::stream::IDLE,
     )
 }
 
@@ -739,18 +740,18 @@ pub fn lichess_service_with_idle(
     store: Arc<dyn LichessStore>,
     tokens: Arc<dyn TokenSource>,
     idle: Duration,
-) -> Arc<kchess_core::lichess::accounts::Lichess> {
-    use kchess_core::lichess::client::LichessClient;
-    use kchess_core::lichess::policy::Policy;
+) -> Arc<kchess_core_lichess::lichess::accounts::Lichess> {
+    use kchess_core_lichess::lichess::client::LichessClient;
+    use kchess_core_lichess::lichess::policy::Policy;
     let policy = Policy::with_timeout(
         Arc::clone(host) as Arc<dyn Host>,
-        Arc::clone(host) as Arc<dyn kchess_core::usage::Meter>,
+        Arc::clone(host) as Arc<dyn kchess_core_lichess::usage::Meter>,
         http_client(),
         tokio_util::sync::CancellationToken::new(),
         Duration::from_secs(5),
     );
     let client = LichessClient::with_base(base, policy).with_stream_idle(idle);
-    Arc::new(kchess_core::lichess::accounts::Lichess::new(
+    Arc::new(kchess_core_lichess::lichess::accounts::Lichess::new(
         client,
         capabilities_for(host),
         store,

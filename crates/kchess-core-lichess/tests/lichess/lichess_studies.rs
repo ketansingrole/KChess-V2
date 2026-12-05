@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 
 use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, form_field, lichess_service, serve};
 use kchess_contracts::types::StudySyncRequest;
-use kchess_core::lichess::accounts::Reply as Outcome;
-use kchess_core::lichess::studies::{
+use kchess_core_lichess::lichess::accounts::Reply as Outcome;
+use kchess_core_lichess::lichess::studies::{
     delete_chapter, export_all_studies, export_to_lichess_study, lichess_studies,
     lichess_study_chapters, split_pgn, study_modified, sync_lichess_study,
 };
@@ -51,7 +51,7 @@ fn request(pgn: &str) -> StudySyncRequest {
     }
 }
 
-fn service(base: &str) -> Arc<kchess_core::lichess::accounts::Lichess> {
+fn service(base: &str) -> Arc<kchess_core_lichess::lichess::accounts::Lichess> {
     lichess_service(
         base,
         &Arc::new(Recording::default()),

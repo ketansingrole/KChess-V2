@@ -11,7 +11,7 @@ use kchess_contracts::types::{FidePlayer, FideRatingPoint};
 use serde_json::json;
 
 /// A service with a connected account, whose login FIDE reads must never carry.
-fn service(base: &str) -> Arc<kchess_core::lichess::accounts::Lichess> {
+fn service(base: &str) -> Arc<kchess_core_lichess::lichess::accounts::Lichess> {
     lichess_service(
         base,
         &Arc::new(Recording::default()),

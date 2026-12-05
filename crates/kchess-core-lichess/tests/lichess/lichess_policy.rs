@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use fixtures::{Recording, Reply, http_client, serve};
 use kchess_contracts::types::UsageKind;
-use kchess_core::lichess::policy::{Lane, Policy, Usage};
+use kchess_core_lichess::lichess::policy::{Lane, Policy, Usage};
 use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
