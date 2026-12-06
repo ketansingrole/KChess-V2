@@ -531,14 +531,15 @@ impl AnalysisPage {
                     .child(
                         div()
                             .id("cloud-play")
+                            .test_support()
                             .role(Role::Button)
                             .keyboard_focus(palette.primary)
                             .aria_label(format!("Play {first}"))
                             .underline()
                             .cursor_pointer()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.play_line(&pv, pv.len().saturating_sub(1), cx)
-                            }))
+                            // It names the cloud's best move, and plays that move alone: the
+                            // whole line went on the board, as many moves as Lichess sent.
+                            .on_click(cx.listener(move |this, _, _, cx| this.play_line(&pv, 0, cx)))
                             .child(format!("play {first}")),
                     )
                     .into_any_element()
@@ -706,6 +707,7 @@ fn setup_stockfish(palette: &Palette) -> AnyElement {
         .child(
             div()
                 .id("setup-stockfish")
+                .test_support()
                 .role(Role::Link)
                 .keyboard_focus(palette.primary)
                 .aria_label("Set up Stockfish")

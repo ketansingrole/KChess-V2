@@ -56,9 +56,9 @@ pub enum StudyAction {
 #[doc(hidden)]
 pub struct StudyBar {
     analysis: WeakEntity<AnalysisPage>,
-    name: Entity<InputState>,
+    pub(crate) name: Entity<InputState>,
     chapters: Entity<SelectState<Vec<Choice>>>,
-    chapter_error: Option<String>,
+    pub(crate) chapter_error: Option<String>,
     /// The study, chapter, name and chapter list the fields were last filled from.
     shown: (String, String, String, Vec<(String, String)>),
     _clock: Task<()>,
