@@ -37,6 +37,10 @@
 //!   `is_current`/`is_latest`) lets an earlier, slower answer overwrite a later one: open game 1,
 //!   then game 2, and game 1 lands on the board (#715 fixed seven such races). Load through one
 //!   of them, or keep the task in a field that the next request replaces.
+//! - `ignored_update`: `let _ = page.update(cx, …)` throws a weak entity's answer away the way
+//!   `let _ =` would throw away any other failure; the closed view's `Err` is the one result that
+//!   may go unread, and `.ok()` says so (AGENTS.md). An entity's own `update` returns its
+//!   closure's value, which `let _ =` has no reason to drop.
 //! - `icon_per_label`: one label, one icon, across the app: Follow player was a plus on one page
 //!   and a person-plus on another, Reconnect a link on four and a sign-in arrow on two. A label
 //!   that names a different action on one page says so on the line before (`allow`).
@@ -447,6 +451,22 @@ impl<'ast> Visit<'ast> for Lints {
         for expr in macro_exprs(mac) {
             self.visit_expr(&expr);
         }
+    }
+
+    fn visit_local(&mut self, local: &'ast syn::Local) {
+        if let syn::Pat::Wild(_) = &local.pat
+            && let Some(init) = &local.init
+            && let syn::Expr::MethodCall(call) = &*init.expr
+            && is_update(call)
+        {
+            self.report(
+                local.span(),
+                "ignored_update",
+                "`let _ =` throws the update's result away: a view that may have closed is \
+                 `.ok()`, which says its `Err` alone may go unread",
+            );
+        }
+        visit::visit_local(self, local);
     }
 
     fn visit_arm(&mut self, arm: &'ast syn::Arm) {
@@ -1836,6 +1856,18 @@ impl Render for Probe {
             lints_of(text),
             [("notify_in_render", 5), ("notify_in_render", 12)]
         );
+    }
+
+    #[test]
+    fn an_update_whose_result_is_let_go_is_found() {
+        let text = r#"
+fn wire(page: WeakEntity<Page>, cx: &mut App) {
+    let _ = page.update(cx, |page, cx| page.retry(cx));
+    page.update(cx, |page, cx| page.retry(cx)).ok();
+    let _kept = page.update(cx, |page, cx| page.retry(cx));
+}
+"#;
+        assert_eq!(lints_of(text), [("ignored_update", 3)]);
     }
 
     #[test]
