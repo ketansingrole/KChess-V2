@@ -143,6 +143,12 @@ pub struct ComputerPage {
     low_time: crate::game::low_time::LowTime,
     faces: Faces<[Option<SharedString>; 2]>,
     error: Option<SharedString>,
+    /// A failed search was searched again once, after the engine check: a second failure in a
+    /// row stops there instead of searching on.
+    retried: bool,
+    /// The engine reported ready, yet its searches kept failing: the computer waits for Try
+    /// again (or the player's next action) rather than searching again and again.
+    stalled: bool,
     /// Options waiting for the player to confirm throwing away the game in progress.
     pending: Option<Chosen>,
     /// The game's place in Game history, once the saved game has been read.
@@ -315,6 +321,8 @@ impl ComputerPage {
             low_time: Default::default(),
             faces: Faces::default(),
             error: None,
+            retried: false,
+            stalled: false,
             pending: None,
             history: None,
             voice: kchess_ui_board::voice::moves::VoiceMoves::new(
@@ -404,9 +412,20 @@ impl ComputerPage {
         self.engine = if ready {
             Engine::Ready
         } else {
+            // The missing engine explains the failures: once found, the game goes on.
+            self.retried = false;
+            self.stalled = false;
             Engine::Missing
         };
         self.availability(cx);
+    }
+
+    /// Search again after searches kept failing.
+    fn try_again(&mut self, cx: &mut Context<Self>) {
+        self.stalled = false;
+        self.error = None;
+        self.computer_turn(cx);
+        self.changed(cx);
     }
 
     /// The player may move now: the saved game is restored and the engine ready.
@@ -444,7 +463,12 @@ impl ComputerPage {
                         })
                         .detach();
                 }
-                Effect::ComputerTurn => self.computer_turn(cx),
+                Effect::ComputerTurn => {
+                    // The player acted (a move, a takeback, a new game): search afresh.
+                    self.retried = false;
+                    self.stalled = false;
+                    self.computer_turn(cx)
+                }
                 Effect::Moved { san, computer } => {
                     crate::sound::move_sound_in(&san, self.game.setup().variant, cx);
                     // Settings decide whether this reaches the player, and how.
@@ -462,7 +486,12 @@ impl ComputerPage {
                     }
                 }
                 Effect::Flagged => crate::sound::play(crate::sound::Sound::LowTime, cx),
+                // The check resumes the game once the engine answers ready, which searches again;
+                // a second failure in a row waits for Try again, or an engine that reports ready
+                // but keeps failing is searched forever.
                 Effect::Failed => {
+                    self.stalled = self.retried;
+                    self.retried = true;
                     self.check_engine(cx);
                 }
                 Effect::Cancelled => {}
@@ -473,7 +502,7 @@ impl ComputerPage {
     /// Start the engine's search when it is the engine's turn.
     fn computer_turn(&mut self, cx: &mut Context<Self>) {
         // The saved game comes first; loading it takes the computer's turn.
-        if !self.saver.loaded() {
+        if !self.saver.loaded() || self.stalled {
             return;
         }
         let host = self.host();
@@ -616,6 +645,7 @@ impl ComputerPage {
         let effects = match reply {
             Ok(reply) => {
                 self.error = None;
+                self.retried = false;
                 self.game.search_reply(request, &reply, &host)
             }
             Err(cause) => {

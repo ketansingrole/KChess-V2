@@ -39,7 +39,7 @@ kchess-ui-app.workspace = true
 kchess-ui-board.workspace = true
 # The pages as the shell drives them (`crates/kchess-ui-nav`).
 kchess-ui-nav.workspace = true
-# Positions read from a picture of a board and from a chess book's pages (`crates/kchess-ui-reader`).
+# Positions read from a picture of a board (`crates/kchess-ui-reader`).
 kchess-ui-reader.workspace = true
 # The Puzzles page (`crates/kchess-page-puzzles`).
 kchess-page-puzzles.workspace = true
@@ -49,6 +49,8 @@ kchess-page-history.workspace = true
 kchess-page-insights.workspace = true
 # The Analysis page (`crates/kchess-page-analysis`).
 kchess-page-analysis.workspace = true
+# The Books page (`crates/kchess-page-books`).
+kchess-page-books.workspace = true
 # The Play with computer page (`crates/kchess-page-computer`).
 kchess-page-computer.workspace = true
 # The Database page (`crates/kchess-page-database`).
@@ -159,6 +161,8 @@ kchess-page-history = { workspace = true, features = ["test-support"] }
 # The Insights page's report and filters, which the end-to-end tests read and set.
 kchess-page-insights = { workspace = true, features = ["test-support"] }
 kchess-page-analysis = { workspace = true, features = ["test-support"] }
+# The Books page's board and page read, and the books its end-to-end tests write.
+kchess-page-books = { workspace = true, features = ["test-support"] }
 # The Play with computer page, built as the end-to-end tests drive it.
 kchess-page-computer = { workspace = true, features = ["test-support"] }
 kchess-page-database = { workspace = true, features = ["test-support"] }
@@ -190,9 +194,6 @@ kchess-page-watch = { workspace = true, features = ["test-support"] }
 gpui-kit = { version = "=0.12.0", features = ["test-support"] }
 # A fresh profile per end-to-end test (`src/e2e`).
 tempfile = "3"
-# The diagrams of the books the Books tests write, decoded to put in a PDF (already in Cargo.lock
-# through GPUI).
-image = { version = "0.25", default-features = false, features = ["png"] }
 # The stand-in Lichess the end-to-end tests talk to (`kchess_standin::lichess`), and the
 # loopback server the stand-in Chess.com answers through (`src/e2e/fake_chesscom.rs`).
 kchess-standin.workspace = true

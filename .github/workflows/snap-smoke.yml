@@ -16,6 +16,8 @@ permissions:
 jobs:
   start:
     runs-on: ubuntu-24.04
+    # Its one green run took 1.5 minutes (2026-10-28): an install and 30 seconds of the app.
+    timeout-minutes: 10
     steps:
       - name: Install and start the Snap
         env:

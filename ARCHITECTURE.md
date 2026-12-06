@@ -57,10 +57,12 @@ crates/
   kchess-ui-explorer/    The opening explorer and tablebases, shown by Analysis, Openings and the
                          Computer page
   kchess-ui-reader/      Positions read from a picture of a board and from a chess book's pages,
-                         for the app alone, so no page waits for the recogniser or PDF renderer
+                         for the app and the Books page alone, so no other page waits for the
+                         recogniser or PDF renderer
   kchess-page-home/      The Home page
   kchess-page-analysis/  The Analysis page: the analysis board, its engine, reviews, studies,
                          practice and the study bar
+  kchess-page-books/     The Books page: a chess book's PDF read beside a board, its diagrams set up
   kchess-page-computer/  The Play with computer page: a game against Stockfish, people of a rating
                          or a downloaded player
   kchess-page-history/   The History page

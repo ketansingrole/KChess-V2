@@ -416,6 +416,17 @@ impl Render for ComputerPage {
                     .text_color(palette.error)
                     .child(error)
             }))
+            .when(self.stalled, |panel| {
+                panel.child(
+                    h_flex().child(
+                        Button::new("try-again")
+                            .small()
+                            .icon(icon("rotate-cw"))
+                            .label("Try again")
+                            .on_click(cx.listener(|this, _, _, cx| this.try_again(cx))),
+                    ),
+                )
+            })
             .child(widgets::section_title(
                 "Moves",
                 opening.map(|(eco, name)| format!("{eco} {name}")),
