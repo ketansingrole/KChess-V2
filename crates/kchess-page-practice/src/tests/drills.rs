@@ -315,7 +315,15 @@ fn a_knight_reaches_its_goal_by_the_shortest_path(cx: &mut gpui_kit::TestAppCont
         page.label("knight-notice"),
         Some(format!("Skipped — the shortest path was {best} jumps"))
     );
-    assert_ne!(page.knight_squares().1, goal, "the round after");
+    // The round after: its goal (which may be drawn again) is set out afresh.
+    let (knight, goal) = page.knight_squares();
+    assert_ne!(knight, goal, "the round after");
+    let target = page.label("knight-target").expect("the goal");
+    let jumps = shortest_path(&knight, &goal).len();
+    assert!(
+        target.starts_with(&format!("Reach {goal} in {jumps}")),
+        "{target}"
+    );
     page.click("knight-end");
     let (title, _) = page.result();
     assert_eq!(title, "1 shortest paths · 1 reached");

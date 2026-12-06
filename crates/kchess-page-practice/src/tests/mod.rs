@@ -5,19 +5,51 @@
 
 mod drills;
 mod guess;
+mod mistakes;
 mod repertoire;
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::Pixels;
 use kchess_contracts::calls;
 use kchess_contracts::types::{Library, RunKind, RunSaved, RunSummary};
+use kchess_ui_board::analysis::{AnalysisBoard, Open, Saving, Shown};
 use kchess_ui_board::testing::{PageWindow, Started};
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::{PageTab as _, PageView as _};
 use serde_json::json;
 
 use super::{PracticePage, Tab};
+
+/// What the analysis board was asked to open.
+#[derive(Clone, Default)]
+pub(super) struct Board(pub(super) Rc<RefCell<Vec<String>>>);
+
+impl AnalysisBoard for Board {
+    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
+        let opened = match open {
+            Open::Line(moves) => format!("line {}", moves.join(" ")),
+            Open::StudyLine {
+                study,
+                chapter,
+                moves,
+            } => format!("study {study} {chapter} {}", moves.join(" ")),
+            Open::Practise { game, items } => format!("practise {} {}", game.key, items.len()),
+            _ => "something else".to_string(),
+        };
+        self.0.borrow_mut().push(opened);
+    }
+
+    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
+        None
+    }
+
+    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
+        None
+    }
+}
 
 /// The page as its tests drive it.
 pub(super) struct Practice {
@@ -184,4 +216,23 @@ fn other_pages_open_practice_at_what_they_asked(cx: &mut gpui_kit::TestAppContex
     drop(opened);
     let places = app.with_window(|_, cx| PracticePage::places(cx).len());
     assert_eq!(places, Tab::ALL.len());
+}
+
+/// The tab bar switches tabs and keeps the choice; the trainers with a board of their own hide
+/// the page's chrome (zen), and these four offer no actions.
+#[gpui_kit::test]
+fn the_tab_bar_switches_and_keeps_the_tab(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx, Tab::Colors, |_| {});
+    assert_eq!(page.tab(), Tab::Colors);
+    assert!(!page.read_with(|page, cx| page.zen(cx)));
+    for (index, tab) in Tab::ALL.iter().enumerate().take(4) {
+        page.click(("practice-tabs", index));
+        assert_eq!(page.tab(), *tab);
+        assert_eq!(
+            page.read_with(|page, cx| page.zen(cx)),
+            *tab != Tab::Colors,
+            "{tab:?}"
+        );
+        assert!(page.read_with(|page, cx| page.actions(cx)).is_empty());
+    }
 }

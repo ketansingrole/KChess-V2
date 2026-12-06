@@ -3,7 +3,6 @@
 //! answer shown and the mistakes forgotten (and brought back); a named opening drilled and saved
 //! as a study; and the repertoire checked against the databases and your games.
 
-use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -13,44 +12,17 @@ use kchess_contracts::types::{
     GameDbRepertoireGames, GameDbRepertoireGap, GameDbRepertoireMove, GameDbStatus, GameDbVerdict,
     Keyed, Library, ProfileArea, StudyCommandResult,
 };
-use kchess_ui_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
+use kchess_ui_board::analysis::Analysis;
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::PageView as _;
 use serde_json::json;
 
-use super::{Practice, open, open_with};
+use super::{Board, Practice, open, open_with};
 use crate::Tab;
 use crate::repertoire::RepertoireAction;
 
 /// Long enough for the other side's reply, or the next line, to come.
 const REPLY: Duration = Duration::from_secs(2);
-
-/// What the analysis board was asked to open.
-#[derive(Clone, Default)]
-struct Board(Rc<RefCell<Vec<String>>>);
-
-impl AnalysisBoard for Board {
-    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
-        let opened = match open {
-            Open::Line(moves) => format!("line {}", moves.join(" ")),
-            Open::StudyLine {
-                study,
-                chapter,
-                moves,
-            } => format!("study {study} {chapter} {}", moves.join(" ")),
-            _ => "something else".to_string(),
-        };
-        self.0.borrow_mut().push(opened);
-    }
-
-    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
-        None
-    }
-
-    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
-        None
-    }
-}
 
 /// A study of one chapter: the Italian's first moves, a comment on Nf3.
 fn italian() -> Library {
