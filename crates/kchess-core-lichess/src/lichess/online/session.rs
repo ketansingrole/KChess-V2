@@ -91,6 +91,7 @@ impl OnlineSession {
 
     /// Whether a challenge listing `ongoing` started is still under way: its news arrives as
     /// events, so a test waits for it to end before reading the inbox.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn lists_challenges(&self) -> bool {
         !crate::tasks::lock(&self.inner.listing_challenges).is_empty()

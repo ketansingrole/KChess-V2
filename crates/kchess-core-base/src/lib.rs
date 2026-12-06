@@ -36,6 +36,10 @@ pub mod secrets;
 mod source_scan;
 pub mod sources;
 pub mod tasks;
+// The core's crates' own tests use it (`crate::test_host` in their unit tests, and their
+// integration tests), each turning on `test-support` in its `[dev-dependencies]`: shipped builds
+// leave it out.
+#[cfg(any(test, feature = "test-support"))]
 pub mod test_host;
 pub mod time;
 pub mod zst;
