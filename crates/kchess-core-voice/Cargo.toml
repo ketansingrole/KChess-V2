@@ -31,8 +31,14 @@ kchess-hack = { version = "0.1", path = "../kchess-hack" }
 [features]
 # Set by `cargo xtask package` through `kchess-core/packaged`: the development overrides are ignored.
 packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged"]
+# The hooks its tests drive it by (`Recognizer::with_deadlines`); shipped builds leave them out.
+test-support = []
 
 [dev-dependencies]
+# Its own test hooks (`test-support`), for its integration tests.
+kchess-core-voice = { workspace = true, features = ["test-support"] }
+# The test host (`kchess_core_base::test_host`), which shipped builds leave out.
+kchess-core-base = { workspace = true, features = ["test-support"] }
 # The model's digest as the tests' fixture publishes it (`tests/voice/voice_model.rs`).
 sha2 = { version = "0.11", default-features = false }
 # The model zip the tests serve, and an earlier release's `model.tar.gz`.

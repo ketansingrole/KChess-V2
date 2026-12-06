@@ -273,6 +273,7 @@ impl AlertWatch {
 
     /// Tests only: look at every alerted tournament now. Answers the pass's number, which
     /// `served` reaches once a pass begun after this ask has finished.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn look_now(&self) -> u64 {
         let ticket = self.asked.fetch_add(1, Ordering::SeqCst) + 1;
         self.now.store(true, Ordering::SeqCst);
@@ -281,6 +282,7 @@ impl AlertWatch {
     }
 
     /// Tests only: the last pass asked for that has finished.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn served(&self) -> u64 {
         self.served.load(Ordering::SeqCst)
     }

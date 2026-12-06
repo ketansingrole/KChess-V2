@@ -39,8 +39,14 @@ rustix = { version = "1", features = ["fs", "process"] }
 [features]
 # Set by `cargo xtask package` through `kchess-core/packaged`: the development overrides are ignored.
 packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-host/packaged"]
+# The hooks its tests drive it by (`EngineHub::with_exit_deadline`); shipped builds leave them out.
+test-support = []
 
 [dev-dependencies]
+# Its own test hooks (`test-support`), for its integration tests.
+kchess-core-engine = { workspace = true, features = ["test-support"] }
+# The test host (`kchess_core_base::test_host`), which shipped builds leave out.
+kchess-core-base = { workspace = true, features = ["test-support"] }
 tokio = { version = "1", features = ["test-util"] }
 # The review queue's profile, read back by its tests (`tests/support/reviews.rs`).
 rusqlite = { version = "0.43", features = ["bundled", "hooks"] }

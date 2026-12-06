@@ -413,6 +413,7 @@ impl Core {
 
     /// The frontend that embeds this core, with the host requests it can answer: the others are
     /// refused rather than sent to it (an embedded command line has no window to focus).
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn embedded_by(&self, info: ClientInfo) {
         self.connections.set_app(info);
@@ -529,6 +530,7 @@ impl Core {
     }
 
     /// Tests only: a call of client `connection` that panics, as a defect would.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub async fn panic_for_tests(&self, connection: u64) -> Result<Value> {
         caught_as(connection, "a panicking call", async {
@@ -538,24 +540,28 @@ impl Core {
     }
 
     /// Tests only: a live online game blocks the engines, as `online:state` sets it.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn set_engines_busy_for_tests(&self, online: bool) {
         self.busy.store(online, Ordering::SeqCst);
     }
 
     /// Tests only: the automatic reviews look for work again.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn reviews_changed_for_tests(&self) {
         self.reviews.reviews_changed();
     }
 
     /// Tests only: the search threads the engines may use now.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn engine_threads_for_tests(&self) -> usize {
         self.search.engine_threads()
     }
 
     /// Tests only: whether an analysis is running.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn analysis_running_for_tests(&self) -> bool {
         self.analysis.analysis_running()
@@ -563,6 +569,7 @@ impl Core {
 
     /// Tests only: installs (or deletes) the managed engine under request `id`, in `dir` and
     /// from `release_url` when given.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub async fn managed_engine_for_tests(
         &self,
@@ -581,6 +588,7 @@ impl Core {
     }
 
     /// Tests only: installs the puzzle database from `url`.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub async fn install_puzzles_for_tests(&self, url: &str) -> Result<Value> {
         json(self.puzzles.install(url.into()).await?)
@@ -588,6 +596,7 @@ impl Core {
 
     /// Tests only: asynchronous storage calls queue behind the returned guard until it drops, so
     /// a test can observe work that is waiting for the database without depending on timing.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub async fn hold_storage_for_tests(&self) -> Result<impl Drop + use<>> {
         self.database.hold_execution().await
@@ -595,6 +604,7 @@ impl Core {
 
     /// Tests only: the broadcast alert watch looks at every alerted tournament now, and this
     /// returns once it has.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub async fn look_at_broadcast_alerts_for_tests(&self) {
         let ticket = self.broadcast_alerts.look_now();
@@ -604,6 +614,7 @@ impl Core {
     }
 
     /// Tests only: the Following list is looked up on Lichess now, and this returns once it has.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub async fn look_at_following_for_tests(&self) {
         let ticket = self.following_alerts.look_now();
@@ -614,24 +625,28 @@ impl Core {
 
     /// Tests only: once the "Your games" database follows the games as they are now, what its
     /// keeper has done (`GameDbService::settle_own`).
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub async fn own_games_settled_for_tests(&self) -> crate::gamedb::own::Report {
         self.gamedb.settle_own().await
     }
 
     /// Tests only: holds the "Your games" keeper's passes while they run (`own::Held`).
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn own_hold_for_tests(&self) -> &tokio::sync::watch::Sender<crate::gamedb::own::Held> {
         self.gamedb.own_hold()
     }
 
     /// Tests only: the core's background work (`tasks::Scope`).
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn scope_for_tests(&self) -> &crate::tasks::Scope {
         &self.scope
     }
 
     /// Tests only: the profile's database, to seed and read it with the store's typed calls.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn database_for_tests(&self) -> &Arc<Database> {
         &self.database

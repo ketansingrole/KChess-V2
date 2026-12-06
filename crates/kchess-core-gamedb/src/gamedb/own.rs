@@ -146,6 +146,7 @@ pub(super) async fn close(inner: &Inner) {
 
 /// Looks at the games now, without waiting for quiet, and answers once a pass that began after
 /// this call has finished (at once when the keeper is not running).
+#[cfg(any(test, feature = "test-support"))]
 pub(super) async fn settle(inner: &Inner) -> Report {
     let own = &inner.own;
     let ticket = own.asked.fetch_add(1, Ordering::SeqCst) + 1;
