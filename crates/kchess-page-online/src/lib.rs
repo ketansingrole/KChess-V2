@@ -1216,22 +1216,4 @@ fn form_footer(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::summary;
-    use crate::state::Form;
-    use kchess_domain::variant::Variant;
-
-    #[test]
-    fn the_summary_names_the_game() {
-        let mut form = Form::default();
-        assert_eq!(summary(&form, Some("Standard")), "15+10 · Rapid · Casual");
-        form.correspondence = true;
-        form.rated = true;
-        form.days = 1.;
-        form.variant = Variant::Atomic;
-        assert_eq!(
-            summary(&form, Some("Atomic")),
-            "Atomic · 1 day per move · Rated"
-        );
-    }
-}
+mod tests;
