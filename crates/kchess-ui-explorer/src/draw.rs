@@ -702,7 +702,6 @@ impl PositionExplorer {
     fn render_result(
         &mut self,
         result: &PositionLookup,
-        prefs: &Prefs,
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> Div {
@@ -715,7 +714,7 @@ impl PositionExplorer {
             .child(
                 h_flex()
                     .gap(px(4.))
-                    .child(self.heading(result, prefs, cx))
+                    .child(self.heading(result, cx))
                     .children(total.map(|total| {
                         div()
                             .text_color(palette.text_muted)
@@ -861,7 +860,7 @@ impl Render for PositionExplorer {
             None
         };
         let result = self.result.clone();
-        let body = result.map(|result| self.render_result(&result, &prefs, cx, &palette));
+        let body = result.map(|result| self.render_result(&result, cx, &palette));
         v_flex()
             .relative()
             .w_full()
