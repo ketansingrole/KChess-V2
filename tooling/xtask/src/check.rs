@@ -37,7 +37,7 @@ const UI_CRATE_FLOORS: [(&str, f64); 28] = [
     ("kchess-page-analysis", 42.0),
     ("kchess-page-books", 90.0),
     ("kchess-page-computer", 75.0),
-    ("kchess-page-database", 30.0),
+    ("kchess-page-database", 93.0),
     ("kchess-page-editor", 84.0),
     ("kchess-page-friends", 90.0),
     ("kchess-page-history", 33.0),
