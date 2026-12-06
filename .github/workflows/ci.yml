@@ -326,7 +326,7 @@ jobs:
       - run: cargo test -p kchess-gpui --locked
         env:
           RUST_TEST_THREADS: ${{ runner.os == 'Windows' && 4 || 8 }}
-      # The UI crates' tests on Linux, under their own coverage gate (`UI_FLOORS` in
+      # The UI crates' tests on Linux, under their own coverage gate (`UI_FLOORS` and each crate's `UI_CRATE_FLOORS` in
       # `tooling/xtask/src/check.rs`): `check` leaves them here (`--without-app-tests`). `headless`
       # runs them on Windows and macOS. The instrumented build is a second build of GPUI beside the
       # app's above, which this job's cache keeps (`target/llvm-cov-target`); with its slower tests
