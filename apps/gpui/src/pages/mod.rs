@@ -2,7 +2,7 @@
 //! (`kchess_ui_nav::page`), and the registry below lists them in the sidebar's order.
 
 pub use kchess_page_analysis as analysis;
-pub mod books;
+pub use kchess_page_books as books;
 pub use kchess_page_computer as computer;
 pub use kchess_page_database as database;
 pub use kchess_page_editor as editor;
