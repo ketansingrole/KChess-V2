@@ -3,16 +3,17 @@
 use futures::FutureExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
-use gpui_kit::component::select::{Select, SelectState};
+use gpui_kit::component::select::Select;
 use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{TournamentId, Username};
-use kchess_contracts::types::{NewArena, Reply, TournamentDetail, TournamentStatus};
+use kchess_contracts::types::{NewArena, TournamentDetail, TournamentStatus};
 
 use super::TournamentsPage;
+use super::form::{self, Choices};
 use kchess_ui::icon;
 use kchess_ui::theme::{Palette, radii};
 use kchess_ui_app::core::AppCore;
@@ -62,8 +63,6 @@ pub(super) fn next_round_hour(now: &jiff::ZonedDateTime) -> String {
         .map(|next| next.strftime("%Y-%m-%d %H:%M").to_string())
         .unwrap_or_default()
 }
-
-type Choices = Entity<SelectState<Vec<Choice>>>;
 
 /// The arena being edited.
 struct Editing {
@@ -136,13 +135,7 @@ impl CreateArena {
     ) -> CreateArena {
         let summary = editing.map(|detail| &detail.summary);
         let seconds = |value: &serde_json::Number| value.as_f64().unwrap_or_default();
-        let mut select = |items: Vec<Choice>, chosen: String| {
-            let state = cx.new(|cx| SelectState::new(items, None, window, cx));
-            state.update(cx, |state, cx| {
-                state.set_selected_value(&SharedString::from(chosen), window, cx)
-            });
-            state
-        };
+        let mut select = |items, chosen| form::select(items, chosen, window, cx);
         let clock = select(
             CLOCKS
                 .iter()
@@ -166,13 +159,6 @@ impl CreateArena {
                 .and_then(|summary| summary.minutes.as_ref())
                 .map_or(key(60.), |minutes| key(seconds(minutes))),
         );
-        let variant = select(
-            kchess_domain::variant::Variant::ALL
-                .iter()
-                .map(|variant| Choice::new(variant.as_str(), variant.label()))
-                .collect(),
-            summary.map_or("standard".into(), |summary| summary.variant.to_string()),
-        );
         let start = select(
             WAITS
                 .iter()
@@ -186,18 +172,12 @@ impl CreateArena {
                 key(5.)
             },
         );
+        let variant = select(
+            form::variants(),
+            summary.map_or("standard".into(), |summary| summary.variant.to_string()),
+        );
         // A set start defaults to the next round hour, or an edited arena's own.
-        let next_hour = match summary {
-            Some(summary) => {
-                kchess_ui::dates::local_format(summary.starts_at as f64, "%Y-%m-%d %H:%M")
-            }
-            None => next_round_hour(&jiff::ZonedDateTime::now()),
-        };
-        let start_at = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("YYYY-MM-DD HH:MM")
-                .default_value(next_hour)
-        });
+        let start_at = form::start_input(summary.map(|summary| summary.starts_at), window, cx);
         let mut subscriptions: Vec<Subscription> = [&clock, &increment, &variant, &start]
             .into_iter()
             .map(|select| cx.observe(select, |_, _, cx| cx.notify()))
@@ -209,7 +189,7 @@ impl CreateArena {
         let description = editing
             .and_then(|detail| detail.description.clone())
             .unwrap_or_default();
-        let (name, password, description) = text_fields(name, description, window, cx);
+        let (name, password, description) = form::text_fields(name, Some(description), window, cx);
         CreateArena {
             account,
             page,
@@ -252,11 +232,9 @@ impl CreateArena {
         if !self.later(cx) || self.started() {
             return None;
         }
-        let soon = kchess_games::now_ms() as f64 + 60_000.;
-        match kchess_ui::dates::parse_start(&self.start_at.read(cx).value()) {
-            Some(at) if at >= soon => None,
-            _ => Some("Pick a start time in the future"),
-        }
+        form::future_start(&self.start_at, cx)
+            .is_none()
+            .then_some("Pick a start time in the future")
     }
 
     /// Lichess lets third-party apps play only Rapid and Classical arena games.
@@ -273,7 +251,7 @@ impl CreateArena {
     }
 
     fn arena(&self, cx: &App) -> NewArena {
-        let filled = |text: String| Some(text).filter(|text| !text.is_empty());
+        let filled = form::filled;
         let later = self.later(cx);
         let kept_start = self
             .editing
@@ -326,30 +304,14 @@ impl CreateArena {
                 .request(calls::CreateTournament { account, arena })
                 .boxed_local(),
         };
-        let editing = self.editing.is_some();
-        let page = self.page.clone();
-        cx.spawn_in(window, async move |this, cx| {
-            let answer = call.await;
-            this.update_in(cx, |this, window, cx| {
-                if !this.creating.settle_reply(turn, "tournaments", &answer) {
-                    return;
-                }
-                if let Ok(Reply::Done(created)) = answer {
-                    window.close_dialog(cx);
-                    page.update(cx, |page, cx| {
-                        if editing {
-                            page.edited(window, cx)
-                        } else {
-                            page.created(&created, window, cx)
-                        }
-                    })
-                    .ok();
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
+        form::settle_saved(
+            call,
+            (turn, |this: &mut Self| &mut this.creating),
+            self.editing.is_some(),
+            self.page.clone(),
+            window,
+            cx,
+        );
     }
 }
 
@@ -393,36 +355,6 @@ impl CreateArena {
             palette,
         )
     }
-}
-
-/// The arena's name, entry code and description fields.
-fn text_fields(
-    name: String,
-    description: String,
-    window: &mut Window,
-    cx: &mut Context<CreateArena>,
-) -> (
-    Entity<InputState>,
-    Entity<InputState>,
-    Entity<TextareaState>,
-) {
-    (
-        cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("Leave empty for a random name")
-                .default_value(name)
-        }),
-        cx.new(|cx| {
-            InputState::new(window, cx)
-                .masked(true)
-                .placeholder("Players need it to join")
-        }),
-        cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .rows(2)
-                .default_value(description)
-        }),
-    )
 }
 
 impl Render for CreateArena {
@@ -469,19 +401,12 @@ impl Render for CreateArena {
                 None,
                 &palette,
             ))
-            .child(
-                widgets::switch_row(
-                    "arena-rated",
-                    "Rated",
-                    self.rated,
-                    false,
-                    cx.listener(|this, checked: &bool, _, cx| {
-                        this.rated = *checked;
-                        cx.notify();
-                    }),
-                )
-                .text_size(px(14.)),
-            )
+            .child(form::rated_switch(
+                "arena-rated",
+                self.rated,
+                |this: &mut Self| &mut this.rated,
+                cx,
+            ))
             .when(!playable, |form| {
                 form.child(
                     h_flex()
@@ -497,11 +422,7 @@ impl Render for CreateArena {
                 )
             })
             .when(self.creating.needs_reconnect(), |form| {
-                form.child(widgets::reconnect_banner(
-                    "arena-reconnect",
-                    format!("Connect @{} again to allow creating tournaments", self.account),
-                    true,
-                ))
+                form.child(form::reconnect("arena-reconnect", &self.account))
             })
             .child(self.render_footer(problem.is_some(), &palette, cx))
     }
