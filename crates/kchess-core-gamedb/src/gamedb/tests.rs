@@ -1,7 +1,8 @@
 use super::*;
 use crate::test_host::TestHost;
 use kchess_contracts::types::{
-    GameDbResult, GameDbSide, GameDbSort, GameDbStructure, PositionLookupKind, SavedLookup, Speed,
+    GameDbImported, GameDbPage, GameDbQuery, GameDbResult, GameDbSide, GameDbSort, GameDbStructure,
+    LookupOptions, PositionLookupKind, SavedLookup, Speed,
 };
 use kchess_domain::pgn::{make_pgn, parse_pgn};
 use kchess_domain::rules;
