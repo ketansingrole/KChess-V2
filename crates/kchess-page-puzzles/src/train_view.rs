@@ -312,7 +312,7 @@ impl PuzzlesPage {
     }
 
     /// Where the puzzle comes from, when that is not the mode's own.
-    fn source_text(&self, mode: PuzzleTrainMode, cx: &App) -> Option<String> {
+    pub(super) fn source_text(&self, mode: PuzzleTrainMode, cx: &App) -> Option<String> {
         let is_retry = self.session.state().is_retry;
         let account = self.account(cx);
         if is_retry && self.reviewing {

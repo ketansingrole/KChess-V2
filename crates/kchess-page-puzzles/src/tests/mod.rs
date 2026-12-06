@@ -4,6 +4,7 @@
 //! what the page asked of the core read back. The app's end-to-end tests
 //! (`apps/gpui/src/e2e/puzzles.rs`) drive the same over a real core.
 
+mod choices;
 mod train;
 
 use gpui_kit::Pixels;
