@@ -1208,6 +1208,7 @@ fn player_name(index: usize, name: &str, shown: String, palette: &Palette) -> An
         let link = name.to_string();
         div()
             .id(("watch-player", index))
+            .test_support()
             .role(Role::Link)
             .keyboard_focus(palette.primary)
             .aria_label(name.to_string())

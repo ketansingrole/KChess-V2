@@ -258,6 +258,8 @@ impl WatchPage {
             .child(
                 h_flex()
                     .h(board_size)
+                    // The bar as tall as the board: centred, it had no height at all.
+                    .items_stretch()
                     .gap(px(8.))
                     .map(|row| match eval_bar {
                         Some(bar) => row.child(bar),
@@ -368,6 +370,7 @@ fn cell_eval(
     };
     div()
         .id(("broadcast-cell-eval", index))
+        .test_support()
         .tooltip(move |window, cx| {
             gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
         })

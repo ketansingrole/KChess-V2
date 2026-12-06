@@ -5178,13 +5178,13 @@ dependencies = [
  "kchess-contracts",
  "kchess-domain",
  "kchess-hack",
- "kchess-testkit",
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
  "kchess-ui-nav",
  "serde_json",
  "shakmaty",
+ "tempfile",
 ]
 
 [[package]]
@@ -5364,12 +5364,12 @@ dependencies = [
  "kchess-domain",
  "kchess-games",
  "kchess-hack",
- "kchess-testkit",
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
  "kchess-ui-nav",
  "shakmaty",
+ "tempfile",
 ]
 
 [[package]]
@@ -5426,6 +5426,7 @@ dependencies = [
  "kchess-ui-data",
  "kchess-ui-nav",
  "reqwest",
+ "serde",
  "serde_json",
  "shakmaty",
  "tokio",
