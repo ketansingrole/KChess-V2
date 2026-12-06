@@ -4,7 +4,7 @@
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -13,20 +13,19 @@ use kchess_domain::training::endgames::{self, Status};
 use kchess_ui_app::runs::Records;
 use shakmaty::Color;
 
-use super::endgame_board::{Shown, taken_back};
+use super::endgame_board::{
+    Play, PlaysOut, Shown, board_column, engine_error, engine_missing, flip_button, hint_button,
+    last_move, takeback_button, taken_back, voice_bar,
+};
 use super::endgames::{Drill, TrainerEvent, drills, finished};
 use super::engine_move::{EngineMove, HasEngine};
 use super::run::{self, TrainingItem};
-use crate::board::{BoardEvent, BoardState, ChessBoard};
-use crate::settings::{SettingsChanged, SettingsHandle};
 use crate::theme::Palette;
-use crate::voice::moves::{
-    Access, BoardBar, Offer, Said, Turn, VoiceMoves, board_bar, offered_grammar,
-};
+use crate::voice::moves::{Offer, Said, Turn, VoiceMoves, offered_grammar};
 use crate::widgets::{self, Tone};
 use kchess_domain::voice::PuzzleCommand;
 use kchess_ui::icon;
-use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, tab_bar_height};
+use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN};
 
 pub(crate) const GROUPS: [&str; 3] = ["Basic mates", "Pawn endings", "Rook endings"];
 
@@ -52,12 +51,9 @@ pub struct EndgameDrills {
     records: Records,
     recorded: bool,
     engine: EngineMove,
-    board: Entity<ChessBoard>,
-    move_box: crate::game::surface::MoveBox,
-    /// Spoken moves, and the drill's Hint and Restart said aloud.
-    voice: VoiceMoves,
-    layout: PlayLayout,
-    _subscriptions: Vec<Subscription>,
+    /// The board, the move box, and voice: spoken moves, and the drill's Hint and Restart said
+    /// aloud.
+    play: Play,
 }
 
 impl EventEmitter<TrainerEvent> for EndgameDrills {}
@@ -65,6 +61,84 @@ impl EventEmitter<TrainerEvent> for EndgameDrills {}
 impl HasEngine for EndgameDrills {
     fn engine(&mut self) -> &mut EngineMove {
         &mut self.engine
+    }
+}
+
+impl PlaysOut for EndgameDrills {
+    fn voice_moves(&mut self) -> &mut VoiceMoves {
+        &mut self.play.voice
+    }
+
+    fn on_move(&mut self, uci: &str, cx: &mut Context<Self>) {
+        if !self.your_turn() {
+            self.redraw(cx);
+            return;
+        }
+        self.hint = None;
+        self.moves.push(uci.to_string());
+        let san = san_from(&self.drill.fen, &self.moves);
+        crate::sound::move_sound(san.last().map_or("", String::as_str), cx);
+        self.moved(cx);
+    }
+
+    fn typed_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let setup = self.setup();
+        if let Some(uci) = self.play.move_box.take_at(&setup, window, cx) {
+            self.on_move(&uci, cx);
+        }
+    }
+
+    fn redraw(&mut self, cx: &mut Context<Self>) {
+        self.sync_voice(cx);
+        let status = self.status();
+        let before = last_move(&self.moves, |earlier| self.status_after(earlier).fen);
+        let shown = Shown {
+            fen: &status.fen,
+            last: before.as_ref().map(|(fen, last)| (fen.as_str(), *last)),
+            player: self.player(),
+            flipped: self.flipped,
+            your_turn: self.your_turn(),
+            hint: self.hint.as_deref(),
+            // The pieces show again once the drill is over.
+            reveal: status.over,
+        };
+        let Some(state) = shown.state(|_| {}, cx) else {
+            return;
+        };
+        self.play
+            .board
+            .update(cx, |board, cx| board.set_state(state, cx));
+        cx.notify();
+    }
+
+    fn voice_heard(&mut self, event: &crate::voice::VoiceEvent, cx: &mut Context<Self>) {
+        let setup = self.setup();
+        let turn = Turn {
+            taking: self.your_turn(),
+            idle: self.status().over.then_some("Say “retry” to play it again"),
+            immediate: false,
+        };
+        let offers = self.voice_offers();
+        let Some(said) = self
+            .play
+            .voice
+            .hear_offered(event, &setup, turn, &offers, cx)
+        else {
+            return;
+        };
+        match said {
+            Said::Play(uci) => self.on_move(&uci, cx),
+            Said::Command(PuzzleCommand::Hint) => self.act(DrillAction::Hint, cx),
+            Said::Command(PuzzleCommand::Retry) => self.act(DrillAction::Restart, cx),
+            Said::Command(
+                PuzzleCommand::Next
+                | PuzzleCommand::Back
+                | PuzzleCommand::ShowMove
+                | PuzzleCommand::RestartLine,
+            )
+            | Said::Nothing => {}
+        }
+        cx.notify();
     }
 }
 
@@ -81,25 +155,7 @@ impl EndgameDrills {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> EndgameDrills {
-        let board = cx.new(|_| ChessBoard::new(BoardState::start()));
-        let (move_box, typed) = crate::game::surface::MoveBox::new(Self::typed_move, window, cx);
-        let settings = cx.global::<SettingsHandle>().0.clone();
-        let voice = crate::voice::handle(cx);
-        let subscriptions = vec![
-            cx.subscribe(&voice, |this, _, event: &crate::voice::VoiceEvent, cx| {
-                this.voice_heard(event, cx)
-            }),
-            cx.observe(&voice, |_, _, cx| cx.notify()),
-            cx.subscribe(&board, |this, _, event: &BoardEvent, cx| {
-                if let BoardEvent::Move(uci) = event {
-                    this.on_move(uci, cx);
-                }
-            }),
-            typed,
-            cx.subscribe(&settings, |this, _, _: &SettingsChanged, cx| {
-                this.redraw(cx)
-            }),
-        ];
+        let play = Play::new(window, cx);
         let first = set.first().cloned().unwrap_or_else(|| drills()[0].clone());
         let mut page = EndgameDrills {
             set,
@@ -111,11 +167,7 @@ impl EndgameDrills {
             records: Records::default(),
             recorded: false,
             engine: EngineMove::default(),
-            board,
-            move_box,
-            voice: VoiceMoves::new(crate::voice::VoiceSource::Endgames, cx),
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
-            _subscriptions: subscriptions,
+            play,
         };
         page.records.load(
             RunKind::Endgame,
@@ -216,25 +268,6 @@ impl EndgameDrills {
         );
     }
 
-    fn on_move(&mut self, uci: &str, cx: &mut Context<Self>) {
-        if !self.your_turn() {
-            self.redraw(cx);
-            return;
-        }
-        self.hint = None;
-        self.moves.push(uci.to_string());
-        let san = san_from(&self.drill.fen, &self.moves);
-        crate::sound::move_sound(san.last().map_or("", String::as_str), cx);
-        self.moved(cx);
-    }
-
-    fn typed_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let setup = self.setup();
-        if let Some(uci) = self.move_box.take_at(&setup, window, cx) {
-            self.on_move(&uci, cx);
-        }
-    }
-
     /// Voice listens while the drill waits on you: your move, or the drill over.
     fn voice_listening(&self) -> bool {
         self.your_turn() || self.status().over
@@ -267,34 +300,9 @@ impl EndgameDrills {
             offered_grammar(&self.voice_offers()),
             self.voice_listening(),
         );
-        self.voice
+        self.play
+            .voice
             .sync(&context, Some(line), grammar, listening, cx);
-    }
-
-    fn voice_heard(&mut self, event: &crate::voice::VoiceEvent, cx: &mut Context<Self>) {
-        let setup = self.setup();
-        let turn = Turn {
-            taking: self.your_turn(),
-            idle: self.status().over.then_some("Say “retry” to play it again"),
-            immediate: false,
-        };
-        let offers = self.voice_offers();
-        let Some(said) = self.voice.hear_offered(event, &setup, turn, &offers, cx) else {
-            return;
-        };
-        match said {
-            Said::Play(uci) => self.on_move(&uci, cx),
-            Said::Command(PuzzleCommand::Hint) => self.act(DrillAction::Hint, cx),
-            Said::Command(PuzzleCommand::Retry) => self.act(DrillAction::Restart, cx),
-            Said::Command(
-                PuzzleCommand::Next
-                | PuzzleCommand::Back
-                | PuzzleCommand::ShowMove
-                | PuzzleCommand::RestartLine,
-            )
-            | Said::Nothing => {}
-        }
-        cx.notify();
     }
 
     /// A finished drill is a run: solved or not, and in how many moves.
@@ -388,33 +396,6 @@ impl EndgameDrills {
             cx,
         );
     }
-
-    fn redraw(&mut self, cx: &mut Context<Self>) {
-        self.sync_voice(cx);
-        let status = self.status();
-        let before = self
-            .moves
-            .split_last()
-            .map(|(last, earlier)| (self.status_after(earlier).fen, last));
-        let shown = Shown {
-            fen: &status.fen,
-            last: before
-                .as_ref()
-                .map(|(fen, last)| (fen.as_str(), last.as_str())),
-            player: self.player(),
-            flipped: self.flipped,
-            your_turn: self.your_turn(),
-            hint: self.hint.as_deref(),
-            // The pieces show again once the drill is over.
-            reveal: status.over,
-        };
-        let Some(state) = shown.state(|_| {}, cx) else {
-            return;
-        };
-        self.board
-            .update(cx, |board, cx| board.set_state(state, cx));
-        cx.notify();
-    }
 }
 
 impl Render for EndgameDrills {
@@ -425,7 +406,10 @@ impl Render for EndgameDrills {
         let thinking = self.engine.thinking;
         let missing = self.engine.ready == Some(false);
         let your_turn = self.your_turn();
-        let (board_size, panel_height) = self.layout.board_and_panel(widgets::MOVE_BOX_ROW, window);
+        let (board_size, panel_height) = self
+            .play
+            .layout
+            .board_and_panel(widgets::MOVE_BOX_ROW, window);
         let sans = san_from(&self.drill.fen, &self.moves);
         let (tone, glyph, title, detail) = self.banner(&status, missing, thinking);
         let groups = self.training_groups();
@@ -460,12 +444,7 @@ impl Render for EndgameDrills {
                         banner.detail(value)
                     }),
             )
-            .children(self.engine.error.clone().map(|error| {
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.error)
-                    .child(error)
-            }))
+            .children(engine_error(&self.engine, &palette))
             .child(self.render_actions((over, thinking, your_turn), cx))
             .when(!self.moves.is_empty(), |panel| {
                 panel.child(widgets::hint(
@@ -487,19 +466,22 @@ impl Render for EndgameDrills {
                 },
                 &palette,
             ));
-        let entry = widgets::move_entry(&self.move_box.input, your_turn, &palette);
-        let (voice, voice_line) = self.voice_bar(cx);
-        let board_column = v_flex()
-            .id("drill-column")
-            .test_support()
-            .w(board_size)
-            .flex_none()
-            .gap(widgets::STACK_GAP)
-            .child(crate::board::resizable(&self.board))
-            .child(widgets::input_row(entry, voice))
-            .children(voice_line)
-            .children(self.move_box.message(&palette));
-        div().size_full().child(self.layout.render(
+        let voice = voice_bar(
+            &self.play.voice,
+            ("drill-voice", "Say “E four”, “hint” or “retry”"),
+            self.voice_listening(),
+            offered_grammar(&self.voice_offers()),
+            cx,
+        );
+        let board_column = board_column(
+            "drill-column",
+            board_size,
+            &self.play,
+            your_turn,
+            voice,
+            &palette,
+        );
+        div().size_full().child(self.play.layout.render(
             "endgame-drills",
             board_column,
             panel,
@@ -520,12 +502,7 @@ impl EndgameDrills {
         let over = status.over;
         let success = status.success == Some(true);
         if missing {
-            (
-                Tone::Alert,
-                icon("triangle-alert"),
-                "Stockfish not found".to_string(),
-                Some("Install or choose an engine in Settings to use the drills".to_string()),
-            )
+            engine_missing("to use the drills")
         } else if over {
             (
                 if success { Tone::Win } else { Tone::Loss },
@@ -614,28 +591,15 @@ impl EndgameDrills {
             .flex_wrap()
             .gap(px(8.))
             .child(
-                Button::new("drill-hint")
-                    .outline()
-                    .icon(icon("lightbulb"))
-                    .label("Hint")
-                    .disabled(!your_turn || thinking)
+                hint_button("drill-hint", your_turn && !thinking)
                     .on_click(cx.listener(|this, _, _, cx| this.show_hint(cx))),
             )
             .child(
-                Button::new("drill-takeback")
-                    .outline()
-                    .icon(icon("undo-2"))
-                    .label("Take back")
-                    .disabled(self.moves.is_empty() || thinking)
+                takeback_button("drill-takeback", !self.moves.is_empty() && !thinking)
                     .on_click(cx.listener(|this, _, _, cx| this.takeback(cx))),
             )
             .child(
-                Button::new("drill-flip")
-                    .outline()
-                    .icon(icon("arrow-up-down"))
-                    .tooltip(kchess_ui_board::flip_label(cx))
-                    .accessibility_label("Flip board")
-                    .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
+                flip_button("drill-flip", cx).on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
             )
             .child(
                 Button::new("drill-restart")
@@ -646,31 +610,11 @@ impl EndgameDrills {
                     .on_click(cx.listener(|this, _, _, cx| this.restart(None, cx))),
             )
     }
-
-    /// The voice button beside the move box, and the line of what it heard.
-    fn voice_bar(&self, cx: &Context<Self>) -> (AnyElement, Option<AnyElement>) {
-        board_bar(
-            &self.voice,
-            cx.entity().downgrade(),
-            Access {
-                write: |this: &mut Self| &mut this.voice,
-                play: |this: &mut Self, uci, _, cx| this.on_move(uci, cx),
-            },
-            BoardBar {
-                id: "drill-voice",
-                hint: "Say “E four”, “hint” or “retry”",
-                active: self.voice_listening(),
-                listening: self.voice_listening(),
-                grammar: offered_grammar(&self.voice_offers()),
-            },
-            cx,
-        )
-    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Drill, DrillAction, EndgameDrills};
+    use super::{Drill, DrillAction, EndgameDrills, PlaysOut as _};
     use kchess_contracts::calls;
     use kchess_contracts::types::{RunKind, RunSaved, RunSummary};
     use serde_json::json;
