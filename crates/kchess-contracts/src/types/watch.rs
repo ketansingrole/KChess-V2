@@ -44,7 +44,7 @@ pub struct TvPastGame {
     #[schemars(with = "kchess_domain::color::ColorName")]
     pub orientation: Color,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub status: Option<String>,
+    pub status: Option<Named<GameStatus>>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -89,7 +89,7 @@ pub struct WatchFrame {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clock: Option<WatchClock>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub status: Option<String>,
+    pub status: Option<Named<GameStatus>>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -333,7 +333,7 @@ pub struct LiveGame {
     pub speed: Option<Named<Speed>>,
     pub finished: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub status: Option<String>,
+    pub status: Option<Named<GameStatus>>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",

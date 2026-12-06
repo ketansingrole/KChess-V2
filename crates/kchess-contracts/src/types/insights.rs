@@ -180,7 +180,7 @@ pub struct BandRecord {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct EndingRecord {
     /// The game's Lichess status (`mate`, `resign`, ...).
-    pub status: String,
+    pub status: Named<GameStatus>,
     pub record: GameRecord,
 }
 

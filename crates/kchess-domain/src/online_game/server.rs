@@ -6,15 +6,24 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use super::model::ChatRoom;
+use crate::color::{self, Color};
 use crate::js;
 use crate::named::Named;
 use crate::perf::Speed;
+use crate::records::games::GameStatus;
 
 /// A field read as `T`, absent when it is missing, null, or of another type.
 fn lenient<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(
     deserializer: D,
 ) -> Result<Option<T>, D::Error> {
     Ok(serde_json::from_value(Value::deserialize(deserializer)?).ok())
+}
+
+/// A side read by its name (`white`, `black`), absent when it is missing, null or anything else.
+fn lenient_color<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Color>, D::Error> {
+    Ok(Value::deserialize(deserializer)?
+        .as_str()
+        .and_then(color::from_name))
 }
 
 /// One event of the game or event stream; a type the game has no use for is `Other`.
@@ -67,14 +76,24 @@ pub struct GameRef {
     pub game_id: Option<String>,
     #[serde(default, deserialize_with = "lenient")]
     pub speed: Option<Named<Speed>>,
-    #[serde(default, deserialize_with = "lenient")]
-    pub color: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "lenient_color",
+        serialize_with = "color::option_by_name::serialize"
+    )]
+    #[schemars(with = "Option<color::ColorName>")]
+    pub color: Option<Color>,
     #[serde(default, deserialize_with = "lenient")]
     pub rated: Option<bool>,
     #[serde(default, deserialize_with = "lenient")]
     pub opponent: Option<Opponent>,
-    #[serde(default, deserialize_with = "lenient")]
-    pub winner: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "lenient_color",
+        serialize_with = "color::option_by_name::serialize"
+    )]
+    #[schemars(with = "Option<color::ColorName>")]
+    pub winner: Option<Color>,
     #[serde(default, deserialize_with = "lenient")]
     pub status: Option<Status>,
     #[serde(default, deserialize_with = "lenient")]
@@ -112,7 +131,7 @@ pub struct Opponent {
 #[schemars(rename = "ServerStatus")]
 pub struct Status {
     #[serde(default, deserialize_with = "lenient")]
-    pub name: Option<String>,
+    pub name: Option<Named<GameStatus>>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
@@ -158,9 +177,14 @@ pub struct GameState {
     #[serde(default, deserialize_with = "lenient")]
     pub btime: Option<f64>,
     #[serde(default, deserialize_with = "lenient")]
-    pub status: Option<String>,
-    #[serde(default, deserialize_with = "lenient")]
-    pub winner: Option<String>,
+    pub status: Option<Named<GameStatus>>,
+    #[serde(
+        default,
+        deserialize_with = "lenient_color",
+        serialize_with = "color::option_by_name::serialize"
+    )]
+    #[schemars(with = "Option<color::ColorName>")]
+    pub winner: Option<Color>,
     #[serde(default, deserialize_with = "lenient")]
     pub wdraw: Option<bool>,
     #[serde(default, deserialize_with = "lenient")]
@@ -191,10 +215,9 @@ impl GameState {
 
     /// The game goes on: no status yet, or `created` or `started`.
     pub(crate) fn running(&self) -> bool {
-        matches!(
-            self.status.as_deref(),
-            None | Some("" | "started" | "created")
-        )
+        self.status.as_ref().is_none_or(|status| {
+            status.as_str().is_empty() || status.known().is_some_and(GameStatus::in_progress)
+        })
     }
 }
 
@@ -319,6 +342,56 @@ mod tests {
             let text = serde_json::to_string(&event).unwrap();
             let back: ServerEvent = serde_json::from_str(&text).unwrap();
             assert_eq!(back, event, "{text}");
+        }
+    }
+
+    /// A status, winner and colour cross as the words Lichess sent. A status Lichess adds later
+    /// is kept as it came, and a side that is not `white` or `black` reads as none, as it did
+    /// when `color::from_name` read it later: neither loses the event.
+    #[test]
+    fn a_status_and_a_side_keep_their_words() {
+        let raw = json!({ "type": "gameState", "moves": "e2e4", "status": "outoftime",
+            "winner": "black" });
+        let ServerEvent::GameState(state) = ServerEvent::read(&raw) else {
+            panic!("a game state");
+        };
+        assert_eq!(state.status, Some(Named::Known(GameStatus::OutOfTime)));
+        assert_eq!(state.winner, Some(Color::Black));
+        let text = serde_json::to_value(&state).unwrap();
+        assert_eq!(
+            (&text["status"], &text["winner"]),
+            (&raw["status"], &raw["winner"])
+        );
+
+        let raw = json!({ "type": "gameState", "moves": "e2e4", "status": "someNewEnding",
+            "winner": "green" });
+        let ServerEvent::GameState(state) = ServerEvent::read(&raw) else {
+            panic!("a game state");
+        };
+        assert_eq!(state.moves.as_deref(), Some("e2e4"));
+        assert_eq!(state.status, Some(Named::Other("someNewEnding".into())));
+        assert_eq!(state.winner, None);
+        assert!(!state.running());
+
+        let start = json!({ "type": "gameStart", "game": { "gameId": "a", "color": "black",
+            "status": { "name": "mate" } } });
+        let ServerEvent::GameStart { game: Some(game) } = ServerEvent::read(&start) else {
+            panic!("a game start");
+        };
+        assert_eq!(game.color, Some(Color::Black));
+        let name = game.status.as_ref().and_then(|status| status.name.clone());
+        assert_eq!(name, Some(Named::Known(GameStatus::Mate)));
+        let text = serde_json::to_value(&game).unwrap();
+        assert_eq!(
+            (&text["color"], &text["winner"]),
+            (&json!("black"), &json!(null))
+        );
+        for color in ["red", ""] {
+            let start = json!({ "type": "gameStart", "game": { "gameId": "a", "color": color } });
+            let ServerEvent::GameStart { game: Some(game) } = ServerEvent::read(&start) else {
+                panic!("a game start");
+            };
+            assert_eq!(game.color, None);
         }
     }
 

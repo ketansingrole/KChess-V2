@@ -4,7 +4,9 @@
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use kchess_domain::color;
 use kchess_domain::js;
+use kchess_domain::named::Named;
 use kchess_domain::online_game::model::{
     Call, Ctx, GamePhase, Left, Model, OnlineAction, Op, Outcome, Pending, Reply, Resumed, Run,
 };
@@ -32,7 +34,8 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             let reason = js::to_string(input.get("reason"));
             let notify = js::truthy(input.get("notify"));
             let mut run = Run::new(model, ctx);
-            run.finish(js::string(input.get("winner")), &reason, notify);
+            let winner = js::string(input.get("winner")).and_then(color::from_name);
+            run.finish(winner, &Named::from(reason), notify);
             Ok(run.done())
         }),
         "onlineGameBegin" => step(args, 3, |model, ctx| {

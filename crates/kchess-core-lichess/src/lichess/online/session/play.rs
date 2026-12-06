@@ -3,6 +3,7 @@
 use kchess_contracts::CoreEvent;
 use kchess_domain::online_game::server::ServerEvent;
 use kchess_domain::perf::Speed;
+use kchess_domain::records::games::GameStatus;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
@@ -189,8 +190,7 @@ impl OnlineSession {
             _ => None,
         };
         let over = status.is_some_and(|status| {
-            !status.is_empty()
-                && !kchess_domain::records::games::is_game_in_progress(Some(&Value::from(status)))
+            !status.as_str().is_empty() && !status.known().is_some_and(GameStatus::in_progress)
         });
         if over {
             finished.store(true, Ordering::SeqCst);
