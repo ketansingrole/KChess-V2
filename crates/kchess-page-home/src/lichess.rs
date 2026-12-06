@@ -224,23 +224,40 @@ impl LichessActivity {
                 if !current(this) {
                     return;
                 }
-                match (profile, history) {
-                    (Ok(profile), Ok(history)) => {
-                        this.profile = profile;
-                        this.history
-                            .update(cx, |chart, cx| chart.set_official(history, cx));
-                    }
-                    (Err(cause), _) | (_, Err(cause)) => crate::log::write(
-                        kchess_contracts::Level::Warn,
-                        "account-profile",
-                        &format!("loading profile failed: {}", cause.message),
-                    ),
-                }
-                cx.notify();
+                this.show_lichess(profile, history, cx);
             })
             .ok();
         })
         .detach();
+    }
+
+    /// What Lichess answered of the account: its profile and its rating history, each shown on
+    /// its own. A failure of one is logged and leaves what was saved last time of it; it once
+    /// threw away the other's answer too.
+    fn show_lichess(
+        &mut self,
+        profile: Result<LichessUser, CoreError>,
+        history: Result<Vec<RatingSeries>, CoreError>,
+        cx: &mut Context<Self>,
+    ) {
+        let failed = |what: &str, cause: CoreError| {
+            crate::log::write(
+                kchess_contracts::Level::Warn,
+                "account-profile",
+                &format!("loading {what} failed: {}", cause.message),
+            )
+        };
+        match profile {
+            Ok(profile) => self.profile = profile,
+            Err(cause) => failed("profile", cause),
+        }
+        match history {
+            Ok(history) => self
+                .history
+                .update(cx, |chart, cx| chart.set_official(history, cx)),
+            Err(cause) => failed("rating history", cause),
+        }
+        cx.notify();
     }
 
     /// What is kept here, read for `turn`: the record by account, the latest games and the history
@@ -546,6 +563,7 @@ impl LichessActivity {
             .children(self.games.error().cloned().map(|error| {
                 div()
                     .id("home-lichess-error")
+                    .test_support()
                     .py(px(24.))
                     .text_size(px(13.))
                     .text_color(palette.error)
