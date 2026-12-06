@@ -30,6 +30,8 @@ pub mod player_search;
 pub mod puzzle_db;
 pub mod rating_history;
 pub mod room;
+#[cfg(test)]
+mod test_app;
 
 // The design system and the app's services, under the names these modules use.
 use kchess_ui::{chart, dates, theme, widgets};

@@ -806,7 +806,7 @@ mod tests {
     /// A name opens its player through the Players page the app set, and nothing before it is set.
     #[gpui_kit::test]
     fn a_name_opens_its_player_through_the_page_the_app_set(cx: &mut gpui_kit::TestAppContext) {
-        let mut app = kchess_ui_board::testing::Started::new(cx);
+        let mut app = crate::test_app::Started::new(cx);
         app.with_window(|window, cx| {
             super::open_player("before", window, cx);
             cx.set_global(super::OpenPlayer(|name, _, _| {

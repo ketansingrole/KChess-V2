@@ -26,11 +26,8 @@ kchess-hack = { version = "0.1", path = "../kchess-hack" }
 [dev-dependencies]
 # Headless windows for the tests (`#[gpui_kit::test]`).
 gpui-kit = { version = "=0.12.0", features = ["test-support"] }
-# A real core for the tests (`kchess_ui_board::testing::Started::new`).
+# A real core and a scripted one for the tests (`src/test_app.rs`).
 kchess-ui-app = { workspace = true, features = ["real-core"] }
-# The pages' test app (`kchess_ui_board::testing::Started`). It depends on this crate, so its
-# copy of these modules is not the tests' own: a test reads the globals it set itself (`init`).
-kchess-ui-board = { workspace = true, features = ["real-core"] }
 # A stand-in Lichess for the puzzle database's download (`puzzle_db.rs`).
 kchess-testkit.workspace = true
 # The activity's fixtures (`activity.rs`).
