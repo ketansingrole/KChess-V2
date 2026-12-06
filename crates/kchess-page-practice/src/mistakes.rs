@@ -329,6 +329,15 @@ impl Mistakes {
             .collect()
     }
 
+    /// Whether Next due position has somewhere to go: a due position other than the one on the
+    /// board, or any due once that one is done.
+    fn has_next(&self) -> bool {
+        let current = self.current.as_deref();
+        self.due()
+            .iter()
+            .any(|item| self.done || Some(item.id.as_str()) != current)
+    }
+
     /// How many drills are due, as the overview counts them.
     #[cfg(any(test, feature = "test-support"))]
     pub fn due_count(&self) -> usize {
@@ -370,7 +379,7 @@ impl Mistakes {
                 actions.extend([MistakeAction::Hint, MistakeAction::Solution]);
             }
             actions.push(MistakeAction::Flip);
-            if due {
+            if self.has_next() {
                 actions.push(MistakeAction::Next);
             }
         } else if self.items.is_empty() {
@@ -540,7 +549,7 @@ impl Mistakes {
                         Button::new("mistake-next")
                             .primary()
                             .label("Next due position")
-                            .disabled(due == 0)
+                            .disabled(!self.has_next())
                             .on_click(cx.listener(|this, _, _, cx| this.next(false, cx))),
                     )
                     .child(
