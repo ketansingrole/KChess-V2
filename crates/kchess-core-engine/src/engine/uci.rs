@@ -106,6 +106,7 @@ impl EngineHub {
     }
 
     /// Replaces the 4 s exit deadline; tests use it to reach the retained-executable path quickly.
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn with_exit_deadline(mut self, deadline: Duration) -> EngineHub {
         self.exit_deadline = deadline;
