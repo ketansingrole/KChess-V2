@@ -249,11 +249,10 @@ impl VoiceModelCache {
         if let (Some(listener), Some(progress)) = (&listener, replay) {
             listener(&progress);
         }
-        let outcome = match pending {
+        match pending {
             Some(pending) => pending.await,
             None => Err(CoreError::new(CLOSING_MESSAGE)),
-        };
-        outcome
+        }
     }
 
     fn spawn_preparation(&self) -> Pending {
