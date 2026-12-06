@@ -239,6 +239,8 @@ impl WatchPage {
         broadcasts.clocks.clear();
         broadcasts.ended = false;
         self.stop(cx);
+        // The engine searched the board left with the tour.
+        self.engine_changed(cx);
     }
 
     /// A swipe steps out of a broadcast's board, then its tournament, before leaving the page;
@@ -291,6 +293,9 @@ impl WatchPage {
                 self.broadcasts.select_game(game, cx);
             }
         }
+        // The engine follows the board shown, as a card or Back does: a swipe out of a board left it
+        // searching the board left, and one back into it showed it starting with nothing asked.
+        self.engine_changed(cx);
         cx.notify();
     }
 

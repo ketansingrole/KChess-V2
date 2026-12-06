@@ -45,6 +45,8 @@ kchess-ui-nav = { workspace = true, features = ["test-support"] }
 # A stand-in Lichess (`kchess_testkit::Server`).
 kchess-testkit.workspace = true
 serde_json.workspace = true
+# The fixtures, written as JSON, read as the contract's types.
+serde.workspace = true
 
 [lints]
 workspace = true

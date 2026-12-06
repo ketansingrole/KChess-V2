@@ -65,8 +65,9 @@ pub fn eval_bar(
                 let mut offset = -width;
                 while offset < height {
                     let mut stripe = PathBuilder::fill();
-                    // Clear of the rounded ends, which GPUI does not clip to.
-                    let end = radii::SMALL.as_f32();
+                    // Clear of the rounded ends, which GPUI does not clip to; a bar shorter than
+                    // its two ends (laid out before it has room) has none to keep clear of.
+                    let end = radii::SMALL.as_f32().min(height / 2.);
                     let at = |x: f32, y: f32| {
                         point(
                             bounds.origin.x + px(x),
@@ -270,6 +271,7 @@ impl LinesView {
             .child(
                 div()
                     .id(("pv-eval", index))
+                    .test_support()
                     .role(Role::Button)
                     .keyboard_focus(palette.primary)
                     .aria_label(format!("Play line {}", format_eval(Some(line))))
@@ -557,4 +559,35 @@ pub fn engine_head(head: EngineHead, palette: &Palette) -> Div {
                 .child(head.score),
         )
         .children(head.actions)
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{
+        AppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _, Window,
+        div, px,
+    };
+    use shakmaty::Color;
+
+    /// A bar shorter than its two rounded ends, as a panel laid out before it has room draws it.
+    struct Short;
+
+    impl Render for Short {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .w(px(10.))
+                .h(px(4.))
+                .child(super::eval_bar(None, Color::White, None).size_full())
+        }
+    }
+
+    /// The stripes kept clear of ends that overlapped: `clamp` was asked for a floor above its
+    /// ceiling and panicked, which took down a broadcast's engine panel as it opened.
+    #[gpui_kit::test]
+    fn a_bar_shorter_than_its_ends_draws_its_stripes(cx: &mut gpui_kit::TestAppContext) {
+        let window = cx.add_window(|_, _| Short);
+        cx.update_window(window.into(), |_, window, cx| window.render_frame(cx))
+            .expect("the window");
+    }
 }

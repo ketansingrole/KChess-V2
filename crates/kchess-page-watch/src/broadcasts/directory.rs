@@ -164,6 +164,8 @@ impl WatchPage {
             )
             .children(self.broadcasts.alert_error.clone().map(|error| {
                 div()
+                    .id("broadcast-alert-error")
+                    .test_support()
                     .text_size(px(13.))
                     .text_color(palette.error)
                     .child(error)

@@ -442,6 +442,8 @@ impl WatchPage {
             .then(|| {
                 // The bar ends where the squares end, above any outside coordinates.
                 div()
+                    .id("broadcast-eval-bar")
+                    .test_support()
                     .pb(crate::board::outside_gutter(cx))
                     .child(crate::engine_view::eval_bar(
                         broadcasts.engine.engine.best(),
