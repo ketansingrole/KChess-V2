@@ -33,7 +33,6 @@ mod e2e;
 mod gallery;
 #[cfg(test)]
 mod gpui_patches;
-mod interface_zoom;
 mod links;
 mod menu;
 mod notifications;
@@ -53,19 +52,16 @@ mod window_state;
 use gpui_kit::*;
 use kchess_contracts::Level;
 // The design system (`crates/kchess-ui`), under the names the app's modules use.
-use kchess_ui::{dates, motion, name_dialog, quick_pick};
+use kchess_ui::{dates, motion, quick_pick};
 // The app's services (`crates/kchess-ui-app`), under the names the app's modules use.
 use kchess_ui_app::{
-    accounts, lichess_engines, loading, log, network, played, prefs, quit, reviews, settings,
-    slow_calls, studies, timer,
+    accounts, lichess_engines, log, network, played, prefs, quit, reviews, settings, slow_calls,
+    studies, timer,
 };
 // The board and the games on it (`crates/kchess-ui-board`).
-use kchess_ui_board::{
-    ai, board, export, game, game_db, microphone, player_search, puzzle_db, room, sound, voice,
-    widgets,
-};
+use kchess_ui_board::{ai, export, game, game_db, player_search, puzzle_db, sound, voice, widgets};
 // The pages as the shell drives them (`crates/kchess-ui-nav`).
-use kchess_ui_nav::{part, play_layout, swipe};
+use kchess_ui_nav::{interface_zoom, part, swipe};
 // The live Lichess game, which the whole app reads (`crates/kchess-page-online`).
 use pages::online::state as online;
 
@@ -156,6 +152,18 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
         connected: Some(online::account_connected),
         signed_out: Some(pages::puzzles::signed_out),
         restart_pages: Some(shell::restart_pages),
+    });
+    // What Settings shows of the app's own: its updater, its tray icon, its version and folder.
+    cx.set_global(pages::settings::host::Host {
+        version: Some(updates::current_version),
+        install_path: Some(updates::install_path),
+        tray_shown: Some(background::tray_shown),
+        tray_unavailable: Some(background::tray_unavailable),
+        updater: Some(pages::settings::host::Updater {
+            card: updates::view::card,
+            can_check: updates::view::can_check,
+        }),
+        follow: Some(updates::view::follow_settings),
     });
     // A player's name opens their profile on the Players page, a FIDE id their FIDE card.
     cx.set_global(player_search::OpenPlayer(pages::players::open_player));

@@ -9,14 +9,14 @@ use kchess_contracts::calls;
 use kchess_contracts::types::{Account, UsageCell, UsageReport};
 
 use super::SettingsPage;
-use crate::assets::icon;
 use crate::core::AppCore;
 use crate::theme::Palette;
 use crate::widgets::{self, Look, format_bytes, format_count};
+use kchess_ui::icon;
 
 /// One account's line: what it keeps here and what it downloaded.
 #[derive(Clone, Debug, PartialEq)]
-pub struct DataRow {
+pub(crate) struct DataRow {
     pub label: String,
     pub badge: Option<&'static str>,
     pub detail: Option<&'static str>,
@@ -28,7 +28,7 @@ pub struct DataRow {
 
 /// One row per account with anything to report, most data first; removed accounts stay listed
 /// so past downloads are not hidden, and requests tied to no account have their own row.
-pub fn data_rows(accounts: &[Account], usage: &UsageReport) -> Vec<DataRow> {
+pub(crate) fn data_rows(accounts: &[Account], usage: &UsageReport) -> Vec<DataRow> {
     let known = |name: &str| {
         accounts
             .iter()
@@ -199,7 +199,8 @@ impl SettingsPage {
                         );
                     }
                     cx.update(|cx| {
-                        crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx))
+                        kchess_ui_app::accounts::handle(cx)
+                            .update(cx, |accounts, cx| accounts.refresh(cx))
                     });
                 })
                 .detach();
@@ -255,7 +256,7 @@ impl SettingsPage {
         let report = Diagnostics {
             generated_at: crate::dates::rfc3339_millis(jiff::Timestamp::now()),
             session_id: crate::log::session_id(),
-            version: crate::updates::current_version(),
+            version: crate::host::version(cx),
             client: "gpui",
             platform: std::env::consts::OS,
             arch: std::env::consts::ARCH,
@@ -295,7 +296,7 @@ impl SettingsPage {
     /// What each account keeps here and downloaded from Lichess, with the counters' reset.
     pub(super) fn accounts_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let (rows, usage) = {
-            let accounts = crate::accounts::handle(cx);
+            let accounts = kchess_ui_app::accounts::handle(cx);
             let accounts = accounts.read(cx);
             (
                 data_rows(accounts.all(), &accounts.usage),

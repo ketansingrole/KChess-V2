@@ -308,9 +308,7 @@ fn quick_pick_starts_and_ends_a_storm_run(cx: &mut gpui_kit::TestAppContext) {
         app.press("enter");
         super::palette::wait_until_closed(app);
     };
-    let cost = |app: &mut Harness| {
-        app.with_window(|_, cx| crate::pages::settings::updates::restart_cost(cx))
-    };
+    let cost = |app: &mut Harness| app.with_window(|_, cx| crate::updates::view::restart_cost(cx));
     assert_eq!(cost(&mut app), None);
     run(&mut app, "Start run");
     app.find("rush-end");

@@ -10,10 +10,10 @@ use kchess_contracts::types::Account;
 
 use super::SettingsPage;
 use super::lichess_prefs::adopted;
-use crate::accounts::{Accounts, AccountsHandle};
-use crate::assets::icon;
 use crate::theme::Palette;
 use crate::widgets::{self, Look};
+use kchess_ui::icon;
+use kchess_ui_app::accounts::{Accounts, AccountsHandle, handle as accounts_handle};
 
 /// Ask before disconnecting one's own account or dropping a tracked one.
 fn ask_remove(username: String, connected: bool, window: &mut Window, cx: &mut App) {
@@ -142,8 +142,7 @@ fn kid_switch(username: &str, kid: bool) -> Div {
         false,
         move |on, window, cx| {
             let (name, on) = (name.clone(), *on);
-            crate::accounts::handle(cx)
-                .update(cx, |accounts, cx| accounts.set_kid(name, on, window, cx));
+            accounts_handle(cx).update(cx, |accounts, cx| accounts.set_kid(name, on, window, cx));
         },
     )
     .text_size(px(13.))
@@ -409,7 +408,7 @@ impl SettingsPage {
                                 .on_click(
                                     move |_, window, cx| {
                                         let name = sync_name.clone();
-                                        crate::accounts::handle(cx).update(cx, |accounts, cx| {
+                                        accounts_handle(cx).update(cx, |accounts, cx| {
                                             accounts.sync_chesscom(Some(name), window, cx)
                                         });
                                     },
@@ -468,11 +467,11 @@ impl SettingsPage {
     /// Add the Chess.com player typed, and empty the field once they are added.
     pub(super) fn add_chesscom(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let name = self.chesscom_input.read(cx).value().trim().to_string();
-        if name.is_empty() || crate::accounts::handle(cx).read(cx).syncing() {
+        if name.is_empty() || accounts_handle(cx).read(cx).syncing() {
             return;
         }
         let input = self.chesscom_input.downgrade();
-        crate::accounts::handle(cx).update(cx, |accounts, cx| {
+        accounts_handle(cx).update(cx, |accounts, cx| {
             accounts.add_chesscom(name, window, cx, move |added, window, cx| {
                 if added {
                     input

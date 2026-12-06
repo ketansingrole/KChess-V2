@@ -20,6 +20,9 @@ kchess-ui.workspace = true
 # Pinned with the app's (apps/gpui/Cargo.toml).
 gpui-kit = "=0.12.0"
 shakmaty.workspace = true
+# The interface size an earlier release kept in a file of its own (`interface_zoom`).
+serde.workspace = true
+serde_json.workspace = true
 kchess-hack = { version = "0.1", path = "../kchess-hack" }
 
 [dev-dependencies]

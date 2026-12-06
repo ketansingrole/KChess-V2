@@ -109,7 +109,7 @@ fn piece_sizes_a_resize_left_behind_are_released(cx: &mut gpui_kit::TestAppConte
         (side * scale).round() as u32
     };
     let first_size = pixels(&mut app);
-    let first = app.with_window(|_, cx| crate::board::looks::kept_images(first_size, cx));
+    let first = app.with_window(|_, cx| kchess_ui_board::board::looks::kept_images(first_size, cx));
     assert_eq!(first.len(), 12, "the set at the board's first size");
     assert!(
         app.with_window(|window, _| first
@@ -127,7 +127,7 @@ fn piece_sizes_a_resize_left_behind_are_released(cx: &mut gpui_kit::TestAppConte
         }
     }
     let last_size = pixels(&mut app);
-    let now = app.with_window(|_, cx| crate::board::looks::kept_images(last_size, cx));
+    let now = app.with_window(|_, cx| kchess_ui_board::board::looks::kept_images(last_size, cx));
     app.with_window(|window, _| {
         for image in &first {
             assert!(

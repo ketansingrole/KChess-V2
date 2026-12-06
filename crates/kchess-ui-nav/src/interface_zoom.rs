@@ -6,10 +6,28 @@
 
 use std::path::Path;
 
-use crate::prefs::ViewPreference;
-use gpui_kit::*;
+pub use actions::{ZoomIn, ZoomOut};
+
+#[expect(
+    clippy::disallowed_types,
+    reason = "GPUI builds an action from its JSON in a keymap (Action::build)"
+)]
+mod actions {
+    gpui_kit::actions!(
+        kchess,
+        [
+            /// One interface size larger (⌘+), as the menu's View says and Settings names.
+            ZoomIn,
+            /// One interface size smaller (⌘−).
+            ZoomOut
+        ]
+    );
+}
+
 #[cfg(target_os = "macos")]
-use kchess_ui_nav::shell::TOPBAR_HEIGHT;
+use crate::shell::TOPBAR_HEIGHT;
+use gpui_kit::*;
+use kchess_ui_app::prefs::ViewPreference;
 
 /// Where releases before the setting was a view preference kept it, as `{"zoom": …}`.
 const LEGACY_FILE: &str = "interface-zoom.json";
@@ -101,13 +119,13 @@ pub fn step(percent: u16, direction: i8) -> u16 {
 
 /// The setting chosen, from anywhere.
 pub fn setting(cx: &App) -> Setting {
-    Setting::of(crate::prefs::get(cx).interface_zoom)
+    Setting::of(kchess_ui_app::prefs::get(cx).interface_zoom)
 }
 
 /// Move the setting out of the file an earlier release kept it in (`profile`'s
 /// `interface-zoom.json`), once, after the view preferences are read and before the window opens.
 pub fn init(profile: &Path, cx: &mut App) {
-    crate::prefs::take_file(cx, &profile.join(LEGACY_FILE), |text| {
+    kchess_ui_app::prefs::take_file(cx, &profile.join(LEGACY_FILE), |text| {
         Setting::parse(text).map(Setting::kept)
     });
 }
@@ -145,7 +163,7 @@ fn traffic_lights(factor: f32) -> Point<Pixels> {
 
 /// Choose a setting, save it, and zoom `window` (the app's one window) to it.
 pub fn choose(chosen: Setting, window: &mut Window, cx: &mut App) {
-    crate::prefs::set(cx, chosen.kept());
+    kchess_ui_app::prefs::set(cx, chosen.kept());
     apply(window, cx);
 }
 

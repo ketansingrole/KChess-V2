@@ -77,6 +77,8 @@ crates/
   kchess-page-players/   The Players page: a Lichess, Chess.com or FIDE player and the leaderboards
   kchess-page-practice/  The Practice page: drills, endgames, openings, your mistakes, Guess the move
   kchess-page-puzzles/   The Puzzles page: training, the daily puzzle, Puzzle Rush, stats, history
+  kchess-page-settings/  The Settings page: every setting by category, storage and downloads, and
+                         updates through the app's updater
   kchess-page-studies/   The Studies page
   kchess-page-teams/     The Teams page: Lichess teams found, joined, left and led
   kchess-page-tournaments/ The Tournaments page: Lichess arenas and Swiss events joined and organised

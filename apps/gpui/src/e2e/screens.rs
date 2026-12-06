@@ -1598,7 +1598,7 @@ fn whats_new() {
             crate::settings::change(cx, |s| s.frontend.update_show_notes = false);
             let updates = cx.global::<crate::updates::UpdatesHandle>().0.clone();
             updates.update(cx, |updates, _| updates.version = Some("2026.11.10".into()));
-            crate::pages::settings::updates::ask_restart(window, cx)
+            crate::updates::view::ask_restart(window, cx)
         }),
         ("settings", |window, cx| {
             crate::settings::change(cx, |s| s.frontend.update_show_notes = true);

@@ -1,65 +1,12 @@
-//! Settings: changes are saved to the profile, shown at once and kept across launches.
+//! Settings in the whole app: changes saved to the profile and kept across launches, the dialog
+//! Settings opens in, ⌘K's rows, Undo's notice, the updater and what reaches other pages. The
+//! page's own behaviour runs over a scripted core in its crate
+//! (`crates/kchess-page-settings/src/tests.rs`).
 
 use super::Harness;
 use crate::prefs::ViewPreference;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use serde_json::json;
-
-#[gpui_kit::test]
-fn a_switch_is_saved_and_disables_what_depends_on_it(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.open_settings("Sound");
-    assert_eq!(app.find("sound").checked(), Some(true));
-    app.click("sound");
-    assert_eq!(app.find("sound").checked(), Some(false));
-    app.wait_for_saved("soundEnabled", json!(false));
-}
-
-#[gpui_kit::test]
-fn a_chosen_board_is_saved_and_marked(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.open_settings("Appearance");
-    let other = crate::board::looks::boards()
-        .iter()
-        .map(|board| board.id.clone())
-        .find(|id| *id != app.saved_settings()["boardTheme"])
-        .expect("another board");
-    let option = format!("board-{other}");
-    // The dialog's settings scroll; the board may sit below its fold.
-    let dialog = app.find(super::SETTINGS_SHOWN).bounds();
-    for _ in 0..20 {
-        let shown = app.with_window(|window, _| {
-            gpui_kit::test::TestWindowExt::try_find(
-                window,
-                gpui_kit::ElementId::from(option.clone()),
-            )
-            .is_some_and(|e| e.visible() && e.bounds().bottom() <= dialog.bottom())
-        });
-        if shown {
-            break;
-        }
-        app.with_window(|window, cx| {
-            use gpui_kit::test::TestWindowExt as _;
-            let by = gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(-200.));
-            window.scroll("settings-page", gpui_kit::ScrollDelta::Pixels(by), cx);
-        });
-    }
-    assert_eq!(app.find(option.clone()).selected(), Some(false));
-    app.click(option.clone());
-    assert_eq!(app.find(option).selected(), Some(true));
-    app.wait_for_saved("boardTheme", json!(other));
-}
-
-#[gpui_kit::test]
-fn the_theme_choice_is_saved(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.open_settings("Appearance");
-    let dark = ("appearance", 2usize);
-    assert_eq!(app.find(dark).label(), Some("Dark"));
-    app.click(dark);
-    assert_eq!(app.find(dark).selected(), Some(true));
-    app.wait_for_saved("appearance", json!("dark"));
-}
 
 #[gpui_kit::test]
 fn settings_are_kept_when_the_app_restarts(cx: &mut gpui_kit::TestAppContext) {
@@ -116,16 +63,6 @@ fn the_settings_shortcut_opens_settings(cx: &mut gpui_kit::TestAppContext) {
     let mut app = Harness::start(cx);
     app.press("secondary-,");
     app.find(super::SETTINGS_SHOWN);
-}
-
-#[gpui_kit::test]
-fn ai_settings_offer_a_chatgpt_plan(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.open_settings("AI");
-    assert_eq!(
-        app.find("ai-connect").label(),
-        Some("Continue with ChatGPT")
-    );
 }
 
 /// A ChatGPT status read asked before an effort was chosen, answered after it, no longer undoes
@@ -428,22 +365,6 @@ fn a_quick_toggle_is_not_a_row_result(cx: &mut gpui_kit::TestAppContext) {
     });
 }
 
-/// Settings → Updates links to the website, the source and the issue tracker.
-#[gpui_kit::test]
-fn updates_links_to_the_website_source_and_issues(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.open_settings("Updates");
-    for (id, label) in [
-        ("about-website", "Website"),
-        ("about-source", "Source code"),
-        ("about-issues", "Report a problem"),
-    ] {
-        let link = app.find(id);
-        assert_eq!(link.label(), Some(label));
-        assert_eq!(link.role(), Some(gpui_kit::Role::Link));
-    }
-}
-
 /// Settings → Updates with a newer release: at every window size the badge beside the version
 /// stays clear of the buttons and inside the dialog (the buttons once covered "Update available").
 #[gpui_kit::test]
@@ -497,19 +418,6 @@ fn the_update_badge_is_never_under_the_buttons(cx: &mut gpui_kit::TestAppContext
     }
 }
 
-#[gpui_kit::test]
-fn the_core_downloads_the_voice_model_from_storage(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.online();
-    app.open_settings("Storage");
-    // The core reports no model in the profile, so its row offers to download one.
-    assert!(app.enabled("storage-voice-download"));
-    app.click("storage-voice-download");
-    // The tests' model cannot be had: the core's error is shown, and the download offered again.
-    app.find("storage-voice-error");
-    assert!(app.enabled("storage-voice-download"));
-}
-
 /// Storage lists every download in one place, with the disk's free space; one that would leave
 /// the disk almost full asks first, and Cancel leaves it undownloaded.
 #[gpui_kit::test]
@@ -557,7 +465,7 @@ fn storage_lists_every_download_and_asks_before_filling_the_disk(
 
     app.open_settings("Storage");
     app.cx
-        .update(|cx| cx.set_global(crate::room::PinnedFreeSpace(1024 * 1024 * 1024)));
+        .update(|cx| cx.set_global(kchess_ui_board::room::PinnedFreeSpace(1024 * 1024 * 1024)));
     app.click("db-install");
     app.wait_for("the warning", |window, _| {
         use gpui_kit::test::TestQueryExt as _;
@@ -569,58 +477,6 @@ fn storage_lists_every_download_and_asks_before_filling_the_disk(
         window.try_find_by_label("Download anyway").is_none()
     });
     assert!(app.shows("db-install"), "nothing downloads");
-}
-
-/// Sizes read before Clean up, answered after the read Clean up started, no longer bring the
-/// removed files back.
-#[gpui_kit::test]
-fn an_earlier_size_read_does_not_bring_cleaned_up_files_back(cx: &mut gpui_kit::TestAppContext) {
-    use gpui_kit::test::TestWindowExt as _;
-    use kchess_contracts::calls::LeftoverSize;
-    let mut app = Harness::start_with(cx, |dir| {
-        std::fs::create_dir_all(dir.join("IndexedDB/app.leveldb")).expect("IndexedDB");
-        std::fs::write(
-            dir.join("IndexedDB/app.leveldb/000003.log"),
-            vec![0; 3 << 20],
-        )
-        .expect("a leftover");
-    });
-    app.open_settings("Storage");
-    app.find("storage-leftovers");
-    let early = app.hold_answers::<LeftoverSize>();
-    // Storage shown again reads the sizes again.
-    app.open_settings("Sound");
-    app.open_settings("Storage");
-    early.stop_holding();
-    app.click("storage-leftovers-remove");
-    app.click_label("Clean up");
-    app.wait_gone("storage-leftovers");
-    early.release();
-    app.holds_for_a_while("the files cleaned up", |window, _| {
-        window.try_find("storage-leftovers").is_none()
-    });
-}
-
-/// A tablebase read asked before they were deleted, answered after the delete, no longer shows
-/// them installed again.
-#[gpui_kit::test]
-fn an_earlier_tablebase_read_does_not_bring_deleted_ones_back(cx: &mut gpui_kit::TestAppContext) {
-    use gpui_kit::test::TestWindowExt as _;
-    use kchess_contracts::calls::TablebaseStatus;
-    let mut app = Harness::start_with(cx, super::practice::with_tablebases);
-    app.open_settings("Storage");
-    app.find("storage-tablebases-delete");
-    let early = app.hold_answers::<TablebaseStatus>();
-    app.open_settings("Sound");
-    app.open_settings("Storage");
-    early.stop_holding();
-    app.click("storage-tablebases-delete");
-    app.click_label("Delete");
-    app.wait_gone("storage-tablebases-delete");
-    early.release();
-    app.holds_for_a_while("the tablebases deleted", |window, _| {
-        window.try_find("storage-tablebases-delete").is_none()
-    });
 }
 
 /// What the Electron app left in the profile is listed with its size, and Clean up, once
@@ -681,58 +537,6 @@ fn storage_cleans_up_what_earlier_versions_left(cx: &mut gpui_kit::TestAppContex
     assert!(profile.join("databases/kept.txt").exists());
 }
 
-/// Tablebases partly on disk (a download stopped part way): Storage counts what is there and
-/// offers to resume; Delete, once confirmed, removes them and offers the whole download.
-#[gpui_kit::test]
-fn storage_resumes_or_deletes_the_endgame_tablebases(cx: &mut gpui_kit::TestAppContext) {
-    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../crates/kchess-core-store/src/tablebase/fixtures");
-    let mut app = Harness::start_with(cx, |profile| {
-        let folder = profile.join("tablebases");
-        std::fs::create_dir_all(&folder).expect("the folder");
-        for name in ["KQvK.rtbw", "KQvK.rtbz", "KRvK.rtbw", "KRvK.rtbz"] {
-            std::fs::copy(fixtures.join(name), folder.join(name)).expect("a table");
-        }
-    });
-    app.online();
-    app.open_settings("Storage");
-    let row = |app: &mut Harness| {
-        app.find("storage-tablebases")
-            .label()
-            .unwrap_or_default()
-            .to_string()
-    };
-    app.wait_for("the tables on disk", |window, _| {
-        window
-            .try_find(gpui_kit::ElementId::from("storage-tablebases-delete"))
-            .is_some()
-    });
-    assert_eq!(
-        row(&mut app),
-        "Endgame tablebases, Up to 5 pieces · 13.2 KB of 938 MB"
-    );
-    assert_eq!(
-        app.find("storage-tablebases-download").label(),
-        Some("Resume")
-    );
-    app.click("storage-tablebases-delete");
-    app.click_label("Delete");
-    app.wait_for("the tables to go", |window, _| {
-        window
-            .try_find(gpui_kit::ElementId::from("storage-tablebases-delete"))
-            .is_none()
-    });
-    assert_eq!(row(&mut app), "Endgame tablebases, Up to 5 pieces · 938 MB");
-    assert_eq!(
-        app.find("storage-tablebases-download").label(),
-        Some("Download")
-    );
-    let profile = crate::profile::TEST_DATA_DIR
-        .with_borrow(Clone::clone)
-        .expect("a profile");
-    assert!(!profile.join("tablebases").exists());
-}
-
 /// A setting saved elsewhere (another window, the command line) is shown here at once: the
 /// core's `settings:saved` reads the settings again.
 #[gpui_kit::test]
@@ -754,93 +558,6 @@ fn a_setting_saved_elsewhere_is_shown(cx: &mut gpui_kit::TestAppContext) {
             .try_find(gpui_kit::ElementId::from("sound"))
             .is_some_and(|sound| sound.checked() == Some(false))
     });
-}
-
-/// Another window logged a spoken phrase: the open voice history lists it. It stayed empty
-/// until Refresh or the category was opened again.
-#[gpui_kit::test]
-fn voice_practice_in_another_window_shows_in_the_history(cx: &mut gpui_kit::TestAppContext) {
-    use kchess_contracts::types::{
-        ProfileArea, VoiceAttemptInput, VoiceOutcome, VoiceSource, VoiceWord,
-    };
-    let mut app = Harness::start(cx);
-    app.open_settings("Voice input");
-    app.find("voice-history-clear");
-    assert!(!app.enabled("voice-history-clear"), "nothing logged yet");
-    app.request(kchess_contracts::calls::SaveVoiceAttempt {
-        attempt: VoiceAttemptInput {
-            source: VoiceSource::Coordinates,
-            heard: "e four".into(),
-            confidence: 0.9,
-            words: vec![VoiceWord {
-                word: "e".into(),
-                conf: 0.9,
-            }],
-            outcome: VoiceOutcome::Correct,
-            parsed: Some("e4".into()),
-            expected: Some("e4".into()),
-            fen: None,
-            retry_of: None,
-        },
-    });
-    app.changed_elsewhere(&[ProfileArea::VoiceHistory]);
-    app.wait_for("the logged phrase", |window, _| {
-        use gpui_kit::test::TestWindowExt as _;
-        window
-            .try_find(gpui_kit::ElementId::from("voice-history-clear"))
-            .is_some_and(|clear| clear.disabled() != Some(true))
-    });
-}
-
-/// Another window installed or deleted the engine: Engine shows what the core finds now.
-#[gpui_kit::test]
-fn an_engine_changed_in_another_window_is_read_again(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.open_settings("Chess engine");
-    let settings = || crate::shell::view::<crate::pages::settings::SettingsPage>;
-    app.wait_for("the engine's status", |_, cx| {
-        settings()(cx).is_some_and(|page| page.read(cx).engine_status().is_some())
-    });
-    // Forget it, as if it were stale: only a report of the change reads it again.
-    app.cx.update(|cx| {
-        settings()(cx)
-            .expect("the Settings page")
-            .update(cx, |page, _| page.forget_engine_status())
-    });
-    app.changed_elsewhere(&[kchess_contracts::types::ProfileArea::Engine]);
-    app.wait_for("the engine read again", |_, cx| {
-        settings()(cx).is_some_and(|page| page.read(cx).engine_status().is_some())
-    });
-}
-
-/// The engine read when the section opened, answered after the read a new engine path started,
-/// showed the engine it replaced.
-#[gpui_kit::test]
-fn an_earlier_engine_read_does_not_undo_a_new_engine(cx: &mut gpui_kit::TestAppContext) {
-    use kchess_contracts::calls::EngineStatus;
-    let settings = || crate::shell::view::<crate::pages::settings::SettingsPage>;
-    let chosen = |cx: &gpui_kit::App| {
-        settings()(cx).is_some_and(|page| {
-            page.read(cx)
-                .engine_status()
-                .is_some_and(|status| !status.bundled)
-        })
-    };
-    let mut app = Harness::start(cx);
-    // The scripted engine stands in for the bundled one; chosen as a file, it is not bundled.
-    let path = kchess_host::env::var("KCHESS_ENGINE_PATH").expect("the scripted engine");
-    let early = app.hold_answers::<EngineStatus>();
-    app.open_settings("Chess engine");
-    early.stop_holding();
-    app.request(kchess_contracts::calls::TrustEnginePath { path: path.clone() });
-    app.with_window(|window, cx| {
-        settings()(cx)
-            .expect("the Settings page")
-            .update(cx, |page, cx| page.use_engine(path, window, cx))
-    });
-    app.wait_for("the new engine's status", |_, cx| chosen(cx));
-    early.release();
-    app.holds_for_a_while("the new engine", |_, cx| chosen(cx));
 }
 
 /// A change brings up a notice whose Undo puts the setting back as it was, saved.
@@ -948,23 +665,6 @@ fn a_row_resets_its_setting_and_undo_returns_it(cx: &mut gpui_kit::TestAppContex
     assert!(app.shows("reset-promotion"));
 }
 
-/// A switch turned away from its default resets to it, the other switches showing no reset.
-#[gpui_kit::test]
-fn a_switch_resets_to_its_default(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.open_settings("Notifications");
-    app.click("notify-sound");
-    assert_eq!(
-        app.find("reset-notifySound").label(),
-        Some("Reset System sound to default: Off")
-    );
-    assert!(!app.shows("reset-notificationsEnabled"));
-    app.click("reset-notifySound");
-    assert_eq!(app.find("notify-sound").checked(), Some(false));
-    app.wait_for_saved("notifySound", json!(false));
-    app.wait_gone("reset-notifySound");
-}
-
 /// Regression: the Appearance pickers scrolled straight to the dialog's bottom edge, and GPUI
 /// clips to a rectangle, so cards and labels were drawn over its rounded corners. The page ends
 /// a corner's height above the dialog's outer edge.
@@ -993,20 +693,4 @@ fn an_account_without_the_newer_permissions_offers_to_reconnect(cx: &mut gpui_ki
     app.find("account-reconnect-Elder");
     app.find("account-sync-Tester");
     assert!(!app.shows("account-reconnect-Tester"));
-}
-
-/// About names the Lichess server running now (`/api/version`).
-#[gpui_kit::test]
-fn about_names_the_lichess_server(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, _session) = Harness::signed_in(cx, false);
-    app.with_window(|window, cx| {
-        crate::shell::open_settings(crate::pages::settings::Section::Updates, window, cx)
-    });
-    app.find("about-lichess-server");
-    let shown = app.with_window(|window, _| {
-        window
-            .try_find_by_label("Lichess server Nov 30, 2026 · 090c812")
-            .is_some()
-    });
-    assert!(shown, "the server line");
 }

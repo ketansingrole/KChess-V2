@@ -1,12 +1,38 @@
 //! Settings: one category at a time, picked in the sidebar while Settings is
-//! open. Every change saves itself (`settings.rs`).
+//! open. Every change saves itself (`kchess_ui_app::settings`). Other pages open it at a category
+//! (`kchess_ui_nav::shell::open_settings`); what only the app has (its updater, its tray icon,
+//! its version) it asks the app for (`host`).
+
+// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
+
+// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_hack as _;
+
+// The app's services, the design system and the board, under the names this page's modules use.
+use kchess_ui::{dates, name_dialog, theme};
+// The sections `accounts`, `ai`, `lichess_engines` and `voice` are this crate's own modules: the
+// services of those names are named in full.
+use kchess_ui_app::{core, loading, log, network, prefs, reviews, setting_notice, settings};
+use kchess_ui_board::{board, export, game, game_db, microphone, puzzle_db, room, widgets};
+use kchess_ui_nav::{interface_zoom, play_layout};
 
 mod accounts;
 mod ai;
 mod appearance;
 mod data;
-pub(crate) mod defaults;
+pub mod defaults;
 mod engine;
+pub mod host;
 mod lichess_engines;
 mod lichess_prefs;
 mod rows;
@@ -14,17 +40,21 @@ mod speech_model;
 mod storage;
 mod tablebases;
 mod toggles;
-pub(crate) use toggles::{Quick, TOGGLES, Toggle};
+pub use toggles::{Quick, TOGGLES, Toggle};
 pub mod updates;
 mod voice;
 mod voice_history;
 
 use rows::*;
-#[cfg(test)]
-pub(crate) use rows::{REVEAL_FADE, REVEAL_LIT};
 
-use crate::pages::PageView;
+/// How long a row ⌘K revealed stays lit, then fades (`rows`), which the app's tests wait out.
+#[cfg(any(test, feature = "test-support"))]
+pub const REVEAL_LIT: std::time::Duration = rows::REVEAL_LIT;
+#[cfg(any(test, feature = "test-support"))]
+pub const REVEAL_FADE: std::time::Duration = rows::REVEAL_FADE;
+
 use kchess_domain::training::engine_levels;
+use kchess_ui_nav::page::PageView;
 use std::path::Path;
 
 use gpui_kit::base::TestSupportExt as _;
@@ -43,13 +73,13 @@ use kchess_contracts::types::{
 };
 use shakmaty::{Color, Piece, Role};
 
-use crate::assets::icon;
 use crate::board::looks;
 use crate::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, side_padding};
 use crate::settings::{SettingsChanged, SettingsHandle};
 use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
-use crate::widgets::{self, columns};
+use crate::widgets::columns;
+use kchess_ui::icon;
 
 // Its categories, as other pages open Settings at one (`kchess_ui_nav::sections`).
 pub use kchess_ui_nav::sections::{Section, SectionGroup};
@@ -111,8 +141,8 @@ fn name_of<T: PartialEq>(named: &[(T, &'static str)], value: T) -> SharedString 
 /// How the interface size changes anywhere: "⌘ + and ⌘ − adjust it anywhere."
 fn zoom_hint(cx: &App) -> String {
     let (Some(bigger), Some(smaller)) = (
-        crate::menu::keys(&crate::menu::ZoomIn, cx),
-        crate::menu::keys(&crate::menu::ZoomOut, cx),
+        kchess_ui::keys::keys(&crate::interface_zoom::ZoomIn, cx),
+        kchess_ui::keys::keys(&crate::interface_zoom::ZoomOut, cx),
     ) else {
         return String::new();
     };
@@ -414,7 +444,7 @@ impl SettingsPage {
     }
 
     /// What the page shows from the rest of the app: the background review, the puzzle and game
-    /// databases, updates, accounts, Lichess engines, and settings changed elsewhere.
+    /// databases, accounts, Lichess engines, and settings changed elsewhere.
     fn follow_app(
         handle: &Entity<kchess_ui_app::settings::AppSettings>,
         window: &mut Window,
@@ -446,12 +476,10 @@ impl SettingsPage {
                     cx.notify()
                 },
             ),
-            cx.observe(
-                &cx.global::<crate::updates::UpdatesHandle>().0.clone(),
-                |_, _, cx| cx.notify(),
-            ),
-            cx.observe(&crate::accounts::handle(cx), |_, _, cx| cx.notify()),
-            cx.observe(&crate::lichess_engines::handle(cx), |_, _, cx| cx.notify()),
+            cx.observe(&kchess_ui_app::accounts::handle(cx), |_, _, cx| cx.notify()),
+            cx.observe(&kchess_ui_app::lichess_engines::handle(cx), |_, _, cx| {
+                cx.notify()
+            }),
             cx.subscribe_in(handle, window, Self::settings_changed),
         ]
     }
@@ -576,10 +604,9 @@ impl SettingsPage {
             "tablebases",
             cx,
         );
-        let mut subscriptions = vec![
-            // Whether the tray icon shows decides what closing the window can do.
-            cx.observe_global::<crate::background::Background>(|_, cx| cx.notify()),
-        ];
+        // The app's updater, and whether the tray icon shows, which decides what closing the
+        // window can do.
+        let mut subscriptions = crate::host::follow(cx);
         subscriptions.extend(Self::follow_core(&tablebases, cx));
         subscriptions.extend([
             cx.subscribe_in(&chesscom_input, window, Self::chesscom_event),
@@ -653,10 +680,14 @@ impl SettingsPage {
     /// Interface size, wherever it is changed, with what Auto means on the window's display.
     fn follow_pickers(window: &mut Window, cx: &mut Context<Self>) -> [Subscription; 3] {
         [
-            cx.observe_in(&crate::ai::handle(cx), window, |this, _, window, cx| {
-                this.sync_ai(window, cx);
-                cx.notify();
-            }),
+            cx.observe_in(
+                &kchess_ui_board::ai::handle(cx),
+                window,
+                |this, _, window, cx| {
+                    this.sync_ai(window, cx);
+                    cx.notify();
+                },
+            ),
             cx.observe_global_in::<crate::prefs::Preferences>(window, |this, window, cx| {
                 this.sync_zoom(window, cx);
             }),
@@ -689,13 +720,14 @@ impl SettingsPage {
             self.refresh_engine(cx);
         }
         if section == Section::Engine {
-            crate::lichess_engines::handle(cx).update(cx, |engines, cx| engines.refresh(cx));
+            kchess_ui_app::lichess_engines::handle(cx)
+                .update(cx, |engines, cx| engines.refresh(cx));
         }
         if matches!(section, Section::Accounts | Section::Storage) {
-            crate::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
+            kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
         }
         if section == Section::Ai {
-            crate::ai::handle(cx).update(cx, |ai, cx| ai.refresh(cx));
+            kchess_ui_board::ai::handle(cx).update(cx, |ai, cx| ai.refresh(cx));
         }
         if section == Section::Updates && self.lichess_server.is_none() {
             self.read_lichess_server(cx);
@@ -717,16 +749,6 @@ impl SettingsPage {
         if matches!(self.section, Section::Engine | Section::Storage) {
             self.refresh_engine(cx);
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn engine_status(&self) -> Option<&EngineStatus> {
-        self.engine.as_ref()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn forget_engine_status(&mut self) {
-        self.engine = None;
     }
 
     /// Another window saved or cleared voice practice: the history shown is read again.
@@ -810,7 +832,7 @@ impl SettingsPage {
     }
 
     /// The row the page is revealing, if any.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn revealed(&self) -> Option<&'static str> {
         self.reveal.as_ref().map(|reveal| reveal.title)
     }
@@ -989,13 +1011,18 @@ impl SettingsPage {
                 cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
             }
             this.update(cx, |this, cx| {
-                let outcome = crate::notifications::desktop(
-                    kchess_contracts::types::NotificationKind::Test,
-                    "KChess notifications",
-                    "This is how game alerts will look. Click it to return to KChess.",
+                let outcome = kchess_ui_app::notifications::announce(
+                    kchess_ui_app::notifications::Announcement {
+                        kind: kchess_contracts::types::NotificationKind::Test,
+                        title: "KChess notifications".into(),
+                        body: "This is how game alerts will look. Click it to return to KChess."
+                            .into(),
+                        link: kchess_contracts::types::NotificationLink::None,
+                        key: None,
+                    },
                     cx,
                 );
-                use crate::notifications::Outcome;
+                use kchess_ui_app::notifications::Outcome;
                 this.test_note = Some(
                     match outcome {
                         Outcome::InApp => "Shown inside KChess. Switch to another app before it sends to try the system notification.",
@@ -1018,15 +1045,15 @@ impl SettingsPage {
     /// opening at login.
     fn background(&self, settings: &Settings, palette: &Palette, cx: &App) -> Div {
         let frontend = &settings.frontend;
-        let shown = crate::background::chosen(frontend.close_action);
+        let shown = kchess_ui_app::background::chosen(frontend.close_action);
         // Where keeping running is chosen but cannot be: nothing would show KChess runs.
         let hint = (shown == CloseAction::Background
-            && !crate::background::keeps_running_with(
+            && !kchess_ui_app::background::keeps_running_with(
                 frontend.close_action,
-                crate::background::tray_shown(cx),
+                crate::host::tray_shown(cx),
             ))
         .then(|| {
-            if crate::background::tray_unavailable(cx).is_some() {
+            if crate::host::tray_unavailable(cx).is_some() {
                 SharedString::new_static("No system tray was found, so closing quits")
             } else {
                 SharedString::new_static("Quits while the tray icon is off")
@@ -1045,7 +1072,7 @@ impl SettingsPage {
                         // The platform's own choice is kept as the default, so it follows the
                         // platform and shows no reset.
                         s.frontend.close_action =
-                            if crate::background::chosen(CloseAction::Default) == value {
+                            if kchess_ui_app::background::chosen(CloseAction::Default) == value {
                                 CloseAction::Default
                             } else {
                                 value
@@ -1056,12 +1083,17 @@ impl SettingsPage {
                 Some(defaults::Reset::new(
                     kchess_ui_app::settings::SettingKey::CloseAction,
                     settings,
-                    |d| name_of(&CLOSES, crate::background::chosen(d.frontend.close_action)),
+                    |d| {
+                        name_of(
+                            &CLOSES,
+                            kchess_ui_app::background::chosen(d.frontend.close_action),
+                        )
+                    },
                 )),
                 palette,
             )
             .switch("show-tray", settings, true, palette);
-        if crate::background::opens_at_login_here() {
+        if kchess_ui_app::background::opens_at_login_here() {
             rows = rows.switch("open-at-login", settings, true, palette);
         }
         rows.card(palette)
@@ -1188,8 +1220,8 @@ impl Render for SettingsPage {
 }
 
 impl PageView for SettingsPage {
-    const INFO: crate::pages::PageInfo = crate::pages::PageInfo {
-        page: crate::pages::Page::Settings,
+    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
+        page: kchess_ui_nav::page::Page::Settings,
         label: "Settings",
         short: "Settings",
         icon: "settings-2",
@@ -1209,99 +1241,9 @@ impl PageView for SettingsPage {
     }
 
     fn opened_by() -> Option<Box<dyn gpui_kit::Action>> {
-        Some(Box::new(crate::menu::OpenSettings))
+        Some(Box::new(kchess_ui_nav::page::OpenSettings))
     }
 }
 
 #[cfg(test)]
-mod tests {
-    // Named, not `super::*`: that would bring in GPUI's own `test` attribute.
-    use super::appearance::theme_list;
-    use super::{OPTION_GAP, OPTION_MIN, columns};
-    use gpui_kit::px;
-    use kchess_contracts::types::AppTheme;
-    use serde_json::json;
-
-    /// A revealed row's light stays full while it is lit, then goes, easing in and out.
-    #[test]
-    fn a_revealed_rows_light_holds_then_fades() {
-        use super::{REVEAL_FADE, REVEAL_LIT, reveal_faded};
-        let lit = REVEAL_LIT.as_secs_f32() / (REVEAL_LIT + REVEAL_FADE).as_secs_f32();
-        assert_eq!(reveal_faded(0.), 0.);
-        assert_eq!(reveal_faded(lit), 0.);
-        let half = reveal_faded(lit + (1. - lit) / 2.);
-        assert!(
-            (0.4..0.7).contains(&half),
-            "half way through the fade: {half}"
-        );
-        assert!(reveal_faded(lit + (1. - lit) / 8.) < 0.1, "slow to start");
-        assert_eq!(reveal_faded(1.), 1.);
-    }
-
-    #[test]
-    fn a_revealed_row_is_kept_near_the_top_until_the_person_scrolls() {
-        use super::{Pin, REVEAL_ROOM, pin_scroll};
-        let (view, max) = (px(100.), px(500.));
-        // A row 400 px down a page not yet scrolled: up 300, less the room above it.
-        let first = pin_scroll(Pin::Start, px(0.), view, px(400.), max);
-        assert_eq!(first, Some(px(-300.) + REVEAL_ROOM));
-        // Pictures above it loaded and pushed it 50 px down: the page follows it.
-        let set = first.unwrap();
-        let moved = pin_scroll(Pin::At(set), set, view, view + REVEAL_ROOM + px(50.), max);
-        assert_eq!(moved, Some(set - px(50.)));
-        // Where it is: nothing to move.
-        assert_eq!(
-            pin_scroll(Pin::At(set), set, view, view + REVEAL_ROOM, max),
-            Some(set)
-        );
-        // Never past the end of the page, nor above its top.
-        assert_eq!(
-            pin_scroll(Pin::Start, px(0.), view, px(2000.), max),
-            Some(-max)
-        );
-        assert_eq!(
-            pin_scroll(Pin::Start, px(0.), view, px(50.), max),
-            Some(px(0.))
-        );
-        // The person scrolled: the page lets go, and stays let go.
-        assert_eq!(
-            pin_scroll(Pin::At(set), set - px(10.), view, px(400.), max),
-            None
-        );
-        assert_eq!(pin_scroll(Pin::Left, px(0.), view, px(400.), max), None);
-    }
-
-    /// Regression: an option's frame (8px) sat 6px from a picture rounded 8px too, so the two
-    /// corners did not follow each other. The picture is the option's corner less its inset.
-    #[test]
-    fn an_options_picture_is_concentric_with_its_frame() {
-        assert_eq!(
-            crate::theme::radii::BOX - super::rows::OPTION_INSET,
-            crate::theme::radii::SMALL
-        );
-        assert_eq!(
-            super::appearance::picture_width(px(100.)) + super::rows::OPTION_INSET * 2.,
-            px(100.)
-        );
-    }
-
-    #[test]
-    fn pickers_fill_the_width_in_whole_columns() {
-        let (count, item) = columns(px(900.), OPTION_MIN, OPTION_GAP);
-        assert_eq!(count, 9);
-        assert!((item * count as f32 + OPTION_GAP * 8. - px(900.)).abs() < px(0.01));
-        assert_eq!(columns(px(50.), OPTION_MIN, OPTION_GAP).0, 1);
-    }
-
-    #[test]
-    fn the_theme_list_puts_the_default_first_and_custom_themes_over_presets() {
-        let presets = theme_list(&[]);
-        assert_eq!(presets[0].id, "kchess");
-        let id = presets[1].id.clone();
-        let nord: AppTheme = serde_json::from_value(json!({ "id": id, "name": "Mine" })).unwrap();
-        let themes = theme_list(&[nord]);
-        assert_eq!(themes.len(), presets.len());
-        assert_eq!(themes[1].name, "Mine");
-        assert_eq!(themes[1].custom, Some(true));
-    }
-}
+mod tests;

@@ -19,6 +19,7 @@
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
+pub mod interface_zoom;
 pub mod link;
 pub mod page;
 pub mod part;
