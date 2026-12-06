@@ -1052,20 +1052,7 @@ fn going_berserk_sounds(cx: &mut gpui_kit::TestAppContext) {
 /// it was drawn; it is now as the lines come and as it opens.
 #[gpui_kit::test]
 fn the_chat_counts_what_came_while_it_was_closed(cx: &mut gpui_kit::TestAppContext) {
-    use kchess_contracts::types::ChatRoom;
-    use kchess_domain::online_game::model::ChatEntry;
     let (mut app, _lichess) = in_a_game(cx);
-    let say = |app: &mut Harness, user: &str, text: &str| {
-        app.with_window(|_, cx| {
-            let line = ChatEntry {
-                user: Some(user.to_string()),
-                text: Some(text.to_string()),
-                room: ChatRoom::Player,
-            };
-            crate::online::handle(cx).update(cx, |online, cx| online.hear_chat(line, cx));
-        });
-        app.settle();
-    };
     let unread = |app: &mut Harness| {
         app.with_window(|_, cx| {
             crate::shell::view::<crate::pages::online::OnlinePage>(cx)
@@ -1087,6 +1074,50 @@ fn the_chat_counts_what_came_while_it_was_closed(cx: &mut gpui_kit::TestAppConte
     assert_eq!(unread(&mut app), 0, "closed, what was seen stays read");
     say(&mut app, "Opponent", "Well played");
     assert_eq!(unread(&mut app), 1);
+}
+
+/// `user` says `text` in the players' room, as the game's stream brings it.
+fn say(app: &mut Harness, user: &str, text: &str) {
+    use kchess_contracts::types::ChatRoom;
+    use kchess_domain::online_game::model::ChatEntry;
+    app.with_window(|_, cx| {
+        let line = ChatEntry {
+            user: Some(user.to_string()),
+            text: Some(text.to_string()),
+            room: ChatRoom::Player,
+        };
+        crate::online::handle(cx).update(cx, |online, cx| online.hear_chat(line, cx));
+    });
+    app.settle();
+}
+
+/// The lines the stream brought after the chat was read, before Lichess answered the read, stay
+/// once it answers without them. A game's chat is read as its stream starts; on Windows under
+/// Stress (2026-12-05) the read answered after
+/// `the_chat_counts_what_came_while_it_was_closed` had said its lines, and dropped them, as the
+/// test put them on the chat without counting them heard, as the stream does.
+#[gpui_kit::test]
+fn lines_said_before_the_chats_read_answers_stay(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, lichess) = Harness::signed_in(cx, false);
+    app.wait_for("the event stream to open", |_, cx| listening(cx, &lichess));
+    let read = app.hold_answers::<kchess_contracts::calls::OnlineChat>();
+    lichess.start_game();
+    app.find("online-abort");
+    app.wait_for("the chat's read", |_, _| read.held() > 0);
+    say(&mut app, "Opponent", "Good luck");
+    let me = app.with_window(|_, cx| crate::online::handle(cx).read(cx).account().to_string());
+    say(&mut app, &me, "You too");
+    read.release();
+    app.holds_for_a_while("the lines said before the read answered", |_, cx| {
+        let said: Vec<Option<String>> = crate::online::handle(cx)
+            .read(cx)
+            .model()
+            .chat
+            .iter()
+            .map(|line| line.text.clone())
+            .collect();
+        said == [Some("Good luck".into()), Some("You too".into())]
+    });
 }
 
 /// A link to the account's game from another page, as Tournaments' Go to your game and a bulk
