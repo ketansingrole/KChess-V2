@@ -143,7 +143,7 @@ struct LegacyMarker {
     size: u64,
 }
 
-type Pending = Shared<BoxFuture<'static, std::result::Result<PathBuf, String>>>;
+type Pending = Shared<BoxFuture<'static, Result<PathBuf>>>;
 
 #[derive(Default)]
 struct State {
@@ -249,11 +249,10 @@ impl VoiceModelCache {
         if let (Some(listener), Some(progress)) = (&listener, replay) {
             listener(&progress);
         }
-        let outcome = match pending {
+        match pending {
             Some(pending) => pending.await,
-            None => Err(CLOSING_MESSAGE.to_string()),
-        };
-        outcome.map_err(CoreError::new)
+            None => Err(CoreError::new(CLOSING_MESSAGE)),
+        }
     }
 
     fn spawn_preparation(&self) -> Pending {
@@ -266,8 +265,8 @@ impl VoiceModelCache {
         async move {
             match task.await {
                 Ok(Ok(path)) => Ok(path),
-                Ok(Err(error)) => Err(error.message),
-                Err(_) => Err(STOPPED_MESSAGE.to_string()),
+                Ok(Err(error)) => Err(error),
+                Err(_) => Err(CoreError::new(STOPPED_MESSAGE)),
             }
         }
         .boxed()
@@ -307,8 +306,8 @@ impl VoiceModelCache {
             });
             let removal = async move {
                 match task.await {
-                    Ok(outcome) => outcome.map_err(|error| error.message),
-                    Err(_) => Err(STOPPED_MESSAGE.to_string()),
+                    Ok(outcome) => outcome,
+                    Err(_) => Err(CoreError::new(STOPPED_MESSAGE)),
                 }
             }
             .boxed()
@@ -317,8 +316,8 @@ impl VoiceModelCache {
             state.pending = Some(
                 async move {
                     Err(match joined.await {
-                        Ok(()) => REMOVED_MESSAGE.to_string(),
-                        Err(message) => message,
+                        Ok(()) => CoreError::new(REMOVED_MESSAGE),
+                        Err(error) => error,
                     })
                 }
                 .boxed()
@@ -326,7 +325,7 @@ impl VoiceModelCache {
             );
             removal
         };
-        removal.await.map_err(CoreError::new)
+        removal.await
     }
 
     /// The marker goes first, so a removal cut short reads as not installed.
@@ -382,10 +381,7 @@ impl VoiceModelCache {
         match self.check().await {
             Ok(bytes) => bytes,
             Err(cause) => {
-                self.debug(&format!(
-                    "Voice model cache check failed: {}",
-                    cause.message
-                ));
+                self.debug(&format!("Voice model cache check failed: {cause:#}"));
                 None
             }
         }
@@ -457,10 +453,15 @@ impl VoiceModelCache {
                     }
                     _ => "",
                 };
-                Err(CoreError::new(format!(
+                let error = CoreError::new(format!(
                     "Couldn’t prepare voice input. {}{advice}",
                     cause.message
-                )))
+                ));
+                // The person reads the step that failed; the log keeps why it failed.
+                Err(match &cause.detail {
+                    Some(detail) => error.with_detail(detail),
+                    None => error,
+                })
             }
         }
     }
@@ -538,7 +539,7 @@ impl VoiceModelCache {
                 self.inner.host.log(
                     Level::Warn,
                     "voice",
-                    &format!("Earlier voice model could not be reused: {}", error.message),
+                    &format!("Earlier voice model could not be reused: {error:#}"),
                 );
                 None
             }
@@ -645,7 +646,7 @@ impl VoiceModelCache {
             self.inner.host.log(
                 Level::Warn,
                 "voice",
-                &format!("Voice model preparation failed: {}", error.message),
+                &format!("Voice model preparation failed: {error:#}"),
             );
         }
         outcome
