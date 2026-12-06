@@ -124,6 +124,12 @@ pub struct Model {
     pub state_epoch: f64,
     pub shown_game: String,
     pub generation: f64,
+    /// The app's own check for a game in progress is out: from `checking` to `checked`.
+    #[serde(skip)]
+    pub checking: bool,
+    /// The game asked for while that check was out, opened once it answers (`checked`).
+    #[serde(skip)]
+    pub opening: Option<Left>,
 }
 
 /// A line of a game's chat: who said it, what, and in which room.
@@ -592,6 +598,8 @@ impl Model {
             state_epoch: -1.0,
             shown_game: String::new(),
             generation: 0.0,
+            checking: false,
+            opening: None,
         }
     }
 }

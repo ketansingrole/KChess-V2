@@ -442,8 +442,14 @@ impl OnlineState {
     /// it. The task gives what the rules answer.
     pub fn perform(&mut self, op: Op, cx: &mut Context<Self>) -> Task<Option<bool>> {
         let begun = self.transition(|model, ctx| model.begin(op, ctx), None, cx);
-        let (Some(call), Some(pending)) = (begun.call, begun.pending) else {
-            return Task::ready(begun.ret);
+        self.call(begun, cx)
+    }
+
+    /// Makes the call a transition asked for, and settles its reply with the rules; with none,
+    /// the transition's answer.
+    fn call(&mut self, outcome: Outcome, cx: &mut Context<Self>) -> Task<Option<bool>> {
+        let (Some(call), Some(pending)) = (outcome.call, outcome.pending) else {
+            return Task::ready(outcome.ret);
         };
         let core = cx.global::<AppCore>();
         let done = |_| Reply::Done;
@@ -1081,47 +1087,29 @@ fn resume_quietly(state: Entity<OnlineState>, quiet_first: bool, cx: &mut App) {
                 state.recheck_after = RECHECK_FIRST;
                 state._recheck = None;
             }
-            match resumed {
-                Ok(Some(game)) => {
+            let reply = match resumed {
+                Ok(found) => {
                     // The game may belong to any connected account; it becomes the active one.
-                    set_active_account(&game.account, cx);
-                    state.model.online_account = game.account;
-                    state.model.online_id = game.id;
-                    if state.model.online_phase != GamePhase::Playing {
-                        state.model.online_phase = GamePhase::Disconnected;
+                    if let Some(game) = &found {
+                        set_active_account(&game.account, cx);
                     }
-                }
-                // No game: the check's own state ends. A seek made once the core reported the
-                // check over, before this answer came, stays: the page went back to its form
-                // while Lichess held the seek.
-                Ok(_) => {
-                    if !matches!(
-                        state.model.online_phase,
-                        GamePhase::Playing | GamePhase::Seeking
-                    ) {
-                        state.model.online_phase = GamePhase::Idle;
-                    }
+                    Reply::Resumed(found)
                 }
                 Err(cause) => {
                     log(&format!("resuming online game failed: {cause:#}"));
-                    if let Some(connection) = state.model.online_connection.as_mut()
-                        && connection.phase == OnlinePhase::Checking
-                    {
-                        connection.phase = OnlinePhase::Disconnected;
-                    }
-                    if !matches!(
-                        state.model.online_phase,
-                        GamePhase::Playing | GamePhase::Seeking
-                    ) {
-                        state.model.online_phase = GamePhase::Idle;
-                    }
-                    // The core keeps help locked until a check answers: nothing else asks again.
-                    state.schedule_recheck(cx);
+                    Reply::Failed
                 }
-            }
+            };
+            let failed = reply == Reply::Failed;
             // The check is over: the phase is the rules' from now on.
             state.phase = Phase::Idle;
-            state.sync_phase(cx);
+            let checked = state.transition(|model, ctx| model.checked(reply, ctx), None, cx);
+            if failed {
+                // The core keeps help locked until a check answers: nothing else asks again.
+                state.schedule_recheck(cx);
+            }
+            // A game asked for during the check opens now.
+            state.call(checked, cx).detach();
             state.load_challenges(cx);
             state.stay_connected(cx);
             state.refresh_ongoing(cx);

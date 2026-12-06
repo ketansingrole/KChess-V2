@@ -1106,3 +1106,35 @@ fn a_link_to_a_game_opens_it_on_play_on_lichess(cx: &mut gpui_kit::TestAppContex
     });
     app.find("chess-board");
 }
+
+/// A link followed while signing in's check for a game in progress is still out: opening the game
+/// cancelled the check in the core, and the check's failure then put the page back to its form
+/// (or the check, reaching the core first, cancelled the opening) (Linux stress, 2026-12-06,
+/// `a_link_to_a_game_opens_it_on_play_on_lichess`). The game opens once the check answers.
+#[gpui_kit::test]
+fn a_link_followed_during_the_check_for_a_game_keeps_its_game(cx: &mut gpui_kit::TestAppContext) {
+    use super::fake_lichess::CORRESPONDENCE_GAME;
+    use kchess_ui_nav::link::{Link, follow};
+    let mut app = Harness::start(cx);
+    let lichess = app.connect_with("Tester", false, |session| session.hold_playing = true);
+    let mut app = app.synced();
+    app.with_window(|window, cx| follow(Link::OnlineGame(CORRESPONDENCE_GAME.into()), window, cx));
+    app.wait_for_page(crate::pages::Page::Online);
+    app.settle();
+    assert!(!lichess.lock().checked, "the check is still out");
+    lichess.lock().hold_playing = false;
+    app.wait_for("the linked game on the board", |_, cx| {
+        crate::online::handle(cx).read(cx).id() == CORRESPONDENCE_GAME
+    });
+    app.wait_for("the check's answer", |_, cx| {
+        lichess.lock().checked && !crate::online::handle(cx).read(cx).model().checking
+    });
+    app.settle();
+    let (id, phase) = app.with_window(|_, cx| {
+        let online = crate::online::handle(cx).read(cx);
+        (online.id().to_string(), online.phase)
+    });
+    assert_eq!(id, CORRESPONDENCE_GAME);
+    assert_ne!(phase, crate::online::Phase::Idle, "the form, not the game");
+    app.find("chess-board");
+}
