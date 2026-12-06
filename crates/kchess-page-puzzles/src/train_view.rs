@@ -631,7 +631,8 @@ fn attempt_button(
                 PopupMenuItem::new("Try again")
                     .icon(icon("rotate-ccw"))
                     .on_click(move |_, _, cx| {
-                        let _ = page.update(cx, |page, cx| page.retry(puzzle.clone(), cx));
+                        page.update(cx, |page, cx| page.retry(puzzle.clone(), cx))
+                            .ok();
                     }),
             )
             .item(
