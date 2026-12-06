@@ -185,7 +185,7 @@ impl Repertoire {
             cx.observe_global::<crate::prefs::Preferences>(|this, cx| this.follow_choices(cx)),
             // A database added or removed changes what Check and From games offer.
             cx.observe(
-                &cx.global::<kchess_ui_board::game_db::GameDbHandle>()
+                &cx.global::<kchess_ui_data::game_db::GameDbHandle>()
                     .0
                     .clone(),
                 |this, _, cx| {

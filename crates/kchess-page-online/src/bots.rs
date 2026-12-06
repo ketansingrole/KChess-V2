@@ -13,7 +13,7 @@ use crate::theme::Palette;
 use crate::widgets;
 use kchess_ui::icon;
 use kchess_ui_app::core::AppCore;
-use kchess_ui_board::player_search::player_link;
+use kchess_ui_data::player_search::player_link;
 
 /// How many bots show until the rest are asked for.
 const SHOWN: usize = 8;

@@ -1,4 +1,5 @@
-//! Badges, result rows, notifications and counts as the app writes them.
+//! Badges, result rows, notifications, counts, time controls and players' initials as the app
+//! writes them, and figures of one width.
 
 use super::*;
 
@@ -239,9 +240,46 @@ pub fn result_row(
         )
 }
 
+/// Figures of one width, so clocks and move numbers hold still.
+pub fn tabular() -> FontFeatures {
+    FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]))
+}
+
+/// A player's first two letters in a circle `size` across, where Lichess has no picture.
+pub fn initials(name: &str, size: f32, palette: &Palette) -> Div {
+    div()
+        .size(px(size))
+        .flex_none()
+        .rounded_full()
+        .bg(palette.accented)
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(px((size * 0.4).round()))
+        .font_weight(FontWeight::MEDIUM)
+        .child(name.chars().take(2).collect::<String>().to_uppercase())
+}
+
+/// A clock's minutes as a time control names them: "½" for 30 seconds, as Lichess writes it,
+/// "1.5" for 90.
+pub fn clock_minutes(minutes: f64) -> String {
+    match minutes {
+        0.25 => "¼".into(),
+        0.5 => "½".into(),
+        0.75 => "¾".into(),
+        m if m.fract() == 0. => format!("{m:.0}"),
+        m => format!("{}", (m * 100.).round() / 100.),
+    }
+}
+
+/// A time control, "5+3": minutes on the clock and seconds added each move.
+pub fn time_control(minutes: f64, increment: f64) -> String {
+    format!("{}+{increment}", clock_minutes(minutes))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{format_percent, time_ago};
+    use super::{format_percent, time_ago, time_control};
 
     #[test]
     fn percentages_are_whole_but_keep_a_decimal_under_ten() {
@@ -265,5 +303,16 @@ mod tests {
         // Older than a month: the numeric date.
         let old = time_ago(now - 90. * 86_400_000., now);
         assert_eq!(old.matches('/').count(), 2, "{old}");
+    }
+
+    /// A 30-second clock reads the same on every page: Tournaments, Game history, the
+    /// challenges, and a game against the computer.
+    #[test]
+    fn a_thirty_second_clock_reads_as_lichess_writes_it() {
+        assert_eq!(time_control(0.5, 0.), "½+0");
+        assert_eq!(time_control(0.25, 1.), "¼+1");
+        assert_eq!(time_control(3., 2.), "3+2");
+        assert_eq!(time_control(1.5, 0.), "1.5+0");
+        assert_eq!(time_control(180., 180.), "180+180");
     }
 }

@@ -11,8 +11,8 @@ use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{GameSite, PlayerGames, Speed};
-use kchess_ui_board::player_search::{self, NameField, NameGroup, NameMatches};
 use kchess_ui_board::widgets;
+use kchess_ui_data::player_search::{self, NameField, NameGroup, NameMatches};
 
 use crate::game_db::GameDbHandle;
 use crate::theme::Palette;
@@ -304,7 +304,7 @@ impl PlayerDialog {
         };
         window.close_dialog(cx);
         // A player's games are seldom large, but they need the room the others do.
-        kchess_ui_board::game_db::with_room(None, "Download anyway", window, cx, move |_, cx| {
+        kchess_ui_data::game_db::with_room(None, "Download anyway", window, cx, move |_, cx| {
             let db = cx.global::<GameDbHandle>().0.clone();
             db.update(cx, |db, cx| db.install_player(request.clone(), cx));
         });

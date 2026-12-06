@@ -658,7 +658,7 @@ impl WatchPage {
                             .flex_1()
                             .min_w_0()
                             .child(
-                                kchess_ui_board::player_search::player_link(
+                                kchess_ui_data::player_search::player_link(
                                     ("watch-friend", index),
                                     name,
                                     palette.primary,

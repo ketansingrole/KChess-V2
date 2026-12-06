@@ -450,7 +450,7 @@ impl Render for TeamsPage {
             let search = widgets::search_input(&self.search, "Search teams");
             v_flex()
                 .gap(px(16.))
-                .child(kchess_ui_board::player_search::centred_search(search, None))
+                .child(kchess_ui_data::player_search::centred_search(search, None))
                 .children(self.mine_card(cx, &palette))
                 .children(self.updates_card(cx, &palette))
                 .child(self.found_card(cx, &palette))

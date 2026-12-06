@@ -4909,6 +4909,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "kchess-ui-reader",
  "kchess-updater",
@@ -5043,6 +5044,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-explorer",
  "kchess-ui-nav",
  "serde_json",
@@ -5081,6 +5083,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "serde_json",
  "shakmaty",
@@ -5097,6 +5100,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "shakmaty",
 ]
@@ -5129,6 +5133,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "serde_json",
 ]
@@ -5162,6 +5167,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "serde_json",
  "shakmaty",
@@ -5179,6 +5185,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
 ]
 
@@ -5212,6 +5219,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "serde",
  "serde_json",
@@ -5248,6 +5256,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "serde_json",
 ]
@@ -5265,6 +5274,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "serde_json",
  "shakmaty",
@@ -5285,6 +5295,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "serde",
  "serde_json",
@@ -5306,6 +5317,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "serde",
  "serde_json",
@@ -5340,6 +5352,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "serde_json",
 ]
@@ -5358,6 +5371,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "serde_json",
  "shakmaty",
@@ -5378,6 +5392,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "reqwest",
  "serde_json",
@@ -5516,6 +5531,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-audio",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "resvg 0.50.0",
  "rust-embed",
@@ -5523,6 +5539,23 @@ dependencies = [
  "serde_json",
  "shakmaty",
  "tempfile",
+]
+
+[[package]]
+name = "kchess-ui-data"
+version = "2026.11.11"
+dependencies = [
+ "futures",
+ "gpui-kit",
+ "jiff",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-hack",
+ "kchess-testkit",
+ "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "serde_json",
 ]
 
 [[package]]
@@ -5537,6 +5570,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
+ "kchess-ui-data",
  "kchess-ui-nav",
  "serde_json",
  "shakmaty",

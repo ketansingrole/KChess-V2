@@ -13,6 +13,7 @@ test-support = ["kchess-ui-board/test-support"]
 [dependencies]
 kchess-ui-app.workspace = true
 kchess-ui-board.workspace = true
+kchess-ui-data.workspace = true
 kchess-contracts.workspace = true
 kchess-domain.workspace = true
 kchess-ui-nav.workspace = true
@@ -40,6 +41,8 @@ gpui-kit = { version = "=0.12.0", features = ["test-support"] }
 # (`kchess_ui_board::testing::Started::scripted`).
 kchess-ui-app = { workspace = true, features = ["test-support"] }
 kchess-ui-board = { workspace = true, features = ["test-support"] }
+# The free space the tests pin (`kchess_ui_data::room::PinnedFreeSpace`).
+kchess-ui-data = { workspace = true, features = ["test-support"] }
 # A shell holding only this page (`kchess_ui_nav::testing::OnlyPage`).
 kchess-ui-nav = { workspace = true, features = ["test-support"] }
 

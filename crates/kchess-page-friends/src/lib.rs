@@ -47,10 +47,10 @@ use kchess_ui::theme::{Palette, radii};
 use kchess_ui_app::accounts::{self, Accounts, AccountsHandle};
 use kchess_ui_app::core::AppCore;
 use kchess_ui_app::{network, timer};
-use kchess_ui_board::activity;
-use kchess_ui_board::player_search::{self, NameField};
 use kchess_ui_board::widgets::Pressable as _;
 use kchess_ui_board::widgets::{self, KeyboardFocus as _, Look};
+use kchess_ui_data::activity;
+use kchess_ui_data::player_search::{self, NameField};
 use kchess_ui_nav::play_layout::{PAGE_BOTTOM, PAGE_TOP, side_padding};
 
 mod import;

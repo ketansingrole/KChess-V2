@@ -13,6 +13,7 @@ test-support = ["kchess-ui-board/test-support"]
 [dependencies]
 kchess-ui-app.workspace = true
 kchess-ui-board.workspace = true
+kchess-ui-data.workspace = true
 kchess-contracts.workspace = true
 kchess-domain.workspace = true
 kchess-games.workspace = true

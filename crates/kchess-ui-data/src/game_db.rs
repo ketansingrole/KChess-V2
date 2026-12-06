@@ -707,7 +707,11 @@ mod write_tests {
     fn an_earlier_deletes_answer_does_not_list_a_later_deleted_database(
         cx: &mut gpui_kit::TestAppContext,
     ) {
-        let (mut app, script) = crate::testing::Started::scripted(cx);
+        let (mut app, script) = kchess_ui_board::testing::Started::scripted(cx);
+        // The test app starts the game databases of its own copy of this crate (the board
+        // depends on it): this test reads the ones it starts here, started as the app's were.
+        app.with_window(|_, cx| super::init(cx));
+        app.cx().run_until_parked();
         let mut kept = vec![database("a"), database("b"), database("c")];
         script.on::<calls::GameDbDelete>(move |call| {
             kept.retain(|database| database.id != call.database.0);

@@ -132,7 +132,7 @@ impl PlayerReport {
             })
             .collect();
         let domain =
-            kchess_ui_board::rating_history::rating_domain(points.iter().map(|point| point.value));
+            kchess_ui_data::rating_history::rating_domain(points.iter().map(|point| point.value));
         let summary = match (report.ratings.first(), report.ratings.last()) {
             (Some(first), Some(last)) => format!(
                 "Rating from {} in {} to {} in {}",

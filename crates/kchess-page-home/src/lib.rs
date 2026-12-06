@@ -22,7 +22,8 @@ use kchess_hack as _;
 use kchess_ui::{dates, theme};
 use kchess_ui_app::live::Live;
 use kchess_ui_app::{accounts, core, loading, log, network, played, settings};
-use kchess_ui_board::{board, game, rating_history, widgets};
+use kchess_ui_board::{board, game, widgets};
+use kchess_ui_data::rating_history;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Icon, h_flex, v_flex};

@@ -118,7 +118,7 @@ fn a_fide_id_from_another_page_opens_the_card(cx: &mut gpui_kit::TestAppContext)
     });
     app.open("Watch");
     app.with_window(|window, cx| {
-        kchess_ui_board::player_search::open_fide_player(FIDE_PLAYER, window, cx)
+        kchess_ui_data::player_search::open_fide_player(FIDE_PLAYER, window, cx)
     });
     app.wait_for_page(Page::Players);
     wait_for_card(&mut app);

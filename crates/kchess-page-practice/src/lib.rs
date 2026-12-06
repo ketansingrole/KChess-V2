@@ -20,9 +20,9 @@ use kchess_hack as _;
 use kchess_ui::theme;
 use kchess_ui_app::{core, loading, log, prefs, reviews, settings, studies, timer};
 use kchess_ui_board::{
-    board, game, game_db, game_db_list, live_game, notation, player_search, position_engine,
-    puzzle_board, sound, voice, widgets,
+    board, game, live_game, notation, position_engine, puzzle_board, sound, voice, widgets,
 };
+use kchess_ui_data::{game_db, game_db_list, player_search};
 
 mod classics;
 mod endgame_board;

@@ -15,7 +15,7 @@ use crate::state::OnlineHandle;
 use crate::theme::Palette;
 use crate::widgets;
 use kchess_ui::icon;
-use kchess_ui_board::player_search::player_link;
+use kchess_ui_data::player_search::player_link;
 use kchess_ui_nav::link::{Link, follow};
 use kchess_ui_nav::page::Page;
 

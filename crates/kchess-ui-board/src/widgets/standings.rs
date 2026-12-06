@@ -7,8 +7,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::icon;
 
-use crate::player_search::player_link;
 use crate::theme::{Palette, radii, tint};
+use kchess_ui_data::player_search::player_link;
 
 /// One player's line in the standings.
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -459,7 +459,7 @@ mod tests {
     use std::time::Duration;
 
     use super::PuzzleDbHandle;
-    use crate::testing::Started;
+    use kchess_ui_board::testing::Started;
 
     /// A failed status read left its error under the page after a later read worked.
     #[gpui_kit::test]
