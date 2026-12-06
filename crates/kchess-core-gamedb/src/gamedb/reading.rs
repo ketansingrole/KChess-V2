@@ -104,3 +104,82 @@ impl GameDbService {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{GAMES, imported, query, service, source};
+    use super::*;
+
+    /// A page reaching past the last game holds what is left, one past it holds nothing, and
+    /// each still counts every game; the pages together hold each game once.
+    #[tokio::test]
+    async fn a_page_past_the_last_game_is_empty_and_still_counts_them() {
+        let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (games, _) = service(profile.path());
+        let id = imported(&games, source(files.path(), "g.pgn", GAMES.as_bytes()))
+            .await
+            .database
+            .id;
+        let page = |offset: u32, limit: u32| {
+            let query = GameDbQuery {
+                offset,
+                limit,
+                ..query(&id)
+            };
+            games.games(query)
+        };
+        let last = page(2, 2).await.unwrap();
+        assert_eq!((last.total, last.games.len(), last.offset), (3, 1, 2));
+        for offset in [3, 50] {
+            let past = page(offset, 2).await.unwrap();
+            assert_eq!((past.total, past.games.len()), (3, 0), "offset {offset}");
+        }
+        let mut seen = Vec::new();
+        for offset in 0..3 {
+            let one = page(offset, 1).await.unwrap();
+            assert_eq!(one.games.len(), 1);
+            seen.push(one.games[0].id);
+        }
+        seen.sort_unstable();
+        seen.dedup();
+        assert_eq!(seen.len(), 3);
+    }
+
+    /// A database that is not on this computer, an id that is not a database's (a path, say),
+    /// and a game the database does not hold are refused, and nothing is made for them.
+    #[tokio::test]
+    async fn what_is_not_there_is_refused_and_nothing_is_made_for_it() {
+        let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (games, _) = service(profile.path());
+        let id = imported(&games, source(files.path(), "g.pgn", GAMES.as_bytes()))
+            .await
+            .database
+            .id;
+        let gone = "That database is not on this computer.";
+        for database in ["games-000000", "../g", ""] {
+            assert_eq!(
+                games.game(database, 1).await.unwrap_err().message,
+                gone,
+                "{database:?}"
+            );
+            assert_eq!(
+                games.games(query(database)).await.unwrap_err().message,
+                gone
+            );
+            assert_eq!(games.tree(database, 0).await.unwrap_err().message, gone);
+            let report = games.player_report(database, "Smith".into()).await;
+            assert_eq!(report.unwrap_err().message, gone);
+        }
+        let missing = games.game(&id, 999).await.unwrap_err();
+        assert_eq!(missing.message, "That game is not in this database.");
+        let in_folder = std::fs::read_dir(profile.path().join("databases"))
+            .unwrap()
+            .filter(|entry| {
+                let name = entry.as_ref().unwrap().file_name();
+                let name = name.to_string_lossy();
+                !name.ends_with("-wal") && !name.ends_with("-shm")
+            })
+            .count();
+        assert_eq!(in_folder, 1);
+    }
+}

@@ -409,3 +409,61 @@ impl GameDbService {
         Ok((merged, info.name))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{GAMES, imported, service, source};
+    use super::*;
+
+    /// A replacement holding no game it can keep (its one game has an illegal move) fails and
+    /// leaves the game it would replace, and the database's other games, as they were.
+    #[tokio::test]
+    async fn a_replacement_with_no_game_leaves_the_game_it_would_replace() {
+        let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (games, host) = service(profile.path());
+        let id = imported(&games, source(files.path(), "g.pgn", GAMES.as_bytes()))
+            .await
+            .database
+            .id;
+        let before = games.game(&id, 1).await.unwrap();
+        let error = games
+            .replace_game(&id, 1, "[White \"Bad\"]\n\n1. e4 e5 2. Ke3 *\n".into())
+            .await
+            .unwrap_err();
+        assert_eq!(error.message, "No game could be read from that PGN.");
+        assert_eq!(games.game(&id, 1).await.unwrap(), before);
+        assert_eq!(games.status().await.unwrap().databases[0].games, 3);
+        assert_eq!(
+            host.named("gamedb:progress").last().unwrap()["phase"],
+            "failed"
+        );
+    }
+
+    /// Deleting games the database does not hold deletes nothing and ends as done; merging no
+    /// games is refused.
+    #[tokio::test]
+    async fn a_selection_of_no_games_changes_nothing() {
+        let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (games, host) = service(profile.path());
+        let id = imported(&games, source(files.path(), "g.pgn", GAMES.as_bytes()))
+            .await
+            .database
+            .id;
+        let removed = games
+            .delete_games(&id, edit::Selection::Games(vec![998, 999]))
+            .await
+            .unwrap();
+        assert_eq!(removed, 0);
+        assert_eq!(
+            host.named("gamedb:progress").last().unwrap()["phase"],
+            "done"
+        );
+        assert_eq!(games.status().await.unwrap().databases[0].games, 3);
+        assert!(!games.status().await.unwrap().busy);
+        let merged = games
+            .merge_games(&id, edit::Selection::Games(vec![999]))
+            .await
+            .unwrap_err();
+        assert_eq!(merged.message, "No games to merge.");
+    }
+}

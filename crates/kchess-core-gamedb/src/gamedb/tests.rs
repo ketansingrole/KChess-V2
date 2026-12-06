@@ -10,13 +10,13 @@ use kchess_testkit::random;
 use shakmaty::variant::Variant;
 use shakmaty::{Color, Position as _};
 
-fn service(profile: &Path) -> (GameDbService, Arc<TestHost>) {
+pub(super) fn service(profile: &Path) -> (GameDbService, Arc<TestHost>) {
     let host = TestHost::new();
     let config = Config::new(profile.to_path_buf());
     (GameDbService::new(&config, host.clone()), host)
 }
 
-const GAMES: &str = r#"[Event "Tata Steel"]
+pub(super) const GAMES: &str = r#"[Event "Tata Steel"]
 [Site "Wijk aan Zee"]
 [Date "2024.01.20"]
 [White "Carlsen, Magnus"]
@@ -59,13 +59,13 @@ const GAMES: &str = r#"[Event "Tata Steel"]
 "#;
 
 /// Writes `text` as a file outside the profile, as a user picks one.
-fn source(dir: &Path, name: &str, text: &[u8]) -> String {
+pub(super) fn source(dir: &Path, name: &str, text: &[u8]) -> String {
     let path = dir.join(name);
     std::fs::write(&path, text).unwrap();
     path.to_string_lossy().into_owned()
 }
 
-fn query(database: &str) -> GameDbQuery {
+pub(super) fn query(database: &str) -> GameDbQuery {
     GameDbQuery {
         database: database.to_string(),
         offset: 0,
@@ -74,7 +74,7 @@ fn query(database: &str) -> GameDbQuery {
     }
 }
 
-async fn imported(games: &GameDbService, path: String) -> GameDbImported {
+pub(super) async fn imported(games: &GameDbService, path: String) -> GameDbImported {
     games
         .import(
             path,

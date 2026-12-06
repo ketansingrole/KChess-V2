@@ -234,3 +234,111 @@ impl GameDbService {
         self.status().await
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::super::tests::{GAMES, imported, service, source};
+    use super::*;
+
+    /// The databases the list shows: each one's id and games.
+    async fn listed(games: &GameDbService) -> Vec<(String, u64)> {
+        let status = games.status().await.unwrap();
+        status
+            .databases
+            .iter()
+            .map(|database| (database.id.clone(), database.games))
+            .collect()
+    }
+
+    /// While an import adds to a database, that database is neither renamed nor deleted, no
+    /// other run starts and the list says it is busy; another database is still deleted. The
+    /// cancelled import leaves the database as it was, and then it is renamed.
+    #[tokio::test]
+    async fn a_database_being_written_is_neither_renamed_nor_deleted() {
+        let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (games, host) = service(profile.path());
+        let kept = imported(&games, source(files.path(), "kept.pgn", GAMES.as_bytes()))
+            .await
+            .database;
+        let other = imported(&games, source(files.path(), "other.pgn", GAMES.as_bytes()))
+            .await
+            .database;
+        games.hold_imports();
+        let games = Arc::new(games);
+        let reported = host.named("gamedb:progress").len();
+        let path = source(files.path(), "more.pgn", GAMES.as_bytes());
+        let adding = {
+            let (games, id) = (Arc::clone(&games), kept.id.clone());
+            tokio::spawn(async move {
+                games
+                    .import(
+                        path,
+                        PgnPacking::Plain,
+                        Some(id),
+                        None,
+                        DatabaseSource::Imported,
+                    )
+                    .await
+            })
+        };
+        while host.named("gamedb:progress").len() == reported {
+            tokio::task::yield_now().await;
+        }
+
+        let first = "Cancel the import into this database first.";
+        let renamed = games.rename(&kept.id, "Renamed".into()).await.unwrap_err();
+        assert_eq!(renamed.message, first);
+        assert_eq!(games.delete(&kept.id).await.unwrap_err().message, first);
+        assert!(games.status().await.unwrap().busy);
+        let path = source(files.path(), "another.pgn", GAMES.as_bytes());
+        let another = games
+            .import(
+                path,
+                PgnPacking::Plain,
+                None,
+                None,
+                DatabaseSource::Imported,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(
+            another.message,
+            "Another import is running. Wait for it or cancel it first."
+        );
+        let left = games.delete(&other.id).await.unwrap();
+        assert_eq!(left.databases.len(), 1);
+        assert!(left.busy);
+
+        games.cancel();
+        assert!(adding.await.unwrap().is_err());
+        assert_eq!(listed(&games).await, vec![(kept.id.clone(), 3)]);
+        assert!(!games.status().await.unwrap().busy);
+        let renamed = games.rename(&kept.id, "Renamed".into()).await.unwrap();
+        assert_eq!(renamed.databases[0].name, "Renamed");
+    }
+
+    /// A database file that cannot be read is left out of the list, and logged, while the
+    /// others are listed.
+    #[tokio::test]
+    async fn an_unreadable_database_does_not_hide_the_others() {
+        let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (games, host) = service(profile.path());
+        let good = imported(&games, source(files.path(), "good.pgn", GAMES.as_bytes()))
+            .await
+            .database;
+        let broken = profile.path().join("databases").join("broken-000000.kdb");
+        std::fs::write(&broken, b"not a database at all").unwrap();
+
+        assert_eq!(listed(&games).await, vec![(good.id.clone(), 3)]);
+        assert!(
+            host.logs().iter().any(|line| line.contains("status")),
+            "{:?}",
+            host.logs()
+        );
+        assert!(games.game("broken-000000", 1).await.is_err());
+        // The file stays: it is the person's, and deleting it is theirs to ask.
+        assert!(broken.is_file());
+    }
+}
