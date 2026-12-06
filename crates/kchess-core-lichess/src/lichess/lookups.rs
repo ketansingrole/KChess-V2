@@ -312,7 +312,9 @@ pub trait ExplorerLogin: Send + Sync {
 }
 
 impl PositionLookups {
-    /// `now` is the clock in ms since the epoch; it also times the origins' 429 cooldowns.
+    /// `now` is the wall clock in ms since the epoch, which stamps the saved lookups and tells
+    /// whether one is still fresh. The origins' 429 cooldowns are timed on Tokio's clock instead
+    /// (`Policy::for_lookups`).
     /// `lifetime` is the core's, and `timeout` how long a lookup's answer may take
     /// (`LOOKUP_TIMEOUT`).
     pub fn new(
@@ -326,13 +328,8 @@ impl PositionLookups {
     ) -> PositionLookups {
         let http: crate::net::Http = http.into();
         let client = |base: &str| {
-            let policy = Policy::for_lookups(
-                Arc::clone(&host),
-                http.clone(),
-                lifetime.clone(),
-                timeout,
-                Arc::clone(&now),
-            );
+            let policy =
+                Policy::for_lookups(Arc::clone(&host), http.clone(), lifetime.clone(), timeout);
             LichessClient::with_base(base, policy)
         };
         PositionLookups {
