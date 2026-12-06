@@ -5178,13 +5178,13 @@ dependencies = [
  "kchess-contracts",
  "kchess-domain",
  "kchess-hack",
- "kchess-testkit",
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",
  "kchess-ui-nav",
  "serde_json",
  "shakmaty",
+ "tempfile",
 ]
 
 [[package]]
