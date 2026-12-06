@@ -20,47 +20,49 @@ const FLOORS: [(&str, f64); 3] = [("lines", 95.0), ("regions", 93.0), ("function
 
 /// Coverage floors for the app's UI crates (`members::ui`) under their own tests, which CI's
 /// `gpui` job measures on Linux (`ui-tests`): whole percentages rounded down from the totals of
-/// `cargo llvm-cov` over their own tests (2026-12-06, Linux: lines 58.92%, regions 60.82%,
-/// functions 59.49% on main, the same within 0.3 in its three green runs that morning and in a
+/// `cargo llvm-cov` over their own tests (2026-12-06 evening, Linux: lines 82.28%, regions
+/// 82.03%, functions 80.88% on main, once the pages of database, studies, history, watch, the
+/// explorer, home, analysis and practice drew themselves in their own tests; that morning 58.92%,
+/// 60.82% and 59.49% on main, the same within 0.3 in its three green runs that morning and in a
 /// local run; 2026-12-05's floors were 50/54/52, and the first measurement that day 42.71%,
 /// 47.07% and 45.48%, before the pages of practice, analysis and Over the board, then the lowest
 /// at 19–24% of lines, had their handlers tested). Their views are checked by the app's
 /// end-to-end suite, which this leaves out; these hold their own tests, of the logic beside the
 /// views, from rotting. Ratchet them as `FLOORS`.
-const UI_FLOORS: [(&str, f64); 3] = [("lines", 58.0), ("regions", 60.0), ("functions", 59.0)];
+const UI_FLOORS: [(&str, f64); 3] = [("lines", 82.0), ("regions", 82.0), ("functions", 80.0)];
 
 /// Each UI crate's own floor of lines covered, so one crate's lost tests cannot hide behind the
-/// others' in the total: a point under what it measured on 2026-12-06 (the same run as
-/// `UI_FLOORS`), which leaves room for a run's noise and none for a page's tests to go. Every UI
+/// others' in the total: a point under what it measured, rounded down, on main on the evening of
+/// 2026-12-06 (the same run as `UI_FLOORS`), which leaves room for a run's noise and none for a page's tests to go. Every UI
 /// crate has one (`every_ui_crate_has_a_floor_of_its_own`). Ratchet each as its tests grow.
 const UI_CRATE_FLOORS: [(&str, f64); 28] = [
-    ("kchess-page-analysis", 42.0),
+    ("kchess-page-analysis", 84.0),
     ("kchess-page-books", 90.0),
     ("kchess-page-computer", 75.0),
     ("kchess-page-database", 93.0),
     ("kchess-page-editor", 84.0),
     ("kchess-page-friends", 90.0),
-    ("kchess-page-history", 33.0),
-    ("kchess-page-home", 42.0),
+    ("kchess-page-history", 93.0),
+    ("kchess-page-home", 97.0),
     ("kchess-page-insights", 83.0),
     ("kchess-page-local", 46.0),
     ("kchess-page-online", 80.0),
     ("kchess-page-openings", 88.0),
     ("kchess-page-players", 87.0),
-    ("kchess-page-practice", 43.0),
+    ("kchess-page-practice", 79.0),
     ("kchess-page-puzzles", 55.0),
     ("kchess-page-settings", 56.0),
-    ("kchess-page-studies", 34.0),
+    ("kchess-page-studies", 96.0),
     ("kchess-page-teams", 88.0),
     ("kchess-page-tournaments", 74.0),
-    ("kchess-page-watch", 35.0),
-    ("kchess-ui", 86.0),
-    ("kchess-ui-app", 84.0),
-    ("kchess-ui-audio", 59.0),
-    ("kchess-ui-board", 77.0),
-    ("kchess-ui-data", 55.0),
-    ("kchess-ui-explorer", 39.0),
-    ("kchess-ui-nav", 74.0),
+    ("kchess-page-watch", 94.0),
+    ("kchess-ui", 91.0),
+    ("kchess-ui-app", 86.0),
+    ("kchess-ui-audio", 64.0),
+    ("kchess-ui-board", 84.0),
+    ("kchess-ui-data", 77.0),
+    ("kchess-ui-explorer", 95.0),
+    ("kchess-ui-nav", 75.0),
     ("kchess-ui-reader", 75.0),
 ];
 
@@ -1909,7 +1911,7 @@ checksum = "aa"
         assert_ne!(UI.report, WORKSPACE.report);
         assert_eq!(
             UI.floors,
-            [("lines", 58.0), ("regions", 60.0), ("functions", 59.0)]
+            [("lines", 82.0), ("regions", 82.0), ("functions", 80.0)]
         );
         let packages = (UI.packages)();
         let args = coverage_args(true, &packages, "ui.json");
