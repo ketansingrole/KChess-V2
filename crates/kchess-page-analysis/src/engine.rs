@@ -1,6 +1,7 @@
 //! The engine on the analysis board: Stockfish's search and Lichess's cloud evaluation for
 //! the position shown, their lines and the engine panel.
 
+use super::position::{game_over, result_of};
 use super::*;
 use crate::prefs::ViewPreference;
 use kchess_contracts::calls;
