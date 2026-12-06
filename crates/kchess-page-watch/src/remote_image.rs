@@ -318,6 +318,129 @@ mod tests {
         assert_eq!(format_of(b"<svg xmlns"), None);
     }
 
+    /// A stand-in Lichess on the pictures' runtime answering each path as `answer` says: its
+    /// status line, its headers and its body.
+    fn stand_in(answer: fn(&str) -> (&'static str, String, Vec<u8>)) -> String {
+        let runtime = runtime().expect("runtime");
+        let (bound, address) = std::sync::mpsc::channel();
+        runtime.spawn(async move {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            bound.send(listener.local_addr().unwrap()).unwrap();
+            loop {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                tokio::spawn(async move {
+                    let mut buffer = [0u8; 4096];
+                    while let Ok(read) = socket.read(&mut buffer).await {
+                        if read == 0 {
+                            return;
+                        }
+                        let request = String::from_utf8_lossy(&buffer[..read]).to_string();
+                        let path = request.split_whitespace().nth(1).unwrap_or("/").to_string();
+                        let (status, headers, body) = answer(&path);
+                        let head = format!(
+                            "HTTP/1.1 {status}\r\n{headers}Content-Length: {}\r\n\r\n",
+                            body.len()
+                        );
+                        if socket.write_all(head.as_bytes()).await.is_err()
+                            || socket.write_all(&body).await.is_err()
+                        {
+                            return;
+                        }
+                    }
+                });
+            }
+        });
+        format!("http://{}", address.recv().unwrap())
+    }
+
+    /// Why each picture that cannot be had could not: a refusal, a page in its place, a redirect
+    /// off Lichess's hosts or to nowhere, one redirect too many, or a picture too large.
+    #[test]
+    fn a_picture_that_cannot_be_had_says_why() {
+        let base = stand_in(|path| match path {
+            "/refused.png" => (
+                "403 Forbidden",
+                "Content-Type: text/html\r\n".into(),
+                b"<html>".to_vec(),
+            ),
+            "/page.png" => (
+                "200 OK",
+                "Content-Type: text/html\r\n".into(),
+                b"<html>".to_vec(),
+            ),
+            "/away.png" => (
+                "302 Found",
+                "Location: https://example.com/x.png\r\n".into(),
+                Vec::new(),
+            ),
+            "/nowhere.png" => ("302 Found", String::new(), Vec::new()),
+            "/loop.png" => ("302 Found", "Location: /loop.png\r\n".into(), Vec::new()),
+            "/moved.png" => (
+                "301 Moved Permanently",
+                "Location: /cover.png\r\n".into(),
+                Vec::new(),
+            ),
+            "/large.png" => (
+                "200 OK",
+                "Content-Type: image/png\r\n".into(),
+                vec![0x89; 4 * 1024 * 1024 + 1],
+            ),
+            _ => (
+                "200 OK",
+                "Content-Type: image/png\r\n".into(),
+                b"\x89PNG\r\n".to_vec(),
+            ),
+        });
+        let runtime = runtime().expect("runtime");
+        let client: &'static reqwest::Client =
+            Box::leak(Box::new(client_builder().no_proxy().build().unwrap()));
+        let read = |path: &str| {
+            let url = Url::parse(&format!("https://image.lichess.org{path}")).unwrap();
+            let (done, answer) = std::sync::mpsc::channel();
+            let origin = Some(base.clone());
+            runtime.spawn(async move {
+                done.send(fetch(client, url, origin).await).ok();
+            });
+            answer.recv().unwrap().map(|(format, _)| format)
+        };
+        assert_eq!(
+            read("/moved.png"),
+            Ok(ImageFormat::Png),
+            "redirects on Lichess are followed"
+        );
+        let why = |path: &str| read(path).expect_err("no picture");
+        assert_eq!(why("/refused.png"), "403 Forbidden (text/html)");
+        assert_eq!(why("/page.png"), "not a picture (text/html)");
+        assert!(why("/away.png").contains("off Lichess's hosts"));
+        assert!(why("/nowhere.png").contains("with nowhere to go"));
+        assert_eq!(why("/loop.png"), "more than 3 redirects");
+        assert!(why("/large.png").starts_with("over "));
+    }
+
+    /// A picture off Lichess's hosts is never asked for: its placeholder stays.
+    #[gpui_kit::test]
+    fn a_picture_off_lichess_is_not_asked_for(cx: &mut gpui_kit::TestAppContext) {
+        let images = cx.update(super::handle);
+        cx.update(|cx| {
+            images.update(cx, |images, cx| {
+                images.want("https://example.com/cover.png", cx);
+                images.want("not an address", cx);
+                images.want("https://example.com/cover.png", cx);
+            })
+        });
+        cx.run_until_parked();
+        cx.update(|cx| {
+            let images = images.read(cx);
+            assert!(super::probe::failed(
+                images,
+                "https://example.com/cover.png"
+            ));
+            assert!(super::probe::failed(images, "not an address"));
+            assert!(images.get("https://example.com/cover.png").is_none());
+            assert_eq!(images.arrived_count(), 0);
+        });
+    }
+
     /// A page of covers: each one used to open its own connection, with a TLS handshake each.
     #[test]
     fn the_pictures_of_a_page_share_one_connection() {
