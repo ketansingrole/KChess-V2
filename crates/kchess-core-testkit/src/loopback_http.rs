@@ -1,9 +1,7 @@
 //! A scripted HTTP/1.1 server on 127.0.0.1 for the tests of the core's web clients: every
 //! response closes its connection once the client hangs up, and a body can stream in chunks or
-//! wait on a gate. The test binaries of the crates over this one include this file by `#[path]`
-//! (`kchess-core-chesscom`'s `tests/chesscom/main.rs`, `kchess-core-lichess`'s
-//! `tests/support/lichess_http.rs`, which `kchess-core`'s tests include too), so there is one
-//! copy, and a change to it runs them all.
+//! wait on a gate. The Chess.com client's tests serve through it, and the Lichess fixtures
+//! (`lichess_http`) the Lichess service's and `kchess-core`'s, so a change to it runs them all.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

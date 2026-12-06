@@ -120,7 +120,9 @@ fn lints() -> Result {
 const DENY_UNWRAP: &str = "#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]";
 
 /// The crate roots that must deny `unwrap` and `expect` outside tests, from `cargo metadata`:
-/// every member's library, and the programs of every shipped crate (`shipped`), the app's too. From
+/// every member's library but those only tests link (`members::Role::TestSupport`, whose helpers
+/// fail the test with `expect`), and the programs of every shipped crate (`shipped`), the app's
+/// too. From
 /// the workspace root as the metadata names it: `root()` is canonical, which on Windows is a
 /// `\\?\` path that Cargo's `D:\` paths do not start with.
 #[cfg(test)]
@@ -130,6 +132,9 @@ fn unwrap_free_roots(metadata: &serde_json::Value) -> Vec<String> {
     let mut roots = Vec::new();
     for package in metadata["packages"].as_array().into_iter().flatten() {
         let name = package["name"].as_str().unwrap_or_default();
+        if members::role(name) == members::Role::TestSupport {
+            continue;
+        }
         for target in package["targets"].as_array().into_iter().flatten() {
             let kind = target["kind"][0].as_str().unwrap_or_default();
             if kind == "lib" || (kind == "bin" && shipped.contains(&name)) {
@@ -257,12 +262,18 @@ fn run_tests_slowly(packages: &[String], slow: &crate::slow::Slow, base: &str) -
 }
 
 /// The members outside the coverage gate whose tests `check` runs: without the app's and its UI
-/// crates' (`app` false) when CI's `gpui` job runs them (`ui_tests`). They build GPUI without
+/// crates' (`app` false) when CI's `gpui` job runs them (`ui_tests`), always this tooling's and
+/// the tests' helpers'. They build GPUI without
 /// coverage's instruments, which that job builds anyway: here it cost 2 min 45 s with a warm cache
 /// and 7 min 38 s without (2026-11-19).
 fn uncovered(app: bool) -> Vec<String> {
     members::uncovered()
-        .filter(|package| app || members::role(package) == members::Role::Tooling)
+        .filter(|package| {
+            app || matches!(
+                members::role(package),
+                members::Role::Tooling | members::Role::TestSupport
+            )
+        })
         .map(|package| package.to_string())
         .collect()
 }
@@ -1784,6 +1795,7 @@ checksum = "aa"
         for allowed in [
             "tooling/xtask/src/main.rs",
             "crates/kchess-core-engine/tests/support/fake_uci.rs",
+            "crates/kchess-core-testkit/src/lib.rs",
         ] {
             assert!(!roots.iter().any(|path| path == allowed), "{allowed}");
         }
@@ -1838,11 +1850,15 @@ checksum = "aa"
                 "kchess-page-tournaments",
                 "kchess-page-watch",
                 "xtask",
-                "kchess-standin"
+                "kchess-standin",
+                "kchess-core-testkit"
             ]
         );
         // CI's gpui job runs the app's and its UI crates' (`ui_tests`).
-        assert_eq!(uncovered(false), ["xtask", "kchess-standin"]);
+        assert_eq!(
+            uncovered(false),
+            ["xtask", "kchess-standin", "kchess-core-testkit"]
+        );
     }
 
     #[test]

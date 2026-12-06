@@ -4622,6 +4622,7 @@ dependencies = [
  "kchess-core-gamedb",
  "kchess-core-lichess",
  "kchess-core-store",
+ "kchess-core-testkit",
  "kchess-core-voice",
  "kchess-delta",
  "kchess-domain",
@@ -4678,10 +4679,10 @@ dependencies = [
  "kchess-contracts",
  "kchess-core-base",
  "kchess-core-store",
+ "kchess-core-testkit",
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
- "kchess-testkit",
  "reqwest",
  "serde_json",
  "tempfile",
@@ -4701,12 +4702,12 @@ dependencies = [
  "kchess-core-base",
  "kchess-core-engine",
  "kchess-core-store",
+ "kchess-core-testkit",
  "kchess-delta",
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
  "reqwest",
- "rusqlite",
  "rustix",
  "serde",
  "serde_json",
@@ -4728,6 +4729,7 @@ dependencies = [
  "kchess-contracts",
  "kchess-core-base",
  "kchess-core-store",
+ "kchess-core-testkit",
  "kchess-delta",
  "kchess-domain",
  "kchess-hack",
@@ -4760,10 +4762,10 @@ dependencies = [
  "kchess-core-base",
  "kchess-core-lichess",
  "kchess-core-store",
+ "kchess-core-testkit",
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
- "kchess-testkit",
  "reqwest",
  "rusqlite",
  "serde",
@@ -4782,6 +4784,7 @@ dependencies = [
  "kchess-contracts",
  "kchess-core-base",
  "kchess-core-store",
+ "kchess-core-testkit",
  "kchess-delta",
  "kchess-domain",
  "kchess-hack",
@@ -4798,6 +4801,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "kchess-core-testkit"
+version = "2026.11.11"
+dependencies = [
+ "futures-util",
+ "kchess-contracts",
+ "kchess-core-base",
+ "kchess-core-engine",
+ "kchess-core-lichess",
+ "kchess-core-store",
+ "kchess-hack",
+ "kchess-host",
+ "kchess-testkit",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "kchess-core-voice"
 version = "2026.11.11"
 dependencies = [
@@ -4807,10 +4832,10 @@ dependencies = [
  "kchess-contracts",
  "kchess-core-base",
  "kchess-core-store",
+ "kchess-core-testkit",
  "kchess-core-voice",
  "kchess-delta",
  "kchess-hack",
- "kchess-host",
  "kchess-voice",
  "serde",
  "serde_json",

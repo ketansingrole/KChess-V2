@@ -12,31 +12,15 @@ mod tests {
     use crate::util::root;
 
     /// A dependency named nowhere in its member's Rust that it still needs, and why.
-    const KEPT: [(&str, &str, &str); 4] = [
-        (
-            "apps/gpui",
-            "gpui-pre-apple",
-            "its library is named `gpui_apple` (the screenshots' text system, `src/e2e/screens.rs`)",
-        ),
-        (
-            "crates/kchess-core-chesscom",
-            "kchess-testkit",
-            "its tests include the loopback fixture by `#[path]`, which names it \
-             (`crates/kchess-core-base/tests/support/loopback_http.rs`)",
-        ),
-        (
-            "crates/kchess-core-lichess",
-            "kchess-testkit",
-            "its tests include the loopback fixture by `#[path]`, which names it \
-             (`crates/kchess-core-base/tests/support/loopback_http.rs`)",
-        ),
-        (
-            "crates/kchess-core-voice",
-            "kchess-host",
-            "its tests include the wire recordings' check by `#[path]`, which names it \
-             (`crates/kchess-core-base/tests/support/wire.rs`)",
-        ),
-    ];
+    /// A helper the core crates' tests share is a dependency of theirs (`kchess-core-testkit`),
+    /// never a file one crate's tests include from another's folder by `#[path]`: those named
+    /// their dependencies only in the other crate's Rust, so each needed an entry here
+    /// (`kchess-testkit` for the loopback fixture, `kchess-host` for the wire recordings' check).
+    const KEPT: [(&str, &str, &str); 1] = [(
+        "apps/gpui",
+        "gpui-pre-apple",
+        "its library is named `gpui_apple` (the screenshots' text system, `src/e2e/screens.rs`)",
+    )];
 
     /// The `[workspace] members` of the root manifest.
     fn members(manifest: &str) -> Vec<String> {
@@ -211,6 +195,141 @@ mod tests {
                 "[dependencies]\nserde.workspace = true\n# a note\nimage = { version = \"0.25\" }\n\n[target.'cfg(windows)'.dependencies]\nwindows = \"0.61\"\n[lints]\nworkspace = true\n"
             ),
             ["serde", "image", "windows"]
+        );
+    }
+
+    /// Each `#[path = "…"]` in `text` (a file in `dir`) that leaves `member`'s folder, as the path
+    /// it names. Lexical: `..` steps out of the folder the file is in.
+    fn outside_paths(member: &Path, dir: &Path, text: &str) -> Vec<String> {
+        let mut found = Vec::new();
+        for line in text.lines() {
+            let Some(rest) = line.trim().strip_prefix("#[path = \"") else {
+                continue;
+            };
+            let Some((named, _)) = rest.split_once('"') else {
+                continue;
+            };
+            let mut at = dir.to_path_buf();
+            for part in named.split('/') {
+                match part {
+                    ".." => {
+                        at.pop();
+                    }
+                    "." | "" => {}
+                    part => at.push(part),
+                }
+            }
+            if !at.starts_with(member) {
+                found.push(named.to_string());
+            }
+        }
+        found
+    }
+
+    fn includes_outside(member: &Path, dir: &Path, into: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if path.file_name().is_some_and(|name| name != "target") {
+                    includes_outside(member, &path, into);
+                }
+            } else if path.extension().is_some_and(|extension| extension == "rs")
+                && let Ok(text) = std::fs::read_to_string(&path)
+            {
+                for named in outside_paths(member, dir, &text) {
+                    into.push(format!("{}: {named}", path.display()));
+                }
+            }
+        }
+    }
+
+    /// No member's integration tests include a file from another member's folder by `#[path]`:
+    /// the core crates' tests shared some ten helpers so (`kchess-core/tests/support/mod.rs` →
+    /// the engines' → the Lichess service's `waits.rs`), each crate's dependencies named only in
+    /// another's Rust, until they moved into `kchess-core-testkit`. A helper tests share goes
+    /// there. (xtask compiles two of the core's data files by `#[path]`, `pinned.rs` and
+    /// `source_check.rs`, to check the very values the core ships without depending on it.)
+    #[test]
+    fn no_members_tests_include_another_members_files() {
+        let root = root();
+        let workspace =
+            std::fs::read_to_string(root.join("Cargo.toml")).expect("the root manifest");
+        let mut found = Vec::new();
+        for member in members(&workspace) {
+            let dir = root.join(&member);
+            includes_outside(&dir, &dir.join("tests"), &mut found);
+        }
+        assert!(
+            found.is_empty(),
+            "a member's tests include another's file by `#[path]`; share it through a crate \
+             (`kchess-core-testkit` for the core's tests): {found:?}"
+        );
+    }
+
+    #[test]
+    fn an_include_leaving_its_member_is_found() {
+        let member = Path::new("/r/crates/a");
+        let dir = Path::new("/r/crates/a/tests/a");
+        let text = "#[path = \"../support/mod.rs\"]\nmod support;\n\
+                    #[path = \"../../../b/tests/support/wire.rs\"]\nmod wire;\n";
+        assert_eq!(
+            outside_paths(member, dir, text),
+            ["../../../b/tests/support/wire.rs"]
+        );
+    }
+
+    /// The members only tests link (`members::Role::TestSupport`, `kchess-core-testkit`) are only
+    /// ever a dev-dependency, so nothing shipped builds them, and a program cannot come to rely
+    /// on a test's helper.
+    fn test_support_built(metadata: &serde_json::Value) -> Vec<String> {
+        let mut found = Vec::new();
+        for package in metadata["packages"].as_array().into_iter().flatten() {
+            let name = package["name"].as_str().unwrap_or_default();
+            for listed in package["dependencies"].as_array().into_iter().flatten() {
+                let dependency = listed["name"].as_str().unwrap_or_default();
+                if listed["kind"] != "dev"
+                    && crate::members::test_support().any(|helper| helper == dependency)
+                {
+                    found.push(format!("{name} → {dependency}"));
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn the_tests_helpers_are_only_dev_dependencies() {
+        let text = crate::util::output(
+            "cargo",
+            &["metadata", "--no-deps", "--format-version", "1", "--locked"],
+        )
+        .expect("cargo metadata");
+        let metadata: serde_json::Value = serde_json::from_str(&text).expect("its JSON");
+        let found = test_support_built(&metadata);
+        assert!(
+            found.is_empty(),
+            "a test helper crate is a normal or build dependency; name it under \
+             [dev-dependencies]: {found:?}"
+        );
+    }
+
+    #[test]
+    fn a_test_helper_built_as_a_normal_dependency_is_found() {
+        let metadata = serde_json::json!({ "packages": [
+            { "name": "kchess-core-store", "dependencies": [
+                { "name": "kchess-core-testkit", "kind": "dev" }
+            ]},
+            { "name": "kchess-cli", "dependencies": [
+                { "name": "kchess-core-testkit", "kind": null },
+                { "name": "kchess-core", "kind": null }
+            ]}
+        ]});
+        assert_eq!(
+            test_support_built(&metadata),
+            ["kchess-cli → kchess-core-testkit"]
         );
     }
 

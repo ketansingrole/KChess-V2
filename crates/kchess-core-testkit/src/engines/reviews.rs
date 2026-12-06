@@ -15,7 +15,7 @@ use rusqlite::OptionalExtension;
 use serde_json::json;
 use tempfile::TempDir;
 
-use super::Recording;
+use crate::host::Recording;
 
 /// A synced game, as a test adds it to the profile.
 #[derive(Clone)]
@@ -174,12 +174,13 @@ impl ScriptedHost {
     }
 }
 
-/// Settings that name the fake engine as the configured engine.
-pub fn settings(auto: &str, on_battery: bool) -> ReviewSettings {
+/// Settings that name `engine` as the configured engine: the testing crate's
+/// `fake_engine!`'s `reviews::settings` names its scripted engine.
+pub fn settings_for(engine: String, auto: &str, on_battery: bool) -> ReviewSettings {
     ReviewSettings {
         review_auto: serde_json::from_value(auto.into()).expect("a review_auto value"),
         review_on_battery: on_battery,
-        engine_path: super::fake_path(),
+        engine_path: engine,
     }
 }
 
