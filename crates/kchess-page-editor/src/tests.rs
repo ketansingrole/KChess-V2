@@ -4,15 +4,11 @@
 //! checked and turned around, and Analyse, Play Stockfish and Play a friend here as the analysis
 //! board's open and the links they are.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use gpui_kit::KeyBinding;
 use gpui_kit::component::input::{Redo, Undo};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use kchess_domain::variant::{Setup, Variant};
-use kchess_ui_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
-use kchess_ui_board::testing::{PageWindow, Started};
+use kchess_ui_board::testing::{Opened, PageWindow, RecordingBoard, Started};
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::PageView as _;
 use shakmaty::{Color, Square};
@@ -22,30 +18,10 @@ use super::{Action, EditorPage};
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const EMPTY_FEN: &str = "8/8/8/8/8/8/8/8 w - - 0 1";
 
-/// What the analysis board was asked to open: each position set up, facing its way.
-#[derive(Clone, Default)]
-struct Board(Rc<RefCell<Vec<(Setup, Color)>>>);
-
-impl AnalysisBoard for Board {
-    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
-        if let Open::Setup { setup, orientation } = open {
-            self.0.borrow_mut().push((setup, orientation));
-        }
-    }
-
-    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
-        None
-    }
-
-    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
-        None
-    }
-}
-
 /// The page as its tests drive it (`PageWindow`), and the analysis board it sends positions to.
 struct Editor {
     driver: PageWindow<EditorPage>,
-    board: Board,
+    board: RecordingBoard,
 }
 
 impl std::ops::Deref for Editor {
@@ -66,10 +42,8 @@ impl std::ops::DerefMut for Editor {
 /// and Redo on their keys as the app's menu binds them.
 fn open(cx: &mut gpui_kit::TestAppContext) -> Editor {
     let (mut app, script) = Started::scripted(cx);
-    let board = Board::default();
-    let analysis = board.clone();
-    app.with_window(|_, cx| {
-        cx.set_global(Analysis(Rc::new(analysis)));
+    let board = app.with_window(|_, cx| {
+        let board = RecordingBoard::install(cx);
         let bind = |keys: &str, action: Box<dyn gpui_kit::Action>, cx: &gpui_kit::App| {
             KeyBinding::load(keys, action, None, false, None, cx).expect("a binding")
         };
@@ -78,6 +52,7 @@ fn open(cx: &mut gpui_kit::TestAppContext) -> Editor {
             bind("shift-secondary-z", Box::new(Redo), cx),
         ];
         cx.bind_keys(bindings);
+        board
     });
     let size = gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(1100.));
     let driver = PageWindow::open(app, script, size, EditorPage::new);
@@ -315,7 +290,7 @@ fn an_illegal_position_is_refused(cx: &mut gpui_kit::TestAppContext) {
     for action in [Action::Analyse, Action::PlayStockfish, Action::PlayFriend] {
         editor.act(action);
     }
-    assert!(editor.board.0.borrow().is_empty());
+    assert!(editor.board.opened().is_empty());
     assert!(editor.opened().is_empty(), "{:?}", editor.opened());
 
     // No kings at all.
@@ -344,14 +319,18 @@ fn the_position_is_analysed_and_played_through_links(cx: &mut gpui_kit::TestAppC
         format!("Computer:{:?}", Link::PlayComputerFrom(setup.clone())),
         format!("Local:{:?}", Link::PlayFriendFrom(setup.clone())),
     ];
-    assert_eq!(*editor.board.0.borrow(), [(setup.clone(), Color::Black)]);
+    let analysed = Opened::Setup {
+        setup: setup.clone(),
+        orientation: Color::Black,
+    };
+    assert_eq!(*editor.board.opened(), [analysed]);
     assert_eq!(editor.opened(), links);
 
     editor.shell.opened.borrow_mut().clear();
     for action in [Action::Analyse, Action::PlayStockfish, Action::PlayFriend] {
         editor.act(action);
     }
-    assert_eq!(editor.board.0.borrow().len(), 2);
+    assert_eq!(editor.board.opened().len(), 2);
     assert_eq!(editor.opened(), links);
 }
 

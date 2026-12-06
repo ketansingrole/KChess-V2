@@ -279,44 +279,8 @@ pub fn save_study(window: &mut Window, cx: &mut App) -> Option<Saving> {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
-
     use super::*;
-
-    /// A board that keeps what it was asked.
-    #[derive(Default)]
-    struct Kept(RefCell<Vec<String>>);
-
-    impl AnalysisBoard for Kept {
-        fn open(&self, open: Open, _: &mut Window, _: &mut App) {
-            match open {
-                Open::Study(id) => self.0.borrow_mut().push(id),
-                Open::Pgn { pgn, .. } => self.0.borrow_mut().push(pgn),
-                Open::Exported {
-                    id,
-                    white,
-                    black,
-                    orientation,
-                } => self
-                    .0
-                    .borrow_mut()
-                    .push(format!("{id}: {white} v {black}, {orientation:?} below")),
-                _ => {}
-            }
-        }
-
-        fn shown(&self, _: &mut Window, _: &mut App) -> Option<Shown> {
-            Some(Shown {
-                study_id: "study".into(),
-                pgn: "1. e4".into(),
-                event: String::new(),
-            })
-        }
-
-        fn save_study(&self, _: &mut Window, _: &mut App) -> Option<Saving> {
-            Some(Box::pin(async { Err("refused".to_string()) }))
-        }
-    }
+    use crate::testing::{Opened, RecordingBoard};
 
     struct Blank;
 
@@ -336,13 +300,18 @@ mod tests {
     fn requests_reach_the_board_the_app_set(cx: &mut gpui_kit::TestAppContext) {
         use gpui_kit::AppContext as _;
         let window = cx.add_window(|_, _| Blank);
-        let board = Rc::new(Kept::default());
-        let saved = cx
+        let (board, saved) = cx
             .update_window(window.into(), |_, window, cx| {
                 open(Open::Study("before".into()), window, cx);
                 assert!(shown(window, cx).is_none());
                 assert!(save_study(window, cx).is_none());
-                cx.set_global(Analysis(board.clone()));
+                let board = RecordingBoard::install(cx);
+                board.show(Some(Shown {
+                    study_id: "study".into(),
+                    pgn: "1. e4".into(),
+                    event: String::new(),
+                }));
+                board.save_with(Some(Err("refused".to_string())));
                 open(Open::Study("after".into()), window, cx);
                 for color in ["white", "black"] {
                     let game = serde_json::from_value(serde_json::json!({
@@ -357,15 +326,21 @@ mod tests {
                     shown(window, cx).map(|shown| shown.pgn),
                     Some("1. e4".into())
                 );
-                save_study(window, cx).expect("a save")
+                (board, save_study(window, cx).expect("a save"))
             })
             .unwrap();
+        let exported = |white: &str, black: &str, orientation| Opened::Exported {
+            id: "g1".into(),
+            white: white.into(),
+            black: black.into(),
+            orientation,
+        };
         assert_eq!(
-            *board.0.borrow(),
+            *board.opened(),
             [
-                "after",
-                "g1: alice v bob, White below",
-                "g1: bob v alice, Black below"
+                Opened::Study("after".into()),
+                exported("alice", "bob", Color::White),
+                exported("bob", "alice", Color::Black),
             ]
         );
         assert_eq!(
@@ -381,11 +356,9 @@ mod tests {
         use gpui_kit::AppContext as _;
         use kchess_contracts::calls;
         let window = cx.add_window(|_, _| Blank);
-        let board = Rc::new(Kept::default());
-        let script = cx.update(|cx| {
+        let (board, script) = cx.update(|cx| {
             let script = kchess_ui_app::scripted::start(cx);
-            cx.set_global(Analysis(board.clone()));
-            script
+            (RecordingBoard::install(cx), script)
         });
         script.on::<calls::GameDbGame>(|call| Ok(format!("game {}", call.game.0)));
         let held = script.hold::<calls::GameDbGame>();
@@ -400,6 +373,6 @@ mod tests {
         cx.run_until_parked();
         held.release_one(0);
         cx.run_until_parked();
-        assert_eq!(*board.0.borrow(), ["game 2"]);
+        assert_eq!(*board.opened(), [Opened::pgn("game 2")]);
     }
 }

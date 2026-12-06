@@ -5,15 +5,11 @@
 //! core fails or has nothing. The app's end-to-end tests (`apps/gpui/src/e2e/watch.rs`,
 //! `watch_tv.rs`, `broadcasts.rs`) drive the same over a real core and a stand-in Lichess.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use gpui_kit::Pixels;
 use kchess_contracts::calls;
 use kchess_contracts::types::{Account, AppData, BroadcastPage, EngineStatus, Reply};
 use kchess_ui_app::core::{AppCore, ClientEvent, CoreEvent};
-use kchess_ui_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
-use kchess_ui_board::testing::{PageWindow, Started};
+use kchess_ui_board::testing::{Opened, PageWindow, RecordingBoard, Started};
 use serde_json::{Value, json};
 
 use super::WatchPage;
@@ -22,33 +18,10 @@ mod broadcasts;
 mod lists;
 mod tv;
 
-/// What the analysis board was asked to open, in words.
-#[derive(Clone, Default)]
-pub(super) struct Board(Rc<RefCell<Vec<String>>>);
-
-impl AnalysisBoard for Board {
-    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
-        let opened = match open {
-            Open::Pgn { pgn, opening, .. } => format!("pgn at {}: {pgn}", opening.ply),
-            Open::Exported { id, .. } => format!("exported {id}"),
-            _ => "something else".to_string(),
-        };
-        self.0.borrow_mut().push(opened);
-    }
-
-    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
-        None
-    }
-
-    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
-        None
-    }
-}
-
 /// The page as its tests drive it, and the analysis board it opens games on.
 pub(super) struct Watch {
     driver: PageWindow<WatchPage>,
-    board: Board,
+    board: RecordingBoard,
 }
 
 impl std::ops::Deref for Watch {
@@ -184,13 +157,11 @@ pub(super) fn open_with(
     let (mut app, scripted) = Started::scripted(cx);
     script_defaults(&scripted);
     script(&scripted);
-    let board = Board::default();
-    let analysis = board.clone();
     let followed: Vec<String> = followed.iter().map(|name| name.to_string()).collect();
-    app.with_window(|_, cx| {
-        cx.set_global(Analysis(Rc::new(analysis)));
+    let board = app.with_window(|_, cx| {
         let followed: Vec<&str> = followed.iter().map(String::as_str).collect();
         accounts(cx, &followed, None);
+        RecordingBoard::install(cx)
     });
     app.cx().run_until_parked();
     let driver = PageWindow::open(app, scripted, size(), WatchPage::new);
@@ -235,8 +206,9 @@ impl Watch {
         self.watched().pop().expect("a watch asked for")
     }
 
-    pub(super) fn opened_on_board(&self) -> Vec<String> {
-        self.board.0.borrow().clone()
+    /// What the analysis board was asked to open.
+    pub(super) fn opened_on_board(&self) -> std::cell::Ref<'_, Vec<Opened>> {
+        self.board.opened()
     }
 
     /// Show Watch's tab `tab`, as its pill does.
