@@ -4,20 +4,16 @@
 
 use std::rc::Rc;
 
+use gpui_kit::Focusable as _;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
-use gpui_kit::{
-    AppContext as _, ElementId, Entity, Focusable as _, InputEvent as _, Modifiers, MouseButton,
-    MouseDownEvent, MouseUpEvent, Pixels, Point, WindowHandle,
-};
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     LichessTeam, Reply, TeamJoinRequest, TeamList, TeamMember, TeamUpdate, TeamUpdatePage,
     TournamentSummary,
 };
 use kchess_ui_app::scripted::Script;
-use kchess_ui_board::testing::Started;
+use kchess_ui_board::testing::{PageWindow, Started};
 use kchess_ui_nav::link::Link;
-use kchess_ui_nav::testing::OnlyPage;
 use serde_json::json;
 
 use super::TeamsPage;
@@ -134,12 +130,21 @@ fn script_lichess(script: &Script, leader: bool) {
         .answer::<calls::MessageTeam>(Reply::Done(true));
 }
 
-struct Teams {
-    app: Started,
-    script: Script,
-    window: WindowHandle<gpui_kit::base::Root>,
-    page: Entity<TeamsPage>,
-    shell: Rc<OnlyPage>,
+/// The page as its tests drive it (`PageWindow`).
+struct Teams(PageWindow<TeamsPage>);
+
+impl std::ops::Deref for Teams {
+    type Target = PageWindow<TeamsPage>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Teams {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
 }
 
 /// The page in a window of its own, tall enough to show a team whole, in a shell holding only
@@ -171,117 +176,15 @@ fn open(cx: &mut gpui_kit::TestAppContext, account: bool, leader: bool) -> Teams
             });
         });
     }
-    let (window, page) = app.with_window(|_, cx| {
-        let bounds = gpui_kit::Bounds::centered(
-            None,
-            gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3000.)),
-            cx,
-        );
-        let options = gpui_kit::WindowOptions {
-            window_bounds: Some(gpui_kit::WindowBounds::Windowed(bounds)),
-            ..Default::default()
-        };
-        let (window, page) = gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| TeamsPage::new(window, cx))
-        })
-        .expect("a window");
-        let window = window
-            .downcast::<gpui_kit::base::Root>()
-            .expect("the window's root");
-        (window, page)
-    });
-    let shell = Rc::new(OnlyPage::of(page.clone()));
-    app.with_window(|_, cx| cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone())));
-    app.cx()
-        .update_window(window.into(), |_, _, cx| {
-            page.update(cx, |page, cx| page.shown(cx))
-        })
-        .expect("the window");
-    app.cx().run_until_parked();
-    Teams {
-        app,
-        script,
-        window,
-        page,
-        shell,
-    }
+    let size = gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3000.));
+    let mut teams = Teams(PageWindow::open(app, script, size, TeamsPage::new));
+    teams.on_page(|page, _, cx| page.shown(cx));
+    teams
 }
 
 impl Teams {
-    fn drawn<R>(&mut self, read: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R) -> R {
-        self.app.cx().run_until_parked();
-        self.app
-            .cx()
-            .update_window(self.window.into(), |_, window, cx| {
-                window.render_frame(cx);
-                read(window, cx)
-            })
-            .expect("the window")
-    }
-
-    fn shows(&mut self, id: impl Into<ElementId>) -> bool {
-        let id = id.into();
-        self.drawn(|window, _| window.try_find(id).is_some())
-    }
-
-    fn label(&mut self, id: impl Into<ElementId>) -> Option<String> {
-        let id = id.into();
-        self.drawn(|window, _| {
-            window
-                .try_find(id)
-                .and_then(|element| element.label().map(str::to_string))
-        })
-    }
-
-    fn click(&mut self, id: impl Into<ElementId>) {
-        let id = id.into();
-        self.drawn(|window, cx| window.click(id, cx));
-        self.app.cx().run_until_parked();
-    }
-
-    /// Press where the element named `label` is drawn, as a pointer would: a dialog's field.
-    fn click_label(&mut self, label: &str) {
-        let at: Point<Pixels> = self.drawn(|window, _| {
-            window
-                .try_find_by_label(label)
-                .unwrap_or_else(|| panic!("an element named {label:?}"))
-                .bounds()
-                .center()
-        });
-        self.drawn(|window, cx| {
-            let down = MouseDownEvent {
-                button: MouseButton::Left,
-                position: at,
-                modifiers: Modifiers::default(),
-                click_count: 1,
-                first_mouse: false,
-            };
-            let up = MouseUpEvent {
-                button: MouseButton::Left,
-                position: at,
-                modifiers: Modifiers::default(),
-                click_count: 1,
-            };
-            window.dispatch_event(down.to_platform_input(), cx);
-            window.dispatch_event(up.to_platform_input(), cx);
-        });
-        self.app.cx().run_until_parked();
-    }
-
-    fn type_text(&mut self, text: &str) {
-        self.drawn(|window, cx| window.input(text, cx));
-        self.app.cx().run_until_parked();
-    }
-
     fn open_team(&mut self, id: &str) {
-        let page = self.page.clone();
-        self.app
-            .cx()
-            .update_window(self.window.into(), |_, _, cx| {
-                page.update(cx, |page, cx| page.show_team(id, cx))
-            })
-            .expect("the window");
-        self.app.cx().run_until_parked();
+        self.on_page(|page, _, cx| page.show_team(id, cx));
     }
 }
 
@@ -314,9 +217,7 @@ fn the_most_popular_teams_are_listed_a_page_at_a_time(cx: &mut gpui_kit::TestApp
 #[gpui_kit::test]
 fn a_search_finds_teams_by_name(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, false, false);
-    let search = teams
-        .page
-        .read_with(teams.app.cx(), |page, _| page.search.clone());
+    let search = teams.read(|page| page.search.clone());
     teams.drawn(|window, cx| {
         search.update(cx, |search, cx| search.set_value("quiet", window, cx));
         search.read(cx).focus_handle(cx).focus(window, cx);
@@ -484,9 +385,7 @@ fn a_leader_removes_a_member_once_confirmed(cx: &mut gpui_kit::TestAppContext) {
     let kicks = teams.script.calls::<calls::KickTeamMember>();
     assert_eq!(kicks.len(), 1);
     assert_eq!(kicks[0][2].as_str(), Some("Member01"));
-    let members = teams.page.read_with(teams.app.cx(), |page, _| {
-        page.view.team.as_ref().map(|team| team.nb_members)
-    });
+    let members = teams.read(|page| page.view.team.as_ref().map(|team| team.nb_members));
     assert_eq!(members, Some(24));
 }
 
@@ -568,9 +467,7 @@ fn messages_that_need_a_new_login_ask_for_one(cx: &mut gpui_kit::TestAppContext)
     teams
         .script
         .answer::<calls::TeamUpdates>(Reply::NeedsReconnect);
-    teams
-        .page
-        .update(teams.app.cx(), |page, cx| page.load_account(cx));
+    teams.update(|page, _, cx| page.load_account(cx));
     assert!(teams.shows("teams-updates-reconnect"));
     assert!(!teams.shows(("teams-update", 0usize)));
 }

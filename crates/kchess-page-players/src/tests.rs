@@ -3,16 +3,12 @@
 //! buttons that follow, message, block, challenge and watch them, a Chess.com player and a FIDE
 //! card, and the answers that fail or come out of order.
 
-use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
-use gpui_kit::{
-    AppContext as _, ElementId, Entity, Focusable as _, InputEvent as _, Modifiers, MouseButton,
-    MouseDownEvent, MouseUpEvent, Pixels, Point, WindowHandle,
-};
+use gpui_kit::Focusable as _;
+use gpui_kit::test::TestWindowExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     Account, AppData, CachedProfile, ChesscomPlayer, Crosstable, FidePlayer, FideRatingHistory,
@@ -21,10 +17,9 @@ use kchess_contracts::types::{
     TournamentSystem, UserPresence, ViewPreference,
 };
 use kchess_ui_app::scripted::Script;
-use kchess_ui_board::testing::Started;
+use kchess_ui_board::testing::{PageWindow, Started};
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::PageView as _;
-use kchess_ui_nav::testing::OnlyPage;
 use serde_json::json;
 
 use super::{ALL_CATEGORIES, Action, PlayersPage, hours, played_perfs, title_choices, title_shown};
@@ -247,12 +242,21 @@ fn script_core(script: &Script, kid: &Arc<AtomicBool>) {
         });
 }
 
-struct Players {
-    app: Started,
-    script: Script,
-    window: WindowHandle<gpui_kit::base::Root>,
-    page: Entity<PlayersPage>,
-    shell: Rc<OnlyPage>,
+/// The page as its tests drive it (`PageWindow`).
+struct Players(PageWindow<PlayersPage>);
+
+impl std::ops::Deref for Players {
+    type Target = PageWindow<PlayersPage>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Players {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
 }
 
 /// The page in a window of its own, wide and tall enough to show every card, in a shell holding
@@ -275,35 +279,10 @@ fn open_with(
         kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| accounts.check_logins(cx))
     });
     app.cx().run_until_parked();
-    let (window, page) = app.with_window(|_, cx| {
-        let bounds = gpui_kit::Bounds::centered(
-            None,
-            gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(3000.)),
-            cx,
-        );
-        let options = gpui_kit::WindowOptions {
-            window_bounds: Some(gpui_kit::WindowBounds::Windowed(bounds)),
-            ..Default::default()
-        };
-        let (window, page) = gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| PlayersPage::new(window, cx))
-        })
-        .expect("a window");
-        let window = window
-            .downcast::<gpui_kit::base::Root>()
-            .expect("the window's root");
-        (window, page)
-    });
-    let shell = Rc::new(OnlyPage::of(page.clone()));
-    app.with_window(|_, cx| cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone())));
-    app.cx().run_until_parked();
-    Players {
-        app,
-        script,
-        window,
-        page,
-        shell,
-    }
+    let size = gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(3000.));
+    let mut players = Players(PageWindow::open(app, script, size, PlayersPage::new));
+    players.settle();
+    players
 }
 
 fn open(cx: &mut gpui_kit::TestAppContext) -> Players {
@@ -311,42 +290,6 @@ fn open(cx: &mut gpui_kit::TestAppContext) -> Players {
 }
 
 impl Players {
-    fn drawn<R>(&mut self, read: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R) -> R {
-        self.app.cx().run_until_parked();
-        self.app
-            .cx()
-            .update_window(self.window.into(), |_, window, cx| {
-                window.render_frame(cx);
-                read(window, cx)
-            })
-            .expect("the window")
-    }
-
-    /// Work on the page in its window, then let what it started run.
-    fn on_page<R>(
-        &mut self,
-        work: impl FnOnce(
-            &mut PlayersPage,
-            &mut gpui_kit::Window,
-            &mut gpui_kit::Context<PlayersPage>,
-        ) -> R,
-    ) -> R {
-        let page = self.page.clone();
-        let done = self
-            .app
-            .cx()
-            .update_window(self.window.into(), |_, window, cx| {
-                page.update(cx, |page, cx| work(page, window, cx))
-            })
-            .expect("the window");
-        self.app.cx().run_until_parked();
-        done
-    }
-
-    fn read<R>(&mut self, read: impl FnOnce(&PlayersPage) -> R) -> R {
-        self.page.read_with(self.app.cx(), |page, _| read(page))
-    }
-
     fn actions(&mut self) -> Vec<Action> {
         let page = self.page.clone();
         self.app.with_window(|_, cx| page.read(cx).actions(cx))
@@ -357,59 +300,6 @@ impl Players {
         self.on_page(|page, window, cx| page.show_player(name, window, cx));
     }
 
-    fn shows(&mut self, id: impl Into<ElementId>) -> bool {
-        let id = id.into();
-        self.drawn(|window, _| window.try_find(id).is_some())
-    }
-
-    fn label(&mut self, id: impl Into<ElementId>) -> Option<String> {
-        let id = id.into();
-        self.drawn(|window, _| {
-            window
-                .try_find(id)
-                .and_then(|element| element.label().map(str::to_string))
-        })
-    }
-
-    fn shows_label(&mut self, label: &str) -> bool {
-        self.drawn(|window, _| window.try_find_by_label(label).is_some())
-    }
-
-    fn click(&mut self, id: impl Into<ElementId>) {
-        let id = id.into();
-        self.drawn(|window, cx| window.click(id, cx));
-        self.app.cx().run_until_parked();
-    }
-
-    /// Press where the element named `label` is drawn, as a pointer would: a menu's item.
-    fn click_label(&mut self, label: &str) {
-        let at: Point<Pixels> = self.drawn(|window, _| {
-            window
-                .try_find_by_label(label)
-                .unwrap_or_else(|| panic!("an element named {label:?}"))
-                .bounds()
-                .center()
-        });
-        self.drawn(|window, cx| {
-            let down = MouseDownEvent {
-                button: MouseButton::Left,
-                position: at,
-                modifiers: Modifiers::default(),
-                click_count: 1,
-                first_mouse: false,
-            };
-            let up = MouseUpEvent {
-                button: MouseButton::Left,
-                position: at,
-                modifiers: Modifiers::default(),
-                click_count: 1,
-            };
-            window.dispatch_event(down.to_platform_input(), cx);
-            window.dispatch_event(up.to_platform_input(), cx);
-        });
-        self.app.cx().run_until_parked();
-    }
-
     /// Type `text` into the search field, as keys would, and let the search settle.
     fn type_text(&mut self, text: &str) {
         let input = self.read(|page| page.input.clone());
@@ -417,16 +307,7 @@ impl Players {
             input.read(cx).focus_handle(cx).focus(window, cx);
             window.input(text, cx);
         });
-        self.app
-            .cx()
-            .executor()
-            .advance_clock(Duration::from_secs(1));
-        self.app.cx().run_until_parked();
-    }
-
-    fn press(&mut self, key: &str) {
-        self.drawn(|window, cx| window.press(key, cx));
-        self.app.cx().run_until_parked();
+        self.wait(Duration::from_secs(1));
     }
 
     /// Empty the search field, as keys would.
@@ -437,21 +318,13 @@ impl Players {
         });
         self.press("secondary-a");
         self.press("backspace");
-        self.app
-            .cx()
-            .executor()
-            .advance_clock(Duration::from_secs(1));
-        self.app.cx().run_until_parked();
+        self.wait(Duration::from_secs(1));
     }
 
     fn typed(&mut self) -> String {
         let input = self.read(|page| page.input.clone());
         self.app
             .with_window(|_, cx| input.read(cx).value().to_string())
-    }
-
-    fn opened(&self) -> Vec<String> {
-        self.shell.opened.borrow().clone()
     }
 }
 

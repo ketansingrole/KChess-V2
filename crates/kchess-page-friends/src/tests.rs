@@ -8,11 +8,8 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
-use gpui_kit::{
-    AppContext as _, ElementId, Entity, Focusable as _, InputEvent as _, Modifiers, MouseButton,
-    MouseDownEvent, MouseUpEvent, Pixels, Point, WindowHandle,
-};
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{AppContext as _, ElementId, Focusable as _};
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     Account, ActivityItem, ActivityKind, AppData, CachedProfile, FollowedRatings, FollowedUser,
@@ -20,10 +17,9 @@ use kchess_contracts::types::{
     PresenceReport, Reply, TimelineEntry, UsageReport, UserPresence,
 };
 use kchess_ui_app::scripted::Script;
-use kchess_ui_board::testing::Started;
+use kchess_ui_board::testing::{PageWindow, Started};
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::PageView as _;
-use kchess_ui_nav::testing::OnlyPage;
 
 use super::{Action, FriendsPage};
 
@@ -225,13 +221,24 @@ fn script_core(script: &Script, kept: &Kept) {
         .answer::<calls::SetRelation>(Reply::Done(true));
 }
 
+/// The page as its tests drive it (`PageWindow`), and the accounts the core keeps.
 struct Friends {
-    app: Started,
-    script: Script,
+    driver: PageWindow<FriendsPage>,
     kept: Kept,
-    window: WindowHandle<gpui_kit::base::Root>,
-    page: Entity<FriendsPage>,
-    shell: Rc<OnlyPage>,
+}
+
+impl std::ops::Deref for Friends {
+    type Target = PageWindow<FriendsPage>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.driver
+    }
+}
+
+impl std::ops::DerefMut for Friends {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.driver
+    }
 }
 
 /// The page in a window of its own, wide enough for the timeline's columns and tall enough to
@@ -253,80 +260,13 @@ fn open(cx: &mut gpui_kit::TestAppContext, players: &[&str]) -> Friends {
         kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx))
     });
     app.cx().run_until_parked();
-    let (window, page) = app.with_window(|_, cx| {
-        let bounds = gpui_kit::Bounds::centered(
-            None,
-            gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(2000.)),
-            cx,
-        );
-        let options = gpui_kit::WindowOptions {
-            window_bounds: Some(gpui_kit::WindowBounds::Windowed(bounds)),
-            ..Default::default()
-        };
-        let (window, page) = gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| FriendsPage::new(window, cx))
-        })
-        .expect("a window");
-        let window = window
-            .downcast::<gpui_kit::base::Root>()
-            .expect("the window's root");
-        (window, page)
-    });
-    let shell = Rc::new(OnlyPage::of(page.clone()));
-    app.with_window(|_, cx| cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone())));
-    app.cx()
-        .update_window(window.into(), |_, window, cx| {
-            <FriendsPage as kchess_ui_nav::page::PageView>::shown(&page, false, window, cx)
-        })
-        .expect("the window");
-    app.cx().run_until_parked();
-    Friends {
-        app,
-        script,
-        kept,
-        window,
-        page,
-        shell,
-    }
+    let size = gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(2000.));
+    let mut driver = PageWindow::open(app, script, size, FriendsPage::new);
+    driver.show();
+    Friends { driver, kept }
 }
 
 impl Friends {
-    fn drawn<R>(&mut self, read: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R) -> R {
-        self.app.cx().run_until_parked();
-        self.app
-            .cx()
-            .update_window(self.window.into(), |_, window, cx| {
-                window.render_frame(cx);
-                read(window, cx)
-            })
-            .expect("the window")
-    }
-
-    /// Work on the page in its window, then let what it started run.
-    fn on_page<R>(
-        &mut self,
-        work: impl FnOnce(
-            &mut FriendsPage,
-            &mut gpui_kit::Window,
-            &mut gpui_kit::Context<FriendsPage>,
-        ) -> R,
-    ) -> R {
-        let page = self.page.clone();
-        let done = self
-            .app
-            .cx()
-            .update_window(self.window.into(), |_, window, cx| {
-                page.update(cx, |page, cx| work(page, window, cx))
-            })
-            .expect("the window");
-        self.app.cx().run_until_parked();
-        done
-    }
-
-    fn read<R>(&mut self, read: impl FnOnce(&FriendsPage) -> R) -> R {
-        self.page.read_with(self.app.cx(), |page, _| read(page))
-    }
-
     fn actions(&mut self) -> Vec<Action> {
         let page = self.page.clone();
         self.app.with_window(|_, cx| page.read(cx).actions(cx))
@@ -345,60 +285,6 @@ impl Friends {
         self.app.cx().run_until_parked();
     }
 
-    fn shows(&mut self, id: impl Into<ElementId>) -> bool {
-        let id = id.into();
-        self.drawn(|window, _| window.try_find(id).is_some())
-    }
-
-    fn label(&mut self, id: impl Into<ElementId>) -> Option<String> {
-        let id = id.into();
-        self.drawn(|window, _| {
-            window
-                .try_find(id)
-                .and_then(|element| element.label().map(str::to_string))
-        })
-    }
-
-    fn disabled(&mut self, id: impl Into<ElementId>) -> Option<bool> {
-        let id = id.into();
-        self.drawn(|window, _| window.find(id).disabled())
-    }
-
-    fn click(&mut self, id: impl Into<ElementId>) {
-        let id = id.into();
-        self.drawn(|window, cx| window.click(id, cx));
-        self.app.cx().run_until_parked();
-    }
-
-    /// Press where the element named `label` is drawn, as a pointer would: a menu's item.
-    fn click_label(&mut self, label: &str) {
-        let at: Point<Pixels> = self.drawn(|window, _| {
-            window
-                .try_find_by_label(label)
-                .unwrap_or_else(|| panic!("an element named {label:?}"))
-                .bounds()
-                .center()
-        });
-        self.drawn(|window, cx| {
-            let down = MouseDownEvent {
-                button: MouseButton::Left,
-                position: at,
-                modifiers: Modifiers::default(),
-                click_count: 1,
-                first_mouse: false,
-            };
-            let up = MouseUpEvent {
-                button: MouseButton::Left,
-                position: at,
-                modifiers: Modifiers::default(),
-                click_count: 1,
-            };
-            window.dispatch_event(down.to_platform_input(), cx);
-            window.dispatch_event(up.to_platform_input(), cx);
-        });
-        self.app.cx().run_until_parked();
-    }
-
     /// Type `name` in the field to follow by, which has the keys.
     fn type_name(&mut self, name: &str) {
         let input = self.read(|page| page.input.clone());
@@ -413,10 +299,6 @@ impl Friends {
         (0..count)
             .map(|row| self.label(("friend-name", row)).unwrap_or_default())
             .collect()
-    }
-
-    fn opened(&self) -> Vec<String> {
-        self.shell.opened.borrow().clone()
     }
 }
 
