@@ -29,7 +29,7 @@ impl EventEmitter<DailyEvent> for DailyPuzzle {}
 pub(crate) struct DailyPuzzle {
     puzzle: Option<Puzzle>,
     error: Option<String>,
-    loading: bool,
+    pub(crate) loading: bool,
     /// The UTC day the puzzle was fetched on.
     day: String,
     /// The id of a linked puzzle shown instead of the daily one.
