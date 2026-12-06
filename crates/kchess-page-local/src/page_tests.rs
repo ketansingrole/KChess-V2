@@ -1130,3 +1130,40 @@ fn looking_back_leaves_the_running_clock_lit(cx: &mut gpui_kit::TestAppContext) 
     page.click("local-pause");
     assert_eq!(page.read(|page| page.faces_active), [false, false]);
 }
+
+/// A saved game holding a move the rules refuse goes on from the last legal move. The moves from
+/// that one were kept and never played, and every move the players made after was refused too:
+/// the board took no move at all. White resigning on its own move then gives Black the game.
+#[gpui_kit::test]
+fn a_saved_game_goes_on_from_its_last_legal_move(cx: &mut gpui_kit::TestAppContext) {
+    let mut game = LocalGame::resume(None, 0.).expect("a new game");
+    game.play("e2e4", 0.);
+    game.play("e7e5", 0.);
+    let mut session = game.session(0.);
+    session
+        .moves
+        .extend(["e2e5".to_string(), "g1f3".to_string()]);
+    let saved = SessionDocument::Local(session);
+    let mut page = open_sized(cx, size(), move |script| {
+        script.on::<calls::Session>(move |call| {
+            Ok((call.kind == SessionKind::Local).then(|| saved.clone()))
+        });
+    });
+    assert!(page.read(LocalPage::resumed));
+    assert_eq!(page.moves(), ["e4", "e5"]);
+    assert_eq!(page.side_to_move(), "White");
+    page.type_moves(&["Nf3", "Nc6"]);
+    assert_eq!(
+        page.read(LocalPage::moves),
+        ["e2e4", "e7e5", "g1f3", "b8c6"]
+    );
+    page.click("local-resign");
+    page.after_animations();
+    assert!(page.shows_label("Resign for White?"));
+    page.click("ok");
+    page.after_animations();
+    assert_eq!(
+        page.status().map(|(title, _)| title).as_deref(),
+        Some("Black wins")
+    );
+}
