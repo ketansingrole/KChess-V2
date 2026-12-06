@@ -1,7 +1,7 @@
 //! A tournament's table from its games: which games one edition of an event holds, each
 //! player's points, the Sonneborn–Berger tiebreak and the FIDE performance rating.
 
-use super::Outcome;
+use crate::result::GameResult;
 
 /// Games of one event name more than this many days apart belong to different editions: the
 /// longest pause a single event takes, a month between a team league's rounds included, stays
@@ -57,7 +57,7 @@ pub fn edition(days: &[Option<u32>], chosen: usize) -> Vec<usize> {
 pub struct Played {
     pub white: usize,
     pub black: usize,
-    pub outcome: Outcome,
+    pub outcome: GameResult,
     pub white_elo: Option<u16>,
     pub black_elo: Option<u16>,
 }
@@ -77,12 +77,12 @@ pub struct Standing {
 }
 
 /// The half points `outcome` gives White and Black; `None` for a game with no result.
-pub fn half_points(outcome: Outcome) -> Option<(u32, u32)> {
+pub fn half_points(outcome: GameResult) -> Option<(u32, u32)> {
     match outcome {
-        Outcome::White => Some((2, 0)),
-        Outcome::Draw => Some((1, 1)),
-        Outcome::Black => Some((0, 2)),
-        Outcome::Unknown => None,
+        GameResult::WhiteWins => Some((2, 0)),
+        GameResult::Draw => Some((1, 1)),
+        GameResult::BlackWins => Some((0, 2)),
+        GameResult::Unknown => None,
     }
 }
 
@@ -169,7 +169,7 @@ pub(crate) fn performance(average: f64, fraction: f64) -> i32 {
 mod tests {
     use super::*;
 
-    fn game(white: usize, black: usize, outcome: Outcome) -> Played {
+    fn game(white: usize, black: usize, outcome: GameResult) -> Played {
         Played {
             white,
             black,
@@ -208,13 +208,13 @@ mod tests {
     fn standings_order_by_points_then_sonneborn_berger() {
         // 0 beats 1, 1 beats 2, 2 draws 0, 3 loses to everyone but draws 1.
         let games = [
-            game(0, 1, Outcome::White),
-            game(1, 2, Outcome::White),
-            game(2, 0, Outcome::Draw),
-            game(3, 0, Outcome::Black),
-            game(1, 3, Outcome::Draw),
-            game(3, 2, Outcome::Black),
-            game(2, 3, Outcome::Unknown),
+            game(0, 1, GameResult::WhiteWins),
+            game(1, 2, GameResult::WhiteWins),
+            game(2, 0, GameResult::Draw),
+            game(3, 0, GameResult::BlackWins),
+            game(1, 3, GameResult::Draw),
+            game(3, 2, GameResult::BlackWins),
+            game(2, 3, GameResult::Unknown),
         ];
         let table = standings(4, &games);
         let order: Vec<usize> = table.iter().map(|s| s.player).collect();
@@ -241,13 +241,13 @@ mod tests {
         assert_eq!(performance(2000.0, 0.0), 1200);
         assert_eq!(performance(2400.4, 0.75), 2593);
         assert_eq!(performance(2400.0, 0.25), 2207);
-        let table = standings(2, &[game(0, 1, Outcome::White)]);
+        let table = standings(2, &[game(0, 1, GameResult::WhiteWins)]);
         assert_eq!(table[0].performance, Some(2800));
         assert_eq!(table[1].performance, Some(1200));
         let unrated = Played {
             white_elo: None,
             black_elo: None,
-            ..game(0, 1, Outcome::Draw)
+            ..game(0, 1, GameResult::Draw)
         };
         assert_eq!(standings(2, &[unrated])[0].performance, None);
     }

@@ -116,8 +116,7 @@ pub struct GameLibraryOverview {
 pub struct UploadedGame {
     pub white: String,
     pub black: String,
-    /// `1-0`, `0-1`, `1/2-1/2` or `*`.
-    pub result: String,
+    pub result: GameResult,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub event: Option<String>,
     /// As the PGN dates it (`2026.11.02`, or with `??` for what is unknown).

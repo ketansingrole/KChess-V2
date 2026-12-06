@@ -8,6 +8,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::LichessId;
 use kchess_contracts::types::{
     BroadcastGame, BroadcastSection, BroadcastSummary, BroadcastTourDetail, BroadcastUpdate,
+    GameResult,
 };
 use kchess_domain::variant::Setup;
 use kchess_ui_app::live::Live;
@@ -173,11 +174,11 @@ fn result_text(game: &BroadcastGame) -> String {
     if game.ongoing {
         return "Live".into();
     }
-    match game.result.as_str() {
-        "1-0" => "White won · 1–0".into(),
-        "0-1" => "Black won · 0–1".into(),
-        "1/2-1/2" => "Draw · ½–½".into(),
-        other => other.to_string(),
+    match game.result {
+        GameResult::WhiteWins => "White won · 1–0".into(),
+        GameResult::BlackWins => "Black won · 0–1".into(),
+        GameResult::Draw => "Draw · ½–½".into(),
+        GameResult::Unknown => GameResult::Unknown.to_string(),
     }
 }
 
@@ -446,7 +447,7 @@ mod tests {
 
     use shakmaty::Color;
 
-    use super::{Clocks, result_text, shows_load_error, status_line, timing};
+    use super::{Clocks, GameResult, result_text, shows_load_error, status_line, timing};
     use kchess_contracts::types::{BroadcastGame, BroadcastSection, BroadcastSummary, WatchPlayer};
 
     fn board(ongoing: bool, result: &str) -> BroadcastGame {
@@ -460,7 +461,7 @@ mod tests {
             name: "A - B".into(),
             white: player("A"),
             black: player("B"),
-            result: result.into(),
+            result: GameResult::from_key(result).unwrap(),
             start_fen: String::new(),
             moves: Vec::new(),
             fen: String::new(),

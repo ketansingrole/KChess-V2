@@ -13,6 +13,7 @@ use crate::js;
 use crate::misc::constants::NotificationKind;
 use crate::named::Named;
 use crate::records::games::GameStatus;
+use crate::result::GameResult;
 use crate::variant::Variant;
 
 /// The days per move Lichess allows.
@@ -128,7 +129,7 @@ impl Run<'_> {
         self.effect(Effect::ResetView);
         let m = &mut self.m;
         m.online_moves = Vec::new();
-        m.online_result = String::new();
+        m.online_result = None;
         m.opponent_gone = false;
         m.claim_at = None;
         m.draw_offer = Offer::None;
@@ -156,14 +157,12 @@ impl Run<'_> {
         self.m.online_phase = GamePhase::Finished;
         self.m.online_status = outcome_line(winner, reason, self.m.online_color);
         let aborted = reason.known().is_some_and(GameStatus::aborted);
-        self.m.online_result = match winner {
-            Some(Color::White) => "1-0",
-            Some(Color::Black) => "0-1",
-            // An aborted game has no result; any other undecided finish is a draw.
-            None if aborted => "*",
-            None => "1/2-1/2",
-        }
-        .into();
+        // An aborted game has no result; any other undecided finish is a draw.
+        self.m.online_result = Some(if winner.is_none() && aborted {
+            GameResult::Unknown
+        } else {
+            GameResult::won_by(winner)
+        });
         self.m.draw_offer = Offer::None;
         self.m.takeback_offer = Offer::None;
         self.m.claim_at = None;

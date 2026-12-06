@@ -41,6 +41,7 @@ use kchess_domain::color::Color;
 use kchess_domain::named::Named;
 use kchess_domain::perf::{Perf, Speed};
 use kchess_domain::records::games::GameStatus;
+use kchess_domain::result::GameResult;
 
 /// The most games one sync keeps walking back through.
 pub(crate) const MAX_GAMES: usize = 5000;
@@ -1369,7 +1370,8 @@ fn finished_pgn(pgn: &str) -> bool {
     pgn.lines()
         .take_while(|line| line.starts_with('['))
         .find_map(|line| line.strip_prefix("[Result \"")?.strip_suffix("\"]"))
-        .is_some_and(|result| matches!(result, "1-0" | "0-1" | "1/2-1/2"))
+        .and_then(GameResult::from_key)
+        .is_some_and(GameResult::is_decided)
 }
 
 #[cfg(test)]

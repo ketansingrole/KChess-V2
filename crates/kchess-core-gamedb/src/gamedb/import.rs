@@ -24,8 +24,9 @@ use crate::store::sql::{Sql as _, transaction};
 use kchess_contracts::check::PgnPacking;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::DatabaseSource;
-use kchess_domain::gamedb::{self, Outcome, Stored};
+use kchess_domain::gamedb::{self, Stored};
 use kchess_domain::pgn::{PgnItem, PgnReader};
+use kchess_domain::result::GameResult;
 
 /// Games written to the file in one transaction.
 const BATCH: u64 = 5_000;
@@ -570,7 +571,7 @@ fn index_game(
 /// What the indexes count of a game, as its row in `games` holds it.
 pub(crate) struct Indexed<'a> {
     pub id: i64,
-    pub outcome: Outcome,
+    pub outcome: GameResult,
     pub rating: Option<u16>,
     pub date: u32,
     pub fen: Option<&'a str>,
@@ -586,7 +587,7 @@ pub(crate) fn index_moves(
     depth: u32,
 ) -> Result<()> {
     // An unfinished game counts in no result, so the tree leaves it out, as Lichess's does.
-    if game.outcome == Outcome::Unknown {
+    if game.outcome == GameResult::Unknown {
         return Ok(());
     }
     let Some(start) = gamedb::start_of(game.fen) else {

@@ -9,7 +9,8 @@ use super::search;
 use crate::store::sql::Sql as _;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{GameDbOpening, GameDbPlayerReport, GameDbRating, GameDbRecord};
-use kchess_domain::gamedb::{self, Outcome};
+use kchess_domain::gamedb;
+use kchess_domain::result::GameResult;
 use kchess_domain::rules;
 
 /// The openings listed for each colour, the most played first.
@@ -55,13 +56,13 @@ pub(super) fn first_moves(fen: Option<&str>, moves: &[u8]) -> Vec<String> {
         .collect()
 }
 
-fn count(record: &mut GameDbRecord, outcome: Outcome, white: bool) {
+fn count(record: &mut GameDbRecord, outcome: GameResult, white: bool) {
     record.games += 1;
     match (outcome, white) {
-        (Outcome::Draw, _) => record.draws += 1,
-        (Outcome::White, true) | (Outcome::Black, false) => record.wins += 1,
-        (Outcome::White, false) | (Outcome::Black, true) => record.losses += 1,
-        (Outcome::Unknown, _) => {}
+        (GameResult::Draw, _) => record.draws += 1,
+        (GameResult::WhiteWins, true) | (GameResult::BlackWins, false) => record.wins += 1,
+        (GameResult::WhiteWins, false) | (GameResult::BlackWins, true) => record.losses += 1,
+        (GameResult::Unknown, _) => {}
     }
 }
 
@@ -114,7 +115,7 @@ pub(crate) fn player(db: &Connection, name: &str) -> Result<GameDbPlayerReport> 
     while let Some(row) = rows.next().sql()? {
         let game: i64 = row.get(0).sql()?;
         let white: bool = row.get(1).sql()?;
-        let outcome = Outcome::from_score(row.get(2).sql()?);
+        let outcome = GameResult::from_score(row.get(2).sql()?);
         let opening: Option<String> = row.get(3).sql()?;
         let eco: Option<String> = row.get(4).sql()?;
         let year: Option<i32> = row.get(5).sql()?;
@@ -160,7 +161,7 @@ pub(crate) fn player(db: &Connection, name: &str) -> Result<GameDbPlayerReport> 
         }
         let won = matches!(
             (outcome, white),
-            (Outcome::White, true) | (Outcome::Black, false)
+            (GameResult::WhiteWins, true) | (GameResult::BlackWins, false)
         );
         if won {
             wins.push((other.unwrap_or(0), date, game));

@@ -413,7 +413,7 @@ pub(super) fn column(stored: &Stored, name: &str) -> Option<String> {
         "Round" => or_unknown(&stored.round),
         "White" => player(&stored.white),
         "Black" => player(&stored.black),
-        "Result" => stored.outcome.header().to_string(),
+        "Result" => stored.outcome.as_str().to_string(),
         "WhiteElo" => stored.white_elo?.to_string(),
         "BlackElo" => stored.black_elo?.to_string(),
         "ECO" => stored.eco.clone()?,

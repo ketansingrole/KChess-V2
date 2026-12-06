@@ -104,7 +104,7 @@ impl WatchPage {
         let board = self.broadcasts.preview(game, cx);
         let id = game.id.clone();
         let ongoing = game.ongoing;
-        let result = game.result.clone();
+        let result = game.result;
         // The grid's estimates, while they are wanted and allowed.
         let estimate = grid_evaluations.then(|| self.broadcasts.grid_evaluation(game));
         let name = |side: Color| {
@@ -146,7 +146,7 @@ impl WatchPage {
                             crate::engine_view::eval_bar(
                                 line.as_ref(),
                                 Color::White,
-                                (!ongoing).then_some(result.as_str()),
+                                (!ongoing).then_some(result),
                             )
                             .w(px(8.)),
                         )
@@ -162,7 +162,7 @@ impl WatchPage {
                     .child(if ongoing {
                         "Live".to_string()
                     } else {
-                        result.clone()
+                        result.to_string()
                     })
                     .when_some(estimate.filter(|_| ongoing), |status, estimate| {
                         status.child(cell_eval(index, estimate))

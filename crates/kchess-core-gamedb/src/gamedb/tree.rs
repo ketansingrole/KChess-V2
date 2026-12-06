@@ -16,7 +16,7 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::store::sql::Sql as _;
 use kchess_contracts::error::{CoreError, Result};
-use kchess_domain::gamedb::Outcome;
+use kchess_domain::result::GameResult;
 
 /// What a row counts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -36,7 +36,7 @@ pub struct Stats {
 }
 
 impl Stats {
-    pub(crate) fn of(game: i64, outcome: Outcome, rating: Option<u16>, date: u32) -> Stats {
+    pub(crate) fn of(game: i64, outcome: GameResult, rating: Option<u16>, date: u32) -> Stats {
         let mut stats = Stats {
             best_game: game,
             best_elo: rating.unwrap_or(0),
@@ -45,10 +45,10 @@ impl Stats {
             ..Stats::default()
         };
         match outcome {
-            Outcome::White => stats.white = 1,
-            Outcome::Black => stats.black = 1,
-            Outcome::Draw => stats.draws = 1,
-            Outcome::Unknown => {}
+            GameResult::WhiteWins => stats.white = 1,
+            GameResult::BlackWins => stats.black = 1,
+            GameResult::Draw => stats.draws = 1,
+            GameResult::Unknown => {}
         }
         if let Some(rating) = rating {
             stats.elo_sum = u64::from(rating);
@@ -327,7 +327,7 @@ fn game_stats(db: &Connection, game: i64) -> Result<Stats> {
 fn lone_stats(game: i64, result: Option<i64>, rating: Option<i64>, date: i64) -> Stats {
     Stats::of(
         game,
-        Outcome::from_score(result),
+        GameResult::from_score(result),
         rating.and_then(|r| u16::try_from(r).ok()),
         u32::try_from(date).unwrap_or(0),
     )
@@ -450,7 +450,11 @@ mod tests {
             let entries: Vec<(u64, u16, Stats)> = (0..400)
                 .map(|game| {
                     let outcome = *rng
-                        .pick(&[Outcome::White, Outcome::Draw, Outcome::Black])
+                        .pick(&[
+                            GameResult::WhiteWins,
+                            GameResult::Draw,
+                            GameResult::BlackWins,
+                        ])
                         .unwrap();
                     let rating = rng.chance(70).then(|| 1500 + rng.below(1300) as u16);
                     let date = 20000101 + rng.below(9000) as u32;
@@ -517,7 +521,7 @@ mod tests {
         let mut builder = TreeBuilder::new(dir.path(), 2).unwrap();
         for key in 0..10 {
             builder
-                .add(key, 0, &Stats::of(1, Outcome::Draw, None, 0))
+                .add(key, 0, &Stats::of(1, GameResult::Draw, None, 0))
                 .unwrap();
         }
         let db = database(dir.path());

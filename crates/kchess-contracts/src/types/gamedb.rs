@@ -586,8 +586,7 @@ pub struct GameDbRow {
     pub white_elo: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub black_elo: Option<u32>,
-    /// `1-0`, `0-1`, `1/2-1/2` or `*`.
-    pub result: String,
+    pub result: GameResult,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub event: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

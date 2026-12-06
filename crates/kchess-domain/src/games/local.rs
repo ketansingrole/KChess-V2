@@ -9,6 +9,7 @@ use super::{Board, Clock, Clocking, Outcome, Setup, Times};
 use crate::js;
 use crate::misc::constants::HistoryKind;
 use crate::records::games::GameEnd;
+use crate::result::GameResult;
 
 /// Its PGN's `Event`.
 pub const EVENT: &str = "Over the board (KChess)";
@@ -365,7 +366,7 @@ impl LocalGame {
             moves: self.state.moves.clone(),
             white: "White".into(),
             black: "Black".into(),
-            result: Outcome::tag(self.outcome()).into(),
+            result: GameResult::from(self.outcome()),
             reason: result.map_or_else(|| "In progress".to_string(), |r| r.reason.clone()),
             time_control,
             clock_summary: None,
@@ -412,8 +413,11 @@ mod tests {
         game.resign(Color::White);
         assert!(game.over());
         assert_eq!(game.result().unwrap().winner, Some(Color::Black));
-        assert_eq!(Outcome::tag(game.outcome()), "0-1");
-        assert_eq!(Outcome::tag(game.outcome()), game.archive_snapshot().result);
+        assert_eq!(GameResult::from(game.outcome()).as_str(), "0-1");
+        assert_eq!(
+            GameResult::from(game.outcome()),
+            game.archive_snapshot().result
+        );
     }
 
     /// A flag falls only when the time is up, and the snapshots describe the finished game.

@@ -240,6 +240,7 @@ impl Clocking {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::result::GameResult;
 
     /// The board says where its moves lead: the position, a mate's winner and a repetition.
     #[test]
@@ -267,9 +268,15 @@ mod tests {
             Some(Outcome::Wins(Color::Black)),
             Some(Outcome::Draw),
         ] {
-            assert_eq!(Outcome::from_tag(Outcome::tag(outcome)), outcome);
+            assert_eq!(GameResult::from(outcome).outcome(), outcome);
         }
-        assert_eq!(Outcome::tag(Outcome::of(true, None)), "1/2-1/2");
-        assert_eq!(Outcome::tag(Outcome::of(false, Some(Color::White))), "*");
+        assert_eq!(
+            GameResult::from(Outcome::of(true, None)).as_str(),
+            "1/2-1/2"
+        );
+        assert_eq!(
+            GameResult::from(Outcome::of(false, Some(Color::White))).as_str(),
+            "*"
+        );
     }
 }
