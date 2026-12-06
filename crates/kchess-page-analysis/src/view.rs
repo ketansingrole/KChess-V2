@@ -1,6 +1,7 @@
 //! The analysis board drawn: the board with its bars, the move list, the engine and tools
 //! beside it, and the controls under it.
 
+use super::position::{game_over, result_of};
 use super::*;
 use crate::prefs::ViewPreference;
 use kchess_ui_nav::link::{Link, follow};
