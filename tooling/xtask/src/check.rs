@@ -33,7 +33,7 @@ const UI_FLOORS: [(&str, f64); 3] = [("lines", 58.0), ("regions", 60.0), ("funct
 /// others' in the total: a point under what it measured on 2026-12-06 (the same run as
 /// `UI_FLOORS`), which leaves room for a run's noise and none for a page's tests to go. Every UI
 /// crate has one (`every_ui_crate_has_a_floor_of_its_own`). Ratchet each as its tests grow.
-const UI_CRATE_FLOORS: [(&str, f64); 27] = [
+const UI_CRATE_FLOORS: [(&str, f64); 28] = [
     ("kchess-page-analysis", 42.0),
     ("kchess-page-books", 90.0),
     ("kchess-page-computer", 75.0),
@@ -44,7 +44,7 @@ const UI_CRATE_FLOORS: [(&str, f64); 27] = [
     ("kchess-page-home", 42.0),
     ("kchess-page-insights", 83.0),
     ("kchess-page-local", 46.0),
-    ("kchess-page-online", 18.0),
+    ("kchess-page-online", 80.0),
     ("kchess-page-openings", 88.0),
     ("kchess-page-players", 87.0),
     ("kchess-page-practice", 43.0),
@@ -58,6 +58,7 @@ const UI_CRATE_FLOORS: [(&str, f64); 27] = [
     ("kchess-ui-app", 84.0),
     ("kchess-ui-audio", 59.0),
     ("kchess-ui-board", 72.0),
+    ("kchess-ui-data", 25.0),
     ("kchess-ui-explorer", 39.0),
     ("kchess-ui-nav", 74.0),
     ("kchess-ui-reader", 75.0),
