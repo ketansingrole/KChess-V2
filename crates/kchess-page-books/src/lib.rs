@@ -256,6 +256,11 @@ impl BooksPage {
                     _ => {}
                 },
             ),
+            // A live Lichess game holds engine help back the moment it starts, on screen too:
+            // the search stops and its arrows go; once it is over, the engine follows again.
+            cx.observe(&kchess_ui_board::live_game::handle(cx), |this, _, cx| {
+                this.engine_changed(cx)
+            }),
             // The board's size follows the dividers as they are dragged.
             cx.observe(&split, |_, _, cx| cx.notify()),
             cx.observe(&stack, |_, _, cx| cx.notify()),
