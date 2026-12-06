@@ -2,6 +2,7 @@
 
 use kchess_contracts::types::Judgment;
 
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::*;
 
 use crate::AnalysisPage;
@@ -22,6 +23,7 @@ pub(crate) fn eval_chart(
     let measured = bounds_cell.clone();
     div()
         .id("eval-chart")
+        .test_support()
         .role(Role::Image)
         .aria_label("Evaluation chart")
         .w_full()
