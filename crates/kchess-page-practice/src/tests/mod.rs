@@ -5,12 +5,13 @@
 
 mod drills;
 mod guess;
+mod repertoire;
 
 use std::time::Duration;
 
 use gpui_kit::Pixels;
 use kchess_contracts::calls;
-use kchess_contracts::types::{RunKind, RunSaved, RunSummary};
+use kchess_contracts::types::{Library, RunKind, RunSaved, RunSummary};
 use kchess_ui_board::testing::{PageWindow, Started};
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::{PageTab as _, PageView as _};
@@ -57,6 +58,16 @@ pub(super) fn open(
     tab: Tab,
     script: impl FnOnce(&kchess_ui_app::scripted::Script),
 ) -> Practice {
+    open_with(cx, tab, &Library::default(), script)
+}
+
+/// `open`, with the studies and the rest of `library` saved.
+pub(super) fn open_with(
+    cx: &mut gpui_kit::TestAppContext,
+    tab: Tab,
+    library: &Library,
+    script: impl FnOnce(&kchess_ui_app::scripted::Script),
+) -> Practice {
     let (mut app, core) = Started::scripted(cx);
     core.answer::<calls::SetViewPreference>(())
         .on::<calls::RunSummary>(|call| Ok(summary(call.kind, "none", 0.)))
@@ -68,7 +79,7 @@ pub(super) fn open(
         });
     script(&core);
     app.with_window(|_, cx| {
-        crate::studies::init(&Default::default(), cx);
+        crate::studies::init(library, cx);
         tab.store(cx);
     });
     app.cx().run_until_parked();
