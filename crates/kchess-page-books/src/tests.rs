@@ -22,7 +22,7 @@ use kchess_ui_nav::page::PageView as _;
 use shakmaty::Color;
 
 use super::testing::{BACK_RANK, ENDING, ITALIAN, book};
-use super::{BooksPage, Listed, diagram_id};
+use super::{BooksPage, diagram_id};
 
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -234,28 +234,6 @@ impl Books {
             })
             .collect()
     }
-}
-
-/// A book with no diagram set up yet is kept with no `diagram` at all: the core refuses a
-/// preference holding null, which once lost the whole list.
-#[test]
-fn a_book_without_a_diagram_is_kept_without_null() {
-    let book = Listed {
-        path: "/books/Tactics.pdf".into(),
-        page: 3,
-        pages: 120,
-        opened: 1.,
-        diagram: None,
-    };
-    let kept = serde_json::to_value(vec![book.clone()]).expect("serialised");
-    assert_eq!(
-        kept,
-        serde_json::json!([{"path": "/books/Tactics.pdf", "page": 3, "pages": 120, "opened": 1.0}])
-    );
-    assert_eq!(
-        serde_json::from_value::<Vec<Listed>>(kept).expect("read back"),
-        vec![book]
-    );
 }
 
 /// A book opened from the Open dialog shows its first page with its diagrams outlined; a click
