@@ -494,7 +494,10 @@ async fn bob_challenges(
     }
 }
 
-fn simulate(seed: u64, rng: &mut Rng, games: Games) {
+/// Runs one seed and returns what Lichess was asked, when and with what answer, and what the
+/// player did: the same for every run of the seed.
+fn simulate(seed: u64, rng: &mut Rng, games: Games) -> String {
+    let mut trace = String::new();
     paused(async {
         let started = Instant::now();
         let sim = SimLichess::new(seed).with_outgoing(vec![SCHOLAR.to_vec(); EPISODES]);
@@ -585,7 +588,21 @@ fn simulate(seed: u64, rng: &mut Rng, games: Games) {
         )
         .await;
         profile.core.close().await;
+        let asked: Vec<_> = sim
+            .seen()
+            .iter()
+            .map(|seen| {
+                (
+                    seen.method.clone(),
+                    seen.path.clone(),
+                    seen.at - started,
+                    seen.status,
+                )
+            })
+            .collect();
+        trace = format!("{asked:?}, {:?}", run.steps);
     });
+    trace
 }
 
 #[test]
@@ -628,6 +645,24 @@ fn challenge_failures_found_past_the_first_hundred_seeds_stay_fixed() {
         let derived = rng.next_u64();
         simulate(derived, &mut rng, Games::Mixed);
     }
+}
+
+/// A seed runs the same however many runs the process made before it. Lichess's 429 cooldowns
+/// were timed from a start the first runtime took for the whole process: once seed 0 had set it
+/// late on its clock, seed 41's runtime, started after it, read its own clock as before that
+/// start, and a cooldown there lasted as long as the real time between the runtimes made it.
+/// Seed 41 ran otherwise after the seeds before it than alone, and failed on a loaded machine.
+#[test]
+fn a_seed_runs_the_same_after_other_seeds() {
+    // As `random::check` runs seed `seed`.
+    let run = |seed| {
+        let mut rng = Rng::new(seed);
+        let derived = rng.next_u64();
+        simulate(derived, &mut rng, Games::Correspondence)
+    };
+    run(0);
+    let first = run(41);
+    assert!(run(41) == first, "seed 41 ran otherwise the second time");
 }
 
 /// A correspondence seed past the first fifty that found a failure, replayed every run: a

@@ -189,8 +189,9 @@ pub struct PositionExplorer {
     databases: Entity<SelectState<Vec<Choice>>>,
     /// The databases the select lists, by id and name: an import's progress changes nothing.
     listed: Vec<(String, String)>,
-    /// The game database the result shown was looked up in: its games open from there.
-    result_database: Option<String>,
+    /// The settings the result shown was looked up with: its heading names their player and
+    /// side, and a game database's games open from the database they name.
+    looked_up: Prefs,
     /// The variant whose games are looked up; None is standard chess.
     variant: Option<Variant>,
     lookup_task: Option<Task<()>>,
@@ -329,7 +330,7 @@ impl PositionExplorer {
             db_player,
             databases,
             listed: Vec::new(),
-            result_database: None,
+            looked_up: Prefs::default(),
             variant: None,
             lookup_task: None,
             follow_task: None,
@@ -590,7 +591,6 @@ impl PositionExplorer {
         }
         let request = self.epoch.start();
         let prefs = self.shown_prefs(cx);
-        let database = (prefs.kind == PositionLookupKind::Database).then(|| prefs.database.clone());
         // Replaced by a newer lookup (`lookup_task`), it is dropped, which stops it in the core:
         // a game database's lookup may replay a million games.
         let call = cx.global::<AppCore>().lookup(calls::PositionLookup {
@@ -602,6 +602,7 @@ impl PositionExplorer {
         self.failure = None;
         self.refused.asking();
         cx.notify();
+        let looked_up = prefs;
         self.lookup_task = Some(cx.spawn(async move |this, cx| {
             let outcome = call.await;
             this.update(cx, |this, cx| {
@@ -614,7 +615,7 @@ impl PositionExplorer {
                 match outcome {
                     Ok(data) => {
                         this.result = Some(data);
-                        this.result_database = database;
+                        this.looked_up = looked_up;
                         this.prune_previews();
                     }
                     Err(cause) => {
@@ -655,7 +656,7 @@ impl PositionExplorer {
                 })
                 .boxed_local(),
             Some(PositionLookupKind::Database) => {
-                let database = self.result_database.clone().unwrap_or_default();
+                let database = self.looked_up.database.clone();
                 match id.parse::<u64>() {
                     Ok(game) => core
                         .request(calls::GameDbGame {
@@ -789,8 +790,11 @@ impl PositionExplorer {
         )
     }
 
-    fn heading(&self, result: &PositionLookup, prefs: &Prefs, cx: &App) -> String {
+    /// The result's heading, naming what it was looked up for: a player's name and side typed
+    /// since are not yet looked up.
+    fn heading(&self, result: &PositionLookup, cx: &App) -> String {
         let saved = &result.saved;
+        let prefs = &self.looked_up;
         if let Some(opening) = &saved.opening
             && self.layout == Layout::List
         {
@@ -811,10 +815,7 @@ impl PositionExplorer {
             }
             PositionLookupKind::Opening => "Lichess games".into(),
             PositionLookupKind::Database => {
-                let name = self
-                    .result_database
-                    .as_deref()
-                    .and_then(|id| Self::database_name(id, cx));
+                let name = Self::database_name(&prefs.database, cx);
                 database_heading(name, &prefs.db_player)
             }
         }

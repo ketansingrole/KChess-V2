@@ -56,6 +56,9 @@ mod lists;
 mod live;
 mod remote_image;
 
+#[cfg(test)]
+mod page_tests;
+
 use broadcasts::Broadcasts;
 use live::Live;
 

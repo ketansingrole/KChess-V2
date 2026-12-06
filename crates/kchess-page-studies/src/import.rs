@@ -86,6 +86,8 @@ pub(super) struct ImportStudy {
     name: Entity<InputState>,
     text: Entity<TextareaState>,
     error: Option<SharedString>,
+    /// The study is being saved: Import again would save it a second time.
+    saving: bool,
     _subscription: Subscription,
 }
 
@@ -104,11 +106,15 @@ impl ImportStudy {
             name,
             text,
             error: None,
+            saving: false,
             _subscription: subscription,
         }
     }
 
     fn run(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.saving {
+            return;
+        }
         let text = self.text.read(cx).value().trim().to_string();
         let chapters = match import_chapters(&text) {
             Ok(chapters) => chapters,
@@ -137,10 +143,14 @@ impl ImportStudy {
                 .collect(),
             id: None,
         });
+        self.saving = true;
+        self.error = None;
+        cx.notify();
         cx.spawn_in(window, async move |this, cx| {
             let result = answer.await;
             this.update_in(cx, |this, window, cx| match result {
                 Ok(result) => {
+                    this.saving = false;
                     library.update(cx, |library, cx| {
                         library.apply(&result);
                         cx.notify();
@@ -159,6 +169,7 @@ impl ImportStudy {
                 }
                 Err(cause) => {
                     crate::log::write(Level::Warn, "studies", &format!("Import failed: {cause}"));
+                    this.saving = false;
                     this.error = Some(cause.into());
                     cx.notify();
                 }
@@ -197,7 +208,7 @@ impl Render for ImportStudy {
                     Button::new("import-run")
                         .primary()
                         .label("Import")
-                        .disabled(empty)
+                        .disabled(empty || self.saving)
                         .on_click(cx.listener(|this, _, window, cx| this.run(window, cx)))
                         .into_any_element(),
                 ],

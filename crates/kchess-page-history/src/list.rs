@@ -159,6 +159,10 @@ impl HistoryPage {
             .filter(|(_, outcome)| self.filter.shows(outcome))
             .collect();
         let nothing_shown = shown.is_empty();
+        // Clock sessions have no moves to save: a list of only those has nothing to export.
+        let nothing_to_export = shown
+            .iter()
+            .all(|(game, _)| game.source == HistoryKind::Clock);
         let pages = page_count(shown.len());
         let current = self.page.min(pages - 1);
         let narrow = self.narrow();
@@ -205,7 +209,7 @@ impl HistoryPage {
                             .icon(icon("download"))
                             .label("Export")
                             .tooltip("Save the games listed as one PGN file")
-                            .disabled(nothing_shown)
+                            .disabled(nothing_to_export)
                             .on_click(cx.listener(|this, _, _, cx| this.export_shown(cx))),
                     ),
             )
