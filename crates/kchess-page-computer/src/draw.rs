@@ -267,7 +267,7 @@ impl ComputerPage {
                             .w_full()
                             .icon(icon("plus"))
                             .label("New game")
-                            .tooltip_with_action("New game", &crate::menu::New, None)
+                            .tooltip_with_action("New game", &kchess_ui_nav::page::New, None)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.ask(Question::NewGame, window, cx)
                             })),
@@ -308,14 +308,14 @@ impl ComputerPage {
             }),
         );
         let entry = widgets::move_entry(&self.moves.input, interactive, palette);
-        let (voice, voice_line) = crate::voice::moves::board_bar(
+        let (voice, voice_line) = kchess_ui_board::voice::moves::board_bar(
             &self.voice,
             cx.entity().downgrade(),
-            crate::voice::moves::Access {
+            kchess_ui_board::voice::moves::Access {
                 write: |this: &mut Self| &mut this.voice,
                 play: |this: &mut Self, uci, _, cx| this.play(uci, cx),
             },
-            crate::voice::moves::BoardBar {
+            kchess_ui_board::voice::moves::BoardBar {
                 id: "computer-voice",
                 hint: "Say “E four”, “Knight F three”, or “take back”",
                 active: self.voice_taking(),

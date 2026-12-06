@@ -13,9 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use shakmaty::Color;
 
-use crate::assets::icon;
 use crate::board::{BoardState, ChessBoard};
-use crate::core::AppCore;
 use crate::game::chess960;
 use crate::game_db::GameDbHandle;
 use crate::theme::Palette;
@@ -27,6 +25,8 @@ use kchess_domain::games::Clock;
 use kchess_domain::games::computer::{Opponent, Sparring};
 use kchess_domain::games::human;
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui::icon;
+use kchess_ui_app::core::AppCore;
 use kchess_ui_app::log::ResultExt as _;
 
 const INITIAL_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -49,7 +49,7 @@ fn fairy_variants() -> impl Iterator<Item = Variant> {
 
 /// What the dialog starts: the setup, the clock, the player's side, Stockfish's level and who the
 /// computer plays as.
-pub struct Chosen {
+pub(crate) struct Chosen {
     pub setup: Setup,
     pub clock: Option<Clock>,
     pub color: Color,
@@ -57,7 +57,7 @@ pub struct Chosen {
     pub opponent: Opponent,
 }
 
-pub struct GameOptions {
+pub(crate) struct GameOptions {
     start: Start,
     variant: Entity<SelectState<Vec<SharedString>>>,
     /// The variant game's position, when not its usual start.
@@ -83,7 +83,7 @@ pub struct GameOptions {
 type OnStart = Box<dyn Fn(Chosen, &mut Window, &mut App)>;
 
 /// The current game's options, to open on.
-pub struct Current {
+pub(crate) struct Current {
     pub setup: Setup,
     pub clock: Option<Clock>,
     pub color: Color,
@@ -92,7 +92,7 @@ pub struct Current {
 }
 
 impl GameOptions {
-    pub fn new(
+    pub(crate) fn new(
         current: Current,
         levels: (Vec<String>, Vec<SharedString>),
         on_start: impl Fn(Chosen, &mut Window, &mut App) + 'static,
@@ -716,7 +716,7 @@ impl Render for GameOptions {
 }
 
 /// Open the dialog over the window.
-pub fn open(options: Entity<GameOptions>, window: &mut Window, cx: &mut App) {
+pub(crate) fn open(options: Entity<GameOptions>, window: &mut Window, cx: &mut App) {
     crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
         dialog
             .title("New game against Stockfish")

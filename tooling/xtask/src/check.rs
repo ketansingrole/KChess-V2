@@ -1576,6 +1576,7 @@ checksum = "aa"
             Selection::Packages(vec![
                 APP.to_string(),
                 "kchess-page-analysis".to_string(),
+                "kchess-page-computer".to_string(),
                 "kchess-page-database".to_string(),
                 "kchess-page-editor".to_string(),
                 "kchess-page-friends".to_string(),
@@ -1722,6 +1723,7 @@ checksum = "aa"
                 "kchess-ui-explorer",
                 "kchess-ui-reader",
                 "kchess-page-analysis",
+                "kchess-page-computer",
                 "kchess-page-puzzles",
                 "kchess-page-history",
                 "kchess-page-insights",
@@ -1802,7 +1804,7 @@ checksum = "aa"
             expected.extend(["-p", package]);
         }
         assert_eq!(args[..expected.len()], expected[..]);
-        assert_eq!(expected.len(), 2 + 2 * 23);
+        assert_eq!(expected.len(), 2 + 2 * 24);
         assert!(!args.contains(&"--workspace"), "{args:?}");
         assert!(!args.contains(&APP), "{args:?}");
         assert!(args.ends_with(&["--output-path", "ui.json"]), "{args:?}");
