@@ -23,8 +23,8 @@ they scored the same dimension, the row gives both.
 
 Scored again on 2026-12-06, `main` at 332918d, by an independent review that measured every row
 afresh from the sources and CI's history (2026-12-04's baseline: 7/8, 7/6, 5.5/6.5, 6/8.5,
-8.5/8.5, 8/7, 7.5, 9, 7/6.5). Open pull requests are not counted: #829 (per-crate UI coverage
-floors) and #832 (`kchess-ui-data`) each raise a row once they land.
+8.5/8.5, 8/7, 7.5, 9, 7/6.5). #829 (per-crate UI coverage floors) landed after it, and #832
+(`kchess-ui-data`) is open: score Testability and Modularity again once both are on `main`.
 
 ## What holds it up
 
@@ -43,7 +43,7 @@ floors) and #832 (`kchess-ui-data`) each raise a row once they land.
   branches on our own error text. The GPUI rules, a failure dropped, an update ignored and an
   answer written back unguarded are lints over the syntax (`tooling/xtask/src/gpui_lints.rs`).
 - Coverage: the headless crates measure 95.33% of lines against a floor of 95; the UI crates
-  58.85% against 50 (58 once #829 lands, with a floor for each crate). Every CI job has a time
+  58.85% against 58 (#829), and each UI crate against a floor of its own. Every CI job has a time
   limit, and nothing is retried.
 - Deterministic simulation covers Lichess (`crates/kchess-core/tests/core/simulation/`). Page
   tests run on the scripted core, which decides the order of answers.
