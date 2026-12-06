@@ -83,17 +83,20 @@ pub struct HeldAnswers {
 #[cfg(any(test, feature = "test-support"))]
 impl HeldAnswers {
     /// Calls sent from now on are answered as usual; the ones held stay held.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn stop_holding(&self) {
         held(&self.held).take();
     }
 
     /// The calls held so far: a test waits for one the app sends only after another answer.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn held(&self) -> usize {
         let holding = usize::from(held(&self.held).is_some());
         self.release.receiver_count() - holding
     }
 
     /// The answers held reach the app.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn release(self) {}
 }
 
@@ -201,6 +204,7 @@ impl CoreBridge {
     }
 
     /// This app's connection on the core: `origin` of its own writes in `profile:changed`.
+    #[doc(hidden)]
     pub fn connection(&self) -> u64 {
         #[cfg(any(test, feature = "test-support"))]
         if self.script.is_some() {
@@ -306,7 +310,7 @@ impl CoreBridge {
 
     /// `request` for a lookup a newer one replaces: dropped before its answer, it cancels the
     /// call in the core rather than leaving it to run for nobody.
-    pub fn lookup<C: CoreCall + Send + 'static>(
+    pub(crate) fn lookup<C: CoreCall + Send + 'static>(
         &self,
         call: C,
     ) -> impl Future<Output = Result<C::Answer, CoreError>> + 'static + use<C>
@@ -335,6 +339,7 @@ impl CoreBridge {
     /// has not yet been given (only while tests delay them): none while it waits on nothing. The
     /// end-to-end tests let real time pass for the core's threads only while some are
     /// (`Harness::settle`).
+    #[doc(hidden)]
     pub fn waiting(&self) -> usize {
         self.calls() + self.delivering.load(Ordering::SeqCst)
     }
@@ -444,7 +449,7 @@ impl CoreBridge {
     /// Done with the core: an embedded one cancels its work and releases the profile, waiting at
     /// most a few seconds; the shared core closes on its own once no window uses it.
     #[track_caller]
-    pub fn close(&self) {
+    pub(crate) fn close(&self) {
         crate::slow_calls::call("the core closing (AppCore::close)");
         #[cfg(any(test, feature = "test-support"))]
         if self.script.is_some() {
@@ -627,14 +632,14 @@ fn run_on<T: Send + 'static, W: Future<Output = Result<T, CoreError>> + Send + '
 /// Orders a surface's reads of the profile : only the newest
 /// read is shown, and one started before a local change is read again rather than shown over it.
 #[derive(Default)]
-pub struct Reads {
+pub(crate) struct Reads {
     latest: u64,
     edits: u64,
 }
 
 /// A read in flight: which one it was, and the local changes made before it started.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Read {
+pub(crate) struct Read {
     id: u64,
     edits: u64,
 }
@@ -642,11 +647,11 @@ pub struct Read {
 /// The local changes made by some moment: a change whose answer carries the data too (a sync's)
 /// was sent then, and a change shown since makes that answer out of date.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Edits(u64);
+pub(crate) struct Edits(u64);
 
 /// What to do with a read's answer.
 #[derive(Debug, PartialEq, Eq)]
-pub enum Answer {
+pub(crate) enum Answer {
     Show,
     /// A newer read was started: drop this one.
     Superseded,
@@ -655,7 +660,7 @@ pub enum Answer {
 }
 
 impl Reads {
-    pub fn start(&mut self) -> Read {
+    pub(crate) fn start(&mut self) -> Read {
         self.latest += 1;
         Read {
             id: self.latest,
@@ -664,22 +669,22 @@ impl Reads {
     }
 
     /// A local change was made (sent to the core, or shown before it is).
-    pub fn edited(&mut self) {
+    pub(crate) fn edited(&mut self) {
         self.edits += 1;
     }
 
     /// The local changes so far, for `edited_since`. Unlike `start`, it leaves the reads in
     /// flight current.
-    pub fn edits(&self) -> Edits {
+    pub(crate) fn edits(&self) -> Edits {
         Edits(self.edits)
     }
 
     /// Whether a local change was made since `before`.
-    pub fn edited_since(&self, before: Edits) -> bool {
+    pub(crate) fn edited_since(&self, before: Edits) -> bool {
         self.edits != before.0
     }
 
-    pub fn answer(&self, read: Read) -> Answer {
+    pub(crate) fn answer(&self, read: Read) -> Answer {
         if read.id != self.latest {
             Answer::Superseded
         } else if read.edits != self.edits {
@@ -694,7 +699,7 @@ impl Reads {
 /// `docs/shared-core.md`), and after reconnecting to the core, which did not report what changed
 /// meanwhile; this app's own writes are ignored. For as long as the app runs; a page keeps
 /// `profile_changes` with its other subscriptions.
-pub fn on_profile_change(
+pub(crate) fn on_profile_change(
     cx: &mut App,
     areas: &'static [ProfileArea],
     reload: impl Fn(&mut App) + 'static,

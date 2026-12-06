@@ -40,6 +40,7 @@ struct Shown {
 
 /// What to draw (`ImageOptions`).
 #[derive(Clone)]
+#[doc(hidden)]
 pub struct ImageOptions {
     pub setup: kchess_domain::variant::Setup,
     pub moves: Vec<String>,
@@ -444,6 +445,7 @@ fn rotated_text(
 }
 
 /// The picture of the position after `ply` moves, as `position_png` encodes it.
+#[doc(hidden)]
 pub fn position_image(options: &ImageOptions, ply: usize) -> Result<RgbaImage, String> {
     let paint = painter(options)?;
     let shown = positions(options, ply)?
@@ -453,6 +455,7 @@ pub fn position_image(options: &ImageOptions, ply: usize) -> Result<RgbaImage, S
 }
 
 /// A PNG of the position after `ply` moves.
+#[doc(hidden)]
 pub fn position_png(options: &ImageOptions, ply: usize) -> Result<Vec<u8>, String> {
     let frame = position_image(options, ply)?;
     let mut out = Vec::new();
@@ -469,7 +472,7 @@ pub fn position_png(options: &ImageOptions, ply: usize) -> Result<Vec<u8>, Strin
 
 /// An animated GIF of the whole game; `delay` is the time per move in hundredths of a second.
 /// `progress` hears each frame drawn; setting `cancel` stops it.
-pub fn game_gif(
+pub(crate) fn game_gif(
     options: &ImageOptions,
     delay: u32,
     cancel: &AtomicBool,

@@ -12,6 +12,7 @@
 // profile's log file). Debug builds keep the console for `cargo run` output.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;

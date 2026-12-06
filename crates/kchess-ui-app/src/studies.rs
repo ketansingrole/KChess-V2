@@ -388,7 +388,7 @@ impl StudyLibrary {
 
     /// Wait for every command sent so far, the refused chapter saves tried again: with why a
     /// chapter's moves are still not saved, if any.
-    pub fn flushed(&self) -> BoxedSave {
+    pub(crate) fn flushed(&self) -> BoxedSave {
         self.writes.flushed()
     }
 

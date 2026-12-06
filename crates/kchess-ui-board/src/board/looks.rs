@@ -51,7 +51,7 @@ fn hex<'de, D: serde::Deserializer<'de>>(from: D) -> Result<u32, D::Error> {
 
 impl Surface {
     /// The image's path among the assets (`boards/wood.jpg`), for a textured board.
-    pub fn image_path(&self) -> Option<String> {
+    pub(crate) fn image_path(&self) -> Option<String> {
         match self {
             Self::Image(image) => Some(format!("boards/{image}")),
             Self::Colors { .. } => None,
@@ -61,6 +61,7 @@ impl Surface {
 
 /// Whether the square at `column`, `row` from the viewer's top left is dark: the corners at the
 /// viewer's bottom left and top right are, from either side.
+#[doc(hidden)]
 pub fn dark_square(column: u32, row: u32) -> bool {
     (column + row) % 2 == 1
 }
@@ -68,7 +69,7 @@ pub fn dark_square(column: u32, row: u32) -> bool {
 /// The squares of a drawn board in `bounds`: the light colour over all of it, the dark squares
 /// over that, each corner square taking the board's own `corners`, so they stay concentric with
 /// what holds it. Edges fall on whole device pixels, so no square blurs into its neighbour.
-pub fn paint_squares(
+pub(crate) fn paint_squares(
     bounds: gpui_kit::Bounds<gpui_kit::Pixels>,
     light: u32,
     dark: u32,
@@ -135,7 +136,7 @@ pub fn surface(
 
 /// The 32 dark squares by column and row, each with the board's corners it rounds: the dark
 /// squares at the top right and bottom left take those corners, the rest none.
-pub fn dark_squares(
+pub(crate) fn dark_squares(
     board: gpui_kit::Corners<gpui_kit::Pixels>,
 ) -> impl Iterator<Item = (u32, u32, gpui_kit::Corners<gpui_kit::Pixels>)> {
     (0..8u32).flat_map(move |row| {
@@ -181,7 +182,7 @@ static LOOKS: LazyLock<Looks> = LazyLock::new(|| match serde_json::from_str(LOOK
 
 /// How long a piece slides for the Settings choice (`animationMs`): `none`, `fast`, `normal`,
 /// `slow`.
-pub fn animation_ms(choice: &str) -> f64 {
+pub(crate) fn animation_ms(choice: &str) -> f64 {
     LOOKS.animation_ms.get(choice).copied().unwrap_or(250.)
 }
 
@@ -196,6 +197,7 @@ pub fn piece_sets() -> &'static [PieceSet] {
 }
 
 /// The board look `id`, or the default one.
+#[doc(hidden)]
 pub fn board(id: &str) -> &'static BoardLook {
     LOOKS
         .boards
@@ -309,7 +311,7 @@ const MOST_PENDING: usize = 2;
 /// A size not rasterized yet is rasterized in the background, the set's twelve pieces at once,
 /// and `viewer` is drawn again once they are; until then the piece's nearest size stands in,
 /// scaled. A piece with no size at all is rasterized here and now.
-pub fn piece_image(
+pub(crate) fn piece_image(
     set: &str,
     piece: Piece,
     pixels: u32,

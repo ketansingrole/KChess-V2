@@ -277,6 +277,7 @@ impl Accounts {
 
     /// Asks Lichess which connected logins lack a permission (`loginChecks`). A failure keeps
     /// what was known and is logged: each feature still asks to reconnect when refused.
+    #[doc(hidden)]
     pub fn check_logins(&mut self, cx: &mut Context<Self>) {
         let turn = self.login_reads.start();
         self.read_details(turn, cx);
@@ -980,7 +981,10 @@ impl Accounts {
 
 /// The account Lichess actions use: the one chosen for online play when it
 /// is connected, else the first connected one.
-pub fn active_account(accounts: &[kchess_contracts::types::Account], cx: &App) -> Option<String> {
+pub(crate) fn active_account(
+    accounts: &[kchess_contracts::types::Account],
+    cx: &App,
+) -> Option<String> {
     let preferred = crate::prefs::get(cx)
         .online_account
         .as_deref()

@@ -188,7 +188,7 @@ pub fn setting_reset_button(
 }
 
 /// The width of a setting's field (a list, a slider), so the fields of a list line up.
-pub const SETTING_FIELD: Pixels = px(240.);
+pub(crate) const SETTING_FIELD: Pixels = px(240.);
 
 /// A setting's field at `SETTING_FIELD`.
 pub fn setting_field(control: impl IntoElement) -> Div {

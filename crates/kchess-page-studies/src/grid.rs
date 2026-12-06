@@ -34,6 +34,7 @@ impl RowHeights {
 }
 
 /// A row of cards' height before any is laid out: the square picture and the text under it.
+#[doc(hidden)]
 pub fn estimated_row(card_width: Pixels) -> Pixels {
     card_width + px(150.)
 }

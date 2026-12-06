@@ -57,6 +57,7 @@ mod grid;
 mod import;
 mod lichess;
 
+#[doc(hidden)]
 pub use grid::estimated_row;
 use grid::*;
 use import::*;

@@ -24,7 +24,7 @@ use serde_json::Value;
 use crate::core::{AppCore, ClientEvent, CoreBridge, CoreEvents};
 
 /// The connection the scripted core gives this app: the `origin` of its own writes.
-pub const CONNECTION: u64 = 1;
+pub(crate) const CONNECTION: u64 = 1;
 
 /// What answers one method: the call in, its answer out.
 type Handler<C> = Box<dyn FnMut(C) -> Result<<C as CoreCall>::Answer, CoreError> + Send>;
@@ -94,15 +94,6 @@ impl Script {
             .count()
     }
 
-    /// Every method called so far, in order.
-    pub fn methods(&self) -> Vec<&'static str> {
-        self.inner()
-            .calls
-            .iter()
-            .map(|(method, _)| *method)
-            .collect()
-    }
-
     /// The methods called that nobody scripted, in order: each failed.
     pub fn unscripted(&self) -> Vec<&'static str> {
         self.inner().unscripted.clone()
@@ -120,7 +111,7 @@ impl Script {
     }
 
     /// The core sends `event`: the app's views hear it as they would the core's.
-    pub fn emit(&self, cx: &mut App, event: CoreEvent) {
+    pub(crate) fn emit(&self, cx: &mut App, event: CoreEvent) {
         let events = cx.global::<AppCore>().events.clone();
         events.update(cx, |_, cx| cx.emit(ClientEvent::Event(event)));
     }
@@ -134,12 +125,6 @@ impl Script {
                 areas,
             }),
         );
-    }
-
-    /// The core was started again (the shared core restarted): views read again what they show.
-    pub fn reconnected(&self, cx: &mut App) {
-        let events = cx.global::<AppCore>().events.clone();
-        events.update(cx, |_, cx| cx.emit(ClientEvent::Reconnected));
     }
 
     /// The answer to `call`: made now, in the order calls are made, and handed over once nothing

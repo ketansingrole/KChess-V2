@@ -82,7 +82,7 @@ pub fn check_again_button(id: &'static str) -> Button {
 }
 
 /// Ask the app's game to check Lichess again for a game in progress (`CheckAgain`).
-pub fn check_again(cx: &mut App) {
+pub(crate) fn check_again(cx: &mut App) {
     if let Some(LiveGameHandle(live)) = cx.try_global::<LiveGameHandle>().cloned() {
         live.update(cx, |_, cx| cx.emit(CheckAgain));
     }
@@ -170,11 +170,6 @@ impl Refused {
             })
             .ok();
         });
-    }
-
-    /// The latest request was refused while help was held back.
-    pub fn withheld(&self) -> bool {
-        self.withheld
     }
 }
 

@@ -9,15 +9,15 @@ use kchess_client::{ConnectError, CoreHandle, Embed, Hello, Layout, Mode};
 use kchess_contracts::{Capability, HostAsk, HostReply, HostRequest, Level};
 use kchess_host::config::{Config, TestSwitches};
 
-pub use kchess_ui_app::core::*;
+pub(crate) use kchess_ui_app::core::*;
 
 /// The test switches the app was started with (`Config::test`), when it was.
-pub struct TestSwitchesGlobal(pub Arc<TestSwitches>);
+pub(crate) struct TestSwitchesGlobal(pub Arc<TestSwitches>);
 
 impl Global for TestSwitchesGlobal {}
 
 /// The test switches the app was started with, when it was.
-pub fn test_switches(cx: &App) -> Option<&TestSwitches> {
+pub(crate) fn test_switches(cx: &App) -> Option<&TestSwitches> {
     cx.try_global::<TestSwitchesGlobal>().map(|test| &*test.0)
 }
 
@@ -127,7 +127,7 @@ fn open(
 }
 
 /// Opens the core for `data_dir` and delivers its events to `CoreEvents` on the UI thread.
-pub fn start(data_dir: PathBuf, cx: &mut App) -> Result<(), String> {
+pub(crate) fn start(data_dir: PathBuf, cx: &mut App) -> Result<(), String> {
     let layout = Layout::current();
     // Tokens are sealed by the core, so this app is never asked to seal or open one.
     let config = layout.config(&data_dir, true);

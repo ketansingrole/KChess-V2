@@ -6,7 +6,7 @@ use super::*;
 /// command from the palette), as a command repeated many times a day should; after a click, a
 /// fade settling from just above its place (the theme's 180 ms ease-out). The kit's default
 /// slides the dialog down from the window's top edge, a long way for something opened this often.
-pub fn dialog_entrance(window: &Window) -> gpui_kit::component::dialog::DialogEntrance {
+pub(crate) fn dialog_entrance(window: &Window) -> gpui_kit::component::dialog::DialogEntrance {
     use gpui_kit::component::dialog::DialogEntrance;
     if window.last_input_was_keyboard() {
         DialogEntrance::None

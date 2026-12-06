@@ -73,7 +73,7 @@ const GROUPS: [(&str, &str, &[&str]); 4] = [
 ];
 
 // An opening chosen to drill or opened lately, as Practice keeps it too (`kchess_contracts`).
-pub use kchess_contracts::types::OpeningChoice;
+pub(crate) use kchess_contracts::types::OpeningChoice;
 
 mod catalog;
 mod draw;
@@ -125,7 +125,7 @@ impl Focusable for OpeningsPage {
 }
 
 impl OpeningsPage {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> OpeningsPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> OpeningsPage {
         let search =
             cx.new(|cx| InputState::new(window, cx).placeholder("Search openings or ECO codes"));
         let (move_box, typed) = crate::game::surface::MoveBox::new(Self::typed_move, window, cx);
@@ -257,6 +257,7 @@ impl OpeningsPage {
     }
 
     /// Show an opening (its line), or the browser (`None`).
+    #[doc(hidden)]
     pub fn show_line(
         &mut self,
         moves: Option<Vec<String>>,

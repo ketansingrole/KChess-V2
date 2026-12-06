@@ -11,7 +11,7 @@ use kchess_domain::theme;
 use std::collections::BTreeMap;
 
 /// Every KChess color of a theme in one mode, by its CSS name (`--ui-bg`), as `#rrggbb`.
-pub type Colors = BTreeMap<String, String>;
+pub(crate) type Colors = BTreeMap<String, String>;
 
 /// `kchess_domain::theme`'s answer as [`Colors`]: its rules, shared with the corpus they were
 /// recorded from, read and write a theme as JSON.
@@ -146,6 +146,7 @@ pub struct Palette {
 impl Global for Palette {}
 
 impl Palette {
+    #[doc(hidden)]
     pub fn of(colors: &Colors, dark: bool) -> Palette {
         let c = |name: &str| colors.get(name).map(|color| hex(color)).unwrap_or_default();
         Palette {
@@ -221,7 +222,7 @@ pub fn tint(color: Hsla, share: f32) -> Hsla {
 }
 
 /// Whether the window should be dark: the setting, or the system's appearance.
-pub fn is_dark(appearance: Appearance, window: &Window) -> bool {
+pub(crate) fn is_dark(appearance: Appearance, window: &Window) -> bool {
     match appearance {
         Appearance::Light => false,
         Appearance::Dark => true,
@@ -295,7 +296,7 @@ pub fn apply(window: &mut Window, cx: &mut App, choice: &ThemeChoice) {
 
 /// What a dialog lays over the page, light and dark: the kit's own (5% and 20% black) left a
 /// dialog hard to tell from a board or list under it.
-pub const OVERLAY: [&str; 2] = ["#00000059", "#00000099"];
+pub(crate) const OVERLAY: [&str; 2] = ["#00000059", "#00000099"];
 
 /// GPUI Kit's theme for KChess's `resolved` colors: the kit's keys, the dialog overlay, and every
 /// control and dialog rounded to `radii::BOX` (whole pixels, as the kit reads them). Built as

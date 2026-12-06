@@ -111,6 +111,7 @@ impl Page {
     }
 
     /// The page remembered by its name (`Analysis`).
+    #[doc(hidden)]
     pub fn named(name: &str) -> Option<Page> {
         Page::all().find(|page| format!("{page:?}") == name)
     }

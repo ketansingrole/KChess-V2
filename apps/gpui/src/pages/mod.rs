@@ -1,28 +1,28 @@
 //! The app's pages, one per sidebar entry: each describes itself once as a `PageView`
 //! (`kchess_ui_nav::page`), and the registry below lists them in the sidebar's order.
 
-pub use kchess_page_analysis as analysis;
-pub use kchess_page_books as books;
-pub use kchess_page_computer as computer;
-pub use kchess_page_database as database;
-pub use kchess_page_editor as editor;
-pub use kchess_page_friends as friends;
-pub use kchess_page_history as history;
-pub use kchess_page_home as home;
-pub use kchess_page_insights as insights;
-pub use kchess_page_local as local;
-pub use kchess_page_online as online;
-pub use kchess_page_openings as openings;
-pub use kchess_page_players as players;
-pub use kchess_page_practice as practice;
-pub use kchess_page_puzzles as puzzles;
-pub use kchess_page_settings as settings;
-pub use kchess_page_studies as studies;
-pub use kchess_page_teams as teams;
-pub use kchess_page_tournaments as tournaments;
-pub use kchess_page_watch as watch;
+pub(crate) use kchess_page_analysis as analysis;
+pub(crate) use kchess_page_books as books;
+pub(crate) use kchess_page_computer as computer;
+pub(crate) use kchess_page_database as database;
+pub(crate) use kchess_page_editor as editor;
+pub(crate) use kchess_page_friends as friends;
+pub(crate) use kchess_page_history as history;
+pub(crate) use kchess_page_home as home;
+pub(crate) use kchess_page_insights as insights;
+pub(crate) use kchess_page_local as local;
+pub(crate) use kchess_page_online as online;
+pub(crate) use kchess_page_openings as openings;
+pub(crate) use kchess_page_players as players;
+pub(crate) use kchess_page_practice as practice;
+pub(crate) use kchess_page_puzzles as puzzles;
+pub(crate) use kchess_page_settings as settings;
+pub(crate) use kchess_page_studies as studies;
+pub(crate) use kchess_page_teams as teams;
+pub(crate) use kchess_page_tournaments as tournaments;
+pub(crate) use kchess_page_watch as watch;
 
-pub use kchess_ui_nav::page::*;
+pub(crate) use kchess_ui_nav::page::*;
 
 static REGISTRY: [Registered; 20] = PAGES;
 
@@ -63,7 +63,7 @@ const _: () = {
 
 /// Register the app's pages with the shell's (`kchess_ui_nav::page::set_registry`): before anything
 /// asks about a page, as the app starts and in tests.
-pub fn register_pages() {
+pub(crate) fn register_pages() {
     set_registry(&REGISTRY);
 }
 

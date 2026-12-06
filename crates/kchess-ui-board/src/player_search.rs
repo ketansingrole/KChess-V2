@@ -41,6 +41,7 @@ impl Global for OpenFidePlayer {}
 
 /// Open the FIDE card of the player with FIDE id `id` on the Players page (a broadcast's player,
 /// a lichess.org/fide link).
+#[cfg(any(test, feature = "test-support"))]
 pub fn open_fide_player(id: u64, window: &mut Window, cx: &mut App) {
     if let Some(OpenFidePlayer(open)) = cx.try_global::<OpenFidePlayer>().copied() {
         open(id, window, cx);
@@ -75,7 +76,7 @@ fn keep_recent(site: GameSite, recent: Vec<String>) -> ViewPreference {
 }
 const RECENT_KEPT: usize = 8;
 /// Names offered under a search.
-pub const SUGGESTED: usize = 12;
+pub(crate) const SUGGESTED: usize = 12;
 /// How long typing settles before names, or a game database's filters, are searched.
 pub const SEARCH_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
 
@@ -139,7 +140,7 @@ impl Found {
 
 /// A FIDE player's federation and ratings (`IND · 2746 · 2740 · 2766`), a dash for a time control
 /// they have no rating in.
-pub fn fide_detail(player: &FidePlayer) -> String {
+pub(crate) fn fide_detail(player: &FidePlayer) -> String {
     let rating =
         |rating: Option<u16>| rating.map_or("–".to_string(), |rating| rating.to_string());
     let mut parts = Vec::new();
@@ -226,14 +227,14 @@ impl NameMatches {
     }
 
     /// Close the list; the row chosen goes with it.
-    pub fn close(&mut self) {
+    pub(crate) fn close(&mut self) {
         self.open = false;
         self.chosen = None;
     }
 
     /// Follow the search field (`focused` while it has the keys): the list opens as the field
     /// takes the keys or is typed in, and closes as it loses them; typing chooses afresh.
-    pub fn follow(&mut self, event: &InputEvent, focused: bool) {
+    pub(crate) fn follow(&mut self, event: &InputEvent, focused: bool) {
         match event {
             InputEvent::Focus => self.open = true,
             InputEvent::Blur => self.close(),
@@ -246,7 +247,7 @@ impl NameMatches {
     }
 
     /// What Enter opens: the row chosen (its `pick`), or else what is typed. The list closes.
-    pub fn entered(&mut self, typed: &str) -> Option<String> {
+    pub(crate) fn entered(&mut self, typed: &str) -> Option<String> {
         let chosen = self.chosen.take().map(|(_, name)| name);
         self.close();
         let typed = typed.trim();
@@ -346,54 +347,6 @@ impl NameMatches {
         })
         .detach();
     }
-}
-
-/// A player's name as a filled chip under a search: their title in the leaderboard's colour,
-/// and a dot while they are online.
-pub fn name_chip(
-    id: impl Into<ElementId>,
-    name: &str,
-    title: Option<&str>,
-    online: bool,
-    palette: &Palette,
-    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> impl IntoElement {
-    use gpui_kit::component::h_flex;
-    use gpui_kit::prelude::FluentBuilder as _;
-    let label = match title {
-        Some(title) => format!("{title} {name}"),
-        None => name.to_string(),
-    };
-    h_flex()
-        .id(id)
-        .on_click(on_click)
-        .test_support()
-        .role(Role::Button)
-        .aria_label(if online {
-            format!("{label}, online")
-        } else {
-            label
-        })
-        .keyboard_focus(palette.primary)
-        .cursor_pointer()
-        .h(px(24.))
-        .px(px(8.))
-        .gap(px(4.))
-        .rounded(radii::BOX)
-        .bg(palette.accented)
-        .text_size(px(13.))
-        .text_color(palette.toned)
-        .pressable_text(palette.highlighted)
-        .when(online, |chip| {
-            chip.child(div().size(px(6.)).rounded_full().bg(palette.success))
-        })
-        .children(title.map(|title| {
-            div()
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(palette.warning)
-                .child(title.to_string())
-        }))
-        .child(name.to_string())
 }
 
 /// Names offered under a search until what is typed matches a player: a row's label, the id of

@@ -70,7 +70,7 @@ pub struct Change {
 
 impl Change {
     /// The setting holds something else after than before.
-    pub fn changes(&self) -> bool {
+    pub(crate) fn changes(&self) -> bool {
         !self.key.same(&self.before, &self.after)
     }
 
@@ -362,6 +362,7 @@ fn show_saves(
 
 impl AppSettings {
     /// Change settings; the views see the change at once and it is saved after a pause.
+    #[doc(hidden)]
     pub fn update(&mut self, change: impl FnOnce(&mut Settings), cx: &mut gpui_kit::Context<Self>) {
         let before = self.settings.clone();
         change(&mut self.settings);
@@ -377,6 +378,7 @@ impl AppSettings {
     }
 
     /// The person's latest change, which Undo would take back.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn last_edit(&self) -> Option<&Edit> {
         self.last_edit.as_ref()
     }

@@ -5,17 +5,17 @@
 use std::path::PathBuf;
 
 /// The product name, which names the profile folder.
-pub const APP_NAME: &str = kchess_client::layout::APP_NAME;
+pub(crate) const APP_NAME: &str = kchess_client::layout::APP_NAME;
 
 #[cfg(test)]
 thread_local! {
     /// The test's own profile (`e2e::Harness`): tests run in parallel on their own threads, so the
     /// process-wide `KCHESS_USER_DATA_DIR` cannot give each its own.
-    pub static TEST_DATA_DIR: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+    pub(crate) static TEST_DATA_DIR: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
 }
 
 /// The profile folder, created if it is missing.
-pub fn data_dir() -> std::io::Result<PathBuf> {
+pub(crate) fn data_dir() -> std::io::Result<PathBuf> {
     #[cfg(test)]
     if let Some(dir) = TEST_DATA_DIR.with_borrow(Clone::clone) {
         std::fs::create_dir_all(&dir)?;

@@ -14,12 +14,14 @@ impl OnlineState {
     /// The engine may help: no live game, none still being looked for, and the core lends it.
     /// (The app's phase alone took a failed check for a game as all clear, while the core kept
     /// refusing every engine call.)
+    #[doc(hidden)]
     pub fn assistance_allowed(&self) -> bool {
         matches!(self.phase, Phase::Idle | Phase::Finished)
             && self.assistance == Assistance::Allowed
     }
 
     /// Why engine help is held back, if it is.
+    #[doc(hidden)]
     pub fn pause(&self) -> Option<Pause> {
         if self.assistance_allowed() {
             return None;
@@ -127,7 +129,7 @@ impl OnlineState {
 
 /// Ask Lichess again for a game in progress after a check that failed (its Check again button,
 /// the retry timer, the network's return): the core lends engine help only once one answers.
-pub fn check_again(cx: &mut App) {
+pub(crate) fn check_again(cx: &mut App) {
     let Some(state) = cx
         .try_global::<OnlineHandle>()
         .map(|handle| handle.0.clone())

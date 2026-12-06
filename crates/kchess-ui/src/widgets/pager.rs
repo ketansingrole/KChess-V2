@@ -11,7 +11,7 @@ use super::*;
 
 /// One place in the row of page buttons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PagerSlot {
+pub(crate) enum PagerSlot {
     /// A page by its index from 0.
     Page(usize),
     /// Pages left out between two shown ones.
@@ -21,7 +21,7 @@ pub enum PagerSlot {
 /// The pages shown out of `pages` with `current` chosen: the first, the last and the ones beside
 /// the current one, with a gap wherever pages are left out. It takes the same few steps for any
 /// number of pages.
-pub fn pager_slots(current: usize, pages: usize) -> Vec<PagerSlot> {
+pub(crate) fn pager_slots(current: usize, pages: usize) -> Vec<PagerSlot> {
     if pages == 0 {
         return Vec::new();
     }
@@ -50,7 +50,7 @@ pub fn pager_slots(current: usize, pages: usize) -> Vec<PagerSlot> {
 }
 
 /// Which items a page shows: "21–40 of 4,512 games", or "0 games".
-pub fn page_range(page: usize, page_size: usize, total: usize) -> String {
+pub(crate) fn page_range(page: usize, page_size: usize, total: usize) -> String {
     if total == 0 || page_size == 0 {
         return format_counted(total as f64, "game", "games");
     }

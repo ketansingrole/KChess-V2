@@ -173,6 +173,7 @@ impl AnalysisPage {
 
     /// Save the open study, then return to an empty board; the study stays open when it cannot
     /// be saved.
+    #[doc(hidden)]
     pub fn close_study(&mut self, cx: &mut Context<Self>) -> Task<bool> {
         use std::ops::ControlFlow::{Break, Continue};
         let mut flush = self.flush_study(cx);
