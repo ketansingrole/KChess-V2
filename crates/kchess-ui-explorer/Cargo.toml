@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 kchess-ui-app.workspace = true
 kchess-ui-board.workspace = true
+kchess-ui-data.workspace = true
 kchess-contracts.workspace = true
 kchess-domain.workspace = true
 kchess-ui-nav.workspace = true

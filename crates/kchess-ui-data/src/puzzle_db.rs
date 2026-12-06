@@ -459,7 +459,7 @@ mod tests {
     use std::time::Duration;
 
     use super::PuzzleDbHandle;
-    use crate::testing::Started;
+    use crate::test_app::Started;
 
     /// A failed status read left its error under the page after a later read worked.
     #[gpui_kit::test]

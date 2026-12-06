@@ -55,7 +55,7 @@ mod pairings;
 mod swiss;
 mod timeline;
 
-use kchess_ui_board::event_rows::control;
+use kchess_ui_data::event_rows::control;
 
 /// A finished arena's results are shown this many players a page.
 const RESULTS_PAGE: usize = 25;
@@ -231,7 +231,7 @@ impl TournamentsPage {
         });
         let accounts = kchess_ui_app::accounts::handle(cx);
         let databases = cx
-            .global::<kchess_ui_board::game_db::GameDbHandle>()
+            .global::<kchess_ui_data::game_db::GameDbHandle>()
             .0
             .clone();
         let joined = Live::new(calls::JoinedTournaments {}, "tournaments", cx);
@@ -240,8 +240,8 @@ impl TournamentsPage {
             cx.subscribe_in(
                 &databases,
                 window,
-                |_, _, event: &kchess_ui_board::game_db::GameDbEvent, window, cx| {
-                    if let kchess_ui_board::game_db::GameDbEvent::TournamentDownloaded {
+                |_, _, event: &kchess_ui_data::game_db::GameDbEvent, window, cx| {
+                    if let kchess_ui_data::game_db::GameDbEvent::TournamentDownloaded {
                         database,
                         added,
                     } = event

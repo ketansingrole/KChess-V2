@@ -15,12 +15,12 @@ use kchess_contracts::types::{RatingSeries, UserPerf};
 use kchess_domain::records::ratings::{merge_rating_series, rating_display_name};
 use kchess_ui::chart::{ChartDate, LineChart, Series};
 use kchess_ui::theme::{Palette, radii};
-use kchess_ui_board::rating_history::{
-    DAY_MS, Retry, chart_dates, has_points, rating_domain, series_points,
-};
 use kchess_ui_board::widgets;
 use kchess_ui_board::widgets::KeyboardFocus as _;
 use kchess_ui_board::widgets::Pressable as _;
+use kchess_ui_data::rating_history::{
+    DAY_MS, Retry, chart_dates, has_points, rating_domain, series_points,
+};
 
 /// Colour follows the speed, never its rank: each keeps its slot when others are hidden. One
 /// variant, the most played, takes the last slot.

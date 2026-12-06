@@ -43,7 +43,7 @@ use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
 use crate::widgets::{KeyboardFocus as _, Look};
 use kchess_ui::icon;
-use kchess_ui_board::event_rows::channel_icon;
+use kchess_ui_data::event_rows::channel_icon;
 use kchess_ui_nav::page::{
     ActionInfo, NavGroup, Page, PageAction, PageCommand, PageInfo, PageTab, PageView, TabInfo,
 };
@@ -274,7 +274,7 @@ impl WatchPage {
         let accounts = crate::accounts::handle(cx);
         let covers = crate::remote_image::handle(cx);
         let databases = cx
-            .global::<kchess_ui_board::game_db::GameDbHandle>()
+            .global::<kchess_ui_data::game_db::GameDbHandle>()
             .0
             .clone();
         vec![
@@ -282,8 +282,8 @@ impl WatchPage {
             cx.subscribe_in(
                 &databases,
                 window,
-                |_, _, event: &kchess_ui_board::game_db::GameDbEvent, window, cx| {
-                    if let kchess_ui_board::game_db::GameDbEvent::BroadcastDownloaded {
+                |_, _, event: &kchess_ui_data::game_db::GameDbEvent, window, cx| {
+                    if let kchess_ui_data::game_db::GameDbEvent::BroadcastDownloaded {
                         database,
                         added,
                     } = event

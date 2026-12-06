@@ -12,7 +12,7 @@ use kchess_contracts::types::{
     BroadcastScope, BroadcastSource, BroadcastSourceKind, BroadcastVisibility, MyBroadcastRound,
     Reply,
 };
-use kchess_ui_board::game_db::GameDbHandle;
+use kchess_ui_data::game_db::GameDbHandle;
 use std::collections::HashSet;
 
 /// Which broadcasts the directory lists.
@@ -408,9 +408,9 @@ impl WatchPage {
             }
             BroadcastScope::Tour => (tour.id.clone(), tour.name.clone()),
         };
-        let ask = kchess_ui_board::database_target::Ask {
+        let ask = kchess_ui_data::database_target::Ask {
             title: "Download games",
-            choices: kchess_ui_board::database_target::targets(
+            choices: kchess_ui_data::database_target::targets(
                 cx.global::<GameDbHandle>().0.read(cx).databases(cx),
                 None,
             ),
@@ -420,7 +420,7 @@ impl WatchPage {
             confirm: "Download".to_string(),
             glyph: "download",
         };
-        kchess_ui_board::database_target::open(ask, window, cx, move |into, name, _, cx| {
+        kchess_ui_data::database_target::open(ask, window, cx, move |into, name, _, cx| {
             let db = cx.global::<GameDbHandle>().0.clone();
             db.update(cx, |db, cx| {
                 db.install_broadcast(scope, id.clone(), into.clone(), name.clone(), cx)

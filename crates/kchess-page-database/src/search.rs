@@ -222,7 +222,7 @@ impl DatabasePage {
             // As names are searched: in a database of millions of games, a letter's search may
             // take seconds.
             cx.background_executor()
-                .timer(kchess_ui_board::player_search::SEARCH_WAIT)
+                .timer(kchess_ui_data::player_search::SEARCH_WAIT)
                 .await;
             this.update(cx, |this, cx| {
                 let asked = this

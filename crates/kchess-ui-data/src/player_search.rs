@@ -265,7 +265,7 @@ impl NameMatches {
     ) {
         let term = typed.trim().to_string();
         let asked = term.chars().count() >= 3
-            && crate::game::is_username(&term)
+            && kchess_domain::links::is_username(&term)
             && !shown.is_some_and(|name| name.eq_ignore_ascii_case(&term));
         self.run(asked, matches, cx, async move |core| {
             let found = core.request(calls::SearchPlayers {
@@ -477,7 +477,7 @@ fn name_sections(
     let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
     let mut sections: Vec<Section> = Vec::new();
     if let Some(hint) = typed_hint
-        && crate::game::is_username(typed)
+        && kchess_domain::links::is_username(typed)
         && !shown.is_some_and(|shown| same(shown, typed))
         && !found.found.iter().any(|player| same(&player.name, typed))
     {
@@ -806,7 +806,7 @@ mod tests {
     /// A name opens its player through the Players page the app set, and nothing before it is set.
     #[gpui_kit::test]
     fn a_name_opens_its_player_through_the_page_the_app_set(cx: &mut gpui_kit::TestAppContext) {
-        let mut app = crate::testing::Started::new(cx);
+        let mut app = crate::test_app::Started::new(cx);
         app.with_window(|window, cx| {
             super::open_player("before", window, cx);
             cx.set_global(super::OpenPlayer(|name, _, _| {

@@ -116,7 +116,7 @@ fn the_theme_list_puts_the_default_first_and_custom_themes_over_presets() {
     assert_eq!(themes[1].custom, Some(true));
 }
 
-/// Room on the disk for any download (`kchess_ui_board::room`): no test asks first.
+/// Room on the disk for any download (`kchess_ui_data::room`): no test asks first.
 const ROOMY: u64 = 500 * 1024 * 1024 * 1024;
 
 /// What the tablebases take in all: 938 MB.
@@ -205,11 +205,11 @@ fn open_with(cx: &mut gpui_kit::TestAppContext, change: impl FnOnce(&Script)) ->
         kchess_ui_app::reviews::init(cx);
         kchess_ui_app::lichess_engines::init(cx);
         kchess_ui_board::ai::init(cx);
-        kchess_ui_board::puzzle_db::init(cx);
-        cx.set_global(kchess_ui_board::room::PinnedFreeSpace(ROOMY));
+        kchess_ui_data::puzzle_db::init(cx);
+        cx.set_global(kchess_ui_data::room::PinnedFreeSpace(ROOMY));
         // The game databases as now scripted: they were read before the script said.
         let databases = cx
-            .global::<kchess_ui_board::game_db::GameDbHandle>()
+            .global::<kchess_ui_data::game_db::GameDbHandle>()
             .0
             .clone();
         databases.update(cx, |databases, cx| databases.refresh(cx));

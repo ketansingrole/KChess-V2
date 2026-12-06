@@ -22,7 +22,8 @@ use kchess_hack as _;
 use kchess_ui::{icon, theme};
 use kchess_ui_app::prefs::{self, ViewPreference};
 use kchess_ui_app::{core, loading};
-use kchess_ui_board::{game_db, live_game, widgets};
+use kchess_ui_board::{live_game, widgets};
+use kchess_ui_data::game_db;
 
 mod event;
 mod lichess;
@@ -30,7 +31,7 @@ mod manage;
 mod merge;
 mod player;
 mod report;
-use kchess_ui_board::database_target as target;
+use kchess_ui_data::database_target as target;
 mod draw;
 mod follow;
 mod games;

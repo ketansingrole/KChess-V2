@@ -5,11 +5,6 @@ use super::*;
 /// What the move box's row under a board takes in the board's column: the gap and its line.
 pub const MOVE_BOX_ROW: Pixels = px(8. + 36.);
 
-/// Figures of one width, so clocks and move numbers hold still.
-pub fn tabular() -> FontFeatures {
-    FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]))
-}
-
 /// A large ticking time at `size` (the chess clock's faces, Puzzle Rush, a timed practice run):
 /// tabular figures, so the numbers hold still as they tick instead of shifting with each digit's
 /// width.
@@ -27,21 +22,6 @@ pub fn timer(text: impl Into<SharedString>, size: Pixels) -> Div {
 pub enum Side {
     White,
     Black,
-}
-
-/// A player's first two letters in a circle `size` across, where Lichess has no picture.
-pub fn initials(name: &str, size: f32, palette: &Palette) -> Div {
-    div()
-        .size(px(size))
-        .flex_none()
-        .rounded_full()
-        .bg(palette.accented)
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_size(px((size * 0.4).round()))
-        .font_weight(FontWeight::MEDIUM)
-        .child(name.chars().take(2).collect::<String>().to_uppercase())
 }
 
 /// The player's icon, the side they play, and the outline while it is their turn.
@@ -174,23 +154,6 @@ pub fn material(fen: &str, white: bool, set: &str, palette: &Palette) -> Option<
     )
 }
 
-/// A clock's minutes as a time control names them: "½" for 30 seconds, as Lichess writes it,
-/// "1.5" for 90.
-pub fn clock_minutes(minutes: f64) -> String {
-    match minutes {
-        0.25 => "¼".into(),
-        0.5 => "½".into(),
-        0.75 => "¾".into(),
-        m if m.fract() == 0. => format!("{m:.0}"),
-        m => format!("{}", (m * 100.).round() / 100.),
-    }
-}
-
-/// A time control, "5+3": minutes on the clock and seconds added each move.
-pub fn time_control(minutes: f64, increment: f64) -> String {
-    format!("{}+{increment}", clock_minutes(minutes))
-}
-
 /// A piece colour, the same light or dark disc in either theme.
 pub fn side_dot(color: shakmaty::Color) -> Div {
     div()
@@ -204,20 +167,4 @@ pub fn side_dot(color: shakmaty::Color) -> Div {
         } else {
             0x1f1f1f
         }))
-}
-
-#[cfg(test)]
-mod time_control_tests {
-    use super::time_control;
-
-    /// A 30-second clock reads the same on every page: Tournaments, Game history, the
-    /// challenges, and a game against the computer.
-    #[test]
-    fn a_thirty_second_clock_reads_as_lichess_writes_it() {
-        assert_eq!(time_control(0.5, 0.), "½+0");
-        assert_eq!(time_control(0.25, 1.), "¼+1");
-        assert_eq!(time_control(3., 2.), "3+2");
-        assert_eq!(time_control(1.5, 0.), "1.5+0");
-        assert_eq!(time_control(180., 180.), "180+180");
-    }
 }

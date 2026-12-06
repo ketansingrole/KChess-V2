@@ -138,7 +138,7 @@ pub(crate) struct Endgames {
 impl Endgames {
     pub(crate) fn new(cx: &mut Context<Self>) -> Endgames {
         let databases = cx
-            .global::<kchess_ui_board::game_db::GameDbHandle>()
+            .global::<kchess_ui_data::game_db::GameDbHandle>()
             .0
             .clone();
         // Your games added or removed shows or hides its card.
@@ -179,7 +179,7 @@ impl Endgames {
 
     fn has_own(cx: &App) -> bool {
         use kchess_contracts::types::DatabaseSource;
-        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_data::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)

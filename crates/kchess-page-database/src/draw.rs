@@ -19,7 +19,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource, GameDbResult};
 use kchess_ui::icon;
-use kchess_ui_board::game_db_list;
+use kchess_ui_data::game_db_list;
 
 impl DatabasePage {
     fn render_toolbar(&self, cx: &mut Context<Self>, palette: &Palette) -> impl IntoElement {

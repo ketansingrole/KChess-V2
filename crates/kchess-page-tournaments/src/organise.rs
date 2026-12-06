@@ -16,8 +16,8 @@ use super::{Action, TournamentsPage};
 use kchess_ui::icon;
 use kchess_ui::theme::Palette;
 use kchess_ui_app::core::AppCore;
-use kchess_ui_board::game_db::GameDbHandle;
 use kchess_ui_board::widgets::{self, Choice};
+use kchess_ui_data::game_db::GameDbHandle;
 
 /// How many leaders of each team may score in a team battle, as Lichess offers them.
 const LEADERS: [u64; 12] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20];
@@ -120,9 +120,9 @@ impl TournamentsPage {
             return;
         };
         let (system, id) = (detail.summary.system, detail.summary.id.clone());
-        let ask = kchess_ui_board::database_target::Ask {
+        let ask = kchess_ui_data::database_target::Ask {
             title: "Download games",
-            choices: kchess_ui_board::database_target::targets(
+            choices: kchess_ui_data::database_target::targets(
                 cx.global::<GameDbHandle>().0.read(cx).databases(cx),
                 None,
             ),
@@ -133,7 +133,7 @@ impl TournamentsPage {
             glyph: "download",
         };
         // The picker closes itself before handing over the choice.
-        kchess_ui_board::database_target::open(ask, window, cx, move |into, name, _, cx| {
+        kchess_ui_data::database_target::open(ask, window, cx, move |into, name, _, cx| {
             let db = cx.global::<GameDbHandle>().0.clone();
             db.update(cx, |db, cx| {
                 db.install_tournament(system, id.clone(), into.clone(), name.clone(), cx)
