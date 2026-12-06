@@ -21,7 +21,7 @@ pub enum PremoveRules {
 }
 
 impl PremoveRules {
-    pub fn of(position: &VariantPosition) -> PremoveRules {
+    pub(crate) fn of(position: &VariantPosition) -> PremoveRules {
         match position {
             VariantPosition::Atomic(_) | VariantPosition::Crazyhouse(_) => {
                 PremoveRules::Unrestricted

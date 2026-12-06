@@ -28,7 +28,7 @@ const TARGET: Pixels = px(24.);
 const PENDING_WIDTHS: [f32; 3] = [0.62, 0.48, 0.55];
 
 /// Play an engine line's moves up to the one at an index.
-pub type PlayLine = Rc<dyn Fn(&[String], usize, &mut Window, &mut App)>;
+pub(crate) type PlayLine = Rc<dyn Fn(&[String], usize, &mut Window, &mut App)>;
 
 /// The evaluation bar: White's share fills from White's side of the board; stripes until there is
 /// something to show.

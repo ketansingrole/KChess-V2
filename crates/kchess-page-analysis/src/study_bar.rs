@@ -57,6 +57,7 @@ pub enum StudyAction {
     NextChapter,
 }
 
+#[doc(hidden)]
 pub struct StudyBar {
     analysis: WeakEntity<AnalysisPage>,
     name: Entity<InputState>,
@@ -259,6 +260,7 @@ impl StudyBar {
 
     /// Show another chapter once the board's edits are saved: a save another window's change
     /// refused keeps them on the board as an unsaved copy instead of losing them.
+    #[doc(hidden)]
     pub fn select_chapter(&mut self, chapter: String, cx: &mut Context<Self>) {
         let Some(analysis) = self.analysis.upgrade() else {
             return;
@@ -394,6 +396,7 @@ impl StudyBar {
         );
     }
 
+    #[doc(hidden)]
     pub fn duplicate_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((study, chapter)) = self.open(cx) else {
             return;

@@ -55,7 +55,7 @@ pub fn format_eval(line: Option<&EngineLine>) -> String {
 }
 
 /// White's winning chances in −1…1, for the evaluation bar.
-pub fn winning_chances(line: Option<&EngineLine>) -> f32 {
+pub(crate) fn winning_chances(line: Option<&EngineLine>) -> f32 {
     analysis_tree::winning_chances(line.map(score)) as f32
 }
 

@@ -573,7 +573,7 @@ impl SettingsPage {
         }
     }
 
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> SettingsPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> SettingsPage {
         let handle = cx.global::<SettingsHandle>().0.clone();
         let (volume_now, poll_now) = {
             let settings = &handle.read(cx).settings;

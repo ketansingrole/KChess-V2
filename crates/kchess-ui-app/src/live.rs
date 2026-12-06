@@ -73,7 +73,7 @@ where
     /// A live call whose reads go to `source` and that hears of no change but `refresh`: for the
     /// tests of `Live` itself.
     #[doc(hidden)]
-    pub fn with_source(
+    pub(crate) fn with_source(
         call: C,
         area: &'static str,
         source: impl Fn(C, &App) -> Pending<C::Answer> + 'static,
@@ -109,22 +109,9 @@ where
     }
 
     /// Whether a read is waiting for its answer.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn busy(&self) -> bool {
         self.busy
-    }
-
-    /// The call it keeps answered.
-    pub fn call(&self) -> &C {
-        &self.call
-    }
-
-    /// Answer `call` from now on (another filter, another page): earlier reads no longer count.
-    /// The answer shown stays until the new one arrives.
-    pub fn set_call(&mut self, call: C, cx: &mut Context<Self>) {
-        if call != self.call {
-            self.call = call;
-            self.refresh(cx);
-        }
     }
 
     /// Read again: what it reads changed, or may have.
@@ -210,7 +197,7 @@ where
     /// Send `write`, showing `change` at once, then read the profile's own answer whether the
     /// write worked or not: a refused one puts back what the profile keeps. A failure is logged
     /// under the live call's area; the task answers the write's answer for whoever wants it.
-    pub fn send<W: CoreCall + Send + 'static>(
+    pub(crate) fn send<W: CoreCall + Send + 'static>(
         &mut self,
         write: W,
         change: impl FnOnce(&mut C::Answer),

@@ -267,7 +267,7 @@ impl PlayersPage {
         }
     }
 
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> PlayersPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> PlayersPage {
         let fide_search = kchess_ui_app::prefs::get(cx).players_fide == Some(true);
         let input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(if fide_search {
@@ -471,6 +471,7 @@ impl PlayersPage {
 
     /// A profile link opened elsewhere (`/players?name=`): look the Lichess player up, unless
     /// shown.
+    #[doc(hidden)]
     pub fn show_player(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.choose_fide(false, window, cx);
         self.choose_site(GameSite::Lichess, window, cx);
@@ -897,6 +898,7 @@ impl PlayersPage {
             .or_else(|| self.chesscom.as_ref().map(|player| player.username.clone()))
     }
 
+    #[doc(hidden)]
     pub fn username(&self) -> Option<String> {
         self.profile
             .as_ref()

@@ -193,7 +193,7 @@ pub fn asset_name(version: &str, package: Package) -> Option<String> {
 }
 
 /// Whether `signature` is `key`'s signature of the release's checksums `sums`.
-pub fn sums_signed_by(key: &[u8], sums: &[u8], signature: &str) -> Result<(), String> {
+pub(crate) fn sums_signed_by(key: &[u8], sums: &[u8], signature: &str) -> Result<(), String> {
     sums::verify(key, sums, signature).map_err(|unsigned| {
         match unsigned {
             sums::Unsigned::Unreadable => "The release's checksum signature could not be read",

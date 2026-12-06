@@ -8,6 +8,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, LichessId, StudyId};
 
 impl AnalysisPage {
+    #[doc(hidden)]
     pub fn open_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.import_error = None;
         self.import

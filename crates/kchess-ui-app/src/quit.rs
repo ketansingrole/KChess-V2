@@ -11,12 +11,12 @@ use crate::core::AppCore;
 
 /// Saves to finish before the core closes (`on_quit`): each returns the work still to wait for.
 #[derive(Default)]
-pub struct QuitFlushes(Vec<Flush>);
+pub(crate) struct QuitFlushes(Vec<Flush>);
 
 type Flush = Box<dyn Fn(&mut App) -> Option<BoxedSave>>;
 
 /// Whether a save reached the profile, or why it did not.
-pub type Saved = Result<(), String>;
+pub(crate) type Saved = Result<(), String>;
 
 pub type BoxedSave = std::pin::Pin<Box<dyn Future<Output = Saved>>>;
 
@@ -28,7 +28,7 @@ pub fn on_quit(cx: &mut App, flush: impl Fn(&mut App) -> Option<BoxedSave> + 'st
 }
 
 /// Wait for every save, and report each that failed.
-pub fn all_saved(saves: Vec<BoxedSave>) -> BoxedSave {
+pub(crate) fn all_saved(saves: Vec<BoxedSave>) -> BoxedSave {
     Box::pin(async move {
         let failures: Vec<String> = futures::future::join_all(saves)
             .await
@@ -45,7 +45,7 @@ pub fn all_saved(saves: Vec<BoxedSave>) -> BoxedSave {
 
 /// Work for once the saves are done and the core has closed (`after_quit`).
 #[derive(Default)]
-pub struct QuitLast(Vec<Last>);
+pub(crate) struct QuitLast(Vec<Last>);
 
 type Last = Box<dyn Fn(&mut App) -> Option<Box<dyn FnOnce()>>>;
 

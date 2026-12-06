@@ -206,7 +206,7 @@ impl EditorPage {
         )
     }
 
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> EditorPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> EditorPage {
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let fen_input = cx.new(|cx| InputState::new(window, cx));
         let ep_select = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
@@ -294,7 +294,7 @@ impl EditorPage {
 
     /// The editor on a position (the analysis board's, in its variant), facing
     /// the same way.
-    pub fn set_position(
+    pub(crate) fn set_position(
         &mut self,
         variant: Variant,
         fen: &str,
@@ -314,7 +314,7 @@ impl EditorPage {
 
     /// The editor on a position read from a picture, facing as the picture did, with the squares
     /// it was unsure of ringed to check.
-    pub fn set_picture_position(
+    pub(crate) fn set_picture_position(
         &mut self,
         fen: &str,
         orientation: Color,
@@ -362,7 +362,7 @@ impl EditorPage {
     }
 
     /// The position as a game starts from it.
-    pub fn game_setup(&self) -> Setup {
+    pub(crate) fn game_setup(&self) -> Setup {
         if self.variant.standard_rules() {
             setup_from_fen(&self.fen())
         } else {

@@ -89,7 +89,7 @@ pub enum Link {
 
 impl Link {
     /// The page that shows it.
-    pub fn page(&self) -> Page {
+    pub(crate) fn page(&self) -> Page {
         match self {
             Link::PlayedGame(_)
             | Link::LichessGames

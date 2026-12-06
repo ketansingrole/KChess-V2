@@ -27,12 +27,12 @@ pub struct ReviewCache {
 }
 
 impl ReviewCache {
-    pub fn get(&self, key: &str) -> Option<&StoredReview> {
+    pub(crate) fn get(&self, key: &str) -> Option<&StoredReview> {
         self.shared(key).map(|review| &**review)
     }
 
     /// The review of `key`, shared: the same `Rc` until the review changes.
-    pub fn shared(&self, key: &str) -> Option<&Rc<StoredReview>> {
+    pub(crate) fn shared(&self, key: &str) -> Option<&Rc<StoredReview>> {
         self.reviews.iter().find(|review| review.key == key)
     }
 

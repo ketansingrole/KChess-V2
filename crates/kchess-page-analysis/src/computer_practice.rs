@@ -70,6 +70,7 @@ impl AnalysisPage {
 
     /// The position shown can be practised: chess or Chess960, a game still going on, the
     /// engine ready and allowed.
+    #[doc(hidden)]
     pub fn can_practise_computer(&self, cx: &App) -> bool {
         self.standard_rules()
             && self.engine_ready()

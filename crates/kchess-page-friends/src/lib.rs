@@ -165,7 +165,7 @@ fn ago(millis: f64) -> String {
 }
 
 impl FriendsPage {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> FriendsPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> FriendsPage {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Lichess username"));
         let accounts = accounts::handle(cx);
         let subscriptions = vec![
@@ -279,7 +279,7 @@ impl FriendsPage {
     }
 
     /// The page was shown: usage, profiles and presence afresh.
-    pub fn shown(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn shown(&mut self, cx: &mut Context<Self>) {
         // Opening the page sorts it again, by the presence known now.
         self.order = None;
         if !self.status.is_empty() {

@@ -6,7 +6,7 @@ pub use kchess_domain::trainer::puzzle_session::{Phase, PuzzleSession, Selection
 pub use kchess_domain::training::puzzle::{
     PuzzleColor, PuzzleDifficulty, PuzzleStatus, PuzzleTrainMode,
 };
-pub use kchess_games::puzzle::OnBoard;
+pub(crate) use kchess_games::puzzle::OnBoard;
 
 /// The local calendar day, `YYYY-MM-DD`, which the day streak counts.
 pub fn local_day() -> String {

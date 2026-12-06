@@ -157,7 +157,7 @@ pub fn match_query(query: &str, label: &str, extra: &str) -> Option<Match> {
 }
 
 /// The matched characters' byte ranges in `text`, for a `StyledText` to highlight.
-pub fn byte_ranges(text: &str, ranges: &[(usize, usize)]) -> Vec<std::ops::Range<usize>> {
+pub(crate) fn byte_ranges(text: &str, ranges: &[(usize, usize)]) -> Vec<std::ops::Range<usize>> {
     let starts: Vec<usize> = text
         .char_indices()
         .map(|(at, _)| at)

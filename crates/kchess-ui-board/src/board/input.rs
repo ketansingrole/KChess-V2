@@ -78,7 +78,7 @@ fn far(start: Point<Pixels>, now: Point<Pixels>) -> bool {
 impl ChessBoard {
     /// Pick a pocket piece to drop (or let go of it, picked again); a board piece's selection
     /// goes.
-    pub fn select_drop(&mut self, role: Role, cx: &mut Context<Self>) {
+    pub(crate) fn select_drop(&mut self, role: Role, cx: &mut Context<Self>) {
         if !self.state.drops.contains_key(&role) || self.promotion.is_some() {
             return;
         }
@@ -607,14 +607,14 @@ impl ChessBoard {
     }
 
     /// Whether the board itself has the keys (Tab gave them to it).
-    pub fn has_keys(&self, window: &Window) -> bool {
+    pub(crate) fn has_keys(&self, window: &Window) -> bool {
         self.focus
             .as_ref()
             .is_some_and(|focus| focus.is_focused(window))
     }
 
     /// The board's keys, made the first time they are asked for.
-    pub fn focus_handle(&mut self, cx: &mut App) -> FocusHandle {
+    pub(crate) fn focus_handle(&mut self, cx: &mut App) -> FocusHandle {
         self.focus
             // gpui-lints: allow(assign_in_render) made once, by the first draw that takes keys: a preview never makes one
             .get_or_insert_with(|| cx.focus_handle().tab_index(0).tab_stop(true))

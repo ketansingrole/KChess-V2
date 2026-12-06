@@ -10,13 +10,13 @@ use crate::core::AppCore;
 use kchess_contracts::{CoreError, calls};
 
 /// The models have started from the profile.
-pub struct Started;
+pub(crate) struct Started;
 
 impl Global for Started {}
 
 /// What the models start from, as the core read it from the profile. The custom themes and view
 /// preferences may fail to read: the app then starts without them.
-pub struct Profile {
+pub(crate) struct Profile {
     pub settings: Settings,
     pub library: Library,
     pub themes: Result<CustomThemeReport, CoreError>,
@@ -24,7 +24,7 @@ pub struct Profile {
 }
 
 /// The settings and library the models start from, when the core can read them, or why not.
-pub fn check(cx: &App) -> Result<Profile, String> {
+pub(crate) fn check(cx: &App) -> Result<Profile, String> {
     let bridge = &cx.global::<AppCore>().bridge;
     readable(
         || bridge.request_now(calls::DesktopSettings {}),
@@ -75,7 +75,7 @@ fn readable<S, T>(
 }
 
 /// Start the models and open the window, or the startup screen when the profile cannot be read.
-pub fn start(cx: &mut App) {
+pub(crate) fn start(cx: &mut App) {
     match check(cx) {
         Ok(profile) => crate::start_models(profile, cx),
         Err(message) => show(message, cx),

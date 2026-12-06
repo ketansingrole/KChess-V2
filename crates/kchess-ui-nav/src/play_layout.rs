@@ -102,7 +102,7 @@ pub fn column_width(window: &Window, max: Pixels, measured: Pixels) -> Pixels {
 
 /// How much of the page sits above an area: a page's tab bar (`tab_bar_height`), whose height
 /// follows the page's width.
-pub type Above = fn(&Window) -> Pixels;
+pub(crate) type Above = fn(&Window) -> Pixels;
 
 /// An area measured as it is laid out, so the next frame can size what goes in it.
 #[derive(Default)]
@@ -117,7 +117,7 @@ pub struct Measured {
 
 impl Measured {
     /// An area under `above` on its page, which may change height with the page's width.
-    pub fn under(above: Above) -> Measured {
+    pub(crate) fn under(above: Above) -> Measured {
         Measured {
             above: Some(above),
             ..Measured::default()
@@ -324,7 +324,7 @@ impl PlayLayout {
     }
 
     /// The board's side with another column of `extra` beside it (a lesson's chapters).
-    pub fn board_size_beside(&self, extra: Pixels, window: &Window) -> Pixels {
+    pub(crate) fn board_size_beside(&self, extra: Pixels, window: &Window) -> Pixels {
         self.board_size_in(extra, px(0.), window)
     }
 

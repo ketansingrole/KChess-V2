@@ -405,12 +405,14 @@ impl Repertoire {
     }
 
     /// The repertoire's moves checked against the game databases, in a dialog.
+    #[doc(hidden)]
     pub fn check_against_databases(&self, window: &mut Window, cx: &mut App) {
         let steps = check::steps(&self.roots, Self::color(cx));
         check::open(steps, self.target(cx), window, cx);
     }
 
     /// The repertoire followed through your games with its side, in a dialog.
+    #[doc(hidden)]
     pub fn check_against_your_games(&self, window: &mut Window, cx: &mut App) {
         let steps = check::every_step(&self.roots);
         let whose = your_games::Whose::Yours;
@@ -419,6 +421,7 @@ impl Repertoire {
 
     /// The repertoire followed through the games of `name` (their database from Player's games,
     /// `database`) with the other side, in a dialog: what they play where it waits for them.
+    #[doc(hidden)]
     pub fn check_against_player(
         &self,
         database: String,
@@ -1215,6 +1218,7 @@ impl Repertoire {
 
     /// A repertoire of `color`, made from the games of `database` (Your games, or `name`'s from
     /// Player's games) and saved as a study, which is then drilled with that side.
+    #[doc(hidden)]
     pub fn make_from_games(
         &mut self,
         database: String,

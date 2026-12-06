@@ -11,6 +11,7 @@ use gpui_kit::{App, SharedString, Window};
 struct SettingNotice;
 
 /// The Undo button's element id.
+#[doc(hidden)]
 pub const UNDO: &str = "undo-setting";
 
 /// Show that `title` changed, with Undo running `undo`.

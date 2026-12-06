@@ -15,6 +15,7 @@ const KEEP_FREE: u64 = 2 * 1024 * 1024 * 1024;
 /// The bytes free on the profile's disk when they are too few for something that takes `takes`
 /// bytes (unknown: none) and `KEEP_FREE` besides; `None` when there is room or the system did
 /// not say.
+#[doc(hidden)]
 pub fn short_of_room(free: Option<u64>, takes: Option<u64>) -> Option<u64> {
     let free = free?;
     let need = takes.unwrap_or(0).saturating_add(KEEP_FREE);

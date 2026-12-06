@@ -4,7 +4,7 @@
 use gpui_kit::*;
 use kchess_contracts::Level;
 
-pub fn open(_: &mut Window, cx: &mut App) {
+pub(crate) fn open(_: &mut Window, cx: &mut App) {
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::centered(None, size(px(760.), px(820.)), cx)),
         titlebar: Some(TitlebarOptions {

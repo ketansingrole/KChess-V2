@@ -34,7 +34,7 @@ pub fn read_board_picture(bytes: &[u8]) -> Result<Recognised, Refusal> {
 }
 
 /// The position in `image`, a picture already decoded: a diagram cut out of a book's page.
-pub fn read_board_image(image: &image::DynamicImage) -> Result<Recognised, Refusal> {
+pub(crate) fn read_board_image(image: &image::DynamicImage) -> Result<Recognised, Refusal> {
     RECOGNISER.read_image(image)
 }
 

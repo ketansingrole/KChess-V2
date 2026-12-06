@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 /// No frame is larger: library documents are bounded far below it.
+#[doc(hidden)]
 pub const MAX_FRAME: usize = 16 * 1024 * 1024;
 
 pub use kchess_contracts::Capability;
@@ -106,6 +107,7 @@ pub enum Answer {
 
 impl Answer {
     /// The answer as a caller takes it.
+    #[doc(hidden)]
     pub fn into_result(self) -> Result<Value, CoreError> {
         match self {
             Answer::Value { value } => Ok(value),

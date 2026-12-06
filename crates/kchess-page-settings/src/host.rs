@@ -23,7 +23,7 @@ pub struct Updater {
 }
 
 /// Subscriptions to what Settings follows of the app (`Host::follow`).
-pub type Follow = fn(&mut Context<SettingsPage>) -> Vec<Subscription>;
+pub(crate) type Follow = fn(&mut Context<SettingsPage>) -> Vec<Subscription>;
 
 /// What Settings asks of the app, each `None` where no app answers.
 #[derive(Clone, Copy, Default)]

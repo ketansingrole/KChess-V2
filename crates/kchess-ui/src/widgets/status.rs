@@ -43,7 +43,7 @@ pub fn progress_bar(id: impl Into<ElementId>, share: Option<f32>, palette: &Pale
 
 /// How long a progress bar's fill takes to reach a new share: the core reports a download's
 /// progress at most four times a second, so at an even pace the fill moves without stopping.
-pub const FILL_GLIDE: std::time::Duration = std::time::Duration::from_millis(250);
+pub(crate) const FILL_GLIDE: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// A value drawn by `draw` that moves to a new `target` at an even pace over `FILL_GLIDE`, from
 /// wherever it is when the target changes. It starts at its first target, and with motion reduced
@@ -160,7 +160,7 @@ pub fn low_time(text: &str) -> bool {
     text.starts_with("0:0") && text.contains('.')
 }
 /// How long a result banner takes to ease in (`StatusBanner::enter`).
-pub const BANNER_ENTER: std::time::Duration = std::time::Duration::from_millis(180);
+pub(crate) const BANNER_ENTER: std::time::Duration = std::time::Duration::from_millis(180);
 
 /// The kind of a status banner.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -353,7 +353,9 @@ impl RenderOnce for StatusBanner {
 }
 
 /// The action that leaves an earlier position for the game's last move.
-pub fn back_to_game(on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> AnyElement {
+pub(crate) fn back_to_game(
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
     Button::new("back-to-game")
         .outline()
         .small()

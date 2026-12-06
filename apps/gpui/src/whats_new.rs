@@ -31,7 +31,7 @@ const NOTES: &str = include_str!("../WHATS_NEW.md");
 const NEXT: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/whats_new.rs"));
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Release {
+pub(crate) struct Release {
     pub version: String,
     /// `YYYY-MM-DD`.
     pub date: Option<String>,
@@ -52,7 +52,7 @@ impl Release {
 
     /// Release `version`'s notes from its GitHub release's text (its section's Markdown,
     /// `kchess_delta::notes::Section::body`), released on `date` (`YYYY-MM-DD`).
-    pub fn from_body(version: &str, date: Option<&str>, body: &str) -> Release {
+    pub(crate) fn from_body(version: &str, date: Option<&str>, body: &str) -> Release {
         Release::of(&kchess_delta::notes::Section {
             version,
             date,
@@ -61,17 +61,17 @@ impl Release {
     }
 
     /// Whether there is anything to read.
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.summary.is_none() && self.items.is_empty()
     }
 }
 
-pub use kchess_delta::notes::{Item, Kind};
+pub(crate) use kchess_delta::notes::{Item, Kind};
 
 /// The released sections of `text`, in its order: `## 2026.11.4 (2026-11-20)` headings, each with
 /// its summary and items. The `## Unreleased` section and anything before the first heading are
 /// left out.
-pub fn parse(text: &str) -> Vec<Release> {
+pub(crate) fn parse(text: &str) -> Vec<Release> {
     kchess_delta::notes::sections(text)
         .into_iter()
         .filter(|section| section.release().is_some())
@@ -80,7 +80,7 @@ pub fn parse(text: &str) -> Vec<Release> {
 }
 
 /// Every release up to `current`, newest first.
-pub fn releases_up_to(text: &str, current: &str) -> Vec<Release> {
+pub(crate) fn releases_up_to(text: &str, current: &str) -> Vec<Release> {
     let current = parse_version(current);
     let mut releases: Vec<Release> = parse(text)
         .into_iter()
@@ -93,7 +93,7 @@ pub fn releases_up_to(text: &str, current: &str) -> Vec<Release> {
 /// What to show at startup, from the release last shown (`seen`) and whether the profile was in use
 /// before (any view preference saved): the releases after `seen` up to `current`, or for a profile
 /// that never recorded one, the running release's alone. A fresh profile is shown nothing.
-pub fn to_show(text: &str, current: &str, seen: Option<&str>, used: bool) -> Vec<Release> {
+pub(crate) fn to_show(text: &str, current: &str, seen: Option<&str>, used: bool) -> Vec<Release> {
     let all = releases_up_to(text, current);
     match seen.map(parse_version) {
         Some(Some(seen)) => all
@@ -111,7 +111,7 @@ pub fn to_show(text: &str, current: &str, seen: Option<&str>, used: bool) -> Vec
 
 /// Every release's notes up to the running one, newest first. A development build shows the
 /// unreleased notes first, as players will read them.
-pub fn releases() -> Vec<Release> {
+pub(crate) fn releases() -> Vec<Release> {
     let mut releases = releases_up_to(NOTES, &crate::updates::current_version());
     if cfg!(debug_assertions)
         && let Ok(notes) = kchess_delta::notes::with_next(NOTES, NEXT)
@@ -132,7 +132,7 @@ fn unreleased(text: &str) -> Option<Release> {
 /// The first start after an update: show what it brought, once, unless the notes were read
 /// before it installed or updates show no notes. Waits for a later start while a Lichess game is
 /// on, so nothing covers its board.
-pub fn on_start(window: &mut Window, cx: &mut App) {
+pub(crate) fn on_start(window: &mut Window, cx: &mut App) {
     let current = crate::updates::current_version();
     let seen = crate::prefs::get(cx).whats_new_seen.clone();
     let behind = match (
@@ -163,7 +163,7 @@ pub fn on_start(window: &mut Window, cx: &mut App) {
 }
 
 /// Every release's notes, from the account menu, Settings → Updates, Quick Pick and the menu.
-pub fn open(window: &mut Window, cx: &mut App) {
+pub(crate) fn open(window: &mut Window, cx: &mut App) {
     let releases = releases();
     crate::widgets::open_dialog(window, cx, move |dialog, window, cx| {
         let palette = *cx.global::<Palette>();
@@ -215,7 +215,7 @@ pub(crate) fn open_after_update(releases: Vec<Release>, window: &mut Window, cx:
 /// what restarting would cost now (`cost`): Restart and install marks them read and puts it in
 /// place (`install`), Cancel leaves it for later, and the box turns the notes off for later
 /// updates (`updateShowNotes`).
-pub fn open_before_update(
+pub(crate) fn open_before_update(
     version: String,
     releases: Vec<Release>,
     cost: Option<&'static str>,

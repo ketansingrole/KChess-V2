@@ -166,6 +166,7 @@ impl AnalysisPage {
     }
 
     /// The same moves from the same start (and in the same variant) share one review.
+    #[doc(hidden)]
     pub fn mainline_key(&self) -> String {
         kchess_domain::records::review::review_key(
             &self.root.fen,

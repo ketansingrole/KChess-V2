@@ -122,7 +122,7 @@ impl Records {
 }
 
 /// One of the numbers, words and flags shown with a run's score.
-pub use kchess_contracts::types::RunDetailValue as Detail;
+pub(crate) use kchess_contracts::types::RunDetailValue as Detail;
 
 /// A finished run of `kind` to save, with its detail (each value a number, word or flag: `87.5`,
 /// `"white"`, `true`, converted with `.into()`) in the order it is shown.

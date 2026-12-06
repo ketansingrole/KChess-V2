@@ -115,7 +115,7 @@ pub fn copy(from: DatabaseInfo, chosen: Chosen, count: u64, window: &mut Window,
     });
 }
 
-pub struct TargetDialog {
+pub(crate) struct TargetDialog {
     ask: Ask,
     pick: Pick,
     target: Entity<SelectState<Vec<Choice>>>,

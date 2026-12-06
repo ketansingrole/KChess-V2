@@ -8,7 +8,6 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::*;
 
 use super::ChessBoard;
-pub use kchess_ui_app::board_size::{MIN, chosen, fitted, read};
 
 /// The handle's drag.
 struct Resize;

@@ -156,7 +156,7 @@ fn dropped(level: Level, error: &dyn std::fmt::Display, at: &std::panic::Locatio
 }
 
 /// Removing what may already be gone: its absence is success.
-pub trait IoResultExt {
+pub(crate) trait IoResultExt {
     /// `Ok` when the operation failed only because the file or folder is not there.
     fn ok_if_missing(self) -> std::io::Result<()>;
 }
@@ -172,11 +172,11 @@ impl IoResultExt for std::io::Result<()> {
 
 /// The log as this crate's tests read it.
 #[cfg(test)]
-pub mod testing {
+pub(crate) mod testing {
     use super::{OnceLock, init, read};
 
     /// The tests' log, one per test process: the log starts once, so every test writes to it.
-    pub fn logged() -> String {
+    pub(crate) fn logged() -> String {
         static DIR: OnceLock<tempfile::TempDir> = OnceLock::new();
         let dir = DIR.get_or_init(|| tempfile::tempdir().expect("a temporary folder"));
         init(dir.path());

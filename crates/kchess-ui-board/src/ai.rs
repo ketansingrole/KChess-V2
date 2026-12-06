@@ -40,7 +40,7 @@ pub struct Ai {
 }
 
 #[derive(Clone)]
-pub struct AiHandle(pub Entity<Ai>);
+pub(crate) struct AiHandle(pub Entity<Ai>);
 
 impl Global for AiHandle {}
 
@@ -233,7 +233,12 @@ pub struct Explainer {
 }
 
 impl Explainer {
-    pub fn ask(&mut self, request: AiRequest, on_answer: Option<OnAnswer>, cx: &mut Context<Self>) {
+    pub(crate) fn ask(
+        &mut self,
+        request: AiRequest,
+        on_answer: Option<OnAnswer>,
+        cx: &mut Context<Self>,
+    ) {
         let asked = self.asked.start();
         self.request = Some(request.clone());
         self.phase = Some(Phase::Asking);

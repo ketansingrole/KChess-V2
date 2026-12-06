@@ -20,7 +20,7 @@ use crate::game::tree::analysis_context;
 /// Client ids unique across every engine search in the app, the analysis board's included.
 static NEXT_CLIENT: AtomicU64 = AtomicU64::new(0);
 
-pub fn next_client() -> u64 {
+pub(crate) fn next_client() -> u64 {
     let now = crate::dates::now_millis().max(0) as u64;
     let _ = NEXT_CLIENT.compare_exchange(0, now, Ordering::Relaxed, Ordering::Relaxed);
     NEXT_CLIENT.fetch_add(1, Ordering::Relaxed) + 1
@@ -37,7 +37,7 @@ fn context_of(request: &AnalysisRequest) -> String {
 /// window, from this view or another, carries on. A failure is only logged, under `source`. The
 /// task ends once the core has run the stop; a view detaches it, since the core tells a late stop
 /// from one in time by its client id.
-pub fn stop_analysis(
+pub(crate) fn stop_analysis(
     client: Option<u64>,
     release: bool,
     source: &'static str,
@@ -63,7 +63,7 @@ pub fn stop_analysis(
 
 /// What a search's failed start shows: nothing for a cancellation (another window took the
 /// engine, or this one asked for something since), else why it failed.
-pub fn start_error(cause: CoreError) -> Option<String> {
+pub(crate) fn start_error(cause: CoreError) -> Option<String> {
     (!cause.aborted).then_some(cause.message)
 }
 
@@ -173,6 +173,7 @@ impl PositionEngine {
     }
 
     /// The client id of the last search sent to the core, which its stop names.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn started(&self) -> Option<u64> {
         self.started
     }

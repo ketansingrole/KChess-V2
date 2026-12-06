@@ -1069,19 +1069,23 @@ impl AnalysisPage {
     /* ── Studies ──────────────────────────────────────────────────────── */
 
     /// The whole tree as PGN.
+    #[doc(hidden)]
     pub fn pgn(&self) -> String {
         self.root.pgn_text()
     }
 
     /// The bar over the board: the study open, or Save as study.
+    #[doc(hidden)]
     pub fn study_bar(&self) -> Entity<StudyBar> {
         self.study_bar.clone()
     }
 
+    #[doc(hidden)]
     pub fn study_id(&self) -> &str {
         &self.study
     }
 
+    #[doc(hidden)]
     pub fn chapter_id(&self) -> &str {
         &self.chapter
     }
@@ -1096,6 +1100,7 @@ impl AnalysisPage {
     }
 
     /// The game's PGN headers (White, Black, Event, Date, Result).
+    #[doc(hidden)]
     pub fn header(&self, key: &str) -> String {
         self.root
             .header(key)
@@ -1104,6 +1109,7 @@ impl AnalysisPage {
             .to_string()
     }
 
+    #[doc(hidden)]
     pub fn set_header(&mut self, key: &str, value: &str, cx: &mut Context<Self>) {
         self.root.set_header(key, value);
         self.changed(cx);
@@ -1116,6 +1122,7 @@ impl AnalysisPage {
     }
 
     /// The game database game the board's game was opened from, or last saved as.
+    #[doc(hidden)]
     pub fn database_game(&self) -> Option<&DatabaseGame> {
         self.review.origin.as_ref()?.database.as_ref()
     }

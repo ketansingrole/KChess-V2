@@ -1003,7 +1003,7 @@ impl PageView for HistoryPage {
 }
 
 /// Game history's Lichess tab.
-pub fn open_lichess(window: &mut Window, cx: &mut App) {
+pub(crate) fn open_lichess(window: &mut Window, cx: &mut App) {
     kchess_ui_nav::link::follow(Link::LichessGames, window, cx);
 }
 
