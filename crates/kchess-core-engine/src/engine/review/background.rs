@@ -1,0 +1,187 @@
+//! Automatic reviews of synced games: when they may run and which game is next.
+
+use std::sync::Arc;
+
+use kchess_domain::named::Named;
+use kchess_domain::perf::Perf;
+use kchess_domain::records::review::is_reviewable_perf;
+use kchess_domain::variant::Variant;
+
+use super::pump::{host_log, host_of};
+use super::request::job_for;
+use super::{
+    GameToReview, Job, Pause, RECENT_MS, ReviewAuto, ReviewRequest, ReviewSettings, Shared,
+    StoredReview,
+};
+use crate::host::Level;
+use crate::tasks::lock;
+use crate::time::now_ms;
+use kchess_contracts::error::Result;
+
+/// The variant a synced game of `perf` is reviewed in, if it is reviewed automatically: standard
+/// chess for the standard speeds, else the variant its perf names (Stockfish reviews Chess960,
+/// Fairy-Stockfish the others).
+pub(super) fn synced_variant(perf: &Named<Perf>) -> Option<Variant> {
+    match perf.known()? {
+        Perf::Speed(speed) => is_reviewable_perf(speed.as_str()).then_some(Variant::Standard),
+        Perf::Variant(variant) => {
+            (variant == Variant::Chess960 || variant.fairy_name().is_some()).then_some(variant)
+        }
+    }
+}
+
+/// Why automatic reviews may not run now, if they may not.
+pub(super) async fn background_block(s: &Arc<Shared>) -> Result<Option<Pause>> {
+    let Some(host) = host_of(s) else {
+        return Ok(Some(Pause::Off));
+    };
+    let settings = host.settings().await?;
+    if settings.review_auto == ReviewAuto::Off {
+        return Ok(Some(Pause::Off));
+    }
+    if let Some(busy) = host.busy() {
+        return Ok(Some(busy));
+    }
+    if !settings.review_on_battery && s.ctx.scheduler.on_battery() {
+        return Ok(Some(Pause::Battery));
+    }
+    Ok(None)
+}
+
+/// The next synced game to review automatically, looking it up on Lichess first. Stopping clears
+/// the host and moves the epoch together, so an unchanged epoch says the pass is still wanted.
+pub(super) async fn next_background_job(s: &Arc<Shared>) -> Result<Option<Arc<Job>>> {
+    let current_epoch = |s: &Shared| lock(&s.state).review_epoch;
+    loop {
+        let epoch = current_epoch(s);
+        let current = || epoch == current_epoch(s);
+        let Some(host) = host_of(s) else {
+            return Ok(None);
+        };
+        let settings = host.settings().await?;
+        if epoch != current_epoch(s) {
+            return Ok(None);
+        }
+        let accounts = host.accounts().await?;
+        if epoch != current_epoch(s) {
+            return Ok(None);
+        }
+        let games = reviewable_games(s, &accounts, &settings).await?;
+        if !current() {
+            return Ok(None);
+        }
+        lock(&s.state).waiting_background = games.len();
+        // Games not yet looked up on Lichess go there first, a batch per account.
+        let unchecked: Vec<&GameToReview> = games.iter().filter(|game| !game.checked).collect();
+        if let Some(first) = unchecked.first() {
+            let account = first.account.clone();
+            let ids: Vec<String> = unchecked
+                .iter()
+                .filter(|game| game.account == account)
+                .map(|game| game.id.clone())
+                .collect();
+            match host.fetch_lichess(&account, &ids).await {
+                Ok(found) => {
+                    if epoch != current_epoch(s) {
+                        return Ok(None);
+                    }
+                    for review in found {
+                        let Some(update) = s.storage.write_review_if(review, &current).await?
+                        else {
+                            return Ok(None);
+                        };
+                        host.update(update);
+                    }
+                }
+                Err(cause) => {
+                    host_log(
+                        s,
+                        Level::Warn,
+                        &format!(
+                            "Lichess review lookup failed, reviewing locally: {account} {cause}"
+                        ),
+                    );
+                    // Offline or rate limited: review locally rather than wait.
+                    if epoch != current_epoch(s) {
+                        return Ok(None);
+                    }
+                    if !s.storage.mark_checked_if(&ids, &current).await? {
+                        return Ok(None);
+                    }
+                }
+            }
+            continue;
+        }
+        for game in games {
+            match job_for(&review_request(&game), true, 0)? {
+                Some(job) => {
+                    // Reviewed already (opened from the analysis board): link it to the game.
+                    let existing = s.storage.read_review(&job.key).await?;
+                    if !current() {
+                        return Ok(None);
+                    }
+                    if let Some(existing) = existing.filter(|review| review.complete) {
+                        let linked = StoredReview {
+                            game_id: Some(game.id.clone()),
+                            ..existing
+                        };
+                        if s.storage.write_review_if(linked, &current).await?.is_none() {
+                            return Ok(None);
+                        }
+                        continue;
+                    }
+                    return Ok(Some(Arc::new(job)));
+                }
+                None => {
+                    lock(&s.state).skipped.insert(game.id.clone());
+                }
+            }
+        }
+        lock(&s.state).waiting_background = 0;
+        return Ok(None);
+    }
+}
+
+/// The synced games of `accounts` to review as `settings` say, but those skipped and those of a
+/// variant KChess cannot review.
+pub(super) async fn reviewable_games(
+    s: &Shared,
+    accounts: &[String],
+    settings: &ReviewSettings,
+) -> Result<Vec<GameToReview>> {
+    let since = if settings.review_auto == ReviewAuto::Recent {
+        now_ms() - RECENT_MS
+    } else {
+        0
+    };
+    let skipped = lock(&s.state).skipped.clone();
+    let mut games = Vec::new();
+    for game in s.storage.games_to_review(accounts, since).await? {
+        if !skipped.contains(&game.id) && synced_variant(&game.perf).is_some() {
+            games.push(game);
+        }
+    }
+    Ok(games)
+}
+
+/// The review of a synced game: its start and moves as Lichess gives them, in its variant.
+pub(super) fn review_request(game: &GameToReview) -> ReviewRequest {
+    let synced = synced_variant(&game.perf);
+    let (fen, moves) = match synced {
+        Some(Variant::Standard) | None => {
+            kchess_domain::review::lichess_line(&game.moves, game.pgn.as_deref(), None)
+        }
+        Some(variant) => {
+            kchess_domain::review::lichess_line_in(variant, &game.moves, game.pgn.as_deref(), None)
+                .unwrap_or_default()
+        }
+    };
+    let variant = synced.filter(|variant| variant.fairy_name().is_some());
+    ReviewRequest {
+        fen,
+        moves,
+        game_id: Some(game.id.clone()),
+        account: Some(game.account.clone()),
+        variant,
+    }
+}
