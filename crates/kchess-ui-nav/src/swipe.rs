@@ -13,7 +13,7 @@ const VERTICAL_RATIO: f32 = 2.;
 /// Long travel that never turned horizontal is a diagonal scroll, not a swipe.
 const POISON_TRAVEL: f32 = 56.;
 /// Travel that commits the navigation.
-pub const THRESHOLD: f32 = 100.;
+pub(crate) const THRESHOLD: f32 = 100.;
 /// Past the threshold the swipe is armed; falling back below this share of it disarms it.
 const DISARM_RATIO: f32 = 0.8;
 /// How far the page follows the fingers, with growing resistance.

@@ -15,14 +15,14 @@ use crate::assets::icon;
 use crate::pages::Page;
 use crate::theme::Palette;
 
-pub use kchess_ui_app::notifications::{clear, handle, mark_read, record, unread};
+pub(crate) use kchess_ui_app::notifications::{clear, handle, mark_read, record, unread};
 
 /// The panel's width, and the most of the window's height it takes.
 const PANEL_WIDTH: Pixels = px(360.);
 const PANEL_HEIGHT: Pixels = px(440.);
 
 /// The bell and its panel, one in each window's top bar.
-pub struct Bell {
+pub(crate) struct Bell {
     open: bool,
     /// Redraws the open panel when a challenge it lists is answered or withdrawn.
     challenges: Option<Subscription>,
@@ -35,7 +35,7 @@ struct BellGlobal(WeakEntity<Bell>);
 impl Global for BellGlobal {}
 
 impl Bell {
-    pub fn new(cx: &mut Context<Self>) -> Bell {
+    pub(crate) fn new(cx: &mut Context<Self>) -> Bell {
         let centre = handle(cx);
         cx.set_global(BellGlobal(cx.entity().downgrade()));
         Bell {
@@ -59,7 +59,7 @@ impl Bell {
 }
 
 /// Open or close the bell's panel in the window in front (the shortcut).
-pub fn toggle_panel(_: &mut Window, cx: &mut App) {
+pub(crate) fn toggle_panel(_: &mut Window, cx: &mut App) {
     if let Some(bell) = cx
         .try_global::<BellGlobal>()
         .and_then(|bell| bell.0.upgrade())
@@ -69,7 +69,7 @@ pub fn toggle_panel(_: &mut Window, cx: &mut App) {
 }
 
 /// Open the bell's panel in the window in front (the menu bar or tray menu's Notifications).
-pub fn open_panel(cx: &mut App) {
+pub(crate) fn open_panel(cx: &mut App) {
     if let Some(bell) = cx
         .try_global::<BellGlobal>()
         .and_then(|bell| bell.0.upgrade())
@@ -79,7 +79,7 @@ pub fn open_panel(cx: &mut App) {
 }
 
 /// The bell's accessible name: the count of unread notifications, when there are any.
-pub fn bell_label(unread: usize) -> String {
+pub(crate) fn bell_label(unread: usize) -> String {
     match unread {
         0 => "Notifications".into(),
         1 => "Notifications, 1 unread".into(),
@@ -141,7 +141,7 @@ fn grouped(
 }
 
 /// The challenges that can still be answered, by id.
-pub fn standing(cx: &App) -> Vec<String> {
+pub(crate) fn standing(cx: &App) -> Vec<String> {
     crate::online::handle(cx)
         .read(cx)
         .challenges
@@ -151,7 +151,7 @@ pub fn standing(cx: &App) -> Vec<String> {
 }
 
 /// Whether `link` is a challenge gone since (answered, withdrawn or expired).
-pub fn expired(link: &NotificationLink, standing: &[String]) -> bool {
+pub(crate) fn expired(link: &NotificationLink, standing: &[String]) -> bool {
     matches!(link, NotificationLink::Challenge { id } if !standing.contains(id))
 }
 
@@ -348,7 +348,7 @@ fn row(
 }
 
 /// Go where `entry` points, and mark it read.
-pub fn go(entry: &NotificationEntry, window: &mut Window, cx: &mut App) {
+pub(crate) fn go(entry: &NotificationEntry, window: &mut Window, cx: &mut App) {
     mark_read(Some(entry.id.clone()), cx);
     match &entry.link {
         NotificationLink::None => {}

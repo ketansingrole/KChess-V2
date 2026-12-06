@@ -28,7 +28,7 @@ pub fn start_core(cx: &mut App) -> TestCore {
 
 #[cfg(any(test, feature = "real-core"))]
 /// `start_core`, with Lichess (its API and its puzzle database) at `origin`: a local stand-in.
-pub fn start_core_with_lichess(cx: &mut App, origin: Option<String>) -> TestCore {
+pub(crate) fn start_core_with_lichess(cx: &mut App, origin: Option<String>) -> TestCore {
     open(cx, origin, false)
 }
 
@@ -103,7 +103,7 @@ pub(crate) fn embedded(
 /// The process's log, started the first time in a folder of the tests' own: what has been
 /// written to it so far. The log starts once a process, so a test counts the lines of its own
 /// area that came after it began.
-pub fn logged() -> String {
+pub(crate) fn logged() -> String {
     static DIR: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
     let dir = DIR.get_or_init(|| tempfile::tempdir().expect("a temporary folder"));
     crate::log::init(dir.path());

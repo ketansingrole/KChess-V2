@@ -163,7 +163,7 @@ impl MoveBox {
     }
 
     /// The text typed, trimmed.
-    pub fn text(&self, cx: &App) -> String {
+    pub(crate) fn text(&self, cx: &App) -> String {
         self.input.read(cx).value().trim().to_string()
     }
 
@@ -193,7 +193,7 @@ impl MoveBox {
     }
 
     /// The box says nothing of the last move typed.
-    pub fn clear_message(&mut self) {
+    pub(crate) fn clear_message(&mut self) {
         self.message = None;
     }
 

@@ -103,6 +103,7 @@ use kchess_ui_nav::play_layout::tab_bar;
 
 /// Practice's tabs, in order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[doc(hidden)]
 pub enum Tab {
     Coordinates,
     Colors,
@@ -743,6 +744,7 @@ impl PageView for PracticePage {
 }
 
 /// Practice at `tab`.
+#[cfg(any(test, feature = "test-support"))]
 pub fn open_tab(tab: Tab, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::shell::show::<PracticePage>(window, cx, move |practice, window, cx| {
         practice.show_tab(tab, window, cx)
@@ -750,6 +752,7 @@ pub fn open_tab(tab: Tab, window: &mut Window, cx: &mut App) {
 }
 
 /// Guess the move through a game's PGN as `side`, on Practice.
+#[cfg(any(test, feature = "test-support"))]
 pub fn guess_moves(pgn: &str, side: Option<shakmaty::Color>, window: &mut Window, cx: &mut App) {
     let pgn = pgn.to_string();
     kchess_ui_nav::link::follow(Link::GuessMoves { pgn, side }, window, cx);

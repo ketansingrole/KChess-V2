@@ -12,7 +12,7 @@ use crate::theme::{Palette, radii};
 use kchess_ui::icon;
 
 /// What a page puts in its bar.
-pub struct Bar {
+pub(crate) struct Bar {
     pub id: &'static str,
     pub owner: u64,
     pub enabled: bool,
@@ -61,7 +61,7 @@ fn status(bar: &Bar, cx: &App) -> Option<(SharedString, bool)> {
 
 /// The bar's line on a row of its own, wrapping rather than cut off, with what recovers from
 /// an error after it.
-pub fn voice_line(bar: &Bar, cx: &App) -> Option<AnyElement> {
+pub(crate) fn voice_line(bar: &Bar, cx: &App) -> Option<AnyElement> {
     let palette = *cx.global::<Palette>();
     let actions = recovery(bar.id, cx);
     status(bar, cx).map(|(line, error)| {
@@ -123,7 +123,7 @@ fn recovery(id: &'static str, cx: &App) -> Vec<AnyElement> {
 }
 
 /// The bar; `toggle` turns voice on or off for the page.
-pub fn voice_bar(
+pub(crate) fn voice_bar(
     bar: Bar,
     toggle: impl Fn(bool, &mut Window, &mut App) + 'static,
     cx: &App,

@@ -10,7 +10,7 @@ struct Shown(bool);
 impl Global for Shown {}
 
 /// Show the tile for the system's appearance now, unless it already shows.
-pub fn apply(cx: &mut App) {
+pub(crate) fn apply(cx: &mut App) {
     let dark = matches!(
         cx.window_appearance(),
         WindowAppearance::Dark | WindowAppearance::VibrantDark

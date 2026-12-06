@@ -17,7 +17,7 @@ pub struct Figurines {
 
 impl Figurines {
     /// The same figurines in another text colour.
-    pub fn in_color(&self, color: Hsla) -> Figurines {
+    pub(crate) fn in_color(&self, color: Hsla) -> Figurines {
         Figurines {
             set: self.set.clone(),
             color,

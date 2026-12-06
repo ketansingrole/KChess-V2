@@ -16,7 +16,7 @@ use crate::widgets::{self, Look};
 
 /// What a restart now would cost: a real-time Lichess game's clock keeps running, and a timed
 /// puzzle run ends. Games against the computer and over the board are saved and resumed.
-pub fn restart_cost(cx: &App) -> Option<&'static str> {
+pub(crate) fn restart_cost(cx: &App) -> Option<&'static str> {
     let live = cx
         .try_global::<crate::online::OnlineHandle>()
         .is_some_and(|_| crate::online::handle(cx).read(cx).live_game_on());
@@ -34,7 +34,7 @@ pub fn restart_cost(cx: &App) -> Option<&'static str> {
 /// The question names what a restart would cost now; unfinished games here are resumed.
 /// With `updateShowNotes` on and any notes known, the question is the notes of what it brings,
 /// the releases it skips included (`whats_new::open_before_update`).
-pub fn ask_restart(window: &mut Window, cx: &mut App) {
+pub(crate) fn ask_restart(window: &mut Window, cx: &mut App) {
     let handle = cx.global::<UpdatesHandle>().0.clone();
     let version = handle.read(cx).version.clone().unwrap_or_default();
     let cost = restart_cost(cx);
@@ -80,7 +80,7 @@ pub fn ask_restart(window: &mut Window, cx: &mut App) {
 /// What the title bar's update button shows: the top bar is drawn again when one of these
 /// changes.
 #[derive(PartialEq)]
-pub struct ButtonInputs {
+pub(crate) struct ButtonInputs {
     phase: Phase,
     /// A real-time game is on: the button waits until it ends.
     live_game: bool,
@@ -91,7 +91,7 @@ pub struct ButtonInputs {
 }
 
 impl ButtonInputs {
-    pub fn of(cx: &App) -> ButtonInputs {
+    pub(crate) fn of(cx: &App) -> ButtonInputs {
         let updates = cx.global::<UpdatesHandle>().0.read(cx);
         ButtonInputs {
             phase: updates.phase,
@@ -105,7 +105,7 @@ impl ButtonInputs {
 }
 
 /// The title bar's button for a newer KChess: its download, or the restart that installs it.
-pub fn title_bar_button(cx: &App) -> Option<impl IntoElement + use<>> {
+pub(crate) fn title_bar_button(cx: &App) -> Option<impl IntoElement + use<>> {
     // Not during a real-time game: the update waits in Settings → Updates until it ends.
     if crate::online::handle(cx).read(cx).live_game_on() {
         return None;
@@ -223,7 +223,7 @@ fn summary(updates: &Updates, settings: &Settings) -> String {
 
 /// Settings → Updates' card: this version and its update's state, the update's next step and
 /// its error, over `about` (`kchess_page_settings::host::Updater::card`).
-pub fn card(about: Div, settings: &Settings, palette: &Palette, cx: &App) -> Div {
+pub(crate) fn card(about: Div, settings: &Settings, palette: &Palette, cx: &App) -> Div {
     let handle = cx.global::<UpdatesHandle>().0.clone();
     let updates = handle.read(cx);
     let phase = updates.phase;
@@ -282,7 +282,7 @@ pub fn card(about: Div, settings: &Settings, palette: &Palette, cx: &App) -> Div
 
 /// What Settings follows of the app, drawn again as it changes (`kchess_page_settings::host`): the
 /// updater, and whether the tray icon shows, which decides what closing the window can do.
-pub fn follow_settings(
+pub(crate) fn follow_settings(
     cx: &mut Context<crate::pages::settings::SettingsPage>,
 ) -> Vec<Subscription> {
     vec![
@@ -294,7 +294,7 @@ pub fn follow_settings(
 }
 
 /// Whether this installation updates itself: Settings → Updates shows the updater's switches.
-pub fn can_check(cx: &App) -> bool {
+pub(crate) fn can_check(cx: &App) -> bool {
     cx.global::<UpdatesHandle>().0.read(cx).can_check()
 }
 

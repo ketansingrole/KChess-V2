@@ -7,8 +7,8 @@ use std::time::Duration;
 use crate::prefs::ViewPreference;
 use gpui_kit::*;
 
-pub const DEFAULT_SIZE: (f32, f32) = (1320., 880.);
-pub const MIN_SIZE: (f32, f32) = (640., 620.);
+pub(crate) const DEFAULT_SIZE: (f32, f32) = (1320., 880.);
+pub(crate) const MIN_SIZE: (f32, f32) = (640., 620.);
 /// The top strip that must stay on a screen so the window can still be grabbed and moved.
 const GRAB_HEIGHT: f32 = 52.;
 const GRAB_WIDTH: f32 = 120.;
@@ -18,13 +18,13 @@ const SAVE_DELAY: Duration = Duration::from_millis(500);
 const LEGACY_FILE: &str = "window-state.json";
 
 /// How the window was left: its normal bounds and its mode.
-pub use kchess_contracts::types::WindowState;
+pub(crate) use kchess_contracts::types::WindowState;
 
 /// A rectangle as `x, y, width, height`.
-pub type Area = (f32, f32, f32, f32);
+pub(crate) type Area = (f32, f32, f32, f32);
 
 /// A saved state, or `None` when it is damaged or empty.
-pub fn parse(text: &str) -> Option<WindowState> {
+pub(crate) fn parse(text: &str) -> Option<WindowState> {
     usable(serde_json::from_str(text).ok()?)
 }
 
@@ -54,7 +54,7 @@ fn grabbable(state: &WindowState, areas: &[Area]) -> Option<Area> {
 
 /// Where to open: the saved place, shrunk and slid onto its display; else the default size,
 /// centred. `None` for the position means centred.
-pub fn restored(
+pub(crate) fn restored(
     saved: Option<&WindowState>,
     areas: &[Area],
     primary: Area,
@@ -76,20 +76,20 @@ pub fn restored(
 }
 
 /// How the window was left, if that is known and usable.
-pub fn read(cx: &App) -> Option<WindowState> {
+pub(crate) fn read(cx: &App) -> Option<WindowState> {
     crate::prefs::get(cx).window_state.and_then(usable)
 }
 
 /// Move the state out of the file an earlier release kept it in (`profile`'s
 /// `window-state.json`), once, after the view preferences are read and before the window opens.
-pub fn init(profile: &Path, cx: &mut App) {
+pub(crate) fn init(profile: &Path, cx: &mut App) {
     crate::prefs::take_file(cx, &profile.join(LEGACY_FILE), |text| {
         Some(ViewPreference::WindowState(Some(parse(text)?)))
     });
 }
 
 /// The window's options for opening where it was left.
-pub fn bounds(cx: &App) -> (Option<WindowBounds>, WindowState) {
+pub(crate) fn bounds(cx: &App) -> (Option<WindowBounds>, WindowState) {
     let saved = read(cx);
     let area = |bounds: Bounds<Pixels>| {
         (
@@ -134,7 +134,7 @@ pub fn bounds(cx: &App) -> (Option<WindowBounds>, WindowState) {
 /// Saves the window's bounds and mode shortly after each change, through the core, which writes
 /// one at a time for every app on the profile. (Each app writing its own file under one shared
 /// temporary name, two apps saving at once lost one of the saves.)
-pub fn track<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Subscription {
+pub(crate) fn track<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Subscription {
     // The newest save replaces the one waiting, which is dropped and so never runs.
     let pending: std::rc::Rc<std::cell::RefCell<Option<Task<()>>>> = Default::default();
     cx.observe_window_bounds(window, move |_, window, cx| {

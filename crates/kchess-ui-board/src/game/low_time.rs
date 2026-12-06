@@ -13,7 +13,7 @@ pub struct LowTime {
 impl LowTime {
     /// `color`'s clock shows `remaining` milliseconds of `initial_seconds`: true when the warning
     /// sounds now.
-    pub fn crossed(&mut self, color: Color, remaining: f64, initial_seconds: f64) -> bool {
+    pub(crate) fn crossed(&mut self, color: Color, remaining: f64, initial_seconds: f64) -> bool {
         let side = usize::from(color == Color::Black);
         if initial_seconds <= 0. || remaining <= 0. {
             return false;

@@ -559,7 +559,7 @@ impl<V: 'static> PageWindow<V> {
     }
 
     /// Where square `square` ("e2") is drawn on the board, `white_at_bottom` or turned.
-    pub fn square(&mut self, square: &str, white_at_bottom: bool) -> Point<Pixels> {
+    pub(crate) fn square(&mut self, square: &str, white_at_bottom: bool) -> Point<Pixels> {
         let board = self.drawn(|window, _| window.find("chess-board").bounds());
         let side = board.size.width / 8.;
         let file = f32::from(square.as_bytes()[0] - b'a');

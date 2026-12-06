@@ -147,6 +147,7 @@ impl GameDb {
 
     /// What went wrong with the last import, download or delete, or else the last read, as the
     /// import card shows it.
+    #[doc(hidden)]
     pub fn error(&self, cx: &App) -> Option<SharedString> {
         self.error
             .clone()
@@ -186,7 +187,7 @@ impl GameDb {
 
     /// Imports the PGN file at `path` (`.pgn`, `.pgn.zst`, or a `.zip` or `.7z` of them) into a new
     /// database named after it.
-    pub fn import(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+    pub(crate) fn import(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let import = cx.global::<AppCore>().request(calls::GameDbImport {
             path: PgnFilePath(path.to_string_lossy().into_owned()),
             into: None,
@@ -350,7 +351,7 @@ impl GameDb {
     }
 
     /// Copies the `chosen` games of `from` into the database `into`, or a new one named `name`.
-    pub fn copy_games(
+    pub(crate) fn copy_games(
         &mut self,
         from: String,
         chosen: Chosen,
@@ -474,7 +475,7 @@ impl GameDb {
         })
     }
 
-    pub fn cancel(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn cancel(&mut self, cx: &mut Context<Self>) {
         self.cancelling = true;
         let cancel = cx.global::<AppCore>().request(calls::GameDbCancel {});
         cx.background_executor()
@@ -502,7 +503,7 @@ impl GameDb {
 const GROWTH: u64 = 3;
 
 /// What a download or import of `size` bytes takes once its games are in a database.
-pub fn grown(size: Option<u64>) -> Option<u64> {
+pub(crate) fn grown(size: Option<u64>) -> Option<u64> {
     size.map(|size| size.saturating_mul(GROWTH))
 }
 

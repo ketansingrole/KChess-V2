@@ -47,7 +47,7 @@ fn shortcuts() -> Vec<PathBuf> {
 }
 
 /// Give each KChess shortcut `id`, where it has another or none.
-pub fn stamp(id: &'static str) {
+pub(crate) fn stamp(id: &'static str) {
     std::thread::spawn(move || {
         // SAFETY: this thread's own apartment, left before it ends.
         let joined = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();

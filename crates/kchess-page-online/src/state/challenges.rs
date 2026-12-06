@@ -43,6 +43,7 @@ impl OnlineState {
 
     /// The account whose event stream stays open while idle: one taking part in a tournament,
     /// else the active one when challenges are wanted.
+    #[doc(hidden)]
     pub fn stay_connected(&mut self, cx: &mut Context<Self>) {
         let wanted = cx
             .try_global::<crate::settings::SettingsHandle>()
@@ -94,6 +95,7 @@ impl OnlineState {
         .detach();
     }
 
+    #[doc(hidden)]
     pub fn load_challenges(&mut self, cx: &mut Context<Self>) {
         let read = self.challenge_reads.start();
         let call = cx.global::<AppCore>().request(calls::Challenges {});
@@ -232,7 +234,7 @@ impl OnlineState {
         self.challenge_act(id, call, cx).detach();
     }
 
-    pub fn withdraw(&mut self, challenge: &ChallengeInfo, cx: &mut Context<Self>) {
+    pub(crate) fn withdraw(&mut self, challenge: &ChallengeInfo, cx: &mut Context<Self>) {
         let id = challenge.id.clone();
         let call = cx.global::<AppCore>().request(calls::CancelChallenge {
             id: GameId(id.clone()),
@@ -241,7 +243,7 @@ impl OnlineState {
     }
 
     /// The opponent's rematch offer for the game just finished.
-    pub fn rematch_offer(&self) -> Option<ChallengeInfo> {
+    pub(crate) fn rematch_offer(&self) -> Option<ChallengeInfo> {
         let last = self.model.last_game.as_ref()?.id.as_str();
         self.challenges
             .iter()
@@ -271,7 +273,7 @@ impl OnlineState {
 }
 
 /// A challenge's clock as its card and notice name it: "5+3", "2 days per move", "∞".
-pub fn describe_control(control: &ChallengeTimeControl) -> String {
+pub(crate) fn describe_control(control: &ChallengeTimeControl) -> String {
     match control {
         ChallengeTimeControl::Clock { limit, increment } => crate::widgets::time_control(
             limit.as_f64().unwrap_or_default() / 60.,

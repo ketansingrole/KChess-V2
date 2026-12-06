@@ -38,7 +38,7 @@ pub use assistance::*;
 pub use challenges::*;
 
 /// Lichess's view of both players' connections, asked this often during a real-time game.
-pub const PRESENCE_EVERY: Duration = Duration::from_secs(5);
+pub(crate) const PRESENCE_EVERY: Duration = Duration::from_secs(5);
 /// Round trips kept for the connection panel.
 const LATENCY_KEPT: usize = 30;
 
@@ -87,7 +87,7 @@ impl Default for Form {
 }
 
 /// Milliseconds on a clock that only goes forward.
-pub fn now() -> f64 {
+pub(crate) fn now() -> f64 {
     static START: OnceLock<Instant> = OnceLock::new();
     START.get_or_init(Instant::now).elapsed().as_secs_f64() * 1000.
 }
@@ -181,7 +181,7 @@ impl OnlineState {
     }
 
     /// A game of the account's is using the connection.
-    pub fn busy_with_game(&self) -> bool {
+    pub(crate) fn busy_with_game(&self) -> bool {
         match self.phase {
             Phase::Playing | Phase::Seeking => true,
             Phase::Disconnected => !self.id().is_empty(),
@@ -189,6 +189,7 @@ impl OnlineState {
         }
     }
 
+    #[doc(hidden)]
     pub fn model(&self) -> &Model {
         &self.model
     }
@@ -222,6 +223,7 @@ impl OnlineState {
         });
     }
 
+    #[doc(hidden)]
     pub fn id(&self) -> &str {
         &self.model.online_id
     }
@@ -230,7 +232,7 @@ impl OnlineState {
     /// lost or it already was asked about, so one loss asks once.
     /// A game played without a live connection (correspondence) reads as disconnected too, with
     /// nothing lost: only a loss the core reported is asked about.
-    pub fn mark_alerted(&mut self) -> bool {
+    pub(crate) fn mark_alerted(&mut self) -> bool {
         if self.id().is_empty()
             || self.lost.as_deref() != Some(self.id())
             || self.alerted.as_deref() == Some(self.id())
@@ -241,6 +243,7 @@ impl OnlineState {
         true
     }
 
+    #[doc(hidden)]
     pub fn account(&self) -> &str {
         &self.model.online_account
     }
@@ -257,7 +260,7 @@ impl OnlineState {
         self.model.online_color
     }
 
-    pub fn orientation(&self) -> shakmaty::Color {
+    pub(crate) fn orientation(&self) -> shakmaty::Color {
         if self.flipped {
             !self.color()
         } else {
@@ -266,12 +269,12 @@ impl OnlineState {
     }
 
     /// The ply looked at.
-    pub fn ply(&self) -> usize {
+    pub(crate) fn ply(&self) -> usize {
         let count = self.moves().len();
         self.view_ply.unwrap_or(count).min(count)
     }
 
-    pub fn view_ply(&mut self, ply: usize, cx: &mut Context<Self>) {
+    pub(crate) fn view_ply(&mut self, ply: usize, cx: &mut Context<Self>) {
         let count = self.moves().len();
         let ply = ply.min(count);
         self.view_ply = (ply < count).then_some(ply);
@@ -291,24 +294,25 @@ impl OnlineState {
 
     /// The live position, the SAN history, the moves this side made, whether it is a
     /// correspondence game, and the rematch's options.
-    pub fn view(&self) -> View {
+    pub(crate) fn view(&self) -> View {
         self.model.view()
     }
 
+    #[doc(hidden)]
     pub fn correspondence(&self) -> bool {
         self.model.correspondence()
     }
 
     /// Milliseconds left on `color`'s clock.
-    pub fn remaining(&self, color: &str) -> f64 {
+    pub(crate) fn remaining(&self, color: &str) -> f64 {
         self.clock.remaining(color, now())
     }
 
-    pub fn clock_running(&self) -> Option<&str> {
+    pub(crate) fn clock_running(&self) -> Option<&str> {
         self.clock.ticking.as_deref()
     }
 
-    pub fn clock_text(&self, color: &str) -> String {
+    pub(crate) fn clock_text(&self, color: &str) -> String {
         format_clock(self.remaining(color))
     }
 
@@ -438,7 +442,7 @@ impl OnlineState {
 
     /// A network-backed operation: the rules start it, the core makes the call, the rules settle
     /// it. The task gives what the rules answer.
-    pub fn perform(&mut self, op: Op, cx: &mut Context<Self>) -> Task<Option<bool>> {
+    pub(crate) fn perform(&mut self, op: Op, cx: &mut Context<Self>) -> Task<Option<bool>> {
         let begun = self.transition(|model, ctx| model.begin(op, ctx), None, cx);
         self.make_call(begun, cx)
     }
@@ -542,7 +546,13 @@ impl OnlineState {
 
     /// `startOnline`: the form's game, or a rematch's options over it.
     /// Seek a real-time game against anyone: this clock, rated or casual, either colour.
-    pub fn seek(&mut self, minutes: f64, increment: f64, rated: bool, cx: &mut Context<Self>) {
+    pub(crate) fn seek(
+        &mut self,
+        minutes: f64,
+        increment: f64,
+        rated: bool,
+        cx: &mut Context<Self>,
+    ) {
         let form = &mut self.form;
         form.minutes = minutes;
         form.increment = increment;
@@ -554,7 +564,7 @@ impl OnlineState {
         self.start(None, cx);
     }
 
-    pub fn start(&mut self, rematch: Option<Rematch>, cx: &mut Context<Self>) {
+    pub(crate) fn start(&mut self, rematch: Option<Rematch>, cx: &mut Context<Self>) {
         let form = self.form.clone();
         let correspondence = match &rematch {
             Some(rematch) => rematch.days.is_some(),
@@ -619,13 +629,13 @@ impl OnlineState {
         .detach();
     }
 
-    pub fn stop(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn stop(&mut self, cx: &mut Context<Self>) {
         self.view_ply = None;
         self.perform(Op::Stop, cx).detach();
     }
 
     /// Offer the last opponent the same game again, colours swapped.
-    pub fn rematch(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn rematch(&mut self, cx: &mut Context<Self>) {
         if let Some(options) = self.view().rematch {
             self.start(Some(options), cx);
         }
@@ -634,7 +644,7 @@ impl OnlineState {
     /// The last game's kind as a seek against anyone (Lichess's _New opponent_): its clock,
     /// rating and variant, either colour. None for one a seek cannot repeat: correspondence, or
     /// from a set-up position.
-    pub fn new_opponent_form(&self) -> Option<Form> {
+    pub(crate) fn new_opponent_form(&self) -> Option<Form> {
         let options = self.view().rematch?;
         if options.days.is_some() || options.fen.is_some() {
             return None;
@@ -654,7 +664,7 @@ impl OnlineState {
     }
 
     /// Seek the last game's kind again; the form is left as it was.
-    pub fn new_opponent(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn new_opponent(&mut self, cx: &mut Context<Self>) {
         let Some(form) = self.new_opponent_form() else {
             return;
         };
@@ -663,7 +673,7 @@ impl OnlineState {
         self.form = kept;
     }
 
-    pub fn reconnect(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn reconnect(&mut self, cx: &mut Context<Self>) {
         self.run_busy(Op::Reconnect, cx).detach();
     }
 
@@ -676,12 +686,12 @@ impl OnlineState {
         self.run_busy(op, cx).detach();
     }
 
-    pub fn play(&mut self, uci: String, cx: &mut Context<Self>) {
+    pub(crate) fn play(&mut self, uci: String, cx: &mut Context<Self>) {
         self.perform(Op::Move(uci), cx).detach();
     }
 
     /// `onlineAction`: resign, abort, draw and takeback offers, claiming the win, berserk.
-    pub fn action(&mut self, action: OnlineAction, cx: &mut Context<Self>) {
+    pub(crate) fn action(&mut self, action: OnlineAction, cx: &mut Context<Self>) {
         self.perform(Op::Action(action), cx).detach();
     }
 
@@ -701,7 +711,7 @@ impl OnlineState {
         self.transition(|model, ctx| model.event(&event, ctx), None, cx);
     }
 
-    pub fn send_chat(
+    pub(crate) fn send_chat(
         &mut self,
         text: String,
         room: ChatRoom,
@@ -833,6 +843,7 @@ impl OnlineState {
         .detach();
     }
 
+    #[doc(hidden)]
     pub fn receive(&mut self, event: &CoreEvent, cx: &mut Context<Self>) {
         match event {
             CoreEvent::OnlineEvent(event) => {

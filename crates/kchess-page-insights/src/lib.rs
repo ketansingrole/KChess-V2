@@ -255,7 +255,7 @@ impl Focusable for InsightsPage {
 }
 
 impl InsightsPage {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> InsightsPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> InsightsPage {
         let mut select = |items: Vec<Choice>| {
             let state = cx.new(|cx| SelectState::new(items, None, window, cx));
             state.update(cx, |state, cx| {
@@ -397,6 +397,7 @@ impl InsightsPage {
     }
 
     /// `InsightsQuery`: unset filters are left out.
+    #[doc(hidden)]
     pub fn query(&self, cx: &App) -> InsightsQuery {
         self.filters(cx).of(&self.account)
     }
@@ -565,7 +566,7 @@ impl InsightsPage {
     }
 
     /// The page was shown: games may have been synced since.
-    pub fn shown(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn shown(&mut self, cx: &mut Context<Self>) {
         if self.report.is_some() {
             self.load(cx);
         }

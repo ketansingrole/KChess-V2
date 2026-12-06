@@ -86,14 +86,14 @@ impl Control {
     }
 
     /// Voice is on here: switched on, and still this page's (leaving the page turns it off).
-    pub fn is_on(&self, cx: &App) -> bool {
+    pub(crate) fn is_on(&self, cx: &App) -> bool {
         self.enabled && super::handle(cx).read(cx).owner() == Some(self.owner)
     }
 
     /// Whether voice can take a phrase as soon as the page asks: `Some(true)` once
     /// the model and microphone are ready, `Some(false)` while they load, `None` when voice is
     /// off or failed.
-    pub fn ready(&self, cx: &App) -> Option<bool> {
+    pub(crate) fn ready(&self, cx: &App) -> Option<bool> {
         if !self.is_on(cx) {
             return None;
         }

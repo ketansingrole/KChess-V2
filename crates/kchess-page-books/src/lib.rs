@@ -223,7 +223,7 @@ impl Focusable for BooksPage {
 }
 
 impl BooksPage {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> BooksPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> BooksPage {
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let split = cx.new(|_| ResizableState::default());
         let stack = cx.new(|_| ResizableState::default());
@@ -1107,6 +1107,7 @@ fn kept(laid_out: &[Pixels], saved: &[f32], otherwise: Pixels) -> Pixels {
 }
 
 /// The outline of diagram `index` on page `page`.
+#[doc(hidden)]
 pub fn diagram_id(page: usize, index: usize) -> ElementId {
     ElementId::NamedInteger("book-diagram".into(), (page * 1000 + index) as u64)
 }

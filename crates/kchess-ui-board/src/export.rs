@@ -30,7 +30,7 @@ pub fn save_text(
 }
 
 /// Ask where to save `data` as `name`, then write it; the outcome, or `None` when cancelled.
-pub fn save_bytes(
+pub(crate) fn save_bytes(
     name: &str,
     data: Vec<u8>,
     cx: &mut App,
@@ -167,7 +167,7 @@ pub fn copy_pgn(game: &PlayedGame, window: &mut Window, cx: &mut App) {
 }
 
 /// Copy the position shown as a FEN.
-pub fn copy_fen(game: &PlayedGame, window: &mut Window, cx: &mut App) {
+pub(crate) fn copy_fen(game: &PlayedGame, window: &mut Window, cx: &mut App) {
     copy(shown_fen(game), "FEN", window, cx);
 }
 
@@ -487,7 +487,7 @@ pub fn export_menu(
 }
 
 /// The largest game file read (opened or dropped): the import's own limit for a PGN.
-pub const DROPPED_MAX: u64 = 2 * 1024 * 1024;
+pub(crate) const DROPPED_MAX: u64 = 2 * 1024 * 1024;
 
 /// Ask for a game file, then hand `read` its text (`read_game_file`), or `None` when it cannot be
 /// read as one. Nothing happens when the dialog is cancelled.

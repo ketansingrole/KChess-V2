@@ -178,6 +178,7 @@ pub struct Client {
 impl Client {
     /// Connects to the core running for `profile`. A core that does not answer `hello` in time
     /// fails the connection.
+    #[doc(hidden)]
     pub async fn connect(
         profile: &Path,
         hello: &Hello,
@@ -277,10 +278,12 @@ impl Client {
         ))
     }
 
+    #[doc(hidden)]
     pub fn connection(&self) -> u64 {
         self.connection
     }
 
+    #[doc(hidden)]
     pub fn release(&self) -> &str {
         &self.release
     }
@@ -289,6 +292,7 @@ impl Client {
     /// the future is first polled, so the core starts calls in the order they were made.
     /// Dropped before its answer, it cancels the call: the core stops the work, not only the
     /// reply (`cancel`).
+    #[doc(hidden)]
     pub fn call(
         &self,
         method: &str,
@@ -325,11 +329,13 @@ impl Client {
         }
     }
 
+    #[doc(hidden)]
     pub fn focus(&self, focused: bool) {
         let _ = self.sender.send(Frame::Focus { focused });
     }
 
     /// Tells the core this client has no window open: what it started stops.
+    #[doc(hidden)]
     pub fn suspend(&self) {
         let _ = self.sender.send(Frame::Suspend);
     }

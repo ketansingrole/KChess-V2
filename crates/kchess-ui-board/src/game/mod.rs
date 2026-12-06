@@ -79,7 +79,7 @@ pub fn game_date(millis: f64) -> String {
 }
 
 /// "Nov 4", or "Nov 4, 2025" outside this year: a game's day where space is short.
-pub fn short_game_date(millis: f64) -> String {
+pub(crate) fn short_game_date(millis: f64) -> String {
     crate::dates::local(millis)
         .map(|date| {
             if date.year() == jiff::ZonedDateTime::now().year() {
