@@ -262,8 +262,11 @@ fn a_board_is_followed_move_by_move(cx: &mut gpui_kit::TestAppContext) {
 
     page.click("broadcast-analyse");
     let opened = page.opened_on_board();
-    assert_eq!(opened.len(), 1);
-    assert!(opened[0].starts_with("pgn at 3: "), "{opened:?}");
+    assert!(
+        matches!(&opened[..], [Opened::Pgn { ply: 3, .. }]),
+        "{opened:?}"
+    );
+    drop(opened);
 
     page.click("broadcast-all");
     assert!(page.shows(("broadcast-cell", 0usize)));

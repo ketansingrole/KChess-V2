@@ -8,48 +8,17 @@ mod guess;
 mod mistakes;
 mod repertoire;
 
-use std::cell::RefCell;
-use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::Pixels;
 use kchess_contracts::calls;
 use kchess_contracts::types::{Library, RunKind, RunSaved, RunSummary};
-use kchess_ui_board::analysis::{AnalysisBoard, Open, Saving, Shown};
 use kchess_ui_board::testing::{PageWindow, Started};
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::{PageTab as _, PageView as _};
 use serde_json::json;
 
 use super::{PracticePage, Tab};
-
-/// What the analysis board was asked to open.
-#[derive(Clone, Default)]
-pub(super) struct Board(pub(super) Rc<RefCell<Vec<String>>>);
-
-impl AnalysisBoard for Board {
-    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
-        let opened = match open {
-            Open::Line(moves) => format!("line {}", moves.join(" ")),
-            Open::StudyLine {
-                study,
-                chapter,
-                moves,
-            } => format!("study {study} {chapter} {}", moves.join(" ")),
-            Open::Practise { game, items } => format!("practise {} {}", game.key, items.len()),
-            _ => "something else".to_string(),
-        };
-        self.0.borrow_mut().push(opened);
-    }
-
-    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
-        None
-    }
-
-    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
-        None
-    }
-}
 
 /// The page as its tests drive it.
 pub(super) struct Practice {

@@ -3,16 +3,12 @@
 //! their pictures, the line's description and popularity, the ways to train and analyse it, and
 //! what the page shows when its lookups fail.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, ElementId, Pixels};
 use kchess_contracts::calls;
 use kchess_contracts::types::{DescriptionBlock, OpeningDescription, PopularityMonth};
 use kchess_ui_app::prefs::ViewPreference;
-use kchess_ui_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
-use kchess_ui_board::testing::{PageWindow, Started};
+use kchess_ui_board::testing::{Opened, PageWindow, RecordingBoard, Started};
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::PageView as _;
 use shakmaty::Color;
@@ -55,26 +51,6 @@ fn year() -> Vec<PopularityMonth> {
         .collect()
 }
 
-/// What the analysis board was asked to open, by its moves.
-#[derive(Clone, Default)]
-struct Board(Rc<RefCell<Vec<Vec<String>>>>);
-
-impl AnalysisBoard for Board {
-    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
-        if let Open::Line(moves) = open {
-            self.0.borrow_mut().push(moves);
-        }
-    }
-
-    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
-        None
-    }
-
-    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
-        None
-    }
-}
-
 /// What the page keeps of its pictures, for the tests to read.
 impl OpeningsPage {
     /// The corners of each preview board kept, by position and whether it sits in a card.
@@ -97,7 +73,7 @@ impl OpeningsPage {
 /// The page as its tests drive it (`PageWindow`), and the analysis board it sends lines to.
 struct Openings {
     driver: PageWindow<OpeningsPage>,
-    board: Board,
+    board: RecordingBoard,
 }
 
 impl std::ops::Deref for Openings {
@@ -123,9 +99,7 @@ fn open(cx: &mut gpui_kit::TestAppContext) -> Openings {
         .answer::<calls::OpeningDescription>(Some(description()))
         .answer::<calls::OpeningPopularity>(year());
     app.cx().run_until_parked();
-    let board = Board::default();
-    let analysis = board.clone();
-    app.with_window(|_, cx| cx.set_global(Analysis(Rc::new(analysis))));
+    let board = app.with_window(|_, cx| RecordingBoard::install(cx));
     let size = gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(1600.));
     let driver = PageWindow::open(app, script, size, OpeningsPage::new);
     let mut openings = Openings { driver, board };
@@ -390,7 +364,10 @@ fn a_line_is_trained_analysed_and_drilled_with_puzzles(cx: &mut gpui_kit::TestAp
             format!("Puzzles:{:?}", Link::OpeningPuzzles("King's Gambit".into())),
         ]
     );
-    assert_eq!(*openings.board.0.borrow(), [line(&KIESERITZKY_LINE[..3])]);
+    assert_eq!(
+        *openings.board.opened(),
+        [Opened::Line(line(&KIESERITZKY_LINE[..3]))]
+    );
 }
 
 /// An open line's actions are what its buttons offer, in their order, and Quick Pick runs them

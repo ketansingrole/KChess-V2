@@ -3,7 +3,6 @@
 //! answer shown and the mistakes forgotten (and brought back); a named opening drilled and saved
 //! as a study; and the repertoire checked against the databases and your games.
 
-use std::rc::Rc;
 use std::time::Duration;
 
 use kchess_contracts::calls;
@@ -12,12 +11,12 @@ use kchess_contracts::types::{
     GameDbRepertoireGames, GameDbRepertoireGap, GameDbRepertoireMove, GameDbStatus, GameDbVerdict,
     Keyed, Library, ProfileArea, StudyCommandResult,
 };
-use kchess_ui_board::analysis::Analysis;
+use kchess_ui_board::testing::{Opened, RecordingBoard};
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::PageView as _;
 use serde_json::json;
 
-use super::{Board, Practice, open, open_with};
+use super::{Practice, open, open_with};
 use crate::Tab;
 use crate::repertoire::RepertoireAction;
 
@@ -392,15 +391,14 @@ fn played(
 #[gpui_kit::test]
 fn a_repertoire_is_checked_against_databases_and_games(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open_with(cx, Tab::Openings, &italian(), repertoire_core);
-    let board = Board::default();
-    let analysis = board.clone();
-    page.in_window(move |window, cx| {
-        cx.set_global(Analysis(Rc::new(analysis)));
+    let board = page.in_window(|window, cx| {
+        let board = RecordingBoard::install(cx);
         kchess_ui_nav::link::follow(Link::TrainStudy("s1".into()), window, cx);
         crate::prefs::set(
             cx,
             crate::prefs::ViewPreference::RepertoireChapter(Some("c1".into())),
         );
+        board
     });
     list(
         &mut page,
@@ -454,8 +452,8 @@ fn a_repertoire_is_checked_against_databases_and_games(cx: &mut gpui_kit::TestAp
     assert_eq!(summary, "3 moves checked · 3 to look at");
     page.click(("repertoire-check-move", 0usize));
     assert_eq!(
-        board.0.borrow().last().map(String::as_str),
-        Some("line e2e4")
+        board.opened().last(),
+        Some(&Opened::Line(vec!["e2e4".into()]))
     );
     page.wait(Duration::from_secs(1));
 
@@ -463,8 +461,12 @@ fn a_repertoire_is_checked_against_databases_and_games(cx: &mut gpui_kit::TestAp
     page.click_label("Against databases");
     page.click(("repertoire-check-add", 0usize));
     assert_eq!(
-        board.0.borrow().last().map(String::as_str),
-        Some("study s1 c1 d2d4")
+        board.opened().last(),
+        Some(&Opened::StudyLine {
+            study: "s1".into(),
+            chapter: "c1".into(),
+            moves: vec!["d2d4".into()],
+        })
     );
     page.wait(Duration::from_secs(1));
 
@@ -476,8 +478,8 @@ fn a_repertoire_is_checked_against_databases_and_games(cx: &mut gpui_kit::TestAp
     );
     page.click(("repertoire-games-move", 0usize));
     assert_eq!(
-        board.0.borrow().last().map(String::as_str),
-        Some("line d2d4")
+        board.opened().last(),
+        Some(&Opened::Line(vec!["d2d4".into()]))
     );
     page.wait(Duration::from_secs(1));
 
