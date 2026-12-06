@@ -1,7 +1,12 @@
 //! What the board's tests and the pages' share: the app as a board page needs it, over a
 //! scripted core (`Started::scripted`, deterministic: answers come when the test says, on GPUI's
 //! executor, with no core built) or a real one (`Started::new`, feature `real-core`, waited for in
-//! real time); and a page in a window of its own, driven as a person would (`PageWindow`).
+//! real time); a page in a window of its own, driven as a person would (`PageWindow`); and the
+//! analysis board the pages send games to, keeping what it was asked (`RecordingBoard`).
+
+mod analysis_board;
+
+pub use analysis_board::{Opened, RecordingBoard};
 
 use std::cell::Cell;
 use std::rc::Rc;

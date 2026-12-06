@@ -6,17 +6,13 @@
 //! held back by a live Lichess game. The app's end-to-end tests (`apps/gpui/src/e2e/books.rs`)
 //! drive what needs the whole app: a restart, and the board editor and analysis board themselves.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{InputEvent as _, Modifiers, Pixels};
 use kchess_contracts::calls;
 use kchess_contracts::types::{EngineManaged, EngineStatus};
 use kchess_domain::variant::Setup;
-use kchess_ui_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
 use kchess_ui_board::live_game::Pause;
-use kchess_ui_board::testing::{PageWindow, Started};
+use kchess_ui_board::testing::{Opened, PageWindow, RecordingBoard, Started};
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::PageView as _;
 use shakmaty::Color;
@@ -25,26 +21,6 @@ use super::testing::{BACK_RANK, ENDING, ITALIAN, book};
 use super::{BooksPage, diagram_id};
 
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-
-/// What the analysis board was asked to open: each position set up, facing its way.
-#[derive(Clone, Default)]
-struct Board(Rc<RefCell<Vec<(Setup, Color)>>>);
-
-impl AnalysisBoard for Board {
-    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
-        if let Open::Setup { setup, orientation } = open {
-            self.0.borrow_mut().push((setup, orientation));
-        }
-    }
-
-    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
-        None
-    }
-
-    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
-        None
-    }
-}
 
 fn engine_status(ready: bool) -> EngineStatus {
     EngineStatus {
@@ -66,7 +42,7 @@ fn engine_status(ready: bool) -> EngineStatus {
 /// where the test's books are written.
 struct Books {
     driver: PageWindow<BooksPage>,
-    board: Board,
+    board: RecordingBoard,
     folder: tempfile::TempDir,
 }
 
@@ -97,9 +73,7 @@ fn open(cx: &mut gpui_kit::TestAppContext) -> Books {
         .answer::<calls::EngineStatus>(engine_status(true))
         .answer::<calls::StartAnalysis>(1)
         .answer::<calls::StopAnalysis>(());
-    let board = Board::default();
-    let analysis = board.clone();
-    app.with_window(|_, cx| cx.set_global(Analysis(Rc::new(analysis))));
+    let board = app.with_window(|_, cx| RecordingBoard::install(cx));
     let driver = PageWindow::open(app, script, size(), BooksPage::new).with_next_frame();
     let mut books = Books {
         driver,
@@ -378,8 +352,11 @@ fn a_diagram_goes_on_to_the_editor_and_the_analysis_board(cx: &mut gpui_kit::Tes
     books.click("books-flip");
     books.click("books-analyse");
     assert_eq!(
-        *books.board.0.borrow(),
-        [(Setup::standard_at(mate), Color::Black)]
+        *books.board.opened(),
+        [Opened::Setup {
+            setup: Setup::standard_at(mate),
+            orientation: Color::Black,
+        }]
     );
 }
 
