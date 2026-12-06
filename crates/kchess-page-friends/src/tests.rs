@@ -414,7 +414,7 @@ fn a_rows_buttons_open_the_other_pages(cx: &mut gpui_kit::TestAppContext) {
     let mut friends = open(cx, &[DANA]);
     let seen = opened.clone();
     friends.app.with_window(move |_, cx| {
-        cx.set_global(kchess_ui_board::player_search::OpenPlayer(|name, _, cx| {
+        cx.set_global(kchess_ui_data::player_search::OpenPlayer(|name, _, cx| {
             cx.global::<Players>().0.borrow_mut().push(name.to_string());
         }));
         cx.set_global(Players(seen));

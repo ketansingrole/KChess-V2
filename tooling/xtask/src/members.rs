@@ -10,9 +10,9 @@ pub enum Role {
     /// its tests under `cargo test` (one binary whose tests each start GPUI).
     App,
     /// A GPUI crate every page builds on (`kchess-ui` and `kchess-ui-*`: the design system, the
-    /// app's services, the board, the shell's pages, the explorer): shipped inside the app, its
-    /// views checked by the app's end-to-end suite rather than by coverage, its own tests run with
-    /// the headless members'.
+    /// app's services, the board, the lists, the shell's pages, the explorer): shipped inside the
+    /// app, its views checked by the app's end-to-end suite rather than by coverage, its own tests
+    /// run with the headless members'.
     Ui,
     /// One of the app's pages (`kchess-page-*`), built on the `Ui` crates and named by no other
     /// page (`boundaries`); otherwise as `Ui`.
@@ -38,11 +38,12 @@ pub const APP: &str = "kchess-gpui";
 
 /// The app's sources from the repository root: its own and its UI crates' (`ui()`), which
 /// the app's rules of look (`boundaries`) and its icons (`icons`) are read from.
-pub const APP_SOURCES: [&str; 28] = [
+pub const APP_SOURCES: [&str; 29] = [
     "apps/gpui/src",
     "crates/kchess-ui/src",
     "crates/kchess-ui-app/src",
     "crates/kchess-ui-audio/src",
+    "crates/kchess-ui-data/src",
     "crates/kchess-ui-board/src",
     "crates/kchess-ui-nav/src",
     "crates/kchess-ui-explorer/src",
@@ -69,11 +70,12 @@ pub const APP_SOURCES: [&str; 28] = [
     "crates/kchess-page-watch/src",
 ];
 
-const ROLES: [(&str, Role); 38] = [
+const ROLES: [(&str, Role); 39] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-ui-app", Role::Ui),
     ("kchess-ui-audio", Role::Ui),
+    ("kchess-ui-data", Role::Ui),
     ("kchess-ui-board", Role::Ui),
     ("kchess-ui-nav", Role::Ui),
     ("kchess-ui-explorer", Role::Ui),
@@ -201,7 +203,7 @@ mod tests {
         assert!(
             !headless("kchess-ui") && !headless("kchess-ui-app") && !headless("kchess-ui-board")
         );
-        assert!(!headless("kchess-ui-audio"));
+        assert!(!headless("kchess-ui-audio") && !headless("kchess-ui-data"));
         assert!(!headless("kchess-ui-nav") && !headless("kchess-page-puzzles"));
         assert!(!headless("kchess-ui-explorer") && !headless("kchess-page-analysis"));
         assert!(!headless("kchess-page-history") && !headless("kchess-page-home"));
@@ -232,6 +234,7 @@ mod tests {
                 "kchess-ui",
                 "kchess-ui-app",
                 "kchess-ui-audio",
+                "kchess-ui-data",
                 "kchess-ui-board",
                 "kchess-ui-nav",
                 "kchess-ui-explorer",
@@ -266,6 +269,7 @@ mod tests {
                 "kchess-ui",
                 "kchess-ui-app",
                 "kchess-ui-audio",
+                "kchess-ui-data",
                 "kchess-ui-board",
                 "kchess-ui-nav",
                 "kchess-ui-explorer",
@@ -397,6 +401,7 @@ mod tests {
             "kchess-ui",
             "kchess-ui-app",
             "kchess-ui-audio",
+            "kchess-ui-data",
             "kchess-ui-board",
             "kchess-ui-nav",
             "kchess-ui-explorer",

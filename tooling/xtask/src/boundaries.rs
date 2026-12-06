@@ -894,7 +894,7 @@ fn a_crate_building_one_kept_apart_is_found_with_its_path() {
 
 /// Each page crate (`members::Role::Page`) that depends on another, as `from → to`.
 /// Opening another page goes through `kchess_ui_nav::link::Link`, and what two pages draw alike sits
-/// in `kchess-ui-board` (`game_rows`, `database_target`): naming another page's crate rebuilt the
+/// in a UI crate (`kchess_ui_board::game_rows`, `kchess_ui_data::database_target`): naming another page's crate rebuilt the
 /// page after every edit to the other and kept them from building side by side (2026-12-03:
 /// Home named History, Puzzles and Practice; Database, Studies and Practice named one each; Watch
 /// named Database). What two pages work out alike is a rule in `kchess-domain`: Home's Today's
@@ -966,12 +966,16 @@ fn a_page_crate_naming_another_is_found_but_not_a_tests() {
 /// The UI crates that never name the board, each with why: every page waits for them, and each
 /// one that depended on the board was one more crate built after it, one after another, before
 /// any page could start (measured when the board's crates were split, 2026-12-03).
-const BESIDE_THE_BOARD: [(&str, &str); 2] = [
+const BESIDE_THE_BOARD: [(&str, &str); 3] = [
     (
         "kchess-ui-nav",
         "the shell and the board pages' layout; a page's board is the page's",
     ),
     ("kchess-ui-audio", "sounds and voice; the board plays them"),
+    (
+        "kchess-ui-data",
+        "the lists and databases; the board links to their players and its tests start them",
+    ),
 ];
 
 /// Each crate in `BESIDE_THE_BOARD` that depends on the board, as `from → kchess-ui-board`.

@@ -80,7 +80,7 @@ impl Repertoire {
     pub(super) fn databases(cx: &App) -> Sources {
         use kchess_contracts::types::DatabaseSource;
         let handle = cx
-            .global::<kchess_ui_board::game_db::GameDbHandle>()
+            .global::<kchess_ui_data::game_db::GameDbHandle>()
             .0
             .clone();
         let databases = handle.read(cx).databases(cx);

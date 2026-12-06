@@ -233,7 +233,7 @@ impl LichessDialog {
             }
         };
         window.close_dialog(cx);
-        kchess_ui_board::game_db::with_room(
+        kchess_ui_data::game_db::with_room(
             self.size,
             "Download anyway",
             window,

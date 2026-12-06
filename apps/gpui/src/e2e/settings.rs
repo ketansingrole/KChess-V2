@@ -465,7 +465,7 @@ fn storage_lists_every_download_and_asks_before_filling_the_disk(
 
     app.open_settings("Storage");
     app.cx
-        .update(|cx| cx.set_global(kchess_ui_board::room::PinnedFreeSpace(1024 * 1024 * 1024)));
+        .update(|cx| cx.set_global(kchess_ui_data::room::PinnedFreeSpace(1024 * 1024 * 1024)));
     app.click("db-install");
     app.wait_for("the warning", |window, _| {
         use gpui_kit::test::TestQueryExt as _;
