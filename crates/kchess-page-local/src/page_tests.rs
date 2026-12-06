@@ -924,3 +924,209 @@ fn space_after_a_pause_resumes_the_player_whose_time_was_stopped(
     assert_eq!(page.read(|page| page.clock.running), None);
     assert_eq!(page.read(|page| page.clock.flagged), Some(Side::Bottom));
 }
+
+impl Local {
+    /// The clips played from now on, as a test hears them.
+    fn hear_sounds(&mut self) {
+        self.app
+            .cx()
+            .update(|cx| cx.set_global(crate::sound::Played::default()));
+    }
+
+    /// The clips played since `hear_sounds`.
+    fn sounds(&mut self) -> Vec<crate::sound::Sound> {
+        self.app
+            .cx()
+            .update(|cx| cx.global::<crate::sound::Played>().0.clone())
+    }
+}
+
+/// Each move sounds as it is played, a capture as a capture; both players are at this board, so a
+/// game decided sounds as a win, and a draw as a draw.
+#[gpui_kit::test]
+fn moves_and_endings_sound(cx: &mut gpui_kit::TestAppContext) {
+    use crate::sound::Sound;
+    let mut page = open(cx);
+    page.hear_sounds();
+    page.type_moves(&["e4", "d5", "exd5"]);
+    assert_eq!(page.sounds(), [Sound::Move, Sound::Move, Sound::Capture]);
+    page.click("local-draw");
+    assert_eq!(page.sounds().last(), Some(&Sound::Draw));
+
+    page.open_new_game();
+    page.start_from_form();
+    page.hear_sounds();
+    page.type_moves(&SCHOLARS_MATE);
+    assert_eq!(page.sounds().last(), Some(&Sound::Victory));
+}
+
+/// The side to move hears its clock run low, once, before its flag falls; the flag falling
+/// sounds too, and ends the game as a win for the other side.
+#[gpui_kit::test]
+fn a_low_clock_warns_before_its_flag_falls(cx: &mut gpui_kit::TestAppContext) {
+    use crate::sound::Sound;
+    let mut page = open(cx);
+    page.start(Setup::standard(), even(1., 0.));
+    page.type_moves(&["e4"]);
+    page.hear_sounds();
+    page.later_by(Duration::from_secs(55));
+    assert_eq!(page.sounds(), [Sound::LowTime]);
+    page.later_by(Duration::from_secs(1));
+    assert_eq!(page.sounds(), [Sound::LowTime], "warned once");
+    page.later_by(Duration::from_secs(5));
+    assert_eq!(
+        page.sounds(),
+        [Sound::LowTime, Sound::LowTime, Sound::Victory]
+    );
+}
+
+/// The chess clock's session ends with the app: quitting stops it and keeps it in Game history as
+/// it ended, the board's game saved beside it.
+#[gpui_kit::test]
+fn quitting_keeps_the_chess_clock_session(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx);
+    page.click(("local-mode", 1usize));
+    page.click(("clock-face", 1usize));
+    page.press("space");
+    assert_eq!(page.read(|page| page.clock.moves.bottom), 1);
+    let kept = page.script.count::<calls::SaveArchivedGame>();
+    let quit = Rc::new(std::cell::Cell::new(false));
+    let then = quit.clone();
+    page.in_window(move |_, cx| {
+        kchess_ui_app::quit::prepare_quit(cx, "Quit anyway", move |_| then.set(true), |_| {})
+    });
+    assert!(quit.get(), "every save went through");
+    assert_eq!(
+        page.read(|page| page.clock.running),
+        None,
+        "the clock stops"
+    );
+    assert_eq!(
+        page.script.count::<calls::SaveArchivedGame>(),
+        kept + 1,
+        "the session is kept"
+    );
+}
+
+/// In Crazyhouse a captured piece goes to its captor's pocket and drops back onto the board.
+#[gpui_kit::test]
+fn a_crazyhouse_capture_drops_back(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx);
+    page.start(Setup::of(Variant::Crazyhouse), None);
+    page.type_moves(&["e4", "d5", "exd5", "Qxd5"]);
+    page.click("pocket-White-Pawn");
+    page.click_square("e3", true);
+    assert_eq!(page.moves(), ["e4", "d5", "exd5", "Qxd5", "P@e3"]);
+    assert_eq!(page.side_to_move(), "Black");
+    assert!(
+        page.label("pocket-Black-Pawn")
+            .is_some_and(|label| label.ends_with(": 1"))
+    );
+}
+
+/// The board's Undo (⌘Z outside the move box) takes back as the button does, and the mouse wheel
+/// over the board steps through the moves.
+#[gpui_kit::test]
+fn undo_and_the_wheel_step_back(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx);
+    page.type_moves(&["e4", "e5"]);
+    // An empty square takes the keys from the move box.
+    page.click_square("a3", true);
+    // The app binds ⌘Z to Undo; this window has only the page.
+    page.drawn(|window, cx| window.dispatch_action(Box::new(gpui_kit::component::input::Undo), cx));
+    assert_eq!(page.moves(), ["e4"]);
+    page.type_moves(&["e5", "Nf3"]);
+    let wheel = |page: &mut Local, by: f32| {
+        page.drawn(|window, cx| {
+            let by = gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(by));
+            window.scroll("chess-board", gpui_kit::ScrollDelta::Pixels(by), cx);
+        });
+        page.settle();
+    };
+    wheel(&mut page, 60.);
+    assert_eq!(page.read(LocalPage::shown_ply), 2);
+    wheel(&mut page, 60.);
+    wheel(&mut page, 60.);
+    wheel(&mut page, 60.);
+    assert_eq!(page.read(LocalPage::shown_ply), 0);
+    assert!(!page.enabled("skip-back"));
+    wheel(&mut page, -60.);
+    assert_eq!(page.read(LocalPage::shown_ply), 1);
+}
+
+/// A timed game resumes with the time each side had left when it was saved, the side to move's
+/// clock running on from there; a game that had ended resumes ended.
+#[gpui_kit::test]
+fn a_saved_timed_game_resumes_with_its_times(cx: &mut gpui_kit::TestAppContext) {
+    let mut game = LocalGame::resume(None, 0.).expect("a new game");
+    game.start(Setup::standard(), even(1., 0.), 0.)
+        .expect("a timed game");
+    game.play("e2e4", 0.);
+    // Saved ten seconds into Black's turn.
+    let saved = SessionDocument::Local(game.session(10_000.));
+    let mut page = open_sized(cx, size(), move |script| {
+        script.on::<calls::Session>(move |call| {
+            Ok((call.kind == SessionKind::Local).then(|| saved.clone()))
+        });
+    });
+    assert_eq!(page.moves(), ["e4"]);
+    assert_eq!(page.game_clock(Color::White), "White clock, 1:00");
+    let black = page.game_clock(Color::Black);
+    assert!(black.starts_with("Black clock, 0:5"), "{black}");
+    assert!(
+        page.read(|page| page.ticker.is_some()),
+        "Black's clock runs"
+    );
+
+    game.resign(Color::Black);
+    let ended = SessionDocument::Local(game.session(10_000.));
+    page.script.on::<calls::Session>(move |call| {
+        Ok((call.kind == SessionKind::Local).then(|| ended.clone()))
+    });
+    page.reopen(Some(size()), LocalPage::new);
+    page.show();
+    page.settle();
+    assert_eq!(
+        page.status().map(|(title, _)| title).as_deref(),
+        Some("White wins")
+    );
+    assert!(page.read(|page| page.ticker.is_none()));
+    assert!(!page.read(LocalPage::interactive));
+}
+
+/// Zen mode keeps the board and the game's own actions, and leaves out Copy PGN, Export and
+/// Analyse.
+#[gpui_kit::test]
+fn zen_mode_leaves_out_the_panels_extra_actions(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx);
+    page.type_moves(&["e4"]);
+    assert!(page.shows("copy-pgn"));
+    page.in_window(|_, cx| {
+        crate::settings::change(cx, |settings| settings.frontend.zen_mode = true)
+    });
+    assert!(!page.shows("copy-pgn"));
+    assert!(!page.shows("local-analyse"));
+    assert!(page.shows("local-new"));
+    assert!(page.shows("local-resign"));
+}
+
+/// The clock shown running is the one that runs, the live game's side to move's, whichever move is
+/// looked back at: looking back at a position with White to move lit White's clock while Black's
+/// ran down.
+#[gpui_kit::test]
+fn looking_back_leaves_the_running_clock_lit(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx);
+    page.start(Setup::standard(), even(5., 0.));
+    page.type_moves(&["e4", "e5", "Nf3"]);
+    page.drawn(|_, _| ());
+    assert_eq!(page.read(|page| page.faces_active), [false, true]);
+    page.click("chevron-left");
+    assert_eq!(page.side_to_move(), "White", "the position looked at");
+    assert_eq!(
+        page.read(|page| page.faces_active),
+        [false, true],
+        "Black's clock runs"
+    );
+    page.click("local-pause");
+    assert_eq!(page.read(|page| page.faces_active), [false, false]);
+}
