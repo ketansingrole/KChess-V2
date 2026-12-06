@@ -142,16 +142,15 @@ fn unwrap_free_roots(metadata: &serde_json::Value) -> Vec<String> {
     roots
 }
 
-/// The attribute every crate's root but tooling's and the hack's holds (`long_function_roots`): a
+/// The attribute every crate's root but the hack's holds (`long_function_roots`): a
 /// function over `too-many-lines-threshold` (`clippy.toml`) lines of code fails the clippy runs,
 /// outside tests.
 #[cfg(test)]
 const WARN_LONG: &str = "#![cfg_attr(not(test), warn(clippy::too_many_lines))]";
 
-/// The roots held to `WARN_LONG`: each member's library and each program of the app and the
-/// shipped programs, the headless core's and the app's UI crates, pages and libraries alike, and
-/// the stand-in Lichess. Only xtask, which runs tools step by step, and the hack, which holds no
-/// code, leave the lint off.
+/// The roots held to `WARN_LONG`: each member's library and each program of the app, the shipped
+/// programs and xtask, the headless core's and the app's UI crates, pages and libraries alike, and
+/// the stand-in Lichess. Only the hack, which holds no code, leaves the lint off.
 #[cfg(test)]
 fn long_function_roots(metadata: &serde_json::Value) -> Vec<String> {
     let repo = Path::new(metadata["workspace_root"].as_str().unwrap_or_default());
@@ -159,10 +158,11 @@ fn long_function_roots(metadata: &serde_json::Value) -> Vec<String> {
     for package in metadata["packages"].as_array().into_iter().flatten() {
         let name = package["name"].as_str().unwrap_or_default();
         let role = members::role(name);
-        if name == "xtask" || role == members::Role::Hack {
+        if role == members::Role::Hack {
             continue;
         }
-        let program = matches!(role, members::Role::Program | members::Role::App);
+        let program =
+            matches!(role, members::Role::Program | members::Role::App) || name == "xtask";
         for target in package["targets"].as_array().into_iter().flatten() {
             let kind = target["kind"][0].as_str().unwrap_or_default();
             if kind == "lib" || (kind == "bin" && program) {
@@ -1730,15 +1730,15 @@ checksum = "aa"
             "crates/kchess-page-analysis/src/lib.rs",
             "crates/kchess-books/src/lib.rs",
             "crates/kchess-standin/src/lib.rs",
+            "tooling/xtask/src/main.rs",
         ] {
             assert!(
                 roots.iter().any(|path| path == expected),
                 "{expected}: {roots:?}"
             );
         }
-        // Tooling, the hack and the core's test helpers are not held to it.
+        // The hack and the core's test helpers are not held to it.
         for left in [
-            "tooling/xtask/src/main.rs",
             "crates/kchess-hack/src/lib.rs",
             "crates/kchess-core/tests/support/fake_uci.rs",
         ] {

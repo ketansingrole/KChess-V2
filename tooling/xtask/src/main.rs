@@ -1,4 +1,5 @@
 //! `cargo xtask <command>`: KChess's own tooling, in Rust like the rest of the repository.
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
