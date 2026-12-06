@@ -192,6 +192,16 @@ impl MoveBox {
         uci
     }
 
+    /// The move typed, as `take` takes it, at `setup`.
+    pub fn take_at(
+        &mut self,
+        setup: &kchess_domain::variant::Setup,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<String> {
+        self.take(setup.position().as_ref(), window, cx)
+    }
+
     /// The box says nothing of the last move typed.
     pub(crate) fn clear_message(&mut self) {
         self.message = None;

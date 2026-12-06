@@ -615,18 +615,16 @@ impl PuzzleBoard {
         self.voice.sync(&context, None, grammar, listening, cx);
     }
 
+    /// The position on the board, where moves are typed and said.
+    fn setup(&self) -> Option<Setup> {
+        self.on_board.as_ref().map(|board| Setup {
+            variant: board.variant(),
+            fen: board.fen().to_string(),
+        })
+    }
+
     fn voice_heard(&mut self, event: &crate::voice::VoiceEvent, cx: &mut Context<Self>) {
-        let setup = self
-            .on_board
-            .as_ref()
-            .map(|board| Setup {
-                variant: board.variant(),
-                fen: board.fen().to_string(),
-            })
-            .unwrap_or_else(|| Setup::standard_at(""));
-        let Some(heard) = self.voice.heard(event, &setup.fen, self.playing(), cx) else {
-            return;
-        };
+        let setup = self.setup().unwrap_or_else(|| Setup::standard_at(""));
         let (over, playing) = (self.over(), self.playing());
         let turn = Turn {
             taking: playing,
@@ -634,7 +632,10 @@ impl PuzzleBoard {
             immediate: false,
         };
         let offers = self.voice_offers();
-        match self.voice.hear_offered(&heard, &setup, turn, &offers, cx) {
+        let Some(said) = self.voice.hear_offered(event, &setup, turn, &offers, cx) else {
+            return;
+        };
+        match said {
             Said::Play(uci) => self.on_move(&uci, cx),
             Said::Command(PuzzleCommand::Hint) => self.hint(cx),
             Said::Command(PuzzleCommand::Next) => cx.emit(PuzzleBoardEvent::Next),
@@ -650,13 +651,11 @@ impl PuzzleBoard {
     }
 
     fn typed_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(board) = &self.on_board else { return };
+        let Some(setup) = self.setup() else { return };
         if !self.playing() {
             return;
         }
-        let variant = board.variant();
-        let position = kchess_domain::rules::setup_start(variant, board.fen());
-        if let Some(uci) = self.move_box.take(position.as_ref(), window, cx) {
+        if let Some(uci) = self.move_box.take_at(&setup, window, cx) {
             self.on_move(&uci, cx);
         }
     }

@@ -55,13 +55,10 @@ impl ComputerPage {
             })
             .unwrap_or_else(|| Setup::standard_at(""));
         let taking = self.voice_taking();
-        let Some(heard) = self.voice.heard(event, &setup.fen, taking, cx) else {
-            return;
-        };
         let idle = self.voice_idle();
         let asked = self.asked;
         let mut run: Option<Deferred> = None;
-        let action = {
+        let Some(action) = ({
             let command = |text: &str| -> Option<kchess_ui_board::voice::moves::Reply> {
                 let reply = |said: &str, feedback: &str| kchess_ui_board::voice::moves::Reply {
                     said: said.into(),
@@ -128,7 +125,7 @@ impl ComputerPage {
                 Some(reply(said, feedback))
             };
             self.voice.hear(
-                &heard,
+                event,
                 &setup,
                 kchess_ui_board::voice::moves::Turn {
                     taking,
@@ -138,6 +135,8 @@ impl ComputerPage {
                 command,
                 cx,
             )
+        }) else {
+            return;
         };
         if let Some(run) = run {
             run(self, window, cx);
