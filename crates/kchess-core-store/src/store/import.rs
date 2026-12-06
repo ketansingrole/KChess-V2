@@ -618,6 +618,12 @@ struct LegacyRows {
 fn read_legacy_rows(ctx: &StoreContext, legacy: &Connection) -> Option<LegacyRows> {
     let unreadable = std::cell::Cell::new(false);
     let rows = |table: &str, columns: &[&str], rest: &str| -> Vec<Vec<SqlValue>> {
+        // One table unavailable defers the whole import: the rest are not read, each of which
+        // would wait out the busy timeout again on a file another program holds (2026-12-06: four
+        // waits held a Windows runner's first call for 20 s).
+        if unreadable.get() {
+            return Vec::new();
+        }
         let width = columns.len();
         let read = || -> rusqlite::Result<Vec<Vec<SqlValue>>> {
             if !has_columns(legacy, table, columns)? {
