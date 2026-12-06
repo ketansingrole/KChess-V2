@@ -29,7 +29,8 @@ use kchess_contracts::types::{
     GameDbRepertoireCheck, GameDbRepertoireGames, GameDbRepertoireGap, GameDbRepertoireMove,
     GameDbVerdict, RepertoireStep,
 };
-use kchess_domain::gamedb::{self, Outcome};
+use kchess_domain::gamedb;
+use kchess_domain::result::GameResult;
 use kchess_domain::rules;
 use kchess_domain::training::repertoire_check::{self, Counts, Verdict};
 
@@ -304,7 +305,7 @@ fn follow(
         if counted.is_empty() {
             continue;
         }
-        let outcome = Outcome::from_score(row.get(4).sql()?);
+        let outcome = GameResult::from_score(row.get(4).sql()?);
         let (date, key): (Option<String>, i64) = (row.get(5).sql()?, row.get(6).sql()?);
         for (step, from, m, prepared) in counted {
             let gap = gaps
@@ -323,14 +324,14 @@ fn follow(
                 });
             gap.found.games += 1;
             match (outcome, color) {
-                (Outcome::White, Color::White) | (Outcome::Black, Color::Black) => {
+                (GameResult::WhiteWins, Color::White) | (GameResult::BlackWins, Color::Black) => {
                     gap.found.won += 1
                 }
-                (Outcome::White, Color::Black) | (Outcome::Black, Color::White) => {
+                (GameResult::WhiteWins, Color::Black) | (GameResult::BlackWins, Color::White) => {
                     gap.found.lost += 1
                 }
-                (Outcome::Draw, _) => gap.found.drawn += 1,
-                (Outcome::Unknown, _) => {}
+                (GameResult::Draw, _) => gap.found.drawn += 1,
+                (GameResult::Unknown, _) => {}
             }
             if key > gap.last {
                 gap.last = key;

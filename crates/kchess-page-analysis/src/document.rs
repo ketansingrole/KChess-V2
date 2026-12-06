@@ -10,6 +10,7 @@ use crate::widgets;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::*;
+use kchess_domain::result::GameResult;
 use kchess_domain::variant::Setup;
 use shakmaty::Color;
 
@@ -126,7 +127,7 @@ impl AnalysisPage {
             orientation: self.orientation,
             white: self.player_name(Color::White),
             black: self.player_name(Color::Black),
-            result: kchess_domain::games::Outcome::from_tag(&self.header("Result")),
+            result: GameResult::from_key(&self.header("Result")).and_then(GameResult::outcome),
             player: self.review.origin.as_ref().and_then(|origin| origin.player),
             account: self
                 .review

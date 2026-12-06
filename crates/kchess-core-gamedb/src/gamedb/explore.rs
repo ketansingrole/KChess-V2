@@ -44,7 +44,8 @@ use kchess_contracts::types::{
     ExplorerGame, GameDbPage, GameDbQuery, GameDbSide, GameDbSort, LookupMove, LookupOptions,
     PositionLookupKind, SavedLookup,
 };
-use kchess_domain::gamedb::{self, Outcome};
+use kchess_domain::gamedb;
+use kchess_domain::result::GameResult;
 use kchess_domain::rules;
 
 /// The best-rated games a lookup lists.
@@ -263,7 +264,7 @@ impl Tally for HashMap<u16, Stats> {
     fn reached(&mut self, game: &Game, played: &[u16]) {
         let stats = Stats::of(
             game.id,
-            Outcome::from_score(game.result),
+            GameResult::from_score(game.result),
             game.rating.and_then(|rating| u16::try_from(rating).ok()),
             u32::try_from(game.date).unwrap_or(0),
         );
@@ -855,11 +856,7 @@ fn listed(db: &Connection, game: i64, san: String) -> Result<Option<ExplorerGame
         black: row.black,
         white_rating: row.white_elo.map(f64::from),
         black_rating: row.black_elo.map(f64::from),
-        winner: match row.result.as_str() {
-            "1-0" => Some(Color::White),
-            "0-1" => Some(Color::Black),
-            _ => None,
-        },
+        winner: row.result.winner(),
         year: row
             .date
             .as_deref()

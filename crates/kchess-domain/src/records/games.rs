@@ -1,5 +1,5 @@
 //! How a position ended a game, who won
-//! on time, PGN result tokens, whether a Lichess game is still being played, and how a game in
+//! on time, whether a Lichess game is still being played, and how a game in
 //! Game history ended for its player.
 
 use serde::{Deserialize, Serialize};
@@ -37,26 +37,6 @@ impl Outcome {
     /// The result of a game that is `over`, with `winner` (none for a draw).
     pub fn of(over: bool, winner: Option<Color>) -> Option<Outcome> {
         over.then(|| winner.map_or(Outcome::Draw, Outcome::Wins))
-    }
-
-    /// The PGN `Result` tag; `*` while the game goes on.
-    pub fn tag(outcome: Option<Outcome>) -> &'static str {
-        match outcome {
-            None => "*",
-            Some(Outcome::Wins(Color::White)) => "1-0",
-            Some(Outcome::Wins(Color::Black)) => "0-1",
-            Some(Outcome::Draw) => "1/2-1/2",
-        }
-    }
-
-    /// A PGN `Result` tag's outcome; none for `*` or anything else.
-    pub fn from_tag(tag: &str) -> Option<Outcome> {
-        match tag {
-            "1-0" => Some(Outcome::Wins(Color::White)),
-            "0-1" => Some(Outcome::Wins(Color::Black)),
-            "1/2-1/2" => Some(Outcome::Draw),
-            _ => None,
-        }
     }
 }
 

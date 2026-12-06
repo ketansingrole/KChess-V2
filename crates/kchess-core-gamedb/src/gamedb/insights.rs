@@ -24,8 +24,9 @@ use crate::store::sql::Sql as _;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{InsightsQuery, InsightsReport};
 use kchess_domain::calendar::days_from_civil;
-use kchess_domain::gamedb::{self, Outcome, Stored};
+use kchess_domain::gamedb::{self, Stored};
 use kchess_domain::named::Named;
+use kchess_domain::result::GameResult;
 use kchess_domain::review::pgn_review;
 use kchess_domain::time_use::time_use_of;
 use kchess_domain::variant::Variant;
@@ -313,12 +314,12 @@ fn weekday_and_hour(
 }
 
 /// `win`, `loss` or `draw` for the player with `you`; none for an unknown result.
-fn result_for(outcome: Outcome, you: Color) -> Option<&'static str> {
+fn result_for(outcome: GameResult, you: Color) -> Option<&'static str> {
     Some(match (outcome, you) {
-        (Outcome::Draw, _) => "draw",
-        (Outcome::White, Color::White) | (Outcome::Black, Color::Black) => "win",
-        (Outcome::White, Color::Black) | (Outcome::Black, Color::White) => "loss",
-        (Outcome::Unknown, _) => return None,
+        (GameResult::Draw, _) => "draw",
+        (GameResult::WhiteWins, Color::White) | (GameResult::BlackWins, Color::Black) => "win",
+        (GameResult::WhiteWins, Color::Black) | (GameResult::BlackWins, Color::White) => "loss",
+        (GameResult::Unknown, _) => return None,
     })
 }
 
@@ -377,7 +378,7 @@ fn ending(stored: &Stored, termination: Option<&str>) -> &'static str {
         return "stalemate";
     }
     let termination = termination.unwrap_or_default().to_lowercase();
-    let decisive = stored.outcome != Outcome::Draw;
+    let decisive = stored.outcome != GameResult::Draw;
     if termination.contains("abandon") {
         "timeout"
     } else if termination.contains("infraction") {

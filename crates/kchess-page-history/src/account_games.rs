@@ -387,7 +387,7 @@ fn imported_row(index: usize, game: &UploadedGame, palette: &Palette) -> AnyElem
             div()
                 .font_weight(FontWeight::MEDIUM)
                 .font_features(widgets::tabular())
-                .child(game.result.clone()),
+                .child(game.result.as_str()),
         )
         .into_any_element()
 }

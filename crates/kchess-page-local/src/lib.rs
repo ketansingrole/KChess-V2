@@ -68,9 +68,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{HistoryKind, SessionDocument, SessionKind, Sessions};
-use kchess_domain::games::Outcome;
 use kchess_domain::games::archive::Snapshot;
 use kchess_domain::games::otb_clock::{Config, OtbClock, Side};
+use kchess_domain::result::GameResult;
 use shakmaty::Color;
 
 use crate::board::{BoardEvent, ChessBoard};
@@ -838,7 +838,7 @@ impl LocalPage {
             ("Date", date.as_str()),
             ("White", "White"),
             ("Black", "Black"),
-            ("Result", Outcome::tag(self.game.outcome())),
+            ("Result", GameResult::from(self.game.outcome()).as_str()),
         ];
         match crate::game::setup_pgn(self.setup(), &self.moves(), &headers) {
             Some(pgn) => {

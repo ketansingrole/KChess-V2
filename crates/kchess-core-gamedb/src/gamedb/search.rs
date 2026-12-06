@@ -8,7 +8,8 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{
     GameDbPage, GameDbQuery, GameDbResult, GameDbRow, GameDbSide, GameDbSort,
 };
-use kchess_domain::gamedb::{self, Outcome, Stored};
+use kchess_domain::gamedb::{self, Stored};
+use kchess_domain::result::GameResult;
 
 /// The games a search may see: those of finished imports. An import adding to a database writes
 /// its games as it goes; until it finishes they are not the database's yet.
@@ -170,7 +171,7 @@ pub(super) fn row(row: &Row<'_>) -> rusqlite::Result<GameDbRow> {
         black: row.get(2)?,
         white_elo: elo(row.get(3)?),
         black_elo: elo(row.get(4)?),
-        result: Outcome::from_score(row.get(5)?).header().to_string(),
+        result: GameResult::from_score(row.get(5)?),
         event: row.get(6)?,
         site: row.get(7)?,
         date: row.get(8)?,
@@ -267,7 +268,7 @@ pub(crate) fn stored_row(row: &Row) -> rusqlite::Result<Stored> {
         round: row.get(6)?,
         white_elo: elo(row.get(7)?),
         black_elo: elo(row.get(8)?),
-        outcome: Outcome::from_score(row.get(9)?),
+        outcome: GameResult::from_score(row.get(9)?),
         eco: row.get(10)?,
         opening: row.get(11)?,
         fen: row.get(12)?,

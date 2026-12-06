@@ -25,6 +25,7 @@ use kchess_domain::online_game::model::{
     Call, ChatEntry, Ctx, Effect, GamePhase, Model, Op, Outcome, Rematch, Reply, View,
 };
 use kchess_domain::online_game::server::ServerEvent;
+use kchess_domain::result::GameResult;
 use kchess_domain::training::clock::{ClockState, SetData, format_clock};
 use kchess_domain::variant::{Setup, Variant};
 use kchess_ui_app::log::ResultExt as _;
@@ -393,7 +394,8 @@ impl OnlineState {
         // A game that ends while it is played sounds as it ended for the player, as on Lichess;
         // an aborted one, with no result, only notifies.
         if before == Phase::Playing && self.phase == Phase::Finished {
-            let sound = kchess_domain::games::Outcome::from_tag(&self.model.online_result)
+            let sound = (self.model.online_result)
+                .and_then(GameResult::outcome)
                 .map_or(crate::sound::Sound::GenericNotify, |outcome| {
                     crate::sound::Sound::ending(outcome, Some(self.model.online_color))
                 });

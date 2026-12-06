@@ -185,7 +185,7 @@ impl OpeningReport {
                 player(&game.white, game.white_elo),
                 player(&game.black, game.black_elo)
             )))
-            .child(div().flex_none().child(game.result.clone()))
+            .child(div().flex_none().child(game.result.as_str()))
             .child(
                 div()
                     .w(px(180.))

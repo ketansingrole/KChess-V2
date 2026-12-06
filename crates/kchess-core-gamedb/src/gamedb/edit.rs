@@ -20,7 +20,8 @@ use super::{explore, schema, search};
 use crate::store::sql::{Sql as _, transaction};
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::GameDbQuery;
-use kchess_domain::gamedb::{self, Outcome};
+use kchess_domain::gamedb;
+use kchess_domain::result::GameResult;
 
 /// Where games from the board go: a database on this computer, or a new one of that name.
 pub enum Into {
@@ -212,7 +213,7 @@ fn reindex(
             let date: i64 = row.get(3).sql()?;
             let game = Indexed {
                 id: row.get(0).sql()?,
-                outcome: Outcome::from_score(row.get(1).sql()?),
+                outcome: GameResult::from_score(row.get(1).sql()?),
                 rating: rating.and_then(|rating| u16::try_from(rating).ok()),
                 date: u32::try_from(date).unwrap_or(0),
                 fen: fen.as_deref(),

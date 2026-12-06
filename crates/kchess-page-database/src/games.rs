@@ -14,6 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId, PgnSavePath};
+use kchess_contracts::types::GameResult;
 use kchess_contracts::types::{DatabaseSource, GameDbQuery, GameDbRow, GameDbStructure};
 use kchess_ui::icon;
 use kchess_ui_nav::link::Link;
@@ -239,7 +240,7 @@ impl DatabasePage {
             database: DatabaseId(database),
             game: GameDbGameId(row.id),
         });
-        let side = if row.result == "0-1" {
+        let side = if row.result == GameResult::BlackWins {
             shakmaty::Color::Black
         } else {
             shakmaty::Color::White

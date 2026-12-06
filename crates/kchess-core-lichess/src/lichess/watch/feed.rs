@@ -13,6 +13,7 @@ use kchess_domain::color::Color;
 use kchess_domain::named::Named;
 use kchess_domain::perf::Speed;
 use kchess_domain::records::games::GameStatus;
+use kchess_domain::result::GameResult;
 use kchess_domain::variant::{Setup, Variant};
 use kchess_domain::{js, position, rules};
 
@@ -625,7 +626,8 @@ pub fn broadcast_game(pgn: &str) -> Option<BroadcastGame> {
                 header("Board").unwrap_or("")
             )
         });
-    let result = header("Result").unwrap_or("*").to_string();
+    // The parsed `Result` header is always one of the four.
+    let result = header("Result").map_or(GameResult::Unknown, GameResult::parse);
     let fen = game
         .moves
         .last()
@@ -647,7 +649,7 @@ pub fn broadcast_game(pgn: &str) -> Option<BroadcastGame> {
             title: header("BlackTitle").map(|title| js::slice_utf16(title, 8).to_string()),
             rating: rating(header("BlackElo")),
         },
-        ongoing: result == "*",
+        ongoing: !result.is_decided(),
         result,
         start_fen,
         last_move: moves.last().cloned(),
