@@ -3,22 +3,15 @@
 //! leaving, creating arenas and Swiss events, an organiser's tools, bulk pairings, the links it
 //! follows and sends, and what it shows when Lichess fails or asks to connect again.
 
-use std::rc::Rc;
-
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
-use gpui_kit::{
-    AppContext as _, ElementId, Entity, InputEvent as _, Modifiers, MouseButton, MouseDownEvent,
-    MouseUpEvent, Pixels, Point, WindowHandle,
-};
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     BulkPairing, Reply, TeamStanding, TournamentDetail, TournamentList, TournamentStanding,
     TournamentSummary, TournamentSystem,
 };
 use kchess_ui_app::scripted::Script;
-use kchess_ui_board::testing::Started;
+use kchess_ui_board::testing::{PageWindow, Started};
 use kchess_ui_nav::link::Link;
-use kchess_ui_nav::testing::OnlyPage;
 use serde_json::{Value, json};
 
 use super::TournamentsPage;
@@ -178,12 +171,21 @@ fn script_lichess(script: &Script, leader: bool) {
         .answer::<calls::CancelBulkPairing>(Reply::Done(true));
 }
 
-struct Tournaments {
-    app: Started,
-    script: Script,
-    window: WindowHandle<gpui_kit::base::Root>,
-    page: Entity<TournamentsPage>,
-    shell: Rc<OnlyPage>,
+/// The page as its tests drive it (`PageWindow`).
+struct Tournaments(PageWindow<TournamentsPage>);
+
+impl std::ops::Deref for Tournaments {
+    type Target = PageWindow<TournamentsPage>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Tournaments {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
 }
 
 /// `open_with`, Lichess answering as `script_lichess` does.
@@ -230,40 +232,10 @@ fn open_with(
             });
         });
     }
-    let (window, page) = app.with_window(|_, cx| {
-        let bounds = gpui_kit::Bounds::centered(
-            None,
-            gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3000.)),
-            cx,
-        );
-        let options = gpui_kit::WindowOptions {
-            window_bounds: Some(gpui_kit::WindowBounds::Windowed(bounds)),
-            ..Default::default()
-        };
-        let (window, page) = gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| TournamentsPage::new(window, cx))
-        })
-        .expect("a window");
-        let window = window
-            .downcast::<gpui_kit::base::Root>()
-            .expect("the window's root");
-        (window, page)
-    });
-    let shell = Rc::new(OnlyPage::of(page.clone()));
-    app.with_window(|_, cx| cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone())));
-    app.cx()
-        .update_window(window.into(), |_, _, cx| {
-            page.update(cx, |page, cx| page.shown(cx))
-        })
-        .expect("the window");
-    app.cx().run_until_parked();
-    let mut tournaments = Tournaments {
-        app,
-        script,
-        window,
-        page,
-        shell,
-    };
+    let size = gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3000.));
+    let mut tournaments =
+        Tournaments(PageWindow::open(app, script, size, TournamentsPage::new).with_next_frame());
+    tournaments.on_page(|page, _, cx| page.shown(cx));
     // Drawn, so the schedule knows its width, and again at it.
     tournaments.drawn(|_, _| ());
     tournaments.drawn(|_, _| ());
@@ -271,83 +243,6 @@ fn open_with(
 }
 
 impl Tournaments {
-    fn drawn<R>(&mut self, read: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R) -> R {
-        self.app.cx().run_until_parked();
-        self.app
-            .cx()
-            .update_window(self.window.into(), |_, window, cx| {
-                // What was asked for the next frame runs first, as before a frame in the app.
-                window.simulate_next_frame(cx);
-                window.render_frame(cx);
-                read(window, cx)
-            })
-            .expect("the window")
-    }
-
-    fn shows(&mut self, id: impl Into<ElementId>) -> bool {
-        let id = id.into();
-        self.drawn(|window, _| window.try_find(id).is_some())
-    }
-
-    fn label(&mut self, id: impl Into<ElementId>) -> Option<String> {
-        let id = id.into();
-        self.drawn(|window, _| {
-            window
-                .try_find(id)
-                .and_then(|element| element.label().map(str::to_string))
-        })
-    }
-
-    fn selected(&mut self, id: impl Into<ElementId>) -> Option<bool> {
-        let id = id.into();
-        self.drawn(|window, _| window.try_find(id).and_then(|element| element.selected()))
-    }
-
-    fn click(&mut self, id: impl Into<ElementId>) {
-        let id = id.into();
-        self.drawn(|window, cx| window.click(id, cx));
-        self.app.cx().run_until_parked();
-    }
-
-    /// Press where the element named `label` is drawn, as a pointer would: a dialog's field.
-    fn click_label(&mut self, label: &str) {
-        let at: Point<Pixels> = self.drawn(|window, _| {
-            window
-                .try_find_by_label(label)
-                .unwrap_or_else(|| panic!("an element named {label:?}"))
-                .bounds()
-                .center()
-        });
-        self.drawn(|window, cx| {
-            let down = MouseDownEvent {
-                button: MouseButton::Left,
-                position: at,
-                modifiers: Modifiers::default(),
-                click_count: 1,
-                first_mouse: false,
-            };
-            let up = MouseUpEvent {
-                button: MouseButton::Left,
-                position: at,
-                modifiers: Modifiers::default(),
-                click_count: 1,
-            };
-            window.dispatch_event(down.to_platform_input(), cx);
-            window.dispatch_event(up.to_platform_input(), cx);
-        });
-        self.app.cx().run_until_parked();
-    }
-
-    fn type_text(&mut self, text: &str) {
-        self.drawn(|window, cx| window.input(text, cx));
-        self.app.cx().run_until_parked();
-    }
-
-    fn press(&mut self, key: &str) {
-        self.drawn(|window, cx| window.press(key, cx));
-        self.app.cx().run_until_parked();
-    }
-
     /// Type `text` into the dialog's field labelled `label`, in place of what it holds.
     fn fill_in(&mut self, label: &str, text: &str) {
         self.click_label(label);
@@ -355,25 +250,13 @@ impl Tournaments {
         self.type_text(text);
     }
 
-    fn update<R>(
-        &mut self,
-        work: impl FnOnce(&mut TournamentsPage, &mut gpui_kit::Context<TournamentsPage>) -> R,
-    ) -> R {
-        let page = self.page.clone();
-        self.app
-            .cx()
-            .update_window(self.window.into(), |_, _, cx| page.update(cx, work))
-            .expect("the window")
-    }
-
     fn open_event(&mut self, system: &str, id: &str) {
-        self.update(|page, cx| page.show_event(system, id, cx));
-        self.app.cx().run_until_parked();
+        self.on_page(|page, _, cx| page.show_event(system, id, cx));
     }
 
     /// The name of the event shown, once its details came.
     fn shown_name(&mut self) -> Option<String> {
-        self.page.read_with(self.app.cx(), |page, _| {
+        self.read(|page| {
             let detail = page.open.as_ref()?.detail.as_ref()?;
             Some(detail.summary.name.clone())
         })
@@ -383,10 +266,6 @@ impl Tournaments {
     fn focus_page(&mut self) {
         let page = self.page.clone();
         self.drawn(|window, cx| page.read(cx).focus.clone().focus(window, cx));
-    }
-
-    fn opened(&self) -> Vec<String> {
-        self.shell.opened.borrow().clone()
     }
 }
 
@@ -438,15 +317,12 @@ fn the_schedule_lists_the_arenas_and_the_teams_swiss_events(cx: &mut gpui_kit::T
 #[gpui_kit::test]
 fn the_arena_schedule_opens_on_now(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, &[], false);
-    let offset = |page: &mut Tournaments| {
-        page.page
-            .read_with(page.app.cx(), |page, _| page.schedule.offset().x)
-    };
+    let offset = |page: &mut Tournaments| page.read(|page| page.schedule.offset().x);
     assert!(
         offset(&mut page) < gpui_kit::px(0.),
         "the schedule opened at its start"
     );
-    page.update(|page, cx| {
+    page.update(|page, _, cx| {
         page.schedule
             .set_offset(gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(0.)));
         cx.notify();
@@ -688,9 +564,7 @@ fn an_event_that_fails_to_load_says_why(cx: &mut gpui_kit::TestAppContext) {
     page.script
         .fail::<calls::Tournament>("Lichess could not be reached.");
     page.open_event("arena", ARENA);
-    let error = page.page.read_with(page.app.cx(), |page, _| {
-        page.open.as_ref().and_then(|open| open.error.clone())
-    });
+    let error = page.read(|page| page.open.as_ref().and_then(|open| open.error.clone()));
     assert!(error.is_some());
     assert!(!page.shows("tournament-event-loading"));
     assert!(!page.shows("tournament-join"));
@@ -850,9 +724,7 @@ fn a_failed_join_can_be_tried_again(cx: &mut gpui_kit::TestAppContext) {
         .fail::<calls::JoinTournament>("Lichess could not be reached.");
     page.open_event("arena", ARENA);
     page.click("tournament-join");
-    let error = page
-        .page
-        .read_with(page.app.cx(), |page, _| page.acting.error().cloned());
+    let error = page.read(|page| page.acting.error().cloned());
     assert!(error.is_some());
     assert!(!page.shows("tournaments-reconnect"));
     assert_ne!(

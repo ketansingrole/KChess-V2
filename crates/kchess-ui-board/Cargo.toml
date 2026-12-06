@@ -8,8 +8,15 @@ publish.workspace = true
 
 [features]
 # What the app's end-to-end tests read: the sounds played, the board images kept, a session's
-# pending question; and the pages' test app on a scripted core (`testing::Started::scripted`).
-test-support = ["kchess-ui-app/test-support", "kchess-ui-audio/test-support"]
+# pending question; and the pages' test app on a scripted core (`testing::Started::scripted`), with
+# a page in a window of its own in a shell holding only it (`testing::PageWindow`).
+test-support = [
+    "kchess-ui-app/test-support",
+    "kchess-ui-audio/test-support",
+    "dep:kchess-ui-nav",
+    "kchess-ui-nav/test-support",
+    "gpui-kit/test-support",
+]
 # The pages' test app on a real core (`testing::Started::new`): a crate whose tests use it builds
 # the core for them, and runs them again whenever it changes.
 real-core = ["test-support", "kchess-ui-app/real-core"]
@@ -38,6 +45,8 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 # The Downloads folder exports start in (`src/export.rs`).
 dirs = "7"
 kchess-hack = { version = "0.1", path = "../kchess-hack" }
+# The shell holding only the page a test drives (`testing::PageWindow`).
+kchess-ui-nav = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Headless windows for the tests (`#[gpui_kit::test]`).
@@ -46,6 +55,8 @@ gpui-kit = { version = "=0.12.0", features = ["test-support"] }
 kchess-ui-app = { workspace = true, features = ["real-core"] }
 # Sounds and voice as the tests drive them (`PuzzleBoard::hear`), as `test-support` turns on.
 kchess-ui-audio = { workspace = true, features = ["test-support"] }
+# The shell holding only the page a test drives (`testing::PageWindow`).
+kchess-ui-nav = { workspace = true, features = ["test-support"] }
 # Scratch folders for the export tests.
 tempfile = "3"
 # A stand-in Lichess for the puzzle database's download (`puzzle_db.rs`).

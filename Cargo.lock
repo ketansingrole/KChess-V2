@@ -5515,6 +5515,7 @@ dependencies = [
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-audio",
+ "kchess-ui-nav",
  "resvg 0.50.0",
  "rust-embed",
  "serde",

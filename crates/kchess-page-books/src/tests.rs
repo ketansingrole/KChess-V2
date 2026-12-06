@@ -10,20 +10,15 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
-use gpui_kit::{
-    AppContext as _, ElementId, Entity, InputEvent as _, Modifiers, MouseButton, MouseDownEvent,
-    MouseUpEvent, Pixels, Point, WindowHandle,
-};
+use gpui_kit::{InputEvent as _, Modifiers, Pixels};
 use kchess_contracts::calls;
 use kchess_contracts::types::{EngineManaged, EngineStatus};
 use kchess_domain::variant::Setup;
-use kchess_ui_app::scripted::Script;
 use kchess_ui_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
 use kchess_ui_board::live_game::Pause;
-use kchess_ui_board::testing::Started;
+use kchess_ui_board::testing::{PageWindow, Started};
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::PageView as _;
-use kchess_ui_nav::testing::OnlyPage;
 use shakmaty::Color;
 
 use super::testing::{BACK_RANK, ENDING, ITALIAN, book};
@@ -67,38 +62,31 @@ fn engine_status(ready: bool) -> EngineStatus {
     }
 }
 
+/// The page as its tests drive it (`PageWindow`), the analysis board it sends diagrams to, and
+/// where the test's books are written.
 struct Books {
-    app: Started,
-    script: Script,
-    window: WindowHandle<gpui_kit::base::Root>,
-    page: Entity<BooksPage>,
-    shell: Rc<OnlyPage>,
+    driver: PageWindow<BooksPage>,
     board: Board,
-    /// Where the test's books are written.
     folder: tempfile::TempDir,
 }
 
-/// A Books page in a window of its own, as the shell makes it.
-fn make_page(app: &mut Started) -> (WindowHandle<gpui_kit::base::Root>, Entity<BooksPage>) {
-    app.with_window(|_, cx| {
-        let bounds = gpui_kit::Bounds::centered(
-            None,
-            gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(1000.)),
-            cx,
-        );
-        let options = gpui_kit::WindowOptions {
-            window_bounds: Some(gpui_kit::WindowBounds::Windowed(bounds)),
-            ..Default::default()
-        };
-        let (window, page) = gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| BooksPage::new(window, cx))
-        })
-        .expect("a window");
-        let window = window
-            .downcast::<gpui_kit::base::Root>()
-            .expect("the window's root");
-        (window, page)
-    })
+impl std::ops::Deref for Books {
+    type Target = PageWindow<BooksPage>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.driver
+    }
+}
+
+impl std::ops::DerefMut for Books {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.driver
+    }
+}
+
+/// The size of the page's window.
+fn size() -> gpui_kit::Size<Pixels> {
+    gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(1000.))
 }
 
 /// The page shown in a window of its own, in a shell holding only it, over a scripted core with
@@ -112,14 +100,9 @@ fn open(cx: &mut gpui_kit::TestAppContext) -> Books {
     let board = Board::default();
     let analysis = board.clone();
     app.with_window(|_, cx| cx.set_global(Analysis(Rc::new(analysis))));
-    let (window, page) = make_page(&mut app);
-    let shell = Rc::new(OnlyPage::of(page.clone()));
+    let driver = PageWindow::open(app, script, size(), BooksPage::new).with_next_frame();
     let mut books = Books {
-        app,
-        script,
-        window,
-        page,
-        shell,
+        driver,
         board,
         folder: tempfile::tempdir().expect("a folder"),
     };
@@ -128,25 +111,12 @@ fn open(cx: &mut gpui_kit::TestAppContext) -> Books {
 }
 
 impl Books {
-    /// The shell shows the page.
-    fn show(&mut self) {
-        let shell = self.shell.clone();
-        let page = self.page.clone();
-        self.in_window(move |window, cx| {
-            cx.set_global(kchess_ui_nav::shell::Navigator(shell));
-            BooksPage::shown(&page, false, window, cx);
-        });
-    }
-
     /// The page left, and a new one shown, as when the app starts again on the same profile:
     /// what was kept is the view preferences alone.
     fn reopen(&mut self) {
         let page = self.page.clone();
         self.in_window(move |window, cx| BooksPage::hidden(&page, window, cx));
-        let (window, page) = make_page(&mut self.app);
-        self.window = window;
-        self.page = page.clone();
-        self.shell = Rc::new(OnlyPage::of(page));
+        self.driver.reopen(Some(size()), BooksPage::new);
         self.show();
     }
 
@@ -155,37 +125,6 @@ impl Books {
         let path = self.folder.path().join(name);
         std::fs::write(&path, book(pages)).expect("the book written");
         path
-    }
-
-    fn drawn<R>(&mut self, read: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R) -> R {
-        self.app.cx().run_until_parked();
-        self.app
-            .cx()
-            .update_window(self.window.into(), |_, window, cx| {
-                window.simulate_next_frame(cx);
-                window.render_frame(cx);
-                read(window, cx)
-            })
-            .expect("the window")
-    }
-
-    /// Work in the page's window, as the shell acts there.
-    fn in_window<R>(
-        &mut self,
-        work: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R,
-    ) -> R {
-        let result = self
-            .app
-            .cx()
-            .update_window(self.window.into(), |_, window, cx| work(window, cx))
-            .expect("the window");
-        self.app.cx().run_until_parked();
-        result
-    }
-
-    fn read<R>(&mut self, read: impl FnOnce(&BooksPage, &gpui_kit::App) -> R) -> R {
-        let page = self.page.clone();
-        self.app.cx().update(|cx| read(page.read(cx), cx))
     }
 
     /// Draw until `ready` holds: a page drawn lays out the book's list, which asks for the pages
@@ -206,50 +145,6 @@ impl Books {
         });
     }
 
-    fn shows(&mut self, id: impl Into<ElementId>) -> bool {
-        let id = id.into();
-        self.drawn(|window, _| window.try_find(id).is_some())
-    }
-
-    fn shows_label(&mut self, label: &str) -> bool {
-        self.drawn(|window, _| window.try_find_by_label(label).is_some())
-    }
-
-    fn click(&mut self, id: impl Into<ElementId>) {
-        let id = id.into();
-        self.drawn(|window, cx| window.click(id, cx));
-        self.app.cx().run_until_parked();
-    }
-
-    /// Press where the element named `label` is drawn, as a pointer would.
-    fn click_label(&mut self, label: &str) {
-        let at = self.drawn(|window, _| {
-            window
-                .try_find_by_label(label)
-                .unwrap_or_else(|| panic!("an element named {label:?}"))
-                .bounds()
-                .center()
-        });
-        self.drawn(|window, cx| {
-            let down = MouseDownEvent {
-                button: MouseButton::Left,
-                position: at,
-                modifiers: Modifiers::default(),
-                click_count: 1,
-                first_mouse: false,
-            };
-            let up = MouseUpEvent {
-                button: MouseButton::Left,
-                position: at,
-                modifiers: Modifiers::default(),
-                click_count: 1,
-            };
-            window.dispatch_event(down.to_platform_input(), cx);
-            window.dispatch_event(up.to_platform_input(), cx);
-        });
-        self.app.cx().run_until_parked();
-    }
-
     /// Answer the Open dialog the page asked for with `path`, or cancel it.
     fn choose_file(&mut self, path: Option<&std::path::Path>) {
         self.app.cx().run_until_parked();
@@ -263,22 +158,6 @@ impl Books {
     fn open_book(&mut self, path: &std::path::Path) {
         self.click("books-open-empty");
         self.choose_file(Some(path));
-    }
-
-    /// Where square `square` ("e2") is drawn on the board, White at the bottom.
-    fn square(&mut self, square: &str) -> Point<Pixels> {
-        let board = self.drawn(|window, _| window.find("chess-board").bounds());
-        let side = board.size.width / 8.;
-        let file = f32::from(square.as_bytes()[0] - b'a');
-        let rank = f32::from(square.as_bytes()[1] - b'1');
-        board.origin + gpui_kit::point(side * (file + 0.5), side * (7. - rank + 0.5))
-    }
-
-    /// Drag a piece from one square to another.
-    fn drag_square(&mut self, from: &str, to: &str) {
-        let (from, to) = (self.square(from), self.square(to));
-        self.drawn(|window, cx| window.drag(from, to, cx));
-        self.app.cx().run_until_parked();
     }
 
     /// Scroll the book by `delta` over its pages, as a wheel would.
@@ -299,7 +178,7 @@ impl Books {
 
     fn fen(&mut self) -> String {
         self.drawn(|_, _| ());
-        self.read(|page, cx| page.board_fen(cx))
+        self.read_with(|page, cx| page.board_fen(cx))
     }
 
     fn wait_for_fen(&mut self, fen: &str) {
@@ -313,11 +192,11 @@ impl Books {
 
     /// The page read.
     fn page_read(&mut self) -> usize {
-        self.read(|page, _| page.page)
+        self.read(|page| page.page)
     }
 
     fn problem(&mut self) -> Option<String> {
-        self.read(|page, _| page.problem.as_ref().map(ToString::to_string))
+        self.read(|page| page.problem.as_ref().map(ToString::to_string))
     }
 
     /// How many controls named Open book the page shows.
@@ -342,14 +221,6 @@ impl Books {
         })
     }
 
-    /// The live Lichess game holds engine help back for `pause`, or lends it.
-    fn pause(&mut self, pause: Option<Pause>) {
-        self.app.cx().update(|cx| {
-            kchess_ui_board::live_game::handle(cx).update(cx, |live, cx| live.set(pause, false, cx))
-        });
-        self.app.cx().run_until_parked();
-    }
-
     /// The FEN of each search the page started.
     fn searches(&self) -> Vec<String> {
         self.script
@@ -362,11 +233,6 @@ impl Books {
                     .map(str::to_string)
             })
             .collect()
-    }
-
-    /// The links the page followed, as the shell recorded them.
-    fn followed(&self) -> Vec<String> {
-        self.shell.opened.borrow().clone()
     }
 }
 
@@ -407,7 +273,7 @@ fn a_book_s_diagrams_are_set_up_on_the_board(cx: &mut gpui_kit::TestAppContext) 
     books.click(diagram_id(0, 0));
     books.wait_for_fen(ITALIAN);
     // Qxf7 is mate; taken back, the diagram is as it was.
-    books.drag_square("h5", "f7");
+    books.drag_square("h5", "f7", true);
     books.wait_for_fen("r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 1");
     // The side to move now, switched only at the diagram: switching starts its moves again.
     let side = books.drawn(|window, _| window.find_by_label("Black to move").disabled());
@@ -441,10 +307,10 @@ fn a_book_s_diagrams_are_set_up_on_the_board(cx: &mut gpui_kit::TestAppContext) 
 
     // The moves played from it are listed as the game pages list them, and a click on one goes
     // back to it.
-    books.drag_square("g1", "f1");
+    books.drag_square("g1", "f1", true);
     let after_king = "6k1/5ppp/8/8/8/8/5PPP/3R1K2 b - - 1 1";
     books.wait_for_fen(after_king);
-    books.drag_square("g8", "f8");
+    books.drag_square("g8", "f8", true);
     books.wait_for_fen("5k2/5ppp/8/8/8/8/5PPP/3R1K2 w - - 2 2");
     let selected = books.drawn(|window, _| window.find(("move", 1usize)).selected());
     assert_eq!(selected, Some(true));
@@ -518,7 +384,7 @@ fn a_diagram_goes_on_to_the_editor_and_the_analysis_board(cx: &mut gpui_kit::Tes
 
     books.click("books-edit");
     assert_eq!(
-        books.followed(),
+        books.opened(),
         [format!(
             "Editor:{:?}",
             Link::EditPosition {
@@ -529,7 +395,7 @@ fn a_diagram_goes_on_to_the_editor_and_the_analysis_board(cx: &mut gpui_kit::Tes
     );
 
     let mate = "r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 1";
-    books.drag_square("h5", "f7");
+    books.drag_square("h5", "f7", true);
     books.wait_for_fen(mate);
     books.click("books-flip");
     books.click("books-analyse");
@@ -601,7 +467,7 @@ fn closed_books_are_listed_to_go_on_with(cx: &mut gpui_kit::TestAppContext) {
     books.click_label("Remove from list");
     assert!(!books.shows_label("Continue Endings"));
     books.wait_for_label("Continue Tactics, moved");
-    let kept: Vec<String> = books.read(|_, cx| {
+    let kept: Vec<String> = books.read_with(|_, cx| {
         crate::prefs::get(cx)
             .books
             .iter()
@@ -636,7 +502,7 @@ fn a_live_game_started_on_screen_stops_the_engine_at_once(cx: &mut gpui_kit::Tes
     );
     assert_eq!(books.engine_says(), "Paused during your game");
     assert!(
-        books.read(|page, cx| !page.engine_active(cx)),
+        books.read_with(|page, cx| !page.engine_active(cx)),
         "the engine follows the board no more, so no arrows are drawn"
     );
 
@@ -663,7 +529,7 @@ fn the_engine_follows_the_board_unless_a_live_game_holds_it_back(
 
     books.click("books-engine");
     assert_eq!(books.searches(), [ITALIAN]);
-    books.drag_square("c4", "b5");
+    books.drag_square("c4", "b5", true);
     let pinned = "r1bqkb1r/pppp1ppp/2n2n2/1B2p2Q/4P3/8/PPPP1PPP/RNB1K1NR b KQkq - 1 1";
     books.wait_for_fen(pinned);
     assert_eq!(books.searches(), [ITALIAN, pinned]);
@@ -676,7 +542,7 @@ fn the_engine_follows_the_board_unless_a_live_game_holds_it_back(
     assert_eq!(books.engine_says(), "Paused during your game");
     let switch = books.drawn(|window, _| window.find("books-engine").disabled());
     assert_eq!(switch, Some(true));
-    books.drag_square("f6", "e4");
+    books.drag_square("f6", "e4", true);
     assert_eq!(books.searches().len(), 2, "no search during a live game");
 
     // Over, the page on screen searches the board's position at once, and again when it is next
