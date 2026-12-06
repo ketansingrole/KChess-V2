@@ -17,11 +17,55 @@ pub struct Ladder {
     pub count: f64,
 }
 
+crate::union!(
+    /// A run on the Puzzle Rush menu, as the menu offers them; each has its own config.
+    RushChoice {
+        Storm = "storm",
+        Streak = "streak",
+        ThreeMinutes = "3min",
+        FiveMinutes = "5min",
+        Survival = "survival",
+    }
+);
+
+crate::union!(
+    /// The kind of run a config plays, and the kind its score is saved under.
+    RushMode {
+        Storm = "storm",
+        Streak = "streak",
+        Rush = "rush",
+    }
+);
+
+crate::union!(
+    /// The flavour of its mode a config plays, and the variant its score is saved under.
+    RushVariant {
+        Standard = "standard",
+        ThreeMinutes = "3min",
+        FiveMinutes = "5min",
+        Survival = "survival",
+    }
+);
+
+crate::union!(
+    /// Why a run ended.
+    RushEnd {
+        /// The clock ran out.
+        Time = "time",
+        /// The last strike was spent.
+        Strikes = "strikes",
+        /// Every puzzle of the ladder was played.
+        Complete = "complete",
+        /// The player ended it.
+        Ended = "ended",
+    }
+);
+
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RushConfig {
-    pub mode: String,
-    pub variant: String,
+    pub mode: RushMode,
+    pub variant: RushVariant,
     pub title: String,
     pub rules: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -48,7 +92,7 @@ pub struct RushState {
     pub highest: f64,
     pub bonus_ms: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub over: Option<String>,
+    pub over: Option<RushEnd>,
 }
 
 /// JavaScript truthiness of a number: zero and NaN are falsy.
@@ -168,13 +212,13 @@ impl RushState {
             let left = left - config.penalty_ms;
             self.time_left_ms = Some(left);
             if left <= 0.0 {
-                self.finish("time");
+                self.finish(RushEnd::Time);
             }
         }
         if let Some(strikes) = config.strikes.filter(|s| truthy(*s))
             && self.mistakes >= strikes
         {
-            self.finish("strikes");
+            self.finish(RushEnd::Strikes);
         }
     }
 
@@ -195,17 +239,17 @@ impl RushState {
             let left = left - elapsed_ms;
             self.time_left_ms = Some(left);
             if left <= 0.0 {
-                self.finish("time");
+                self.finish(RushEnd::Time);
             }
         }
     }
 
     /// Ends the run for `reason`; time left is never negative.
-    pub fn finish(&mut self, reason: &str) {
+    pub fn finish(&mut self, reason: RushEnd) {
         if self.is_over() {
             return;
         }
-        self.over = Some(reason.to_string());
+        self.over = Some(reason);
         if let Some(left) = self.time_left_ms {
             self.time_left_ms = Some(js::max(0.0, left));
         }
@@ -228,8 +272,8 @@ mod tests {
 
     fn storm() -> RushConfig {
         RushConfig {
-            mode: "storm".into(),
-            variant: "standard".into(),
+            mode: RushMode::Storm,
+            variant: RushVariant::Standard,
             title: "Storm".into(),
             rules: String::new(),
             duration_ms: Some(180_000.0),
@@ -260,7 +304,7 @@ mod tests {
         assert!(run.over.is_none());
         run.puzzle_solved(1200.0);
         run.tick(173_000.0);
-        assert_eq!(run.over.as_deref(), Some("time"));
+        assert_eq!(run.over, Some(RushEnd::Time));
         assert_eq!(
             (run.time_left_ms, run.score, run.highest),
             (Some(0.0), 1.0, 1200.0)
@@ -295,7 +339,7 @@ mod tests {
         run.mistake(&config);
         run.correct_move(&config);
         run.mistake(&config);
-        assert_eq!(run.over.as_deref(), Some("strikes"));
+        assert_eq!(run.over, Some(RushEnd::Strikes));
         assert_eq!(run.accuracy(), 25.0);
     }
     #[test]
@@ -310,5 +354,62 @@ mod tests {
         assert_eq!(combo_bonus_ms(30.0), 10_000.0);
         assert_eq!(combo_bonus_ms(31.0), 0.0);
         assert_eq!(combo_bonus_ms(50.0), 10_000.0);
+    }
+
+    /// Each run enum reads and writes the strings the training tables, the saved runs and the
+    /// rules corpus have always held.
+    #[test]
+    fn the_run_enums_keep_their_strings() {
+        fn round_trip<T>(all: &[T], wire: &[&str])
+        where
+            T: Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
+        {
+            assert_eq!(all.len(), wire.len());
+            for (value, text) in all.iter().zip(wire) {
+                let json = serde_json::to_value(value).expect("written");
+                assert_eq!(json, serde_json::Value::String((*text).to_string()));
+                let back: T = serde_json::from_value(json).expect("read back");
+                assert_eq!(&back, value);
+            }
+        }
+        round_trip(
+            RushChoice::ALL,
+            &["storm", "streak", "3min", "5min", "survival"],
+        );
+        round_trip(RushMode::ALL, &["storm", "streak", "rush"]);
+        round_trip(RushVariant::ALL, &["standard", "3min", "5min", "survival"]);
+        round_trip(RushEnd::ALL, &["time", "strikes", "complete", "ended"]);
+        assert!(serde_json::from_str::<RushVariant>("\"10min\"").is_err());
+        assert!(serde_json::from_str::<RushEnd>("\"quit\"").is_err());
+    }
+
+    /// The training tables name a config for every choice, keyed and moded as before.
+    #[test]
+    fn every_choice_has_its_config() {
+        let data = super::super::data::data();
+        assert_eq!(data.rush_choices, RushChoice::ALL);
+        let plays: Vec<(RushChoice, RushMode, RushVariant)> = data
+            .rush_configs
+            .iter()
+            .map(|(choice, config)| (*choice, config.mode, config.variant))
+            .collect();
+        assert_eq!(
+            plays,
+            [
+                (RushChoice::Storm, RushMode::Storm, RushVariant::Standard),
+                (RushChoice::Streak, RushMode::Streak, RushVariant::Standard),
+                (
+                    RushChoice::ThreeMinutes,
+                    RushMode::Rush,
+                    RushVariant::ThreeMinutes
+                ),
+                (
+                    RushChoice::FiveMinutes,
+                    RushMode::Rush,
+                    RushVariant::FiveMinutes
+                ),
+                (RushChoice::Survival, RushMode::Rush, RushVariant::Survival),
+            ]
+        );
     }
 }

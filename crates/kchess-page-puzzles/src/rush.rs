@@ -14,7 +14,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{LocalLadderQuery, Puzzle, RunKind, RunRecord, RunSaved};
 use kchess_domain::training::data::data;
-use kchess_domain::training::rush::{RushConfig, RushState, combo_progress, format_run_clock};
+use kchess_domain::training::rush::{
+    RushChoice, RushConfig, RushEnd, RushState, RushVariant, combo_progress, format_run_clock,
+};
 use kchess_ui_app::runs::Records;
 
 use super::stats::PuzzleStats;
@@ -34,7 +36,10 @@ const AFTER_MISS: Duration = Duration::from_millis(750);
 const BONUS_SHOWN: Duration = Duration::from_millis(1200);
 
 /// The kinds of run, and the order the menu offers them in.
-fn runs() -> (&'static BTreeMap<String, RushConfig>, &'static [String]) {
+fn runs() -> (
+    &'static BTreeMap<RushChoice, RushConfig>,
+    &'static [RushChoice],
+) {
     (&data().rush_configs, &data().rush_choices)
 }
 
@@ -73,16 +78,16 @@ pub(crate) enum Stage {
 }
 
 pub(crate) struct PuzzleRush {
-    configs: &'static BTreeMap<String, RushConfig>,
-    choices: &'static [String],
-    choice: String,
+    configs: &'static BTreeMap<RushChoice, RushConfig>,
+    choices: &'static [RushChoice],
+    choice: RushChoice,
     pub(crate) stage: Stage,
     error: Option<String>,
     ladder: Vec<Puzzle>,
     index: usize,
     state: RushState,
-    /// `runSummary` by mode.
-    summaries: BTreeMap<String, Records>,
+    /// `runSummary` by kind of run.
+    summaries: BTreeMap<RunKind, Records>,
     saved: Option<RunSaved>,
     bonus: Option<f64>,
     started: Option<Instant>,
@@ -124,11 +129,13 @@ impl PuzzleRush {
             cx.observe(&board, |_, _, cx| cx.notify()),
             cx.observe(&stats, |_, _, cx| cx.notify()),
         ];
-        let state = configs.get("storm").map_or_else(no_run, RushState::new);
+        let state = configs
+            .get(&RushChoice::Storm)
+            .map_or_else(no_run, RushState::new);
         let mut rush = PuzzleRush {
             configs,
             choices,
-            choice: "storm".into(),
+            choice: RushChoice::Storm,
             stage: Stage::Menu,
             error: None,
             ladder: Vec::new(),
@@ -157,36 +164,35 @@ impl PuzzleRush {
         self.configs.get(&self.choice)
     }
 
-    fn title_of(&self, key: &str) -> String {
+    fn title_of(&self, key: RushChoice) -> String {
         self.configs
-            .get(key)
-            .map_or(key, |config| config.title.as_str())
+            .get(&key)
+            .map_or(key.as_str(), |config| config.title.as_str())
             .to_string()
     }
 
     fn load_summaries(&mut self, cx: &mut Context<Self>) {
         for kind in [RunKind::Storm, RunKind::Streak, RunKind::Rush] {
-            self.summaries
-                .entry(kind.as_str().to_string())
-                .or_default()
-                .load(
-                    kind,
-                    "puzzles",
-                    move |this: &mut Self| this.records(kind.as_str()),
-                    cx,
-                );
+            self.summaries.entry(kind).or_default().load(
+                kind,
+                "puzzles",
+                move |this: &mut Self| this.records(kind),
+                cx,
+            );
         }
     }
 
-    /// The saved runs of a mode.
-    fn records(&mut self, mode: &str) -> &mut Records {
-        self.summaries.entry(mode.to_string()).or_default()
+    /// The saved runs of a kind.
+    fn records(&mut self, kind: RunKind) -> &mut Records {
+        self.summaries.entry(kind).or_default()
     }
 
-    /// The best score of a kind of run, kept here.
-    fn best_of(&self, key: &str) -> Option<f64> {
-        let config = self.configs.get(key)?;
-        self.summaries.get(&config.mode)?.best(&config.variant)
+    /// The best score of a run on the menu, kept here.
+    fn best_of(&self, key: RushChoice) -> Option<f64> {
+        let config = self.configs.get(&key)?;
+        self.summaries
+            .get(&RunKind::from(config.mode))?
+            .best(config.variant.as_str())
     }
 
     fn stop_timers(&mut self) {
@@ -391,7 +397,7 @@ impl PuzzleRush {
         }
         self.index += 1;
         if self.index >= self.ladder.len() {
-            self.state.finish("complete");
+            self.state.finish(RushEnd::Complete);
             self.end_run(cx);
             return;
         }
@@ -419,7 +425,7 @@ impl PuzzleRush {
         self.elapsed = self
             .started
             .map_or(Duration::ZERO, |started| started.elapsed());
-        self.state.finish("ended");
+        self.state.finish(RushEnd::Ended);
         self.stage = Stage::Over;
         self.board
             .update(cx, |board, cx| board.set_frozen(true, cx));
@@ -427,18 +433,11 @@ impl PuzzleRush {
             cx.notify();
             return;
         };
-        let Some(kind) = RunKind::ALL
-            .iter()
-            .copied()
-            .find(|kind| kind.as_str() == config.mode)
-        else {
-            cx.notify();
-            return;
-        };
+        let kind = RunKind::from(config.mode);
         let state = &self.state;
         let run = kchess_ui_app::runs::input(
             kind,
-            config.variant.clone(),
+            config.variant.as_str(),
             state.score,
             [
                 ("moves", state.moves.into()),
@@ -449,12 +448,10 @@ impl PuzzleRush {
                 ("seconds", self.elapsed.as_secs_f64().round().into()),
             ],
         );
-        let mode = config.mode.clone();
-        let slot = mode.clone();
-        self.records(&mode).save(
+        self.records(kind).save(
             run,
             "rush",
-            move |this: &mut Self| this.records(&slot),
+            move |this: &mut Self| this.records(kind),
             move |this, saved, cx| {
                 this.run_saved(generation, saved.map_err(|cause| cause.message), cx)
             },
@@ -489,15 +486,14 @@ impl PuzzleRush {
     /// One of the runs to choose, with your best at it.
     fn render_choice(
         &self,
-        key: &String,
+        key: RushChoice,
         palette: &Palette,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
-        let chosen = *key == self.choice;
+        let chosen = key == self.choice;
         let best = self.best_of(key);
-        let key_clicked = key.clone();
         v_flex()
-            .id(SharedString::from(format!("rush-{key}")))
+            .id(SharedString::from(format!("rush-{}", key.as_str())))
             .role(Role::Button)
             .keyboard_focus(palette.primary)
             .aria_label(self.title_of(key))
@@ -521,7 +517,7 @@ impl PuzzleRush {
             })
             .when(self.stage == Stage::Menu, |choice| {
                 choice.on_click(cx.listener(move |this, _, _, cx| {
-                    this.choice = key_clicked.clone();
+                    this.choice = key;
                     cx.notify();
                 }))
             })
@@ -533,11 +529,12 @@ impl PuzzleRush {
             .children(best.map(|best| widgets::caption(format!("Best: {best}"), palette)))
     }
 
-    /// Your recent runs of this mode.
-    fn render_recent(&self, mode: &str, title: &str, palette: &Palette) -> Option<Div> {
+    /// Your recent runs of this kind.
+    fn render_recent(&self, kind: RunKind, title: &str, palette: &Palette) -> Option<Div> {
+        let mode = kind.as_str();
         let recent: Vec<RunRecord> = self
             .summaries
-            .get(mode)
+            .get(&kind)
             .and_then(Records::summary)
             .map(|summary| summary.recent.iter().take(6).cloned().collect())
             .unwrap_or_default();
@@ -564,6 +561,8 @@ impl PuzzleRush {
                     let when =
                         crate::dates::local_format(run.played_at as f64, "%b %-d, %Y %-I:%M %p");
                     let variant = run.variant.as_str();
+                    // Saved by KChess under its config's variant; any other word is shown as is.
+                    let standard = RushVariant::from_key(variant) == Some(RushVariant::Standard);
                     h_flex()
                         .py(px(4.))
                         .text_size(px(13.))
@@ -571,7 +570,7 @@ impl PuzzleRush {
                         .border_color(palette.border)
                         .child(div().flex_1().child(when))
                         .child(cell(
-                            if variant == "standard" {
+                            if standard {
                                 title.to_string()
                             } else {
                                 variant.to_string()
@@ -698,14 +697,14 @@ impl PuzzleRush {
         let state = &self.state;
         let combo_on = config.is_some_and(|config| config.combo);
         let best = self.saved.as_ref().is_some_and(|saved| saved.is_best);
-        let over = match state.over.as_deref() {
-            Some("time") => "Time’s up".to_string(),
-            Some("strikes") if config.and_then(|config| config.strikes) == Some(1.) => {
+        let over = match state.over {
+            Some(RushEnd::Time) => "Time’s up".to_string(),
+            Some(RushEnd::Strikes) if config.and_then(|config| config.strikes) == Some(1.) => {
                 "Streak over".into()
             }
-            Some("strikes") => "Out of strikes".into(),
-            Some("complete") => "Every puzzle cleared".into(),
-            _ => "Run ended".into(),
+            Some(RushEnd::Strikes) => "Out of strikes".into(),
+            Some(RushEnd::Complete) => "Every puzzle cleared".into(),
+            Some(RushEnd::Ended) | None => "Run ended".into(),
         };
         let detail = if best {
             "New personal best".to_string()
@@ -792,13 +791,13 @@ impl PuzzleRush {
         let choices = h_flex().flex_wrap().gap(px(8.)).children(
             self.choices
                 .iter()
-                .map(|key| self.render_choice(key, palette, cx)),
+                .map(|key| self.render_choice(*key, palette, cx)),
         );
-        let mode = config.map_or("storm", |config| config.mode.as_str());
+        let kind = config.map_or(RunKind::Storm, |config| RunKind::from(config.mode));
         let title = config
             .map(|config| config.title.clone())
             .unwrap_or_default();
-        let recent_table = self.render_recent(mode, &title, palette);
+        let recent_table = self.render_recent(kind, &title, palette);
         let play = widgets::card(palette)
             .flex_1()
             .min_w(px(320.))
@@ -1012,7 +1011,8 @@ impl Render for PuzzleRush {
 
 #[cfg(test)]
 mod tests {
-    use kchess_domain::training::rush::RushState;
+    use kchess_contracts::types::RunKind;
+    use kchess_domain::training::rush::{RushChoice, RushEnd, RushState};
     use kchess_ui_app::runs::Records;
 
     /// Saving a finished run failed after the next run had begun: the failure showed in it.
@@ -1065,23 +1065,23 @@ mod tests {
             let stats = cx.new(|cx| super::super::stats::PuzzleStats::new(Vec::new(), window, cx));
             let rush = cx.new(|cx| super::PuzzleRush::new(stats, window, cx));
             rush.update(cx, |rush, cx| {
-                let config = &rush.configs["storm"];
+                let config = &rush.configs[&RushChoice::Storm];
                 let summary = serde_json::json!({
                     "kind": config.mode,
                     "best": { config.variant.as_str(): { "score": 9.0, "playedAt": 0 } },
                     "recent": [],
                     "total": 1,
                 });
-                let mode = config.mode.clone();
                 rush.summaries.insert(
-                    mode,
+                    RunKind::from(config.mode),
                     Records::new(Some(serde_json::from_value(summary).expect("a summary"))),
                 );
                 rush.stage = super::Stage::Running;
                 rush.end_run(cx);
                 (
-                    rush.best_of("storm"),
-                    rush.best_of("nothing"),
+                    rush.best_of(RushChoice::Storm),
+                    // No run of its kind is saved.
+                    rush.best_of(RushChoice::ThreeMinutes),
                     rush.stage == super::Stage::Over,
                 )
             })
@@ -1099,8 +1099,8 @@ mod tests {
             let stats = cx.new(|cx| super::super::stats::PuzzleStats::new(Vec::new(), window, cx));
             let rush = cx.new(|cx| super::PuzzleRush::new(stats, window, cx));
             rush.update(cx, |rush, cx| {
-                rush.choice = "storm".into();
-                rush.state = RushState::new(&rush.configs["storm"]);
+                rush.choice = RushChoice::Storm;
+                rush.state = RushState::new(&rush.configs[&RushChoice::Storm]);
                 rush.state.time_left_ms = Some(50.);
                 rush.stage = super::Stage::Running;
                 rush.last_tick =
@@ -1109,27 +1109,27 @@ mod tests {
                 (
                     rush.state.moves,
                     rush.state.time_left_ms,
-                    rush.state.over.clone(),
+                    rush.state.over,
                     rush.stage == super::Stage::Over,
                 )
             })
         });
         assert_eq!(moves, 0.);
         assert_eq!(left, Some(0.));
-        assert_eq!(over.as_deref(), Some("time"));
+        assert_eq!(over, Some(RushEnd::Time));
         assert!(stage);
     }
 
     #[test]
     fn a_storm_run_follows_the_rules() {
         let (configs, choices) = super::runs();
-        assert_eq!(choices[0], "storm");
-        let config = &configs["storm"];
+        assert_eq!(choices[0], RushChoice::Storm);
+        let config = &configs[&RushChoice::Storm];
         let mut state = RushState::new(config);
         assert_eq!(state.time_left_ms, Some(180_000.));
         state.mistake(config);
         assert_eq!(state.time_left_ms, Some(170_000.));
         state.tick(170_000.);
-        assert_eq!(state.over.as_deref(), Some("time"));
+        assert_eq!(state.over, Some(RushEnd::Time));
     }
 }
