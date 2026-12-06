@@ -10,7 +10,7 @@ pub mod server;
 
 use crate::js;
 use crate::records::challenge::OnlineOptions;
-use connection::OnlineConnection;
+use connection::{OnlineConnection, OnlinePhase};
 use model::{
     Call, ChatEntry, ChatHeard, ChatRoom, Ctx, GamePhase, Left, Model, Offer, OnlineAction, Op,
     Outcome, Pending, Reply, Run, View,
@@ -45,11 +45,46 @@ impl Model {
         run.done()
     }
 
-    /// Lichess is being asked for a game in progress.
+    /// Lichess is being asked for a game in progress, until `checked` gives its answer.
     pub fn checking(&mut self, ctx: &Ctx) -> Outcome {
         let mut run = Run::new(self, ctx);
+        run.m.checking = true;
         run.checking();
         run.done()
+    }
+
+    /// Lichess answered the check for a game in progress: the game the core put back on the
+    /// board, none, or a failure (`Reply::Resumed` or `Reply::Failed`). Its own state ends, and a
+    /// game asked for meanwhile is opened now: the call to make, if any.
+    pub fn checked(&mut self, reply: Reply, ctx: &Ctx) -> Outcome {
+        let run = Run::new(self, ctx);
+        run.m.checking = false;
+        match reply {
+            Reply::Resumed(Some(resumed)) => {
+                run.m.online_account = resumed.account;
+                run.m.online_id = resumed.id;
+                if run.m.online_phase != GamePhase::Playing {
+                    run.m.online_phase = GamePhase::Disconnected;
+                }
+            }
+            reply => {
+                if reply == Reply::Failed
+                    && let Some(connection) = run.m.online_connection.as_mut()
+                    && connection.phase == OnlinePhase::Checking
+                {
+                    connection.phase = OnlinePhase::Disconnected;
+                }
+                // A seek made once the core reported the check over, before this answer came,
+                // stays: the page went back to its form while Lichess held the seek.
+                if !matches!(run.m.online_phase, GamePhase::Playing | GamePhase::Seeking) {
+                    run.m.online_phase = GamePhase::Idle;
+                }
+            }
+        }
+        match run.m.opening.take() {
+            Some(Left { id, account }) => open(run, account, id),
+            None => run.done(),
+        }
     }
 
     /// Starts a network-backed operation: the state changes it makes before the call, the call,
@@ -184,8 +219,15 @@ fn reconnect(mut run: Run) -> Outcome {
     run.call(Call::ResumeOnline, Pending::Reconnect { generation })
 }
 
-/// Open one of the account's games on the board.
+/// Open one of the account's games on the board. While the app's own check for a game in
+/// progress is out, it waits for the check's answer (`checked`): in the core a check cancels a game
+/// being opened, and an opening cancels the check, whose failure then put the page back to its
+/// form. A link followed as signing in checked showed the form, not its game.
 fn open(mut run: Run, account: String, id: String) -> Outcome {
+    if run.m.checking {
+        run.m.opening = Some(Left { id, account });
+        return run.done();
+    }
     let generation = run.next_generation();
     let call = Call::OpenGame {
         account: account.clone(),
@@ -523,6 +565,93 @@ mod tests {
         let begun = model.begin(seek(), &ctx(0.0));
         assert!(matches!(begun.call, Some(Call::StartOnline(_))));
         assert_eq!(model.online_phase, GamePhase::Seeking);
+    }
+
+    fn open_corr() -> Op {
+        Op::Open {
+            account: "Alice".into(),
+            id: "Corr1234".into(),
+        }
+    }
+
+    /// A game asked for (a link) while signing in's check for a game in progress is out: opened
+    /// at once, the core's check cancelled its opening, or its opening cancelled the check and
+    /// the check's failure put the page back to its form (Linux stress, 2026-12-06). It is opened
+    /// once the check answers, whatever the answer.
+    #[test]
+    fn a_game_asked_for_during_the_check_opens_once_it_answers() {
+        for answer in [Reply::Resumed(None), Reply::Failed] {
+            let mut model = Model::idle();
+            model.checking(&ctx(0.0));
+            let asked = model.begin(open_corr(), &ctx(0.0));
+            assert!(
+                asked.call.is_none(),
+                "{answer:?}: nothing goes out during the check"
+            );
+            assert!(!asked.rethrow);
+            // The core reports the check over before it answers.
+            model.connection(
+                &serde_json::from_value(json!({
+                    "session": 0, "account": "Alice", "gameId": "", "lane": "game",
+                    "phase": "idle",
+                }))
+                .unwrap(),
+                &ctx(0.0),
+            );
+            let checked = model.checked(answer.clone(), &ctx(0.0));
+            assert_eq!(
+                checked.call,
+                Some(Call::OpenGame {
+                    account: "Alice".into(),
+                    id: "Corr1234".into(),
+                }),
+                "{answer:?}"
+            );
+            let pending = checked.pending.expect("the opening settles");
+            model.settle(&pending, Reply::Done, &ctx(0.0));
+            assert_eq!(model.online_id, "Corr1234", "{answer:?}");
+            assert_eq!(model.online_phase, GamePhase::Disconnected, "{answer:?}");
+            assert!(model.opening.is_none());
+            // The next check's answer is about that check alone.
+            assert!(
+                model
+                    .checked(Reply::Resumed(None), &ctx(0.0))
+                    .call
+                    .is_none()
+            );
+        }
+    }
+
+    /// A check that found a real-time game put it on the board: the game asked for meanwhile is
+    /// still asked for, and the core's refusal leaves the found game where it is.
+    #[test]
+    fn a_game_asked_for_during_a_check_that_found_one_leaves_the_found_game() {
+        let mut model = Model::idle();
+        model.checking(&ctx(0.0));
+        model.begin(open_corr(), &ctx(0.0));
+        let checked = model.checked(
+            Reply::Resumed(Some(model::Resumed {
+                id: "AbCd1234".into(),
+                account: "Alice".into(),
+            })),
+            &ctx(0.0),
+        );
+        assert_eq!(model.online_id, "AbCd1234");
+        let pending = checked.pending.expect("the opening is asked for");
+        let refused = model.settle(&pending, Reply::Failed, &ctx(0.0));
+        assert!(refused.rethrow);
+        assert_eq!(model.online_id, "AbCd1234");
+        assert_eq!(model.online_phase, GamePhase::Disconnected);
+    }
+
+    /// With no check out, a game asked for opens at once.
+    #[test]
+    fn a_game_asked_for_with_no_check_out_opens_at_once() {
+        let mut model = Model::idle();
+        model.checking(&ctx(0.0));
+        model.checked(Reply::Resumed(None), &ctx(0.0));
+        assert_eq!(model.online_phase, GamePhase::Idle);
+        assert!(model.begin(open_corr(), &ctx(0.0)).call.is_some());
     }
 
     #[test]
