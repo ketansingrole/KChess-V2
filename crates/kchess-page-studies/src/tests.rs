@@ -1470,7 +1470,7 @@ fn the_lichess_tab_follows_the_account_chosen(cx: &mut gpui_kit::TestAppContext)
     page.in_window(move |_, cx| script.changed_elsewhere(cx, vec![ProfileArea::Accounts]));
     assert_eq!(page.read(|page| page.lichess.account.clone()), ALICE);
     assert!(!page.shows_label("Account"), "one account, no choice");
-    assert!(page.read(|page| page.lists_kept() == 1));
+    assert!(page.read(|page| page.lichess.entries.len() == 1));
 
     // Signed out of every account, the tabs go and this device's studies show.
     lock(&page.core.accounts).clear();

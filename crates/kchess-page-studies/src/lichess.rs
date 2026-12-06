@@ -31,7 +31,7 @@ const NEW_STUDY: &str = "new-study";
 
 /// One account's list (`Entry`).
 #[derive(Default)]
-struct Entry {
+pub(crate) struct Entry {
     items: Option<Vec<LichessStudy>>,
     fetched_at: f64,
     attempted_at: f64,
@@ -42,7 +42,7 @@ struct Entry {
 /// The Lichess tab's state on the Studies page.
 pub(crate) struct LichessTab {
     pub(crate) account: String,
-    entries: HashMap<String, Entry>,
+    pub(crate) entries: HashMap<String, Entry>,
     pub(crate) busy: bool,
     message: String,
     target: Entity<SelectState<Vec<Choice>>>,
@@ -91,12 +91,6 @@ pub(crate) fn new_tab(
 }
 
 impl StudiesPage {
-    /// How many accounts' lists are kept.
-    #[cfg(test)]
-    pub(crate) fn lists_kept(&self) -> usize {
-        self.lichess.entries.len()
-    }
-
     fn entry(&self) -> Option<&Entry> {
         self.lichess
             .entries
