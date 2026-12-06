@@ -1,0 +1,49 @@
+[package]
+name = "kchess-page-books"
+description = "KChess's Books page over GPUI: a chess book's PDF read beside a board, its diagrams set up on the board with a click, played on and analysed, and each book reopened where it was left."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# What the app's end-to-end tests read and write: the board's position, the page read, and books
+# of diagrams written as PDFs (`testing`).
+test-support = ["kchess-ui-board/test-support", "dep:image"]
+
+[dependencies]
+kchess-ui-app.workspace = true
+kchess-ui-board.workspace = true
+kchess-contracts.workspace = true
+kchess-domain.workspace = true
+# The time a book was opened (`now_ms`).
+kchess-games.workspace = true
+kchess-ui-nav.workspace = true
+# A book's pages drawn and its diagrams read (`kchess_ui_reader::book`).
+kchess-ui-reader.workspace = true
+kchess-ui.workspace = true
+shakmaty.workspace = true
+# Pinned with the app's (apps/gpui/Cargo.toml).
+gpui-kit = "=0.12.0"
+# The diagrams of the books the tests write, decoded to put in a PDF (`testing`; already in
+# Cargo.lock through GPUI).
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+kchess-hack = { version = "0.1", path = "../kchess-hack" }
+
+[dev-dependencies]
+# Headless windows for the tests (`#[gpui_kit::test]`).
+gpui-kit = { version = "=0.12.0", features = ["test-support"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+# A scripted core, Settings, the theme and a window, for the tests
+# (`kchess_ui_board::testing::Started::scripted`).
+kchess-ui-app = { workspace = true, features = ["test-support"] }
+kchess-ui-board = { workspace = true, features = ["test-support"] }
+# A shell holding only this page (`kchess_ui_nav::testing::OnlyPage`).
+kchess-ui-nav = { workspace = true, features = ["test-support"] }
+# A book's preference as the core keeps it (`tests`).
+serde_json.workspace = true
+# The folder the tests' books are written to.
+tempfile = "3"
+
+[lints]
+workspace = true

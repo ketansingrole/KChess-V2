@@ -3,7 +3,7 @@
 use kchess_contracts::types::AnalysisRequest;
 
 use super::Harness;
-use crate::position_engine::PositionEngine;
+use kchess_ui_board::position_engine::PositionEngine;
 
 fn search(fen: &str) -> AnalysisRequest {
     AnalysisRequest {

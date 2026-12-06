@@ -16,6 +16,8 @@ jobs:
   publish:
     if: github.event.release.draft == false && github.event.release.prerelease == false
     runs-on: ubuntu-24.04
+    # Twice the slowest green run: v2026.11.11's, 9.5 minutes (2026-11-30).
+    timeout-minutes: 20
     steps:
       # Run trusted publishing code from main, never code supplied by a release asset.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

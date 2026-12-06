@@ -4872,7 +4872,6 @@ dependencies = [
  "futures",
  "gpui-kit",
  "gpui-pre-apple",
- "image",
  "jiff",
  "kchess-background",
  "kchess-client",
@@ -4885,6 +4884,7 @@ dependencies = [
  "kchess-hack",
  "kchess-host",
  "kchess-page-analysis",
+ "kchess-page-books",
  "kchess-page-computer",
  "kchess-page-database",
  "kchess-page-editor",
@@ -5046,6 +5046,26 @@ dependencies = [
  "kchess-ui-nav",
  "serde_json",
  "shakmaty",
+]
+
+[[package]]
+name = "kchess-page-books"
+version = "2026.11.11"
+dependencies = [
+ "gpui-kit",
+ "image",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-games",
+ "kchess-hack",
+ "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-nav",
+ "kchess-ui-reader",
+ "serde_json",
+ "shakmaty",
+ "tempfile",
 ]
 
 [[package]]
