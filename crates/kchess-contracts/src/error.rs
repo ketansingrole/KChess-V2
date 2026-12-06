@@ -110,18 +110,6 @@ impl fmt::Display for CoreError {
 
 impl std::error::Error for CoreError {}
 
-impl From<String> for CoreError {
-    fn from(message: String) -> CoreError {
-        CoreError::new(message)
-    }
-}
-
-impl From<&str> for CoreError {
-    fn from(message: &str) -> CoreError {
-        CoreError::new(message)
-    }
-}
-
 pub type Result<T> = std::result::Result<T, CoreError>;
 
 #[cfg(test)]
@@ -234,14 +222,9 @@ mod tests {
     }
 
     #[test]
-    fn an_error_displays_as_its_message_and_comes_from_text() {
+    fn an_error_displays_as_its_message() {
         let error = CoreError::new("Not found").with_kind(ErrorKind::NotFound);
         assert_eq!(error.to_string(), "Not found");
-        assert_eq!(CoreError::from("text"), CoreError::new("text"));
-        assert_eq!(
-            CoreError::from(String::from("owned")),
-            CoreError::new("owned")
-        );
         let boxed: Box<dyn std::error::Error> = Box::new(CoreError::new("boxed"));
         assert_eq!(boxed.to_string(), "boxed");
     }

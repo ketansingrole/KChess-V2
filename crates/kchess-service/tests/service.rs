@@ -654,7 +654,7 @@ async fn a_call_after_the_core_closed_fails_at_once() {
     let answer = tokio::time::timeout(WAIT, client.call("library", vec![]))
         .await
         .expect("answered");
-    assert_eq!(answer, Err("The KChess core stopped.".into()));
+    assert_eq!(answer, Err(CoreError::new("The KChess core stopped.")));
 }
 
 /// A failure crosses the socket with the cause behind its message: the window shows the plain

@@ -161,7 +161,7 @@ type Pending = Arc<Mutex<Option<HashMap<u64, oneshot::Sender<Result<Value, CoreE
 fn close(pending: &Pending) {
     let waiting = pending.lock().ok().and_then(|mut pending| pending.take());
     for (_, waiting) in waiting.into_iter().flatten() {
-        let _ = waiting.send(Err(STOPPED.into()));
+        let _ = waiting.send(Err(CoreError::new(STOPPED)));
     }
 }
 
@@ -317,9 +317,11 @@ impl Client {
         };
         async move {
             if !call.sent {
-                return Err(STOPPED.into());
+                return Err(CoreError::new(STOPPED));
             }
-            let answer = answered.await.unwrap_or_else(|_| Err(STOPPED.into()));
+            let answer = answered
+                .await
+                .unwrap_or_else(|_| Err(CoreError::new(STOPPED)));
             drop(call);
             answer
         }
