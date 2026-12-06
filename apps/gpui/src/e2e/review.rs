@@ -299,14 +299,20 @@ fn open_practice(app: &mut Harness) {
     });
 }
 
-/// Engine help held back or allowed, as the check for a Lichess game in progress decides.
+/// Engine help held back or allowed, as the check for a Lichess game in progress decides: the
+/// core reports it (`CoreEvent::Assistance`), so the app's read of it at startup, answered later,
+/// cannot put back what it read before. Set on the page's state alone, it was: on macOS
+/// (2026-12-06) the startup read answered "allowed" after the test held help back, and practice
+/// showed.
 fn set_assistance(app: &mut Harness, assistance: kchess_contracts::types::Assistance) {
+    use crate::core::{AppCore, ClientEvent, CoreEvent};
     app.with_window(|_, cx| {
-        crate::online::handle(cx).update(cx, |online, cx| {
-            online.assistance = assistance;
-            cx.notify();
-        })
+        let core = cx.global::<AppCore>().clone();
+        core.events.update(cx, |_, cx| {
+            cx.emit(ClientEvent::Event(CoreEvent::Assistance(assistance)))
+        });
     });
+    app.settle();
 }
 
 /// Practice opened while engine help is held back (as at startup, while KChess still asks
