@@ -168,7 +168,10 @@ pub(crate) fn start(window: AnyWindowHandle, cx: &mut App) {
                 report["first_open_ms"] = json!(first_opens);
             }
         });
-        if let Err(cause) = std::fs::write(&out, serde_json::to_string_pretty(&report).unwrap()) {
+        let written = serde_json::to_string_pretty(&report)
+            .map_err(|cause| cause.to_string())
+            .and_then(|text| std::fs::write(&out, text).map_err(|cause| cause.to_string()));
+        if let Err(cause) = written {
             eprintln!("could not write {out}: {cause}");
         }
         cx.update(|cx| cx.quit());
