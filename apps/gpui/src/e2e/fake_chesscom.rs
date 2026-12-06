@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 const MONTH: &str = "2020/01";
 
 /// The origin the core is pointed at.
-pub fn base() -> String {
+pub(crate) fn base() -> String {
     static SERVER: OnceLock<Server> = OnceLock::new();
     SERVER
         .get_or_init(|| {

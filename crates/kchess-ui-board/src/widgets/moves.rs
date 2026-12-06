@@ -36,7 +36,7 @@ pub struct MoveSheet<'a> {
 }
 
 /// The number column of every move sheet, the analysis board's main line too.
-pub const SHEET_NUMBER_WIDTH: Pixels = px(36.);
+pub(crate) const SHEET_NUMBER_WIDTH: Pixels = px(36.);
 
 /// A sheet's text: 13 px on 20 px lines, in figures of one width so the moves line up.
 pub fn sheet_text<E: Styled>(sheet: E) -> E {

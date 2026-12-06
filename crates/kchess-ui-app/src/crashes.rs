@@ -57,7 +57,7 @@ pub fn watch(data_dir: &Path, version: &str) {
 
 /// This run is quitting: its marker goes. Called as the quit begins, so a quit that outlasts the
 /// time the system gives it is not taken for a crash.
-pub fn closed() {
+pub(crate) fn closed() {
     let marker = MARKER.lock().ok().and_then(|mut current| current.take());
     if let Some(marker) = marker {
         marker.remove().warn_on_err();

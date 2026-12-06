@@ -21,7 +21,7 @@ pub const STACK_GAP: Pixels = px(8.);
 /// What a button runs when it is clicked.
 pub type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 /// What opening a card does; shared by its picture and its name.
-pub type OpenHandler = std::rc::Rc<dyn Fn(&mut Window, &mut App)>;
+pub(crate) type OpenHandler = std::rc::Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// Keyboard access for a clickable element that is not a kit button: a Tab stop that Enter and
 /// Space click (GPUI clicks the focused element), outlined in `ring` while the keyboard has it, as

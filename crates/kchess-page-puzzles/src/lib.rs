@@ -59,7 +59,7 @@ mod history;
 mod panel;
 mod race;
 mod rush;
-pub use rush::RushAction;
+pub(crate) use rush::RushAction;
 mod stats;
 mod themes;
 mod train;

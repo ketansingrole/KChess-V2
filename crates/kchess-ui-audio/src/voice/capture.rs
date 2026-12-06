@@ -12,7 +12,7 @@ use cpal::traits::{DeviceTrait as _, HostTrait as _, StreamTrait as _};
 use futures::channel::mpsc;
 
 /// One chunk of samples, -1 to 1.
-pub type Chunk = Vec<f32>;
+pub(crate) type Chunk = Vec<f32>;
 
 /// Where an open microphone's chunks arrive.
 pub type ChunkReceiver = mpsc::UnboundedReceiver<Chunk>;
@@ -291,7 +291,7 @@ fn play_file(
 }
 
 /// A 16-bit PCM WAV file's samples (mono, or its channels averaged) and rate.
-pub fn read_wav(path: &std::path::Path) -> Result<(Vec<f32>, u32), String> {
+pub(crate) fn read_wav(path: &std::path::Path) -> Result<(Vec<f32>, u32), String> {
     let bytes = std::fs::read(path).map_err(|cause| cause.to_string())?;
     parse_wav(&bytes)
 }
@@ -342,7 +342,7 @@ fn parse_wav(bytes: &[u8]) -> Result<(Vec<f32>, u32), String> {
 }
 
 /// Samples as base64 16-bit little-endian PCM, as the core's recognizer takes them.
-pub fn pcm_base64(audio: &[f32]) -> String {
+pub(crate) fn pcm_base64(audio: &[f32]) -> String {
     use base64::Engine as _;
     let bytes: Vec<u8> = audio
         .iter()

@@ -941,7 +941,7 @@ fn home_made(cx: &App) -> Made {
     }
 }
 
-pub struct CommandPalette {
+pub(crate) struct CommandPalette {
     input: Entity<InputState>,
     open: bool,
     selected: usize,
@@ -957,7 +957,7 @@ pub struct CommandPalette {
 }
 
 /// The palette, from the shortcuts.
-pub struct PaletteHandle(pub Entity<CommandPalette>);
+pub(crate) struct PaletteHandle(pub Entity<CommandPalette>);
 
 impl Global for PaletteHandle {}
 
@@ -975,7 +975,7 @@ fn placeholder(mode: Mode, open: bool) -> &'static str {
 }
 
 impl CommandPalette {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> CommandPalette {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> CommandPalette {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
         let subscriptions = vec![cx.subscribe_in(
             &input,
@@ -1066,7 +1066,7 @@ impl CommandPalette {
     }
 
     /// ⌘K, or ⇧⌘P with `>`: open with `prefix` typed.
-    pub fn show(&mut self, prefix: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn show(&mut self, prefix: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.open = true;
         self.selected = 0;
         let prefix = prefix.to_string();
@@ -1500,7 +1500,7 @@ pub(crate) fn kbd(keys: &str, palette: &Palette) -> impl IntoElement {
         }))
 }
 
-pub fn init(window: &mut Window, cx: &mut App) -> Entity<CommandPalette> {
+pub(crate) fn init(window: &mut Window, cx: &mut App) -> Entity<CommandPalette> {
     let palette = cx.new(|cx| CommandPalette::new(window, cx));
     cx.set_global(PaletteHandle(palette.clone()));
     palette

@@ -49,6 +49,7 @@ enum Clip {
 }
 
 impl Sound {
+    #[doc(hidden)]
     pub const ALL: [Sound; 9] = [
         Sound::Move,
         Sound::Capture,

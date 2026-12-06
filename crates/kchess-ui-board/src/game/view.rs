@@ -36,7 +36,7 @@ pub fn sans(setup: &Setup, moves: &[String]) -> Vec<String> {
 }
 
 /// The squares of the move before `ply`.
-pub fn last_move(moves: &[String], ply: usize) -> Option<(Square, Square)> {
+pub(crate) fn last_move(moves: &[String], ply: usize) -> Option<(Square, Square)> {
     crate::board::last_squares(moves.get(ply.checked_sub(1)?)?)
 }
 
@@ -81,7 +81,7 @@ pub enum Way {
 
 impl Way {
     /// The ply this step reaches from `ply`, of `max`.
-    pub fn from(self, ply: usize, max: usize) -> usize {
+    pub(crate) fn from(self, ply: usize, max: usize) -> usize {
         match self {
             Way::Back => ply.saturating_sub(1),
             Way::On => (ply + 1).min(max),
@@ -91,7 +91,7 @@ impl Way {
 
 /// Where an arrow key moves a move list's position (←/→ one ply, ↑/↓ or Home/End first/last);
 /// `None` for other keys.
-pub fn navigate(key: &str, ply: usize, max: usize) -> Option<usize> {
+pub(crate) fn navigate(key: &str, ply: usize, max: usize) -> Option<usize> {
     match key {
         "left" => Some(Way::Back.from(ply, max)),
         "right" => Some(Way::On.from(ply, max)),
@@ -112,7 +112,7 @@ impl Wheel {
 
     /// The step the turn so far stands for: a move on with the wheel towards the user (as
     /// `deltaY > 0` in the browser), a move back away from them. Sideways scrolls are left alone.
-    pub fn turn(&mut self, delta: gpui_kit::Point<gpui_kit::Pixels>) -> Option<Way> {
+    pub(crate) fn turn(&mut self, delta: gpui_kit::Point<gpui_kit::Pixels>) -> Option<Way> {
         if delta.x.abs() > delta.y.abs() {
             return None;
         }

@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use kchess_contracts::Level;
 
 /// Writes one line: its level, its scope and its message (`kchess_ui_app::log::write`).
-pub type Sink = fn(Level, &str, &str);
+pub(crate) type Sink = fn(Level, &str, &str);
 
 static SINK: OnceLock<Sink> = OnceLock::new();
 

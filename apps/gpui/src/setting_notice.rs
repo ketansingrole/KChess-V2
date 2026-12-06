@@ -8,10 +8,10 @@ use crate::pages::settings::defaults;
 use crate::settings::Edit;
 
 // The notice itself, which the pages show too (`crates/kchess-ui-app`).
-pub use kchess_ui_app::setting_notice::{offer, switched};
+pub(crate) use kchess_ui_app::setting_notice::{offer, switched};
 
 /// Show the person's settings change `edit`, whose Undo takes it back.
-pub fn edited(edit: &Edit, window: &mut Window, cx: &mut App) {
+pub(crate) fn edited(edit: &Edit, window: &mut Window, cx: &mut App) {
     let id = edit.id;
     offer(
         title(edit),

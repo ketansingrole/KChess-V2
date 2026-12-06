@@ -324,6 +324,7 @@ impl HistoryPage {
     }
 
     /// Read the game's PGN (list rows carry none) and go through it.
+    #[doc(hidden)]
     pub fn open_lichess(&mut self, game: LichessGame, window: &mut Window, cx: &mut Context<Self>) {
         let opening = self.lichess.opening.start();
         self.want_bookmarks(cx);
@@ -383,6 +384,7 @@ impl HistoryPage {
         }
     }
 
+    #[doc(hidden)]
     pub fn close_lichess(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.lichess.opening.invalidate();
         self.lichess.open = None;

@@ -4,7 +4,7 @@
 use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
 use gpui_kit::*;
 
-pub use actions::*;
+pub(crate) use actions::*;
 
 #[expect(
     clippy::disallowed_types,
@@ -38,13 +38,13 @@ mod actions {
 
 // A new game on the page shown and Settings, which pages name too (`kchess_ui_nav::page`), and
 // the interface size's steps, which Settings names (`kchess_ui_nav::interface_zoom`).
-pub use kchess_ui_nav::interface_zoom::{ZoomIn, ZoomOut};
-pub use kchess_ui_nav::page::{New, OpenSettings};
+pub(crate) use kchess_ui_nav::interface_zoom::{ZoomIn, ZoomOut};
+pub(crate) use kchess_ui_nav::page::{New, OpenSettings};
 
 // The board's actions, its own (`kchess-ui-board`), and the keys bound to an action
 // (`kchess_ui::keys`).
-pub use kchess_ui::keys::{all_keys, key_alone, keys};
-pub use kchess_ui_board::{FlipBoard, ToggleZen};
+pub(crate) use kchess_ui::keys::{all_keys, key_alone, keys};
+pub(crate) use kchess_ui_board::{FlipBoard, ToggleZen};
 
 /// Act on the window in front. A key reaches its action while that window is being updated, so
 /// the window is changed just after.
@@ -85,7 +85,7 @@ fn show_palette(prefix: &'static str, cx: &mut App) {
 
 /// Close `window` once everything is saved, with it still open to say what could not be: its
 /// pages own the unsaved work, and closing it may leave KChess running (`background`).
-pub fn close_window(window: AnyWindowHandle, cx: &mut App) {
+pub(crate) fn close_window(window: AnyWindowHandle, cx: &mut App) {
     unless_leaving_a_game("Close", cx, move |cx| {
         crate::quit::prepare_quit(
             cx,
@@ -144,7 +144,7 @@ fn bind(keystrokes: &str, action: impl Action, cx: &App) -> KeyBinding {
         .unwrap_or_else(|error| panic!("menu binding {keystrokes:?}: {error:?}"))
 }
 
-pub fn init(cx: &mut App) {
+pub(crate) fn init(cx: &mut App) {
     bind_keys(cx);
     handle_actions(cx);
     set_menus(cx);

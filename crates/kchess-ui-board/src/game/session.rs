@@ -32,7 +32,7 @@ pub trait Resumes: Sized + 'static {
 
 /// Where the read of the saved session is.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Resume {
+pub(crate) enum Resume {
     Reading,
     /// Read (or replaced by a game the player started): changes are saved.
     Ready,
@@ -42,7 +42,7 @@ pub enum Resume {
 
 /// What the reads' answers mean for the page: the sessions to resume, or why there are none to
 /// trust. A failed read is never taken for an empty profile.
-pub fn resumed(
+pub(crate) fn resumed(
     reads: Vec<(SessionKind, Result<Option<SessionDocument>, CoreError>)>,
 ) -> Result<Sessions, String> {
     let mut sessions = Sessions::default();
@@ -169,7 +169,7 @@ impl<V: Resumes> SessionSaver<V> {
     }
 
     /// Why the saved session could not be read, while that stands.
-    pub fn failure(&self) -> Option<&str> {
+    pub(crate) fn failure(&self) -> Option<&str> {
         match &self.state {
             Resume::Failed(cause) => Some(cause),
             _ => None,
@@ -249,7 +249,7 @@ impl<V: Resumes> SessionSaver<V> {
     }
 
     /// Save the page now, after the writes sent before it.
-    pub fn write_now(this: &mut V, cx: &mut Context<V>) {
+    pub(crate) fn write_now(this: &mut V, cx: &mut Context<V>) {
         if !this.saver().loaded() {
             return;
         }

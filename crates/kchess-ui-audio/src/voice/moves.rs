@@ -147,7 +147,7 @@ impl VoiceMoves {
     }
 
     /// Voice on or off for this board.
-    pub fn toggle(&mut self, on: bool, grammar: Vec<String>, active: bool, cx: &mut App) {
+    pub(crate) fn toggle(&mut self, on: bool, grammar: Vec<String>, active: bool, cx: &mut App) {
         self.settle(VoiceOutcome::Abandoned, None, cx);
         self.choices.clear();
         self.control.toggle(on, grammar, active, cx);
@@ -178,7 +178,7 @@ impl VoiceMoves {
     }
 
     /// Voice is on here: switched on, and still this board's (leaving the page turns it off).
-    pub fn is_on(&self, cx: &App) -> bool {
+    pub(crate) fn is_on(&self, cx: &App) -> bool {
         self.control.is_on(cx)
     }
 
@@ -515,7 +515,7 @@ impl VoiceMoves {
     }
 
     /// The numbered choices, and Cancel; `pick` plays the one clicked.
-    pub fn choice_buttons(
+    pub(crate) fn choice_buttons(
         &self,
         id: &'static str,
         pick: impl Fn(String, &mut Window, &mut App) + Clone + 'static,
@@ -552,7 +552,7 @@ impl VoiceMoves {
     }
 
     /// A choice was clicked (`picked`).
-    pub fn picked(&mut self, uci: &str, cx: &App) -> Action {
+    pub(crate) fn picked(&mut self, uci: &str, cx: &App) -> Action {
         match self
             .choices
             .iter()
@@ -564,7 +564,7 @@ impl VoiceMoves {
         }
     }
 
-    pub fn cancel(&mut self, cx: &App) {
+    pub(crate) fn cancel(&mut self, cx: &App) {
         self.settle(VoiceOutcome::Cancelled, None, cx);
         self.choices.clear();
         self.control.feedback = Some("Move cancelled".into());

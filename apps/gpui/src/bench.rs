@@ -75,7 +75,7 @@ impl Scenario {
 }
 
 /// Start the benchmark named by `KCHESS_BENCH` on the main window, if any.
-pub fn start(window: AnyWindowHandle, cx: &mut App) {
+pub(crate) fn start(window: AnyWindowHandle, cx: &mut App) {
     let Some(name) = kchess_host::env::var("KCHESS_BENCH") else {
         return;
     };

@@ -14,7 +14,7 @@ use gpui_kit::{AssetSource, Result, SharedString};
 struct Icons;
 
 /// An icon by its name (`kchess_ui::icon`), drawn from `Icons`.
-pub use kchess_ui::icon;
+pub(crate) use kchess_ui::icon;
 
 /// The app icon and startup logo.
 #[derive(rust_embed::RustEmbed)]
@@ -23,9 +23,9 @@ pub use kchess_ui::icon;
 #[include = "icon-splash.png"]
 struct Own;
 
-pub use kchess_ui_board::assets::shared;
+pub(crate) use kchess_ui_board::assets::shared;
 
-pub struct Assets;
+pub(crate) struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {

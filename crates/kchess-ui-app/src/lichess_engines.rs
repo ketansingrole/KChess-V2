@@ -41,7 +41,7 @@ pub struct LichessEngines {
 }
 
 #[derive(Clone)]
-pub struct LichessEnginesHandle(pub Entity<LichessEngines>);
+pub(crate) struct LichessEnginesHandle(pub Entity<LichessEngines>);
 
 impl Global for LichessEnginesHandle {}
 

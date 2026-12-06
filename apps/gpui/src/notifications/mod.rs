@@ -3,7 +3,7 @@
 //! a system notification in the background. An alert about the board being looked at is dropped.
 //! Every alert shown is kept in the notification centre (`centre`, the bell in the top bar).
 
-pub mod centre;
+pub(crate) mod centre;
 mod move_reply;
 #[cfg(all(windows, not(test)))]
 mod windows_shortcuts;
@@ -18,7 +18,7 @@ use crate::pages::Page;
 
 /// Toasts rise from the bottom right: the top right holds each page's tabs and menus, which a
 /// toast there would cover for as long as it shows.
-pub fn init(cx: &mut App) {
+pub(crate) fn init(cx: &mut App) {
     gpui_kit::component::Theme::global_mut(cx)
         .notification
         .placement = gpui_kit::Anchor::BottomRight;
@@ -69,7 +69,7 @@ fn bundled() -> bool {
 /// on one comes back to it. The installer's shortcuts carry it too (`windows_shortcuts`), so the
 /// taskbar keeps one KChess button. On Linux GPUI names the sender from it; macOS names it from
 /// the bundle.
-pub const APP_ID: &str = "com.kchess.app";
+pub(crate) const APP_ID: &str = "com.kchess.app";
 
 /// Send notifications as KChess, and bring KChess forward on the game a clicked one is about.
 pub(crate) fn identify(cx: &mut App) {
@@ -113,7 +113,7 @@ const BROADCAST_TAG: &str = "broadcast:";
 
 /// Alert the player when a broadcast round they asked to be alerted to starts (the core tells
 /// each round once), for as long as KChess runs, with or without a window.
-pub fn alert_on_broadcasts(cx: &mut App) {
+pub(crate) fn alert_on_broadcasts(cx: &mut App) {
     let events = cx.global::<crate::core::AppCore>().events.clone();
     cx.subscribe(&events, |_, event: &crate::core::ClientEvent, cx| {
         if let crate::core::ClientEvent::Event(
@@ -127,7 +127,7 @@ pub fn alert_on_broadcasts(cx: &mut App) {
 }
 
 /// Alert the player that `started`'s round is live; clicking it opens the round on Watch.
-pub fn broadcast_round(
+pub(crate) fn broadcast_round(
     started: &kchess_contracts::types::BroadcastRoundStarted,
     cx: &mut App,
 ) -> Outcome {
@@ -184,7 +184,7 @@ const FOLLOWING_TAG: &str = "following:";
 
 /// Alert the player when someone on the Following list starts a game (the core tells each game
 /// once), for as long as KChess runs, with or without a window.
-pub fn alert_on_following(cx: &mut App) {
+pub(crate) fn alert_on_following(cx: &mut App) {
     let events = cx.global::<crate::core::AppCore>().events.clone();
     cx.subscribe(&events, |_, event: &crate::core::ClientEvent, cx| {
         if let crate::core::ClientEvent::Event(kchess_contracts::CoreEvent::FollowedGameStarted(
@@ -199,7 +199,7 @@ pub fn alert_on_following(cx: &mut App) {
 
 /// Alert the player that `started`'s player is playing; Watch, or a click, opens the game on
 /// Watch.
-pub fn followed_game(
+pub(crate) fn followed_game(
     started: &kchess_contracts::types::FollowedGameStarted,
     cx: &mut App,
 ) -> Outcome {
@@ -270,7 +270,7 @@ fn move_actions() -> Vec<gpui_kit::SystemNotificationAction> {
 
 /// Alert the player that it is their move in correspondence `game`, which they can answer from
 /// the notification where the system takes typed text (Windows, macOS).
-pub fn your_move(game: &kchess_contracts::types::OngoingGame, cx: &mut App) -> Outcome {
+pub(crate) fn your_move(game: &kchess_contracts::types::OngoingGame, cx: &mut App) -> Outcome {
     let account = &game.account;
     let id = &game.game_id;
     let opponent = &game.opponent.name;
@@ -477,7 +477,7 @@ pub(crate) fn post(kind: NotificationKind, title: &str, body: &str, sound: bool,
 
 /// Alert the player to a challenge `id` they received, with Accept and Decline where the system
 /// shows buttons.
-pub fn challenge(id: &str, title: &str, body: &str, cx: &mut App) -> Outcome {
+pub(crate) fn challenge(id: &str, title: &str, body: &str, cx: &mut App) -> Outcome {
     let tag = format!("{CHALLENGE_TAG}{id}");
     let actions = vec![button("accept", "Accept"), button("decline", "Decline")];
     let announcement = Announcement {
@@ -491,7 +491,7 @@ pub fn challenge(id: &str, title: &str, body: &str, cx: &mut App) -> Outcome {
 }
 
 // Why an alert was not shown, or how it was, as the crates' alerts say too.
-pub use kchess_ui_app::notifications::Outcome;
+pub(crate) use kchess_ui_app::notifications::Outcome;
 
 /// The Settings switch for each kind; a test follows only the master switch.
 fn category(settings: &Settings, kind: NotificationKind) -> bool {
@@ -532,7 +532,12 @@ fn game_page(kind: NotificationKind) -> Option<Page> {
 }
 
 /// Whether to alert, and how: `away` is KChess in the background, `page` the page shown.
-pub fn decide(settings: &Settings, kind: NotificationKind, away: bool, page: Page) -> Outcome {
+pub(crate) fn decide(
+    settings: &Settings,
+    kind: NotificationKind,
+    away: bool,
+    page: Page,
+) -> Outcome {
     let core = &settings.frontend;
     if !core.notifications_enabled {
         return Outcome::Disabled;
@@ -584,7 +589,7 @@ const DEV_SENDER: &str = "com.kchess.app.dev";
 
 /// Tell the person, as a system notification while notifications are on, that KChess still runs
 /// with its window closed; whether it was told.
-pub fn still_running(title: &str, body: &str, cx: &mut App) -> bool {
+pub(crate) fn still_running(title: &str, body: &str, cx: &mut App) -> bool {
     let Some(frontend) = cx
         .try_global::<crate::settings::SettingsHandle>()
         .map(|settings| settings.0.read(cx).settings.frontend.clone())
@@ -606,7 +611,7 @@ pub fn still_running(title: &str, body: &str, cx: &mut App) -> bool {
 const RUNNING_TAG: &str = "running";
 
 /// Alert the player about `kind`, leading to its game's page.
-pub fn desktop(kind: NotificationKind, title: &str, body: &str, cx: &mut App) -> Outcome {
+pub(crate) fn desktop(kind: NotificationKind, title: &str, body: &str, cx: &mut App) -> Outcome {
     announce(
         Announcement {
             kind,
@@ -621,7 +626,7 @@ pub fn desktop(kind: NotificationKind, title: &str, body: &str, cx: &mut App) ->
 
 /// Alert the player as Settings allow, and keep what was shown in the notification centre: the
 /// one way to alert, which the crates reach through `kchess_ui_app::notifications::announce`.
-pub fn announce(announcement: Announcement, cx: &mut App) -> Outcome {
+pub(crate) fn announce(announcement: Announcement, cx: &mut App) -> Outcome {
     alert(announcement, None, cx)
 }
 
@@ -691,7 +696,7 @@ fn in_app(link: &NotificationLink, title: &str, body: &str, cx: &mut App) {
 }
 
 /// The Watch button of an alert inside the window.
-pub const WATCH: &str = "notification-watch";
+pub(crate) const WATCH: &str = "notification-watch";
 
 /// A system notification through the notification library, for a binary GPUI cannot send as
 /// (`through_gpui`).

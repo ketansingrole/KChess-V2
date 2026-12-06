@@ -70,7 +70,7 @@ pub struct Arrow {
 }
 
 /// Chessground's brushes by name: `green`, `red`, `blue` and `yellow`.
-pub fn brush_color(brush: &str) -> u32 {
+pub(crate) fn brush_color(brush: &str) -> u32 {
     match brush {
         "red" => 0x882020,
         "blue" => 0x003088,
@@ -310,7 +310,7 @@ pub fn last_squares(uci: &str) -> Option<(Square, Square)> {
 }
 
 /// A position's preview board's width, in the tooltip a move shows on hover.
-pub const PREVIEW_TIP: Pixels = px(200.);
+pub(crate) const PREVIEW_TIP: Pixels = px(200.);
 
 /// The tooltip of a move in a line: a small board of `fen`, reached by `uci` (marked as the last
 /// move), seen from `orientation`. The board is made when the tooltip opens and let go with it.

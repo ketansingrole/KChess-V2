@@ -9,8 +9,8 @@ pub mod looks;
 mod paint;
 mod pocket;
 mod premove;
-pub mod previews;
-pub mod size;
+pub(crate) mod previews;
+pub(crate) mod size;
 mod state;
 mod view;
 

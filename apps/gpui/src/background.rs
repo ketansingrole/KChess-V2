@@ -28,7 +28,7 @@ use crate::pages::Page;
 
 /// The argument a login entry starts KChess with: in the background, without a window, when
 /// closing the window keeps it running.
-pub const QUIET: &str = "--background";
+pub(crate) const QUIET: &str = "--background";
 
 /// What the menu holds at most of each list, so it stays a menu.
 const LISTED: usize = 5;
@@ -59,7 +59,7 @@ enum Shown {
     Recorded,
 }
 
-pub struct Background {
+pub(crate) struct Background {
     shown: Option<Shown>,
     /// Why the icon could not show the last time it was asked to (a Linux desktop without a
     /// tray); asked again once the setting is turned off and on.
@@ -78,7 +78,7 @@ pub struct Background {
 impl Global for Background {}
 
 /// Show the icon and write the login entry as the settings say, and follow them from now on.
-pub fn init(cx: &mut App) {
+pub(crate) fn init(cx: &mut App) {
     let (events, mut clicks) = futures::channel::mpsc::unbounded();
     let task = cx.spawn(async move |cx| {
         while let Some(event) = clicks.next().await {
@@ -108,29 +108,29 @@ pub fn init(cx: &mut App) {
 
 // What closing the window does and opening at login as Settings chooses them, which Settings
 // shows too (`kchess_ui_app::background`).
-pub use kchess_ui_app::background::{keeps_running_with, opens_at_login_here};
+pub(crate) use kchess_ui_app::background::{keeps_running_with, opens_at_login_here};
 
 /// Whether the icon shows now.
-pub fn tray_shown(cx: &App) -> bool {
+pub(crate) fn tray_shown(cx: &App) -> bool {
     cx.try_global::<Background>()
         .is_some_and(|background| background.shown.is_some())
 }
 
 /// Why the icon cannot show, when it was asked to and could not.
-pub fn tray_unavailable(cx: &App) -> Option<String> {
+pub(crate) fn tray_unavailable(cx: &App) -> Option<String> {
     cx.try_global::<Background>()
         .and_then(|background| background.unavailable.clone())
 }
 
 /// Whether closing the last window now keeps KChess running.
-pub fn keeps_running(cx: &App) -> bool {
+pub(crate) fn keeps_running(cx: &App) -> bool {
     let action = crate::settings::frontend(cx).close_action;
     keeps_running_with(action, tray_shown(cx))
 }
 
 /// Whether this start opens no window: started at login, while closing it would keep KChess
 /// running anyway.
-pub fn starts_hidden(cx: &App) -> bool {
+pub(crate) fn starts_hidden(cx: &App) -> bool {
     started_at_login() && keeps_running(cx)
 }
 
@@ -352,7 +352,7 @@ fn act(choice: Choice, cx: &mut App) {
 }
 
 /// Bring KChess forward, opening its window when it runs without one, on `page` when given.
-pub fn show_window(page: Option<Page>, cx: &mut App) {
+pub(crate) fn show_window(page: Option<Page>, cx: &mut App) {
     if cx.windows().is_empty() && cx.has_global::<crate::startup::Started>() {
         crate::open_main_window(cx);
     }
@@ -371,7 +371,7 @@ pub fn show_window(page: Option<Page>, cx: &mut App) {
 
 /// The last window closed (its work saved first, `menu::close_window`): keep running in the
 /// background, or quit.
-pub fn window_closed(cx: &mut App) {
+pub(crate) fn window_closed(cx: &mut App) {
     if !cx.windows().is_empty() {
         return;
     }
@@ -391,7 +391,7 @@ pub fn window_closed(cx: &mut App) {
 
 /// Running with no window: the core stops what this app started, and the person hears once
 /// where KChess went.
-pub fn went_to_background(cx: &mut App) {
+pub(crate) fn went_to_background(cx: &mut App) {
     let bridge = cx.global::<crate::core::AppCore>().bridge.clone();
     bridge.focus(false);
     bridge.suspend();
@@ -463,7 +463,7 @@ fn entry_name() -> &'static str {
 
 /// The login entry for this KChess: its executable (the Snap's or AppImage's own launcher, whose
 /// path stays the same across updates), started quietly, on the profile this one uses.
-pub fn login_entry() -> Option<autostart::Entry> {
+pub(crate) fn login_entry() -> Option<autostart::Entry> {
     let var = |name: &str| kchess_host::env::var(name).filter(|value| !value.is_empty());
     let program = if cfg!(target_os = "linux") && var("SNAP").is_some() {
         std::path::PathBuf::from("/snap/bin/kchess")
@@ -503,7 +503,7 @@ fn bundle_id() -> Option<String> {
 /// The menu as shown, as labels: entries, `---` for a separator, `>` before a submenu's
 /// entries and `[x]` before a checked one.
 #[cfg(test)]
-pub fn menu_labels(cx: &App) -> Vec<String> {
+pub(crate) fn menu_labels(cx: &App) -> Vec<String> {
     fn walk(items: &[tray::Item], depth: usize, out: &mut Vec<String>) {
         for item in items {
             let indent = ">".repeat(depth);
@@ -527,7 +527,7 @@ pub fn menu_labels(cx: &App) -> Vec<String> {
 
 /// Pick the entry labelled `label` (in a submenu titled `under` when given), as a click would.
 #[cfg(test)]
-pub fn pick(label: &str, under: Option<&str>, cx: &mut App) {
+pub(crate) fn pick(label: &str, under: Option<&str>, cx: &mut App) {
     fn find(items: &[tray::Item], label: &str, under: Option<&str>) -> Option<u32> {
         items.iter().find_map(|item| match item {
             tray::Item::Action {

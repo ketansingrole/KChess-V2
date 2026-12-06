@@ -11,7 +11,7 @@ use crate::game::BroadcastLink;
 // What pasted text is (`crates/kchess-ui-board`).
 use crate::pages::analysis::Opening;
 use crate::pages::{ActionInfo, PageCommand};
-pub use kchess_domain::pasted::{Pasted, classify};
+pub(crate) use kchess_domain::pasted::{Pasted, classify};
 
 fn command(
     info: ActionInfo,
@@ -208,7 +208,7 @@ fn position_commands(fen: String) -> Vec<PageCommand> {
 }
 
 /// What a pasted FEN, moves, Lichess or Chess.com link can open, for Quick Pick.
-pub fn pasted(text: &str) -> Vec<PageCommand> {
+pub(crate) fn pasted(text: &str) -> Vec<PageCommand> {
     classify(text).map(commands).unwrap_or_default()
 }
 
@@ -216,7 +216,7 @@ pub fn pasted(text: &str) -> Vec<PageCommand> {
 /// for it would (a game or position on the analysis board, a Lichess link where it belongs); a
 /// picture of a board opens its position in the board editor. Under a dialog nothing happens;
 /// anything else is said in a notice.
-pub fn open_pasted(window: &mut Window, cx: &mut App) {
+pub(crate) fn open_pasted(window: &mut Window, cx: &mut App) {
     if window.has_active_dialog(cx) {
         return;
     }
@@ -239,7 +239,7 @@ pub fn open_pasted(window: &mut Window, cx: &mut App) {
 }
 
 /// The picture `item` holds, if any: a screenshot or an image copied from a page.
-pub fn clipboard_picture(item: &ClipboardItem) -> Option<Vec<u8>> {
+pub(crate) fn clipboard_picture(item: &ClipboardItem) -> Option<Vec<u8>> {
     item.entries().iter().find_map(|entry| match entry {
         ClipboardEntry::Image(image) => Some(image.bytes.clone()),
         _ => None,
@@ -248,7 +248,7 @@ pub fn clipboard_picture(item: &ClipboardItem) -> Option<Vec<u8>> {
 
 /// The board in a picture, read off the main thread, set up in the board editor to check; a
 /// picture without one says so.
-pub fn open_picture(bytes: Vec<u8>, window: &mut Window, cx: &mut App) {
+pub(crate) fn open_picture(bytes: Vec<u8>, window: &mut Window, cx: &mut App) {
     let read =
         cx.background_spawn(async move { kchess_ui_reader::picture::read_board_picture(&bytes) });
     window
@@ -305,7 +305,7 @@ use crate::export::read_game_file;
 /// analysis board, as if pasted into its import; several games are offered as a study, in the
 /// Studies import; anything else is refused with a notice. On the Database page a PGN file, or a
 /// `.zip` or `.7z` of them, is imported into a game database instead.
-pub fn open_dropped(paths: &ExternalPaths, window: &mut Window, cx: &mut App) {
+pub(crate) fn open_dropped(paths: &ExternalPaths, window: &mut Window, cx: &mut App) {
     let Some(path) = paths.paths().first().cloned() else {
         return;
     };

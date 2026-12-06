@@ -112,7 +112,7 @@ thread_local! {
 
 /// The system's microphone privacy settings, where there are any to open (`Host::privacy_settings`),
 /// without asking the system anything: cheap enough to read while drawing.
-pub fn privacy_settings(cx: &App) -> Option<&'static str> {
+pub(crate) fn privacy_settings(cx: &App) -> Option<&'static str> {
     #[cfg(any(test, feature = "test-support"))]
     return pinned(cx).privacy_settings;
     #[cfg(not(any(test, feature = "test-support")))]

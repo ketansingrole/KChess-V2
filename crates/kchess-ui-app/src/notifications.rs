@@ -73,7 +73,7 @@ pub fn input(announcement: Announcement, read: bool) -> NotificationInput {
 }
 
 /// The notifications kept, newest first, read again whenever they change anywhere.
-pub type NotificationCentre = Live<calls::Notifications>;
+pub(crate) type NotificationCentre = Live<calls::Notifications>;
 
 /// The log's scope for the list's failures.
 const AREA: &str = "notifications";
@@ -87,13 +87,13 @@ impl Live<calls::Notifications> {
         self.entries().iter().filter(|entry| !entry.read).count()
     }
 
-    pub fn record(&mut self, input: NotificationInput, cx: &mut Context<Self>) {
+    pub(crate) fn record(&mut self, input: NotificationInput, cx: &mut Context<Self>) {
         self.send(calls::RecordNotification { entry: input }, |_| {}, cx)
             .detach();
     }
 
     /// Mark `id` read, or every notification: shown at once, then as the core keeps it.
-    pub fn mark_read(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+    pub(crate) fn mark_read(&mut self, id: Option<String>, cx: &mut Context<Self>) {
         let unread =
             |entry: &NotificationEntry| !entry.read && id.as_ref().is_none_or(|id| &entry.id == id);
         if !self.entries().iter().any(unread) {
@@ -115,7 +115,7 @@ impl Live<calls::Notifications> {
     }
 
     /// Remove `id`, or every notification: gone at once, then as the core keeps it.
-    pub fn clear(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+    pub(crate) fn clear(&mut self, id: Option<String>, cx: &mut Context<Self>) {
         let removed = |entry: &NotificationEntry| id.as_ref().is_none_or(|id| &entry.id == id);
         if !self.entries().iter().any(removed) {
             return;
@@ -156,7 +156,7 @@ pub fn handle(cx: &mut App) -> Entity<NotificationCentre> {
 }
 
 /// The list, where `init` ran.
-pub fn try_handle(cx: &App) -> Option<Entity<NotificationCentre>> {
+pub(crate) fn try_handle(cx: &App) -> Option<Entity<NotificationCentre>> {
     cx.try_global::<CentreHandle>()
         .map(|handle| handle.0.clone())
 }

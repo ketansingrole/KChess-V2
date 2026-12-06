@@ -49,7 +49,7 @@ fn open_rounds(rounds: &[MyBroadcastRound]) -> Vec<Choice> {
         .collect()
 }
 
-pub struct PushDialog {
+pub(crate) struct PushDialog {
     account: String,
     /// The round chosen for it; the person picks one when none was.
     round: Option<String>,

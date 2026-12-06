@@ -251,7 +251,7 @@ impl ComputerPage {
         })
     }
 
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> ComputerPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> ComputerPage {
         let started = Instant::now();
         let host = Host {
             now: 0.,
@@ -714,6 +714,7 @@ impl ComputerPage {
 
     /// Who the computer's side is: Stockfish, the player whose openings it plays, or the people
     /// it plays like ("Players rated 1600").
+    #[doc(hidden)]
     pub fn opponent_name(&self) -> SharedString {
         match self.game.opponent() {
             Opponent::Player(sparring) => sparring.player.into(),
@@ -723,11 +724,13 @@ impl ComputerPage {
     }
 
     /// Who the computer plays as.
+    #[doc(hidden)]
     pub fn opponent(&self) -> Opponent {
         self.game.opponent()
     }
 
     /// Whether the imitated player's games ran out at the move shown; none without one.
+    #[doc(hidden)]
     pub fn out_of_their_games(&self) -> Option<bool> {
         self.game.opponent().sparring()?;
         Some(self.out_of_games.is_some_and(|at| at <= self.moves().len()))
@@ -788,6 +791,7 @@ impl ComputerPage {
         }
     }
 
+    #[doc(hidden)]
     pub fn setup_variant(&self) -> Variant {
         self.game.setup().variant
     }
@@ -946,6 +950,7 @@ impl ComputerPage {
 
     /// Play Stockfish from a position (the board editor's, the analysis board's), as the side to
     /// move, at the level and clock chosen last.
+    #[doc(hidden)]
     pub fn start_from(
         &mut self,
         setup: Setup,
@@ -972,7 +977,7 @@ impl ComputerPage {
 
     /// Play Stockfish at `level` as `color` (`white`, `black` or `random`) from the start, with the
     /// clock chosen last.
-    pub fn play_level(
+    pub(crate) fn play_level(
         &mut self,
         level: &str,
         color: &str,

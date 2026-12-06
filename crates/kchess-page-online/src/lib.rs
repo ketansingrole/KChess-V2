@@ -70,7 +70,7 @@ const TIME_CONTROLS: [(f64, &str); 6] = [
 const INCREMENTS: [f64; 7] = [0., 1., 2., 3., 5., 10., 20.];
 
 /// "5+3 · Rapid · Casual", or "3 days per move · Casual" (`summary`).
-pub fn summary(form: &crate::state::Form, variant_label: Option<&str>) -> String {
+pub(crate) fn summary(form: &crate::state::Form, variant_label: Option<&str>) -> String {
     let variant = variant_label
         .filter(|_| form.variant != Variant::Standard)
         .map(|label| format!("{label} · "))
@@ -187,7 +187,7 @@ impl OnlinePage {
         ]
     }
 
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> OnlinePage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> OnlinePage {
         let online = cx.global::<OnlineHandle>().0.clone();
         let accounts = crate::accounts::handle(cx);
         let board = cx.new(|_| {
@@ -289,7 +289,7 @@ impl OnlinePage {
     }
 
     /// The page was shown: the games in progress afresh.
-    pub fn shown(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn shown(&mut self, cx: &mut Context<Self>) {
         crate::state::handle(cx).update(cx, |online, cx| online.refresh_ongoing(cx));
         if !crate::accounts::handle(cx).read(cx).connected().is_empty() {
             self.load_bots(cx);
@@ -297,12 +297,17 @@ impl OnlinePage {
     }
 
     /// Challenge a player casually.
-    pub fn challenge(&mut self, username: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn challenge(
+        &mut self,
+        username: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.challenge_rated(username, false, window, cx);
     }
 
     /// Challenge a player, rated or casual.
-    pub fn challenge_rated(
+    pub(crate) fn challenge_rated(
         &mut self,
         username: &str,
         rated: bool,
@@ -317,7 +322,7 @@ impl OnlinePage {
     }
 
     /// Send the form's game, rated or not as it is set, to `username`.
-    pub fn challenge_keeping_rated(
+    pub(crate) fn challenge_keeping_rated(
         &mut self,
         username: &str,
         window: &mut Window,

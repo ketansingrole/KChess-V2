@@ -361,6 +361,7 @@ impl Mistakes {
     }
 
     /// What the trainer's buttons can do now: the drill's, or the overview's.
+    #[doc(hidden)]
     pub fn actions(&self) -> Vec<MistakeAction> {
         let due = !self.due().is_empty();
         let mut actions = Vec::new();

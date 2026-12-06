@@ -51,6 +51,7 @@ pub fn written_date(rfc3339: &str) -> Option<Date> {
 
 /// A wall-clock time in the system's time zone, as milliseconds; `None` for a time the zone
 /// skips or repeats (a daylight-saving change).
+#[doc(hidden)]
 pub fn local_millis(time: DateTime) -> Option<f64> {
     TimeZone::system()
         .to_ambiguous_zoned_datetime(time)

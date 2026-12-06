@@ -142,6 +142,7 @@ pub fn new_token() -> std::io::Result<String> {
 }
 
 /// The token clients of `profile`'s core send.
+#[doc(hidden)]
 pub fn read_token(profile: &Path) -> std::io::Result<String> {
     Ok(std::fs::read_to_string(profile.join(TOKEN_FILE))?
         .trim()
@@ -149,6 +150,7 @@ pub fn read_token(profile: &Path) -> std::io::Result<String> {
 }
 
 /// What `core.json` says, when there is one.
+#[doc(hidden)]
 pub fn read_info(profile: &Path) -> Option<CoreInfo> {
     let text = std::fs::read_to_string(profile.join(INFO_FILE)).ok()?;
     serde_json::from_str(&text).ok()

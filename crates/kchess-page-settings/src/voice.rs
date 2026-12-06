@@ -118,7 +118,7 @@ impl SettingsPage {
     }
 
     /// Release the microphone (leaving the section or the page).
-    pub fn stop_mic_test(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn stop_mic_test(&mut self, cx: &mut Context<Self>) {
         if self.mic_test.take().is_some() | self.mic_opening.take().is_some() {
             cx.notify();
         }

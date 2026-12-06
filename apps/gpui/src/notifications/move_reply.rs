@@ -20,7 +20,7 @@ use crate::core::AppCore;
 
 /// A move typed in reply, legal where it was typed, waiting for Play or Cancel.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Reply {
+pub(crate) struct Reply {
     pub account: String,
     pub id: String,
     pub opponent: String,
@@ -41,7 +41,7 @@ impl Global for Pending {}
 /// The position of an ongoing correspondence game on your move, as a full FEN: Lichess lists only
 /// its placement, so the side is yours and castling is allowed where king and rook still stand on
 /// their squares. Lichess refuses a castling the game no longer allows, which the reply reports.
-pub fn position(game: &OngoingGame) -> Option<String> {
+pub(crate) fn position(game: &OngoingGame) -> Option<String> {
     let placement = game.fen.split_whitespace().next()?;
     let board: shakmaty::Board = placement.parse().ok()?;
     let side = if game.color == Some(shakmaty::Color::Black) {
@@ -72,7 +72,7 @@ pub fn position(game: &OngoingGame) -> Option<String> {
 }
 
 /// `text` as a legal move of `game` on your move: SAN or UCI, as the move box takes it.
-pub fn read(game: &OngoingGame, text: &str) -> Option<Reply> {
+pub(crate) fn read(game: &OngoingGame, text: &str) -> Option<Reply> {
     let fen = position(game)?;
     let variant = game.variant.known()?;
     let start = kchess_domain::rules::setup_start(variant, &fen)?;
@@ -90,20 +90,20 @@ pub fn read(game: &OngoingGame, text: &str) -> Option<Reply> {
 }
 
 /// Keep `reply` for its confirmation's Play.
-pub fn hold(tag: &str, reply: Reply, cx: &mut App) {
+pub(crate) fn hold(tag: &str, reply: Reply, cx: &mut App) {
     cx.default_global::<Pending>()
         .0
         .insert(tag.to_string(), reply);
 }
 
 /// The reply waiting under `tag`, taken: Play or Cancel answers it once.
-pub fn take(tag: &str, cx: &mut App) -> Option<Reply> {
+pub(crate) fn take(tag: &str, cx: &mut App) -> Option<Reply> {
     cx.default_global::<Pending>().0.remove(tag)
 }
 
 /// The moves played so far in `reply`'s game, while it is still at the reply's position on your
 /// move: the turn its confirmation is for. The error names why it is not.
-pub fn turn(reply: &Reply, cx: &mut App) -> gpui_kit::Task<Result<u32, String>> {
+pub(crate) fn turn(reply: &Reply, cx: &mut App) -> gpui_kit::Task<Result<u32, String>> {
     let call = cx.global::<AppCore>().request(calls::CorrespondenceTurn {
         account: Username(reply.account.clone()),
         id: GameId(reply.id.clone()),
@@ -114,7 +114,7 @@ pub fn turn(reply: &Reply, cx: &mut App) -> gpui_kit::Task<Result<u32, String>> 
 }
 
 /// Send `reply`; the answer is the core's, an error naming why it was not played.
-pub fn send(reply: &Reply, cx: &mut App) -> gpui_kit::Task<Result<(), String>> {
+pub(crate) fn send(reply: &Reply, cx: &mut App) -> gpui_kit::Task<Result<(), String>> {
     let call = cx.global::<AppCore>().request(calls::PlayCorrespondence {
         account: Username(reply.account.clone()),
         id: GameId(reply.id.clone()),

@@ -69,6 +69,7 @@ const EARLY_KEPT: usize = 8;
 
 /// Watch's tabs, in order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[doc(hidden)]
 pub enum Tab {
     Tv,
     Friends,
@@ -500,6 +501,7 @@ impl WatchPage {
     }
 
     /// Show a tab, as its pill does.
+    #[doc(hidden)]
     pub fn show_tab(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
         self.choose_tab(tab, window, cx);
     }
@@ -523,6 +525,7 @@ impl WatchPage {
 
     /// Open a Lichess broadcast link on the Broadcasts tab: its tournament, or its round (and
     /// board), found by asking Lichess which tournament the round is in.
+    #[doc(hidden)]
     pub fn open_broadcast(
         &mut self,
         link: crate::game::BroadcastLink,
@@ -586,6 +589,7 @@ impl WatchPage {
     }
 
     /// The live game being watched, if one is.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn watched_game(&self) -> Option<&str> {
         match &self.target {
             Some(Target::Game(id)) => Some(id),

@@ -153,7 +153,7 @@ fn update_row(id: impl Into<ElementId>, update: &TeamUpdate, palette: &Palette) 
 }
 
 impl TeamsPage {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> TeamsPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> TeamsPage {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search teams"));
         let accounts = crate::accounts::handle(cx);
         let subscriptions = vec![
@@ -291,7 +291,7 @@ impl TeamsPage {
     }
 
     /// Opens the team `id`, in place of the lists.
-    pub fn show_team(&mut self, id: &str, cx: &mut Context<Self>) {
+    pub(crate) fn show_team(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.view.id.as_deref() != Some(id) {
             self.view.reset(Some(id.to_string()));
         }

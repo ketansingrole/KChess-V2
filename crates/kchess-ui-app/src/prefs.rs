@@ -164,6 +164,7 @@ where
 }
 
 /// Read the saved preferences before the window opens.
+#[cfg(any(test, feature = "test-support"))]
 pub fn init(cx: &mut App) {
     let values = cx
         .global::<AppCore>()

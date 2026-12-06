@@ -146,7 +146,7 @@ struct Navigator(WeakEntity<Workspace>);
 impl Global for Navigator {}
 
 // How a page reaches the shell (`kchess_ui_nav::shell`), answered by the workspace below.
-pub use kchess_ui_nav::shell::{
+pub(crate) use kchess_ui_nav::shell::{
     TOPBAR_HEIGHT, current_page, go, open, open_settings, open_settings_at, view,
 };
 
@@ -196,17 +196,17 @@ fn workspace(cx: &App) -> Option<Entity<Workspace>> {
 
 /// The window's title as the workspace last set it.
 #[cfg(test)]
-pub fn window_title_shown(cx: &App) -> Option<String> {
+pub(crate) fn window_title_shown(cx: &App) -> Option<String> {
     Some(workspace(cx)?.read(cx).title.clone())
 }
 
-pub fn sidebar_open(cx: &App) -> bool {
+pub(crate) fn sidebar_open(cx: &App) -> bool {
     workspace(cx).is_none_or(|workspace| workspace.read(cx).shown())
 }
 
 /// Show or hide the sidebar from its shortcut, the menu or the command palette: at once, since a
 /// command repeated many times a day should not wait on an animation.
-pub fn toggle_sidebar(_: &mut Window, cx: &mut App) {
+pub(crate) fn toggle_sidebar(_: &mut Window, cx: &mut App) {
     if let Some(workspace) = workspace(cx) {
         workspace.update(cx, |workspace, cx| workspace.toggle_sidebar(false, cx));
     }
@@ -214,7 +214,7 @@ pub fn toggle_sidebar(_: &mut Window, cx: &mut App) {
 
 /// Start every page afresh at Home (after signing out), so
 /// nothing a page kept for an account outlives it.
-pub fn restart_pages(window: &mut Window, cx: &mut App) {
+pub(crate) fn restart_pages(window: &mut Window, cx: &mut App) {
     if let Some(workspace) = workspace(cx) {
         workspace.update(cx, |workspace, cx| {
             workspace.pages = Pages::new(window, cx);
@@ -225,19 +225,19 @@ pub fn restart_pages(window: &mut Window, cx: &mut App) {
 
 /// Redraw the shell, as its network, account and update observers do.
 #[cfg(any(test, feature = "bench"))]
-pub fn notify_shell(cx: &mut App) {
+pub(crate) fn notify_shell(cx: &mut App) {
     if let Some(workspace) = workspace(cx) {
         workspace.update(cx, |_, cx| cx.notify());
     }
 }
 
 /// The current page's actions, as Quick Pick offers them.
-pub fn page_commands(cx: &App) -> Vec<PageCommand> {
+pub(crate) fn page_commands(cx: &App) -> Vec<PageCommand> {
     workspace(cx).map_or_else(Vec::new, |workspace| workspace.read(cx).pages.commands(cx))
 }
 
 /// Zen mode applies to the page shown now.
-pub fn zen_page(cx: &App) -> bool {
+pub(crate) fn zen_page(cx: &App) -> bool {
     workspace(cx).is_some_and(|workspace| workspace.read(cx).pages.zen(cx))
 }
 
@@ -248,7 +248,7 @@ fn current_handle(cx: &App) -> Option<crate::pages::PageHandle> {
 
 /// Call `on_change` whenever the shell changes (the page it shows, the sidebar), until the
 /// subscription is dropped.
-pub fn observe_shell(
+pub(crate) fn observe_shell(
     mut on_change: impl FnMut(&mut App) + 'static,
     cx: &mut App,
 ) -> Option<Subscription> {
@@ -259,7 +259,7 @@ pub fn observe_shell(
 /// Copy outside a text field: the page's game as PGN, or its position as FEN where it has no
 /// game (the board editor), as its own Copy command would. Under a dialog, or on a page with
 /// nothing to copy, nothing happens.
-pub fn copy_on_page(window: &mut Window, cx: &mut App) {
+pub(crate) fn copy_on_page(window: &mut Window, cx: &mut App) {
     use gpui_kit::component::WindowExt as _;
     if window.has_active_dialog(cx) {
         return;
@@ -272,7 +272,7 @@ pub fn copy_on_page(window: &mut Window, cx: &mut App) {
 /// New (⌘N): what the page's own New does, asking first where it asks: a game against the
 /// computer, over the board or on Lichess, a study, a fresh analysis board. Under a dialog, or
 /// on a page with nothing to start, nothing happens.
-pub fn new_on_page(window: &mut Window, cx: &mut App) {
+pub(crate) fn new_on_page(window: &mut Window, cx: &mut App) {
     use gpui_kit::component::WindowExt as _;
     if window.has_active_dialog(cx) {
         return;
@@ -285,7 +285,7 @@ pub fn new_on_page(window: &mut Window, cx: &mut App) {
 /// Find: the page's own search field, focused with its text selected, when the page shows one
 /// (History's, Studies', Openings', Watch's broadcasts', Players' username). It is `false`
 /// on a page without one, for Quick Pick to search instead.
-pub fn find_on_page(window: &mut Window, cx: &mut App) -> bool {
+pub(crate) fn find_on_page(window: &mut Window, cx: &mut App) -> bool {
     let Some((page, fields)) = workspace(cx).and_then(|w| w.read(cx).pages.search_fields(cx))
     else {
         return false;
@@ -305,7 +305,7 @@ pub fn find_on_page(window: &mut Window, cx: &mut App) -> bool {
 
 /// Makes `page` without showing it.
 #[cfg(test)]
-pub fn prepare(page: Page, window: &mut Window, cx: &mut App) {
+pub(crate) fn prepare(page: Page, window: &mut Window, cx: &mut App) {
     if let Some(workspace) = workspace(cx) {
         workspace.update(cx, |workspace, cx| {
             workspace.pages.prepare(page, window, cx)
@@ -315,7 +315,7 @@ pub fn prepare(page: Page, window: &mut Window, cx: &mut App) {
 
 /// Make the pages made ahead (`Workspace::prewarm`) now.
 #[cfg(test)]
-pub fn prewarm(window: &mut Window, cx: &mut App) {
+pub(crate) fn prewarm(window: &mut Window, cx: &mut App) {
     if let Some(workspace) = workspace(cx) {
         workspace.update(cx, |workspace, cx| workspace.prewarm(window, cx));
     }
@@ -366,7 +366,7 @@ struct SwipeFeedback {
     blocked: bool,
 }
 
-pub struct Workspace {
+pub(crate) struct Workspace {
     /// Whether the sidebar is open in a window wider than `NARROW_WINDOW`, as kept.
     sidebar_open: bool,
     /// Whether the window is narrower than `NARROW_WINDOW`.
@@ -516,7 +516,7 @@ impl Workspace {
         ]
     }
 
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
         crate::theme::apply(window, cx);
         crate::interface_zoom::apply(window, cx);
         cx.set_global(Navigator(cx.entity().downgrade()));
@@ -584,7 +584,7 @@ impl Workspace {
     }
 
     /// Make the pages of `PREWARMED` not made yet, without showing them.
-    pub fn prewarm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn prewarm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for page in PREWARMED {
             self.pages.prepare(page, window, cx);
         }

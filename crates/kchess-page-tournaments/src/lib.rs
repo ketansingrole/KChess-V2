@@ -223,7 +223,7 @@ impl Focusable for TournamentsPage {
 }
 
 impl TournamentsPage {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> TournamentsPage {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> TournamentsPage {
         let password = cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
@@ -396,7 +396,7 @@ impl TournamentsPage {
     }
 
     /// Show one tournament (`?system=arena&id=…`).
-    pub fn show_event(&mut self, system: &str, id: &str, cx: &mut Context<Self>) {
+    pub(crate) fn show_event(&mut self, system: &str, id: &str, cx: &mut Context<Self>) {
         let same = self
             .open
             .as_ref()
@@ -409,7 +409,7 @@ impl TournamentsPage {
     }
 
     /// A tournament known only by its id (a game's): Swiss if KChess knows it as one, else arena.
-    pub fn show_known_event(&mut self, id: &str, cx: &mut Context<Self>) {
+    pub(crate) fn show_known_event(&mut self, id: &str, cx: &mut Context<Self>) {
         let swiss = self
             .joined(cx)
             .iter()
@@ -440,12 +440,12 @@ impl TournamentsPage {
     }
 
     /// The page left the screen: the open event stops refreshing.
-    pub fn hidden(&mut self) {
+    pub(crate) fn hidden(&mut self) {
         self.visible = false;
     }
 
     /// The page is back: an open event that is due is refreshed at once.
-    pub fn shown(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn shown(&mut self, cx: &mut Context<Self>) {
         self.visible = true;
         if self.refresh_due() {
             self.load_event(cx);
@@ -1100,6 +1100,7 @@ impl PageView for TournamentsPage {
 }
 
 /// A tournament's page, by its id.
+#[cfg(any(test, feature = "test-support"))]
 pub fn open_tournament(id: &str, window: &mut Window, cx: &mut App) {
     let id = id.to_string();
     kchess_ui_nav::shell::show::<TournamentsPage>(window, cx, move |page, _, cx| {

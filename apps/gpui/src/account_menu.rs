@@ -11,7 +11,7 @@ use crate::theme::Palette;
 
 /// What the menu's button shows: the sidebar is drawn again when one of these changes.
 #[derive(PartialEq)]
-pub struct MenuInputs {
+pub(crate) struct MenuInputs {
     online: bool,
     busy: bool,
     active: Option<String>,
@@ -19,7 +19,7 @@ pub struct MenuInputs {
 }
 
 impl MenuInputs {
-    pub fn of(cx: &App) -> MenuInputs {
+    pub(crate) fn of(cx: &App) -> MenuInputs {
         let accounts = crate::accounts::handle(cx).read(cx);
         MenuInputs {
             online: crate::network::online(cx),
@@ -33,7 +33,7 @@ impl MenuInputs {
 /// The sidebar's account menu: which account plays (with several), its profile, managing and
 /// connecting accounts, What's new, reporting a problem, and logging out. With no account it is
 /// named Connect Lichess and opens on connecting one.
-pub fn menu_button(expanded: bool, cx: &App) -> AnyElement {
+pub(crate) fn menu_button(expanded: bool, cx: &App) -> AnyElement {
     let handle = crate::accounts::handle(cx);
     let accounts = handle.read(cx);
     let active = accounts.active(cx);

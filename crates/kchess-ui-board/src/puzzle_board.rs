@@ -571,6 +571,7 @@ impl PuzzleBoard {
     }
 
     /// Voice takes a phrase now: a move while playing, or “next” once the puzzle is over.
+    #[doc(hidden)]
     pub fn voice_listening(&self) -> bool {
         self.playing() || (self.next && self.over())
     }
