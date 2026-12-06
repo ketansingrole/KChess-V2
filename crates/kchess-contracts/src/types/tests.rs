@@ -299,3 +299,12 @@ fn an_analysis_variant_is_its_key() {
         request
     );
 }
+
+/// A Storm, Streak or Rush run is saved under the kind of the same name.
+#[test]
+fn a_rush_mode_is_saved_under_its_kind_of_run() {
+    use kchess_domain::training::rush::RushMode;
+    for mode in RushMode::ALL {
+        assert_eq!(RunKind::from(*mode).as_str(), mode.as_str());
+    }
+}
