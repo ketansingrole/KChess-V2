@@ -12,6 +12,7 @@ publish.workspace = true
 # a page in a window of its own in a shell holding only it (`testing::PageWindow`).
 test-support = [
     "kchess-ui-app/test-support",
+    "kchess-ui-data/test-support",
     "kchess-ui-audio/test-support",
     "dep:kchess-ui-nav",
     "kchess-ui-nav/test-support",
@@ -25,6 +26,9 @@ real-core = ["test-support", "kchess-ui-app/real-core"]
 kchess-ui-app.workspace = true
 # Move and game sounds, and moves said aloud (`sound`, `voice`, `microphone`).
 kchess-ui-audio.workspace = true
+# The lists the board's pieces show: players' links (`widgets::standings`), the game databases a
+# test app starts (`testing`).
+kchess-ui-data.workspace = true
 kchess-contracts.workspace = true
 kchess-domain.workspace = true
 kchess-games.workspace = true
@@ -53,13 +57,15 @@ kchess-ui-nav = { workspace = true, optional = true }
 gpui-kit = { version = "=0.12.0", features = ["test-support"] }
 # A real core for the board's own tests (`testing::Started::new`).
 kchess-ui-app = { workspace = true, features = ["real-core"] }
+# The lists as `test-support` turns them on (`room::PinnedFreeSpace`).
+kchess-ui-data = { workspace = true, features = ["test-support"] }
 # Sounds and voice as the tests drive them (`PuzzleBoard::hear`), as `test-support` turns on.
 kchess-ui-audio = { workspace = true, features = ["test-support"] }
 # The shell holding only the page a test drives (`testing::PageWindow`).
 kchess-ui-nav = { workspace = true, features = ["test-support"] }
 # Scratch folders for the export tests.
 tempfile = "3"
-# A stand-in Lichess for the puzzle database's download (`puzzle_db.rs`).
+# A stand-in Lichess (`export.rs`).
 kchess-testkit.workspace = true
 
 [lints]

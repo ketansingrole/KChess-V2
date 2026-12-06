@@ -23,7 +23,8 @@ use kchess_hack as _;
 // The app's services, the design system and the board, under the names this page's modules use.
 use kchess_ui::theme;
 use kchess_ui_app::{loading, log, played, settings, timer};
-use kchess_ui_board::{board, export, game, game_db, notation, sound, widgets};
+use kchess_ui_board::{board, export, game, notation, sound, widgets};
+use kchess_ui_data::game_db;
 use kchess_ui_nav::play_layout;
 
 use kchess_contracts::calls;

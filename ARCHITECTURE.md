@@ -49,9 +49,11 @@ crates/
                          with Undo, the accounts' Lichess engines
   kchess-ui-audio/       Move and game sounds, and voice through the microphone (beside the
                          board: on kchess-ui and kchess-ui-app alone)
+  kchess-ui-data/        The app's lists and databases: the game and puzzle databases, finding
+                         players, rating history, Lichess activity, tournaments' rows (beside the
+                         board, which it never names)
   kchess-ui-board/       The board and what every board page shares: game sessions, notation,
-                         what pages know of the live game, the puzzle board and database,
-                         exporting games, finding players
+                         what pages know of the live game, the puzzle board, exporting games
   kchess-ui-nav/         Pages as the shell drives them: what a page declares, opening one from
                          another, the board pages' layout (beside the board, which it never names)
   kchess-ui-explorer/    The opening explorer and tablebases, shown by Analysis, Openings and the

@@ -707,7 +707,7 @@ mod write_tests {
     fn an_earlier_deletes_answer_does_not_list_a_later_deleted_database(
         cx: &mut gpui_kit::TestAppContext,
     ) {
-        let (mut app, script) = crate::testing::Started::scripted(cx);
+        let (mut app, script) = crate::test_app::Started::scripted(cx);
         let mut kept = vec![database("a"), database("b"), database("c")];
         script.on::<calls::GameDbDelete>(move |call| {
             kept.retain(|database| database.id != call.database.0);

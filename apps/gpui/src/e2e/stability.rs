@@ -415,7 +415,7 @@ fn the_home_rating_chart_keeps_its_height_as_points_come(cx: &mut gpui_kit::Test
         Render, Styled as _, Window, div,
     };
     use kchess_contracts::types::RatingSeries;
-    use kchess_ui_board::rating_history::RatingHistory;
+    use kchess_ui_data::rating_history::RatingHistory;
     /// The chart with something under it.
     struct Card(Entity<RatingHistory>);
     impl Render for Card {
@@ -620,7 +620,7 @@ fn moved_after_first_frame(app: &mut Harness, opening: &Opening, moved: &mut Vec
 fn showcase(cx: &mut gpui_kit::TestAppContext) -> (Harness, super::fake_lichess::Handle) {
     let (mut app, lichess) = Harness::signed_in_showcase(cx);
     app.wait_for_app("Your games", |cx| {
-        cx.global::<kchess_ui_board::game_db::GameDbHandle>()
+        cx.global::<kchess_ui_data::game_db::GameDbHandle>()
             .0
             .read(cx)
             .databases(cx)
