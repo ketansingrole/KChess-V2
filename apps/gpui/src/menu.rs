@@ -24,9 +24,6 @@ mod actions {
             ToggleFullScreen,
             Search,
             Commands,
-            OpenSettings,
-            ZoomIn,
-            ZoomOut,
             ActualSize,
             GoBack,
             GoForward,
@@ -39,8 +36,10 @@ mod actions {
     );
 }
 
-// A new game on the page shown, which pages name too (`kchess_ui_nav::page::New`).
-pub use kchess_ui_nav::page::New;
+// A new game on the page shown and Settings, which pages name too (`kchess_ui_nav::page`), and
+// the interface size's steps, which Settings names (`kchess_ui_nav::interface_zoom`).
+pub use kchess_ui_nav::interface_zoom::{ZoomIn, ZoomOut};
+pub use kchess_ui_nav::page::{New, OpenSettings};
 
 // The board's actions, its own (`kchess-ui-board`), and the keys bound to an action
 // (`kchess_ui::keys`).

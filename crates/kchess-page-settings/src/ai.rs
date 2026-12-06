@@ -6,16 +6,16 @@ use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _, h_flex};
 use gpui_kit::*;
 
 use super::SettingsPage;
-use crate::ai::{self, USAGE_SETTINGS};
-use crate::assets::icon;
 use crate::theme::Palette;
 use kchess_contracts::types::AiEffort;
+use kchess_ui::icon;
+use kchess_ui_board::ai::{self, USAGE_SETTINGS};
 
 /// What the pickers show: the models, and the chosen model and effort.
 pub(super) type Shown = (Vec<(String, String)>, Option<String>, AiEffort);
 
 /// The efforts on offer, with their labels.
-pub const EFFORTS: [(AiEffort, &str); 4] = [
+pub(crate) const EFFORTS: [(AiEffort, &str); 4] = [
     (AiEffort::Auto, "Auto"),
     (AiEffort::Low, "Low"),
     (AiEffort::Medium, "Medium"),

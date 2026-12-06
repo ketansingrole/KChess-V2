@@ -8,8 +8,8 @@ use gpui_kit::*;
 use kchess_contracts::voice::{Phase, Progress, Status};
 
 use super::{Section, SettingsPage};
-use crate::assets::icon;
 use crate::widgets::{self, DownloadRow};
+use kchess_ui::icon;
 
 /// How often the row looks again while the model is being prepared elsewhere.
 const BUSY_POLL: std::time::Duration = std::time::Duration::from_secs(2);
@@ -19,7 +19,7 @@ const MODEL_TAKES: u64 = 250 * 1024 * 1024;
 impl SettingsPage {
     /// Whether the speech model is installed (`voiceModelStatus`); checked again while busy.
     pub(super) fn refresh_voice_model(&mut self, cx: &mut Context<Self>) {
-        let status = crate::voice::model_status(cx);
+        let status = kchess_ui_board::voice::model_status(cx);
         cx.spawn(async move |this, cx| {
             let status = status.await;
             let busy = status.as_ref().is_some_and(|status| status.busy);
@@ -71,10 +71,11 @@ impl SettingsPage {
         self.voice_downloading = true;
         self.voice_model_error = None;
         let (sender, mut updates) = futures::channel::mpsc::unbounded::<Progress>();
-        let listener: crate::voice::Listener = std::sync::Arc::new(move |progress: &Progress| {
-            let _ = sender.unbounded_send(progress.clone());
-        });
-        let download = crate::voice::download_model(listener, cx);
+        let listener: kchess_ui_board::voice::Listener =
+            std::sync::Arc::new(move |progress: &Progress| {
+                let _ = sender.unbounded_send(progress.clone());
+            });
+        let download = kchess_ui_board::voice::download_model(listener, cx);
         cx.spawn(async move |this, cx| {
             let watch = {
                 let this = this.clone();
@@ -135,7 +136,7 @@ impl SettingsPage {
 
     fn delete_voice_model(&mut self, cx: &mut Context<Self>) {
         self.voice_model_error = None;
-        let delete = crate::voice::delete_model(cx);
+        let delete = kchess_ui_board::voice::delete_model(cx);
         cx.spawn(async move |this, cx| {
             let deleted = delete.await;
             this.update(cx, |this, cx| {

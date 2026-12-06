@@ -13,10 +13,10 @@ use gpui_kit::*;
 use kchess_contracts::check::VoiceLimit;
 use kchess_contracts::types::{VoiceAttempt, VoiceOutcome};
 
-use crate::assets::icon;
 use crate::core::AppCore;
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, Look};
+use kchess_ui::icon;
 
 /// Entries read, and shown at first and per Show more.
 const LIMIT: usize = 2000;
@@ -24,14 +24,14 @@ const SHOWN: usize = 40;
 const MORE: usize = 80;
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Word {
+pub(crate) struct Word {
     pub word: String,
     pub conf: f64,
 }
 
 /// One logged phrase (`VoiceAttempt`).
 #[derive(Clone, Debug, PartialEq)]
-pub struct Entry {
+pub(crate) struct Entry {
     pub id: f64,
     pub at: f64,
     pub heard: String,
@@ -130,7 +130,7 @@ fn tip_for(word: &str) -> Option<&'static str> {
 
 /// The headline counts.
 #[derive(Debug, PartialEq)]
-pub struct Stats {
+pub(crate) struct Stats {
     pub phrases: usize,
     /// Understood, of the phrases that either succeeded or missed (percent).
     pub rate: u32,
@@ -139,7 +139,7 @@ pub struct Stats {
     pub noise: usize,
 }
 
-pub fn stats(entries: &[Entry]) -> Stats {
+pub(crate) fn stats(entries: &[Entry]) -> Stats {
     let counted: Vec<&Entry> = entries
         .iter()
         .filter(|entry| succeeded(entry.outcome) || missed(entry.outcome))
@@ -171,7 +171,7 @@ pub fn stats(entries: &[Entry]) -> Stats {
 }
 
 /// Words by average confidence, weakest first; only words heard a few times say anything.
-pub fn weak_words(entries: &[Entry]) -> Vec<(String, usize, f64)> {
+pub(crate) fn weak_words(entries: &[Entry]) -> Vec<(String, usize, f64)> {
     let mut by_word: HashMap<&str, (f64, usize)> = HashMap::new();
     for word in entries.iter().flat_map(|entry| &entry.words) {
         let item = by_word.entry(word.word.as_str()).or_default();
@@ -189,7 +189,7 @@ pub fn weak_words(entries: &[Entry]) -> Vec<(String, usize, f64)> {
 }
 
 /// Phrases that missed, paired with what the player meant, most frequent first.
-pub fn mishearings(entries: &[Entry]) -> Vec<(String, String, usize)> {
+pub(crate) fn mishearings(entries: &[Entry]) -> Vec<(String, String, usize)> {
     let mut groups: Vec<(String, String, usize)> = Vec::new();
     for entry in entries {
         let Some(meant) = &entry.expected else {
@@ -221,14 +221,14 @@ fn when(at: f64) -> String {
     crate::dates::local_format(at, "%b %-d, %-I:%M %p")
 }
 
-pub struct VoiceHistory {
+pub(crate) struct VoiceHistory {
     entries: Vec<Entry>,
     loading: crate::loading::Loading,
     shown: usize,
 }
 
 impl VoiceHistory {
-    pub fn new(cx: &mut Context<Self>) -> VoiceHistory {
+    pub(crate) fn new(cx: &mut Context<Self>) -> VoiceHistory {
         let mut history = VoiceHistory {
             entries: Vec::new(),
             loading: Default::default(),
@@ -240,7 +240,7 @@ impl VoiceHistory {
 
     /// The history as stored: a reload (after clearing it, or Refresh) replaces an earlier read
     /// still on its way, which would bring back what was cleared.
-    pub fn load(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn load(&mut self, cx: &mut Context<Self>) {
         let read = cx.global::<AppCore>().request(calls::VoiceHistory {
             limit: VoiceLimit(LIMIT as u32),
         });

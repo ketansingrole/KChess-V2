@@ -165,10 +165,10 @@ fn the_microphone_access_buttons_stay_in_the_minimum_window_before_the_system_as
     cx: &mut gpui_kit::TestAppContext,
 ) {
     let mut app = Harness::start(cx);
-    app.set_microphone(crate::microphone::Host {
-        access: crate::microphone::Access::NotDetermined,
+    app.set_microphone(kchess_ui_board::microphone::Host {
+        access: kchess_ui_board::microphone::Access::NotDetermined,
         from_terminal: false,
-        privacy_settings: crate::microphone::Host::TEST.privacy_settings,
+        privacy_settings: kchess_ui_board::microphone::Host::TEST.privacy_settings,
     });
     let (width, height) = SIZES[0];
     app.cx
@@ -201,7 +201,7 @@ fn the_microphone_access_buttons_stay_in_the_minimum_window_before_the_system_as
 fn privacy_settings_shows_only_while_the_microphone_is_not_allowed(
     cx: &mut gpui_kit::TestAppContext,
 ) {
-    use crate::microphone::{Access, Host};
+    use kchess_ui_board::microphone::{Access, Host};
     let mut app = Harness::start(cx);
     for (access, shown) in [(Access::Granted, false), (Access::Denied, true)] {
         app.set_microphone(Host {
@@ -478,7 +478,7 @@ fn every_tab_and_settings_section_lays_out_its_controls(
             let states = if section == crate::pages::settings::Section::Voice {
                 microphone_states()
             } else {
-                vec![(crate::microphone::Host::TEST, String::new())]
+                vec![(kchess_ui_board::microphone::Host::TEST, String::new())]
             };
             for (host, state) in states {
                 app.set_microphone(host);
@@ -514,8 +514,8 @@ fn every_tab_and_settings_section_lays_out_its_controls(
 /// Every state Settings → Voice input shows the microphone in, on every machine: the one a test
 /// ran on once decided which was checked, and Allow microphone pushed Privacy settings past a
 /// 640 px window's side only while macOS had not asked yet, which no CI runner reports.
-fn microphone_states() -> Vec<(crate::microphone::Host, String)> {
-    use crate::microphone::{Access, Host};
+fn microphone_states() -> Vec<(kchess_ui_board::microphone::Host, String)> {
+    use kchess_ui_board::microphone::{Access, Host};
     let mut states = Vec::new();
     for access in [
         Access::NotDetermined,

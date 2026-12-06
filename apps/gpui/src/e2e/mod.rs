@@ -260,9 +260,9 @@ impl Harness {
     /// Take the system to say `host` about the microphone for the rest of the test, whatever the
     /// machine running it says (`microphone::Host::TEST` until then). Settings reads it again
     /// when Voice input is shown.
-    pub fn set_microphone(&mut self, host: crate::microphone::Host) {
+    pub fn set_microphone(&mut self, host: kchess_ui_board::microphone::Host) {
         self.cx
-            .update(|cx| cx.set_global(crate::microphone::Pinned(host)));
+            .update(|cx| cx.set_global(kchess_ui_board::microphone::Pinned(host)));
     }
 
     /// Quit the app as a person would (its saves flushed, the core closed), then start it again
@@ -301,7 +301,7 @@ impl Harness {
             // disk is the one running the tests: one filled by a build made
             // `the_broadcast_games_are_downloaded_and_listed` wait for that question until it
             // timed out. Every test has room, then, unless it pins less.
-            cx.set_global(crate::room::PinnedFreeSpace(ROOMY));
+            cx.set_global(kchess_ui_board::room::PinnedFreeSpace(ROOMY));
         });
         // A restart opens the profile in the same process, where the earlier core may still be
         // letting it go (quit waits for it only so long); a relaunched app is a new process.

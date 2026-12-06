@@ -990,7 +990,7 @@ fn a_dialogs_buttons_hold_still_as_its_error_shows(cx: &mut gpui_kit::TestAppCon
     app.settle();
 
     app.with_window(|window, cx| {
-        crate::name_dialog::NameDialog::open(
+        kchess_ui::name_dialog::NameDialog::open(
             "Rename study",
             "Endgames",
             "Rename",

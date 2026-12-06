@@ -12,7 +12,7 @@ use kchess_contracts::types::Settings;
 use kchess_ui_app::settings::SettingKey;
 
 use super::{Section, TOGGLES, Toggle};
-use crate::assets::icon;
+use kchess_ui::icon;
 
 /// The stored settings that are not yes/no toggles (`TOGGLES`), named as their Settings rows.
 const OTHERS: [(SettingKey, &str, Section); 15] = [
@@ -99,7 +99,7 @@ fn toggles() -> impl Iterator<Item = (&'static Toggle, Option<SettingKey>)> {
 
 /// What a stored setting is called, as its row or Quick Pick names it: with whether it is a
 /// yes/no toggle.
-pub(crate) fn name(key: SettingKey) -> Option<(&'static str, bool)> {
+pub fn name(key: SettingKey) -> Option<(&'static str, bool)> {
     toggles()
         .find(|(_, of)| *of == Some(key))
         .map(|(toggle, _)| (toggle.label(), true))
@@ -143,7 +143,7 @@ pub(crate) struct Reset<'a> {
 }
 
 impl<'a> Reset<'a> {
-    pub fn new(
+    pub(crate) fn new(
         key: SettingKey,
         settings: &'a Settings,
         describe: impl FnOnce(&Settings) -> SharedString + 'static,
@@ -157,7 +157,7 @@ impl<'a> Reset<'a> {
     }
 
     /// A yes/no setting, whose default is On or Off.
-    pub fn toggle(toggle: &'static Toggle, settings: &'a Settings) -> Option<Self> {
+    pub(crate) fn toggle(toggle: &'static Toggle, settings: &'a Settings) -> Option<Self> {
         let on = toggle.on;
         let key = toggle_key(toggle.id)?;
         Some(Reset::new(key, settings, move |defaults| {
@@ -170,13 +170,13 @@ impl<'a> Reset<'a> {
 pub(crate) struct Shown(Settings);
 
 impl Shown {
-    pub fn of(settings: &Settings) -> Self {
+    pub(crate) fn of(settings: &Settings) -> Self {
         Shown(settings.clone())
     }
 
     /// The reset button of the row titled `title`, while its setting differs from a new
     /// profile's: it puts the default back through the Undo notice, as Restore defaults does.
-    pub fn reset(&self, title: &str, reset: Reset) -> Option<AnyElement> {
+    pub(crate) fn reset(&self, title: &str, reset: Reset) -> Option<AnyElement> {
         let Reset { key, describe, .. } = reset;
         if KEPT.contains(&key) || is_default(key, &self.0) {
             return None;
@@ -203,7 +203,7 @@ impl Shown {
 }
 
 /// Whether `settings` holds `key` as a new profile has it.
-pub(crate) fn is_default(key: SettingKey, settings: &Settings) -> bool {
+pub fn is_default(key: SettingKey, settings: &Settings) -> bool {
     DEFAULTS
         .as_ref()
         .is_some_and(|defaults| key.same(settings, defaults))
@@ -211,7 +211,7 @@ pub(crate) fn is_default(key: SettingKey, settings: &Settings) -> bool {
 
 /// Restore defaults for `section` (Settings' header), while any of its settings differs from a
 /// new profile's.
-pub(crate) fn restore(section: Section, settings: &Settings) -> Option<impl IntoElement> {
+pub fn restore(section: Section, settings: &Settings) -> Option<impl IntoElement> {
     let keys = section_keys(section);
     if keys.iter().all(|key| is_default(*key, settings)) {
         return None;
