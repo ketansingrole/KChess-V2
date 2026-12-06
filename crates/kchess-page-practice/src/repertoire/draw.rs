@@ -1,0 +1,476 @@
+//! What the drill draws: the empty states, the board with its panel, the actions under it, the
+//! help, the side pills and the feedback banner.
+
+use super::{Feedback, Kind, OWN_DATABASE, Repertoire};
+use crate::game::tree::comment_text;
+use crate::prefs::ViewPreference;
+use crate::theme::{Palette, radii};
+use crate::voice::moves::{Access, BoardBar, board_bar, offered_grammar};
+use crate::widgets::{self, Pill, Tone};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::popover::Popover;
+use gpui_kit::component::{Disableable as _, Sizable as _, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use kchess_ui::icon;
+use kchess_ui_nav::page::Page;
+use shakmaty::Color;
+
+impl Repertoire {
+    /// From games: a menu of Your games and each player's games from Player's games, to make
+    /// a repertoire from; none without them. With `sides`, each is offered with either side
+    /// (where the side played is not shown); without, with the side played.
+    fn games_button(&self, sides: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (_, yours, players) = self.sources.clone();
+        let mut sources: Vec<(String, Option<String>)> = Vec::new();
+        if yours {
+            sources.push((OWN_DATABASE.to_string(), None));
+        }
+        sources.extend(players.into_iter().map(|(id, name)| (id, Some(name))));
+        if sources.is_empty() {
+            return None;
+        }
+        let colors = if sides {
+            vec![Color::White, Color::Black]
+        } else {
+            vec![Self::color(cx)]
+        };
+        let page = cx.entity().downgrade();
+        let button = Button::new("repertoire-from-games");
+        // Among the empty page's buttons, outlined as they are.
+        let button = if sides {
+            button.outline()
+        } else {
+            button.ghost()
+        };
+        Some(
+            button
+                .icon(icon("list-tree"))
+                .label("From games")
+                .loading(self.making)
+                .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                    let items = sources.iter().flat_map(|source| {
+                        colors.iter().map(move |color| (source.clone(), *color))
+                    });
+                    items.fold(menu, |menu, ((database, name), color)| {
+                        let whose = name.clone().unwrap_or_else(|| "Your games".to_string());
+                        let label = if sides {
+                            let side = if color == Color::White {
+                                "White"
+                            } else {
+                                "Black"
+                            };
+                            format!("{whose} as {side}")
+                        } else {
+                            whose
+                        };
+                        let icon_name = if name.is_some() {
+                            "user-search"
+                        } else {
+                            "user"
+                        };
+                        let page = page.clone();
+                        menu.item(PopupMenuItem::new(label).icon(icon(icon_name)).on_click(
+                            move |_, window, cx| {
+                                let (database, name) = (database.clone(), name.clone());
+                                page.update(cx, |this, cx| {
+                                    this.make_from_games(database, name, color, window, cx)
+                                })
+                                .ok();
+                            },
+                        ))
+                    })
+                })
+                .into_any_element(),
+        )
+    }
+
+    fn empty_actions(extra: Option<AnyElement>) -> impl IntoElement {
+        h_flex()
+            .gap(px(8.))
+            .flex_wrap()
+            .justify_center()
+            .child(
+                Button::new("browse-openings")
+                    .primary()
+                    .label("Browse openings")
+                    .on_click(|_, window, cx| {
+                        kchess_ui_nav::shell::open(Page::Openings, window, cx)
+                    }),
+            )
+            .child(
+                Button::new("open-studies")
+                    .outline()
+                    .label("Open studies")
+                    .on_click(|_, window, cx| {
+                        kchess_ui_nav::shell::open(Page::Studies, window, cx)
+                    }),
+            )
+            .children(extra)
+    }
+
+    fn empty(
+        title: &'static str,
+        description: Option<&'static str>,
+        extra: Option<AnyElement>,
+        palette: &Palette,
+    ) -> Div {
+        widgets::empty_state(
+            icon("book-marked"),
+            title,
+            description.map(SharedString::from),
+            palette,
+        )
+        .py(px(32.))
+        .child(Self::empty_actions(extra))
+    }
+
+    /// What the opening's drill says about its lines, once they are ready.
+    pub(super) fn opening_note(&self, drills_opening: bool, palette: &Palette) -> Option<Div> {
+        (drills_opening && !self.preparing && !self.note.is_empty()).then(|| {
+            div()
+                .text_size(px(14.))
+                .text_color(palette.text_muted)
+                .child(self.note.clone())
+        })
+    }
+
+    /// The lines finished, right and wrong, and the share right.
+    pub(super) fn tally(&self) -> String {
+        let total = self.correct + self.wrong;
+        format!(
+            "Lines finished: {} · correct {} · wrong {}{}",
+            self.lines,
+            self.correct,
+            self.wrong,
+            if total == 0 {
+                String::new()
+            } else {
+                format!(
+                    " · {}%",
+                    (f64::from(self.correct) * 100. / f64::from(total)).round()
+                )
+            }
+        )
+    }
+
+    /// The study's note on the position on the board.
+    pub(super) fn node_comment(&self) -> Option<String> {
+        self.node().map(|node| {
+            node.comments
+                .iter()
+                .flatten()
+                .map(|comment| comment_text(comment))
+                .filter(|text| !text.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+    }
+
+    /// Nothing to drill: no study, and no opening chosen.
+    pub(super) fn render_nothing(
+        &self,
+        window: &Window,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let from_games = self.games_button(true, cx);
+        div()
+            .size_full()
+            .px(kchess_ui_nav::play_layout::side_padding(window))
+            .pt(px(20.))
+            .child(widgets::card(palette).child(Self::empty(
+                "Nothing to drill yet",
+                Some("Drill an opening, or lines you saved as a study"),
+                from_games,
+                palette,
+            )))
+            .into_any_element()
+    }
+
+    /// The board and the move box once a line is on the board, else a prompt to choose.
+    pub(super) fn with_board<E: ParentElement>(
+        &self,
+        board_column: E,
+        drills_opening: bool,
+        your_turn: bool,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> E {
+        if self.at.is_some() {
+            let entry = widgets::move_entry(&self.move_box.input, your_turn, palette);
+            let (voice, voice_line) = board_bar(
+                &self.voice,
+                cx.entity().downgrade(),
+                Access {
+                    write: |this: &mut Self| &mut this.voice,
+                    play: |this: &mut Self, uci, _, cx| this.play(uci, cx),
+                },
+                BoardBar {
+                    id: "repertoire-voice",
+                    hint: "Say “E four”, “show move” or “restart line”",
+                    active: your_turn,
+                    listening: your_turn,
+                    grammar: offered_grammar(&self.voice_offers(cx)),
+                },
+                cx,
+            );
+            board_column
+                .child(crate::board::resizable(&self.board))
+                .child(widgets::input_row(entry, voice))
+                .children(voice_line)
+                .children(self.move_box.message(palette))
+        } else if !(drills_opening && self.preparing) {
+            board_column.child(widgets::card(palette).child(Self::empty(
+                "Choose a repertoire",
+                None,
+                None,
+                palette,
+            )))
+        } else {
+            board_column
+        }
+    }
+
+    /// Show move, Restart line, Review due lines, Forget mistakes, Check, From games and
+    /// Save as study.
+    pub(super) fn render_actions(
+        &self,
+        drills_opening: bool,
+        your_turn: bool,
+        due: usize,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let (databases, yours, players) = self.sources.clone();
+        h_flex()
+            .flex_wrap()
+            .gap(px(8.))
+            .pt(px(14.))
+            .border_t_1()
+            .border_color(palette.border)
+            .child(
+                Button::new("show-move")
+                    .outline()
+                    .icon(icon("lightbulb"))
+                    .label("Show move")
+                    .disabled(!your_turn)
+                    .on_click(cx.listener(|this, _, _, cx| this.show_answer(cx))),
+            )
+            .child(
+                Button::new("restart-line")
+                    .outline()
+                    .icon(icon("rotate-ccw"))
+                    .label("Restart line")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.reviewing = false;
+                        this.start_line(cx)
+                    })),
+            )
+            .child(
+                Button::new("review-due")
+                    .outline()
+                    .icon(icon("calendar-days"))
+                    .label("Review due lines")
+                    .disabled(due == 0)
+                    .on_click(cx.listener(|this, _, _, cx| this.review_due(cx))),
+            )
+            .child(
+                Button::new("forget-mistakes")
+                    .ghost()
+                    .icon(icon("eraser"))
+                    .label("Forget mistakes")
+                    .disabled(!self.has_misses(cx))
+                    .on_click(cx.listener(|this, _, window, cx| this.clear_misses(window, cx))),
+            )
+            .when(!drills_opening && (databases || yours), |actions| {
+                let page = cx.entity().downgrade();
+                let players = players.clone();
+                actions.child(
+                    Button::new("repertoire-check")
+                        .ghost()
+                        .icon(icon("circle-check"))
+                        .label("Check")
+                        .disabled(self.roots.is_empty())
+                        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                            check_items(menu, &page, (yours, databases), &players)
+                        }),
+                )
+            })
+            .children(self.games_button(false, cx))
+            .when(drills_opening, |actions| {
+                actions.child(
+                    Button::new("save-opening")
+                        .ghost()
+                        .icon(icon("book-plus"))
+                        .label("Save as study")
+                        .loading(self.saving)
+                        .disabled(self.drill.is_none())
+                        .on_click(cx.listener(|this, _, window, cx| this.save_opening(window, cx))),
+                )
+            })
+    }
+}
+
+/// The panel's title, with the help and the view toggles.
+pub(super) fn panel_head(help: Popover, palette: &Palette, cx: &mut Context<Repertoire>) -> Div {
+    h_flex()
+        .items_start()
+        .justify_between()
+        .gap(px(8.))
+        .child(
+            div()
+                .text_size(px(14.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(palette.highlighted)
+                .child("Repertoire"),
+        )
+        .child(
+            h_flex()
+                .gap(px(4.))
+                .child(help)
+                .child(widgets::view_toggles(cx)),
+        )
+}
+
+/// The study's note on this position: below the controls, however long it is.
+pub(super) fn comment_note(text: String, palette: &Palette) -> Div {
+    div()
+        .px(px(12.))
+        .py(px(6.))
+        .border_l_2()
+        .border_color(crate::theme::tint(palette.primary, 50.))
+        .rounded_r(radii::BOX)
+        .bg(palette.elevated)
+        .text_size(px(13.))
+        .text_color(palette.toned)
+        .child(text)
+}
+
+/// How the trainer picks its replies, behind a help button.
+pub(super) fn help_popover(drills_opening: bool) -> Popover {
+    let how = if drills_opening {
+        "After the named line you play the most played move on Lichess, and KChess answers with popular replies. Lines due for review come first; lines you got wrong come up more often."
+    } else {
+        "KChess answers with moves from your study. Lines due for review come first; lines you got wrong come up more often."
+    };
+    Popover::new("repertoire-help")
+        .anchor(Anchor::TopRight)
+        .trigger(
+            Button::new("repertoire-help-button")
+                .ghost()
+                .small()
+                .icon(icon("circle-help"))
+                .accessibility_label("How replies are chosen"),
+        )
+        .content(move |_, _, _| {
+            div()
+                .max_w(px(288.))
+                .p(px(12.))
+                .text_size(px(14.))
+                .child(how)
+        })
+}
+
+/// The side you play.
+pub(super) fn color_pills(
+    color: Color,
+    palette: &Palette,
+    cx: &Context<Repertoire>,
+) -> impl IntoElement {
+    widgets::pills(
+        "repertoire-color",
+        ["White", "Black"]
+            .into_iter()
+            .map(|label| Pill {
+                icon: None,
+                label: label.into(),
+                badge: None,
+                disabled: false,
+            })
+            .collect(),
+        usize::from(color == Color::Black),
+        {
+            let page = cx.entity().downgrade();
+            move |index, _, cx| {
+                crate::prefs::set(
+                    cx,
+                    ViewPreference::RepertoireColor(Some(
+                        if index == 1 { "black" } else { "white" }.to_string(),
+                    )),
+                );
+                page.update(cx, |page, cx| page.rebuild(cx)).ok();
+            }
+        },
+        false,
+        palette,
+    )
+}
+
+/// The last move's verdict.
+pub(super) fn feedback_banner(feedback: &Feedback) -> widgets::StatusBanner {
+    widgets::StatusBanner::new(
+        match feedback.kind {
+            Kind::Ok | Kind::Done => Tone::Win,
+            Kind::Wrong => Tone::Loss,
+            Kind::Info => Tone::Plain,
+        },
+        match feedback.kind {
+            Kind::Wrong => icon("x"),
+            Kind::Info => icon("info"),
+            Kind::Ok | Kind::Done => icon("check"),
+        },
+        feedback.text.clone().into(),
+    )
+    .when_some(
+        feedback.detail.clone().map(SharedString::from),
+        |banner, value| banner.detail(value),
+    )
+}
+
+/// Check's items: against your games, the databases, and each player you follow.
+fn check_items(
+    menu: PopupMenu,
+    page: &WeakEntity<Repertoire>,
+    (yours, databases): (bool, bool),
+    players: &[(String, String)],
+) -> PopupMenu {
+    let (mine, theirs) = (page.clone(), page.clone());
+    let menu = menu
+        .when(yours, |menu| {
+            menu.item(
+                PopupMenuItem::new("Against your games")
+                    .icon(icon("user"))
+                    .on_click(move |_, window, cx| {
+                        mine.update(cx, |this, cx| this.check_against_your_games(window, cx))
+                            .ok();
+                    }),
+            )
+        })
+        .when(databases, |menu| {
+            menu.item(
+                PopupMenuItem::new("Against databases")
+                    .icon(icon("database"))
+                    .on_click(move |_, window, cx| {
+                        theirs
+                            .update(cx, |this, cx| this.check_against_databases(window, cx))
+                            .ok();
+                    }),
+            )
+        });
+    players.iter().fold(menu, |menu, (database, name)| {
+        let (page, database, name) = (page.clone(), database.clone(), name.clone());
+        menu.item(
+            PopupMenuItem::new(format!("Against {name}"))
+                .icon(icon("user-search"))
+                .on_click(move |_, window, cx| {
+                    let (database, name) = (database.clone(), name.clone());
+                    page.update(cx, |this, cx| {
+                        this.check_against_player(database, name, window, cx)
+                    })
+                    .ok();
+                }),
+        )
+    })
+}
