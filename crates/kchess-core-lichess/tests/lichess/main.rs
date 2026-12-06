@@ -7,10 +7,18 @@
     reason = "Lichess answers JSON; its tests write it so"
 )]
 
-#[path = "../support/lichess_http.rs"]
-mod fixtures;
-#[path = "../support/mod.rs"]
-mod support;
+// The fixtures and helpers `kchess-core`'s tests share (`kchess-core-testkit`).
+use kchess_core_testkit::lichess_http as fixtures;
+
+/// Helpers shared by the Lichess tests.
+mod support {
+    pub use kchess_core_testkit::waits::{until, wait_until};
+
+    /// The wire recordings' check, on this crate's `tests/wire`.
+    pub mod wire {
+        kchess_core_testkit::wire_recordings!();
+    }
+}
 
 mod lichess_account;
 mod lichess_accounts;

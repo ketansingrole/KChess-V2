@@ -8,13 +8,8 @@
     reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; its tests write them so"
 )]
 
-// The Lichess fixtures live with the Lichess service's own tests, which share them.
-#[path = "../../../kchess-core-lichess/tests/support/lichess_http.rs"]
-#[allow(
-    dead_code,
-    reason = "the Lichess service's tests use the rest: its in-memory store and tokens"
-)]
-mod fixtures;
+// The Lichess fixtures, which the Lichess service's tests share (`kchess-core-testkit`).
+use kchess_core_testkit::lichess_http as fixtures;
 #[path = "../support/lichess_sim.rs"]
 mod lichess_sim;
 #[path = "../support/signed_in.rs"]

@@ -1,5 +1,5 @@
 //! The tests' shared waits: each polls until what it waits for has come, and fails the test when
-//! it never does. `kchess-core`'s tests use the same file (`tests/support/mod.rs`).
+//! it never does. The Lichess service's, the engines' and `kchess-core`'s tests use them.
 
 use std::time::Duration;
 
