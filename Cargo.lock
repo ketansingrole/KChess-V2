@@ -5208,7 +5208,6 @@ dependencies = [
  "kchess-domain",
  "kchess-games",
  "kchess-hack",
- "kchess-testkit",
  "kchess-ui",
  "kchess-ui-app",
  "kchess-ui-board",

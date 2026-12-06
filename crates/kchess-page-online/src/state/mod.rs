@@ -96,14 +96,18 @@ fn log(message: &str) {
     crate::log::write(Level::Warn, "online-game", message);
 }
 
-/// Show a notice in the app's window.
+/// Show a notice in the app's window. Shown once the current update is over: told from a
+/// button's click, the window was still being updated, and the notice was dropped (Start with a
+/// game the core refuses, a challenge while a game is on).
 pub fn notice(cx: &mut App, text: impl Into<gpui_kit::SharedString>) {
     let text = text.into();
-    if let Some(window) = cx.active_window().or_else(|| cx.windows().first().copied()) {
-        window
-            .update(cx, |_, window, cx| window.push_notification(text, cx))
-            .ok();
-    }
+    cx.defer(move |cx| {
+        if let Some(window) = cx.active_window().or_else(|| cx.windows().first().copied()) {
+            window
+                .update(cx, |_, window, cx| window.push_notification(text, cx))
+                .ok();
+        }
+    });
 }
 
 pub struct OnlineState {
