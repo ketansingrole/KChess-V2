@@ -442,12 +442,12 @@ impl OnlineState {
     /// it. The task gives what the rules answer.
     pub fn perform(&mut self, op: Op, cx: &mut Context<Self>) -> Task<Option<bool>> {
         let begun = self.transition(|model, ctx| model.begin(op, ctx), None, cx);
-        self.call(begun, cx)
+        self.make_call(begun, cx)
     }
 
     /// Makes the call a transition asked for, and settles its reply with the rules; with none,
     /// the transition's answer.
-    fn call(&mut self, outcome: Outcome, cx: &mut Context<Self>) -> Task<Option<bool>> {
+    fn make_call(&mut self, outcome: Outcome, cx: &mut Context<Self>) -> Task<Option<bool>> {
         let (Some(call), Some(pending)) = (outcome.call, outcome.pending) else {
             return Task::ready(outcome.ret);
         };
@@ -1109,7 +1109,7 @@ fn resume_quietly(state: Entity<OnlineState>, quiet_first: bool, cx: &mut App) {
                 state.schedule_recheck(cx);
             }
             // A game asked for during the check opens now.
-            state.call(checked, cx).detach();
+            state.make_call(checked, cx).detach();
             state.load_challenges(cx);
             state.stay_connected(cx);
             state.refresh_ongoing(cx);
