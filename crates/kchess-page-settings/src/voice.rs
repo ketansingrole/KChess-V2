@@ -8,12 +8,12 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::SettingsPage;
-use crate::assets::icon;
 use crate::microphone::Access;
 use crate::theme::Palette;
-use crate::voice::capture::{self, Capture, CaptureError};
 use crate::widgets::{self, Look};
 use kchess_contracts::types::Settings;
+use kchess_ui::icon;
+use kchess_ui_board::voice::capture::{self, Capture, CaptureError};
 
 /// A running level check: the microphone stays open until it is stopped.
 pub(super) struct MicTest {

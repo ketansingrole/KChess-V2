@@ -58,6 +58,8 @@ pub enum Link {
         player: String,
         structure: GameDbStructure,
     },
+    /// The Database page with its databases listed to manage (Settings → Storage's Manage).
+    ManageDatabases,
     /// A game against Stockfish (Fairy-Stockfish in another variant) from a setup's position,
     /// as the side to move; a position that cannot be played only opens the page.
     PlayComputerFrom(Setup),
@@ -100,7 +102,9 @@ impl Link {
             | Link::GuessMoves { .. } => Page::Practice,
             Link::ReviewPuzzles(_) | Link::OpeningPuzzles(_) => Page::Puzzles,
             Link::EditPosition { .. } => Page::Editor,
-            Link::GamesAt(_) | Link::GamesWithStructure { .. } => Page::Database,
+            Link::GamesAt(_) | Link::GamesWithStructure { .. } | Link::ManageDatabases => {
+                Page::Database
+            }
             Link::PlayComputerFrom(_) => Page::Computer,
             Link::PlayFriendFrom(_) => Page::Local,
             Link::Challenge(_) | Link::ChallengePlayer(_) | Link::OnlineGame(_) => Page::Online,
@@ -142,6 +146,7 @@ mod tests {
                 Page::Editor,
             ),
             (Link::GamesAt(setup.fen.clone()), Page::Database),
+            (Link::ManageDatabases, Page::Database),
             (Link::PlayComputerFrom(setup.clone()), Page::Computer),
             (Link::PlayFriendFrom(setup), Page::Local),
             (Link::Challenge("abcdEFGH".into()), Page::Online),

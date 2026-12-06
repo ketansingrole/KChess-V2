@@ -9,11 +9,11 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{SettingsPage, info};
-use crate::assets::icon;
-use crate::lichess_engines::{self, Registered};
 use crate::name_dialog::NameDialog;
 use crate::theme::Palette;
 use crate::widgets;
+use kchess_ui::icon;
+use kchess_ui_app::lichess_engines::{self, Registered};
 
 fn rename(registered: Registered, window: &mut Window, cx: &mut App) {
     NameDialog::open(
@@ -118,7 +118,7 @@ fn register_buttons(
 impl SettingsPage {
     /// The card, once an account is connected.
     pub(super) fn lichess_engines(&self, cx: &mut Context<Self>, palette: &Palette) -> Option<Div> {
-        let accounts = crate::accounts::handle(cx).read(cx).connected();
+        let accounts = kchess_ui_app::accounts::handle(cx).read(cx).connected();
         if accounts.is_empty() {
             return None;
         }

@@ -15,16 +15,16 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 
 use super::SettingsPage;
-use crate::assets::icon;
 use crate::core::AppCore;
 use crate::log::ResultExt as _;
-use crate::pages::Page;
 use crate::theme::Palette;
 use crate::widgets::{self, DownloadRow, format_bytes};
+use kchess_ui::icon;
+use kchess_ui_nav::page::Page;
 
 /// What the page has measured, each in bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Measured {
+pub(crate) struct Measured {
     /// The installed app and the copy of its service it runs from; unknown in a development run
     /// outside a bundle.
     pub app: Option<u64>,
@@ -58,13 +58,13 @@ impl Measured {
 
     /// What the profile holds besides what has a row (logs, themes, the databases' working
     /// files): never less than nothing, and nothing until the profile is measured.
-    pub fn other(&self) -> u64 {
+    pub(crate) fn other(&self) -> u64 {
         self.profile
             .map_or(0, |profile| profile.saturating_sub(self.named()))
     }
 
     /// All KChess takes: the app and every row, so the rows add up to it.
-    pub fn total(&self) -> u64 {
+    pub(crate) fn total(&self) -> u64 {
         self.app
             .unwrap_or(0)
             .saturating_add(self.named())
@@ -73,12 +73,12 @@ impl Measured {
 }
 
 /// "KChess uses 1.2 GB", the list's headline.
-pub fn headline(total: u64) -> String {
+pub(crate) fn headline(total: u64) -> String {
     format!("KChess uses {}", format_bytes(total as f64))
 }
 
 /// The rows by what they take, the largest first; rows of one size keep their order.
-pub fn largest_first<T>(mut rows: Vec<(u64, T)>) -> Vec<(u64, T)> {
+pub(crate) fn largest_first<T>(mut rows: Vec<(u64, T)>) -> Vec<(u64, T)> {
     rows.sort_by_key(|row| std::cmp::Reverse(row.0));
     rows
 }
@@ -86,7 +86,7 @@ pub fn largest_first<T>(mut rows: Vec<(u64, T)>) -> Vec<(u64, T)> {
 /// What a row on this computer is. Each keeps its colour in the bar and on its icon wherever its
 /// size puts it in the list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
+pub(crate) enum Kind {
     App,
     Leftovers,
     Own,
@@ -100,7 +100,7 @@ pub enum Kind {
 
 impl Kind {
     /// Its row's title.
-    pub fn title(self) -> &'static str {
+    pub(crate) fn title(self) -> &'static str {
         match self {
             Kind::App => "KChess app",
             Kind::Leftovers => "Files from earlier versions",
@@ -116,7 +116,7 @@ impl Kind {
 
     /// Its colour: one of the categorical palette's, and for the profile's other files the
     /// toned gray, which stands out from the bar's track where a gray near the track's did not.
-    pub fn color(self, palette: &Palette) -> Hsla {
+    pub(crate) fn color(self, palette: &Palette) -> Hsla {
         let slot = match self {
             Kind::App => 1,
             Kind::Leftovers => 2,
@@ -192,8 +192,9 @@ impl SettingsPage {
         let free = cx.global::<AppCore>().request(calls::FreeSpace {});
         let profile = cx.global::<AppCore>().request(calls::ProfileSize {});
         let leftovers = cx.global::<AppCore>().request(calls::LeftoverSize {});
+        let install_path = crate::host::install_path(cx);
         let app = cx.background_spawn(async move {
-            let install = crate::updates::install_path()?;
+            let install = install_path()?;
             let service = crate::core::service_folder();
             Some(kchess_host::disk::folder_bytes(&install).saturating_add(
                 service.map_or(0, |folder| kchess_host::disk::folder_bytes(&folder)),
@@ -223,7 +224,7 @@ impl SettingsPage {
     fn measured(&self, cx: &App) -> Measured {
         let databases = {
             let db = cx.global::<crate::game_db::GameDbHandle>().0.read(cx);
-            crate::pages::database::total_bytes(db.databases(cx))
+            crate::game_db::total_bytes(db.databases(cx))
         };
         let puzzles = {
             let db = cx.global::<crate::puzzle_db::PuzzleDbHandle>().0.read(cx);
@@ -233,7 +234,7 @@ impl SettingsPage {
                 0
             }
         };
-        let own = crate::accounts::handle(cx).read(cx).usage.db_bytes;
+        let own = kchess_ui_app::accounts::handle(cx).read(cx).usage.db_bytes;
         let speech = self
             .voice_model
             .as_ref()
@@ -454,10 +455,12 @@ impl SettingsPage {
                     .small()
                     .icon(icon("download"))
                     .label("Get games")
-                    .on_click(|_, window, cx| crate::shell::open(Page::Database, window, cx)),
+                    .on_click(|_, window, cx| {
+                        kchess_ui_nav::shell::open(Page::Database, window, cx)
+                    }),
             );
         }
-        let bytes = crate::pages::database::total_bytes(db.databases(cx));
+        let bytes = crate::game_db::total_bytes(db.databases(cx));
         row(format!(
             "{} · {}",
             widgets::format_counted(count as f64, "database", "databases"),
@@ -469,7 +472,13 @@ impl SettingsPage {
                 .small()
                 .icon(icon("hard-drive"))
                 .label("Manage")
-                .on_click(|_, window, cx| crate::pages::database::manage_databases(window, cx)),
+                .on_click(|_, window, cx| {
+                    kchess_ui_nav::link::follow(
+                        kchess_ui_nav::link::Link::ManageDatabases,
+                        window,
+                        cx,
+                    )
+                }),
         )
     }
 

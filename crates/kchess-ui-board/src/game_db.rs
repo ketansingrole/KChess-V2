@@ -506,6 +506,12 @@ pub fn grown(size: Option<u64>) -> Option<u64> {
     size.map(|size| size.saturating_mul(GROWTH))
 }
 
+/// The bytes every database takes on this computer, as the Database page's list and Settings →
+/// Storage total them.
+pub fn total_bytes(databases: &[DatabaseInfo]) -> u64 {
+    databases.iter().map(|info| info.bytes).sum()
+}
+
 /// Run `start` when the disk has room for a database made from `size` bytes of games
 /// (`crate::room::with_room`); otherwise only once the person says to `go` ahead anyway.
 pub fn with_room(

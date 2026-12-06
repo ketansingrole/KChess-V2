@@ -25,8 +25,19 @@ pub struct Announcement {
     pub key: Option<String>,
 }
 
-/// How the app shows an announcement and records it (`set_announcer`).
-type Announcer = fn(Announcement, &mut App);
+/// Why an alert was not shown, or how it was.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    InApp,
+    System,
+    Disabled,
+    CategoryOff,
+    WindowState,
+    Redundant,
+}
+
+/// How the app shows an announcement and records it (`set_announcer`), and how it went.
+type Announcer = fn(Announcement, &mut App) -> Outcome;
 
 struct AnnouncerGlobal(Announcer);
 
@@ -37,12 +48,16 @@ pub fn set_announcer(announcer: Announcer, cx: &mut App) {
     cx.set_global(AnnouncerGlobal(announcer));
 }
 
-/// Alert the player, as Settings allow, and keep the alert in the notification centre. Without
-/// an app to show it (a test of one crate), it is kept unread.
-pub fn announce(announcement: Announcement, cx: &mut App) {
+/// Alert the player, as Settings allow, and keep the alert in the notification centre; how it
+/// went. Without an app to show it (a test of one crate), it is kept unread and shown nowhere:
+/// `Outcome::Disabled`.
+pub fn announce(announcement: Announcement, cx: &mut App) -> Outcome {
     match cx.try_global::<AnnouncerGlobal>() {
         Some(AnnouncerGlobal(announcer)) => announcer(announcement, cx),
-        None => record(input(announcement, false), cx),
+        None => {
+            record(input(announcement, false), cx);
+            Outcome::Disabled
+        }
     }
 }
 

@@ -702,7 +702,9 @@ mod actions {
         kchess,
         [
             /// A new game on the page shown (⌘N): a page's `ActionRole::New` action.
-            New
+            New,
+            /// Settings (⌘,), which opens the Settings page (`PageView::opened_by`).
+            OpenSettings
         ]
     );
 }

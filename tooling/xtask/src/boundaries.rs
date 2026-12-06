@@ -1181,7 +1181,7 @@ fn proportional_timers(files: &[(String, String)]) -> Vec<String> {
     .filter(|path| !text_of(path).contains("widgets::timer("))
     .map(|path| path.to_string())
     .collect();
-    let updates = "apps/gpui/src/pages/settings/updates.rs";
+    let updates = "apps/gpui/src/updates/view.rs";
     let text = text_of(updates);
     let button = text
         .find("fn title_bar_button")
@@ -1274,7 +1274,7 @@ fn a_clock_without_tabular_figures_is_found() {
             "widgets::timer(text)",
         ),
         file(
-            "apps/gpui/src/pages/settings/updates.rs",
+            "apps/gpui/src/updates/view.rs",
             "fn title_bar_button() {\n    label(percent)\n}\n",
         ),
     ];
@@ -1282,7 +1282,7 @@ fn a_clock_without_tabular_figures_is_found() {
         proportional_timers(&files),
         [
             "crates/kchess-page-practice/src/run.rs",
-            "apps/gpui/src/pages/settings/updates.rs"
+            "apps/gpui/src/updates/view.rs"
         ]
     );
 }
