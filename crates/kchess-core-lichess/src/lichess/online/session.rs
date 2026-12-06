@@ -70,6 +70,7 @@ impl OnlineSession {
     }
 
     /// `new`, with dropped streams reconnecting after `backoff` (the tests' shorter waits).
+    #[doc(hidden)]
     pub fn with_backoff(lichess: Arc<Lichess>, backoff: Backoff) -> OnlineSession {
         let host = Arc::clone(lichess.host());
         let challenges = ChallengeInbox::new(Arc::clone(&host), Arc::new(now_ms));
@@ -90,6 +91,7 @@ impl OnlineSession {
 
     /// Whether a challenge listing `ongoing` started is still under way: its news arrives as
     /// events, so a test waits for it to end before reading the inbox.
+    #[doc(hidden)]
     pub fn lists_challenges(&self) -> bool {
         !crate::tasks::lock(&self.inner.listing_challenges).is_empty()
     }

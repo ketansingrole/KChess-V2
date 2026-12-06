@@ -25,6 +25,7 @@ use crate::host::{Host, Level};
 use kchess_contracts::error::{CoreError, Result};
 
 /// The constructor's default deadline for the handshake and `isready`.
+#[doc(hidden)]
 pub const DEFAULT_DEADLINE: Duration = Duration::from_secs(10);
 /// How long a search may take to acknowledge `stop` before the engine is failed.
 const STOP_DEADLINE: Duration = Duration::from_secs(2);
@@ -45,6 +46,7 @@ type OnLine = Box<dyn FnMut(&str) + Send>;
 type LineSink = Arc<Mutex<OnLine>>;
 
 /// The search was stopped on purpose.
+#[doc(hidden)]
 pub fn search_cancelled() -> CoreError {
     CoreError::aborted("Engine search cancelled.")
 }
@@ -93,6 +95,7 @@ impl EngineHub {
 
     /// Refuses new engines, runs `stop_owners`, and waits
     /// for every engine to exit. The returned hold keeps engines refused until it is dropped.
+    #[doc(hidden)]
     pub async fn suspend(&self, stop_owners: impl FnOnce()) -> Result<MaintenanceHold> {
         self.assert_available()?;
         self.maintenance.store(true, Ordering::SeqCst);
@@ -103,12 +106,14 @@ impl EngineHub {
     }
 
     /// Replaces the 4 s exit deadline; tests use it to reach the retained-executable path quickly.
+    #[doc(hidden)]
     pub fn with_exit_deadline(mut self, deadline: Duration) -> EngineHub {
         self.exit_deadline = deadline;
         self
     }
 
     /// Refuses new engines while an executable is being replaced.
+    #[doc(hidden)]
     pub fn assert_available(&self) -> Result<()> {
         if self.maintenance.load(Ordering::SeqCst) {
             return Err(CoreError::new("Stockfish is being updated. Retry shortly."));
@@ -147,6 +152,7 @@ impl EngineHub {
 }
 
 /// A running UCI process. Dropping it terminates the process.
+#[doc(hidden)]
 pub struct UciController {
     inner: Arc<Inner>,
 }
@@ -154,6 +160,7 @@ pub struct UciController {
 impl UciController {
     /// Spawns `command` with piped stdio and starts the `uci`/`isready` handshake in the
     /// background; `ready` reports its outcome. Must be called inside a Tokio runtime.
+    #[doc(hidden)]
     pub fn start(
         hub: &EngineHub,
         mut command: Command,
@@ -210,22 +217,26 @@ impl UciController {
     }
 
     /// Resolves once `uci` and `isready` have been answered, or fails with the startup error.
+    #[doc(hidden)]
     pub async fn ready(&self) -> Result<()> {
         self.inner.ready().await
     }
 
     /// The error that failed this engine, if any.
+    #[doc(hidden)]
     pub fn failed(&self) -> Option<CoreError> {
         self.inner.failure()
     }
 
     /// Queues one command line; it is written in order and never contains a line break.
+    #[doc(hidden)]
     pub fn write(&self, command: &str) -> Result<()> {
         self.inner.write(command)
     }
 
     /// Sends `command` and waits for the first line matching `matches`. `on_line` sees every
     /// line while the wait lasts. A `timeout` that elapses fails the whole engine.
+    #[doc(hidden)]
     pub async fn command(
         &self,
         command: &str,
@@ -238,6 +249,7 @@ impl UciController {
 
     /// Runs one search. Cancelling `cancel` sends `stop`; a search that does not acknowledge it
     /// within 2 s fails the engine. A cancelled search reports `search_cancelled()`.
+    #[doc(hidden)]
     pub async fn search(
         &self,
         command: &str,
@@ -254,12 +266,14 @@ impl UciController {
     }
 
     /// Resolves when the process has exited.
+    #[doc(hidden)]
     pub async fn closed(&self) {
         self.inner.closed().await;
     }
 
     /// Writes only options whose value changed since the last confirmed sync, then `isready`
     /// once when anything changed. Order follows `options`.
+    #[doc(hidden)]
     pub async fn ensure_options(&self, options: &[(&str, &str)]) -> Result<()> {
         self.inner.ensure_options(options).await
     }

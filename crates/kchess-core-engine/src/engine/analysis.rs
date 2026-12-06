@@ -29,6 +29,7 @@ use crate::tasks::{aborted as signal_aborted, lock};
 use kchess_contracts::check::check;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::AnalysisRequest;
+#[doc(hidden)]
 pub use kchess_contracts::types::{AnalysisReason as Reason, AnalysisUpdate, EngineLine};
 use kchess_domain::training::uci_info::parse_info;
 use kchess_domain::variant::Variant;
@@ -59,6 +60,7 @@ const REMOTE_INFINITE_DEPTH: u32 = 99;
 const REMOTE_HASH: u32 = 256;
 
 /// Where updates go: the host's `engine:analysis` event, or a test's recorder.
+#[doc(hidden)]
 pub type AnalysisSink = Arc<dyn Fn(AnalysisUpdate) + Send + Sync>;
 
 /// The analysis service's state.
@@ -144,6 +146,7 @@ impl Analysis {
     }
 
     /// `startAnalysis` for the calling connection: supersedes only its own analysis.
+    #[doc(hidden)]
     pub fn start_analysis(&self, raw: Value, configured: &str, send: AnalysisSink) -> Result<u64> {
         let request = check::<AnalysisRequest>(raw).map_err(CoreError::new)?;
         let (engine, pending) = self.admit(request)?;

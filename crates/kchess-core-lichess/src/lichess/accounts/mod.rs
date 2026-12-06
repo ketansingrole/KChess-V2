@@ -71,6 +71,7 @@ pub struct CachedValue {
 
 /// What an account's call answers: the result, or that the account must connect again (no login, or
 /// one Lichess refuses).
+#[doc(hidden)]
 pub use kchess_contracts::types::Reply;
 
 /// The storage the Lichess services read and write, behind a trait so the wiring can plug the store in.
@@ -372,10 +373,12 @@ impl Lichess {
     }
 
     /// The core's lifetime, which the client's policy holds: closing ends every request.
+    #[doc(hidden)]
     pub fn lifetime(&self) -> &CancellationToken {
         self.client.policy().lifetime()
     }
 
+    #[doc(hidden)]
     pub fn login_epoch(&self) -> u64 {
         self.login_epoch.load(Ordering::SeqCst)
     }
@@ -508,6 +511,7 @@ impl Lichess {
     }
 
     /// Ends every login epoch and running sync, and drops the in-memory profiles.
+    #[doc(hidden)]
     pub fn reset(&self) {
         self.login_epoch.fetch_add(1, Ordering::SeqCst);
         let running = self.syncs.running();

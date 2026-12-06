@@ -73,6 +73,7 @@ impl GameStreams {
     }
 
     /// Streams whose boards are read every `refresh` while a game goes on.
+    #[doc(hidden)]
     pub fn with_refresh(lichess: Arc<Lichess>, host: Arc<dyn Host>, refresh: Duration) -> Self {
         GameStreams {
             lichess,

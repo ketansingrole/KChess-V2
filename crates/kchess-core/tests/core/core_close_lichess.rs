@@ -5,8 +5,8 @@ use std::net::TcpListener;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kchess_core::test_host::TestHost;
 use kchess_core::{Config, Core, Host, TestSwitches};
+use kchess_core_base::test_host::TestHost;
 use serde_json::json;
 
 /// What a closed core answers.

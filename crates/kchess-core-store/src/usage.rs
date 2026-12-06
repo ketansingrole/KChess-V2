@@ -197,9 +197,9 @@ use kchess_contracts::types::UsageKind;
 
 pub use kchess_core_base::meter::{Meter, Unmetered};
 
-/// Tests: every count, as `{ account, category, requests, bytes }`. Built always, as
-/// `test_host` is: behind a feature, the services' tests built the store and every crate above it
-/// a second time.
+/// Tests: every count, as `{ account, category, requests, bytes }`. Built always: behind a
+/// feature of the store's own, the services' tests built the store and every crate above it a
+/// second time (`ARCHITECTURE.md`).
 #[doc(hidden)]
 #[derive(Default)]
 pub struct UsageLog(Mutex<Vec<Value>>);

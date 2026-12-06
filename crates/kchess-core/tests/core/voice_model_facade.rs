@@ -4,8 +4,8 @@
 
 use std::io::{Cursor, Write};
 
-use kchess_core::test_host::TestHost;
 use kchess_core::{Config, Core, TestSwitches, TestVoiceModel};
+use kchess_core_base::test_host::TestHost;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 

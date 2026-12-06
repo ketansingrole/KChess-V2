@@ -29,7 +29,7 @@ use crate::usage::{Meter, Unmetered};
 use kchess_contracts::error::{CoreError, ErrorKind, Result};
 
 /// A request may take this long to answer (its headers, and its body unless it is a stream).
-pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_ACTIVE: usize = 2;
 /// The position lookups run side by side: the explorer answers each in a moment.
 const MAX_LOOKUPS: usize = 16;
@@ -43,6 +43,7 @@ const MIN_COOLDOWN: Duration = Duration::from_secs(1);
 
 /// Which kind of request this is: how it is admitted and how long its answer may take.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub enum Lane {
     /// A game action (move, resign, abort, takeback, draw, claim, berserk): it goes before the
     /// rest, and waits out only a cooldown an action of its kind caused.
@@ -76,6 +77,7 @@ impl Lane {
 /// Who a request is counted against: the account (lowercase), the kind, and the account's epoch
 /// when the work started.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct Usage {
     pub account: String,
     pub kind: UsageKind,
@@ -244,7 +246,7 @@ fn millis(duration: Duration) -> i64 {
 use crate::tasks::lock;
 
 /// A request Lichess did not answer within its deadline.
-pub fn timed_out() -> CoreError {
+pub(crate) fn timed_out() -> CoreError {
     CoreError::new("Lichess didn’t answer in time.").with_kind(ErrorKind::TimedOut)
 }
 
@@ -386,6 +388,7 @@ impl Policy {
     }
 
     /// Traffic still arriving for these accounts is no longer counted.
+    #[doc(hidden)]
     pub fn forget_usage(&self, accounts: &[String]) {
         let mut accounting = lock(&self.accounting);
         for name in accounts {
@@ -411,6 +414,7 @@ impl Policy {
     /// Admit `request` in `lane` under the lanes, the cooldown and the deadline, and count it
     /// against `usage`. `cancel` ends the wait, the request and (for a stream) the body hand-off,
     /// with an abort.
+    #[doc(hidden)]
     pub async fn send(
         self: &Arc<Self>,
         request: reqwest::Request,

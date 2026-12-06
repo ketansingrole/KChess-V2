@@ -10,8 +10,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kchess_core::test_host::TestHost;
 use kchess_core::{Config, Core};
+use kchess_core_base::test_host::TestHost;
 use kchess_core_engine::engine::scheduler::default_budget;
 use serde_json::{Value, json};
 

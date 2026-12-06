@@ -309,6 +309,7 @@ impl Spectator {
         Spectator::with_timing(lichess, sink, LineUpTiming::default())
     }
 
+    #[doc(hidden)]
     pub fn with_timing(
         lichess: Arc<Lichess>,
         sink: Arc<dyn WatchSink>,
@@ -325,11 +326,13 @@ impl Spectator {
     }
 
     /// Stops the running watch; its frames and states are no longer reported.
+    #[doc(hidden)]
     pub fn stop(&self) {
         self.inner.stop();
     }
 
     /// Ends `session` if it is still the running one; a newer watch carries on.
+    #[doc(hidden)]
     pub fn stop_session(&self, session: u64) {
         let mut control = lock(&self.inner.control);
         if control.session != session {

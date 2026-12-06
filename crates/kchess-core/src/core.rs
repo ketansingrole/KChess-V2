@@ -383,6 +383,7 @@ impl Core {
 
     /// Run one method of `CoreApi`, or `host.reply` (a host's answer to a capability request).
     /// Unknown methods and malformed arguments are errors.
+    #[doc(hidden)]
     pub async fn call(&self, method: &str, args: Vec<Value>) -> Result<Value> {
         self.call_as(APP, method, args).await
     }
@@ -412,6 +413,7 @@ impl Core {
 
     /// The frontend that embeds this core, with the host requests it can answer: the others are
     /// refused rather than sent to it (an embedded command line has no window to focus).
+    #[doc(hidden)]
     pub fn embedded_by(&self, info: ClientInfo) {
         self.connections.set_app(info);
         self.report_alert_owner();
@@ -476,6 +478,7 @@ impl Core {
     }
 
     /// A frontend's answer to the host request `id` (`host:request`).
+    #[doc(hidden)]
     pub fn host_reply(&self, id: u64, reply: HostReply) -> Result<()> {
         // The services were stopped and the profile released: a late reply must not restart
         // them.

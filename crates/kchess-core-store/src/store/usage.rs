@@ -42,6 +42,7 @@ pub(crate) fn reset_usage(db: &Connection) -> Result<()> {
 
 /// The database part of the usage report: per-account totals and kinds, the storage each account
 /// occupies in games and cached responses, and the earliest counting time.
+#[doc(hidden)]
 pub fn usage_report(ctx: &StoreContext) -> Result<UsageReport> {
     let db = ctx.db;
     let mut report = UsageReport::default();

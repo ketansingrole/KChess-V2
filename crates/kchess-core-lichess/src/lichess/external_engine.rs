@@ -17,9 +17,7 @@ use super::policy::Lane;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{LichessEngine, UsageKind};
 // The protocol's shapes, below both this client and the engines that serve and use them.
-pub use kchess_core_base::external_engine::{
-    Acquired, Analysed, AnalysedPv, ExternalEngineHost, Work,
-};
+use kchess_core_base::external_engine::{Acquired, Analysed, ExternalEngineHost, Work};
 
 /// An engine as Lichess sends it. Its client secret lets anyone holding it request analysis, so
 /// it stays in the core.
@@ -214,7 +212,7 @@ impl EngineHost {
 
     /// Streams the search's UCI output for request `id` as `body` yields it. Ends when the body
     /// does, or when Lichess closes the request because the asker went away.
-    pub async fn submit(
+    pub(crate) async fn submit(
         &self,
         id: &str,
         body: reqwest::Body,
@@ -235,7 +233,7 @@ impl EngineHost {
 
     /// Analyses `work` with registered engine `id`, handing each report to `on_report` until the
     /// search ends or `cancel` stops it.
-    pub async fn analyse(
+    pub(crate) async fn analyse(
         &self,
         id: &str,
         client_secret: &str,

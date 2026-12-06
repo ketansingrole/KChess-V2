@@ -14,7 +14,9 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+#[doc(hidden)]
 pub use kchess_contracts::types::VoiceWord;
+#[doc(hidden)]
 pub use kchess_contracts::voice::{Heard, Utterance};
 use kchess_voice::protocol::Recognized;
 use kchess_voice::protocol::{self, Answer, Grammar, MAX_LINE, MAX_PAYLOAD, Tag};
@@ -96,6 +98,7 @@ impl VoiceRecognizer {
     }
 
     /// Shorter bounds for model loading and for each request (tests).
+    #[doc(hidden)]
     pub fn with_deadlines(mut self, startup: Duration, request: Duration) -> Self {
         self.startup_deadline = startup;
         self.request_deadline = request;

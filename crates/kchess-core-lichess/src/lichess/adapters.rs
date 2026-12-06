@@ -15,6 +15,7 @@ use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{LichessGame, StoredReview};
 
 /// `LichessStore` over `kchess.db`.
+#[doc(hidden)]
 pub struct DbLichessStore {
     database: Arc<Database>,
 }
