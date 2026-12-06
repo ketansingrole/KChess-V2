@@ -12,11 +12,11 @@ use kchess_contracts::calls;
 use kchess_contracts::types::{EngineStatus, ReviewAuto, ReviewPause, ReviewStatus, Settings};
 
 use super::{SettingsPage, choice, info};
-use crate::assets::icon;
 use crate::core::AppCore;
 use crate::reviews::ReviewHandle;
 use crate::theme::Palette;
 use crate::widgets::{self, Look};
+use kchess_ui::icon;
 
 /// Which games are reviewed automatically.
 /// What a Stockfish download takes: an archive of about 50 MB and the program it unpacks.
@@ -49,7 +49,7 @@ fn source(settings: &Settings, status: Option<&EngineStatus>) -> Source {
 }
 
 /// Which Stockfish is in use, in words; empty until it is found ready.
-pub fn engine_name(status: Option<&EngineStatus>) -> String {
+pub(crate) fn engine_name(status: Option<&EngineStatus>) -> String {
     let Some(status) = status.filter(|status| status.ready) else {
         return String::new();
     };
@@ -116,7 +116,7 @@ impl SettingsPage {
 
     /// Set the engine path, then check the engine once the core has it; `chosen` says when a
     /// chosen file did not start as an engine.
-    fn set_engine_path(
+    pub(crate) fn set_engine_path(
         &mut self,
         path: String,
         chosen: bool,
@@ -156,12 +156,6 @@ impl SettingsPage {
             .ok();
         })
         .detach();
-    }
-
-    /// Use the engine at `path`, as a Use button does.
-    #[cfg(test)]
-    pub(crate) fn use_engine(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
-        self.set_engine_path(path, false, window, cx);
     }
 
     /// Any file may be picked; the core trusts it as an engine path.

@@ -223,13 +223,13 @@ fn stepping_through_moves_never_asks_the_system_about_the_microphone(
 ) {
     let mut app = analysis(cx);
     import(&mut app, "1. e4 e5 2. Nf3 *");
-    let before = crate::microphone::host_reads();
+    let before = kchess_ui_board::microphone::host_reads();
     for key in ["left", "left", "right", "home", "end"] {
         app.press(key);
     }
     assert_eq!(selected(&mut app, "e2e4 e7e5 g1f3"), Some(true));
     assert_eq!(
-        crate::microphone::host_reads() - before,
+        kchess_ui_board::microphone::host_reads() - before,
         0,
         "frames drawn while stepping asked the system about the microphone"
     );

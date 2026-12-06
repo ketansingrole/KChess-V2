@@ -23,12 +23,7 @@ pub fn init(cx: &mut App) {
         .notification
         .placement = gpui_kit::Anchor::BottomRight;
     // The crates' alerts (a broadcast round starting) are shown and kept as the app's are.
-    kchess_ui_app::notifications::set_announcer(
-        |announcement, cx| {
-            announce(announcement, cx);
-        },
-        cx,
-    );
+    kchess_ui_app::notifications::set_announcer(announce, cx);
     if through_gpui() {
         identify(cx);
         // Not from a test run, which would change the shortcuts of whoever runs it.
@@ -495,16 +490,8 @@ pub fn challenge(id: &str, title: &str, body: &str, cx: &mut App) -> Outcome {
     alert(announcement, Some((tag, actions)), cx)
 }
 
-/// Why an alert was not shown, or how it was.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Outcome {
-    InApp,
-    System,
-    Disabled,
-    CategoryOff,
-    WindowState,
-    Redundant,
-}
+// Why an alert was not shown, or how it was, as the crates' alerts say too.
+pub use kchess_ui_app::notifications::Outcome;
 
 /// The Settings switch for each kind; a test follows only the master switch.
 fn category(settings: &Settings, kind: NotificationKind) -> bool {

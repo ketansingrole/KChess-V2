@@ -28,7 +28,7 @@ them 2pt low. `set_traffic_light_centre` (declared in `gpui-pre`, `Window::set_t
 takes the line their middle goes on instead. `move_traffic_light` then puts their top at that line
 less half the live buttons' height, on a whole device pixel (`centred_button_top`), on every
 layout pass, so it holds on any macOS and at any interface size. The app calls it from
-`apps/gpui/src/interface_zoom.rs`.
+`crates/kchess-ui-nav/src/interface_zoom.rs`.
 
 `rg "KChess patch" vendor/gpui-pre-macos` lists the changed lines. When GPUI is updated, take the new
 release's crate and apply them again, unless it has learned typed replies of its own.

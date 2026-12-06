@@ -20,7 +20,7 @@ use futures::StreamExt as _;
 use gpui_kit::*;
 use kchess_background::{autostart, tray};
 use kchess_contracts::Level;
-use kchess_contracts::types::{ChallengeDirection, CloseAction};
+use kchess_contracts::types::ChallengeDirection;
 use kchess_ui_nav::page::PageTab as _;
 
 use crate::log::ResultExt as _;
@@ -106,26 +106,9 @@ pub fn init(cx: &mut App) {
     refresh(cx);
 }
 
-/// Whether closing the last window with `action` keeps KChess running, `tray` its icon shown:
-/// as chosen, by default as the platform's apps do (macOS keeps them running), and on Windows
-/// and Linux only while the icon shows it runs.
-pub fn keeps_running_with(action: CloseAction, tray: bool) -> bool {
-    let background = match action {
-        CloseAction::Background => true,
-        CloseAction::Quit => false,
-        CloseAction::Default => cfg!(target_os = "macos"),
-    };
-    background && (cfg!(target_os = "macos") || tray)
-}
-
-/// The close choice Settings shows for `action`: the default as the platform takes it.
-pub fn chosen(action: CloseAction) -> CloseAction {
-    match action {
-        CloseAction::Default if cfg!(target_os = "macos") => CloseAction::Background,
-        CloseAction::Default => CloseAction::Quit,
-        chosen => chosen,
-    }
-}
+// What closing the window does and opening at login as Settings chooses them, which Settings
+// shows too (`kchess_ui_app::background`).
+pub use kchess_ui_app::background::{keeps_running_with, opens_at_login_here};
 
 /// Whether the icon shows now.
 pub fn tray_shown(cx: &App) -> bool {
@@ -153,12 +136,6 @@ pub fn starts_hidden(cx: &App) -> bool {
 
 fn started_at_login() -> bool {
     !cfg!(test) && std::env::args_os().skip(1).any(|arg| arg == QUIET)
-}
-
-/// Whether this build can open at login: the App Store's sandbox keeps it from writing the
-/// login entry.
-pub fn opens_at_login_here() -> bool {
-    !kchess_host::app_store()
 }
 
 /// The settings or what the menu lists changed: show the icon, its menu and the login entry as
@@ -579,27 +556,7 @@ pub fn pick(label: &str, under: Option<&str>, cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    use super::{CloseAction, QUIET, chosen, keeps_running_with, login_entry};
-
-    /// Quit always quits; keeping running needs the icon on Windows and Linux, where nothing
-    /// else would show KChess runs; by default macOS keeps running and the others quit.
-    #[test]
-    fn closing_keeps_running_only_where_something_shows_it() {
-        assert!(!keeps_running_with(CloseAction::Quit, true));
-        assert!(keeps_running_with(CloseAction::Background, true));
-        let mac = cfg!(target_os = "macos");
-        assert_eq!(keeps_running_with(CloseAction::Background, false), mac);
-        assert_eq!(keeps_running_with(CloseAction::Default, true), mac);
-        assert_eq!(keeps_running_with(CloseAction::Default, false), mac);
-        assert_eq!(
-            chosen(CloseAction::Default),
-            if mac {
-                CloseAction::Background
-            } else {
-                CloseAction::Quit
-            }
-        );
-    }
+    use super::{QUIET, login_entry};
 
     /// The login entry starts this executable quietly; a development build's has its own name.
     #[test]
