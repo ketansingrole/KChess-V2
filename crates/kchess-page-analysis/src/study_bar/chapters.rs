@@ -1,0 +1,425 @@
+//! The open study's chapters: showing another, adding, renaming, duplicating, moving and
+//! deleting them, here or on Lichess.
+
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::notification::Notification;
+use gpui_kit::*;
+
+use super::StudyBar;
+use crate::AnalysisPage;
+use crate::name_dialog::NameDialog;
+use kchess_contracts::types::{StudyChapter, StudyCommand};
+
+impl StudyBar {
+    /// Show another chapter once the board's edits are saved: a save another window's change
+    /// refused keeps them on the board as an unsaved copy instead of losing them.
+    #[doc(hidden)]
+    pub fn select_chapter(&mut self, chapter: String, cx: &mut Context<Self>) {
+        let Some(analysis) = self.analysis.upgrade() else {
+            return;
+        };
+        let study = analysis.read(cx).study_id().to_string();
+        let from = analysis.read(cx).chapter_id().to_string();
+        if from == chapter {
+            return;
+        }
+        let flushed = analysis.update(cx, |analysis, cx| analysis.flush_study(cx));
+        cx.spawn(async move |this, cx| {
+            let saved = flushed.await;
+            this.update(cx, |this, cx| {
+                // The board moved on meanwhile, or its save was refused: it stays as it is.
+                let still = {
+                    let board = analysis.read(cx);
+                    board.study_id() == study && board.chapter_id() == from
+                };
+                if saved.is_err() || !still {
+                    return;
+                }
+                this.chapter_error = analysis
+                    .update(cx, |analysis, cx| {
+                        analysis.open_study(&study, Some(&chapter), cx)
+                    })
+                    .err();
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Run a chapter command once the board's edits are saved, then show the chapter it names.
+    fn chapter_command(
+        &mut self,
+        command: StudyCommand,
+        dialog: Option<Entity<NameDialog>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(analysis) = self.analysis.upgrade() else {
+            return;
+        };
+        let study = analysis.read(cx).study_id().to_string();
+        let flushed = analysis.update(cx, |analysis, cx| analysis.flush_study(cx));
+        let navigation = analysis.read(cx).navigation();
+        let library = Self::library(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let outcome = async {
+                flushed.await?;
+                let answer = this
+                    .update(cx, |_, cx| library.read(cx).command(command))
+                    .map_err(|_| "The analysis board closed".to_string())?;
+                answer.await
+            }
+            .await;
+            this.update_in(cx, |this, window, cx| match outcome {
+                Ok(result) => {
+                    library.update(cx, |library, cx| {
+                        library.apply(&result);
+                        cx.notify();
+                    });
+                    // A board that moved on meanwhile (another study, a position) stays as it
+                    // is: the copy or the new chapter is in the study, not opened over the board.
+                    let still = analysis.read(cx).navigation() == navigation;
+                    if let Some(id) = result.id.as_deref().filter(|_| still) {
+                        this.chapter_error = analysis
+                            .update(cx, |analysis, cx| analysis.open_study(&study, Some(id), cx))
+                            .err();
+                    }
+                    if dialog.is_some() {
+                        window.close_dialog(cx);
+                    }
+                    cx.notify();
+                }
+                Err(cause) => match &dialog {
+                    Some(dialog) => dialog.update(cx, |dialog, cx| dialog.fail(cause, cx)),
+                    None => {
+                        this.chapter_error = Some(cause);
+                        cx.notify();
+                    }
+                },
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub(super) fn add_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let bar = cx.entity().downgrade();
+        let Some((study, _)) = self.open(cx) else {
+            return;
+        };
+        NameDialog::open(
+            "Add chapter",
+            "",
+            "Add",
+            window,
+            cx,
+            move |name, dialog, window, cx| {
+                let command = StudyCommand::AddChapter {
+                    id: study.id.clone(),
+                    name,
+                };
+                bar.update(cx, |bar, cx| {
+                    bar.chapter_command(command, Some(dialog), window, cx)
+                })
+                .ok();
+            },
+        );
+    }
+
+    pub(super) fn rename_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((study, chapter)) = self.open(cx) else {
+            return;
+        };
+        let current = study
+            .chapter(&chapter)
+            .map(|entry| entry.name.clone())
+            .unwrap_or_default();
+        crate::studies::ask_name(
+            "Rename chapter",
+            &current,
+            "Save",
+            window,
+            cx,
+            move |name| StudyCommand::RenameChapter {
+                id: study.id.clone(),
+                chapter_id: chapter.clone(),
+                name,
+            },
+        );
+    }
+
+    #[doc(hidden)]
+    pub fn duplicate_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((study, chapter)) = self.open(cx) else {
+            return;
+        };
+        let command = StudyCommand::DuplicateChapter {
+            id: study.id.clone(),
+            chapter_id: chapter,
+        };
+        self.chapter_command(command, None, window, cx);
+    }
+
+    /// Move the chapter shown one place earlier (`-1`) or later (`1`); it stays open.
+    pub(super) fn move_chapter(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((study, chapter)) = self.open(cx) else {
+            return;
+        };
+        let ids: Vec<String> = crate::studies::chapter_items(&study)
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        let Some(index) = ids.iter().position(|id| *id == chapter) else {
+            return;
+        };
+        let Some(to) = index.checked_add_signed(by).filter(|to| *to < ids.len()) else {
+            return;
+        };
+        let command = StudyCommand::MoveChapter {
+            id: study.id.clone(),
+            chapter_id: chapter,
+            index: to as u32,
+        };
+        self.chapter_command(command, None, window, cx);
+    }
+
+    /// Asks before deleting the chapter shown on Lichess and here: there is no Undo.
+    pub(super) fn ask_remove_cloud_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((study, chapter)) = self.open(cx) else {
+            return;
+        };
+        let name = study
+            .chapter(&chapter)
+            .map(|chapter| chapter.name.clone())
+            .unwrap_or_default();
+        let bar = cx.entity().downgrade();
+        crate::widgets::confirm_danger(
+            window,
+            cx,
+            "Delete this chapter on Lichess?",
+            format!("“{name}” will be deleted from the study on Lichess and on this computer."),
+            "Delete",
+            move |window, cx| {
+                bar.update(cx, |bar, cx| bar.remove_cloud_chapter(window, cx))
+                    .ok();
+            },
+        );
+    }
+
+    /// Deletes the chapter shown on Lichess, then here; the study stays linked.
+    fn remove_cloud_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(analysis) = self.analysis.upgrade() else {
+            return;
+        };
+        let Some((study, chapter)) = self.open(cx) else {
+            return;
+        };
+        let (id, account) = (
+            study.id.clone(),
+            study.cloud.map(|cloud| cloud.account).unwrap_or_default(),
+        );
+        // The board's edits are saved first: the chapter's are the person's to lose, not the
+        // others'.
+        let closed = analysis.update(cx, |analysis, cx| analysis.close_study(cx));
+        let library = Self::library(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            if !closed.await {
+                this.update(cx, |this, cx| {
+                    this.chapter_error = analysis.read(cx).study_error().map(str::to_string);
+                    cx.notify();
+                })
+                .ok();
+                return;
+            }
+            // The board the chapter left: reopened on the study only while it stays so.
+            let emptied = analysis.read_with(cx, |analysis, _| analysis.empty_board());
+            let Ok(deleted) = this.update(cx, |_, cx| {
+                cx.global::<crate::core::AppCore>().request(
+                    kchess_contracts::calls::DeleteCloudChapter {
+                        id: kchess_contracts::check::LibraryId(id.clone()),
+                        chapter: kchess_contracts::check::LibraryId(chapter.clone()),
+                    },
+                )
+            }) else {
+                return;
+            };
+            let deleted = deleted.await;
+            this.update_in(cx, |this, _, cx| {
+                let next = match deleted {
+                    Ok(kchess_contracts::types::Reply::Done(result)) => {
+                        library.update(cx, |library, cx| {
+                            library.apply(&result);
+                            cx.notify();
+                        });
+                        result.id
+                    }
+                    Ok(kchess_contracts::types::Reply::NeedsReconnect) => {
+                        this.chapter_error =
+                            Some(format!("Connect @{account} again to allow study access"));
+                        Some(chapter.clone())
+                    }
+                    Err(cause) => {
+                        this.chapter_error =
+                            Some(kchess_ui_app::loading::failure("studies", &cause));
+                        Some(chapter.clone())
+                    }
+                };
+                // Another game opened, moves entered or details typed while Lichess answered:
+                // the board keeps them. The study once opened over them.
+                let untouched = emptied.is_some() && analysis.read(cx).empty_board() == emptied;
+                if untouched {
+                    let opened = analysis.update(cx, |analysis, cx| {
+                        analysis.open_study(&id, next.as_deref(), cx)
+                    });
+                    if let Err(cause) = opened {
+                        this.chapter_error = Some(cause);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Delete the chapter shown: the board lets go of it first, so a pending save cannot bring it
+    /// back; the next chapter opens, or this one again when it could not be deleted. The notice's
+    /// Undo puts the chapter back where it was and opens it.
+    pub(super) fn remove_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(analysis) = self.analysis.upgrade() else {
+            return;
+        };
+        let Some((study, chapter)) = self.open(cx) else {
+            return;
+        };
+        let id = study.id;
+        let closed = analysis.update(cx, |analysis, cx| analysis.close_study(cx));
+        let library = Self::library(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            if !closed.await {
+                this.update(cx, |this, cx| {
+                    this.chapter_error = analysis.read(cx).study_error().map(str::to_string);
+                    cx.notify();
+                })
+                .ok();
+                return;
+            }
+            // The chapter as the board left it, and its place, for Undo.
+            let Ok((answer, removed)) = this.update(cx, |_, cx| {
+                let library = library.read(cx);
+                let removed = library.study(&id).and_then(|study| {
+                    let index = study
+                        .chapters
+                        .iter()
+                        .position(|entry| entry.id == chapter)?;
+                    Some((index, study.chapters[index].clone()))
+                });
+                let answer = library.command(StudyCommand::RemoveChapter {
+                    id: id.clone(),
+                    chapter_id: chapter.clone(),
+                });
+                (answer, removed)
+            }) else {
+                return;
+            };
+            let result = answer.await;
+            this.update_in(cx, |this, window, cx| {
+                let next = match &result {
+                    Ok(result) => {
+                        library.update(cx, |library, cx| {
+                            library.apply(result);
+                            cx.notify();
+                        });
+                        if let Some((index, removed)) = removed.clone() {
+                            Self::offer_undo_remove(
+                                (&library, &analysis),
+                                id.clone(),
+                                (index, removed),
+                                window,
+                                cx,
+                            );
+                        }
+                        result.id.clone()
+                    }
+                    Err(cause) => {
+                        this.chapter_error = Some(cause.clone());
+                        Some(chapter.clone())
+                    }
+                };
+                let opened = analysis.update(cx, |analysis, cx| {
+                    analysis.open_study(&id, next.as_deref(), cx)
+                });
+                if let Err(cause) = opened {
+                    this.chapter_error = Some(cause);
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// The notice of a deleted chapter, whose Undo puts it back at `index` and opens it.
+    fn offer_undo_remove(
+        (library, analysis): (&Entity<crate::studies::StudyLibrary>, &Entity<AnalysisPage>),
+        id: String,
+        (index, chapter): (usize, StudyChapter),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let name = chapter.name.clone();
+        let cloud = library
+            .read(cx)
+            .study(&id)
+            .is_some_and(|study| study.cloud.is_some());
+        let note = Notification::new().title(format!("Deleted “{name}”"));
+        let note = if cloud {
+            note.message("The Lichess copy is unchanged")
+        } else {
+            note
+        };
+        let (library, analysis) = (library.clone(), analysis.clone());
+        window.push_notification(
+            crate::widgets::action_notification(
+                note,
+                "undo-delete-chapter",
+                "Undo",
+                move |window, cx| {
+                    let answer = library.read(cx).command(StudyCommand::RestoreChapter {
+                        id: id.clone(),
+                        chapter: chapter.clone(),
+                        index: index as u32,
+                    });
+                    let (library, analysis, id) = (library.clone(), analysis.clone(), id.clone());
+                    window
+                        .spawn(cx, async move |cx| {
+                            let result = answer.await;
+                            cx.update(|window, cx| match result {
+                                Ok(result) => {
+                                    library.update(cx, |library, cx| {
+                                        library.apply(&result);
+                                        cx.notify();
+                                    });
+                                    let chapter = result.id.clone();
+                                    // The board saves the chapter it shows before it changes.
+                                    let opened = analysis.update(cx, |analysis, cx| {
+                                        analysis.open_study(&id, chapter.as_deref(), cx)
+                                    });
+                                    if let Err(cause) = opened {
+                                        window.push_notification(Notification::error(cause), cx);
+                                    }
+                                }
+                                Err(cause) => {
+                                    window.push_notification(Notification::error(cause), cx)
+                                }
+                            })
+                            .ok();
+                        })
+                        .detach();
+                },
+            ),
+            cx,
+        );
+    }
+}
