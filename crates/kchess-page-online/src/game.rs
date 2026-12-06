@@ -11,27 +11,28 @@ use gpui_kit::*;
 use shakmaty::Color;
 
 use super::OnlinePage;
-use crate::assets::icon;
-use crate::game::played::PlayedGame;
-use crate::game::surface::{self, Steps};
-use crate::game::view;
-use crate::online::{OnlineHandle, OnlineState, Phase};
 use crate::play_layout::{PANEL_MAX, PANEL_MIN, panel_style};
 use crate::settings::SettingsHandle;
+use crate::state::{OnlineHandle, OnlineState, Phase};
 use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
 use crate::widgets::{self, KeyboardFocus as _, Side, Tone};
 use kchess_contracts::ErrorKind;
 use kchess_contracts::types::{DeclineReason, OnlineAction, OnlinePhase};
 use kchess_domain::online_game::model::{Model, Offer};
+use kchess_ui::icon;
+use kchess_ui_board::game::played::PlayedGame;
+use kchess_ui_board::game::surface::{self, Steps};
+use kchess_ui_board::game::view;
+use kchess_ui_nav::link::{Link, follow};
 
 /// The player may touch pieces: the game is on, at its last move.
-pub fn can_play(online: &OnlineState) -> bool {
+pub(crate) fn can_play(online: &OnlineState) -> bool {
     online.phase == Phase::Playing && online.view_ply.is_none()
 }
 
 fn action(name: OnlineAction) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
-    move |_, _, cx| crate::online::handle(cx).update(cx, |online, cx| online.action(name, cx))
+    move |_, _, cx| crate::state::handle(cx).update(cx, |online, cx| online.action(name, cx))
 }
 
 /// What the live game's buttons do, for Quick Pick to offer the same.
@@ -114,7 +115,7 @@ fn playing_actions(online: &OnlineState) -> Vec<LiveAction> {
 
 /// Run an action as its button does, if the game still allows it; resigning asks first.
 pub(crate) fn run_live_action(action: LiveAction, window: &mut Window, cx: &mut App) {
-    let online = crate::online::handle(cx);
+    let online = crate::state::handle(cx);
     if !live_actions(online.read(cx)).contains(&action) {
         return;
     }
@@ -140,7 +141,7 @@ pub(crate) fn run_live_action(action: LiveAction, window: &mut Window, cx: &mut 
 
 /// The board turned round, as its button does.
 fn flip(cx: &mut App) {
-    crate::online::handle(cx).update(cx, |online, cx| {
+    crate::state::handle(cx).update(cx, |online, cx| {
         online.flipped = !online.flipped;
         cx.notify();
     });
@@ -154,7 +155,7 @@ fn ask_resign(window: &mut Window, cx: &mut App) {
         "Your opponent will be awarded the win",
         "Resign",
         |_, cx| {
-            crate::online::handle(cx)
+            crate::state::handle(cx)
                 .update(cx, |online, cx| online.action(OnlineAction::Resign, cx));
         },
     );
@@ -164,10 +165,10 @@ fn ask_resign(window: &mut Window, cx: &mut App) {
 /// over the game's page only, once per loss: when the loss arrives while the page is shown, or
 /// when the page is opened on a loss not yet asked about (a game resumed on launch).
 pub(crate) fn connection_lost(window: &mut Window, cx: &mut App) {
-    if crate::shell::current_page(cx) != Some(crate::pages::Page::Online) {
+    if kchess_ui_nav::shell::current_page(cx) != Some(kchess_ui_nav::page::Page::Online) {
         return;
     }
-    let handle = crate::online::handle(cx);
+    let handle = crate::state::handle(cx);
     if handle.read(cx).phase != Phase::Disconnected
         || !handle.update(cx, |online, _| online.mark_alerted())
     {
@@ -192,16 +193,16 @@ pub(crate) fn connection_lost(window: &mut Window, cx: &mut App) {
             .show_cancel(true)
             .on_ok(move |_, window, cx| {
                 match failure {
-                    Failure::Login => crate::shell::open_settings(
-                        crate::pages::settings::Section::Accounts,
+                    Failure::Login => kchess_ui_nav::shell::open_settings(
+                        kchess_ui_nav::sections::Section::Accounts,
                         window,
                         cx,
                     ),
                     Failure::Refused => {
-                        crate::online::handle(cx).update(cx, |online, cx| online.stop(cx));
-                        crate::pages::watch::watch_game(&id, window, cx)
+                        crate::state::handle(cx).update(cx, |online, cx| online.stop(cx));
+                        follow(Link::WatchGame(id.clone()), window, cx)
                     }
-                    _ => crate::online::handle(cx).update(cx, |online, cx| online.reconnect(cx)),
+                    _ => crate::state::handle(cx).update(cx, |online, cx| online.reconnect(cx)),
                 }
                 true
             })
@@ -280,7 +281,7 @@ fn connection_row(label: &'static str, value: String, palette: &Palette) -> Div 
 
 /// Your connection, shown when your connection line is pointed at.
 fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
-    let online = crate::online::handle(cx).read(cx);
+    let online = crate::state::handle(cx).read(cx);
     let stats = ping_stats(&online.latency);
     let points = ping_points(&online.latency);
     let downloaded = crate::accounts::handle(cx)
@@ -372,13 +373,13 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
         ))
         .child(div().text_color(palette.text_muted).child(format!(
             "Measured against lichess.org every {} s",
-            crate::online::PRESENCE_EVERY.as_secs()
+            crate::state::PRESENCE_EVERY.as_secs()
         )))
 }
 
 /// The opponent's connection as Lichess reports it.
 fn opponent_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
-    let online = crate::online::handle(cx).read(cx);
+    let online = crate::state::handle(cx).read(cx);
     let model = online.model();
     let name = model.online_opponent.clone();
     let them = model.opponent_id.to_lowercase();
@@ -497,13 +498,13 @@ fn connection(online: &OnlineState, mine: bool, palette: &Palette) -> Option<Any
 
 impl Steps for OnlinePage {
     fn steps(&self, cx: &App) -> Option<(usize, usize)> {
-        let online = crate::online::handle(cx);
+        let online = crate::state::handle(cx);
         let online = online.read(cx);
         Some((online.ply(), online.moves().len()))
     }
 
     fn step_to(&mut self, ply: usize, _: &mut Window, cx: &mut Context<Self>) {
-        crate::online::handle(cx).update(cx, |online, cx| online.view_ply(ply, cx));
+        crate::state::handle(cx).update(cx, |online, cx| online.view_ply(ply, cx));
     }
 
     fn wheel(&mut self) -> &mut view::Wheel {
@@ -679,7 +680,7 @@ impl OnlinePage {
                         .label("Reconnect")
                         .loading(online.busy)
                         .on_click(|_, _, cx| {
-                            crate::online::handle(cx).update(cx, |online, cx| online.reconnect(cx))
+                            crate::state::handle(cx).update(cx, |online, cx| online.reconnect(cx))
                         }),
                 )
             })
@@ -689,8 +690,8 @@ impl OnlinePage {
                         .primary()
                         .label("Watch")
                         .on_click(move |_, window, cx| {
-                            crate::online::handle(cx).update(cx, |online, cx| online.stop(cx));
-                            crate::pages::watch::watch_game(&id, window, cx)
+                            crate::state::handle(cx).update(cx, |online, cx| online.stop(cx));
+                            follow(Link::WatchGame(id.clone()), window, cx)
                         }),
                 )
             })
@@ -706,8 +707,8 @@ impl OnlinePage {
                         })
                         .label("Account settings")
                         .on_click(|_, window, cx| {
-                            crate::shell::open_settings(
-                                crate::pages::settings::Section::Accounts,
+                            kchess_ui_nav::shell::open_settings(
+                                kchess_ui_nav::sections::Section::Accounts,
                                 window,
                                 cx,
                             )
@@ -720,7 +721,7 @@ impl OnlinePage {
                         .ghost()
                         .label("Find another game")
                         .on_click(|_, _, cx| {
-                            crate::online::handle(cx).update(cx, |online, cx| online.stop(cx))
+                            crate::state::handle(cx).update(cx, |online, cx| online.stop(cx))
                         }),
                 )
             })
@@ -749,7 +750,7 @@ impl OnlinePage {
         let banner = end_banner(online, &status);
         let notices = self.notices(online, model, page, palette);
         let select = move |ply: usize, _: &mut Window, cx: &mut App| {
-            crate::online::handle(cx).update(cx, |online, cx| online.view_ply(ply, cx));
+            crate::state::handle(cx).update(cx, |online, cx| online.view_ply(ply, cx));
         };
         let flip: widgets::ClickHandler = Box::new(move |_, _, cx| flip(cx));
         let actions = self.actions(online, model, cx);
@@ -873,7 +874,7 @@ impl OnlinePage {
     ) -> Vec<AnyElement> {
         let playing = online.phase == Phase::Playing;
         let opponent = model.online_opponent.clone();
-        let now = crate::online::now();
+        let now = crate::state::now();
         let seconds_until = |at: Option<f64>| at.map(|at| ((at - now) / 1000.).ceil().max(0.));
         let first_move_in = seconds_until(model.first_move_by).filter(|_| playing);
         let claim_in = (playing && model.opponent_gone)
@@ -958,8 +959,7 @@ impl OnlinePage {
                             .label("Rematch")
                             .loading(online.busy)
                             .on_click(|_, _, cx| {
-                                crate::online::handle(cx)
-                                    .update(cx, |online, cx| online.rematch(cx))
+                                crate::state::handle(cx).update(cx, |online, cx| online.rematch(cx))
                             }),
                     )
                 })
@@ -970,7 +970,7 @@ impl OnlinePage {
                             .icon(icon("users"))
                             .label("New opponent")
                             .on_click(|_, _, cx| {
-                                crate::online::handle(cx)
+                                crate::state::handle(cx)
                                     .update(cx, |online, cx| online.new_opponent(cx))
                             }),
                     )
@@ -1002,7 +1002,7 @@ impl OnlinePage {
                             .icon(icon("trophy"))
                             .label("Tournament")
                             .on_click(move |_, window, cx| {
-                                crate::pages::tournaments::open_tournament(&tournament, window, cx)
+                                follow(Link::TournamentById(tournament.clone()), window, cx)
                             }),
                     )
                 })
@@ -1013,7 +1013,7 @@ impl OnlinePage {
                         .icon(icon("plus"))
                         .label("New game")
                         .on_click(|_, _, cx| {
-                            crate::online::handle(cx).update(cx, |online, cx| online.stop(cx))
+                            crate::state::handle(cx).update(cx, |online, cx| online.stop(cx))
                         }),
                 )
         }
@@ -1047,7 +1047,7 @@ impl OnlinePage {
 
 /// The finished game on the analysis board, at the move looked at, reviewed (`analyse`).
 fn analyse(window: &mut Window, cx: &mut App) {
-    let online = crate::online::handle(cx).read(cx);
+    let online = crate::state::handle(cx).read(cx);
     let model = online.model();
     let color = online.color();
     let opponent = model.online_opponent.as_str();
@@ -1130,7 +1130,9 @@ fn player_name(
             .aria_label(link.clone())
             .cursor_pointer()
             .pressable_link()
-            .on_click(move |_, window, cx| crate::pages::players::open_player(&link, window, cx))
+            .on_click(move |_, window, cx| {
+                kchess_ui_board::player_search::open_player(&link, window, cx)
+            })
             .child(name)
             .into_any_element()
     } else {
@@ -1145,7 +1147,7 @@ fn turn_line(online: &OnlineState, model: &Model, reviewing: bool) -> widgets::S
     if reviewing {
         let last = moves.len();
         widgets::StatusBanner::reviewing(move |_, _, cx| {
-            crate::online::handle(cx).update(cx, |online, cx| online.view_ply(last, cx));
+            crate::state::handle(cx).update(cx, |online, cx| online.view_ply(last, cx));
         })
     } else {
         let turn = view::turn(view::position_at(setup, &moves, moves.len()).as_ref());
@@ -1281,7 +1283,7 @@ fn rematch_notice(online: &OnlineState, palette: &Palette) -> Option<AnyElement>
                     .label("Accept")
                     .on_click(move |_, _, cx| {
                         let challenge = accept.clone();
-                        crate::online::handle(cx)
+                        crate::state::handle(cx)
                             .update(cx, |online, cx| online.accept(&challenge, cx).detach())
                     })
                     .into_any_element(),
@@ -1291,7 +1293,7 @@ fn rematch_notice(online: &OnlineState, palette: &Palette) -> Option<AnyElement>
                     .label("Decline")
                     .on_click(move |_, _, cx| {
                         let challenge = decline.clone();
-                        crate::online::handle(cx).update(cx, |online, cx| {
+                        crate::state::handle(cx).update(cx, |online, cx| {
                             online.decline(&challenge, DeclineReason::Generic, cx)
                         })
                     })
@@ -1368,7 +1370,7 @@ fn live_row(online: &OnlineState, live: &[LiveAction]) -> Div {
                     .icon(icon("x"))
                     .label("Close game")
                     .on_click(|_, _, cx| {
-                        crate::online::handle(cx).update(cx, |online, cx| online.stop(cx))
+                        crate::state::handle(cx).update(cx, |online, cx| online.stop(cx))
                     }),
             )
         })

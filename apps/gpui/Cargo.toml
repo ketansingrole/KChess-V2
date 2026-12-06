@@ -63,6 +63,8 @@ kchess-page-friends.workspace = true
 kchess-page-home.workspace = true
 # The Over the board page (`crates/kchess-page-local`).
 kchess-page-local.workspace = true
+# The Play on Lichess page and the live game the whole app reads (`crates/kchess-page-online`).
+kchess-page-online.workspace = true
 # The Openings page (`crates/kchess-page-openings`).
 kchess-page-openings.workspace = true
 # The Players page (`crates/kchess-page-players`).
@@ -84,7 +86,6 @@ kchess-background.workspace = true
 # Pinned: a newer gpui-kit requires a newer gpui-pre than the patched copy in vendor/gpui-pre
 # (Cargo.toml [patch.crates-io]); rebase that patch before moving it.
 gpui-kit = "=0.12.0"
-serde.workspace = true
 serde_json.workspace = true
 shakmaty.workspace = true
 # The runtime the core's client runs on (`kchess_client::core_runtime`).
@@ -174,6 +175,8 @@ kchess-page-friends = { workspace = true, features = ["test-support"] }
 kchess-page-home = { workspace = true, features = ["test-support"] }
 # The Over the board page's turned faces and saved game, which the end-to-end tests read.
 kchess-page-local = { workspace = true, features = ["test-support"] }
+# The Play on Lichess page, built as the end-to-end tests drive it.
+kchess-page-online = { workspace = true, features = ["test-support"] }
 # The Openings page's description and popularity, which the end-to-end tests set.
 kchess-page-openings = { workspace = true, features = ["test-support"] }
 # The Players page's player open, Chess.com record and notes, which the end-to-end tests read.

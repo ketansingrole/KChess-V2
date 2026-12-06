@@ -1,0 +1,42 @@
+[package]
+name = "kchess-page-online"
+description = "KChess's Play on Lichess page over GPUI: a seek, a challenge or a correspondence game, the challenges and games in progress, Lichess's bots and a game link, and the live game on the board with its clocks, offers, actions and chat; and the live game itself, which the whole app reads."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The board's test support, as the app's end-to-end tests build the page with it.
+test-support = ["kchess-ui-board/test-support"]
+
+[dependencies]
+kchess-ui-app.workspace = true
+kchess-ui-board.workspace = true
+kchess-contracts.workspace = true
+kchess-domain.workspace = true
+kchess-games.workspace = true
+kchess-ui-nav.workspace = true
+kchess-ui.workspace = true
+# The game asked for, checked as its contract type (`serde_json::to_value`), and a challenge's
+# time control as Lichess sent it (`serde_json::Number`).
+serde.workspace = true
+serde_json.workspace = true
+shakmaty.workspace = true
+futures = "0.3"
+# Pinned with the app's (apps/gpui/Cargo.toml).
+gpui-kit = "=0.12.0"
+kchess-hack = { version = "0.1", path = "../kchess-hack" }
+
+[dev-dependencies]
+# Headless windows for the tests (`#[gpui_kit::test]`).
+gpui-kit = { version = "=0.12.0", features = ["test-support"] }
+# A real core over a fresh profile, Settings, the theme and a window, for the live game's tests
+# (`kchess_ui_board::testing::Started::bare`).
+kchess-ui-app = { workspace = true, features = ["test-support"] }
+kchess-ui-board = { workspace = true, features = ["real-core"] }
+# A stand-in Lichess (`kchess_testkit::Server`).
+kchess-testkit.workspace = true
+
+[lints]
+workspace = true
