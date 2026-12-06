@@ -1052,43 +1052,67 @@ fn going_berserk_sounds(cx: &mut gpui_kit::TestAppContext) {
 /// it was drawn; it is now as the lines come and as it opens.
 #[gpui_kit::test]
 fn the_chat_counts_what_came_while_it_was_closed(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, _lichess) = in_a_game(cx);
-    let unread = |app: &mut Harness| {
-        app.with_window(|_, cx| {
-            crate::shell::view::<crate::pages::online::OnlinePage>(cx)
-                .expect("the page")
-                .read(cx)
-                .chat_unread_now(cx)
-        })
-    };
+    let (mut app, lichess) = in_a_game(cx);
     app.find("chat-toggle");
-    say(&mut app, "Opponent", "Good luck");
+    say(&mut app, &lichess, "Opponent", "Good luck");
     let me = app.with_window(|_, cx| crate::online::handle(cx).read(cx).account().to_string());
-    say(&mut app, &me, "You too");
+    say(&mut app, &lichess, &me, "You too");
     assert_eq!(unread(&mut app), 1, "the opponent's line, not mine");
     app.click("chat-toggle");
     assert_eq!(unread(&mut app), 0, "opened");
-    say(&mut app, "Opponent", "Have fun!");
+    say(&mut app, &lichess, "Opponent", "Have fun!");
     assert_eq!(unread(&mut app), 0, "seen as it came");
     app.click("chat-toggle");
     assert_eq!(unread(&mut app), 0, "closed, what was seen stays read");
-    say(&mut app, "Opponent", "Well played");
+    say(&mut app, &lichess, "Opponent", "Well played");
     assert_eq!(unread(&mut app), 1);
 }
 
-/// `user` says `text` in the players' room, as the game's stream brings it.
-fn say(app: &mut Harness, user: &str, text: &str) {
-    use kchess_contracts::types::ChatRoom;
-    use kchess_domain::online_game::model::ChatEntry;
+/// The lines said before the game's board stream opened come with the chat's read as it opens,
+/// and count as unread. The game shows before its stream opens, and the stream's first message
+/// reads the chat again: on Windows under Stress (2026-12-06) it came after
+/// `the_chat_counts_what_came_while_it_was_closed` had said its lines, which the test had put on
+/// the app's chat alone, and Lichess's answer, without them, rightly took them away. Lines are
+/// said through the stand-in now, which keeps them as Lichess does.
+#[gpui_kit::test]
+fn lines_said_before_the_games_stream_opens_count_unread(cx: &mut gpui_kit::TestAppContext) {
+    let (mut app, lichess) = Harness::signed_in(cx, false);
+    app.wait_for("the event stream to open", |_, cx| listening(cx, &lichess));
+    let me = lichess.lock().username.clone();
+    lichess.say("Opponent", "Good luck");
+    lichess.say(&me, "You too");
+    lichess.start_game();
+    app.find("chat-toggle");
+    app.wait_for("the chat's read", |_, cx| said(cx).len() == 2);
+    assert_eq!(unread(&mut app), 1, "the opponent's line, not mine");
+}
+
+/// How many of the opponent's lines the chat's bar counts unread.
+fn unread(app: &mut Harness) -> usize {
     app.with_window(|_, cx| {
-        let line = ChatEntry {
-            user: Some(user.to_string()),
-            text: Some(text.to_string()),
-            room: ChatRoom::Player,
-        };
-        crate::online::handle(cx).update(cx, |online, cx| online.hear_chat(line, cx));
-    });
-    app.settle();
+        crate::shell::view::<crate::pages::online::OnlinePage>(cx)
+            .expect("the page")
+            .read(cx)
+            .chat_unread_now(cx)
+    })
+}
+
+/// The chat's lines on the board, by their text.
+fn said(cx: &gpui_kit::App) -> Vec<Option<String>> {
+    crate::online::handle(cx)
+        .read(cx)
+        .model()
+        .chat
+        .iter()
+        .map(|line| line.text.clone())
+        .collect()
+}
+
+/// `user` says `text` in the players' room, on Lichess: its game stream brings it to the board.
+fn say(app: &mut Harness, lichess: &Handle, user: &str, text: &str) {
+    let heard = app.with_window(|_, cx| said(cx).len());
+    lichess.say(user, text);
+    app.wait_for("the line on the board", |_, cx| said(cx).len() > heard);
 }
 
 /// The lines the stream brought after the chat was read, before Lichess answered the read, stay
@@ -1104,19 +1128,12 @@ fn lines_said_before_the_chats_read_answers_stay(cx: &mut gpui_kit::TestAppConte
     lichess.start_game();
     app.find("online-abort");
     app.wait_for("the chat's read", |_, _| read.held() > 0);
-    say(&mut app, "Opponent", "Good luck");
+    say(&mut app, &lichess, "Opponent", "Good luck");
     let me = app.with_window(|_, cx| crate::online::handle(cx).read(cx).account().to_string());
-    say(&mut app, &me, "You too");
+    say(&mut app, &lichess, &me, "You too");
     read.release();
     app.holds_for_a_while("the lines said before the read answered", |_, cx| {
-        let said: Vec<Option<String>> = crate::online::handle(cx)
-            .read(cx)
-            .model()
-            .chat
-            .iter()
-            .map(|line| line.text.clone())
-            .collect();
-        said == [Some("Good luck".into()), Some("You too".into())]
+        said(cx) == [Some("Good luck".into()), Some("You too".into())]
     });
 }
 

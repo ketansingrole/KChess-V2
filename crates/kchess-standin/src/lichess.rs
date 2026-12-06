@@ -116,6 +116,9 @@ pub struct Session {
     /// Black offers a draw or a takeback.
     pub draw_offered: bool,
     pub takeback_offered: bool,
+    /// The game's players' room, as Lichess keeps it: each line `(user, text)`, in order. Its
+    /// chat answers with them all; its board stream sends each as it is said (`Handle::say`).
+    pub chat: Vec<(String, String)>,
     /// The app's writes, in order ("POST /api/board/game/E2eGame1/move/e2e4").
     pub writes: Vec<String>,
     /// The games the account bookmarked, by id: the first two of the showcase's at first.
@@ -194,6 +197,13 @@ impl Handle {
             .events
             .push(json!({ "type": "gameStart", "game": summary(false, None) }));
         session.changed();
+    }
+
+    /// `user` says `text` in the game's players' room: Lichess keeps it, so a read of the chat
+    /// answers with it, and its board stream sends it as a `chatLine`.
+    pub fn say(&self, user: &str, text: &str) {
+        let mut session = self.lock();
+        session.chat.push((user.to_string(), text.to_string()));
     }
 }
 
@@ -1026,11 +1036,11 @@ fn event_stream(session: &Handle, out: &mut TcpStream) -> std::io::Result<()> {
 
 /// The game's board stream: refused, played out by itself, or each new state as it comes.
 fn board_stream(session: &Handle, out: &mut TcpStream) -> std::io::Result<()> {
-    let (first, seen, elsewhere) = {
+    let (first, seen, heard, elsewhere) = {
         let mut session = session.lock();
         session.board_streams += 1;
         let refused = session.elsewhere || session.board_refused;
-        (full(&session), session.version, refused)
+        (full(&session), session.version, session.chat.len(), refused)
     };
     if elsewhere {
         session.lock().refusals += 1;
@@ -1050,7 +1060,9 @@ fn board_stream(session: &Handle, out: &mut TcpStream) -> std::io::Result<()> {
             move |sent| line_game_next(line, sent, since),
         );
     }
-    let mut seen = seen;
+    // The lines said before the stream opened are not sent again: as on Lichess, the chat's read
+    // brings them.
+    let (mut seen, mut heard) = (seen, heard);
     let watched = session.clone();
     stream(
         out,
@@ -1059,6 +1071,12 @@ fn board_stream(session: &Handle, out: &mut TcpStream) -> std::io::Result<()> {
         move || !watched.lock().board_refused,
         move |_| {
             let session = session.lock();
+            if let Some((user, text)) = session.chat.get(heard) {
+                heard += 1;
+                return Some(json!({
+                    "type": "chatLine", "room": "player", "username": user, "text": text,
+                }));
+            }
             (session.version != seen).then(|| {
                 seen = session.version;
                 state(&session)
@@ -1186,6 +1204,15 @@ fn own_account(
 ) -> Option<std::io::Result<()>> {
     let path = request.path();
     Some(match (request.method.as_str(), path) {
+        ("GET", p) if p == format!("/api/board/game/{GAME}/chat") => {
+            let lines: Vec<Value> = session
+                .lock()
+                .chat
+                .iter()
+                .map(|(user, text)| json!({ "user": user, "text": text }))
+                .collect();
+            reply(out, &json!(lines))
+        }
         ("GET", p) if p.ends_with("/chat") => reply(out, &json!([])),
         ("GET", p) if p.starts_with("/api/crosstable/") => {
             reply(out, &json!({ "users": {}, "nbGames": 0 }))
