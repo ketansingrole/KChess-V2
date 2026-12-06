@@ -23,8 +23,8 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use std::time::Duration;
 
 use kchess_core::connection::ClientInfo;
-use kchess_core::test_host::TestHost;
 use kchess_core::{Config, Core};
+use kchess_core_base::test_host::TestHost;
 use serde_json::json;
 
 /// Counts the bytes live on the heap.

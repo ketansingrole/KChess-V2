@@ -13,6 +13,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
+#[doc(hidden)]
 pub use super::policy::Lane;
 use super::policy::{Admitted, Policy, Usage};
 use super::stream::{Followed, LineOptions, read_chunks, read_lines};
@@ -33,6 +34,7 @@ pub fn http_client_builder() -> reqwest::ClientBuilder {
 
 /// A limit checked as decoded text arrives, before it is appended to the collected response.
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct TextLimit<'a> {
     pub utf16_units: usize,
     pub message: &'a str,
@@ -41,6 +43,7 @@ pub struct TextLimit<'a> {
 /// A failed Lichess answer: its status, endpoint and the start of its body. Callers see it as a
 /// [`CoreError`] whose kind says what it means.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct LichessError {
     pub status: u16,
     pub endpoint: String,
@@ -62,6 +65,7 @@ impl LichessError {
 
     /// What a person is told: Lichess's own reason when it gave one in words, otherwise what
     /// the kind means. Never the status, the endpoint or the raw body (`technical` has those).
+    #[doc(hidden)]
     pub fn message(&self) -> String {
         let reason = self.reason();
         match self.kind() {
@@ -157,6 +161,7 @@ pub(crate) fn lichess_error(status: u16, body: Option<Value>, endpoint: &str) ->
 }
 
 /// `application/x-www-form-urlencoded` text.
+#[doc(hidden)]
 pub fn urlencoded<K: AsRef<str>, V: AsRef<str>>(pairs: &[(K, V)]) -> String {
     let Ok(mut url) = reqwest::Url::parse("http://localhost/") else {
         return String::new();
@@ -177,6 +182,7 @@ pub trait TokenSource: Send + Sync {
 /// Who a request is made as: the login it carries (if any), and the account and app area its
 /// traffic is counted against.
 #[derive(Clone, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct Auth {
     usage: Usage,
     token: Option<String>,
@@ -199,6 +205,7 @@ impl Auth {
         self.token.is_some()
     }
 
+    #[doc(hidden)]
     pub fn with_token(mut self, token: impl Into<String>) -> Auth {
         self.token = Some(token.into());
         self
@@ -247,6 +254,7 @@ impl<'c> Request<'c> {
 
     /// A form body. Lichess is asked for JSON: without that, some endpoints (`/api/import`)
     /// answer with a redirect to a web page.
+    #[doc(hidden)]
     pub fn form<K: AsRef<str>, V: AsRef<str>>(mut self, pairs: &[(K, V)]) -> Self {
         self.body = Body::Form(urlencoded(pairs));
         self.accept.get_or_insert("application/json");
@@ -254,6 +262,7 @@ impl<'c> Request<'c> {
     }
 
     /// A plain-text body, such as a comma-separated list of names or ids.
+    #[doc(hidden)]
     pub fn text(mut self, text: impl Into<String>) -> Self {
         self.body = Body::Text(text.into());
         self
@@ -272,16 +281,19 @@ impl<'c> Request<'c> {
         self
     }
 
+    #[doc(hidden)]
     pub fn accept(mut self, accept: &'static str) -> Self {
         self.accept = Some(accept);
         self
     }
 
+    #[doc(hidden)]
     pub fn lane(mut self, lane: Lane) -> Self {
         self.lane = lane;
         self
     }
 
+    #[doc(hidden)]
     pub fn cancel(mut self, cancel: &CancellationToken) -> Self {
         self.cancel = cancel.clone();
         self
@@ -388,6 +400,7 @@ impl<'c> Request<'c> {
 
     /// The answer as text. An empty body is a valid answer here. With a `limit`, the decoded size
     /// is bounded before the response finishes.
+    #[doc(hidden)]
     pub async fn read_text(self, limit: Option<TextLimit<'_>>) -> Result<String> {
         self.text_with(limit, None).await.map(|(text, _)| text)
     }
@@ -448,6 +461,7 @@ impl<'c> Request<'c> {
     }
 
     /// The answer as JSON: an empty body is an error that names the path.
+    #[doc(hidden)]
     pub async fn read_json<T: DeserializeOwned>(self) -> Result<T> {
         let path = self.path.clone();
         let endpoint = self.endpoint();
@@ -492,6 +506,7 @@ impl<'c> Request<'c> {
 
     /// An NDJSON answer, read line by line as it arrives. `on_open` runs once the answer's
     /// status is good, before the first line.
+    #[doc(hidden)]
     pub async fn lines<F>(self, on_open: impl FnOnce(), on_line: F) -> Result<()>
     where
         F: FnMut(&str) -> Result<()>,
@@ -501,7 +516,7 @@ impl<'c> Request<'c> {
 
     /// `lines`, with a stall told apart from a failure: for a feed with no keep-alive, whose
     /// reader asks again when it goes silent.
-    pub async fn follow<F>(mut self, on_open: impl FnOnce(), on_line: F) -> Result<Followed>
+    pub(crate) async fn follow<F>(mut self, on_open: impl FnOnce(), on_line: F) -> Result<Followed>
     where
         F: FnMut(&str) -> Result<()>,
     {
@@ -618,12 +633,14 @@ impl LichessClient {
     }
 
     /// A caller without a login whose traffic is counted as `kind`, against nobody.
+    #[doc(hidden)]
     pub fn anonymous(&self, kind: UsageKind) -> Auth {
         self.counted("", kind)
     }
 
     /// A caller without a login whose traffic is counted as `kind` against `account`. The
     /// account's epoch is read now: traffic after it is forgotten is not counted.
+    #[doc(hidden)]
     pub fn counted(&self, account: &str, kind: UsageKind) -> Auth {
         Auth {
             usage: self.policy.usage(account, kind),
@@ -652,10 +669,12 @@ impl LichessClient {
         }
     }
 
+    #[doc(hidden)]
     pub fn get(&self, path: &str, auth: &Auth) -> Request<'_> {
         self.request(reqwest::Method::GET, path, auth)
     }
 
+    #[doc(hidden)]
     pub fn post(&self, path: &str, auth: &Auth) -> Request<'_> {
         self.request(reqwest::Method::POST, path, auth)
     }

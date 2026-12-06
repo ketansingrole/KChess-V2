@@ -30,7 +30,7 @@ impl<T> Sql<T> for rusqlite::Result<T> {
 /// SQLite's failure as a person is told it: what happened to KChess's data in plain words, chosen
 /// by SQLite's error code, with SQLite's own words (a table, a constraint, a statement) kept for
 /// the log (`CoreError::detail`).
-pub fn failure(cause: &rusqlite::Error) -> CoreError {
+pub(crate) fn failure(cause: &rusqlite::Error) -> CoreError {
     use rusqlite::ErrorCode;
     let message = match cause.sqlite_error_code() {
         Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => {

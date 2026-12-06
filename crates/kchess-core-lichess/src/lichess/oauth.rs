@@ -324,6 +324,7 @@ impl Lichess {
     }
 
     /// Signs an account in with a callback deadline of `timeout`.
+    #[doc(hidden)]
     pub async fn connect_lichess_within(
         &self,
         on_return: Option<&(dyn Fn() + Sync)>,

@@ -73,14 +73,14 @@ const STALLED: &str = "Lichess stream stalled. Reconnecting…";
 /// its reader asks again on a stall; every other reader takes a stall as a failure
 /// (`LichessClient`'s `lines`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Followed {
+pub(crate) enum Followed {
     Ended,
     Stalled,
 }
 
 impl Followed {
     /// The stream's end as a reader that does not ask again takes it: a stall is a failure.
-    pub fn ended(self) -> kchess_contracts::error::Result<()> {
+    pub(crate) fn ended(self) -> kchess_contracts::error::Result<()> {
         match self {
             Followed::Ended => Ok(()),
             Followed::Stalled => Err(CoreError::new(STALLED)),

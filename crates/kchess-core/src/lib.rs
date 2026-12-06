@@ -21,8 +21,8 @@ pub mod puzzles;
 pub(crate) mod themes;
 
 // What every area of the core stands on (`kchess-core-base`), under the names it always had.
-#[doc(hidden)]
-pub use kchess_core_base::test_host;
+#[cfg(test)]
+use kchess_core_base::test_host;
 pub(crate) use kchess_core_base::{
     capabilities, disk, download, ids, panics, secrets, sources, zst,
 };

@@ -72,6 +72,7 @@ pub fn as_json<T: Serialize>(value: T) -> Result<Value> {
 }
 
 /// A legacy token that could not be sealed again: the token goes, the account and games stay.
+#[doc(hidden)]
 pub fn disconnect_account(db: &Connection, username: &str) -> Result<()> {
     transaction(db, || {
         db.execute(

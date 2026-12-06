@@ -8,8 +8,8 @@ use crate::support;
 
 use std::sync::Arc;
 
-use kchess_core::test_host::TestHost;
 use kchess_core::{Config, Core, TestSwitches};
+use kchess_core_base::test_host::TestHost;
 use serde_json::json;
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";

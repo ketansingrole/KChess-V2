@@ -33,6 +33,7 @@ pub use feed::{
     GameDetails, TvGame, TvMoves, align_tv_moves, broadcast_game, live_game, parse_game_details,
     parse_tv_game, tv_moves, tv_moves_since,
 };
+#[doc(hidden)]
 pub use games::GameStreams;
 pub use listings::{
     broadcast_player_games, broadcast_players, broadcast_round, broadcast_summaries,
@@ -45,8 +46,10 @@ pub use organise::{
     reset_round as reset_broadcast_round, update as update_broadcast,
     update_round as update_broadcast_round,
 };
+#[doc(hidden)]
 pub use spectator::Spectator;
 
+#[doc(hidden)]
 pub use kchess_domain::misc::constants::TV_CHANNELS;
 
 /// How many earlier games a TV channel keeps for the session.
@@ -57,6 +60,7 @@ const MAX_BROADCAST_PGN: usize = 200_000;
 const MAX_PGN: usize = 2_000_000;
 
 /// Where watch frames, states and broadcast updates go.
+#[doc(hidden)]
 pub trait WatchSink: Send + Sync {
     fn frame(&self, frame: WatchFrame);
     fn state(&self, state: WatchState);
@@ -64,6 +68,7 @@ pub trait WatchSink: Send + Sync {
 }
 
 /// The sink of the host: `watch:frame`, `watch:state` and `watch:broadcast` events.
+#[doc(hidden)]
 pub struct HostSink {
     host: Arc<dyn Host>,
     /// The client watching (`crate::connection`), or every client.
@@ -79,6 +84,7 @@ impl HostSink {
     }
 
     /// A sink whose events go to one client only.
+    #[doc(hidden)]
     pub fn to(host: Arc<dyn Host>, connection: u64) -> HostSink {
         HostSink {
             host,
@@ -194,6 +200,7 @@ impl Spectators {
 /// How a TV game is lined up with its delayed export: each move the feed sends fetches the
 /// export at once, then every `delay` for `attempts` tries in all while the feed stays quiet.
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub struct LineUpTiming {
     pub delay: Duration,
     pub attempts: u32,

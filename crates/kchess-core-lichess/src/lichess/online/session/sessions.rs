@@ -142,6 +142,7 @@ impl OnlineSession {
     }
 
     /// Open a known game of `account` on the board: its event stream, then its game stream.
+    #[doc(hidden)]
     pub async fn attach(&self, account: &str, id: &str) -> CoreResult<()> {
         let generation = {
             let mut st = self.st();

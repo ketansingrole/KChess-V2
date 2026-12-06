@@ -25,6 +25,7 @@ pub(crate) mod repertoire;
 pub(crate) mod report;
 mod runs;
 pub(crate) mod scan;
+#[doc(hidden)]
 pub mod schema;
 pub(crate) mod search;
 pub(crate) mod tcec;
@@ -1166,6 +1167,7 @@ impl GameDbService {
     }
 
     /// The opening tree's moves from the position `key` in database `id`.
+    #[doc(hidden)]
     pub async fn tree(&self, id: &str, key: u64) -> Result<Vec<tree::TreeMove>> {
         let result = match self.inner.reader(id) {
             Ok(lane) => lane.run(move |db| tree::moves(db, key)).await,

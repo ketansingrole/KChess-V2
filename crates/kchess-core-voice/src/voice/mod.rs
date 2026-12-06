@@ -33,6 +33,7 @@ use kchess_contracts::error::{CoreError, ErrorKind, Result};
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(300);
 const PREPARE_TIMEOUT: Duration = Duration::from_secs(120);
 /// Larger downloads are refused, both from the response header and while streaming.
+#[doc(hidden)]
 pub const MAX_DOWNLOAD_BYTES: u64 = 50 * 1024 * 1024;
 /// Total uncompressed size the archive may expand to.
 pub(crate) const MAX_EXTRACTED_BYTES: u64 = 200 * 1024 * 1024;
@@ -92,6 +93,7 @@ pub enum Archive {
     File(PathBuf),
 }
 
+#[doc(hidden)]
 pub use kchess_contracts::voice::{Phase, Progress, Status};
 
 /// Receives each progress report. It must not block: the preparation calls it on its own task.
@@ -190,6 +192,7 @@ impl VoiceModelCache {
     }
 
     /// The published model folder (`model` in the voice folder).
+    #[doc(hidden)]
     pub fn path(&self) -> PathBuf {
         self.inner.directory.join(MODEL_FOLDER)
     }

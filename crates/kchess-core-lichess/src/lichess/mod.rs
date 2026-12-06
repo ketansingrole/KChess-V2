@@ -2,8 +2,10 @@
 
 pub(crate) mod account;
 pub mod accounts;
+#[doc(hidden)]
 pub mod adapters;
 pub(crate) mod bulk_pairing;
+#[doc(hidden)]
 pub mod challenges;
 pub mod client;
 pub(crate) mod decode;
