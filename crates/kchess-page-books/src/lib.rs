@@ -3,7 +3,29 @@
 //! picture (`kchess_ui_reader::book`). Moves played there are checked against the rules, and
 //! Stockfish under the board is off until asked for, so the reader works the position out first.
 //! The two sides, and the board and the engine, are split by dividers that keep where they were
-//! dragged.
+//! dragged. Edit position sends the board's position to the board editor as a link
+//! (`kchess_ui_nav::link::Link::EditPosition`), and Analyse opens it on the analysis board
+//! (`kchess_ui_board::analysis`), neither naming the other's crate.
+
+// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
+
+// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_hack as _;
+
+// The app's services, the design system and the board, under the names this page uses.
+use kchess_ui::theme;
+use kchess_ui_app::{log, prefs};
+use kchess_ui_board::{board, engine_view, game, notation, position_engine, widgets};
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -25,15 +47,22 @@ use kchess_ui_reader::picture::{Area, Recognised};
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Color, Position as _, Square};
 
-use crate::assets::icon;
 use crate::board::{Arrow, BoardEvent, BoardState, ChessBoard, Circle};
-use crate::core::{AppCore, ClientEvent, CoreEvent};
 use crate::log::ResultExt as _;
 use crate::position_engine::PositionEngine;
 use crate::prefs::ViewPreference;
 use crate::theme::{Palette, radii, tint};
-use crate::widgets;
 use crate::widgets::KeyboardFocus as _;
+use kchess_ui::icon;
+use kchess_ui_app::core::{AppCore, ClientEvent, CoreEvent};
+use kchess_ui_nav::link::Link;
+use kchess_ui_nav::page::PageView;
+
+/// Books of diagrams written as PDFs, for the tests here and the app's.
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
+#[cfg(test)]
+mod tests;
 
 // The view preferences: the book open now (`book_path`, empty once it is closed); the page the
 // book open last was on, before each book kept its own (`book_page`); and the books opened, the
@@ -182,8 +211,7 @@ fn engine_of(page: &mut BooksPage) -> &mut PositionEngine {
 
 /// Engine help may show: no live Lichess game, and none being looked for.
 fn assistance(cx: &App) -> bool {
-    cx.global::<crate::online::OnlineHandle>()
-        .0
+    kchess_ui_board::live_game::handle(cx)
         .read(cx)
         .assistance_allowed()
 }
@@ -546,20 +574,15 @@ impl BooksPage {
         cx.notify();
     }
 
-    /// The position on the board, and the page shown, for the tests.
-    #[cfg(test)]
-    pub(crate) fn board_fen(&self, cx: &App) -> String {
+    /// The position on the board, and the page read, for the app's end-to-end tests.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn board_fen(&self, cx: &App) -> String {
         self.board.read(cx).state().fen.clone()
     }
 
-    #[cfg(test)]
-    pub(crate) fn page(&self) -> usize {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn page(&self) -> usize {
         self.page
-    }
-
-    #[cfg(test)]
-    pub(crate) fn problem(&self) -> Option<SharedString> {
-        self.problem.clone()
     }
 
     fn page_count(&self) -> usize {
@@ -1079,7 +1102,7 @@ fn kept(laid_out: &[Pixels], saved: &[f32], otherwise: Pixels) -> Pixels {
 }
 
 /// The outline of diagram `index` on page `page`.
-pub(crate) fn diagram_id(page: usize, index: usize) -> ElementId {
+pub fn diagram_id(page: usize, index: usize) -> ElementId {
     ElementId::NamedInteger("book-diagram".into(), (page * 1000 + index) as u64)
 }
 
@@ -1561,7 +1584,11 @@ impl BooksPage {
                     .label("Edit position")
                     .disabled(!has_position && self.unreadable_fen.is_none())
                     .on_click(leave(Self::to_edit, |(setup, orientation), window, cx| {
-                        crate::pages::editor::edit_position(setup, orientation, window, cx)
+                        kchess_ui_nav::link::follow(
+                            Link::EditPosition { setup, orientation },
+                            window,
+                            cx,
+                        )
                     })),
             )
             .child(
@@ -1792,7 +1819,7 @@ impl Render for BooksPage {
             let viewport = window.viewport_size();
             size(
                 viewport.width,
-                viewport.height - crate::shell::TOPBAR_HEIGHT,
+                viewport.height - kchess_ui_nav::shell::TOPBAR_HEIGHT,
             )
         });
         // The side column keeps its width and the engine panel its height (`fixed`), as the
@@ -1865,13 +1892,13 @@ impl Render for BooksPage {
     }
 }
 
-impl crate::pages::PageView for BooksPage {
-    const INFO: crate::pages::PageInfo = crate::pages::PageInfo {
-        page: crate::pages::Page::Books,
+impl PageView for BooksPage {
+    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
+        page: kchess_ui_nav::page::Page::Books,
         label: "Books",
         short: "Books",
         icon: "book-open",
-        group: Some(crate::pages::NavGroup::Train),
+        group: Some(kchess_ui_nav::page::NavGroup::Train),
         keywords: "pdf book diagram read study exercises",
     };
 
@@ -1887,32 +1914,5 @@ impl crate::pages::PageView for BooksPage {
 
     fn hidden(this: &Entity<Self>, _window: &mut Window, cx: &mut App) {
         this.update(cx, |page, cx| page.detach(cx));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::Listed;
-
-    /// A book with no diagram set up yet is kept with no `diagram` at all: the core refuses a
-    /// preference holding null, which once lost the whole list.
-    #[test]
-    fn a_book_without_a_diagram_is_kept_without_null() {
-        let book = Listed {
-            path: "/books/Tactics.pdf".into(),
-            page: 3,
-            pages: 120,
-            opened: 1.,
-            diagram: None,
-        };
-        let kept = serde_json::to_value(vec![book.clone()]).expect("serialised");
-        assert_eq!(
-            kept,
-            serde_json::json!([{"path": "/books/Tactics.pdf", "page": 3, "pages": 120, "opened": 1.0}])
-        );
-        assert_eq!(
-            serde_json::from_value::<Vec<Listed>>(kept).expect("read back"),
-            vec![book]
-        );
     }
 }
