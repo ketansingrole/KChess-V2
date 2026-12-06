@@ -48,7 +48,7 @@ const UI_CRATE_FLOORS: [(&str, f64); 27] = [
     ("kchess-page-openings", 88.0),
     ("kchess-page-players", 87.0),
     ("kchess-page-practice", 43.0),
-    ("kchess-page-puzzles", 54.0),
+    ("kchess-page-puzzles", 55.0),
     ("kchess-page-settings", 56.0),
     ("kchess-page-studies", 34.0),
     ("kchess-page-teams", 88.0),
@@ -416,10 +416,12 @@ fn coverage(gate: &Gate) -> Result {
         serde_json::from_str(&text).map_err(|cause| cause.to_string())?;
     let (measured, mut below) = against_floors(&summary["data"][0]["totals"], &gate.floors)?;
     say(&format!("{} coverage: {}.", gate.name, measured.join(", ")));
-    below.extend(crates_against_floors(
-        &summary["data"][0]["files"],
-        gate.crate_floors,
-    )?);
+    let (crates, crates_below) =
+        crates_against_floors(&summary["data"][0]["files"], gate.crate_floors)?;
+    if !crates.is_empty() {
+        say(&format!("Each crate's lines: {}.", crates.join(", ")));
+    }
+    below.extend(crates_below);
     if below.is_empty() {
         Ok(())
     } else {
@@ -448,9 +450,13 @@ fn against_floors(
     Ok((measured, below))
 }
 
-/// Each crate in `floors` whose lines covered, summed over its files under `crates/<name>/` in
-/// the report, are below its floor; a crate with a floor and no files in the report is refused.
-fn crates_against_floors(files: &serde_json::Value, floors: &[(&str, f64)]) -> Result<Vec<String>> {
+/// The lines covered of each crate in `floors`, summed over its files under `crates/<name>/` in
+/// the report, as `name 12.34%`, and those below their floors; a crate with a floor and no files
+/// in the report is refused. CI's log lists them all, so a floor is ratcheted from CI's own run.
+fn crates_against_floors(
+    files: &serde_json::Value,
+    floors: &[(&str, f64)],
+) -> Result<(Vec<String>, Vec<String>)> {
     let mut lines = std::collections::BTreeMap::<&str, (u64, u64)>::new();
     for file in files.as_array().map(Vec::as_slice).unwrap_or_default() {
         let name = file["filename"]
@@ -468,6 +474,7 @@ fn crates_against_floors(files: &serde_json::Value, floors: &[(&str, f64)]) -> R
         entry.0 += summary["covered"].as_u64().unwrap_or_default();
         entry.1 += summary["count"].as_u64().unwrap_or_default();
     }
+    let mut measured = Vec::new();
     let mut below = Vec::new();
     for (package, floor) in floors {
         let (covered, count) = lines
@@ -476,13 +483,14 @@ fn crates_against_floors(files: &serde_json::Value, floors: &[(&str, f64)]) -> R
             .filter(|(_, count)| *count > 0)
             .ok_or_else(|| format!("The coverage report has no lines of {package}."))?;
         let percent = 100.0 * covered as f64 / count as f64;
+        measured.push(format!("{package} {percent:.2}%"));
         if percent < *floor {
             below.push(format!(
                 "{package}'s line coverage {percent:.2}% is below its {floor}% floor"
             ));
         }
     }
-    Ok(below)
+    Ok((measured, below))
 }
 
 /// `check [--without-app-tests]`: everything a push to main must pass. CI's check job leaves the
@@ -1947,16 +1955,14 @@ checksum = "aa"
             file("/w/crates/kchess-other/src/lib.rs", 0, 100),
         ]);
         let floors = [("kchess-page-a", 20.0), ("kchess-page-ab", 91.0)];
+        let (measured, below) = crates_against_floors(&files, &floors).unwrap();
+        assert_eq!(measured, ["kchess-page-a 20.00%", "kchess-page-ab 90.00%"]);
         assert_eq!(
-            crates_against_floors(&files, &floors).unwrap(),
+            below,
             ["kchess-page-ab's line coverage 90.00% is below its 91% floor"]
         );
-        assert!(
-            crates_against_floors(&files, &[("kchess-page-a", 21.0)])
-                .unwrap()
-                .len()
-                == 1
-        );
+        let (_, below) = crates_against_floors(&files, &[("kchess-page-a", 21.0)]).unwrap();
+        assert_eq!(below.len(), 1);
         assert!(crates_against_floors(&files, &[("kchess-missing", 1.0)]).is_err());
     }
 
