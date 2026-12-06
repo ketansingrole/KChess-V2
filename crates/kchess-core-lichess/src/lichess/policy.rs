@@ -233,10 +233,12 @@ pub struct Policy {
 /// A clock in milliseconds.
 pub(crate) type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 
-/// Milliseconds of a monotonic clock.
-fn monotonic_ms() -> i64 {
-    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
-    i64::try_from(START.get_or_init(Instant::now).elapsed().as_millis()).unwrap_or(i64::MAX)
+/// Milliseconds on Tokio's clock since the clock was made: each policy's own, so a paused test
+/// clock moves it and nothing else does. A process-wide start, taken on the first runtime that
+/// asked, once let the real time between two tests' runtimes into the second one's cooldowns.
+fn monotonic_clock() -> Clock {
+    let start = Instant::now();
+    Arc::new(move || millis(start.elapsed()))
 }
 
 fn millis(duration: Duration) -> i64 {
@@ -292,7 +294,7 @@ impl Policy {
             lifetime,
             timeout,
             false,
-            Arc::new(monotonic_ms),
+            monotonic_clock(),
         )
     }
 
@@ -758,7 +760,7 @@ mod tests {
     async fn a_rate_limited_sync_does_not_hold_up_moves() {
         let policy = quiet_policy();
         let cancel = CancellationToken::new();
-        *lock(&policy.cooldown_until) = Some(monotonic_ms() + 60_000);
+        *lock(&policy.cooldown_until) = Some((policy.now)() + 60_000);
         let mut sync = Box::pin(policy.admit(false, &cancel));
         let mut other = Box::pin(policy.admit(false, &cancel));
         queue(&mut sync).await;
@@ -770,7 +772,7 @@ mod tests {
             .expect("slot");
         drop(first);
         // A 429 on a move holds back everything.
-        *lock(&policy.interactive_cooldown_until) = Some(monotonic_ms() + 60_000);
+        *lock(&policy.interactive_cooldown_until) = Some((policy.now)() + 60_000);
         let mut moved = Box::pin(policy.admit(true, &cancel));
         queue(&mut moved).await;
         cancel.cancel();
@@ -784,7 +786,7 @@ mod tests {
         let policy = quiet_policy();
         let cancel = CancellationToken::new();
         let cooldown = Duration::from_secs(60);
-        *lock(&policy.cooldown_until) = Some(monotonic_ms() + millis(cooldown));
+        *lock(&policy.cooldown_until) = Some((policy.now)() + millis(cooldown));
         let started = Instant::now();
         let slot = policy.admit(false, &cancel).await.expect("a slot");
         let waited = started.elapsed();
@@ -793,6 +795,43 @@ mod tests {
             waited >= cooldown && waited < cooldown + Duration::from_secs(1),
             "waited {waited:?}"
         );
+    }
+
+    /// A cooldown lasts its time on a runtime that starts after another one's clock moved on.
+    /// The clock's start was once one for the whole process, taken by the first runtime to read
+    /// it: a later runtime's paused clock, started a moment later in real time, read as before
+    /// that start until it caught up, and a minute's cooldown there lasted as long as the first
+    /// runtime's clock had moved, less the real time between them, which load lengthens: seed 41
+    /// of kchess-core's `random_correspondence_challenges_are_played_out` ran otherwise after
+    /// the seeds before it than alone, and failed on a loaded machine.
+    #[test]
+    fn a_cooldown_on_a_later_runtime_lasts_its_time() {
+        let cooldown = Duration::from_secs(60);
+        let run = |ahead: Duration| -> Duration {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .start_paused(true)
+                .build()
+                .unwrap();
+            runtime.block_on(async {
+                tokio::time::advance(ahead).await;
+                let policy = quiet_policy();
+                let cancel = CancellationToken::new();
+                *lock(&policy.cooldown_until) = Some((policy.now)() + millis(cooldown));
+                let started = Instant::now();
+                drop(policy.admit(false, &cancel).await.expect("a slot"));
+                started.elapsed()
+            })
+        };
+        // The first runtime's clock is an hour on when its policy first reads it.
+        let first = run(Duration::from_secs(3600));
+        let later = run(Duration::ZERO);
+        for waited in [first, later] {
+            assert!(
+                waited >= cooldown && waited < cooldown + Duration::from_secs(1),
+                "waited {waited:?}"
+            );
+        }
     }
 
     fn quiet_policy() -> Arc<Policy> {
