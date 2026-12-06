@@ -180,7 +180,11 @@ fn the_moves_step_back_and_back_to_live_follows_the_game(cx: &mut gpui_kit::Test
 
     // Behind, Analyse opens Lichess's export rather than a list short of the board.
     page.click("watch-analyse");
-    assert_eq!(page.opened_on_board(), ["exported g1"]);
+    let opened = page.opened_on_board();
+    assert!(
+        matches!(&opened[..], [Opened::Exported { id, .. }] if id == "g1"),
+        "{opened:?}"
+    );
 }
 
 /// Analyse opens the game so far at the move looked at, Flip turns the board, and Stop ends
@@ -203,9 +207,11 @@ fn analyse_flip_and_stop(cx: &mut gpui_kit::TestAppContext) {
     page.on_page(|page, window, cx| crate::game::surface::Steps::step_to(page, 1, window, cx));
     page.click("watch-analyse");
     let opened = page.opened_on_board();
-    assert_eq!(opened.len(), 1);
-    assert!(opened[0].starts_with("pgn at 1: "), "{opened:?}");
-    assert!(opened[0].contains("[White \"Alice\"]"), "{opened:?}");
+    assert!(
+        matches!(&opened[..], [Opened::Pgn { ply: 1, pgn, .. }] if pgn.contains("[White \"Alice\"]")),
+        "{opened:?}"
+    );
+    drop(opened);
 
     let watch = page.page.clone();
     page.in_window(move |window, cx| {
@@ -373,7 +379,12 @@ fn a_channels_earlier_games_open_on_the_analysis_board(cx: &mut gpui_kit::TestAp
     ));
     page.reveal(("watch-past-board", 2usize));
     page.click(("watch-past-board", 0usize));
-    assert_eq!(page.opened_on_board(), ["exported p1"]);
+    let opened = page.opened_on_board();
+    assert!(
+        matches!(&opened[..], [Opened::Exported { id, .. }] if id == "p1"),
+        "{opened:?}"
+    );
+    drop(opened);
     page.emit(frame(
         1,
         "g1",

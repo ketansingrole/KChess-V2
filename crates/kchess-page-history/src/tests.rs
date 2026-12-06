@@ -5,8 +5,6 @@
 //! the views: filters, pages, a game's details and its PGN. The app's end-to-end tests
 //! (`apps/gpui/src/e2e/history.rs`) drive the same over a real core.
 
-use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use gpui_kit::{AppContext as _, Pixels};
@@ -16,8 +14,7 @@ use kchess_contracts::types::{
     LichessGame, ProfileArea, Reply, ReviewSummary, UploadedGame, UsageReport,
 };
 use kchess_ui_app::played::PlayedHandle;
-use kchess_ui_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
-use kchess_ui_board::testing::{PageWindow, Started};
+use kchess_ui_board::testing::{Opened, PageWindow, RecordingBoard, Started};
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::PageView as _;
 use serde_json::json;
@@ -28,36 +25,6 @@ use super::{
 };
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-
-/// What the analysis board was asked to open, as text: a PGN with how it opens, a pasted PGN, or
-/// a Lichess game by its id.
-#[derive(Clone, Default)]
-struct Board(Rc<RefCell<Vec<String>>>);
-
-impl AnalysisBoard for Board {
-    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
-        let opened = match open {
-            Open::Pgn { pgn, opening, .. } => format!(
-                "pgn at {} review {} {:?}: {pgn}",
-                opening.ply, opening.review, opening.orientation
-            ),
-            Open::Import(pgn) => format!("import: {pgn}"),
-            Open::Exported {
-                id, white, black, ..
-            } => format!("lichess {id}: {white} vs {black}"),
-            _ => "something else".to_string(),
-        };
-        self.0.borrow_mut().push(opened);
-    }
-
-    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
-        None
-    }
-
-    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
-        None
-    }
-}
 
 /// A game played here: `source` ("computer", "board" or "clock"), between `white` and `black`,
 /// ending `result`, started `started` ms after the epoch, of `moves` (UCI).
@@ -194,7 +161,7 @@ impl Core {
 /// The page as its tests drive it, the analysis board it opens games on, and the core.
 struct History {
     driver: PageWindow<HistoryPage>,
-    board: Board,
+    board: RecordingBoard,
     core: Core,
 }
 
@@ -259,10 +226,8 @@ fn open(
         .answer::<calls::SaveArchivedGame>(())
         .answer::<calls::RemoveArchivedGame>(())
         .answer::<calls::SetViewPreference>(());
-    let board = Board::default();
-    let analysis = board.clone();
-    app.with_window(|_, cx| {
-        cx.set_global(Analysis(Rc::new(analysis)));
+    let board = app.with_window(|_, cx| {
+        let board = RecordingBoard::install(cx);
         kchess_ui_app::played::init(
             &Library {
                 games,
@@ -271,6 +236,7 @@ fn open(
             cx,
         );
         script.changed_elsewhere(cx, vec![ProfileArea::Accounts]);
+        board
     });
     app.cx().run_until_parked();
     let driver = PageWindow::open(app, script, size(), HistoryPage::new);
@@ -329,10 +295,6 @@ impl History {
 
     fn message(&mut self) -> Option<String> {
         self.read(|page| page.message.as_ref().map(ToString::to_string))
-    }
-
-    fn opened_on_board(&self) -> Vec<String> {
-        self.board.0.borrow().clone()
     }
 
     /// The page of synced games asked for last.
@@ -617,17 +579,26 @@ fn an_open_game_is_analysed_on_the_board(cx: &mut gpui_kit::TestAppContext) {
     page.click(("history-row", 0usize));
     page.click("open-analysis");
     page.on_page(|page, window, cx| page.act(Action::Analyse, window, cx));
-    let opened = page.opened_on_board();
+    let opened = page.board.opened();
     assert_eq!(opened.len(), 2);
-    for pgn in &opened {
-        assert!(pgn.starts_with("pgn at 0 review false"), "{pgn}");
+    for opened in opened.iter() {
+        let Opened::Pgn {
+            pgn,
+            ply: 0,
+            review: false,
+            ..
+        } = opened
+        else {
+            panic!("{opened:?}");
+        };
         assert!(pgn.contains("[White \"You\"]"), "{pgn}");
         assert!(pgn.contains("[Event \"KChess computer game\"]"), "{pgn}");
         assert!(pgn.contains("3. Bc4"), "{pgn}");
     }
+    drop(opened);
     page.click("all-games");
     page.on_page(|page, window, cx| page.act(Action::Analyse, window, cx));
-    assert_eq!(page.opened_on_board().len(), 2);
+    assert_eq!(page.board.opened().len(), 2);
 }
 
 /// Export PGN saves the open game where the player picks; a place that cannot be written says
@@ -715,7 +686,7 @@ fn a_game_without_a_pgn_says_its_export_failed(cx: &mut gpui_kit::TestAppContext
     assert!(!page.app.cx().did_prompt_for_new_path(), "nowhere to ask");
     assert_eq!(page.message().as_deref(), Some("Export failed"));
     page.click("open-analysis");
-    assert!(page.opened_on_board().is_empty());
+    assert!(page.board.opened().is_empty());
 }
 
 /// In a narrow window the list keeps the result and the players, a variant named with them, and
@@ -1071,15 +1042,22 @@ fn a_synced_game_opens_steps_and_is_reviewed(cx: &mut gpui_kit::TestAppContext) 
     page.click_label("Previous move");
     page.click("lichess-review");
     page.on_page(|page, window, cx| page.act(Action::Review, window, cx));
-    let opened = page.opened_on_board();
+    let opened = page.board.opened();
     assert_eq!(opened.len(), 2);
-    for review in &opened {
-        assert!(
-            review.starts_with("pgn at 3 review true Some(White)"),
-            "{review}"
-        );
-        assert!(review.contains("2. Nf3 Nc6"), "{review}");
+    for review in opened.iter() {
+        let Opened::Pgn {
+            pgn,
+            ply: 3,
+            review: true,
+            orientation: Some(shakmaty::Color::White),
+            ..
+        } = review
+        else {
+            panic!("{review:?}");
+        };
+        assert!(pgn.contains("2. Nf3 Nc6"), "{pgn}");
     }
+    drop(opened);
 
     page.press("escape");
     assert_eq!(page.open_lichess(), None);
@@ -1212,7 +1190,15 @@ fn bookmarks_are_listed_opened_and_removed(cx: &mut gpui_kit::TestAppContext) {
     );
     assert_eq!(page.listed(), ["Game against bob", "Game against carol"]);
     page.click(("history-bookmark", 1usize));
-    assert_eq!(page.opened_on_board(), ["lichess b2: alice vs carol"]);
+    assert_eq!(
+        *page.board.opened(),
+        [Opened::Exported {
+            id: "b2".into(),
+            white: "alice".into(),
+            black: "carol".into(),
+            orientation: shakmaty::Color::White,
+        }]
+    );
     page.click_label("Remove the bookmark of the game against bob");
     assert_eq!(
         page.script.calls::<calls::SetBookmark>(),
@@ -1321,7 +1307,10 @@ fn imported_games_are_listed_and_open_on_the_board(cx: &mut gpui_kit::TestAppCon
     );
     assert_eq!(page.listed(), ["Ann – Bo"]);
     page.click(("history-imported", 0usize));
-    assert_eq!(page.opened_on_board(), ["import: 1. e4 e5 1-0"]);
+    assert_eq!(
+        *page.board.opened(),
+        [Opened::Import("1. e4 e5 1-0".into())]
+    );
 
     page.script
         .answer::<calls::ImportedGames>(Reply::NeedsReconnect);

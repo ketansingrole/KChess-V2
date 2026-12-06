@@ -80,7 +80,7 @@ fn a_refusal_while_help_was_held_back_is_looked_up_again(cx: &mut gpui_kit::Test
 use crate::game::is_username;
 use kchess_contracts::calls;
 use kchess_contracts::types::ExplorerGame;
-use kchess_ui_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
+use kchess_ui_board::testing::{Opened, RecordingBoard};
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::Page;
 use kchess_ui_nav::sections::Section;
@@ -274,41 +274,49 @@ fn filters_toggle_and_names_are_checked() {
     assert!(!is_username("no spaces"));
 }
 
-/// What the explorer asked of the other pages: the games put on the analysis board, by their
-/// PGN, and the links followed.
-#[derive(Default)]
+/// What the explorer asked of the other pages: the games put on the analysis board, and the
+/// links followed.
 struct Asked {
-    opened: RefCell<Vec<String>>,
-    /// Each game opened's Lichess id, which only a Lichess game is known by.
-    origins: RefCell<Vec<Option<String>>>,
+    board: RecordingBoard,
     followed: RefCell<Vec<Link>>,
 }
 
-struct Board(Rc<Asked>);
-
-impl AnalysisBoard for Board {
-    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
-        if let Open::Pgn {
-            pgn,
-            unreadable,
-            opening,
-        } = open
-        {
-            assert!(unreadable, "an unreadable game says so");
-            self.0.opened.borrow_mut().push(pgn);
-            self.0
-                .origins
-                .borrow_mut()
-                .push(opening.origin.and_then(|origin| origin.game_id));
-        }
+impl Asked {
+    /// Nothing asked yet, of an analysis board made the app's.
+    fn install(cx: &mut gpui_kit::App) -> Rc<Asked> {
+        Rc::new(Asked {
+            board: RecordingBoard::install(cx),
+            followed: RefCell::default(),
+        })
     }
 
-    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
-        None
+    /// The games put on the analysis board, by their PGN, which only a game is: each says it may
+    /// be unreadable.
+    fn opened(&self) -> Vec<String> {
+        self.board
+            .opened()
+            .iter()
+            .map(|opened| match opened {
+                Opened::Pgn {
+                    pgn,
+                    unreadable: true,
+                    ..
+                } => pgn.clone(),
+                other => panic!("an unreadable game says so: {other:?}"),
+            })
+            .collect()
     }
 
-    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
-        None
+    /// Each game opened's Lichess id, which only a Lichess game is known by.
+    fn origins(&self) -> Vec<Option<String>> {
+        self.board
+            .opened()
+            .iter()
+            .map(|opened| match opened {
+                Opened::Pgn { lichess_id, .. } => lichess_id.clone(),
+                other => panic!("not a game: {other:?}"),
+            })
+            .collect()
     }
 }
 
@@ -356,13 +364,12 @@ fn listed(id: &str, winner: Option<Color>) -> ExplorerGame {
 /// The explorer as the pages hold it, with the analysis board and the shell recording what it
 /// asked of them.
 fn explorer_with_pages(app: &mut Started) -> (gpui_kit::Entity<PositionExplorer>, Rc<Asked>) {
-    let asked = Rc::new(Asked::default());
-    let explorer = app.with_window(|window, cx| {
-        cx.set_global(Analysis(Rc::new(Board(asked.clone()))));
+    app.with_window(|window, cx| {
+        let asked = Asked::install(cx);
         cx.set_global(Navigator(Rc::new(Pages(asked.clone()))));
-        cx.new(|cx| PositionExplorer::new(Layout::List, window, cx))
-    });
-    (explorer, asked)
+        let explorer = cx.new(|cx| PositionExplorer::new(Layout::List, window, cx));
+        (explorer, asked)
+    })
 }
 
 /// Two listed games opened one after the other open only the later, whichever PGN arrives
@@ -384,7 +391,7 @@ fn only_the_game_opened_last_reaches_the_analysis_board(cx: &mut gpui_kit::TestA
     app.cx().run_until_parked();
     held.release_one(0);
     app.cx().run_until_parked();
-    assert_eq!(*asked.opened.borrow(), ["[Site \"gameB\"] *"]);
+    assert_eq!(asked.opened(), ["[Site \"gameB\"] *"]);
 }
 
 /// Two listed games guessed one after the other: only the later is guessed, whichever PGN
@@ -684,12 +691,11 @@ fn panel(
         .on::<calls::GameDbGame>(|call| Ok(format!("{} game {}", call.database.0, call.game.0)))
         .answer::<calls::LoadData>(data)
         .answer::<calls::SetViewPreference>(());
-    let asked = Rc::new(Asked::default());
-    let board = asked.clone();
-    app.with_window(|_, cx| {
-        cx.set_global(Analysis(Rc::new(Board(board))));
+    let asked = app.with_window(|_, cx| {
+        let asked = Asked::install(cx);
         PositionExplorer::save_prefs(cx, prefs);
         script.changed_elsewhere(cx, vec![ProfileArea::GameDb]);
+        asked
     });
     app.cx().run_until_parked();
     let size = gpui_kit::size(gpui_kit::px(900.), gpui_kit::px(1200.));
@@ -832,11 +838,8 @@ fn lichess_moves_are_listed_and_a_move_chosen_is_played(cx: &mut gpui_kit::TestA
     // Lichess's games are recent ones: opened by their id, and not guessed through.
     assert!(!panel.shows(("explorer-guess", 0usize)));
     panel.click(("explorer-game", 0usize));
-    assert_eq!(*panel.asked.opened.borrow(), ["lichess lichess1"]);
-    assert_eq!(
-        *panel.asked.origins.borrow(),
-        [Some("lichess1".to_string())]
-    );
+    assert_eq!(panel.asked.opened(), ["lichess lichess1"]);
+    assert_eq!(panel.asked.origins(), [Some("lichess1".to_string())]);
 }
 
 /// Another position shown on the list clears the moves of the last one, and looks nothing up
@@ -872,8 +875,8 @@ fn masters_games_open_and_are_guessed_as_the_winner(cx: &mut gpui_kit::TestAppCo
     assert_eq!(panel.heading(), "Master games (over the board)");
 
     panel.click(("explorer-game", 0usize));
-    assert_eq!(*panel.asked.opened.borrow(), ["master master1"]);
-    assert_eq!(*panel.asked.origins.borrow(), [None]);
+    assert_eq!(panel.asked.opened(), ["master master1"]);
+    assert_eq!(panel.asked.origins(), [None]);
     assert_eq!(panel.script.count::<calls::ExportGame>(), 0);
 
     panel.click(("explorer-guess", 0usize));
@@ -1137,8 +1140,8 @@ fn the_database_tab_offers_an_import_until_one_arrives(cx: &mut gpui_kit::TestAp
     assert_eq!(panel.heading(), "Tata Steel");
 
     panel.click(("explorer-game", 0usize));
-    assert_eq!(*panel.asked.opened.borrow(), ["tata game 7"]);
-    assert_eq!(*panel.asked.origins.borrow(), [None]);
+    assert_eq!(panel.asked.opened(), ["tata game 7"]);
+    assert_eq!(panel.asked.origins(), [None]);
     panel.click(("explorer-guess", 0usize));
     assert_eq!(panel.opened().len(), 1, "guessed through");
 }
@@ -1233,7 +1236,7 @@ fn a_game_that_cannot_be_read_opens_nothing(cx: &mut gpui_kit::TestAppContext) {
         .script
         .fail::<calls::ExportGame>("Lichess is not answering.");
     panel.click(("explorer-game", 0usize));
-    assert!(panel.asked.opened.borrow().is_empty());
+    assert!(panel.asked.opened().is_empty());
     assert_eq!(panel.script.count::<calls::ExportGame>(), 2);
 
     // A game database's game is known by its number.
@@ -1248,7 +1251,7 @@ fn a_game_that_cannot_be_read_opens_nothing(cx: &mut gpui_kit::TestAppContext) {
     panel.choose_kind("Database");
     panel.click(("explorer-game", 0usize));
     panel.click(("explorer-guess", 0usize));
-    assert!(panel.asked.opened.borrow().is_empty());
+    assert!(panel.asked.opened().is_empty());
     assert!(panel.opened().is_empty());
     assert_eq!(panel.script.count::<calls::GameDbGame>(), 0);
 }

@@ -5,8 +5,6 @@
 //! (`apps/gpui/src/e2e/studies.rs`) drive the same over a real core. The rules the page reads
 //! (sorting, finding, the grid's rows, an import's chapters) are tested on their own at the end.
 
-use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -19,8 +17,8 @@ use kchess_contracts::types::{
     ProfileArea, Reply, Study, StudyChapter, StudyCloud, StudyCommand, StudyCommandResult,
     StudyExport,
 };
-use kchess_ui_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
-use kchess_ui_board::testing::{PageWindow, Started};
+use kchess_ui_board::analysis::Shown;
+use kchess_ui_board::testing::{Opened, PageWindow, RecordingBoard, Started};
 use kchess_ui_nav::page::PageView as _;
 
 use super::{Action, StudiesPage};
@@ -81,46 +79,13 @@ fn lichess_study(id: &str, name: &str) -> LichessStudy {
     }
 }
 
-/// What the analysis board was asked to open, and what it shows to send on.
-#[derive(Clone, Default)]
-struct Board {
-    opened: Rc<RefCell<Vec<String>>>,
-    /// The study it shows (empty for none), and its PGN.
-    shown: Rc<RefCell<Option<(String, String)>>>,
-    /// Whether it has been made, so has edits to save first; and how often it saved them.
-    made: Rc<std::cell::Cell<bool>>,
-    saved: Rc<std::cell::Cell<usize>>,
-}
-
-impl AnalysisBoard for Board {
-    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
-        let opened = match open {
-            Open::Study(id) => format!("study {id}"),
-            Open::NewStudy(name) => format!("new {name}"),
-            Open::StudyChanged(id) => format!("changed {id}"),
-            _ => "something else".to_string(),
-        };
-        self.opened.borrow_mut().push(opened);
-    }
-
-    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
-        self.shown.borrow().clone().map(|(study_id, pgn)| Shown {
-            study_id,
-            pgn,
-            event: String::new(),
-        })
-    }
-
-    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
-        if !self.made.get() {
-            return None;
-        }
-        let saved = self.saved.clone();
-        Some(Box::pin(async move {
-            saved.set(saved.get() + 1);
-            Ok(())
-        }))
-    }
+/// What the analysis board shows: study `study_id` (empty for none), as `pgn`.
+fn showing(study_id: &str, pgn: &str) -> Option<Shown> {
+    Some(Shown {
+        study_id: study_id.into(),
+        pgn: pgn.into(),
+        event: String::new(),
+    })
 }
 
 /// The core's side of the test: the studies it keeps, the commands sent to it, the accounts it
@@ -320,7 +285,7 @@ impl Core {
 /// the core it reads.
 struct Studies {
     driver: PageWindow<StudiesPage>,
-    board: Board,
+    board: RecordingBoard,
     core: Core,
 }
 
@@ -366,17 +331,16 @@ fn open_with(
         .on::<calls::LoadData>(move |_| Ok(listed.app_data()))
         .answer::<calls::SetViewPreference>(())
         .answer::<calls::LichessStudies>(Reply::Done(Vec::new()));
-    let board = Board::default();
-    let analysis = board.clone();
     let library = Library {
         studies,
         study_error: error.map(str::to_string),
         ..Default::default()
     };
-    app.with_window(|_, cx| {
-        cx.set_global(Analysis(Rc::new(analysis)));
+    let board = app.with_window(|_, cx| {
+        let board = RecordingBoard::install(cx);
         crate::studies::init(&library, cx);
         script.changed_elsewhere(cx, vec![ProfileArea::Accounts]);
+        board
     });
     app.cx().run_until_parked();
     let driver = PageWindow::open(app, script, size(), StudiesPage::new);
@@ -401,10 +365,6 @@ impl Studies {
                 .map(str::to_string)
                 .collect()
         })
-    }
-
-    fn opened_on_board(&self) -> Vec<String> {
-        self.board.opened.borrow().clone()
     }
 
     fn dialog_open(&mut self) -> bool {
@@ -484,7 +444,10 @@ fn with_no_study_the_page_offers_to_make_or_import_one(cx: &mut gpui_kit::TestAp
     assert!(!page.shows_label("Search studies"));
     assert!(!page.shows(("studies-tabs", 1usize)), "no account, no tabs");
     page.click("empty-new-study");
-    assert_eq!(page.opened_on_board(), ["new Untitled study"]);
+    assert_eq!(
+        *page.board.opened(),
+        [Opened::NewStudy("Untitled study".into())]
+    );
     page.click("empty-import");
     assert!(page.dialog_open());
 }
@@ -626,8 +589,8 @@ fn a_study_opens_on_the_board_or_in_practice(cx: &mut gpui_kit::TestAppContext) 
     page.click("card-picture-club");
     page.choose_in_menu("Najdorf", "Open");
     assert_eq!(
-        page.opened_on_board(),
-        ["study world", "study club", "study najdorf"]
+        *page.board.opened(),
+        ["world", "club", "najdorf"].map(|id| Opened::Study(id.into()))
     );
     page.choose_in_menu("Game 6", "Drill as repertoire");
     assert_eq!(page.opened(), [r#"Practice:TrainStudy("world")"#]);
@@ -646,9 +609,12 @@ fn the_page_s_actions_start_or_import_a_study(cx: &mut gpui_kit::TestAppContext)
 
     let entity = page.page.clone();
     page.in_window(move |window, cx| StudiesPage::act(&entity, Action::New, window, cx));
-    assert_eq!(page.opened_on_board(), ["new Untitled study 2"]);
+    assert_eq!(
+        *page.board.opened(),
+        [Opened::NewStudy("Untitled study 2".into())]
+    );
     page.click("new-study");
-    assert_eq!(page.opened_on_board().len(), 2);
+    assert_eq!(page.board.opened().len(), 2);
     let entity = page.page.clone();
     page.in_window(move |window, cx| StudiesPage::act(&entity, Action::Import, window, cx));
     assert!(page.dialog_open());
@@ -835,10 +801,7 @@ fn a_pasted_pgn_becomes_a_study_named_by_its_players(cx: &mut gpui_kit::TestAppC
     assert!(chapters[1].pgn.contains("Smith"));
     assert_eq!(page.listed(), ["Carlsen – Nepomniachtchi"]);
     page.click("open-imported");
-    assert_eq!(
-        page.opened_on_board(),
-        [format!("study {}", last_made(&page).id)]
-    );
+    assert_eq!(*page.board.opened(), [Opened::Study(last_made(&page).id)]);
 }
 
 /// A name typed is the study's; with neither one typed nor players nor event, the study takes a
@@ -958,10 +921,10 @@ fn lichess_takes_uploads(page: &Studies, remote: &str) -> Sent {
 fn a_study_is_uploaded_as_a_new_lichess_study(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, three(), &[ALICE]);
     let sent = lichess_takes_uploads(&page, "newid123");
-    page.board.made.set(true);
+    page.board.save_with(Some(Ok(())));
     let before = page.notifications();
     page.click("upload-najdorf");
-    assert_eq!(page.board.saved.get(), 1, "the board's edits saved first");
+    assert_eq!(page.board.saves(), 1, "the board's edits saved first");
     let sent = lock(&sent).clone();
     assert_eq!(sent.len(), 1);
     assert_eq!(sent[0].0, ALICE);
@@ -1216,13 +1179,13 @@ fn a_lichess_study_opens_kept_offline_first(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(copy.chapters.len(), 2);
     let cloud = copy.cloud.clone().expect("a Lichess copy");
     assert_eq!(cloud.lichess_modified, Some(1000.));
-    assert_eq!(page.opened_on_board(), [format!("study {}", copy.id)]);
+    assert_eq!(*page.board.opened(), [Opened::Study(copy.id.clone())]);
     assert!(!page.read(|page| page.lichess.busy));
     assert_eq!(page.label("keep-l1").as_deref(), Some("Download latest"));
 
     page.click("card-picture-lichess-l1");
     assert_eq!(page.script.count::<calls::LichessStudyChapters>(), 1);
-    assert_eq!(page.opened_on_board().len(), 2);
+    assert_eq!(page.board.opened().len(), 2);
 }
 
 /// A Lichess study that cannot be kept offline says why, and nothing opens: one in a variant
@@ -1242,7 +1205,7 @@ fn a_lichess_study_that_cannot_be_kept_says_why(cx: &mut gpui_kit::TestAppContex
     page.show_lichess_tab();
     page.click("card-name-lichess-l1");
     assert_eq!(page.status().as_deref(), Some(super::VARIANT_IMPORT));
-    assert!(page.opened_on_board().is_empty());
+    assert!(page.board.opened().is_empty());
     assert!(page.core.commands().is_empty());
 
     page.script
@@ -1269,7 +1232,7 @@ fn a_lichess_study_that_cannot_be_kept_says_why(cx: &mut gpui_kit::TestAppContex
         .fail::<calls::StudyCommand>("The library is full");
     page.click("card-picture-lichess-l1");
     assert_eq!(page.status().as_deref(), Some("The library is full"));
-    assert!(page.opened_on_board().is_empty());
+    assert!(page.board.opened().is_empty());
 }
 
 /// Download latest asks Lichess when the study last changed: unchanged since the copy, nothing
@@ -1300,11 +1263,11 @@ fn download_latest_downloads_only_a_changed_study(cx: &mut gpui_kit::TestAppCont
 
     page.script
         .answer::<calls::LichessStudyModified>(Reply::Done(Some(900.)));
-    page.board.made.set(true);
+    page.board.save_with(Some(Ok(())));
     page.click("keep-l1");
-    assert_eq!(page.board.saved.get(), 1, "the board's edits saved first");
+    assert_eq!(page.board.saves(), 1, "the board's edits saved first");
     assert_eq!(page.status().as_deref(), Some("Study available offline"));
-    assert_eq!(page.opened_on_board(), ["changed copy"]);
+    assert_eq!(*page.board.opened(), [Opened::StudyChanged("copy".into())]);
     let kept = page.core.study("copy").expect("the copy");
     assert_eq!(kept.pgn, CLUB);
 
@@ -1382,7 +1345,7 @@ fn the_analysis_board_is_sent_to_a_lichess_study(cx: &mut gpui_kit::TestAppConte
     page.script
         .answer::<calls::LichessStudies>(Reply::Done(vec![lichess_study("l1", "Endgames")]));
     let sent = lichess_takes_uploads(&page, "newid123");
-    *page.board.shown.borrow_mut() = Some(("world".into(), WORLD.into()));
+    page.board.show(showing("world", WORLD));
     page.show_lichess_tab();
     let reads = page.script.count::<calls::LichessStudies>();
     page.click("lichess-studies-send");
@@ -1399,7 +1362,7 @@ fn the_analysis_board_is_sent_to_a_lichess_study(cx: &mut gpui_kit::TestAppConte
     page.click_label("Send the analysis board to");
     page.press("down");
     page.press("enter");
-    *page.board.shown.borrow_mut() = Some((String::new(), NAJDORF.into()));
+    page.board.show(showing("", NAJDORF));
     page.click("lichess-studies-send");
     assert_eq!(
         lock(&sent).pop(),
@@ -1429,7 +1392,7 @@ fn the_analysis_board_is_sent_to_a_lichess_study(cx: &mut gpui_kit::TestAppConte
     assert!(status.contains("connect @alice again"), "{status}");
 
     // With nothing on the board, nothing is sent.
-    *page.board.shown.borrow_mut() = None;
+    page.board.show(None);
     let calls = page.script.count::<calls::ExportToLichessStudy>();
     page.click("lichess-studies-send");
     assert_eq!(page.script.count::<calls::ExportToLichessStudy>(), calls);
@@ -1447,7 +1410,7 @@ fn the_lichess_tab_follows_the_account_chosen(cx: &mut gpui_kit::TestAppContext)
         )]))
     });
     let sent = lichess_takes_uploads(&page, "newid123");
-    *page.board.shown.borrow_mut() = Some((String::new(), NAJDORF.into()));
+    page.board.show(showing("", NAJDORF));
     page.show_lichess_tab();
     assert!(page.shows("card-name-lichess-alice-1"));
     page.click_label("Send the analysis board to");

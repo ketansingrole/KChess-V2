@@ -5,7 +5,6 @@
 //! a month of strong Lichess games; and the list of databases to manage. The app's end-to-end
 //! tests (`apps/gpui/src/e2e/database.rs`) drive the same over a real core.
 
-use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -20,8 +19,7 @@ use kchess_contracts::types::{
     GameDbSide, GameDbSideReport, GameDbSort, GameDbStatus, GameDbStructure, GameResult, GameSite,
     LichessArchive, LichessHeld, PlayerGames, ProfileArea, Speed,
 };
-use kchess_ui_board::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
-use kchess_ui_board::testing::{PageWindow, Started};
+use kchess_ui_board::testing::{Opened, PageWindow, RecordingBoard, Started};
 use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::PageView as _;
 
@@ -29,29 +27,6 @@ use super::{Action, DatabasePage};
 
 /// The database most tests show: a PGN file imported.
 const TATA: &str = "tata";
-
-/// What the analysis board was asked to open: each game's PGN, or a study's chapter.
-#[derive(Clone, Default)]
-struct Board(Rc<RefCell<Vec<String>>>);
-
-impl AnalysisBoard for Board {
-    fn open(&self, open: Open, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) {
-        let opened = match open {
-            Open::Pgn { pgn, .. } => pgn,
-            Open::StudyLine { study, chapter, .. } => format!("study {study} {chapter}"),
-            _ => "something else".to_string(),
-        };
-        self.0.borrow_mut().push(opened);
-    }
-
-    fn shown(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Shown> {
-        None
-    }
-
-    fn save_study(&self, _: &mut gpui_kit::Window, _: &mut gpui_kit::App) -> Option<Saving> {
-        None
-    }
-}
 
 fn database(id: &str, name: &str, source: DatabaseSource, games: u64) -> DatabaseInfo {
     DatabaseInfo {
@@ -129,7 +104,7 @@ impl Core {
 /// core it reads.
 struct Database {
     driver: PageWindow<DatabasePage>,
-    board: Board,
+    board: RecordingBoard,
     core: Core,
 }
 
@@ -180,12 +155,11 @@ fn open(cx: &mut gpui_kit::TestAppContext, databases: Vec<DatabaseInfo>) -> Data
         .on::<calls::GameDbGame>(|call| Ok(format!("game {}", call.game.0)))
         .answer::<calls::FreeSpace>(None)
         .answer::<calls::SetViewPreference>(());
-    let board = Board::default();
-    let analysis = board.clone();
-    app.with_window(|_, cx| {
-        cx.set_global(Analysis(Rc::new(analysis)));
+    let board = app.with_window(|_, cx| {
+        let board = RecordingBoard::install(cx);
         kchess_ui_app::studies::init(&Default::default(), cx);
         script.changed_elsewhere(cx, vec![ProfileArea::GameDb]);
+        board
     });
     app.cx().run_until_parked();
     let driver = PageWindow::open(app, script, size(), DatabasePage::new);
@@ -240,10 +214,6 @@ impl Database {
     /// Let typing settle, so its search is sent.
     fn settle_typing(&mut self) {
         self.wait(kchess_ui_data::player_search::SEARCH_WAIT);
-    }
-
-    fn opened_on_board(&self) -> Vec<String> {
-        self.board.0.borrow().clone()
     }
 
     /// The core lists `databases` now, as after a change elsewhere.
@@ -443,7 +413,7 @@ fn the_pager_reads_the_next_page_and_never_past_the_last(cx: &mut gpui_kit::Test
 fn a_game_clicked_opens_on_the_board(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, vec![tata()]);
     page.click(("database-game", 1usize));
-    assert_eq!(page.opened_on_board(), ["game 1"]);
+    assert_eq!(*page.board.opened(), [Opened::pgn("game 1")]);
     let read = page.script.calls::<calls::GameDbGame>();
     assert_eq!(read[0][0].as_str(), Some(TATA));
     assert_eq!(read[0][1].as_u64(), Some(1));
@@ -733,7 +703,7 @@ fn a_player_s_report_reads_their_games_and_opens_them(cx: &mut gpui_kit::TestApp
         Some("Ruy Lopez, 2 games, Won 2 · Drawn 0 · Lost 0 · 100%")
     );
     page.click_label("Won against Gukesh D");
-    assert_eq!(page.opened_on_board(), ["game 1"]);
+    assert_eq!(*page.board.opened(), [Opened::pgn("game 1")]);
     page.after_animations();
     assert!(!page.shows("report-summary"), "the report closed");
 
@@ -820,7 +790,7 @@ fn an_event_s_table_reads_its_standings_and_opens_games(cx: &mut gpui_kit::TestA
         Some("1. Carlsen, Magnus, 1½ points, won 1, drew 1, lost 0")
     );
     page.click_label("Carlsen, Magnus against Gukesh D, round 1: 1");
-    assert_eq!(page.opened_on_board(), ["game 1"]);
+    assert_eq!(*page.board.opened(), [Opened::pgn("game 1")]);
     page.after_animations();
 
     page.click(("database-game-actions", 1usize));
@@ -913,6 +883,15 @@ fn a_game_is_copied_to_another_database(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(copied[0][1], serde_json::json!([2]));
 }
 
+/// The chapter the games were merged into, opened on the analysis board.
+fn merged_chapter() -> Opened {
+    Opened::StudyLine {
+        study: "s1".into(),
+        chapter: "c1".into(),
+        moves: Vec::new(),
+    }
+}
+
 /// The search's menu merges the games found into a new study, whose chapter then opens on the
 /// board.
 #[gpui_kit::test]
@@ -932,7 +911,7 @@ fn the_games_found_are_merged_into_a_study(cx: &mut gpui_kit::TestAppContext) {
     let merged = page.script.calls::<calls::GameDbMergeGames>();
     assert_eq!(merged.len(), 1);
     assert_eq!(merged[0][0].as_str(), Some(TATA));
-    assert_eq!(page.opened_on_board(), ["study s1 c1"]);
+    assert_eq!(*page.board.opened(), [merged_chapter()]);
 
     page.script
         .fail::<calls::GameDbMergeGames>("the study is full");
@@ -941,8 +920,8 @@ fn the_games_found_are_merged_into_a_study(cx: &mut gpui_kit::TestAppContext) {
     page.click_label("Merge into a study…");
     page.click("target-confirm");
     assert_eq!(
-        page.opened_on_board(),
-        ["study s1 c1"],
+        *page.board.opened(),
+        [merged_chapter()],
         "nothing more opened"
     );
 }
