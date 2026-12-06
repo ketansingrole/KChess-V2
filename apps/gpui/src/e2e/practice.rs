@@ -1060,17 +1060,18 @@ fn a_mistake_is_practised_from_quick_pick(cx: &mut gpui_kit::TestAppContext) {
             .filter_map(|item| item.label().map(str::to_string))
             .collect()
     });
-    // Flip board too, whose F every board answers through the keymap.
+    // Flip board too, whose F every board answers through the keymap. No Next due position: the
+    // one due is on the board, and Next had nowhere to go (2026-12-06).
     assert_eq!(
-        &listed[..5],
+        &listed[..4],
         [
             "Hint: piece to move",
             "Show solution",
             "Flip board",
-            "Next due position",
             "Review early"
         ]
     );
+    assert!(!listed.iter().any(|label| label == "Next due position"));
 }
 
 /// 2026-12-02: Quick Pick made its results once for each query and kept them, watching the page
