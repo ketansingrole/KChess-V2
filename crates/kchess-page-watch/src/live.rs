@@ -4,7 +4,7 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::check::Username;
-use kchess_contracts::types::{Crosstable, TvPastGame, WatchFrame, WatchPhase, WatchSource};
+use kchess_contracts::types::{Crosstable, Named, TvPastGame, WatchFrame, WatchPhase, WatchSource};
 use kchess_domain::perf::Speed;
 use kchess_domain::training::clock::format_clock;
 use kchess_domain::variant::{Setup, Variant};
@@ -54,7 +54,7 @@ pub(crate) fn result_line(frame: &WatchFrame) -> String {
     }
     let how = frame
         .status
-        .as_deref()
+        .as_ref()
         .map(kchess_domain::records::games::status_label)
         .unwrap_or_default();
     match frame.winner {
@@ -141,20 +141,24 @@ fn points(value: f64) -> String {
 
 /// One side's points in a finished past game: 1, 0 or ½.
 fn past_score(entry: &TvPastGame, side: Color) -> &'static str {
-    match (entry.winner, entry.status.as_deref()) {
+    let status = entry.status.as_ref().map(Named::known);
+    match (entry.winner, status) {
         (Some(winner), _) if winner == side => "1",
         (Some(_), _) => "0",
-        (None, None | Some("created" | "started" | "aborted" | "noStart")) => "",
+        (None, None) => "",
+        (None, Some(Some(status))) if status.in_progress() || status.aborted() => "",
         (None, Some(_)) => "½",
     }
 }
 
 fn past_result(entry: &TvPastGame) -> &'static str {
-    match (entry.winner, entry.status.as_deref()) {
+    let status = entry.status.as_ref().map(Named::known);
+    match (entry.winner, status) {
         (Some(Color::White), _) => "1–0",
         (Some(_), _) => "0–1",
-        (None, None | Some("created" | "started")) => "Result pending",
-        (None, Some("aborted" | "noStart")) => "Aborted",
+        (None, None) => "Result pending",
+        (None, Some(Some(status))) if status.in_progress() => "Result pending",
+        (None, Some(Some(status))) if status.aborted() => "Aborted",
         (None, Some(_)) => "½–½",
     }
 }

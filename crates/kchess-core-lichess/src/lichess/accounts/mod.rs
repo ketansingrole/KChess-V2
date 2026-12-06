@@ -40,6 +40,7 @@ use kchess_contracts::types::{
 use kchess_domain::color::Color;
 use kchess_domain::named::Named;
 use kchess_domain::perf::{Perf, Speed};
+use kchess_domain::records::games::GameStatus;
 
 /// The most games one sync keeps walking back through.
 pub(crate) const MAX_GAMES: usize = 5000;
@@ -157,7 +158,7 @@ pub(crate) struct GameJson {
     pub speed: Named<Speed>,
     #[serde(default)]
     pub perf: Named<Perf>,
-    pub status: String,
+    pub status: Named<GameStatus>,
     #[serde(default)]
     pub winner: Option<String>,
     pub players: Players,

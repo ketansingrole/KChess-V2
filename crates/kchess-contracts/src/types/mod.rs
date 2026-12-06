@@ -41,6 +41,7 @@ pub use kchess_domain::records::challenge::{
     CHALLENGE_COLORS, ChallengeColor, ChallengeDirection, ChallengeInfo, OnlineOptions, PlayerRef,
     TimeControl as ChallengeTimeControl,
 };
+pub use kchess_domain::records::games::GameStatus;
 pub use kchess_domain::records::ratings::RatingSeries;
 pub use kchess_domain::records::review::{
     Judgment, ReviewAccuracy, ReviewEval, ReviewSide, ReviewSource, ReviewSummary, StoredReview,

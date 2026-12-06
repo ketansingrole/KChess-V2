@@ -348,7 +348,7 @@ fn game_from_row(row: &Row<'_>) -> rusqlite::Result<LichessGame> {
         rated: row.get::<_, i64>("rated")? == 1,
         speed: row.get::<_, String>("speed")?.into(),
         perf: row.get::<_, String>("perf")?.into(),
-        status: row.get("status")?,
+        status: row.get::<_, String>("status")?.into(),
         winner: row
             .get::<_, Option<String>>("winner")?
             .as_deref()
@@ -1080,24 +1080,26 @@ mod tests {
         }
     }
 
-    /// A game stored before its speed and perf were typed reads back as it was written: a key
-    /// KChess knows as its value, one it does not as the text Lichess sent.
+    /// A game stored before its speed, perf and status were typed reads back as it was written:
+    /// a key KChess knows as its value, one it does not as the text Lichess sent.
     #[test]
     fn stored_speeds_and_perfs_read_back_unchanged() {
         use kchess_domain::named::Named;
         use kchess_domain::perf::{Perf, Speed};
+        use kchess_domain::records::games::GameStatus;
         let db = database();
         db.execute_batch(
             "INSERT INTO games (account, id, createdAt, lastMoveAt, rated, speed, perf, status,
                                 color, opponent, moves)
                VALUES ('Alice', 'Known001', 1, 1, 1, 'correspondence', 'kingOfTheHill', 'mate',
                        'white', 'X', ''),
-                      ('Alice', 'Newer001', 1, 1, 1, 'hyperBullet', 'puzzle', 'mate',
+                      ('Alice', 'Newer001', 1, 1, 1, 'hyperBullet', 'puzzle', 'someNewEnding',
                        'white', 'X', '');",
         )
         .unwrap();
         let known = synced_game(&db, "Known001").unwrap().unwrap();
         assert_eq!(known.speed, Named::Known(Speed::Correspondence));
+        assert_eq!(known.status, Named::Known(GameStatus::Mate));
         assert_eq!(
             known.perf,
             Named::Known(Perf::Variant(
@@ -1107,14 +1109,19 @@ mod tests {
         let newer = synced_game(&db, "Newer001").unwrap().unwrap();
         assert_eq!(newer.speed, Named::Other("hyperBullet".into()));
         assert_eq!(newer.perf, Named::Other("puzzle".into()));
-        for (game, speed, perf) in [
-            (known, "correspondence", "kingOfTheHill"),
-            (newer, "hyperBullet", "puzzle"),
+        assert_eq!(newer.status, Named::Other("someNewEnding".into()));
+        for (game, speed, perf, status) in [
+            (known, "correspondence", "kingOfTheHill", "mate"),
+            (newer, "hyperBullet", "puzzle", "someNewEnding"),
         ] {
             let wire = serde_json::to_value(&game).unwrap();
             assert_eq!(
-                (wire["speed"].as_str(), wire["perf"].as_str()),
-                (Some(speed), Some(perf))
+                (
+                    wire["speed"].as_str(),
+                    wire["perf"].as_str(),
+                    wire["status"].as_str()
+                ),
+                (Some(speed), Some(perf), Some(status))
             );
             assert_eq!(serde_json::from_value::<LichessGame>(wire).unwrap(), game);
         }

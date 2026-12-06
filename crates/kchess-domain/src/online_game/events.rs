@@ -11,6 +11,8 @@ use super::server::{ChatLine, GameFull, GameRef, GameState, OpponentGone, Player
 use crate::color::{self, Color};
 use crate::js;
 use crate::misc::constants::NotificationKind;
+use crate::named::Named;
+use crate::records::games::GameStatus;
 use crate::variant::Variant;
 
 /// The days per move Lichess allows.
@@ -149,16 +151,17 @@ impl Run<'_> {
 
     /// The game is over. A rated or casual finish is remembered for a rematch, and a
     /// game that was being played announces its result.
-    pub fn finish(&mut self, winner: Option<&str>, reason: &str, notify: bool) {
+    pub fn finish(&mut self, winner: Option<Color>, reason: &Named<GameStatus>, notify: bool) {
         let previous = self.m.online_phase;
         self.m.online_phase = GamePhase::Finished;
         self.m.online_status = outcome_line(winner, reason, self.m.online_color);
+        let aborted = reason.known().is_some_and(GameStatus::aborted);
         self.m.online_result = match winner {
-            Some("white") => "1-0",
-            Some("black") => "0-1",
+            Some(Color::White) => "1-0",
+            Some(Color::Black) => "0-1",
             // An aborted game has no result; any other undecided finish is a draw.
-            _ if matches!(reason, "aborted" | "noStart") => "*",
-            _ => "1/2-1/2",
+            None if aborted => "*",
+            None => "1/2-1/2",
         }
         .into();
         self.m.draw_offer = Offer::None;
@@ -197,11 +200,11 @@ impl Run<'_> {
             });
         }
         if notify && previous == GamePhase::Playing {
-            let outcome = if reason == "aborted" {
+            let outcome = if *reason == GameStatus::Aborted {
                 "Game aborted"
             } else if winner.is_none() {
                 "Draw"
-            } else if winner == Some(color::name(self.m.online_color)) {
+            } else if winner == Some(self.m.online_color) {
                 "You won"
             } else {
                 "You lost"
@@ -222,11 +225,7 @@ impl Run<'_> {
         }
         self.m.shown_game = id.clone();
         self.m.online_id = id;
-        self.m.online_color = game
-            .color
-            .as_deref()
-            .and_then(color::from_name)
-            .unwrap_or(Color::White);
+        self.m.online_color = game.color.unwrap_or(Color::White);
         let opponent = game.opponent.clone().unwrap_or_default();
         self.m.online_opponent = opponent.username.unwrap_or_else(|| "Opponent".into());
         self.m.online_game_rated = game.rated.unwrap_or(false);
@@ -251,8 +250,8 @@ impl Run<'_> {
             .status
             .as_ref()
             .and_then(|status| status.name.clone())
-            .unwrap_or_else(|| "finished".into());
-        self.finish(game.winner.as_deref(), &reason, true);
+            .unwrap_or_else(|| Named::from("finished"));
+        self.finish(game.winner, &reason, true);
     }
 
     /// Whether an event naming game `id` is about another game than this one.
@@ -415,8 +414,8 @@ impl Run<'_> {
             if !self.m.opponent_gone {
                 self.m.online_status = "Game in progress".into();
             }
-        } else if let Some(reason) = state.status.as_deref() {
-            self.finish(state.winner.as_deref(), reason, true);
+        } else if let Some(reason) = &state.status {
+            self.finish(state.winner, reason, true);
         }
     }
 
@@ -498,24 +497,29 @@ impl Run<'_> {
 /// One line for a finished game: who won and how, from Lichess's status name (`mate`,
 /// `resign`, `outoftime`, ...). The "how" is kept only when it fits the result, so a status that
 /// contradicts the winner (or an unfamiliar one) still says who won and nothing false.
-pub(crate) fn outcome_line(winner: Option<&str>, reason: &str, ours: Color) -> String {
-    if matches!(reason, "aborted" | "noStart") {
+pub(crate) fn outcome_line(
+    winner: Option<Color>,
+    reason: &Named<GameStatus>,
+    ours: Color,
+) -> String {
+    let reason = reason.known();
+    if reason.is_some_and(GameStatus::aborted) {
         return "Game aborted".into();
     }
     let decided = winner.is_some();
     let how = match reason {
-        "mate" if decided => "by checkmate",
-        "resign" if decided => "by resignation",
-        "timeout" if decided => "by abandonment",
-        "cheat" if decided => "by cheat detection",
-        "variantEnd" if decided => "by the variant's rules",
-        "stalemate" if !decided => "by stalemate",
-        "draw" if !decided => "by agreement",
-        "outoftime" => "on time",
+        Some(GameStatus::Mate) if decided => "by checkmate",
+        Some(GameStatus::Resign) if decided => "by resignation",
+        Some(GameStatus::Timeout) if decided => "by abandonment",
+        Some(GameStatus::Cheat) if decided => "by cheat detection",
+        Some(GameStatus::VariantEnd) if decided => "by the variant's rules",
+        Some(GameStatus::Stalemate) if !decided => "by stalemate",
+        Some(GameStatus::Draw) if !decided => "by agreement",
+        Some(GameStatus::OutOfTime) => "on time",
         _ => "",
     };
     let result = match winner {
-        Some(side) if side == color::name(ours) => "You won",
+        Some(side) if side == ours => "You won",
         Some(_) => "You lost",
         None if how.is_empty() => return "Game over".into(),
         None => "Draw",
@@ -684,7 +688,13 @@ mod tests {
     /// The how of an ending is told only with the winner it fits.
     #[test]
     fn an_ending_is_told_with_the_winner_it_fits() {
-        let line = |winner: Option<&str>, reason: &str| outcome_line(winner, reason, Color::White);
+        let line = |winner: Option<&str>, reason: &str| {
+            outcome_line(
+                winner.and_then(color::from_name),
+                &Named::from(reason),
+                Color::White,
+            )
+        };
         let cases = [
             ("mate", "You won by checkmate"),
             ("resign", "You won by resignation"),

@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
-use super::feed::{fen_ply, player_of, position_key, uci_or_none};
+use super::feed::{fen_ply, player_of, playing, position_key, uci_or_none};
 use super::{
     BroadcastGame, BroadcastUpdate, LineUpTiming, MAX_PGN, PAST_GAMES, TvGame, TvMoves, TvPastGame,
     WatchFrame, WatchSink, WatchState, WatchTarget, broadcast_game, display_fen,
@@ -1090,16 +1090,18 @@ impl Inner {
                             return Ok(());
                         };
                         // The description of the game: first, and again when it ends.
-                        let status = record.status.0.and_then(|status| status.name.0);
+                        let status = record
+                            .status
+                            .0
+                            .and_then(|status| status.name.0)
+                            .map(Named::from);
                         let players = record.players.0.unwrap_or_default();
                         let winner = record
                             .winner
                             .0
                             .as_deref()
                             .and_then(kchess_domain::color::from_name);
-                        let finished = status
-                            .as_deref()
-                            .is_some_and(|status| status != "created" && status != "started");
+                        let finished = status.as_ref().is_some_and(|status| !playing(status));
                         let details = parse_game_details(&data);
                         *current = Some(WatchFrame {
                             session,

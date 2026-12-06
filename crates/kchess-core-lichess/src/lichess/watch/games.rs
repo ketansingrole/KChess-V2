@@ -514,7 +514,10 @@ mod tests {
         exported.fen = Some("8/8/8/8/8/8/8/K6k w - - 0 1".into());
         merge(&mut games, exported, true);
         assert!(games[0].finished);
-        assert_eq!(games[0].status.as_deref(), Some("mate"));
+        assert_eq!(
+            games[0].status.as_ref().map(|status| status.as_str()),
+            Some("mate")
+        );
         assert!(games[0].fen.is_some(), "the position is still taken");
     }
 
