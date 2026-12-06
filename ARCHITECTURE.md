@@ -4,9 +4,9 @@ The workspace's one map; the other documents link here.
 
 ```text
 apps/
-  gpui/                  The app: the shell, Settings, updates and the pages that change most
-                         (analysis, Online, Players, Openings, the Computer page, …) and the
-                         live Lichess game
+  gpui/                  The app: the window and its shell, the command palette, updates and
+                         the end-to-end tests; every page is a crate of its own
+                         (`crates/kchess-page-*`)
     assets/              Boards, pieces, sounds and icons embedded in the app
     build/               App icons (written by `cargo xtask app-icon`)
     src/e2e/             End-to-end tests that drive the whole app headless
