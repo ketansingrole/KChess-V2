@@ -13,6 +13,9 @@ permissions:
 jobs:
   report:
     runs-on: ubuntu-latest
+    # Twice the slowest green run, 16 minutes (2026-11-23): it reads every CI run of the week
+    # and each failed job's log, so it grows with the week's runs.
+    timeout-minutes: 35
     permissions:
       contents: read
       actions: read
@@ -30,6 +33,8 @@ jobs:
     needs: [report]
     if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
+    # Its slowest green run took a few seconds.
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write
