@@ -63,6 +63,8 @@ kchess-page-friends.workspace = true
 kchess-page-home.workspace = true
 # The Over the board page (`crates/kchess-page-local`).
 kchess-page-local.workspace = true
+# The Play on Lichess page and the live game the whole app reads (`crates/kchess-page-online`).
+kchess-page-online.workspace = true
 # The Openings page (`crates/kchess-page-openings`).
 kchess-page-openings.workspace = true
 # The Players page (`crates/kchess-page-players`).
@@ -172,6 +174,8 @@ kchess-page-friends = { workspace = true, features = ["test-support"] }
 kchess-page-home = { workspace = true, features = ["test-support"] }
 # The Over the board page's turned faces and saved game, which the end-to-end tests read.
 kchess-page-local = { workspace = true, features = ["test-support"] }
+# The Play on Lichess page, built as the end-to-end tests drive it.
+kchess-page-online = { workspace = true, features = ["test-support"] }
 # The Openings page's description and popularity, which the end-to-end tests set.
 kchess-page-openings = { workspace = true, features = ["test-support"] }
 # The Players page's player open, Chess.com record and notes, which the end-to-end tests read.

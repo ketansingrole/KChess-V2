@@ -9,10 +9,10 @@ use kchess_contracts::types::OnlineBot;
 use kchess_ui_app::loading::Loading;
 
 use super::OnlinePage;
-use crate::assets::icon;
-use crate::core::AppCore;
 use crate::theme::Palette;
 use crate::widgets;
+use kchess_ui::icon;
+use kchess_ui_app::core::AppCore;
 use kchess_ui_board::player_search::player_link;
 
 /// How many bots show until the rest are asked for.

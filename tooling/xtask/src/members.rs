@@ -38,7 +38,7 @@ pub const APP: &str = "kchess-gpui";
 
 /// The app's sources from the repository root: its own and its UI crates' (`ui()`), which
 /// the app's rules of look (`boundaries`) and its icons (`icons`) are read from.
-pub const APP_SOURCES: [&str; 26] = [
+pub const APP_SOURCES: [&str; 27] = [
     "apps/gpui/src",
     "crates/kchess-ui/src",
     "crates/kchess-ui-app/src",
@@ -58,6 +58,7 @@ pub const APP_SOURCES: [&str; 26] = [
     "crates/kchess-page-friends/src",
     "crates/kchess-page-home/src",
     "crates/kchess-page-local/src",
+    "crates/kchess-page-online/src",
     "crates/kchess-page-openings/src",
     "crates/kchess-page-players/src",
     "crates/kchess-page-practice/src",
@@ -67,7 +68,7 @@ pub const APP_SOURCES: [&str; 26] = [
     "crates/kchess-page-watch/src",
 ];
 
-const ROLES: [(&str, Role); 36] = [
+const ROLES: [(&str, Role); 37] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-ui-app", Role::Ui),
@@ -87,6 +88,7 @@ const ROLES: [(&str, Role); 36] = [
     ("kchess-page-friends", Role::Page),
     ("kchess-page-home", Role::Page),
     ("kchess-page-local", Role::Page),
+    ("kchess-page-online", Role::Page),
     ("kchess-page-openings", Role::Page),
     ("kchess-page-players", Role::Page),
     ("kchess-page-practice", Role::Page),
@@ -205,7 +207,7 @@ mod tests {
         assert!(!headless("kchess-page-local") && !headless("kchess-page-practice"));
         assert!(!headless("kchess-page-studies") && !headless("kchess-page-watch"));
         assert!(!headless("kchess-page-teams") && !headless("kchess-page-friends"));
-        assert!(!headless("kchess-page-tournaments"));
+        assert!(!headless("kchess-page-tournaments") && !headless("kchess-page-online"));
         assert!(!headless("kchess-background") && !headless("kchess-books"));
         assert!(!headless("kchess-recognise") && !headless("kchess-ui-reader"));
         assert!(!headless("kchess-updater") && !headless("kchess-page-openings"));
@@ -242,6 +244,7 @@ mod tests {
                 "kchess-page-friends",
                 "kchess-page-home",
                 "kchess-page-local",
+                "kchess-page-online",
                 "kchess-page-openings",
                 "kchess-page-players",
                 "kchess-page-practice",
@@ -274,6 +277,7 @@ mod tests {
                 "kchess-page-friends",
                 "kchess-page-home",
                 "kchess-page-local",
+                "kchess-page-online",
                 "kchess-page-openings",
                 "kchess-page-players",
                 "kchess-page-practice",

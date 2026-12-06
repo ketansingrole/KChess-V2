@@ -1,8 +1,31 @@
 //! Play on Lichess: find a game (a seek, a challenge, correspondence), the
 //! challenges and games in progress beside it, and the live game on the board with its offers,
-//! actions and chat. The game itself is `crate::online`'s, shared by the whole app.
+//! actions and chat. The game itself is `state`'s, shared by the whole app: its menu bar or tray
+//! icon, Quick Pick, its notifications and the shell read it too. The app shows its alerts
+//! (`host`). Watch, Players and Tournaments open through the shell (`kchess_ui_nav::link`),
+//! never naming the page.
 
-use crate::pages::PageView;
+// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+#![cfg_attr(not(test), warn(clippy::too_many_lines))]
+#![warn(unreachable_pub)]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_types,
+        reason = "tests write their fixtures as JSON"
+    )
+)]
+
+// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
+use kchess_hack as _;
+
+// The app's services, the design system and the board, under the names this page's modules use.
+use kchess_ui::theme;
+use kchess_ui_app::{accounts, loading, log, network, prefs, settings, timer};
+use kchess_ui_board::{board, export, notation, sound, widgets};
+use kchess_ui_nav::{part, play_layout};
+
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
@@ -10,28 +33,30 @@ use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui_nav::link::Link;
+use kchess_ui_nav::page::{Page, PageView};
 
-use crate::assets::icon;
 use crate::board::{BoardEvent, ChessBoard};
 use crate::export::Exporter;
-use crate::online::{OnlineHandle, OnlineState, Phase};
-use crate::pages::Page;
 use crate::play_layout::{PAGE_BOTTOM, PAGE_TOP, PlayLayout, side_padding};
+use crate::state::{OnlineHandle, OnlineState, Phase};
 use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
-use crate::widgets::{self, Choice, KeyboardFocus as _, Pill};
+use crate::widgets::{Choice, KeyboardFocus as _, Pill};
 use kchess_contracts::types::{ChallengeColor, ChatRoom};
 use kchess_domain::misc::constants::CORRESPONDENCE_DAYS;
 use kchess_domain::records::time_control::{
     can_direct_challenge, can_play_online, perf_for, total_seconds,
 };
 use kchess_domain::variant::Variant;
+use kchess_ui::icon;
 
 mod bots;
 mod chat;
-pub(crate) mod game;
+mod game;
 mod game_link;
-pub(crate) mod lists;
+pub mod host;
+mod lists;
+pub mod state;
 
 /// The time controls offered.
 const TIME_CONTROLS: [(f64, &str); 6] = [
@@ -45,7 +70,7 @@ const TIME_CONTROLS: [(f64, &str); 6] = [
 const INCREMENTS: [f64; 7] = [0., 1., 2., 3., 5., 10., 20.];
 
 /// "5+3 · Rapid · Casual", or "3 days per move · Casual" (`summary`).
-pub fn summary(form: &crate::online::Form, variant_label: Option<&str>) -> String {
+pub fn summary(form: &crate::state::Form, variant_label: Option<&str>) -> String {
     let variant = variant_label
         .filter(|_| form.variant != Variant::Standard)
         .map(|label| format!("{label} · "))
@@ -93,7 +118,7 @@ pub struct OnlinePage {
     layout: PlayLayout,
     focus: FocusHandle,
     /// The mouse wheel over the board, which steps through the moves.
-    wheel: crate::game::view::Wheel,
+    wheel: kchess_ui_board::game::view::Wheel,
     /// A correspondence move on the board, waiting for Confirm (`confirmCorrespondence`).
     pending: Option<Pending>,
     /// The game link made here, while it is open, and making or withdrawing it.
@@ -105,7 +130,7 @@ pub struct OnlinePage {
 
 /// A move made on the board and not sent yet: in `game`, after `after` moves.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Pending {
+pub(crate) struct Pending {
     game: String,
     after: usize,
     pub uci: String,
@@ -130,7 +155,7 @@ impl OnlinePage {
             cx.subscribe(target, |_, input, event: &InputEvent, cx| {
                 if let InputEvent::Change = event {
                     let text = input.read(cx).value().to_string();
-                    crate::online::handle(cx).update(cx, |online, cx| {
+                    crate::state::handle(cx).update(cx, |online, cx| {
                         online.form.target = text;
                         cx.notify();
                     });
@@ -142,7 +167,7 @@ impl OnlinePage {
                     if let SelectEvent::Confirm(Some(variant)) = event
                         && let Some(variant) = Variant::from_key(variant)
                     {
-                        crate::online::handle(cx).update(cx, |online, cx| {
+                        crate::state::handle(cx).update(cx, |online, cx| {
                             online.form.variant = variant;
                             cx.notify();
                         });
@@ -153,10 +178,9 @@ impl OnlinePage {
                 account_select,
                 |_, _, event: &SelectEvent<Vec<Choice>>, cx| {
                     if let SelectEvent::Confirm(Some(account)) = event {
-                        crate::online::set_active_account(account, cx);
+                        crate::state::set_active_account(account, cx);
                         crate::accounts::handle(cx).update(cx, |_, cx| cx.notify());
-                        crate::online::handle(cx)
-                            .update(cx, |online, cx| online.stay_connected(cx));
+                        crate::state::handle(cx).update(cx, |online, cx| online.stay_connected(cx));
                     }
                 },
             ),
@@ -266,7 +290,7 @@ impl OnlinePage {
 
     /// The page was shown: the games in progress afresh.
     pub fn shown(&mut self, cx: &mut Context<Self>) {
-        crate::online::handle(cx).update(cx, |online, cx| online.refresh_ongoing(cx));
+        crate::state::handle(cx).update(cx, |online, cx| online.refresh_ongoing(cx));
         if !crate::accounts::handle(cx).read(cx).connected().is_empty() {
             self.load_bots(cx);
         }
@@ -285,7 +309,7 @@ impl OnlinePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        crate::online::handle(cx).update(cx, |online, cx| {
+        crate::state::handle(cx).update(cx, |online, cx| {
             online.form.rated = rated;
             cx.notify();
         });
@@ -299,9 +323,9 @@ impl OnlinePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let online = crate::online::handle(cx);
+        let online = crate::state::handle(cx);
         if online.read(cx).busy_with_game() {
-            crate::online::notice(cx, "Finish or cancel your game before starting another");
+            crate::state::notice(cx, "Finish or cancel your game before starting another");
             return;
         }
         let username = username.to_string();
@@ -336,7 +360,7 @@ impl OnlinePage {
     /// `confirmCorrespondence` is on, since a sent move there cannot be taken back.
     fn board_move(&mut self, uci: String, cx: &mut Context<Self>) {
         let confirm = crate::settings::frontend(cx).confirm_correspondence;
-        let online = crate::online::handle(cx);
+        let online = crate::state::handle(cx);
         let held = {
             let online = online.read(cx);
             (confirm && online.correspondence()).then(|| Pending {
@@ -355,17 +379,17 @@ impl OnlinePage {
     }
 
     /// Send the move waiting for Confirm.
-    pub(super) fn confirm_move(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn confirm_move(&mut self, cx: &mut Context<Self>) {
         let Some(pending) = self.pending.take() else {
             return;
         };
-        crate::online::handle(cx).update(cx, |online, cx| online.play(pending.uci, cx));
+        crate::state::handle(cx).update(cx, |online, cx| online.play(pending.uci, cx));
         self.redraw(cx);
         cx.notify();
     }
 
     /// Take the move waiting for Confirm back off the board.
-    pub(super) fn cancel_move(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn cancel_move(&mut self, cx: &mut Context<Self>) {
         if self.pending.take().is_some() {
             self.redraw(cx);
             cx.notify();
@@ -373,7 +397,7 @@ impl OnlinePage {
     }
 
     /// The move waiting for Confirm, while it still fits the game on the board.
-    pub(super) fn pending(&self) -> Option<&Pending> {
+    pub(crate) fn pending(&self) -> Option<&Pending> {
         self.pending.as_ref()
     }
 
@@ -403,8 +427,8 @@ impl OnlinePage {
             }) {
                 self.pending = None;
             }
-            let turn = crate::game::view::turn(
-                crate::game::view::position_at(&setup, &moves, moves.len()).as_ref(),
+            let turn = kchess_ui_board::game::view::turn(
+                kchess_ui_board::game::view::position_at(&setup, &moves, moves.len()).as_ref(),
             );
             let mut movable = (can_play && turn == online.color()).then_some(online.color());
             if let Some(pending) = &self.pending {
@@ -412,8 +436,13 @@ impl OnlinePage {
                 ply = moves.len();
                 movable = None;
             }
-            let mut state =
-                crate::game::view::board_state(&setup, &moves, ply, online.orientation(), movable);
+            let mut state = kchess_ui_board::game::view::board_state(
+                &setup,
+                &moves,
+                ply,
+                online.orientation(),
+                movable,
+            );
             let frontend = &crate::settings::frontend(cx);
             // Blindfold hides the pieces while the game is on (`settings.blindfold && playing`).
             state.blindfold = frontend.blindfold && online.phase == Phase::Playing;
@@ -442,7 +471,7 @@ impl OnlinePage {
         if text.trim().is_empty() {
             return;
         }
-        let sent = crate::online::handle(cx).update(cx, |online, cx| {
+        let sent = crate::state::handle(cx).update(cx, |online, cx| {
             online.send_chat(text, ChatRoom::Player, cx)
         });
         let input = self.chat_input.clone();
@@ -502,7 +531,7 @@ impl OnlinePage {
     fn with_clock_fields(
         &self,
         mut card: Div,
-        form: &crate::online::Form,
+        form: &crate::state::Form,
         palette: &Palette,
     ) -> Div {
         card = card.child(form_field(
@@ -594,12 +623,7 @@ impl OnlinePage {
     }
 
     /// The side to play, and for a person, rated or casual and whom to challenge.
-    fn with_side_fields(
-        &self,
-        mut card: Div,
-        form: &crate::online::Form,
-        palette: &Palette,
-    ) -> Div {
+    fn with_side_fields(&self, mut card: Div, form: &crate::state::Form, palette: &Palette) -> Div {
         card = card.child(form_field(
             "Play as",
             None,
@@ -669,7 +693,7 @@ impl OnlinePage {
                         .icon(icon("x"))
                         .label("Cancel")
                         .on_click(|_, _, cx| {
-                            crate::online::handle(cx).update(cx, |online, cx| online.stop(cx))
+                            crate::state::handle(cx).update(cx, |online, cx| online.stop(cx))
                         }),
                 ),
         )
@@ -709,7 +733,7 @@ impl Render for OnlinePage {
                                     .outline()
                                     .label("Play the computer")
                                     .on_click(|_, window, cx| {
-                                        crate::shell::open(Page::Computer, window, cx)
+                                        kchess_ui_nav::shell::open(Page::Computer, window, cx)
                                     }),
                             ),
                     ),
@@ -747,10 +771,10 @@ impl Render for OnlinePage {
     }
 }
 
-impl crate::pages::PageAction for game::LiveAction {
-    fn info(&self) -> crate::pages::ActionInfo {
-        use crate::pages::{ActionInfo, ActionRole};
+impl kchess_ui_nav::page::PageAction for game::LiveAction {
+    fn info(&self) -> kchess_ui_nav::page::ActionInfo {
         use game::LiveAction;
+        use kchess_ui_nav::page::{ActionInfo, ActionRole};
         let (id, label, glyph, keywords) = match self {
             LiveAction::Berserk => ("berserk", "Berserk", "flame", "arena half time"),
             LiveAction::Takeback => ("takeback", "Takeback", "undo-2", "undo take back"),
@@ -785,7 +809,7 @@ impl crate::pages::PageAction for game::LiveAction {
 
 /// The page shows a game: one being played, or just over, with an account to play it.
 fn shows_game(cx: &App) -> bool {
-    let online = crate::online::handle(cx).read(cx);
+    let online = crate::state::handle(cx).read(cx);
     matches!(
         online.phase,
         Phase::Playing | Phase::Finished | Phase::Disconnected
@@ -793,12 +817,12 @@ fn shows_game(cx: &App) -> bool {
 }
 
 impl PageView for OnlinePage {
-    const INFO: crate::pages::PageInfo = crate::pages::PageInfo {
+    const INFO: kchess_ui_nav::page::PageInfo = kchess_ui_nav::page::PageInfo {
         page: Page::Online,
         label: "Play on Lichess",
         short: "Play",
         icon: "globe",
-        group: Some(crate::pages::NavGroup::Lichess),
+        group: Some(kchess_ui_nav::page::NavGroup::Lichess),
         keywords: "lichess seek pairing",
     };
 
@@ -832,7 +856,7 @@ impl PageView for OnlinePage {
 
     /// The live game's actions, as its buttons offer them.
     fn actions(&self, cx: &App) -> Vec<game::LiveAction> {
-        game::live_actions(crate::online::handle(cx).read(cx))
+        game::live_actions(crate::state::handle(cx).read(cx))
     }
 
     fn act(_this: &Entity<Self>, action: game::LiveAction, window: &mut Window, cx: &mut App) {
@@ -844,7 +868,7 @@ impl PageView for OnlinePage {
 /// shell has opened the page before it follows the link: opening it again from here, inside the
 /// page's own update, read the page while it was being updated and panicked.
 fn open_game(id: &str, cx: &mut App) {
-    let online = crate::online::handle(cx);
+    let online = crate::state::handle(cx);
     let (shown, account) = {
         let online = online.read(cx);
         (
@@ -864,10 +888,10 @@ fn open_game(id: &str, cx: &mut App) {
 
 /// Look for a real-time game on Lichess, from Quick Pick.
 pub fn play(minutes: f64, increment: f64, rated: bool, window: &mut Window, cx: &mut App) {
-    crate::shell::open(Page::Online, window, cx);
-    let online = crate::online::handle(cx);
+    kchess_ui_nav::shell::open(Page::Online, window, cx);
+    let online = crate::state::handle(cx);
     if online.read(cx).busy_with_game() {
-        crate::online::notice(cx, "Finish or cancel your game before starting another");
+        crate::state::notice(cx, "Finish or cancel your game before starting another");
         return;
     }
     online.update(cx, |online, cx| online.seek(minutes, increment, rated, cx));
@@ -893,7 +917,7 @@ fn open_challenge(id: &str, window: &mut Window, cx: &mut App) {
         return;
     };
     let call = cx
-        .global::<crate::core::AppCore>()
+        .global::<kchess_ui_app::core::AppCore>()
         .request(calls::ShowChallenge {
             account: Username(account.clone()),
             id: GameId(id.to_string()),
@@ -902,15 +926,14 @@ fn open_challenge(id: &str, window: &mut Window, cx: &mut App) {
         .spawn(cx, async move |cx| {
             let answer = call.await;
             cx.update(|window, cx| match answer {
-                Ok(Reply::Done(challenge)) => crate::online::handle(cx).update(cx, |online, cx| {
+                Ok(Reply::Done(challenge)) => crate::state::handle(cx).update(cx, |online, cx| {
                     online.open_challenge(challenge);
                     cx.notify();
                 }),
                 Ok(Reply::NeedsReconnect) => ask_reconnect(account, window, cx),
-                Err(cause) => crate::online::notice(
-                    cx,
-                    kchess_ui_app::loading::failure("online-game", &cause),
-                ),
+                Err(cause) => {
+                    crate::state::notice(cx, kchess_ui_app::loading::failure("online-game", &cause))
+                }
             })
             .ok();
         })
@@ -931,18 +954,18 @@ fn ask_reconnect(account: String, window: &mut Window, cx: &mut App) {
 /// Challenge a player, rated or casual.
 pub fn challenge_rated(username: &str, rated: bool, window: &mut Window, cx: &mut App) {
     let username = username.to_string();
-    crate::shell::show::<OnlinePage>(window, cx, move |page, window, cx| {
+    kchess_ui_nav::shell::show::<OnlinePage>(window, cx, move |page, window, cx| {
         page.challenge_rated(&username, rated, window, cx)
     });
 }
 
 /// What a click sets in the form.
 fn set_form(
-    change: fn(&mut crate::online::Form, f64),
+    change: fn(&mut crate::state::Form, f64),
     value: f64,
 ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
     move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
-        crate::online::handle(cx).update(cx, |online, cx| {
+        crate::state::handle(cx).update(cx, |online, cx| {
             change(&mut online.form, value);
             cx.notify();
         });
@@ -954,7 +977,7 @@ fn form_pills(
     id: &'static str,
     labels: Vec<(Option<gpui_kit::component::Icon>, String)>,
     selected: usize,
-    choose: fn(&mut crate::online::Form, usize),
+    choose: fn(&mut crate::state::Form, usize),
     palette: &Palette,
 ) -> AnyElement {
     widgets::pills(
@@ -970,7 +993,7 @@ fn form_pills(
             .collect(),
         selected,
         move |index, _, cx| {
-            crate::online::handle(cx).update(cx, |online, cx| {
+            crate::state::handle(cx).update(cx, |online, cx| {
                 choose(&mut online.form, index);
                 cx.notify();
             })
@@ -1084,7 +1107,7 @@ fn opponent_head(computer: bool, palette: &Palette) -> Div {
             ],
             usize::from(computer),
             |index, _, cx| {
-                crate::online::handle(cx).update(cx, |online, cx| {
+                crate::state::handle(cx).update(cx, |online, cx| {
                     online.form.computer = index == 1;
                     cx.notify();
                 })
@@ -1095,7 +1118,7 @@ fn opponent_head(computer: bool, palette: &Palette) -> Div {
 }
 
 /// Why Lichess would refuse the game as set, or what a public correspondence seek does.
-fn limit_banner(form: &crate::online::Form, direct: bool) -> Option<widgets::StatusBanner> {
+fn limit_banner(form: &crate::state::Form, direct: bool) -> Option<widgets::StatusBanner> {
     let allowed = form.correspondence || can_play_online(form.minutes, form.increment, direct);
     let blitz_needs_target = !direct
         && !can_play_online(form.minutes, form.increment, false)
@@ -1182,7 +1205,7 @@ fn form_footer(
                 .loading(online.busy)
                 .disabled(!allowed || online.busy)
                 .on_click(|_, _, cx| {
-                    crate::online::handle(cx).update(cx, |online, cx| online.start(None, cx))
+                    crate::state::handle(cx).update(cx, |online, cx| online.start(None, cx))
                 }),
         )
 }
@@ -1190,7 +1213,7 @@ fn form_footer(
 #[cfg(test)]
 mod tests {
     use super::summary;
-    use crate::online::Form;
+    use crate::state::Form;
     use kchess_domain::variant::Variant;
 
     #[test]

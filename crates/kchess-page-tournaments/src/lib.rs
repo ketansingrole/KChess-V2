@@ -1058,10 +1058,13 @@ impl PageView for TournamentsPage {
         this.update(cx, |tournaments, _| tournaments.hidden());
     }
 
-    /// A tournament another page links to (a team's events on Teams).
+    /// A tournament another page links to (a team's events on Teams, a game's on Play on
+    /// Lichess).
     fn follow(&mut self, link: Link, _window: &mut Window, cx: &mut Context<Self>) {
-        if let Link::Tournament { system, id } = link {
-            self.show_event(system.as_str(), &id, cx);
+        match link {
+            Link::Tournament { system, id } => self.show_event(system.as_str(), &id, cx),
+            Link::TournamentById(id) => self.show_known_event(&id, cx),
+            _ => {}
         }
     }
 

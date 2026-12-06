@@ -80,6 +80,9 @@ pub enum Link {
         system: TournamentSystem,
         id: String,
     },
+    /// A Lichess tournament on Tournaments known only by its id (a game's): a Swiss event if
+    /// KChess knows it as one, else an arena.
+    TournamentById(String),
 }
 
 impl Link {
@@ -105,7 +108,7 @@ impl Link {
             Link::PlayFriendFrom(_) => Page::Local,
             Link::Challenge(_) | Link::ChallengePlayer(_) | Link::OnlineGame(_) => Page::Online,
             Link::WatchPlayer(_) | Link::WatchGame(_) => Page::Watch,
-            Link::Tournament { .. } => Page::Tournaments,
+            Link::Tournament { .. } | Link::TournamentById(_) => Page::Tournaments,
         }
     }
 }
@@ -157,6 +160,7 @@ mod tests {
                 },
                 Page::Tournaments,
             ),
+            (Link::TournamentById("abcdEFGH".into()), Page::Tournaments),
             (Link::YourEndgames(Vec::new()), Page::Practice),
             (
                 Link::TrainOpening(kchess_contracts::types::OpeningChoice {

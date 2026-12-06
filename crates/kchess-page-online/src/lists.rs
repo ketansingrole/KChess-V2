@@ -10,13 +10,14 @@ use kchess_contracts::types::{ChallengeInfo, DeclineReason, LobbyState, OngoingG
 use serde_json::Number;
 
 use super::OnlinePage;
-use crate::assets::icon;
 use crate::board::{BoardState, ChessBoard};
-use crate::online::OnlineHandle;
-use crate::pages::Page;
+use crate::state::OnlineHandle;
 use crate::theme::Palette;
 use crate::widgets;
+use kchess_ui::icon;
 use kchess_ui_board::player_search::player_link;
+use kchess_ui_nav::link::{Link, follow};
+use kchess_ui_nav::page::Page;
 
 /// The reasons a challenge can be declined with (`DECLINE`).
 const DECLINE: [(DeclineReason, &str); 9] = [
@@ -31,7 +32,7 @@ const DECLINE: [(DeclineReason, &str); 9] = [
     (DeclineReason::Variant, "Not this variant"),
 ];
 
-pub use crate::online::describe_control;
+pub(crate) use crate::state::describe_control;
 
 /// A player's rating as it reads: "1800", not "1800.0".
 fn rating(rating: &Option<Number>) -> Option<f64> {
@@ -39,7 +40,7 @@ fn rating(rating: &Option<Number>) -> Option<f64> {
 }
 
 /// "you play white", "random colours": the colour is the challenger's.
-pub fn color_text(challenge: &ChallengeInfo) -> String {
+pub(crate) fn color_text(challenge: &ChallengeInfo) -> String {
     let color = challenge.color.as_str();
     if color == "random" {
         return "random colours".into();
@@ -55,7 +56,7 @@ pub fn color_text(challenge: &ChallengeInfo) -> String {
 }
 
 /// "2d 3h left", "4h 10m left", "12m left".
-pub fn time_left(seconds: Option<f64>) -> Option<String> {
+pub(crate) fn time_left(seconds: Option<f64>) -> Option<String> {
     let seconds = seconds?;
     Some(if seconds >= 86_400. {
         format!(
@@ -89,7 +90,9 @@ impl OnlinePage {
                     .w_full()
                     .icon(icon("trophy"))
                     .label("Tournaments")
-                    .on_click(|_, window, cx| crate::shell::open(Page::Tournaments, window, cx)),
+                    .on_click(|_, window, cx| {
+                        kchess_ui_nav::shell::open(Page::Tournaments, window, cx)
+                    }),
             )
             // Last: however many bots come, nothing under them moves as they load.
             .child(self.bot_list(cx, palette))
@@ -142,7 +145,7 @@ impl OnlinePage {
         let loaded = online.ongoing_loaded;
         let error = online.ongoing_loading.error().cloned();
         let current =
-            (online.phase == crate::online::Phase::Playing).then(|| online.id().to_string());
+            (online.phase == crate::state::Phase::Playing).then(|| online.id().to_string());
         let several = crate::accounts::handle(cx).read(cx).connected().len() > 1;
         let rows: Vec<AnyElement> = games
             .iter()
@@ -172,7 +175,7 @@ impl OnlinePage {
                             .icon(icon("refresh-cw"))
                             .accessibility_label("Refresh games")
                             .on_click(|_, _, cx| {
-                                crate::online::handle(cx)
+                                crate::state::handle(cx)
                                     .update(cx, |online, cx| online.refresh_ongoing(cx))
                             }),
                     ),
@@ -311,13 +314,15 @@ fn incoming_row(
             .disabled(!challenge.playable)
             .on_click(move |_, window, cx| {
                 let challenge = accept.clone();
-                let opened = crate::online::handle(cx)
-                    .update(cx, |online, cx| online.accept(&challenge, cx));
+                let opened =
+                    crate::state::handle(cx).update(cx, |online, cx| online.accept(&challenge, cx));
                 window
                     .spawn(cx, async move |cx| {
                         if opened.await {
-                            cx.update(|window, cx| crate::shell::open(Page::Online, window, cx))
-                                .ok();
+                            cx.update(|window, cx| {
+                                kchess_ui_nav::shell::open(Page::Online, window, cx)
+                            })
+                            .ok();
                         }
                     })
                     .detach();
@@ -340,7 +345,7 @@ fn decline_menu(menu: PopupMenu, decline: &ChallengeInfo) -> PopupMenu {
         let challenge = decline.clone();
         menu.item(PopupMenuItem::new(*label).on_click(move |_, _, cx| {
             let challenge = challenge.clone();
-            crate::online::handle(cx)
+            crate::state::handle(cx)
                 .update(cx, |online, cx| online.decline(&challenge, *reason, cx))
         }))
     })
@@ -386,7 +391,7 @@ fn outgoing_row(index: usize, challenge: &ChallengeInfo, busy: &str, palette: &P
                 .loading(*busy == id)
                 .on_click(move |_, _, cx| {
                     let challenge = withdraw.clone();
-                    crate::online::handle(cx)
+                    crate::state::handle(cx)
                         .update(cx, |online, cx| online.withdraw(&challenge, cx))
                 }),
         )
@@ -477,15 +482,15 @@ fn ongoing_row(
                 })
                 .on_click(move |_, window, cx| {
                     if !playable {
-                        crate::pages::watch::watch_game(&id, window, cx);
+                        follow(Link::WatchGame(id.clone()), window, cx);
                         return;
                     }
                     if !open_now {
                         let (account, id) = (account.clone(), id.clone());
-                        crate::online::handle(cx)
+                        crate::state::handle(cx)
                             .update(cx, |online, cx| online.open(&account, &id, cx));
                     }
-                    crate::shell::open(Page::Online, window, cx);
+                    kchess_ui_nav::shell::open(Page::Online, window, cx);
                 }),
         )
         .into_any_element()
