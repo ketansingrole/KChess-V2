@@ -5420,6 +5420,7 @@ dependencies = [
  "jiff",
  "kchess-delta",
  "kchess-hack",
+ "kchess-host",
  "kchess-testkit",
  "ruzstd",
  "serde_json",

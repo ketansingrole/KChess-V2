@@ -8,6 +8,8 @@ publish.workspace = true
 
 [dependencies]
 kchess-delta.workspace = true
+# Its poison-tolerant lock, the one every shared mutex uses.
+kchess-host.workspace = true
 kchess-testkit.workspace = true
 serde_json.workspace = true
 # The dates of the games and events it lists.

@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use kchess_testkit::Request;
@@ -182,7 +182,7 @@ impl Handle {
     /// A test that fails while holding the session must not fail every test after it: the
     /// server is shared, so a poisoned lock is taken over as it is.
     pub fn lock(&self) -> MutexGuard<'_, Session> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        kchess_host::lock(&self.0)
     }
 
     /// A game starts while the app listens (a seek paired, a challenge accepted elsewhere): the
@@ -222,10 +222,7 @@ fn server() -> &'static Server {
 
 /// `name` finishes a game of `seconds`: their profile's play time grows by it.
 pub fn play(name: &str, seconds: u64) {
-    *server()
-        .played
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+    *kchess_host::lock(&server().played)
         .entry(name.to_lowercase())
         .or_default() += seconds;
 }
@@ -258,11 +255,7 @@ pub fn session(username: &str, game: bool) -> (String, Handle) {
         game,
         ..Session::default()
     })));
-    server
-        .sessions
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(code.clone(), session.clone());
+    kchess_host::lock(&server.sessions).insert(code.clone(), session.clone());
     (code, session)
 }
 
@@ -333,10 +326,7 @@ fn serve(request: Request, out: &mut TcpStream) -> std::io::Result<()> {
         return answer;
     }
     let session = login(&request).and_then(|login| {
-        let sessions = server()
-            .sessions
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let sessions = kchess_host::lock(&server().sessions);
         sessions.get(&login).cloned()
     });
     if let Some(answer) = public_accounts(&request, out)
@@ -379,10 +369,7 @@ fn public_accounts(request: &Request, out: &mut TcpStream) -> Option<std::io::Re
     // Lichess says which permissions each login has, by the logins in the body: every one KChess
     // asks for, or the first few for a login granted before the rest were added.
     if (request.method.as_str(), request.path()) == ("POST", "/api/token/test") {
-        let sessions = server()
-            .sessions
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let sessions = kchess_host::lock(&server().sessions);
         let answer: serde_json::Map<String, Value> = request
             .body
             .split(',')
@@ -421,10 +408,7 @@ fn public_accounts(request: &Request, out: &mut TcpStream) -> Option<std::io::Re
     }
     // Profiles are public: many at once, by the comma-separated names in the body.
     if request.method == "POST" && request.path() == "/api/users" {
-        let played = server()
-            .played
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let played = kchess_host::lock(&server().played);
         let users: Vec<Value> = request
             .body
             .split(',')
@@ -1715,13 +1699,8 @@ pub fn bench(script: Script, line: &'static [(&'static str, &'static str)]) -> S
         ..Session::default()
     })));
     let server = server();
-    server
-        .sessions
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(BENCH_CODE.to_string(), session);
-    *TV_LINE.lock().unwrap_or_else(PoisonError::into_inner) =
-        (script == Script::Tv).then_some(line);
+    kchess_host::lock(&server.sessions).insert(BENCH_CODE.to_string(), session);
+    *kchess_host::lock(&TV_LINE) = (script == Script::Tv).then_some(line);
     server.http.base().to_string()
 }
 
@@ -1793,20 +1772,12 @@ static UNKNOWN: Mutex<std::collections::BTreeSet<String>> =
     Mutex::new(std::collections::BTreeSet::new());
 
 fn unknown_path(request: &Request) {
-    UNKNOWN
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(format!("{} {}", request.method, request.path()));
+    kchess_host::lock(&UNKNOWN).insert(format!("{} {}", request.method, request.path()));
 }
 
 /// Every request so far the stand-in had no answer for.
 pub fn unknown() -> Vec<String> {
-    UNKNOWN
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .iter()
-        .cloned()
-        .collect()
+    kchess_host::lock(&UNKNOWN).iter().cloned().collect()
 }
 
 fn not_found(out: &mut TcpStream) -> std::io::Result<()> {
@@ -1858,17 +1829,12 @@ fn sent(request: &Request) {
         request.path(),
         request.body.trim()
     );
-    WATCH_SENT
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .push(line.trim_end().to_string());
+    kchess_host::lock(&WATCH_SENT).push(line.trim_end().to_string());
 }
 
 /// The lines of `WATCH_SENT` that contain `text`.
 pub fn watch_sent(text: &str) -> Vec<String> {
-    WATCH_SENT
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+    kchess_host::lock(&WATCH_SENT)
         .iter()
         .filter(|line| line.contains(text))
         .cloned()
@@ -1933,10 +1899,7 @@ fn watching(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()
     // While the benchmark's TV plays, its game's spectators say nothing.
     if method == "GET"
         && path == format!("/api/game/{TV_FEATURED}/chat")
-        && TV_LINE
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .is_some()
+        && kchess_host::lock(&TV_LINE).is_some()
     {
         return Some(reply(out, &json!({ "lines": [] })));
     }
@@ -2078,10 +2041,7 @@ fn variant_tablebase(out: &mut TcpStream, request: &Request) -> Option<std::io::
 /// The username a test login belongs to (`lip_e2e_<code>`).
 fn login_owner(token: &str) -> Option<String> {
     let code = token.strip_prefix("lip_e2e_")?;
-    let sessions = server()
-        .sessions
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner);
+    let sessions = kchess_host::lock(&server().sessions);
     let owner = sessions.get(code)?.lock().username.clone();
     Some(owner)
 }
@@ -2322,7 +2282,7 @@ fn tv(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
         }
         // The benchmark's TV plays its line on every channel, Top rated (`best`, which the Watch
         // page opens first and the tests leave failing) among them.
-        if let Some(line) = *TV_LINE.lock().unwrap_or_else(PoisonError::into_inner) {
+        if let Some(line) = *kchess_host::lock(&TV_LINE) {
             let id = games
                 .iter()
                 .find(|game| game.0 == channel)
@@ -3279,10 +3239,7 @@ fn showcase_public(path: &str) -> Option<Showcase> {
             Some(_) => return None,
         }
     };
-    let sessions = server()
-        .sessions
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner);
+    let sessions = kchess_host::lock(&server().sessions);
     let username = sessions.values().find_map(|session| {
         let session = session.lock();
         (session.showcase && session.username.to_lowercase() == name)
