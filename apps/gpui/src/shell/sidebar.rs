@@ -17,8 +17,8 @@ pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMe
 /// The sidebar's pages in their groups, in order.
 pub(crate) fn nav_groups() -> Vec<(NavGroup, Vec<Page>)> {
     let mut groups: Vec<(NavGroup, Vec<Page>)> = Vec::new();
-    for page in Page::in_sidebar() {
-        let group = page.info().group.expect("a sidebar page has a group");
+    // The sidebar's pages are the pages with a group (`Page::in_sidebar`).
+    for (page, group) in Page::all().filter_map(|page| Some((page, page.info().group?))) {
         match groups.last_mut() {
             Some((last, pages)) if *last == group => pages.push(page),
             _ => groups.push((group, vec![page])),
