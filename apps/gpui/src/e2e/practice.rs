@@ -1514,7 +1514,7 @@ fn the_square_colors_card_is_a_panels_width(cx: &mut gpui_kit::TestAppContext) {
     tab(&mut app, crate::pages::practice::Tab::Colors);
     let card = app.find("square-colors-card").bounds();
     assert!(
-        card.size.width <= crate::play_layout::PANEL_MAX,
+        card.size.width <= kchess_ui_nav::play_layout::PANEL_MAX,
         "{:?} wide",
         card.size.width
     );

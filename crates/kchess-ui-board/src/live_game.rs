@@ -1,5 +1,5 @@
 //! What the board and the pages know of the live Lichess game the app plays
-//! (`apps/gpui/src/online.rs`): whether engine help may show, and whether a game holds the
+//! (`kchess_page_online::state`): whether engine help may show, and whether a game holds the
 //! connection. The app keeps it up to date; a page reads it, or observes it to stop its engine
 //! as a game starts, and asks again what the core refused while help was held back (`Refused`).
 //! Where a failed check for a game in progress holds help back, a page offers Check again

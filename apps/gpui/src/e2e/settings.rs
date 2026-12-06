@@ -206,7 +206,11 @@ fn moves_can_be_shown_with_piece_symbols(cx: &mut gpui_kit::TestAppContext) {
     app.click(symbols);
     assert_eq!(app.find(symbols).selected(), Some(true));
     app.wait_for_saved("figurineNotation", json!(true));
-    assert!(app.cx.update(|cx| crate::notation::figurine(cx)).is_some());
+    assert!(
+        app.cx
+            .update(|cx| kchess_ui_board::notation::figurine(cx))
+            .is_some()
+    );
     // Only what is shown changes: a screen reader still hears the move in letters.
     app.click("settings-close");
     app.open("Analysis board");

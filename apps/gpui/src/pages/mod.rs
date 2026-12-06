@@ -11,7 +11,7 @@ pub use kchess_page_history as history;
 pub use kchess_page_home as home;
 pub use kchess_page_insights as insights;
 pub use kchess_page_local as local;
-pub mod online;
+pub use kchess_page_online as online;
 pub use kchess_page_openings as openings;
 pub use kchess_page_players as players;
 pub use kchess_page_practice as practice;

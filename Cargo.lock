@@ -4893,6 +4893,7 @@ dependencies = [
  "kchess-page-home",
  "kchess-page-insights",
  "kchess-page-local",
+ "kchess-page-online",
  "kchess-page-openings",
  "kchess-page-players",
  "kchess-page-practice",
@@ -4918,7 +4919,6 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "rusqlite",
  "rust-embed",
- "serde",
  "serde_json",
  "shakmaty",
  "tempfile",
@@ -5195,6 +5195,26 @@ dependencies = [
  "kchess-ui-app",
  "kchess-ui-board",
  "kchess-ui-nav",
+ "shakmaty",
+]
+
+[[package]]
+name = "kchess-page-online"
+version = "2026.11.11"
+dependencies = [
+ "futures",
+ "gpui-kit",
+ "kchess-contracts",
+ "kchess-domain",
+ "kchess-games",
+ "kchess-hack",
+ "kchess-testkit",
+ "kchess-ui",
+ "kchess-ui-app",
+ "kchess-ui-board",
+ "kchess-ui-nav",
+ "serde",
+ "serde_json",
  "shakmaty",
 ]
 

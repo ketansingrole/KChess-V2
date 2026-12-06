@@ -29,8 +29,8 @@ use kchess_domain::training::clock::{ClockState, SetData, format_clock};
 use kchess_domain::variant::{Setup, Variant};
 use kchess_ui_app::log::ResultExt as _;
 
-use crate::core::{AppCore, ClientEvent, CoreEvent};
-use crate::game::surface::Faces;
+use kchess_ui_app::core::{AppCore, ClientEvent, CoreEvent};
+use kchess_ui_board::game::surface::Faces;
 
 mod assistance;
 mod challenges;
@@ -175,7 +175,7 @@ pub struct OnlineState {
 
 impl OnlineState {
     /// The core session whose reports the board follows.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn state_epoch(&self) -> f64 {
         self.model.state_epoch
     }
@@ -216,9 +216,7 @@ impl OnlineState {
         cx.defer(|cx| {
             if let Some(window) = cx.active_window().or_else(|| cx.windows().first().copied()) {
                 window
-                    .update(cx, |_, window, cx| {
-                        crate::pages::online::game::connection_lost(window, cx)
-                    })
+                    .update(cx, |_, window, cx| crate::game::connection_lost(window, cx))
                     .ok();
             }
         });
@@ -353,7 +351,7 @@ impl OnlineState {
 
     /// Put the state in a phase as the rules would (tests): the model too, which the phase is
     /// derived from again whenever a late answer lands.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn set_phase(&mut self, phase: GamePhase, cx: &mut Context<Self>) {
         self.model.online_phase = phase;
         self.sync_phase(cx);
@@ -399,7 +397,7 @@ impl OnlineState {
         match effect {
             Effect::Warn { message } => log(&format!("{message} {}", cause.unwrap_or_default())),
             Effect::Notify { kind, title, body } => {
-                crate::notifications::desktop(*kind, title, body, cx);
+                crate::host::desktop(*kind, title, body, cx);
             }
             Effect::Moved { san } => crate::sound::move_sound_in(
                 san.as_deref().unwrap_or_default(),
@@ -691,8 +689,8 @@ impl OnlineState {
     /// it heard, so a read of the chat that answers later keeps it. Pushed onto the chat past
     /// them, a line was dropped by a read asked before it and answered after it (Stress on
     /// Windows, 2026-12-05: `e2e::live_game::the_chat_counts_what_came_while_it_was_closed`).
-    #[cfg(test)]
-    pub(crate) fn hear_chat(&mut self, line: ChatEntry, cx: &mut Context<Self>) {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn hear_chat(&mut self, line: ChatEntry, cx: &mut Context<Self>) {
         let line = kchess_domain::online_game::server::ChatLine {
             id: Some(self.id().to_string()),
             room: Some(line.room),
@@ -759,7 +757,7 @@ impl OnlineState {
             if mine {
                 let left = self.clock_text(&turn);
                 let opponent = &self.model.online_opponent;
-                crate::notifications::desktop(
+                crate::host::desktop(
                     NotificationKind::LowTime,
                     "Low on time",
                     &format!("{left} left against {opponent}"),
@@ -835,7 +833,7 @@ impl OnlineState {
         .detach();
     }
 
-    pub(crate) fn receive(&mut self, event: &CoreEvent, cx: &mut Context<Self>) {
+    pub fn receive(&mut self, event: &CoreEvent, cx: &mut Context<Self>) {
         match event {
             CoreEvent::OnlineEvent(event) => {
                 let started = match event {
@@ -862,7 +860,11 @@ impl OnlineState {
                         {
                             window
                                 .update(cx, |_, window, cx| {
-                                    crate::shell::open(crate::pages::Page::Online, window, cx)
+                                    kchess_ui_nav::shell::open(
+                                        kchess_ui_nav::page::Page::Online,
+                                        window,
+                                        cx,
+                                    )
                                 })
                                 .ok();
                         }
@@ -915,7 +917,7 @@ impl OnlineState {
                     self.challenges.push(challenge);
                     cx.notify();
                 }
-                crate::notifications::challenge(&id, &title, &body, cx);
+                crate::host::challenge(&id, &title, &body, cx);
             }
             _ => {}
         }

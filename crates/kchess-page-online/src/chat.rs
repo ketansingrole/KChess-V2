@@ -10,10 +10,10 @@ use gpui_kit::*;
 use kchess_domain::online_game::model::ChatEntry;
 
 use super::OnlinePage;
-use crate::assets::icon;
-use crate::online::{OnlineHandle, Phase};
+use crate::state::{OnlineHandle, Phase};
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, KeyboardFocus as _, Look};
+use kchess_ui::icon;
 
 /// Lichess's own quick messages.
 const PRESETS: [&str; 7] = [
@@ -79,8 +79,8 @@ impl OnlinePage {
     }
 
     /// The chat's unread count, as its bar shows it.
-    #[cfg(test)]
-    pub(crate) fn chat_unread_now(&self, cx: &App) -> usize {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn chat_unread_now(&self, cx: &App) -> usize {
         self.chat_unread(&Self::chat_lines(cx), cx)
     }
 

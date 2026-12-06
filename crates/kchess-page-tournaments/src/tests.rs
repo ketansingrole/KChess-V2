@@ -614,6 +614,26 @@ fn a_link_to_a_tournament_opens_it(cx: &mut gpui_kit::TestAppContext) {
     assert!(page.shows("tournament-next-round"));
 }
 
+/// A link to a tournament by its id alone, as a finished game's Tournament on Play on Lichess
+/// follows one, opens it as a Swiss event when the list has it as one, else as an arena.
+#[gpui_kit::test]
+fn a_link_to_a_tournament_by_id_opens_it_as_listed(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx, &[ACCOUNT], false);
+    for id in [SWISS, ARENA] {
+        page.drawn(|window, cx| {
+            kchess_ui_nav::link::follow(Link::TournamentById(id.into()), window, cx)
+        });
+        page.drawn(|_, _| ());
+    }
+    let asked = page.script.calls::<calls::Tournament>();
+    assert_eq!(asked.len(), 2);
+    assert_eq!(asked[0][0].as_str(), Some("swiss"));
+    assert_eq!(asked[0][1].as_str(), Some(SWISS));
+    assert_eq!(asked[1][0].as_str(), Some("arena"));
+    assert_eq!(asked[1][1].as_str(), Some(ARENA));
+    assert_eq!(page.shown_name().as_deref(), Some("Rapid Arena"));
+}
+
 /// Create arena makes one with the settings chosen and shows it, the list read again.
 #[gpui_kit::test]
 fn create_arena_makes_one_and_shows_it(cx: &mut gpui_kit::TestAppContext) {

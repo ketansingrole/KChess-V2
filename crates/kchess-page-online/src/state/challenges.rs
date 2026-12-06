@@ -27,7 +27,7 @@ impl OnlineState {
                         let mine = game.is_my_turn;
                         let before = this.turns.get(&id).copied();
                         if is_your_move_now(game, before, this.id()) {
-                            crate::notifications::your_move(game, cx);
+                            crate::host::your_move(game, cx);
                         }
                         this.turns.insert(id, mine);
                     }
@@ -94,7 +94,7 @@ impl OnlineState {
         .detach();
     }
 
-    pub(crate) fn load_challenges(&mut self, cx: &mut Context<Self>) {
+    pub fn load_challenges(&mut self, cx: &mut Context<Self>) {
         let read = self.challenge_reads.start();
         let call = cx.global::<AppCore>().request(calls::Challenges {});
         cx.spawn(async move |this, cx| {
