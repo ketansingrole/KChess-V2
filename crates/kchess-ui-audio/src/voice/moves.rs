@@ -685,13 +685,16 @@ mod tests {
     /// the player's turn, and a command the page offers comes before any move.
     #[gpui_kit::test]
     fn a_board_acts_only_on_its_own_clear_phrases(cx: &mut gpui_kit::TestAppContext) {
-        let _core = cx.update(|cx| {
+        // A scripted core answers on the test's executor: a real core's thread would still hold
+        // the history's saves, which run on the main thread, when the test ends.
+        let script = cx.update(|cx| {
             gpui_kit::init(cx);
-            let core = kchess_ui_app::tests::start_core(cx);
+            let script = kchess_ui_app::scripted::start(cx);
             kchess_ui_app::settings::init_for_tests(cx);
             crate::voice::init(cx);
-            core
+            script
         });
+        script.answer::<kchess_contracts::calls::SaveVoiceAttempt>(1);
         cx.update(|cx| {
             let start = Setup::standard();
             let turn = |taking| Turn {
@@ -738,6 +741,9 @@ mod tests {
                 Some("No hint".to_string())
             );
         });
+        cx.run_until_parked();
+        // What this board heard was saved to the voice history.
+        assert!(script.count::<kchess_contracts::calls::SaveVoiceAttempt>() >= 1);
     }
 
     #[test]
