@@ -649,3 +649,19 @@ async fn keeps_the_main_event_loop_responsive_while_preparing_a_large_model() {
         ticks.load(Ordering::SeqCst)
     );
 }
+
+/// A failed preparation keeps why it failed, for the log: the shared preparation once carried
+/// only its message, so the file system's own words behind "Could not create the voice folder."
+/// never reached the core's log of the failed call.
+#[tokio::test]
+async fn a_failed_preparation_keeps_its_cause_for_the_log() {
+    let zip = model_zip();
+    let parent = tempfile::tempdir().expect("directory");
+    let blocked = parent.path().join("voice");
+    std::fs::write(&blocked, b"a file where the voice folder goes").expect("file");
+    let (cache, _) = cache_in(&blocked.join("model"), "http://127.0.0.1:9", &zip);
+
+    let failed = cache.ensure(None).await.expect_err("no voice folder");
+    assert_eq!(failed.message, "Could not create the voice folder.");
+    assert!(failed.detail.is_some(), "{failed:#}");
+}
