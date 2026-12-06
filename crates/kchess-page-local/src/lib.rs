@@ -531,17 +531,15 @@ impl LocalPage {
         cx: &mut Context<Self>,
     ) {
         let setup = self.voice_setup();
-        let Some(heard) = self.voice.heard(event, &setup.fen, self.voice_taking(), cx) else {
-            return;
-        };
         let turn = crate::voice::moves::Turn {
             taking: self.voice_taking(),
             idle: None,
             immediate: false,
         };
-        if let crate::voice::moves::Action::Play(uci) =
-            self.voice.hear(&heard, &setup, turn, |_| None, cx)
-        {
+        let Some(action) = self.voice.hear(event, &setup, turn, |_| None, cx) else {
+            return;
+        };
+        if let crate::voice::moves::Action::Play(uci) = action {
             self.play(&uci, cx);
         }
         cx.notify();

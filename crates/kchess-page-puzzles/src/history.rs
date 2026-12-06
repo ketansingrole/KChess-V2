@@ -181,7 +181,7 @@ pub(crate) struct PuzzleHistory {
     progress: PuzzleProgress,
     /// The core has answered for the progress once. Until then the page is its loading line:
     /// drawn before it, the list said "No puzzles yet" and the totals pushed it down on arrival.
-    progress_known: bool,
+    pub(crate) progress_known: bool,
     /// The reads of `progress`, one each time the tab shows: the core answers them in any order,
     /// so only the latest counts. A read from before a puzzle was played, arriving last, left it
     /// out of the history.
@@ -190,7 +190,7 @@ pub(crate) struct PuzzleHistory {
     activity: Vec<PuzzleActivityEntry>,
     pub(crate) account: String,
     /// `puzzleActivity`'s load.
-    loading: Loading,
+    pub(crate) loading: Loading,
     loaded: String,
     themes: Vec<Theme>,
     filter: Entity<SelectState<Vec<Choice>>>,

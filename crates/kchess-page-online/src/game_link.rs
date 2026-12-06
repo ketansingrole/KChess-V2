@@ -74,7 +74,7 @@ impl OnlinePage {
     }
 
     /// Withdraw the game link: nobody can join through it any more.
-    fn cancel_game_link(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn cancel_game_link(&mut self, cx: &mut Context<Self>) {
         let Some((account, links)) = self.game_link.links.clone() else {
             return;
         };

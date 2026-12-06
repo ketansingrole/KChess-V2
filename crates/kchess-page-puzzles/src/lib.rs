@@ -1101,6 +1101,14 @@ mod tests {
         assert_eq!(shown(&mut app), ("history".into(), true, false));
         assert!(draws("puzzle-history", &mut app));
         let history = app.with_window(|_, cx| page.read(cx).history.clone().expect("History"));
+        // The core and Lichess answer in real time: the tab is drawn again once both have, so
+        // what it shows (and what this test runs) does not depend on how fast they were.
+        app.wait_for("History's progress and activity", |_, cx| {
+            let history = history.read(cx);
+            history.progress_known && !history.loading.busy()
+        });
+        choose(Tab::History, &mut app);
+        assert!(!draws("puzzles-history-loading", &mut app));
         assert_eq!(
             app.with_window(|_, cx| history.read(cx).account.clone()),
             "alice"
@@ -1110,12 +1118,18 @@ mod tests {
         assert_eq!(shown(&mut app), ("stats".into(), true, true));
         assert!(draws("puzzle-stats", &mut app));
         let stats = app.with_window(|_, cx| page.read(cx).stats.clone().expect("Stats"));
+        app.wait_for("Stats' dashboard and rating history", |_, cx| {
+            !stats.read(cx).loading.busy()
+        });
+        choose(Tab::Stats, &mut app);
         assert_eq!(
             app.with_window(|_, cx| stats.read(cx).account.clone()),
             "alice"
         );
         choose(Tab::Daily, &mut app);
-        assert!(app.with_window(|_, cx| page.read(cx).daily.is_some()));
+        let daily = app.with_window(|_, cx| page.read(cx).daily.clone().expect("Daily"));
+        app.wait_for("the daily puzzle", |_, cx| !daily.read(cx).loading);
+        choose(Tab::Daily, &mut app);
 
         choose(Tab::Rush, &mut app);
         assert_eq!(shown(&mut app).0, "rush");

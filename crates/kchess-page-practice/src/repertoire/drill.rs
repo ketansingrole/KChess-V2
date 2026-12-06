@@ -351,9 +351,8 @@ impl Repertoire {
         let Some(node) = self.node() else {
             return;
         };
-        let variant = kchess_domain::variant::Variant::Standard;
-        let position = kchess_domain::rules::setup_start(variant, &node.fen);
-        if let Some(uci) = self.move_box.take(position.as_ref(), window, cx) {
+        let setup = kchess_domain::variant::Setup::standard_at(&node.fen);
+        if let Some(uci) = self.move_box.take_at(&setup, window, cx) {
             self.play(&uci, cx);
         }
     }
@@ -390,17 +389,17 @@ impl Repertoire {
 
     pub(super) fn voice_heard(&mut self, event: &crate::voice::VoiceEvent, cx: &mut Context<Self>) {
         let fen = self.node().map(|node| node.fen.clone()).unwrap_or_default();
-        let setup = kchess_domain::variant::Setup::standard_at(&fen);
-        let Some(heard) = self.voice.heard(event, &fen, self.your_turn(cx), cx) else {
-            return;
-        };
+        let setup = kchess_domain::variant::Setup::standard_at(fen);
         let turn = Turn {
             taking: self.your_turn(cx),
             idle: None,
             immediate: false,
         };
         let offers = self.voice_offers(cx);
-        match self.voice.hear_offered(&heard, &setup, turn, &offers, cx) {
+        let Some(said) = self.voice.hear_offered(event, &setup, turn, &offers, cx) else {
+            return;
+        };
+        match said {
             Said::Play(uci) => self.play(&uci, cx),
             Said::Command(PuzzleCommand::ShowMove | PuzzleCommand::Hint) => self.show_answer(cx),
             Said::Command(PuzzleCommand::RestartLine | PuzzleCommand::Retry) => {
