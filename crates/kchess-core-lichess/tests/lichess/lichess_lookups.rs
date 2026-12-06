@@ -4,7 +4,7 @@
 use crate::fixtures;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -12,7 +12,9 @@ use fixtures::{
     MemoryStore, MemoryTokens, Recording, Reply, Request, http_client, lichess_service, serve,
 };
 use kchess_contracts::types::{LookupOptions, PositionLookupKind as Kind};
+use kchess_core_base::net::{Answer, Http, Transport, answer};
 use kchess_core_lichess::lichess::accounts::Lichess;
+use kchess_core_lichess::lichess::client::http_client_builder;
 use kchess_core_lichess::lichess::lookups::{
     CloudCache, Endpoints, LOOKUP_TIMEOUT, LookupCache, PositionLookups, cloud_eval,
 };
@@ -63,6 +65,21 @@ fn lookups(base: &str, start: i64) -> Lookups {
 
 /// `lookups` ended by `lifetime`, with each answer given at most `timeout`.
 fn lookups_with(base: &str, start: i64, lifetime: CancellationToken, timeout: Duration) -> Lookups {
+    lookups_through(http_client().into(), base, start, lifetime, timeout)
+}
+
+/// `lookups` sending through `http`.
+fn lookups_over(http: Http, base: &str, start: i64) -> Lookups {
+    lookups_through(http, base, start, CancellationToken::new(), LOOKUP_TIMEOUT)
+}
+
+fn lookups_through(
+    http: Http,
+    base: &str,
+    start: i64,
+    lifetime: CancellationToken,
+    timeout: Duration,
+) -> Lookups {
     let cache = Arc::new(MemoryCache::default());
     let clock = Arc::new(AtomicI64::new(start));
     let endpoints = Endpoints {
@@ -73,7 +90,7 @@ fn lookups_with(base: &str, start: i64, lifetime: CancellationToken, timeout: Du
     let now_clock = Arc::clone(&clock);
     let service = PositionLookups::new(
         Arc::new(Recording::default()),
-        http_client(),
+        http,
         endpoints,
         Arc::clone(&cache) as Arc<dyn LookupCache>,
         Arc::new(move || now_clock.load(Ordering::SeqCst)),
@@ -286,47 +303,94 @@ async fn shows_a_saved_result_as_stale_after_a_failed_refresh() {
     assert!(result.message.unwrap().contains("saved"));
 }
 
-#[tokio::test]
-async fn a_429_pauses_every_explorer_request_until_its_retry_after_ends() {
-    let mut calls = 0;
-    let fixture = serve(move |_| {
-        calls += 1;
-        if calls == 1 {
-            Reply::WithHeaders(429, vec![("retry-after", "30".into())], "{}".into())
+/// Lichess in the test's process: the first request is refused with a 429 and a 30-second
+/// Retry-After, and every later one answered with `body`. Answered in place, never over a
+/// socket, so a paused clock moves on only when the test moves it.
+struct Limited {
+    body: Value,
+    asked: Arc<AtomicUsize>,
+}
+
+impl Transport for Limited {
+    fn execute(&self, request: reqwest::Request) -> Answer {
+        let url = request.url().clone();
+        let first = self.asked.fetch_add(1, Ordering::SeqCst) == 0;
+        let (status, headers, body) = if first {
+            (429, &[("retry-after", "30")][..], "{}".to_string())
         } else {
-            Reply::Json(200, opening_body().to_string())
-        }
-    })
-    .await;
-    let lookups = lookups(&fixture.base, 1_000);
-    let kind = Kind::Opening;
-    let fen = INITIAL;
-    let limited = lookups.service.lookup(kind, fen, None).await.unwrap_err();
-    assert!(
-        limited.message.contains("30 seconds"),
-        "{}",
-        limited.message
-    );
-    // Neither the lookup nor the opening page's history asks again during the cooldown.
-    lookups.clock.store(21_000, Ordering::SeqCst);
-    let waiting = lookups.service.lookup(kind, fen, None).await.unwrap_err();
-    assert!(
-        waiting.message.contains("10 seconds"),
-        "{}",
-        waiting.message
-    );
-    assert!(
+            (
+                200,
+                &[("content-type", "application/json")][..],
+                self.body.to_string(),
+            )
+        };
+        let answered = answer(
+            url,
+            status,
+            headers,
+            futures_util::stream::iter([Ok(body.into())]),
+        );
+        Box::pin(async move { answered })
+    }
+}
+
+/// A lookup 429 pauses that origin for its Retry-After, timed on Tokio's clock: on a paused
+/// clock it ends when the test has moved the clock on 30 seconds, and the wall clock, set back
+/// an hour meanwhile, changes nothing. The cooldowns were once timed on the wall clock, the
+/// one that stamps the saved lookups: a paused test clock never ended them, and a computer's
+/// clock set back kept the explorer or the tablebase refused for as long as it went back.
+#[tokio::test(start_paused = true)]
+async fn a_lookup_429_pauses_its_origin_for_its_retry_after_on_the_tokio_clock() {
+    let cases = [
+        (Kind::Opening, INITIAL, opening_body()),
+        (
+            Kind::Tablebase,
+            "7k/8/8/8/8/8/8/K7 w - - 0 1",
+            json!({ "category": "unknown", "dtz": null, "moves": [] }),
+        ),
+    ];
+    for (kind, fen, body) in cases {
+        let asked = Arc::new(AtomicUsize::new(0));
+        let transport = Limited {
+            body,
+            asked: Arc::clone(&asked),
+        };
+        let http =
+            Http::build(http_client_builder(), None, None, Some(Arc::new(transport))).unwrap();
+        let lookups = lookups_over(http, "http://lookups.test", 1_000_000_000);
+        let limited = lookups.service.lookup(kind, fen, None).await.unwrap_err();
+        assert!(
+            limited.message.contains("30 seconds"),
+            "{kind:?}: {}",
+            limited.message
+        );
+        // The wall clock goes back an hour: the cooldown neither lengthens nor ends.
         lookups
-            .service
-            .opening_popularity(&line(&["e2e4"]))
-            .await
-            .is_err()
-    );
-    assert_eq!(fixture.requests().len(), 1);
-    lookups.clock.store(31_000, Ordering::SeqCst);
-    let result = lookups.service.lookup(kind, fen, None).await.unwrap();
-    assert!(!result.cached);
-    assert_eq!(fixture.requests().len(), 2);
+            .clock
+            .store(1_000_000_000 - 3_600_000, Ordering::SeqCst);
+        tokio::time::advance(Duration::from_secs(20)).await;
+        let waiting = lookups.service.lookup(kind, fen, None).await.unwrap_err();
+        assert!(
+            waiting.message.contains("10 seconds"),
+            "{kind:?}: {}",
+            waiting.message
+        );
+        if kind == Kind::Opening {
+            // Nor does the opening page's history ask during the cooldown.
+            assert!(
+                lookups
+                    .service
+                    .opening_popularity(&line(&["e2e4"]))
+                    .await
+                    .is_err()
+            );
+        }
+        assert_eq!(asked.load(Ordering::SeqCst), 1, "{kind:?}");
+        tokio::time::advance(Duration::from_secs(10)).await;
+        let result = lookups.service.lookup(kind, fen, None).await.unwrap();
+        assert!(!result.cached, "{kind:?}");
+        assert_eq!(asked.load(Ordering::SeqCst), 2, "{kind:?}");
+    }
 }
 
 #[tokio::test]

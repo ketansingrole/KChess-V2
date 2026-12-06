@@ -299,13 +299,15 @@ impl Policy {
     }
 
     /// The policy of one lookup origin (the explorer, the tablebase): a request during a
-    /// cooldown fails at once with how long is left, by `now`.
+    /// cooldown fails at once with how long is left. Its cooldowns are timed on its own Tokio
+    /// clock, as every policy's are, never the wall clock that stamps the saved lookups: a
+    /// computer's clock set back once kept an origin refused for as long as it went back, and a
+    /// paused test clock never ended a cooldown.
     pub(crate) fn for_lookups(
         host: Arc<dyn Host>,
         http: impl Into<crate::net::Http>,
         lifetime: CancellationToken,
         timeout: Duration,
-        now: Clock,
     ) -> Arc<Policy> {
         // A lookup counts no traffic (`record`).
         Policy::build(
@@ -315,7 +317,7 @@ impl Policy {
             lifetime,
             timeout,
             true,
-            now,
+            monotonic_clock(),
         )
     }
 
