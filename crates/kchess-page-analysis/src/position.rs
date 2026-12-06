@@ -4,6 +4,7 @@
 use super::AnalysisPage;
 use crate::game::tree::{analysis_context, moves_of};
 use gpui_kit::*;
+use kchess_domain::result::GameResult;
 use kchess_domain::variant::{Setup, Variant};
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Position as _, Square};
@@ -54,14 +55,11 @@ pub(super) fn game_over(position: Option<&VariantPosition>) -> Option<&'static s
     }
 }
 
-/// The result of a position that ends the game: "1-0", "0-1" or "½-½".
-pub(super) fn result_of(position: &VariantPosition) -> &'static str {
+/// The result of a position that ends the game: a win, or a draw.
+pub(super) fn result_of(position: &VariantPosition) -> GameResult {
     let info = kchess_domain::position::info(position);
-    match info.outcome.and_then(|outcome| outcome.winner) {
-        Some("white") => "1-0",
-        Some("black") => "0-1",
-        _ => "½-½",
-    }
+    let winner = info.outcome.and_then(|outcome| outcome.winner);
+    GameResult::won_by(winner.and_then(kchess_domain::color::from_name))
 }
 
 impl AnalysisPage {
@@ -133,12 +131,12 @@ impl AnalysisPage {
 
 #[cfg(test)]
 mod position_tests {
-    use super::{Variant, game_over, now_square, position_of, result_of, threat_fen};
+    use super::{GameResult, Variant, game_over, now_square, position_of, result_of, threat_fen};
     use crate::Tool;
     use shakmaty::Square;
 
     /// Why `fen` in `variant` ends the analysis, and its result.
-    fn ended(variant: Variant, fen: &str) -> (Option<&'static str>, Option<&'static str>) {
+    fn ended(variant: Variant, fen: &str) -> (Option<&'static str>, Option<GameResult>) {
         let position = position_of(variant, fen);
         assert!(position.is_some(), "{variant:?} reads {fen}");
         let over = game_over(position.as_ref());
@@ -159,7 +157,7 @@ mod position_tests {
         let fools_mate = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
         assert_eq!(
             ended(Variant::Standard, fools_mate),
-            (Some("Checkmate"), Some("0-1"))
+            (Some("Checkmate"), Some(GameResult::BlackWins))
         );
     }
 
@@ -167,11 +165,11 @@ mod position_tests {
     fn stalemate_and_bare_kings_end_the_analysis_drawn() {
         assert_eq!(
             ended(Variant::Standard, "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"),
-            (Some("Stalemate"), Some("½-½"))
+            (Some("Stalemate"), Some(GameResult::Draw))
         );
         assert_eq!(
             ended(Variant::Standard, "8/8/8/4k3/8/8/4K3/8 w - - 0 1"),
-            (Some("Insufficient material"), Some("½-½"))
+            (Some("Insufficient material"), Some(GameResult::Draw))
         );
     }
 
@@ -179,15 +177,18 @@ mod position_tests {
     fn a_variants_own_ending_is_named() {
         assert_eq!(
             ended(Variant::KingOfTheHill, "8/8/8/4k3/8/8/8/4K3 w - - 0 1"),
-            (Some("King reached the centre"), Some("0-1"))
+            (Some("King reached the centre"), Some(GameResult::BlackWins))
         );
         assert_eq!(
             ended(Variant::Antichess, "8/8/8/8/8/8/8/k7 w - - 0 1"),
-            (Some("No pieces left"), Some("1-0"))
+            (Some("No pieces left"), Some(GameResult::WhiteWins))
         );
         assert_eq!(
             ended(Variant::RacingKings, "4K3/8/8/8/8/8/k7/8 b - - 0 1"),
-            (Some("King reached the last rank"), Some("1-0"))
+            (
+                Some("King reached the last rank"),
+                Some(GameResult::WhiteWins)
+            )
         );
     }
 

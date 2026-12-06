@@ -12,6 +12,7 @@ use super::connection::OnlineConnection;
 use crate::color::{self, Color};
 use crate::misc::constants::NotificationKind;
 use crate::replay::replay_setup;
+use crate::result::GameResult;
 use crate::rules::INITIAL_FEN;
 pub(crate) use crate::variant::Setup;
 
@@ -90,9 +91,10 @@ pub struct Model {
     #[serde(default)]
     pub online_rating: Option<f64>,
     pub online_status: String,
-    /// The finished game's PGN result (`1-0`, `0-1`, `1/2-1/2`); empty while none is known.
-    #[serde(default)]
-    pub online_result: String,
+    /// The finished game's result; none (the empty string) while none is known.
+    #[serde(default, with = "crate::result::empty_as_none")]
+    #[schemars(with = "String")]
+    pub online_result: Option<GameResult>,
     pub online_initial: f64,
     pub online_game_rated: bool,
     pub online_setup: Setup,
@@ -575,7 +577,7 @@ impl Model {
             online_opponent_rating: None,
             online_rating: None,
             online_status: String::new(),
-            online_result: String::new(),
+            online_result: None,
             online_initial: 0.0,
             online_game_rated: false,
             online_setup: Setup::standard(),

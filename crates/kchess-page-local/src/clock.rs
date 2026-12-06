@@ -10,7 +10,7 @@ impl LocalPage {
             moves: Vec::new(),
             white: "Bottom player".into(),
             black: "Top player".into(),
-            result: "*".into(),
+            result: kchess_domain::result::GameResult::Unknown,
             reason: self.clock.reason(),
             time_control: self.clock.time_control(),
             clock_summary: Some(self.clock.summary()),

@@ -16,6 +16,7 @@ use kchess_contracts::error::Result;
 use kchess_domain::library::PlayedGame;
 use kchess_domain::misc::constants::HistoryKind;
 use kchess_domain::pgn::{Game, PgnNode, make_pgn};
+use kchess_domain::result::GameResult;
 
 /// Whether a played game is finished: a game still being played changes with every move, and
 /// joins the database when it ends. A body that is not JSON counts as unfinished rather than
@@ -207,15 +208,15 @@ fn written(row: &rusqlite::Row<'_>) -> Result<String> {
         (opponent_rating, player_rating)
     };
     let result = match (winner.as_deref(), status.as_deref()) {
-        (Some("white"), _) => "1-0",
-        (Some("black"), _) => "0-1",
-        (None, Some("draw" | "stalemate")) => "1/2-1/2",
-        _ => "*",
+        (Some("white"), _) => GameResult::WhiteWins,
+        (Some("black"), _) => GameResult::BlackWins,
+        (None, Some("draw" | "stalemate")) => GameResult::Draw,
+        _ => GameResult::Unknown,
     };
     let mut game = Game::empty();
     game.put_header("White", white.to_string());
     game.put_header("Black", black.to_string());
-    game.put_header("Result", result.to_string());
+    game.put_header("Result", result.as_str().to_string());
     if let Some(date) = created_at.and_then(pgn_date) {
         game.put_header("Date", date);
     }
@@ -253,7 +254,7 @@ fn played_pgn(game: &PlayedGame) -> Option<String> {
             ("Event", event),
             ("White", &game.white),
             ("Black", &game.black),
-            ("Result", &game.result),
+            ("Result", game.result.as_str()),
             ("Date", &date),
         ],
     )

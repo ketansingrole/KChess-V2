@@ -21,7 +21,7 @@ use crate::studies::{MAX_CHAPTERS, StudyHandle, chapter_items};
 use crate::theme::Palette;
 use crate::widgets::Choice;
 use crate::widgets::time_ago;
-use kchess_contracts::types::{DatabaseSource, Study, StudyChapter, StudyCommand};
+use kchess_contracts::types::{DatabaseSource, GameResult, Study, StudyChapter, StudyCommand};
 use kchess_games::now_ms;
 use kchess_ui::icon;
 use kchess_ui_nav::page::Page;
@@ -30,7 +30,13 @@ use kchess_ui_nav::page::Page;
 pub(crate) const STUDY_BAR: Pixels = px(48.);
 /// "Saved 2 min ago" is redrawn this often.
 const CLOCK: Duration = Duration::from_secs(30);
-const RESULTS: [&str; 4] = ["*", "1-0", "0-1", "1/2-1/2"];
+/// The Result menu's choices, in its order.
+const RESULTS: [GameResult; 4] = [
+    GameResult::Unknown,
+    GameResult::WhiteWins,
+    GameResult::BlackWins,
+    GameResult::Draw,
+];
 
 /// The study bar's menus and button, as Quick Pick offers them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1275,13 +1281,13 @@ impl GameDetails {
         let current = analysis.read(cx).header("Result");
         let chosen = RESULTS
             .iter()
-            .position(|result| *result == current)
+            .position(|result| result.as_str() == current)
             .unwrap_or(0);
         let result = cx.new(|cx| {
             SelectState::new(
                 RESULTS
                     .iter()
-                    .map(|result| SharedString::from(*result))
+                    .map(|result| SharedString::new_static(result.as_str()))
                     .collect(),
                 Some(gpui_kit::component::IndexPath::new(chosen)),
                 window,

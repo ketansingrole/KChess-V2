@@ -4,7 +4,9 @@
 //! Lichess game.
 
 use kchess_contracts::calls;
-use kchess_contracts::types::{AnalysisRequest, AnalysisUpdate, BroadcastGame, EngineLine};
+use kchess_contracts::types::{
+    AnalysisRequest, AnalysisUpdate, BroadcastGame, EngineLine, GameResult,
+};
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -15,7 +17,7 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use shakmaty::{Color, Position as _, Square};
+use shakmaty::{Position as _, Square};
 
 use super::WatchPage;
 use super::broadcasts::{Broadcasts, setup_of};
@@ -127,19 +129,15 @@ impl Broadcasts {
         moves[..self.shown_ply().min(moves.len())].to_vec()
     }
 
-    /// "1-0", "0-1" or "½-½" when the position on the board has ended the game.
-    pub(super) fn terminal(&self) -> Option<&'static str> {
+    /// The result when the position on the board has ended the game.
+    pub(super) fn terminal(&self) -> Option<GameResult> {
         let game = self.current()?;
         let history = self.history();
         let position = view::position_at(&setup_of(game), &history, history.len())?;
         if position.is_checkmate() {
-            Some(if position.turn() == Color::White {
-                "0-1"
-            } else {
-                "1-0"
-            })
+            Some(GameResult::won_by(Some(!position.turn())))
         } else if position.is_stalemate() || position.is_insufficient_material() {
-            Some("½-½")
+            Some(GameResult::Draw)
         } else {
             None
         }
@@ -417,7 +415,7 @@ impl WatchPage {
             return "Off".into();
         }
         if let Some(result) = broadcasts.terminal() {
-            return if result == "½-½" {
+            return if result == GameResult::Draw {
                 "Drawn position".into()
             } else {
                 "Checkmate".into()
@@ -523,7 +521,7 @@ impl WatchPage {
         let terminal = broadcasts.terminal();
         let score = if active {
             terminal
-                .map(str::to_string)
+                .map(|result| crate::engine_view::result_score(result).to_string())
                 .unwrap_or_else(|| format_eval(broadcasts.engine.engine.best()))
         } else {
             "—".into()

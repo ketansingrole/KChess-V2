@@ -194,7 +194,7 @@ fn details(game: &PlayedGame) -> String {
             .clone()
             .unwrap_or_else(|| game.reason.clone());
     }
-    if game.result == "*" && !game.finished {
+    if !game.result.is_decided() && !game.finished {
         String::new()
     } else {
         game.reason.as_str().to_string()
@@ -222,7 +222,7 @@ fn pgn(game: &PlayedGame) -> Option<String> {
         ("TimeControl", if split { "-" } else { clocks[0] }),
         (
             "Termination",
-            if game.result.as_str() == "*" {
+            if !game.result.is_decided() {
                 "unterminated"
             } else {
                 game.reason.as_str()

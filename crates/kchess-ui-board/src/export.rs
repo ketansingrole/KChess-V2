@@ -120,7 +120,7 @@ fn game_pgn(game: &PlayedGame) -> Option<String> {
     if let Some(pgn) = &game.pgn {
         return Some(pgn.clone());
     }
-    let result = kchess_domain::games::Outcome::tag(game.result);
+    let result = kchess_domain::result::GameResult::from(game.result).as_str();
     let date = crate::dates::today("%Y.%m.%d");
     kchess_domain::pgn::setup_pgn(
         game.setup.variant,

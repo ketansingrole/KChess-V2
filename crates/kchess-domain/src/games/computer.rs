@@ -9,6 +9,7 @@ use super::session::ComputerSession;
 use super::{Board, Clock, Clocking, Host, Outcome, Setup, Times};
 use crate::js;
 use crate::misc::constants::{EngineLevel, HistoryKind};
+use crate::result::GameResult;
 use crate::training::engine_levels;
 use crate::variant::Variant;
 
@@ -793,7 +794,7 @@ impl ComputerGame {
             moves: self.state.moves.clone(),
             white,
             black,
-            result: Outcome::tag(self.outcome()).into(),
+            result: GameResult::from(self.outcome()),
             reason,
             time_control,
             clock_summary: None,
@@ -930,12 +931,12 @@ mod tests {
     #[test]
     fn a_resigned_computer_game_is_a_loss_for_the_player() {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
-        assert_eq!(Outcome::tag(game.outcome()), "*");
+        assert_eq!(GameResult::from(game.outcome()).as_str(), "*");
         assert!(game.play("e2e4", &host(1.)).0);
         game.resign();
         assert_eq!(game.outcome(), Some(Outcome::Wins(Color::Black)));
         assert_eq!(
-            Outcome::tag(game.outcome()),
+            GameResult::from(game.outcome()),
             game.archive_snapshot().unwrap().result
         );
         game.set_color(Color::Black);
@@ -946,7 +947,7 @@ mod tests {
             .expect("White's search");
         game.search_reply(&request, "e2e4", &host(6.));
         game.resign();
-        assert_eq!(Outcome::tag(game.outcome()), "1-0");
+        assert_eq!(GameResult::from(game.outcome()).as_str(), "1-0");
     }
 
     /// Assistance stopping mid-search cancels the engine.

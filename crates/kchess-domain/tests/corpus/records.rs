@@ -78,7 +78,8 @@ fn played(value: Option<&Value>) -> kchess_domain::library::PlayedGame {
         updated_at: 0.0,
         white: text("white"),
         black: text("black"),
-        result: text("result"),
+        result: kchess_domain::result::GameResult::from_key(&text("result"))
+            .unwrap_or(kchess_domain::result::GameResult::Unknown),
         reason: text("reason"),
         finished: !js::falsy(value.get("finished")),
         setup: kchess_domain::variant::Setup::standard(),
@@ -148,12 +149,14 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
         "timeoutWinner" => setup_position(arg(args, 0)).map(|pos| {
             json!(games::timeout_winner(&pos, side(str_or_empty(args, 1))).map(color::name))
         }),
-        "pgnResult" => Ok(json!(games::Outcome::tag(games::Outcome::of(
-            !js::falsy(arg(args, 0)),
-            arg(args, 1)
-                .and_then(Value::as_str)
-                .and_then(color::from_name)
-        )))),
+        "pgnResult" => Ok(json!(kchess_domain::result::GameResult::from(
+            games::Outcome::of(
+                !js::falsy(arg(args, 0)),
+                arg(args, 1)
+                    .and_then(Value::as_str)
+                    .and_then(color::from_name)
+            )
+        ))),
         "isGameInProgress" => Ok(json!(games::is_game_in_progress(arg(args, 0)))),
         "archivedPlayerSide" => Ok(json!(played(arg(args, 0)).player_side().map(color::name))),
         "archivedOutcome" => Ok(json!(played(arg(args, 0)).outcome())),

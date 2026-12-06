@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::library::PlayedGame;
 use crate::misc::constants::HistoryKind;
+use crate::result::GameResult;
 use crate::variant::Setup;
 
 /// The archive entry an unfinished session keeps updating.
@@ -32,7 +33,7 @@ pub struct Snapshot {
     pub moves: Vec<String>,
     pub white: String,
     pub black: String,
-    pub result: String,
+    pub result: GameResult,
     pub reason: String,
     pub time_control: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -110,7 +111,7 @@ impl State {
             self.identity.started_at = host.now;
         }
         self.had_play = true;
-        let open = snapshot.result == "*";
+        let open = !snapshot.result.is_decided();
         let reason = if finished && open && snapshot.source != HistoryKind::Clock {
             STOPPED.to_string()
         } else {
@@ -123,7 +124,7 @@ impl State {
             updated_at: host.now,
             white: snapshot.white.clone(),
             black: snapshot.black.clone(),
-            result: snapshot.result.clone(),
+            result: snapshot.result,
             reason,
             finished: finished || !open,
             setup: snapshot.setup.clone(),
@@ -139,13 +140,9 @@ impl State {
         let previous = host.stored(&self.identity.id);
         match (previous, host.source) {
             (Some(previous), Some(latest)) if previous.moves == latest.moves => {
-                let open = previous.result == "*";
-                let result = if open {
-                    latest.result.clone()
-                } else {
-                    previous.result.clone()
-                };
-                let reason = if result == "*" && latest.source != HistoryKind::Clock {
+                let open = !previous.result.is_decided();
+                let result = if open { latest.result } else { previous.result };
+                let reason = if !result.is_decided() && latest.source != HistoryKind::Clock {
                     STOPPED.to_string()
                 } else if open {
                     latest.reason.clone()
@@ -201,7 +198,7 @@ mod tests {
             moves: moves.iter().map(|m| m.to_string()).collect(),
             white: "You".into(),
             black: "Stockfish".into(),
-            result: result.into(),
+            result: GameResult::from_key(result).unwrap(),
             reason: reason.into(),
             time_control: "-".into(),
             clock_summary: None,
@@ -217,7 +214,7 @@ mod tests {
             updated_at: 2.,
             white: "Earlier".into(),
             black: latest.black.clone(),
-            result: result.into(),
+            result: GameResult::from_key(result).unwrap(),
             reason: reason.into(),
             finished: false,
             setup: latest.setup.clone(),
@@ -289,7 +286,7 @@ mod tests {
             let latest = snapshot(source, &moves, now, now_why);
             let saved = reset(stored(&latest, &moves, was, was_why), &latest);
             let expected = PlayedGame {
-                result: result.into(),
+                result: GameResult::from_key(result).unwrap(),
                 reason: reason.into(),
                 finished: true,
                 ..stored(&latest, &moves, was, was_why)

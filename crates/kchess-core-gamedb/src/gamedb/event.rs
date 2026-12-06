@@ -9,8 +9,8 @@ use super::search;
 use crate::store::sql::Sql as _;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{GameDbEventPlayer, GameDbEventReport, GameDbEventResult};
-use kchess_domain::gamedb::Outcome;
 use kchess_domain::gamedb::standings::{self, Played};
+use kchess_domain::result::GameResult;
 
 /// The most games of one event name read to find an edition: a name this common ("Rated Blitz
 /// game", "Casual game") names no tournament.
@@ -29,7 +29,7 @@ struct Game {
     round: Option<String>,
     white_elo: Option<u16>,
     black_elo: Option<u16>,
-    outcome: Outcome,
+    outcome: GameResult,
 }
 
 /// A round's order: "2.10" after "2.9", and a round that is no number last.
@@ -69,7 +69,7 @@ fn event_games(db: &Connection, event: i64, visible: i64) -> Result<Vec<Game>> {
                 round: row.get(5)?,
                 white_elo: row.get(6)?,
                 black_elo: row.get(7)?,
-                outcome: Outcome::from_score(row.get(8)?),
+                outcome: GameResult::from_score(row.get(8)?),
             })
         })
         .sql()?

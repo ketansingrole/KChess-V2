@@ -14,6 +14,7 @@ use shakmaty::{Color, EnPassantMode, Move, MoveList, Position, Role};
 
 use crate::pgn::{self, Game};
 use crate::position;
+use crate::result::GameResult;
 use crate::rules;
 
 pub mod names;
@@ -176,50 +177,24 @@ pub fn fold_name(name: &str) -> String {
     folded
 }
 
-/// A game's result as a database counts it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Outcome {
-    White,
-    Draw,
-    Black,
-    Unknown,
-}
-
-impl Outcome {
-    pub(crate) fn from_header(result: Option<&str>) -> Outcome {
-        match result {
-            Some("1-0") => Outcome::White,
-            Some("0-1") => Outcome::Black,
-            Some("1/2-1/2") => Outcome::Draw,
-            _ => Outcome::Unknown,
-        }
-    }
-
+/// A game's result as a database's `result` column keeps it.
+impl GameResult {
     /// Its column value: 1 White, 0 a draw, -1 Black, NULL unknown.
     pub fn score(self) -> Option<i8> {
         match self {
-            Outcome::White => Some(1),
-            Outcome::Draw => Some(0),
-            Outcome::Black => Some(-1),
-            Outcome::Unknown => None,
+            GameResult::WhiteWins => Some(1),
+            GameResult::Draw => Some(0),
+            GameResult::BlackWins => Some(-1),
+            GameResult::Unknown => None,
         }
     }
 
-    pub fn from_score(score: Option<i64>) -> Outcome {
+    pub fn from_score(score: Option<i64>) -> GameResult {
         match score {
-            Some(1) => Outcome::White,
-            Some(0) => Outcome::Draw,
-            Some(-1) => Outcome::Black,
-            _ => Outcome::Unknown,
-        }
-    }
-
-    pub fn header(self) -> &'static str {
-        match self {
-            Outcome::White => "1-0",
-            Outcome::Draw => "1/2-1/2",
-            Outcome::Black => "0-1",
-            Outcome::Unknown => "*",
+            Some(1) => GameResult::WhiteWins,
+            Some(0) => GameResult::Draw,
+            Some(-1) => GameResult::BlackWins,
+            _ => GameResult::Unknown,
         }
     }
 }
@@ -251,7 +226,7 @@ pub struct Stored {
     pub black: String,
     pub white_elo: Option<u16>,
     pub black_elo: Option<u16>,
-    pub outcome: Outcome,
+    pub outcome: GameResult,
     pub eco: Option<String>,
     pub opening: Option<String>,
     /// The starting FEN when the game does not start from the standard position.
@@ -345,7 +320,9 @@ pub fn store(game: &Game) -> Result<Stored, Unusable> {
         black: known(game, "Black").unwrap_or_default(),
         white_elo: elo(game, "WhiteElo"),
         black_elo: elo(game, "BlackElo"),
-        outcome: Outcome::from_header(game.header("Result")),
+        outcome: game
+            .header("Result")
+            .map_or(GameResult::Unknown, GameResult::parse),
         eco: known(game, "ECO"),
         opening: known(game, "Opening"),
         extra: None,
@@ -575,7 +552,7 @@ mod tests {
         assert_eq!(stored.extra, None);
         assert_eq!((stored.year, stored.month), (Some(2024), Some(1)));
         assert_eq!(stored.white_elo, Some(2830));
-        assert_eq!(stored.outcome, Outcome::White);
+        assert_eq!(stored.outcome, GameResult::WhiteWins);
         assert_eq!(stored.plies, 7);
         assert_eq!(pgn_of(&stored).unwrap(), pgn::make_pgn(&game(text)));
     }

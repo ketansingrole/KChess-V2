@@ -37,6 +37,7 @@ pub mod position;
 pub mod puzzle;
 pub mod records;
 pub mod replay;
+pub mod result;
 pub mod review;
 pub mod rules;
 pub mod squares;
