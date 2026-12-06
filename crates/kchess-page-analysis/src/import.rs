@@ -40,8 +40,8 @@ impl AnalysisPage {
                                 .icon(icon("folder-open"))
                                 .label("Open file…")
                                 .on_click(move |_, window, cx| {
-                                    let _ =
-                                        page.update(cx, |page, cx| page.choose_file(window, cx));
+                                    page.update(cx, |page, cx| page.choose_file(window, cx))
+                                        .ok();
                                 })
                                 .into_any_element()
                         }),
