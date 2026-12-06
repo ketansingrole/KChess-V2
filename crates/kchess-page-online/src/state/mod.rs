@@ -699,22 +699,6 @@ impl OnlineState {
         self.perform(Op::Action(action), cx).detach();
     }
 
-    /// A chat line arrived, as Lichess's game stream brings one: through the rules, which count
-    /// it heard, so a read of the chat that answers later keeps it. Pushed onto the chat past
-    /// them, a line was dropped by a read asked before it and answered after it (Stress on
-    /// Windows, 2026-12-05: `e2e::live_game::the_chat_counts_what_came_while_it_was_closed`).
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn hear_chat(&mut self, line: ChatEntry, cx: &mut Context<Self>) {
-        let line = kchess_domain::online_game::server::ChatLine {
-            id: Some(self.id().to_string()),
-            room: Some(line.room),
-            username: line.user,
-            text: line.text,
-        };
-        let event = ServerEvent::ChatLine(line);
-        self.transition(|model, ctx| model.event(&event, ctx), None, cx);
-    }
-
     pub(crate) fn send_chat(
         &mut self,
         text: String,
