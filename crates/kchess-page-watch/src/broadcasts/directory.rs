@@ -83,6 +83,19 @@ impl WatchPage {
             )
     }
 
+    /// Why the last round alert could not be set, until the next one is.
+    fn alert_error(&self, palette: &Palette) -> Option<AnyElement> {
+        self.broadcasts.alert_error.clone().map(|error| {
+            div()
+                .id("broadcast-alert-error")
+                .test_support()
+                .text_size(px(13.))
+                .text_color(palette.error)
+                .child(error)
+                .into_any_element()
+        })
+    }
+
     /// The tournaments: live now, coming up and recently finished, or the search's results.
     pub(super) fn directory(
         &mut self,
@@ -162,14 +175,7 @@ impl WatchPage {
                     ))
                 },
             )
-            .children(self.broadcasts.alert_error.clone().map(|error| {
-                div()
-                    .id("broadcast-alert-error")
-                    .test_support()
-                    .text_size(px(13.))
-                    .text_color(palette.error)
-                    .child(error)
-            }))
+            .children(self.alert_error(palette))
             .when(
                 !searching && !self.broadcasts.alerts(cx).is_empty(),
                 |body| body.child(self.alert_list(width, cx, palette)),
