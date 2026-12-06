@@ -114,6 +114,7 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
         .child(
             div()
                 .id(SharedString::from(format!("card-picture-{}", card.id)))
+                .test_support()
                 .role(Role::Button)
                 .keyboard_focus(palette.primary)
                 .aria_label(format!("Open {}", card.name))
@@ -160,6 +161,7 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
                         .child(
                             div()
                                 .id(SharedString::from(format!("card-name-{}", card.id)))
+                                .test_support()
                                 .role(Role::Button)
                                 .keyboard_focus(palette.primary)
                                 .aria_label(card.name.clone())
