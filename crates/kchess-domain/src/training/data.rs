@@ -6,15 +6,15 @@ use std::sync::OnceLock;
 
 use super::endgames::EndgameDrill;
 use super::engine_levels::EngineLevelInfo;
-use super::rush::RushConfig;
+use super::rush::{RushChoice, RushConfig};
 
 const TRAINING_JSON: &str = include_str!("../../data/training.json");
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Data {
-    pub rush_configs: BTreeMap<String, RushConfig>,
-    pub rush_choices: Vec<String>,
+    pub rush_configs: BTreeMap<RushChoice, RushConfig>,
+    pub rush_choices: Vec<RushChoice>,
     pub endgame_drills: Vec<EndgameDrill>,
     pub engine_ladder: Vec<EngineLevelInfo>,
     pub default_engine_levels: Vec<String>,

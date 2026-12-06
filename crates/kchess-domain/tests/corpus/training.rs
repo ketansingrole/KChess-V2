@@ -94,8 +94,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             to_value(state)
         }),
         "finish" => value_arg::<RushState>(args, 0, "state").and_then(|mut state| {
-            let reason = text_arg(args, 1, "reason")?;
-            state.finish(reason);
+            state.finish(value_arg(args, 1, "reason")?);
             to_value(state)
         }),
         "accuracy" => value_arg::<RushState>(args, 0, "state")
