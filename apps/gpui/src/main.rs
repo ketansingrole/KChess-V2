@@ -36,7 +36,6 @@ mod gpui_patches;
 mod links;
 mod menu;
 mod notifications;
-mod online;
 mod pages;
 mod palette;
 mod profile;
@@ -56,15 +55,15 @@ use kchess_contracts::Level;
 use kchess_ui::{dates, motion, quick_pick};
 // The app's services (`crates/kchess-ui-app`), under the names the app's modules use.
 use kchess_ui_app::{
-    accounts, lichess_engines, loading, log, network, played, prefs, quit, reviews, settings,
-    slow_calls, studies, timer,
+    accounts, lichess_engines, log, network, played, prefs, quit, reviews, settings, slow_calls,
+    studies, timer,
 };
 // The board and the games on it (`crates/kchess-ui-board`).
-use kchess_ui_board::{
-    ai, board, export, game, game_db, notation, player_search, puzzle_db, sound, voice, widgets,
-};
+use kchess_ui_board::{ai, export, game, game_db, player_search, puzzle_db, sound, voice, widgets};
 // The pages as the shell drives them (`crates/kchess-ui-nav`).
-use kchess_ui_nav::{interface_zoom, part, play_layout, swipe};
+use kchess_ui_nav::{interface_zoom, part, swipe};
+// The live Lichess game, which the whole app reads (`crates/kchess-page-online`).
+use pages::online::state as online;
 
 fn main() {
     pages::register_pages();
@@ -180,6 +179,18 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
     sound::init(cx);
     // Before the online state, which checks Lichess again when the network returns.
     network::init(cx);
+    // The live game's alerts, with their system notification's buttons.
+    cx.set_global(pages::online::host::Alerts {
+        desktop: |kind, title, body, cx| {
+            notifications::desktop(kind, title, body, cx);
+        },
+        your_move: |game, cx| {
+            notifications::your_move(game, cx);
+        },
+        challenge: |id, title, body, cx| {
+            notifications::challenge(id, title, body, cx);
+        },
+    });
     online::init(cx);
     notifications::alert_on_broadcasts(cx);
     notifications::alert_on_following(cx);

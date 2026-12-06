@@ -10,10 +10,10 @@ use kchess_contracts::types::{ChallengeColor, GameLinks, OnlineOptions, Reply};
 use kchess_ui_app::loading::Loading;
 
 use super::OnlinePage;
-use crate::assets::icon;
-use crate::core::AppCore;
 use crate::theme::Palette;
 use crate::widgets;
+use kchess_ui::icon;
+use kchess_ui_app::core::AppCore;
 
 /// The game link made on the page, and its requests.
 #[derive(Default)]
@@ -28,7 +28,7 @@ pub(super) struct GameLink {
 
 /// The form's game as a game link asks for it: its clock or days a move, variant and rating,
 /// made by the active account.
-fn link_options(form: &crate::online::Form, account: String) -> OnlineOptions {
+fn link_options(form: &crate::state::Form, account: String) -> OnlineOptions {
     OnlineOptions {
         minutes: form.minutes as u32,
         increment: form.increment as u32,
@@ -54,7 +54,7 @@ impl OnlinePage {
         if account.is_empty() || self.game_link.request.busy() {
             return;
         }
-        let options = link_options(&crate::online::handle(cx).read(cx).form, account.clone());
+        let options = link_options(&crate::state::handle(cx).read(cx).form, account.clone());
         self.game_link.reconnect = None;
         let request = cx
             .global::<AppCore>()
@@ -198,7 +198,7 @@ impl OnlinePage {
 #[cfg(test)]
 mod tests {
     use super::link_options;
-    use crate::online::Form;
+    use crate::state::Form;
     use kchess_domain::variant::Variant;
 
     /// A game link takes the form's game, never rated against the computer, and names no
