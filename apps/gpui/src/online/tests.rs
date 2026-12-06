@@ -91,12 +91,22 @@ fn a_seek_made_as_the_check_ends_stays(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// A game being played redraws its clocks as they tick, and nothing else does.
+/// A game being played redraws its clocks as they tick, and nothing else does. Over a scripted
+/// core, every answer to the startup check is in before the redraws are counted: over a real one
+/// they came from its threads whenever they came, and those that landed while the idle tick was
+/// measured counted as its redraws (Stress on macOS, 2026-12-04 and 2026-12-05: 8 and 1).
 #[gpui_kit::test]
 fn a_game_being_played_redraws_as_its_clocks_tick(cx: &mut gpui_kit::TestAppContext) {
     use kchess_domain::online_game::model::GamePhase;
-    let mut app = started(cx, None);
+    let (mut app, _script) = Started::scripted_bare(cx);
+    app.with_window(|_, cx| super::init(cx));
+    app.cx().run_until_parked();
     let online = app.with_window(|_, cx| super::handle(cx));
+    assert_eq!(
+        app.with_window(|_, cx| online.read(cx).phase),
+        super::Phase::Idle,
+        "the startup check has answered"
+    );
     let redraws = std::rc::Rc::new(std::cell::Cell::new(0));
     let _watch = app.with_window(|_, cx| {
         let redraws = redraws.clone();
