@@ -61,6 +61,84 @@ pub fn uninstaller(product: &str) -> String {
     format!("Uninstall {product}.exe")
 }
 
+/// The installer's start: an installation's own folder, in the 64-bit view of the registry.
+const ON_INIT: &str = r#"Function .onInit
+  ; The app is 64-bit: its keys, and the ones every earlier installer wrote, are in the 64-bit view.
+  ${If} ${RunningX64}
+    SetRegView 64
+  ${EndIf}
+  ; An installation's own folder, unless /D= names another.
+  ReadRegStr $R0 HKCU "${INSTALL_KEY}" InstallLocation
+  ClearErrors
+  ${GetOptions} $CMDLINE "/D=" $R1
+  ${If} $R0 != ""
+  ${AndIf} ${Errors}
+    StrCpy $INSTDIR $R0
+  ${EndIf}
+FunctionEnd
+"#;
+
+/// The uninstaller: the app's files, and its shortcuts and keys unless an upgrade replaces them.
+const UNINSTALL: &str = r#"Function un.onInit
+  ${If} ${RunningX64}
+    SetRegView 64
+  ${EndIf}
+FunctionEnd
+
+Section "Uninstall"
+  nsExec::Exec 'taskkill /F /IM "${EXE}"'
+  Sleep 500
+  RMDir /r "$INSTDIR"
+  ; An upgrade's new installer writes its own shortcuts and keys at once.
+  ClearErrors
+  ${GetOptions} $CMDLINE "--updated" $R0
+  ${If} ${Errors}
+    Delete "$SMPROGRAMS\${PRODUCT}.lnk"
+    Delete "$DESKTOP\${PRODUCT}.lnk"
+    ; Open KChess when you log in: the shortcut the app writes (`apps/gpui/src/background.rs`).
+    Delete "$SMSTARTUP\${PRODUCT}.lnk"
+  ${EndIf}
+  DeleteRegKey HKCU "${UNINSTALL_KEY}"
+  DeleteRegKey HKCU "${INSTALL_KEY}"
+SectionEnd
+"#;
+
+/// Before any new file is written: the earlier installation's uninstaller, run in place and
+/// keeping the user's data, and an all-users installation's.
+const REMOVE_EARLIER: &str = r#"; The earlier installation's uninstaller (the Electron app's or this app's), run in place and
+  ; keeping the user's data, before any new file is written.
+  ${If} ${FileExists} "$INSTDIR\${UNINSTALLER}"
+    CopyFiles /SILENT /FILESONLY "$INSTDIR\${UNINSTALLER}" "$PLUGINSDIR\old-uninstaller.exe"
+    ExecWait '"$PLUGINSDIR\old-uninstaller.exe" /S /KEEP_APP_DATA --updated _?=$INSTDIR' $R1
+    DetailPrint "Removed the earlier installation in $INSTDIR (exit code $R1)."
+  ${EndIf}
+  ; Releases up to 2026.10.11 could install for all users; this per-user installation replaces it.
+  ReadRegStr $R0 HKLM "${INSTALL_KEY}" InstallLocation
+  ${If} $R0 == ""
+    ReadRegStr $R0 HKLM "${UNINSTALL_KEY}" InstallLocation
+  ${EndIf}
+  ${If} $R0 != ""
+  ${AndIf} ${FileExists} "$R0\${UNINSTALLER}"
+    CopyFiles /SILENT /FILESONLY "$R0\${UNINSTALLER}" "$PLUGINSDIR\all-users-uninstaller.exe"
+    ExecWait '"$PLUGINSDIR\all-users-uninstaller.exe" /S /allusers --updated _?=$R0' $R1
+    DetailPrint "Removed the all-users installation in $R0 (exit code $R1)."
+  ${EndIf}"#;
+
+/// Once installed: the app starts again for the updater, and for a person installing by hand.
+const START_AGAIN: &str = r#"; The updater asks for the app to start again; a person installing by hand sees it start.
+  StrCpy $R3 "0"
+  ClearErrors
+  ${GetOptions} $CMDLINE "--force-run" $R2
+  ${IfNot} ${Errors}
+    StrCpy $R3 "1"
+  ${EndIf}
+  ${IfNot} ${Silent}
+    StrCpy $R3 "1"
+  ${EndIf}
+  ${If} $R3 == "1"
+    Exec '"$INSTDIR\${EXE}"'
+  ${EndIf}"#;
+
 /// The installer script for the program files of `payload`.
 pub fn script(
     identity: &Identity,
@@ -130,44 +208,13 @@ VIAddVersionKey "LegalCopyright" "{copyright}"
 Page instfiles
 UninstPage instfiles
 
-Function .onInit
-  ; The app is 64-bit: its keys, and the ones every earlier installer wrote, are in the 64-bit view.
-  ${{If}} ${{RunningX64}}
-    SetRegView 64
-  ${{EndIf}}
-  ; An installation's own folder, unless /D= names another.
-  ReadRegStr $R0 HKCU "${{INSTALL_KEY}}" InstallLocation
-  ClearErrors
-  ${{GetOptions}} $CMDLINE "/D=" $R1
-  ${{If}} $R0 != ""
-  ${{AndIf}} ${{Errors}}
-    StrCpy $INSTDIR $R0
-  ${{EndIf}}
-FunctionEnd
-
+{ON_INIT}
 Section "Install"
   SetOutPath "$INSTDIR"
   ; A running copy keeps its files open.
   nsExec::Exec 'taskkill /F /IM "${{EXE}}"'
   Sleep 500
-  ; The earlier installation's uninstaller (the Electron app's or this app's), run in place and
-  ; keeping the user's data, before any new file is written.
-  ${{If}} ${{FileExists}} "$INSTDIR\${{UNINSTALLER}}"
-    CopyFiles /SILENT /FILESONLY "$INSTDIR\${{UNINSTALLER}}" "$PLUGINSDIR\old-uninstaller.exe"
-    ExecWait '"$PLUGINSDIR\old-uninstaller.exe" /S /KEEP_APP_DATA --updated _?=$INSTDIR' $R1
-    DetailPrint "Removed the earlier installation in $INSTDIR (exit code $R1)."
-  ${{EndIf}}
-  ; Releases up to 2026.10.11 could install for all users; this per-user installation replaces it.
-  ReadRegStr $R0 HKLM "${{INSTALL_KEY}}" InstallLocation
-  ${{If}} $R0 == ""
-    ReadRegStr $R0 HKLM "${{UNINSTALL_KEY}}" InstallLocation
-  ${{EndIf}}
-  ${{If}} $R0 != ""
-  ${{AndIf}} ${{FileExists}} "$R0\${{UNINSTALLER}}"
-    CopyFiles /SILENT /FILESONLY "$R0\${{UNINSTALLER}}" "$PLUGINSDIR\all-users-uninstaller.exe"
-    ExecWait '"$PLUGINSDIR\all-users-uninstaller.exe" /S /allusers --updated _?=$R0' $R1
-    DetailPrint "Removed the all-users installation in $R0 (exit code $R1)."
-  ${{EndIf}}
+  {REMOVE_EARLIER}
   SetOutPath "$INSTDIR"
   {files}
   WriteUninstaller "$INSTDIR\${{UNINSTALLER}}"
@@ -187,44 +234,10 @@ Section "Install"
   CreateShortCut "$SMPROGRAMS\${{PRODUCT}}.lnk" "$INSTDIR\${{EXE}}" "" "$INSTDIR\${{EXE}}" 0
   CreateShortCut "$DESKTOP\${{PRODUCT}}.lnk" "$INSTDIR\${{EXE}}" "" "$INSTDIR\${{EXE}}" 0
 
-  ; The updater asks for the app to start again; a person installing by hand sees it start.
-  StrCpy $R3 "0"
-  ClearErrors
-  ${{GetOptions}} $CMDLINE "--force-run" $R2
-  ${{IfNot}} ${{Errors}}
-    StrCpy $R3 "1"
-  ${{EndIf}}
-  ${{IfNot}} ${{Silent}}
-    StrCpy $R3 "1"
-  ${{EndIf}}
-  ${{If}} $R3 == "1"
-    Exec '"$INSTDIR\${{EXE}}"'
-  ${{EndIf}}
+  {START_AGAIN}
 SectionEnd
 
-Function un.onInit
-  ${{If}} ${{RunningX64}}
-    SetRegView 64
-  ${{EndIf}}
-FunctionEnd
-
-Section "Uninstall"
-  nsExec::Exec 'taskkill /F /IM "${{EXE}}"'
-  Sleep 500
-  RMDir /r "$INSTDIR"
-  ; An upgrade's new installer writes its own shortcuts and keys at once.
-  ClearErrors
-  ${{GetOptions}} $CMDLINE "--updated" $R0
-  ${{If}} ${{Errors}}
-    Delete "$SMPROGRAMS\${{PRODUCT}}.lnk"
-    Delete "$DESKTOP\${{PRODUCT}}.lnk"
-    ; Open KChess when you log in: the shortcut the app writes (`apps/gpui/src/background.rs`).
-    Delete "$SMSTARTUP\${{PRODUCT}}.lnk"
-  ${{EndIf}}
-  DeleteRegKey HKCU "${{UNINSTALL_KEY}}"
-  DeleteRegKey HKCU "${{INSTALL_KEY}}"
-SectionEnd
-"#
+{UNINSTALL}"#
     )
 }
 

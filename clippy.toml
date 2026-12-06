@@ -1,7 +1,7 @@
 # Limit for the workspace `cognitive_complexity` lint (Cargo.toml). Clippy default is 25.
 cognitive-complexity-threshold = 25
 
-# Limit for `too_many_lines`, which every crate but xtask and the hack warns on at its root (outside
+# Limit for `too_many_lines`, which every crate but the hack warns on at its root (outside
 # tests): clippy counts a function's lines of code, not its blank or comment lines.
 too-many-lines-threshold = 100
 
