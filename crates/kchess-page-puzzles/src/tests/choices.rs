@@ -4,8 +4,8 @@
 
 use kchess_contracts::calls;
 use kchess_contracts::types::{
-    PuzzleAttempt, PuzzleColor, PuzzleDifficulty, PuzzleProgress, PuzzleReplay, PuzzleSolveResult, PuzzleTrainMode,
-    Reply,
+    PuzzleAttempt, PuzzleColor, PuzzleDifficulty, PuzzleProgress, PuzzleReplay, PuzzleSolveResult,
+    PuzzleTrainMode, Reply,
 };
 use serde_json::json;
 
@@ -46,17 +46,12 @@ fn the_choices_are_kept_and_the_next_puzzle_follows_them(cx: &mut gpui_kit::Test
     page.click_label("Play as");
     page.press("down");
     page.press("enter");
-    assert_eq!(
-        page.read_with(|_, cx| crate::color(cx)),
-        PuzzleColor::White
-    );
+    assert_eq!(page.read_with(|_, cx| crate::color(cx)), PuzzleColor::White);
     assert_eq!(
         args::<calls::PuzzleNext>(&page).last(),
         Some(&json!({ "account": "", "angle": "mix", "difficulty": "harder", "color": "white" }))
     );
-    page.on_page(|page, window, cx| {
-        page.choose_difficulty(PuzzleDifficulty::Easiest, window, cx)
-    });
+    page.on_page(|page, window, cx| page.choose_difficulty(PuzzleDifficulty::Easiest, window, cx));
     assert_eq!(
         page.read_with(|_, cx| crate::difficulty(cx)),
         PuzzleDifficulty::Easiest
@@ -77,7 +72,9 @@ fn the_choices_are_kept_and_the_next_puzzle_follows_them(cx: &mut gpui_kit::Test
     page.show();
     assert_eq!(
         args::<calls::PuzzleNext>(&page).last(),
-        Some(&json!({ "account": "", "angle": "mateIn1", "difficulty": "easiest", "color": "white" }))
+        Some(
+            &json!({ "account": "", "angle": "mateIn1", "difficulty": "easiest", "color": "white" })
+        )
     );
 }
 
@@ -228,7 +225,9 @@ fn mistakes_failed_on_lichess_are_replayed(cx: &mut gpui_kit::TestAppContext) {
     // A replayed puzzle is practice: sent to Lichess unrated, for its theme.
     assert_eq!(
         args::<calls::PuzzleSolve>(&page),
-        [json!({ "account": "alice", "angle": "fork", "id": "Fork01", "win": true, "rated": false })]
+        [
+            json!({ "account": "alice", "angle": "fork", "id": "Fork01", "win": true, "rated": false })
+        ]
     );
     page.click("puzzle-next");
     assert_eq!(page.on_board().as_deref(), Some("Fork02"));
