@@ -36,7 +36,6 @@ pub mod secrets;
 mod source_scan;
 pub mod sources;
 pub mod tasks;
-#[cfg(any(test, feature = "test-support"))]
 pub mod test_host;
 pub mod time;
 pub mod zst;

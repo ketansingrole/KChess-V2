@@ -33,8 +33,6 @@ kchess-hack = { version = "0.1", path = "../kchess-hack" }
 packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged"]
 
 [dev-dependencies]
-# The test host, which keeps what the core logs and emits (`test_host`, `test-support`).
-kchess-core-base = { workspace = true, features = ["test-support"] }
 # The model's digest as the tests' fixture publishes it (`tests/voice/voice_model.rs`).
 sha2 = { version = "0.11", default-features = false }
 # The model zip the tests serve, and an earlier release's `model.tar.gz`.

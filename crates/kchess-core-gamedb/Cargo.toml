@@ -40,8 +40,6 @@ kchess-hack = { version = "0.1", path = "../kchess-hack" }
 packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-host/packaged"]
 
 [dev-dependencies]
-# The test host, which keeps what the core logs and emits (`test_host`, `test-support`).
-kchess-core-base = { workspace = true, features = ["test-support"] }
 tokio = { version = "1", features = ["test-util"] }
 kchess-testkit.workspace = true
 

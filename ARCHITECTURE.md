@@ -150,14 +150,8 @@ hands them: Lichess's engine host, which its registered engines are served and a
 through, as `kchess_core_base::external_engine::ExternalEngineHost`, and Lichess's own reviews of
 a game as a closure (`engine::bridge::FetchLichess`); `boundaries`'
 `the_engines_never_build_the_lichess_client` keeps them apart. Their test helpers
-(`store::in_memory`, `usage::UsageLog`) are built always: behind a feature the core's tests built
-the store and every crate above it a second time. The test host (`kchess_core_base::test_host`)
-is not: it is behind `kchess-core-base`'s `test-support`, which the core crates' tests turn on, so
-no shipped build has it. That feature costs the core's tests that second build of the store and
-what stands on it: after a one-line edit and `cargo build -p kchess-service`, `cargo test -p
-kchess-core --no-run` took 6.6 s against 4.4 s with the test host built always (the same
-container, 2026-12-06, the mean of four edits to `store/games.rs` and `core.rs`); the service's
-build did not change. A one-line edit, then
+(`store::in_memory`, `usage::UsageLog`) are built always, as `test_host` is: behind a feature the
+core's tests built the store and every crate above it a second time. A one-line edit, then
 `cargo build -p kchess-service` and `cargo test -p kchess-core --no-run` (a Linux container with 4
 cores, 2026-12-03, the mean of two runs):
 
