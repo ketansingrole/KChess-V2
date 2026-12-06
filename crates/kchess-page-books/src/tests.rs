@@ -615,6 +615,39 @@ fn closed_books_are_listed_to_go_on_with(cx: &mut gpui_kit::TestAppContext) {
 /// Stockfish under the board is off until asked for, then searches the diagram's position and
 /// each one played from it; a live Lichess game holds it back, the switch with it, until the game
 /// is over and the page is shown again.
+/// A live game that starts while Books is on screen stops its search and takes its arrows off
+/// the board at once, not when the page is next shown; once the game is over, it searches again.
+#[gpui_kit::test]
+fn a_live_game_started_on_screen_stops_the_engine_at_once(cx: &mut gpui_kit::TestAppContext) {
+    let mut books = open(cx);
+    let path = books.write("Tactics.pdf", &[&[ITALIAN]]);
+    books.open_book(&path);
+    books.wait_for_label("Diagram 1 on page 1");
+    books.click(diagram_id(0, 0));
+    books.wait_for_fen(ITALIAN);
+    books.click("books-engine");
+    assert_eq!(books.searches(), [ITALIAN]);
+    let stops = books.script.count::<calls::StopAnalysis>();
+
+    books.pause(Some(Pause::LiveGame));
+    assert!(
+        books.script.count::<calls::StopAnalysis>() > stops,
+        "the search stops when the game starts"
+    );
+    assert_eq!(books.engine_says(), "Paused during your game");
+    assert!(
+        books.read(|page, cx| !page.engine_active(cx)),
+        "the engine follows the board no more, so no arrows are drawn"
+    );
+
+    books.pause(None);
+    assert_eq!(
+        books.searches(),
+        [ITALIAN, ITALIAN],
+        "searched again after the game"
+    );
+}
+
 #[gpui_kit::test]
 fn the_engine_follows_the_board_unless_a_live_game_holds_it_back(
     cx: &mut gpui_kit::TestAppContext,
@@ -646,11 +679,19 @@ fn the_engine_follows_the_board_unless_a_live_game_holds_it_back(
     books.drag_square("f6", "e4");
     assert_eq!(books.searches().len(), 2, "no search during a live game");
 
-    // Over, the page shown again searches the board's position.
+    // Over, the page on screen searches the board's position at once, and again when it is next
+    // shown.
     books.pause(None);
+    assert_eq!(
+        books.searches().len(),
+        3,
+        "searched as soon as the game was over"
+    );
+    assert_ne!(books.engine_says(), "Paused during your game");
     let page = books.page.clone();
     books.in_window(move |window, cx| BooksPage::hidden(&page, window, cx));
     books.show();
-    assert_eq!(books.searches().len(), 3);
-    assert_ne!(books.engine_says(), "Paused during your game");
+    let searches = books.searches();
+    assert_eq!(searches.len(), 4);
+    assert_eq!(searches[2], searches[3], "the same position, shown again");
 }
