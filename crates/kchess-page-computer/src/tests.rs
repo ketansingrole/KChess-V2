@@ -5,14 +5,9 @@
 //! (`apps/gpui/src/e2e/computer.rs`) drive what needs the whole app: its keys, Quick Pick, a
 //! restart, the game databases and Lichess.
 
-use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
-use gpui_kit::{
-    AppContext as _, ElementId, Entity, InputEvent as _, Modifiers, MouseButton, MouseDownEvent,
-    MouseUpEvent, WindowHandle,
-};
 use kchess_contracts::calls;
 use kchess_contracts::types::{EngineManaged, EngineStatus, SessionDocument, SessionKind};
 use kchess_domain::games::Host;
@@ -21,9 +16,8 @@ use kchess_domain::variant::{Setup, Variant};
 use kchess_ui_app::scripted::Script;
 use kchess_ui_board::board::BoardEvent;
 use kchess_ui_board::live_game::Pause;
-use kchess_ui_board::testing::Started;
+use kchess_ui_board::testing::{PageWindow, Started};
 use kchess_ui_nav::link::Link;
-use kchess_ui_nav::testing::OnlyPage;
 use shakmaty::Color;
 
 use super::{Action, ComputerPage, Engine};
@@ -95,12 +89,21 @@ fn script_core(script: &Script, saved: Option<SessionDocument>) {
         .answer::<calls::RecordNotification>(Vec::new());
 }
 
-struct Computer {
-    app: Started,
-    script: Script,
-    window: WindowHandle<gpui_kit::base::Root>,
-    page: Entity<ComputerPage>,
-    shell: Rc<OnlyPage>,
+/// The page as its tests drive it (`PageWindow`).
+struct Computer(PageWindow<ComputerPage>);
+
+impl std::ops::Deref for Computer {
+    type Target = PageWindow<ComputerPage>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Computer {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
 }
 
 /// `open_with`, the profile holding no unfinished game.
@@ -119,151 +122,27 @@ fn open_with(
     let (mut app, script) = Started::scripted(cx);
     script_core(&script, saved);
     change(&script);
-    let (window, page) = app.with_window(|_, cx| {
-        // What the app starts beside the board that this page reads.
-        kchess_ui_app::played::init(&kchess_contracts::types::Library::default(), cx);
-        let bounds = gpui_kit::Bounds::centered(
-            None,
-            gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(1400.)),
-            cx,
-        );
-        let options = gpui_kit::WindowOptions {
-            window_bounds: Some(gpui_kit::WindowBounds::Windowed(bounds)),
-            ..Default::default()
-        };
-        let (window, page) = gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| ComputerPage::new(window, cx))
-        })
-        .expect("a window");
-        let window = window
-            .downcast::<gpui_kit::base::Root>()
-            .expect("the window's root");
-        (window, page)
+    // What the app starts beside the board that this page reads.
+    app.with_window(|_, cx| {
+        kchess_ui_app::played::init(&kchess_contracts::types::Library::default(), cx)
     });
-    let shell = Rc::new(OnlyPage::of(page.clone()));
-    app.with_window(|_, cx| cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone())));
-    app.cx().run_until_parked();
-    let mut computer = Computer {
-        app,
-        script,
-        window,
-        page,
-        shell,
-    };
+    let size = gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(1400.));
+    let mut computer =
+        Computer(PageWindow::open(app, script, size, ComputerPage::new).with_next_frame());
+    computer.settle();
     computer.drawn(|_, _| ());
     computer
 }
 
 impl Computer {
-    fn drawn<R>(&mut self, read: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R) -> R {
-        self.app.cx().run_until_parked();
-        self.app
-            .cx()
-            .update_window(self.window.into(), |_, window, cx| {
-                window.simulate_next_frame(cx);
-                window.render_frame(cx);
-                read(window, cx)
-            })
-            .expect("the window")
-    }
-
-    fn shows(&mut self, id: impl Into<ElementId>) -> bool {
-        let id = id.into();
-        self.drawn(|window, _| window.try_find(id).is_some())
-    }
-
-    fn enabled(&mut self, id: impl Into<ElementId>) -> bool {
-        let id = id.into();
-        self.drawn(|window, _| window.find(id).disabled() != Some(true))
-    }
-
-    fn click(&mut self, id: impl Into<ElementId>) {
-        let id = id.into();
-        self.drawn(|window, cx| window.click(id, cx));
-        self.app.cx().run_until_parked();
-    }
-
-    fn press(&mut self, key: &str) {
-        self.drawn(|window, cx| window.press(key, cx));
-        self.app.cx().run_until_parked();
-    }
-
-    fn type_text(&mut self, text: &str) {
-        self.drawn(|window, cx| window.input(text, cx));
-        self.app.cx().run_until_parked();
-    }
-
-    /// Press where the element named `label` is drawn, as a pointer would.
-    fn click_label(&mut self, label: &str) {
-        let at = self.drawn(|window, _| {
-            window
-                .try_find_by_label(label)
-                .unwrap_or_else(|| panic!("an element named {label:?}"))
-                .bounds()
-                .center()
-        });
-        self.drawn(|window, cx| {
-            let down = MouseDownEvent {
-                button: MouseButton::Left,
-                position: at,
-                modifiers: Modifiers::default(),
-                click_count: 1,
-                first_mouse: false,
-            };
-            let up = MouseUpEvent {
-                button: MouseButton::Left,
-                position: at,
-                modifiers: Modifiers::default(),
-                click_count: 1,
-            };
-            window.dispatch_event(down.to_platform_input(), cx);
-            window.dispatch_event(up.to_platform_input(), cx);
-        });
-        self.app.cx().run_until_parked();
-    }
-
-    /// Where square `square` ("e2") is drawn on the board, `white_at_bottom` or turned.
-    fn square(&mut self, square: &str, white_at_bottom: bool) -> gpui_kit::Point<gpui_kit::Pixels> {
-        let board = self.drawn(|window, _| window.find("chess-board").bounds());
-        let side = board.size.width / 8.;
-        let file = f32::from(square.as_bytes()[0] - b'a');
-        let rank = f32::from(square.as_bytes()[1] - b'1');
-        let (column, row) = if white_at_bottom {
-            (file, 7. - rank)
-        } else {
-            (7. - file, rank)
-        };
-        board.origin + gpui_kit::point(side * (column + 0.5), side * (row + 0.5))
-    }
-
-    /// Click a square of the board, as a pointer would.
-    fn click_square(&mut self, square: &str, white_at_bottom: bool) {
-        let at = self.square(square, white_at_bottom);
-        let origin = self.drawn(|window, _| window.find("chess-board").bounds().origin);
-        self.drawn(|window, cx| window.click_at("chess-board", at - origin, cx));
-        self.app.cx().run_until_parked();
-    }
-
-    /// Drag a piece from one square to another.
-    fn drag_square(&mut self, from: &str, to: &str, white_at_bottom: bool) {
-        let (from, to) = (
-            self.square(from, white_at_bottom),
-            self.square(to, white_at_bottom),
-        );
-        self.drawn(|window, cx| window.drag(from, to, cx));
-        self.app.cx().run_until_parked();
-    }
-
     /// A move made on the board, as the board reports it.
     fn play(&mut self, uci: &str) {
-        let board = self
-            .page
-            .read_with(self.app.cx(), |page, _| page.board.clone());
+        let board = self.read(|page| page.board.clone());
         let uci = uci.to_string();
         self.app.cx().update(|cx| {
             board.update(cx, |_, cx| cx.emit(BoardEvent::Move(uci)));
         });
-        self.app.cx().run_until_parked();
+        self.settle();
     }
 
     /// The moves the list shows, in SAN.
@@ -276,66 +155,13 @@ impl Computer {
         })
     }
 
-    fn update<R>(
-        &mut self,
-        work: impl FnOnce(
-            &mut ComputerPage,
-            &mut gpui_kit::Window,
-            &mut gpui_kit::Context<ComputerPage>,
-        ) -> R,
-    ) -> R {
-        let page = self.page.clone();
-        self.app
-            .cx()
-            .update_window(self.window.into(), |_, window, cx| {
-                page.update(cx, |page, cx| work(page, window, cx))
-            })
-            .expect("the window")
-    }
-
-    /// Work in the page's window, as the shell and Quick Pick act there.
-    fn in_window<R>(
-        &mut self,
-        work: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> R,
-    ) -> R {
-        let result = self
-            .app
-            .cx()
-            .update_window(self.window.into(), |_, window, cx| work(window, cx))
-            .expect("the window");
-        self.app.cx().run_until_parked();
-        result
-    }
-
-    fn read<R>(&mut self, read: impl FnOnce(&ComputerPage) -> R) -> R {
-        self.page.read_with(self.app.cx(), |page, _| read(page))
-    }
-
     fn act(&mut self, action: Action) {
-        self.update(|page, window, cx| page.act(action, window, cx));
-        self.app.cx().run_until_parked();
-    }
-
-    /// The live Lichess game holds engine help back for `pause`, or lends it.
-    fn pause(&mut self, pause: Option<Pause>) {
-        self.app.cx().update(|cx| {
-            kchess_ui_board::live_game::handle(cx).update(cx, |live, cx| live.set(pause, false, cx))
-        });
-        self.app.cx().run_until_parked();
+        self.on_page(|page, window, cx| page.act(action, window, cx));
     }
 
     /// Let a save waiting for more changes go.
     fn saved(&mut self) {
-        self.app
-            .cx()
-            .executor()
-            .advance_clock(kchess_ui_board::game::session::SAVE_DELAY + Duration::from_millis(1));
-        self.app.cx().run_until_parked();
-    }
-
-    /// The text of what the window shows, as a screen reader reads it.
-    fn says(&mut self, text: &str) -> bool {
-        self.drawn(|window, _| window.try_find_by_label(text).is_some())
+        self.wait(kchess_ui_board::game::session::SAVE_DELAY + Duration::from_millis(1));
     }
 }
 
@@ -673,7 +499,7 @@ fn a_missing_engine_is_said_and_checked_again(cx: &mut gpui_kit::TestAppContext)
         script.answer::<calls::EngineStatus>(engine_status(false));
     });
     assert!(computer.read(|page| page.engine == Engine::Missing));
-    assert!(computer.says("Stockfish not found"));
+    assert!(computer.shows_label("Stockfish not found"));
     assert!(!computer.read(ComputerPage::takes_moves));
     computer.play("e2e4");
     assert!(computer.moves().is_empty());
