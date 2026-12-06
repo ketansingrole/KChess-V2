@@ -110,7 +110,7 @@ pub(crate) struct PuzzleStats {
     /// None until read.
     dashboard: Option<PuzzleDashboard>,
     storm: Option<StormDashboard>,
-    loading: crate::loading::Loading,
+    pub(crate) loading: crate::loading::Loading,
     sort: &'static str,
     themes: Vec<Theme>,
     chart: Entity<LineChart>,
