@@ -50,6 +50,7 @@ use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, side_padding};
 
 mod create;
 mod event;
+mod form;
 mod organise;
 mod pairings;
 mod swiss;

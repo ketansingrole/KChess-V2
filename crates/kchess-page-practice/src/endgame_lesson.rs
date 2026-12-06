@@ -14,21 +14,21 @@ use kchess_domain::training::lessons::{self, Goal, Reason, Status};
 use kchess_ui_app::runs::Records;
 use shakmaty::Color;
 
-use super::endgame_board::{Shown, taken_back};
+use super::endgame_board::{
+    Play, PlaysOut, Shown, board_column, engine_error, engine_missing, flip_button, hint_button,
+    last_move, takeback_button, taken_back, voice_bar,
+};
 use super::endgames::{Chapter, Course, Step, TrainerEvent, finished};
 use super::engine_move::{EngineMove, HasEngine};
 use super::run::{self, TrainingItem};
-use crate::board::{Arrow, BoardEvent, BoardState, ChessBoard, Circle};
-use crate::settings::{SettingsChanged, SettingsHandle};
+use crate::board::{Arrow, BoardState, Circle};
 use crate::theme::{Palette, radii};
-use crate::voice::moves::{
-    Access, BoardBar, Offer, Said, Turn, VoiceMoves, board_bar, offered_grammar,
-};
+use crate::voice::moves::{Offer, Said, Turn, VoiceMoves, offered_grammar};
 use crate::widgets::{self, Tone};
 use kchess_domain::training::endgames::san_from;
 use kchess_domain::voice::PuzzleCommand;
 use kchess_ui::icon;
-use kchess_ui_nav::play_layout::{LAYOUT_GAP, PANEL_MAX, PANEL_MIN, PlayLayout, tab_bar_height};
+use kchess_ui_nav::play_layout::{LAYOUT_GAP, PANEL_MAX, PANEL_MIN};
 
 /// The chapters' column beside the board, and the page width below which it goes under it.
 const CHAPTERS_WIDTH: Pixels = px(250.);
@@ -147,12 +147,8 @@ pub struct EndgameLesson {
     saved: Option<String>,
     reply: Option<Task<()>>,
     engine: EngineMove,
-    board: Entity<ChessBoard>,
-    move_box: crate::game::surface::MoveBox,
-    /// Spoken moves, and the lesson's buttons said aloud.
-    voice: VoiceMoves,
-    layout: PlayLayout,
-    _subscriptions: Vec<Subscription>,
+    /// The board, the move box, and voice: spoken moves, and the lesson's buttons said aloud.
+    play: Play,
 }
 
 impl EventEmitter<TrainerEvent> for EndgameLesson {}
@@ -163,6 +159,115 @@ impl HasEngine for EndgameLesson {
     }
 }
 
+impl PlaysOut for EndgameLesson {
+    fn voice_moves(&mut self) -> &mut VoiceMoves {
+        &mut self.play.voice
+    }
+
+    fn on_move(&mut self, uci: &str, cx: &mut Context<Self>) {
+        if !self.your_turn() {
+            self.redraw(cx);
+            return;
+        }
+        self.hint = None;
+        let step = self.step();
+        let played = match lessons::try_move(&step.fen, &step.task, &self.moves, uci) {
+            Ok(verdict) => verdict.uci.filter(|_| verdict.accepted),
+            Err(cause) => {
+                warn(&cause);
+                None
+            }
+        };
+        match played {
+            Some(played) => {
+                self.wrong = false;
+                self.play(played, cx);
+            }
+            _ => {
+                self.wrong = true;
+                // The move goes back.
+                self.redraw(cx);
+                self.play.board.update(cx, |board, cx| board.undo_move(cx));
+            }
+        }
+    }
+
+    fn typed_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let setup = self.setup();
+        if let Some(uci) = self.play.move_box.take_at(&setup, window, cx) {
+            self.on_move(&uci, cx);
+        }
+    }
+
+    fn redraw(&mut self, cx: &mut Context<Self>) {
+        self.sync_voice(cx);
+        let status = self.status();
+        let before = last_move(&self.moves, |earlier| self.status_after(earlier).fen);
+        let shown = Shown {
+            fen: &status.fen,
+            last: before.as_ref().map(|(fen, last)| (fen.as_str(), *last)),
+            player: self.player(),
+            flipped: self.flipped,
+            your_turn: self.your_turn(),
+            hint: self.hint.as_deref(),
+            // The pieces show while there is nothing to play, and once the step is over.
+            reveal: status.over || !self.playable(),
+        };
+        let marks = |state: &mut BoardState| {
+            for shape in &self.step().shapes {
+                let Ok(orig) = shape.orig.parse() else {
+                    continue;
+                };
+                match shape.dest.as_deref().map(str::parse) {
+                    Some(Ok(dest)) => state.arrows.push(Arrow::brush(&shape.brush, orig, dest)),
+                    _ => state.circles.push(Circle::brush(&shape.brush, orig)),
+                }
+            }
+        };
+        let Some(state) = shown.state(marks, cx) else {
+            return;
+        };
+        self.play
+            .board
+            .update(cx, |board, cx| board.set_state(state, cx));
+        cx.notify();
+    }
+
+    fn voice_heard(&mut self, event: &crate::voice::VoiceEvent, cx: &mut Context<Self>) {
+        let setup = self.setup();
+        let idle = if !self.playable() {
+            Some("Say “next” for the next step")
+        } else if self.status().over {
+            Some("Say “next” or “retry”")
+        } else {
+            None
+        };
+        let turn = Turn {
+            taking: self.your_turn(),
+            idle,
+            immediate: false,
+        };
+        let offers = self.voice_offers();
+        let Some(said) = self
+            .play
+            .voice
+            .hear_offered(event, &setup, turn, &offers, cx)
+        else {
+            return;
+        };
+        match said {
+            Said::Play(uci) => self.on_move(&uci, cx),
+            Said::Command(PuzzleCommand::Next) => self.next(cx),
+            Said::Command(PuzzleCommand::Retry) => self.act(LessonAction::Retry, cx),
+            Said::Command(PuzzleCommand::Hint) => self.act(LessonAction::Hint, cx),
+            Said::Command(PuzzleCommand::Back) => self.act(LessonAction::Previous, cx),
+            Said::Command(PuzzleCommand::ShowMove | PuzzleCommand::RestartLine) | Said::Nothing => {
+            }
+        }
+        cx.notify();
+    }
+}
+
 impl EndgameLesson {
     pub(crate) fn new(
         course: Course,
@@ -170,25 +275,7 @@ impl EndgameLesson {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> EndgameLesson {
-        let board = cx.new(|_| ChessBoard::new(BoardState::start()));
-        let (move_box, typed) = crate::game::surface::MoveBox::new(Self::typed_move, window, cx);
-        let settings = cx.global::<SettingsHandle>().0.clone();
-        let voice = crate::voice::handle(cx);
-        let subscriptions = vec![
-            cx.subscribe(&board, |this, _, event: &BoardEvent, cx| {
-                if let BoardEvent::Move(uci) = event {
-                    this.on_move(uci, cx);
-                }
-            }),
-            typed,
-            cx.subscribe(&settings, |this, _, _: &SettingsChanged, cx| {
-                this.redraw(cx)
-            }),
-            cx.subscribe(&voice, |this, _, event: &crate::voice::VoiceEvent, cx| {
-                this.voice_heard(event, cx)
-            }),
-            cx.observe(&voice, |_, _, cx| cx.notify()),
-        ];
+        let play = Play::new(window, cx);
         // The first chapter not yet finished.
         let chapter = course
             .chapters
@@ -208,11 +295,7 @@ impl EndgameLesson {
             saved: None,
             reply: None,
             engine: EngineMove::default(),
-            board,
-            move_box,
-            voice: VoiceMoves::new(crate::voice::VoiceSource::Endgames, cx),
-            layout: PlayLayout::under(tab_bar_height::<crate::Tab>),
-            _subscriptions: subscriptions,
+            play,
         };
         EngineMove::check(cx);
         lesson.moved(cx);
@@ -371,41 +454,6 @@ impl EndgameLesson {
         self.redraw(cx);
     }
 
-    fn on_move(&mut self, uci: &str, cx: &mut Context<Self>) {
-        if !self.your_turn() {
-            self.redraw(cx);
-            return;
-        }
-        self.hint = None;
-        let step = self.step();
-        let played = match lessons::try_move(&step.fen, &step.task, &self.moves, uci) {
-            Ok(verdict) => verdict.uci.filter(|_| verdict.accepted),
-            Err(cause) => {
-                warn(&cause);
-                None
-            }
-        };
-        match played {
-            Some(played) => {
-                self.wrong = false;
-                self.play(played, cx);
-            }
-            _ => {
-                self.wrong = true;
-                // The move goes back.
-                self.redraw(cx);
-                self.board.update(cx, |board, cx| board.undo_move(cx));
-            }
-        }
-    }
-
-    fn typed_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let setup = self.setup();
-        if let Some(uci) = self.move_box.take_at(&setup, window, cx) {
-            self.on_move(&uci, cx);
-        }
-    }
-
     /// Voice listens while the step waits on you: your move, or a step read or over.
     fn voice_listening(&self) -> bool {
         self.your_turn() || self.status().over || !self.playable()
@@ -459,44 +507,15 @@ impl EndgameLesson {
             offered_grammar(&self.voice_offers()),
             self.voice_listening(),
         );
-        self.voice
+        self.play
+            .voice
             .sync(&context, Some(line), grammar, listening, cx);
-    }
-
-    fn voice_heard(&mut self, event: &crate::voice::VoiceEvent, cx: &mut Context<Self>) {
-        let setup = self.setup();
-        let idle = if !self.playable() {
-            Some("Say “next” for the next step")
-        } else if self.status().over {
-            Some("Say “next” or “retry”")
-        } else {
-            None
-        };
-        let turn = Turn {
-            taking: self.your_turn(),
-            idle,
-            immediate: false,
-        };
-        let offers = self.voice_offers();
-        let Some(said) = self.voice.hear_offered(event, &setup, turn, &offers, cx) else {
-            return;
-        };
-        match said {
-            Said::Play(uci) => self.on_move(&uci, cx),
-            Said::Command(PuzzleCommand::Next) => self.next(cx),
-            Said::Command(PuzzleCommand::Retry) => self.act(LessonAction::Retry, cx),
-            Said::Command(PuzzleCommand::Hint) => self.act(LessonAction::Hint, cx),
-            Said::Command(PuzzleCommand::Back) => self.act(LessonAction::Previous, cx),
-            Said::Command(PuzzleCommand::ShowMove | PuzzleCommand::RestartLine) | Said::Nothing => {
-            }
-        }
-        cx.notify();
     }
 
     /// `text` said clearly, with voice on: as the recognizer's phrase reaches the lesson.
     #[cfg(any(test, feature = "test-support"))]
     pub fn hear(&mut self, text: &str, cx: &mut Context<Self>) {
-        let heard = self.voice.control.hear_clearly(text);
+        let heard = self.play.voice.control.hear_clearly(text);
         self.voice_heard(&heard, cx);
     }
 
@@ -617,44 +636,6 @@ impl EndgameLesson {
         );
     }
 
-    fn redraw(&mut self, cx: &mut Context<Self>) {
-        self.sync_voice(cx);
-        let status = self.status();
-        let before = self
-            .moves
-            .split_last()
-            .map(|(last, earlier)| (self.status_after(earlier).fen, last));
-        let shown = Shown {
-            fen: &status.fen,
-            last: before
-                .as_ref()
-                .map(|(fen, last)| (fen.as_str(), last.as_str())),
-            player: self.player(),
-            flipped: self.flipped,
-            your_turn: self.your_turn(),
-            hint: self.hint.as_deref(),
-            // The pieces show while there is nothing to play, and once the step is over.
-            reveal: status.over || !self.playable(),
-        };
-        let marks = |state: &mut BoardState| {
-            for shape in &self.step().shapes {
-                let Ok(orig) = shape.orig.parse() else {
-                    continue;
-                };
-                match shape.dest.as_deref().map(str::parse) {
-                    Some(Ok(dest)) => state.arrows.push(Arrow::brush(&shape.brush, orig, dest)),
-                    _ => state.circles.push(Circle::brush(&shape.brush, orig)),
-                }
-            }
-        };
-        let Some(state) = shown.state(marks, cx) else {
-            return;
-        };
-        self.board
-            .update(cx, |board, cx| board.set_state(state, cx));
-        cx.notify();
-    }
-
     fn render_chapters(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let page = cx.entity().downgrade();
         let items = self
@@ -736,12 +717,7 @@ impl EndgameLesson {
                 None,
             )
         } else if status.engine && missing {
-            (
-                Tone::Alert,
-                icon("triangle-alert"),
-                "Stockfish not found".to_string(),
-                Some("Install or choose an engine in Settings to play this out".to_string()),
-            )
+            engine_missing("to play this out")
         } else if your_turn {
             (
                 if self.wrong { Tone::Alert } else { Tone::Plain },
@@ -793,29 +769,17 @@ impl EndgameLesson {
             .when(playable, |actions| {
                 actions
                     .child(
-                        Button::new("lesson-hint")
-                            .outline()
-                            .icon(icon("lightbulb"))
-                            .label("Hint")
-                            .disabled(!your_turn || thinking)
+                        hint_button("lesson-hint", your_turn && !thinking)
                             .on_click(cx.listener(|this, _, _, cx| this.show_hint(cx))),
                     )
                     .when(matches!(step.task, lessons::Task::Play { .. }), |actions| {
                         actions.child(
-                            Button::new("lesson-takeback")
-                                .outline()
-                                .icon(icon("undo-2"))
-                                .label("Take back")
-                                .disabled(self.moves.is_empty() || thinking)
+                            takeback_button("lesson-takeback", !self.moves.is_empty() && !thinking)
                                 .on_click(cx.listener(|this, _, _, cx| this.takeback(cx))),
                         )
                     })
                     .child(
-                        Button::new("lesson-flip")
-                            .outline()
-                            .icon(icon("arrow-up-down"))
-                            .tooltip(kchess_ui_board::flip_label(cx))
-                            .accessibility_label("Flip board")
+                        flip_button("lesson-flip", cx)
                             .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
                     )
                     .child(
@@ -911,12 +875,7 @@ impl EndgameLesson {
                     ),
             )
             .children(banner)
-            .children(self.engine.error.clone().map(|error| {
-                div()
-                    .text_size(px(12.))
-                    .text_color(palette.error)
-                    .child(error)
-            }))
+            .children(engine_error(&self.engine, palette))
             .child(actions)
             .when(!self.moves.is_empty(), |panel| {
                 panel.child(widgets::hint(
@@ -931,7 +890,7 @@ impl EndgameLesson {
 impl Render for EndgameLesson {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let narrow = self.layout.width(window) <= NARROW;
+        let narrow = self.play.layout.width(window) <= NARROW;
         // The board's column: the board and the move box's row, the chapters beside it when wide.
         let beside = if narrow {
             px(0.)
@@ -939,37 +898,24 @@ impl Render for EndgameLesson {
             CHAPTERS_WIDTH + LAYOUT_GAP
         };
         let (board_size, panel_height) =
-            self.layout
+            self.play
+                .layout
                 .board_and_panel_beside(beside, widgets::MOVE_BOX_ROW, window);
-        let your_turn = self.your_turn();
-        let entry = widgets::move_entry(&self.move_box.input, your_turn, &palette);
-        let listening = self.voice_listening();
-        let (voice, voice_line) = board_bar(
-            &self.voice,
-            cx.entity().downgrade(),
-            Access {
-                write: |this: &mut Self| &mut this.voice,
-                play: |this: &mut Self, uci, _, cx| this.on_move(uci, cx),
-            },
-            BoardBar {
-                id: "lesson-voice",
-                hint: "Say “E four”, “hint” or “next”",
-                active: listening,
-                listening,
-                grammar: offered_grammar(&self.voice_offers()),
-            },
+        let voice = voice_bar(
+            &self.play.voice,
+            ("lesson-voice", "Say “E four”, “hint” or “next”"),
+            self.voice_listening(),
+            offered_grammar(&self.voice_offers()),
             cx,
         );
-        let board = v_flex()
-            .id("lesson-column")
-            .test_support()
-            .w(board_size)
-            .flex_none()
-            .gap(widgets::STACK_GAP)
-            .child(crate::board::resizable(&self.board))
-            .child(widgets::input_row(entry, voice))
-            .children(voice_line)
-            .children(self.move_box.message(&palette));
+        let board = board_column(
+            "lesson-column",
+            board_size,
+            &self.play,
+            self.your_turn(),
+            voice,
+            &palette,
+        );
         let chapters = self.render_chapters(cx, &palette);
         let board_column = if narrow {
             v_flex()
@@ -994,7 +940,7 @@ impl Render for EndgameLesson {
                 .into_any_element()
         };
         let panel = self.render_panel(panel_height, cx, &palette);
-        div().size_full().child(self.layout.render(
+        div().size_full().child(self.play.layout.render(
             "endgame-lesson",
             board_column,
             panel,
@@ -1006,7 +952,7 @@ impl Render for EndgameLesson {
 
 #[cfg(test)]
 mod tests {
-    use super::{EndgameLesson, LessonAction, goal, outcome, unreadable};
+    use super::{EndgameLesson, LessonAction, PlaysOut as _, goal, outcome, unreadable};
     use kchess_contracts::calls;
     use kchess_contracts::types::{RunKind, RunSaved, RunSummary};
     use kchess_domain::training::lessons::{self, Goal, Reason, Status, Task};

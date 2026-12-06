@@ -3,17 +3,17 @@
 
 use futures::FutureExt as _;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
-use gpui_kit::component::select::{Select, SelectState};
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::select::Select;
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{SWISS_CLOCK_SECONDS, TeamId, TournamentId, Username};
-use kchess_contracts::types::{NewSwiss, Reply, TournamentDetail, TournamentTeam};
+use kchess_contracts::types::{NewSwiss, TournamentDetail, TournamentTeam};
 
 use super::TournamentsPage;
-use super::create::next_round_hour;
+use super::form::{self, Choices};
 use kchess_ui::theme::Palette;
 use kchess_ui_app::core::AppCore;
 use kchess_ui_board::widgets::{self, Choice};
@@ -51,8 +51,6 @@ fn wait_label(seconds: i64) -> String {
         _ => "1 week".into(),
     }
 }
-
-type Choices = Entity<SelectState<Vec<Choice>>>;
 
 /// A Swiss event to create (for a team) or to edit (by its id).
 enum Target {
@@ -123,13 +121,7 @@ impl SwissForm {
     ) -> SwissForm {
         let summary = editing.map(|detail| &detail.summary);
         let whole = |value: &serde_json::Number| value.as_f64().unwrap_or_default() as i64;
-        let mut select = |items: Vec<Choice>, chosen: String| {
-            let state = cx.new(|cx| SelectState::new(items, None, window, cx));
-            state.update(cx, |state, cx| {
-                state.set_selected_value(&SharedString::from(chosen), window, cx)
-            });
-            state
-        };
+        let mut select = |items, chosen| form::select(items, chosen, window, cx);
         let first_team = teams
             .first()
             .map(|team| team.id.clone())
@@ -177,26 +169,13 @@ impl SwissForm {
             AUTOMATIC.to_string(),
         );
         let variant = select(
-            kchess_domain::variant::Variant::ALL
-                .iter()
-                .map(|variant| Choice::new(variant.as_str(), variant.label()))
-                .collect(),
+            form::variants(),
             summary.map_or("standard".into(), |summary| summary.variant.to_string()),
         );
-        let start = match summary {
-            Some(summary) => {
-                kchess_ui::dates::local_format(summary.starts_at as f64, "%Y-%m-%d %H:%M")
-            }
-            None => next_round_hour(&jiff::ZonedDateTime::now()),
-        };
-        let start_at = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("YYYY-MM-DD HH:MM")
-                .default_value(start)
-        });
+        let start_at = form::start_input(summary.map(|summary| summary.starts_at), window, cx);
         let name = summary.map_or(String::new(), |summary| summary.name.clone());
         let subscriptions = vec![cx.observe(&start_at, |_, _, cx| cx.notify())];
-        let (name, password, description) = text_fields(name, window, cx);
+        let (name, password, description) = form::text_fields(name, None, window, cx);
         SwissForm {
             account,
             page,
@@ -240,8 +219,7 @@ impl SwissForm {
         if self.started {
             return None;
         }
-        let soon = kchess_games::now_ms() as f64 + 60_000.;
-        kchess_ui::dates::parse_start(&self.start_at.read(cx).value()).filter(|at| *at >= soon)
+        form::future_start(&self.start_at, cx)
     }
 
     fn start_problem(&self, cx: &App) -> Option<SharedString> {
@@ -250,7 +228,7 @@ impl SwissForm {
     }
 
     fn swiss(&self, cx: &App) -> NewSwiss {
-        let filled = |text: String| Some(text).filter(|text| !text.is_empty());
+        let filled = form::filled;
         let wait: i64 = Self::number(&self.wait, cx);
         NewSwiss {
             name: filled(self.name.read(cx).value().trim().to_string()),
@@ -293,30 +271,14 @@ impl SwissForm {
                 })
                 .boxed_local(),
         };
-        let editing = matches!(self.target, Target::Event(_));
-        let page = self.page.clone();
-        cx.spawn_in(window, async move |this, cx| {
-            let answer = call.await;
-            this.update_in(cx, |this, window, cx| {
-                if !this.saving.settle_reply(turn, "tournaments", &answer) {
-                    return;
-                }
-                if let Ok(Reply::Done(saved)) = answer {
-                    window.close_dialog(cx);
-                    page.update(cx, |page, cx| {
-                        if editing {
-                            page.edited(window, cx)
-                        } else {
-                            page.created(&saved, window, cx)
-                        }
-                    })
-                    .ok();
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
+        form::settle_saved(
+            call,
+            (turn, |this: &mut Self| &mut this.saving),
+            matches!(self.target, Target::Event(_)),
+            self.page.clone(),
+            window,
+            cx,
+        );
     }
 }
 
@@ -347,46 +309,6 @@ impl SwissForm {
                 )
             })
     }
-
-    /// Rated or casual.
-    fn render_rated(&self, cx: &Context<Self>) -> Div {
-        widgets::switch_row(
-            "swiss-rated",
-            "Rated",
-            self.rated,
-            false,
-            cx.listener(|this, checked: &bool, _, cx| {
-                this.rated = *checked;
-                cx.notify();
-            }),
-        )
-        .text_size(px(14.))
-    }
-}
-
-/// The Swiss's name, entry code and description fields.
-fn text_fields(
-    name: String,
-    window: &mut Window,
-    cx: &mut Context<SwissForm>,
-) -> (
-    Entity<InputState>,
-    Entity<InputState>,
-    Entity<TextareaState>,
-) {
-    (
-        cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("Leave empty for a random name")
-                .default_value(name)
-        }),
-        cx.new(|cx| {
-            InputState::new(window, cx)
-                .masked(true)
-                .placeholder("Players need it to join")
-        }),
-        cx.new(|cx| TextareaState::new(window, cx).rows(2)),
-    )
 }
 
 impl Render for SwissForm {
@@ -453,16 +375,14 @@ impl Render for SwissForm {
                 None,
                 &palette,
             ))
-            .child(self.render_rated(cx))
+            .child(form::rated_switch(
+                "swiss-rated",
+                self.rated,
+                |this: &mut Self| &mut this.rated,
+                cx,
+            ))
             .when(self.saving.needs_reconnect(), |form| {
-                form.child(widgets::reconnect_banner(
-                    "swiss-reconnect",
-                    format!(
-                        "Connect @{} again to allow creating tournaments",
-                        self.account
-                    ),
-                    true,
-                ))
+                form.child(form::reconnect("swiss-reconnect", &self.account))
             })
             .child(super::organise::dialog_buttons(
                 "swiss",

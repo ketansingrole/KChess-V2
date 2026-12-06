@@ -3,6 +3,7 @@
 
 pub mod history;
 pub mod low_time;
+pub mod new_game;
 pub mod played;
 pub mod puzzle;
 pub mod session;
@@ -10,8 +11,8 @@ pub mod surface;
 pub mod tree;
 pub mod view;
 
-/// The clocks both new-game dialogs offer (Play with computer, Over the board), as minutes and
-/// increment.
+/// The clocks both new-game dialogs offer (Play with computer, Over the board: `new_game`), as
+/// minutes and increment.
 pub const CLOCKS: &[(&str, Option<(f64, f64)>)] = &[
     // No clock: infinite time, as the clock reads.
     ("∞", None),

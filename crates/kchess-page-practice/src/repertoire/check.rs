@@ -201,13 +201,7 @@ struct Listed {
 
 impl RepertoireCheck {
     fn new(steps: Vec<Step>, target: Target, cx: &mut Context<Self>) -> Self {
-        let sent = steps
-            .iter()
-            .map(|step| RepertoireStep {
-                fen: step.fen.clone(),
-                moves: step.moves.iter().map(|(uci, ..)| uci.clone()).collect(),
-            })
-            .collect();
+        let sent = sent(&steps);
         let mut this = RepertoireCheck {
             list_scroll: widgets::NestedScroll::new(),
             steps,
@@ -215,9 +209,9 @@ impl RepertoireCheck {
             checks: None,
             loading: Loading::default(),
         };
-        let request = cx.global::<AppCore>().request(calls::GameDbRepertoire {
-            steps: RepertoireSteps(sent),
-        });
+        let request = cx
+            .global::<AppCore>()
+            .request(calls::GameDbRepertoire { steps: sent });
         this.loading.load(
             cx,
             "database",
@@ -278,10 +272,7 @@ impl RepertoireCheck {
             add_button(("repertoire-check-add", index), &san)
                 .on_click(move |_, window, cx| add_to_repertoire(&target, &step, &uci, window, cx))
         });
-        h_flex()
-            .gap(px(4.))
-            .child(row.flex_1().min_w_0())
-            .children(add)
+        with_add(row, add)
     }
 }
 
@@ -356,6 +347,67 @@ pub(crate) fn add_button(id: (&'static str, usize), san: &str) -> Button {
         .accessibility_label(label)
 }
 
+/// The steps as a check sends them: each position and the repertoire's moves there.
+pub(crate) fn sent(steps: &[Step]) -> RepertoireSteps {
+    RepertoireSteps(
+        steps
+            .iter()
+            .map(|step| RepertoireStep {
+                fen: step.fen.clone(),
+                moves: step.moves.iter().map(|(uci, ..)| uci.clone()).collect(),
+            })
+            .collect(),
+    )
+}
+
+/// A listed move's row, with the button that adds a move to the repertoire after it, if any.
+pub(crate) fn with_add(row: impl IntoElement + Styled, add: Option<Button>) -> Div {
+    h_flex()
+        .gap(px(4.))
+        .child(row.flex_1().min_w_0())
+        .children(add)
+}
+
+/// A check's body while it has no answer: its failure, or `waiting` while it works.
+pub(crate) fn pending(loading: &Loading, waiting: SharedString, palette: &Palette) -> Div {
+    let body = match loading.error() {
+        Some(error) => div()
+            .text_color(palette.error)
+            .child(error.clone())
+            .into_any_element(),
+        None => widgets::loading(waiting, palette).into_any_element(),
+    };
+    v_flex().gap(px(12.)).child(body)
+}
+
+/// A check's answer: `summary` above the listed moves, `rows`, each under its id.
+pub(crate) fn answered(
+    (summary_id, moves_id): (&'static str, &'static str),
+    summary: String,
+    rows: Vec<AnyElement>,
+    scroll: &widgets::NestedScroll,
+    palette: &Palette,
+) -> Div {
+    v_flex()
+        .gap(px(12.))
+        .child(
+            h_flex().child(
+                div()
+                    .id(summary_id)
+                    .test_support()
+                    .aria_label(summary.clone())
+                    .text_size(px(13.))
+                    .text_color(palette.text_muted)
+                    .child(summary),
+            ),
+        )
+        .child(
+            widgets::nested_scroll(v_flex().id(moves_id).max_h(px(440.)), scroll)
+                .gap(px(2.))
+                .children(rows),
+        )
+}
+
 /// `step`'s line and then `uci` on the analysis board: from the start, or from the position after
 /// it when the tree starts elsewhere.
 pub(crate) fn open_line(step: &Step, uci: &str, window: &mut Window, cx: &mut App) {
@@ -426,14 +478,11 @@ impl Render for RepertoireCheck {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let Some(checks) = &self.checks else {
-            let body = match self.loading.error() {
-                Some(error) => div()
-                    .text_color(palette.error)
-                    .child(error.clone())
-                    .into_any_element(),
-                None => widgets::loading("Checking your moves…", &palette).into_any_element(),
-            };
-            return v_flex().gap(px(12.)).child(body);
+            return pending(
+                &self.loading,
+                SharedString::new_static("Checking your moves…"),
+                &palette,
+            );
         };
         let moves: usize = self.steps.iter().map(|step| step.moves.len()).sum();
         let unjudged: usize = checks
@@ -470,27 +519,13 @@ impl Render for RepertoireCheck {
             .enumerate()
             .map(|(index, listed)| self.row(index, listed, cx, &palette).into_any_element())
             .collect();
-        v_flex()
-            .gap(px(12.))
-            .child(
-                h_flex().child(
-                    div()
-                        .id("repertoire-check-summary")
-                        .test_support()
-                        .aria_label(summary.clone())
-                        .text_size(px(13.))
-                        .text_color(palette.text_muted)
-                        .child(summary),
-                ),
-            )
-            .child(
-                widgets::nested_scroll(
-                    v_flex().id("repertoire-check-moves").max_h(px(440.)),
-                    &self.list_scroll,
-                )
-                .gap(px(2.))
-                .children(rows),
-            )
+        answered(
+            ("repertoire-check-summary", "repertoire-check-moves"),
+            summary,
+            rows,
+            &self.list_scroll,
+            &palette,
+        )
     }
 }
 

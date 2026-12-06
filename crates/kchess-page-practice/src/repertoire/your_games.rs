@@ -6,15 +6,17 @@
 //! first. A listed move opens on the analysis board, and one the repertoire lacks can join it.
 
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
-use kchess_contracts::check::{DatabaseId, RepertoireSteps, Side};
+use kchess_contracts::check::{DatabaseId, Side};
 use kchess_contracts::error::CoreError;
-use kchess_contracts::types::{GameDbRepertoireGames, GameDbRepertoireGap, RepertoireStep};
+use kchess_contracts::types::{GameDbRepertoireGames, GameDbRepertoireGap};
 use shakmaty::Color;
 
-use super::check::{Step, Target, add_button, add_to_repertoire, line_row, open_line};
+use super::check::{
+    Step, Target, add_button, add_to_repertoire, answered, line_row, open_line, pending, sent,
+    with_add,
+};
 use crate::core::AppCore;
 use crate::loading::Loading;
 use crate::theme::Palette;
@@ -105,24 +107,18 @@ impl YourGamesCheck {
         whose: Whose,
         cx: &mut Context<Self>,
     ) -> Self {
-        let sent = steps
-            .iter()
-            .map(|step| RepertoireStep {
-                fen: step.fen.clone(),
-                moves: step.moves.iter().map(|(uci, ..)| uci.clone()).collect(),
-            })
-            .collect();
+        let sent = sent(&steps);
         type Answer =
             std::pin::Pin<Box<dyn Future<Output = Result<GameDbRepertoireGames, CoreError>>>>;
         let core = cx.global::<AppCore>();
         let request: Answer = match &whose {
             Whose::Yours => Box::pin(core.request(calls::GameDbRepertoireGames {
-                steps: RepertoireSteps(sent),
+                steps: sent,
                 color: Side(color),
             })),
             Whose::Player { database, .. } => {
                 Box::pin(core.request(calls::GameDbRepertoirePlayer {
-                    steps: RepertoireSteps(sent),
+                    steps: sent,
                     color: Side(color),
                     database: DatabaseId(database.clone()),
                 }))
@@ -200,20 +196,11 @@ impl Render for YourGamesCheck {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let Some(answer) = &self.answer else {
-            let body = match self.loading.error() {
-                Some(error) => div()
-                    .text_color(palette.error)
-                    .child(error.clone())
-                    .into_any_element(),
-                None => {
-                    let text = match &self.whose {
-                        Whose::Yours => "Going through your games…".to_string(),
-                        Whose::Player { name, .. } => format!("Going through {name}'s games…"),
-                    };
-                    widgets::loading(text, &palette).into_any_element()
-                }
+            let waiting = match &self.whose {
+                Whose::Yours => SharedString::new_static("Going through your games…"),
+                Whose::Player { name, .. } => format!("Going through {name}'s games…").into(),
             };
-            return v_flex().gap(px(12.)).child(body);
+            return pending(&self.loading, waiting, &palette);
         };
         let summary = self.summary(answer);
         let rows: Vec<AnyElement> = answer
@@ -242,36 +229,16 @@ impl Render for YourGamesCheck {
                         move |_, window, cx| add_to_repertoire(&target, &step, &uci, window, cx),
                     )
                 });
-                Some(
-                    h_flex()
-                        .gap(px(4.))
-                        .child(row.flex_1().min_w_0())
-                        .children(add)
-                        .into_any_element(),
-                )
+                Some(with_add(row, add).into_any_element())
             })
             .collect();
-        v_flex()
-            .gap(px(12.))
-            .child(
-                h_flex().child(
-                    div()
-                        .id("repertoire-games-summary")
-                        .test_support()
-                        .aria_label(summary.clone())
-                        .text_size(px(13.))
-                        .text_color(palette.text_muted)
-                        .child(summary),
-                ),
-            )
-            .child(
-                widgets::nested_scroll(
-                    v_flex().id("repertoire-games-moves").max_h(px(440.)),
-                    &self.list_scroll,
-                )
-                .gap(px(2.))
-                .children(rows),
-            )
+        answered(
+            ("repertoire-games-summary", "repertoire-games-moves"),
+            summary,
+            rows,
+            &self.list_scroll,
+            &palette,
+        )
     }
 }
 
