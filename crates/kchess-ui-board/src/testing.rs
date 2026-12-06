@@ -113,7 +113,29 @@ impl Started {
     pub fn scripted(
         cx: &mut gpui_kit::TestAppContext,
     ) -> (Started, kchess_ui_app::scripted::Script) {
-        let script = cx.update(|cx| {
+        let script = Started::scripted_core(cx);
+        let mut started = Started::open(cx, None);
+        started._assistance = Some(cx.update(follow_assistance));
+        started.cx.run_until_parked();
+        (started, script)
+    }
+
+    /// `scripted` for the app's own live game, which tells the pages what they know of it
+    /// itself: nothing stands in for it. As `bare`, but every answer is in once the executor
+    /// parks: none lands later, from the core's threads, in the middle of a test.
+    pub fn scripted_bare(
+        cx: &mut gpui_kit::TestAppContext,
+    ) -> (Started, kchess_ui_app::scripted::Script) {
+        let script = Started::scripted_core(cx);
+        let started = Started::open(cx, None);
+        started.cx.run_until_parked();
+        (started, script)
+    }
+
+    /// The scripted core and the app beside it, with no Lichess game in progress and engine
+    /// help lent.
+    fn scripted_core(cx: &mut gpui_kit::TestAppContext) -> kchess_ui_app::scripted::Script {
+        cx.update(|cx| {
             gpui_kit::init(cx);
             let script = kchess_ui_app::scripted::start(cx);
             script
@@ -121,11 +143,7 @@ impl Started {
                 .answer::<calls::AssistanceStatus>(Assistance::Allowed);
             init_app(cx);
             script
-        });
-        let mut started = Started::open(cx, None);
-        started._assistance = Some(cx.update(follow_assistance));
-        started.cx.run_until_parked();
-        (started, script)
+        })
     }
 
     #[cfg(any(test, feature = "real-core"))]
