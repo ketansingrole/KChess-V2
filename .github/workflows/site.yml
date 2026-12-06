@@ -29,6 +29,8 @@ jobs:
   dispatch:
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
+    # Its slowest green run took a few seconds.
+    timeout-minutes: 10
     permissions:
       actions: write
     steps:
@@ -41,6 +43,8 @@ jobs:
   build:
     if: github.event_name != 'release'
     runs-on: ubuntu-latest
+    # Its slowest green run took a few seconds.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -76,6 +80,8 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # Its slowest green run took a minute (2026-11-06).
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write
