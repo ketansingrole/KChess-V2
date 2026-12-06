@@ -23,7 +23,8 @@ pub struct LichessGame {
     pub rated: bool,
     pub speed: Named<Speed>,
     pub perf: Named<Perf>,
-    pub status: String,
+    /// Lichess's status (`started`, `mate`, ...), or one it added, as it sent it.
+    pub status: Named<GameStatus>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",

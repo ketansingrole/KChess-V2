@@ -296,12 +296,15 @@ async fn a_game_that_ends_keeps_its_final_position() {
             .lock()
             .unwrap()
             .iter()
-            .any(|frame| frame.status.as_deref() == Some("resign"))
+            .any(|frame| frame.status.as_ref().map(|status| status.as_str()) == Some("resign"))
     })
     .await;
     let last = sink.frames.lock().unwrap().last().cloned().unwrap();
     spectator.stop();
-    assert_eq!(last.status.as_deref(), Some("resign"));
+    assert_eq!(
+        last.status.as_ref().map(|status| status.as_str()),
+        Some("resign")
+    );
     assert!(
         last.fen.starts_with("rnbqkbnr/pppppppp/8/8/4P3/"),
         "the board went back to the start: {}",
@@ -344,7 +347,7 @@ async fn a_description_with_its_own_position_keeps_none_of_the_earlier_move() {
             .lock()
             .unwrap()
             .iter()
-            .any(|frame| frame.status.as_deref() == Some("resign"))
+            .any(|frame| frame.status.as_ref().map(|status| status.as_str()) == Some("resign"))
     })
     .await;
     let last = sink.frames.lock().unwrap().last().cloned().unwrap();
@@ -1076,7 +1079,10 @@ fn reads_the_start_moves_and_result_from_a_game_export() {
         "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w HFhf - 0 1"
     );
     assert_eq!(game.san, ["e4", "e5"]);
-    assert_eq!(game.status.as_deref(), Some("mate"));
+    assert_eq!(
+        game.status.as_ref().map(|status| status.as_str()),
+        Some("mate")
+    );
     assert_eq!(game.winner, Some(kchess_domain::color::Color::Black));
     assert_eq!(game.details.rated, Some(true));
     // Crazyhouse replays, pockets and all; a variant KChess cannot play gets the board without a

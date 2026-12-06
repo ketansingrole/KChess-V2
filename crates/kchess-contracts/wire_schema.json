@@ -8634,7 +8634,7 @@
       "type": "object",
       "properties": {
         "status": {
-          "type": "string"
+          "$ref": "#/$defs/Named_GameStatus"
         },
         "record": {
           "$ref": "#/$defs/GameRecord"
@@ -10634,9 +10634,13 @@
           ]
         },
         "color": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColorName"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "rated": {
@@ -10656,9 +10660,13 @@
           ]
         },
         "winner": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColorName"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "status": {
@@ -10728,15 +10736,23 @@
           "format": "double"
         },
         "status": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named_GameStatus"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "winner": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColorName"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "wdraw": {
@@ -10774,6 +10790,44 @@
           ]
         }
       }
+    },
+    "GameStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "started",
+            "aborted",
+            "mate",
+            "resign",
+            "stalemate",
+            "draw",
+            "cheat",
+            "unknownFinish",
+            "insufficientMaterialClaim"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "created"
+        },
+        {
+          "type": "string",
+          "const": "timeout"
+        },
+        {
+          "type": "string",
+          "const": "outoftime"
+        },
+        {
+          "type": "string",
+          "const": "noStart"
+        },
+        {
+          "type": "string",
+          "const": "variantEnd"
+        }
+      ]
     },
     "GamesUpdate": {
       "type": "object",
@@ -11354,7 +11408,7 @@
           "$ref": "#/$defs/Named_Perf"
         },
         "status": {
-          "type": "string"
+          "$ref": "#/$defs/Named_GameStatus"
         },
         "winner": {
           "anyOf": [
@@ -11788,9 +11842,13 @@
           "type": "boolean"
         },
         "status": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named_GameStatus"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "winner": {
@@ -12363,6 +12421,16 @@
         "writeable",
         "ongoing",
         "finished"
+      ]
+    },
+    "Named_GameStatus": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GameStatus"
+        },
+        {
+          "type": "string"
+        }
       ]
     },
     "Named_Perf": {
@@ -15554,9 +15622,13 @@
       "type": "object",
       "properties": {
         "name": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named_GameStatus"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       }
@@ -18145,9 +18217,13 @@
           "$ref": "#/$defs/ColorName"
         },
         "status": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named_GameStatus"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "winner": {
@@ -20749,9 +20825,13 @@
           ]
         },
         "status": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Named_GameStatus"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "winner": {
@@ -21608,9 +21688,13 @@
             ]
           },
           "color": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ColorName"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "rated": {
@@ -21630,9 +21714,13 @@
             ]
           },
           "winner": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ColorName"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "status": {
@@ -21697,15 +21785,23 @@
             "format": "double"
           },
           "status": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Named_GameStatus"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "winner": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ColorName"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "wdraw": {
@@ -22767,9 +22863,13 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Named_GameStatus"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },

@@ -461,7 +461,10 @@ impl Tally {
                 .collect(),
             endings: by_ending
                 .into_iter()
-                .map(|(status, record)| EndingRecord { status, record })
+                .map(|(status, record)| EndingRecord {
+                    status: status.into(),
+                    record,
+                })
                 .collect(),
             streaks,
             accuracy: None,
