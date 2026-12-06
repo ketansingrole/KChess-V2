@@ -1,0 +1,239 @@
+//! The panel under the board: the side to move and the ways to edit or analyse the position,
+//! the engine, the moves played, and what went wrong.
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use kchess_domain::variant::{Setup, Variant};
+use kchess_ui::icon;
+use kchess_ui_nav::link::Link;
+use shakmaty::variant::VariantPosition;
+use shakmaty::{Color, Position as _};
+
+use crate::engine::LINES;
+use crate::theme::Palette;
+use crate::{BooksPage, widgets};
+
+/// Where the moves from a diagram start, to number them as the book does.
+fn first_move(start: &VariantPosition) -> widgets::FirstMove {
+    widgets::FirstMove {
+        number: usize::try_from(start.fullmoves().get()).unwrap_or(1),
+        black: start.turn() == Color::Black,
+    }
+}
+
+impl BooksPage {
+    /// The side to move, flipping, and leaving with the position to edit or analyse it.
+    fn render_position_row(
+        &self,
+        has_position: bool,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        // The side to move now; switched only at the diagram, which starts its moves again.
+        let turn = self
+            .study
+            .as_ref()
+            .map(|study| {
+                study
+                    .moves
+                    .last()
+                    .map_or(study.start.turn(), |(_, _, position)| position.turn())
+            })
+            .unwrap_or(Color::White);
+        let at_diagram = self
+            .study
+            .as_ref()
+            .is_some_and(|study| study.moves.is_empty());
+        // Leaving for another page takes what it needs first: the switch hides this page,
+        // which stops its engine, and must not happen inside an update of this page.
+        let page = cx.entity().downgrade();
+        let leave = |take: fn(&Self) -> Option<(Setup, Color)>,
+                     run: fn((Setup, Color), &mut Window, &mut App)| {
+            let page = page.clone();
+            move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                let taken = page.upgrade().and_then(|page| take(page.read(cx)));
+                if let Some(taken) = taken {
+                    run(taken, window, cx);
+                }
+            }
+        };
+        h_flex()
+            .flex_wrap()
+            .gap(px(8.))
+            .child(
+                Button::new("books-side")
+                    .small()
+                    .outline()
+                    .icon(icon("arrow-left-right"))
+                    .label(if turn == Color::White {
+                        "White to move"
+                    } else {
+                        "Black to move"
+                    })
+                    .tooltip("Switch the side to move")
+                    .disabled(!at_diagram)
+                    .on_click(cx.listener(|this, _, _, cx| this.switch_side(cx))),
+            )
+            .child(
+                Button::new("books-flip")
+                    .small()
+                    .ghost()
+                    .icon(icon("arrow-up-down"))
+                    .accessibility_label("Flip board")
+                    .disabled(!has_position)
+                    .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
+            )
+            .child(
+                Button::new("books-edit")
+                    .small()
+                    .ghost()
+                    .icon(icon("pencil-ruler"))
+                    .label("Edit position")
+                    .disabled(!has_position && self.unreadable_fen.is_none())
+                    .on_click(leave(Self::to_edit, |(setup, orientation), window, cx| {
+                        kchess_ui_nav::link::follow(
+                            Link::EditPosition { setup, orientation },
+                            window,
+                            cx,
+                        )
+                    })),
+            )
+            .child(
+                Button::new("books-analyse")
+                    .small()
+                    .ghost()
+                    .icon(icon("microscope"))
+                    .label("Analyse")
+                    .disabled(!has_position)
+                    .on_click(leave(
+                        Self::to_analyse,
+                        |(setup, orientation), window, cx| {
+                            kchess_ui_board::analysis::open(
+                                kchess_ui_board::analysis::Open::Setup { setup, orientation },
+                                window,
+                                cx,
+                            )
+                        },
+                    )),
+            )
+    }
+
+    /// Taking a move back, or all of them.
+    fn render_move_actions(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        h_flex()
+            .gap(px(8.))
+            .child(
+                Button::new("books-take-back")
+                    .small()
+                    .outline()
+                    .icon(icon("undo-2"))
+                    .label("Take back")
+                    .on_click(cx.listener(|this, _, _, cx| this.take_back(cx))),
+            )
+            .child(
+                Button::new("books-restart")
+                    .small()
+                    .ghost()
+                    .icon(icon("rotate-ccw"))
+                    .label("Back to the diagram")
+                    .on_click(cx.listener(|this, _, _, cx| this.restart(cx))),
+            )
+    }
+
+    /// Stockfish's switch, score and lines; the moves played; what to do with the position.
+    pub(crate) fn render_panel(
+        &self,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let active = self.engine_active(cx);
+        let ended = self.ended();
+        let head = self.render_engine_head(active, ended, palette, cx);
+        let page = cx.entity().downgrade();
+        let lines = self.study.as_ref().filter(|_| active).map(|study| {
+            crate::engine_view::engine_lines(
+                crate::engine_view::EngineLines {
+                    fen: &kchess_domain::rules::make_fen(study.position()),
+                    variant: Variant::Standard,
+                    orientation: study.orientation,
+                    lines: self.engine.lines(),
+                    pending: LINES as usize,
+                    ended: ended.map(|_| "Nothing to analyse"),
+                },
+                std::rc::Rc::new(move |pv: &[String], at, _: &mut Window, cx: &mut App| {
+                    let moves = pv[..(at + 1).min(pv.len())].to_vec();
+                    page.update(cx, |page, cx| page.play(&moves, cx)).ok();
+                }),
+                palette,
+                crate::notation::figurine(cx),
+            )
+        });
+        let has_position = self.study.is_some();
+        // The moves played from the diagram, as the game pages list them; a click goes back to one.
+        let moves = self
+            .study
+            .as_ref()
+            .filter(|study| !study.moves.is_empty())
+            .map(|study| {
+                let sans: Vec<String> = study.moves.iter().map(|(_, san, _)| san.clone()).collect();
+                let page = cx.entity().downgrade();
+                widgets::moves_list(
+                    "books-moves",
+                    widgets::MoveSheet {
+                        sans: &sans,
+                        shown: sans.len(),
+                        first: first_move(&study.start),
+                    },
+                    SharedString::new_static(""),
+                    move |ply, _, cx| {
+                        page.update(cx, |page, cx| page.back_to(ply, cx)).ok();
+                    },
+                    crate::notation::figurine(cx),
+                    palette,
+                )
+            });
+        let position_row = self.render_position_row(has_position, cx);
+        let doubtful = self
+            .study
+            .as_ref()
+            .filter(|study| study.moves.is_empty() && !study.doubtful.is_empty())
+            .is_some();
+        // Flat in the column the dividers already frame: a card there was a box in a box.
+        v_flex()
+            .id("books-panel")
+            .size_full()
+            .min_w_0()
+            .p(px(16.))
+            .gap(px(12.))
+            .overflow_y_scroll()
+            // The position first, as it is the board's; then the engine on it.
+            .child(position_row)
+            .child(head)
+            .children(lines)
+            .when(doubtful, |panel| {
+                panel.child(widgets::hint("Check the ringed squares", palette))
+            })
+            .when_some(moves, |panel, moves| {
+                panel.child(
+                    v_flex()
+                        .gap(px(8.))
+                        .child(div().w_full().child(moves))
+                        .child(self.render_move_actions(cx)),
+                )
+            })
+            .when_some(self.problem.clone(), |panel, problem| {
+                panel.child(
+                    div()
+                        .id("books-problem")
+                        .test_support()
+                        .text_size(px(13.))
+                        .text_color(palette.error)
+                        .child(problem),
+                )
+            })
+            .when(!has_position && self.book.is_some(), |panel| {
+                panel.child(widgets::hint("Click a diagram to set it up", palette))
+            })
+    }
+}
