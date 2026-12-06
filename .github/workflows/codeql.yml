@@ -17,6 +17,8 @@ concurrency:
 jobs:
   analyze:
     runs-on: ubuntu-latest
+    # Its slowest green run of the last 30 took under a minute (2026-12-05).
+    timeout-minutes: 10
     permissions:
       actions: read
       contents: read

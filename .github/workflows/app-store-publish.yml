@@ -23,6 +23,9 @@ jobs:
   submit:
     if: github.event_name == 'workflow_dispatch' || (github.event.release.draft == false && github.event.release.prerelease == false)
     runs-on: macos-latest
+    # Twice the slowest green run, v2026.11.9's 5 minutes (2026-11-22), rounded up: each step is
+    # one or two requests to App Store Connect and none waits for Apple.
+    timeout-minutes: 15
     # The App Store Connect key is the release's environment's, and reaches only the steps that
     # call asc, never its installation (a formula's install scripts run with the step's env).
     environment: release

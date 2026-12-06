@@ -38,7 +38,7 @@ pub const APP: &str = "kchess-gpui";
 
 /// The app's sources from the repository root: its own and its UI crates' (`ui()`), which
 /// the app's rules of look (`boundaries`) and its icons (`icons`) are read from.
-pub const APP_SOURCES: [&str; 25] = [
+pub const APP_SOURCES: [&str; 26] = [
     "apps/gpui/src",
     "crates/kchess-ui/src",
     "crates/kchess-ui-app/src",
@@ -48,6 +48,7 @@ pub const APP_SOURCES: [&str; 25] = [
     "crates/kchess-ui-explorer/src",
     "crates/kchess-ui-reader/src",
     "crates/kchess-page-analysis/src",
+    "crates/kchess-page-books/src",
     "crates/kchess-page-computer/src",
     "crates/kchess-page-puzzles/src",
     "crates/kchess-page-history/src",
@@ -66,7 +67,7 @@ pub const APP_SOURCES: [&str; 25] = [
     "crates/kchess-page-watch/src",
 ];
 
-const ROLES: [(&str, Role); 35] = [
+const ROLES: [(&str, Role); 36] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-ui-app", Role::Ui),
@@ -76,6 +77,7 @@ const ROLES: [(&str, Role); 35] = [
     ("kchess-ui-explorer", Role::Ui),
     ("kchess-ui-reader", Role::Ui),
     ("kchess-page-analysis", Role::Page),
+    ("kchess-page-books", Role::Page),
     ("kchess-page-computer", Role::Page),
     ("kchess-page-puzzles", Role::Page),
     ("kchess-page-history", Role::Page),
@@ -211,6 +213,7 @@ mod tests {
             !headless("kchess-page-players")
                 && !headless("kchess-page-computer")
                 && !headless("kchess-page-editor")
+                && !headless("kchess-page-books")
         );
     }
 
@@ -229,6 +232,7 @@ mod tests {
                 "kchess-ui-explorer",
                 "kchess-ui-reader",
                 "kchess-page-analysis",
+                "kchess-page-books",
                 "kchess-page-computer",
                 "kchess-page-puzzles",
                 "kchess-page-history",
@@ -260,6 +264,7 @@ mod tests {
                 "kchess-ui-explorer",
                 "kchess-ui-reader",
                 "kchess-page-analysis",
+                "kchess-page-books",
                 "kchess-page-computer",
                 "kchess-page-puzzles",
                 "kchess-page-history",

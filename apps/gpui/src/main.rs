@@ -62,8 +62,8 @@ use kchess_ui_app::{
 };
 // The board and the games on it (`crates/kchess-ui-board`).
 use kchess_ui_board::{
-    ai, board, engine_view, export, game, game_db, microphone, notation, player_search,
-    position_engine, puzzle_db, room, sound, voice, widgets,
+    ai, board, export, game, game_db, microphone, notation, player_search, puzzle_db, room, sound,
+    voice, widgets,
 };
 // The pages as the shell drives them (`crates/kchess-ui-nav`).
 use kchess_ui_nav::{part, play_layout, swipe};
