@@ -1,16 +1,17 @@
 //! The new-game form (`New game over the board`): the variant, its start, the clock and odds.
 
 use super::*;
+use crate::game::new_game::{self, Choices, number960};
 
 /// Starts the game the form chose, from its setup and clock.
 type StartGame = Box<dyn Fn(Setup, Option<LocalClock>, &mut Window, &mut App)>;
 
 /// The new-game form (`New game over the board`): the variant, its start, the clock and odds.
 pub(super) struct NewGame {
-    variant: Entity<SelectState<Vec<SharedString>>>,
+    variant: Choices,
     number: Entity<InputState>,
     fen: Entity<InputState>,
-    clock: Entity<SelectState<Vec<SharedString>>>,
+    clock: Choices,
     odds: Entity<InputState>,
     on_start: StartGame,
     _subscriptions: Vec<Subscription>,
@@ -30,17 +31,7 @@ impl NewGame {
             .iter()
             .position(|variant| *variant == current_variant)
             .unwrap_or(0);
-        let variant = cx.new(|cx| {
-            SelectState::new(
-                Variant::ALL
-                    .iter()
-                    .map(|variant| SharedString::from(variant.label()))
-                    .collect(),
-                Some(IndexPath::new(row)),
-                window,
-                cx,
-            )
-        });
+        let variant = new_game::variant_select(Variant::ALL.iter().copied(), row, window, cx);
         let current_number = chess960_number(current);
         let number = cx.new(|cx| {
             let mut input = InputState::new(window, cx);
@@ -52,24 +43,14 @@ impl NewGame {
         });
         let typed_fen = own_start(current);
         let fen = cx.new(|cx| {
-            let label = format!("{} start", current_variant.label());
+            let label = new_game::start_label(current_variant);
             let mut input = InputState::new(window, cx).placeholder(label);
             if let Some(fen) = typed_fen {
                 input.set_value(fen, window, cx);
             }
             input
         });
-        let clock = cx.new(|cx| {
-            SelectState::new(
-                crate::game::CLOCKS
-                    .iter()
-                    .map(|(label, _)| SharedString::from(*label))
-                    .collect(),
-                Some(IndexPath::new(0)),
-                window,
-                cx,
-            )
-        });
+        let clock = new_game::clock_select(0, window, cx);
         let odds = cx.new(|cx| InputState::new(window, cx));
         let refresh = |_: &mut NewGame,
                        _: Entity<InputState>,
@@ -84,7 +65,7 @@ impl NewGame {
                 &variant,
                 window,
                 |this, _, _: &SelectEvent<Vec<SharedString>>, window, cx| {
-                    let label = format!("{} start", this.chosen_variant(cx).label());
+                    let label = new_game::start_label(this.chosen_variant(cx));
                     this.fen
                         .update(cx, |input, cx| input.set_placeholder(label, window, cx));
                     cx.notify()
@@ -106,12 +87,10 @@ impl NewGame {
     }
 
     fn chosen_variant(&self, cx: &App) -> Variant {
-        let row = self
-            .variant
-            .read(cx)
-            .selected_index(cx)
-            .map_or(0, |index| index.row);
-        Variant::ALL.get(row).copied().unwrap_or_default()
+        Variant::ALL
+            .get(new_game::row(&self.variant, cx))
+            .copied()
+            .unwrap_or_default()
     }
 
     fn number960(&self, cx: &App) -> Option<i64> {
@@ -134,19 +113,17 @@ impl NewGame {
 
     /// The chosen clock: equal times unless Black's minutes give odds.
     fn clock(&self, cx: &App) -> Option<LocalClock> {
-        let row = self
-            .clock
-            .read(cx)
-            .selected_index(cx)
-            .map_or(0, |index| index.row);
-        chosen_clock(row, self.odds.read(cx).value().as_ref())
+        chosen_clock(
+            new_game::row(&self.clock, cx),
+            self.odds.read(cx).value().as_ref(),
+        )
     }
 }
 
 /// The Chess960 start a game from `current` was numbered, when it is one.
 fn chess960_number(current: &Setup) -> Option<i64> {
     (current.variant == Variant::Chess960)
-        .then(|| (0..960).find(|&n| chess960(n) == current.fen))
+        .then(|| new_game::chess960_number(&current.fen))
         .flatten()
 }
 
@@ -158,14 +135,6 @@ fn own_start(current: &Setup) -> Option<String> {
         variant => variant.default_fen(),
     };
     (usual != current.fen).then(|| current.fen.clone())
-}
-
-/// The Chess960 position number typed, from 0 to 959.
-fn number960(text: &str) -> Option<i64> {
-    text.trim()
-        .parse::<i64>()
-        .ok()
-        .filter(|n| (0..=959).contains(n))
 }
 
 /// Why the FEN typed cannot start a game of `variant`; nothing for Chess960 (a number chooses
@@ -207,7 +176,7 @@ fn chosen_setup(variant: Variant, number: &str, fen: &str) -> Option<Setup> {
 /// The clock at `row` of `CLOCKS`, none for "∞": equal times unless Black's minutes as typed
 /// (`odds`, at least one, and no more than a game may start with) give odds.
 fn chosen_clock(row: usize, odds: &str) -> Option<LocalClock> {
-    let (minutes, increment) = crate::game::CLOCKS.get(row).and_then(|(_, clock)| *clock)?;
+    let (minutes, increment) = new_game::clock_at(row)?;
     let odds = odds.trim().parse::<f64>().ok().filter(|m| {
         *m >= 1.
             && Clock {
@@ -228,34 +197,18 @@ fn chosen_clock(row: usize, odds: &str) -> Option<LocalClock> {
 impl NewGame {
     /// Chess960's position number, with a random one.
     fn render_chess960(&self, cx: &Context<Self>, palette: &Palette) -> Div {
-        h_flex()
-            .items_end()
-            .gap(px(8.))
-            .child(
-                widgets::field(
-                    "Position number (0–959)",
-                    Input::new(&self.number).aria_label("Position number (0–959)"),
-                    self.number960(cx)
-                        .is_none()
-                        .then(|| "Enter a number from 0 to 959".into()),
-                    palette,
-                )
-                .flex_1(),
-            )
-            .child(
-                Button::new("random-960")
-                    .outline()
-                    .icon(icon("shuffle"))
-                    .label("Random")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        let Some(n) = crate::game::drawn(kchess_games::random_chess960()) else {
-                            return;
-                        };
-                        this.number
-                            .update(cx, |input, cx| input.set_value(n.to_string(), window, cx));
-                        cx.notify();
-                    })),
-            )
+        new_game::chess960_field(
+            &self.number,
+            self.number960(cx)
+                .is_none()
+                .then(|| "Enter a number from 0 to 959".into()),
+            cx.listener(|this, _, window, cx| {
+                if new_game::draw_number(&this.number, window, cx) {
+                    cx.notify();
+                }
+            }),
+            palette,
+        )
     }
 
     /// The clock, and Black's minutes for odds (none without a clock).
@@ -305,57 +258,31 @@ impl Render for NewGame {
             .is_none_or(|index| index.row == 0);
         v_flex()
             .gap(px(16.))
-            .child(
-                widgets::field(
-                    "Variant",
-                    Select::new(&self.variant).accessibility_label("Choose a variant"),
-                    None,
-                    &palette,
-                )
-                .children(hint.map(|hint| {
-                    div()
-                        .text_size(px(13.))
-                        .text_color(palette.text_muted)
-                        .child(hint)
-                })),
-            )
+            .child(new_game::variant_field(&self.variant, hint, &palette))
             .when(variant == Variant::Chess960, |form| {
                 form.child(self.render_chess960(cx, &palette))
             })
             .when(variant != Variant::Chess960, |form| {
-                form.child(widgets::field(
-                    "Start from a FEN (optional)",
-                    Input::new(&self.fen).aria_label("Start from a FEN (optional)"),
+                form.child(new_game::start_fen_field(
+                    &self.fen,
                     self.fen_problem(cx),
                     &palette,
                 ))
             })
             .child(self.render_clock_fields(no_clock, &palette))
-            .child(
-                h_flex()
-                    .justify_end()
-                    .gap(px(8.))
-                    .child(
-                        Button::new("cancel-local")
-                            .ghost()
-                            .label("Cancel")
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new("start-local")
-                            .primary()
-                            .label("Start")
-                            .disabled(setup.is_none())
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                let Some(setup) = this.setup(cx) else {
-                                    return;
-                                };
-                                let clock = this.clock(cx);
-                                window.close_dialog(cx);
-                                (this.on_start)(setup, clock, window, cx);
-                            })),
-                    ),
-            )
+            .child(new_game::actions(
+                "cancel-local",
+                ("start-local", "Start"),
+                setup.is_none(),
+                cx.listener(|this, _, window, cx| {
+                    let Some(setup) = this.setup(cx) else {
+                        return;
+                    };
+                    let clock = this.clock(cx);
+                    window.close_dialog(cx);
+                    (this.on_start)(setup, clock, window, cx);
+                }),
+            ))
     }
 }
 
@@ -363,21 +290,12 @@ impl Render for NewGame {
 mod tests {
     use super::{
         Setup, Variant, chess960, chess960_number, chosen_clock, chosen_setup, fen_problem,
-        number960, own_start,
+        own_start,
     };
     use kchess_domain::games::Clock;
     use kchess_domain::games::local::{LocalClock, LocalGame};
 
     const ENDGAME: &str = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1";
-
-    #[test]
-    fn a_chess960_number_is_from_0_to_959() {
-        assert_eq!(number960("0"), Some(0));
-        assert_eq!(number960(" 959 "), Some(959));
-        for refused in ["960", "-1", "", "five", "1.5"] {
-            assert_eq!(number960(refused), None, "{refused:?}");
-        }
-    }
 
     #[test]
     fn a_chess960_game_is_chosen_by_its_number_whatever_the_fen() {
