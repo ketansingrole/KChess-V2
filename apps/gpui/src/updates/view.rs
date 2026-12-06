@@ -1,5 +1,7 @@
-//! Settings → Updates: this version, whether a newer one is out, its
-//! download and installation, and the update preferences.
+//! The updater as the window shows it: the title bar's button for a newer KChess, the question
+//! before restarting into it, and Settings → Updates' card (`kchess_page_settings::host::Updater`):
+//! this version, whether a newer one is out, and its download and installation. They stay with
+//! the updater, which only the app has (`crate::updates`).
 
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
@@ -7,13 +9,10 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::Settings;
 
-use super::SettingsPage;
+use super::{Phase, Updates, UpdatesHandle};
 use crate::assets::icon;
-use crate::log::ResultExt as _;
 use crate::theme::Palette;
-use crate::updates::{Phase, Updates, UpdatesHandle};
-use crate::widgets::Pressable as _;
-use crate::widgets::{self, KeyboardFocus as _, Look};
+use crate::widgets::{self, Look};
 
 /// What a restart now would cost: a real-time Lichess game's clock keeps running, and a timed
 /// puzzle run ends. Games against the computer and over the board are saved and resumed.
@@ -172,9 +171,6 @@ pub fn title_bar_button(cx: &App) -> Option<impl IntoElement + use<>> {
     )
 }
 
-/// The landing page, the source and the issue tracker, under the version.
-pub use kchess_delta::{ISSUES, SOURCE, WEBSITE};
-
 fn bytes(count: u64) -> String {
     widgets::format_bytes(count as f64)
 }
@@ -225,122 +221,81 @@ fn summary(updates: &Updates, settings: &Settings) -> String {
     }
 }
 
-impl SettingsPage {
-    pub(super) fn updates(
-        &self,
-        settings: &Settings,
-        cx: &mut Context<Self>,
-        palette: &Palette,
-    ) -> Div {
-        let handle = cx.global::<UpdatesHandle>().0.clone();
-        let updates = handle.read(cx);
-        let phase = updates.phase;
-        let target = updates.version.clone().filter(|_| {
-            matches!(
-                phase,
-                Phase::Available
-                    | Phase::Downloading
-                    | Phase::Downloaded
-                    | Phase::Installing
-                    | Phase::Error
-            )
-        });
-        let mut line = summary(updates, settings);
-        if let Some(checked) = updates.checked_at.filter(|_| target.is_none()) {
-            if !line.is_empty() {
-                line.push_str(" · ");
-            }
-            line.push_str(&format!(
-                "Checked {}",
-                widgets::time_ago(checked as f64, kchess_games::now_ms() as f64)
-            ));
+/// Settings → Updates' card: this version and its update's state, the update's next step and
+/// its error, over `about` (`kchess_page_settings::host::Updater::card`).
+pub fn card(about: Div, settings: &Settings, palette: &Palette, cx: &App) -> Div {
+    let handle = cx.global::<UpdatesHandle>().0.clone();
+    let updates = handle.read(cx);
+    let phase = updates.phase;
+    let target = updates.version.clone().filter(|_| {
+        matches!(
+            phase,
+            Phase::Available
+                | Phase::Downloading
+                | Phase::Downloaded
+                | Phase::Installing
+                | Phase::Error
+        )
+    });
+    let mut line = summary(updates, settings);
+    if let Some(checked) = updates.checked_at.filter(|_| target.is_none()) {
+        if !line.is_empty() {
+            line.push_str(" · ");
         }
-        let primary = primary_button(updates, target.is_some(), &handle);
-        let check = (updates.can_check()
-            && !matches!(
-                phase,
-                Phase::Downloaded | Phase::Downloading | Phase::Installing
-            ))
-        .then(|| {
-            Button::new("update-check")
-                .when(primary.is_some(), |button| button.ghost())
-                .when(primary.is_none(), |button| button.outline())
-                .icon(icon("refresh-cw"))
-                .label("Check for updates")
-                .loading(phase == Phase::Checking)
-                .disabled(phase == Phase::Checking)
-                .on_click(act(&handle, |updates, cx| updates.check(cx)))
-        });
-        let head = update_head(updates, &line, target.is_some(), (primary, check), palette);
-        let target_block = target.map(|version| target_block(updates, version, palette));
-        let about = self.about_row(palette);
-        let status = widgets::card(palette)
-            .gap(px(14.))
-            .child(head)
-            .children(target_block)
-            .children(updates.error.clone().map(|error| {
-                h_flex()
-                    .gap(px(8.))
-                    .text_size(px(13.))
-                    .text_color(palette.error)
-                    .child(icon("circle-alert").size(px(14.)))
-                    .child(error)
-            }))
-            .child(about);
-        let mut rows = self.rows();
-        if updates.can_check() {
-            rows = rows
-                .switch("update-auto-check", settings, true, palette)
-                .switch("update-auto-download", settings, true, palette)
-                .switch("update-install-on-quit", settings, true, palette);
-        }
-        // Every installation shows what an update brought, however it was updated, so the
-        // switch stays where the updater's own are hidden.
-        let rows = rows.switch("update-show-notes", settings, true, palette);
-        v_flex()
-            .gap(px(16.))
-            .child(status)
-            .child(rows.card(palette))
+        line.push_str(&format!(
+            "Checked {}",
+            widgets::time_ago(checked as f64, kchess_games::now_ms() as f64)
+        ));
     }
+    let primary = primary_button(updates, target.is_some(), &handle);
+    let check = (updates.can_check()
+        && !matches!(
+            phase,
+            Phase::Downloaded | Phase::Downloading | Phase::Installing
+        ))
+    .then(|| {
+        Button::new("update-check")
+            .when(primary.is_some(), |button| button.ghost())
+            .when(primary.is_none(), |button| button.outline())
+            .icon(icon("refresh-cw"))
+            .label("Check for updates")
+            .loading(phase == Phase::Checking)
+            .disabled(phase == Phase::Checking)
+            .on_click(act(&handle, |updates, cx| updates.check(cx)))
+    });
+    let head = update_head(updates, &line, target.is_some(), (primary, check), palette);
+    let target_block = target.map(|version| target_block(updates, version, palette));
+    widgets::card(palette)
+        .gap(px(14.))
+        .child(head)
+        .children(target_block)
+        .children(updates.error.clone().map(|error| {
+            h_flex()
+                .gap(px(8.))
+                .text_size(px(13.))
+                .text_color(palette.error)
+                .child(icon("circle-alert").size(px(14.)))
+                .child(error)
+        }))
+        .child(about)
+}
 
-    /// The links About gives: the website, the source, reporting a problem, and the Lichess
-    /// server running now.
-    fn about_row(&self, palette: &Palette) -> Div {
-        h_flex()
-            .gap(px(16.))
-            .flex_wrap()
-            .pt(px(14.))
-            .border_t_1()
-            .border_color(palette.border)
-            .child(external_link(
-                "about-website",
-                "Website",
-                WEBSITE.into(),
-                palette,
-            ))
-            .child(external_link(
-                "about-source",
-                "Source code",
-                SOURCE.into(),
-                palette,
-            ))
-            .child(external_link(
-                "about-issues",
-                "Report a problem",
-                ISSUES.into(),
-                palette,
-            ))
-            .children(self.lichess_server.as_ref().map(|server| {
-                let line = lichess_server_line(server);
-                div()
-                    .id("about-lichess-server")
-                    .test_support()
-                    .aria_label(line.clone())
-                    .text_size(px(13.))
-                    .text_color(palette.text_muted)
-                    .child(line)
-            }))
-    }
+/// What Settings follows of the app, drawn again as it changes (`kchess_page_settings::host`): the
+/// updater, and whether the tray icon shows, which decides what closing the window can do.
+pub fn follow_settings(
+    cx: &mut Context<crate::pages::settings::SettingsPage>,
+) -> Vec<Subscription> {
+    vec![
+        cx.observe_global::<crate::background::Background>(|_, cx| cx.notify()),
+        cx.observe(&cx.global::<UpdatesHandle>().0.clone(), |_, _, cx| {
+            cx.notify()
+        }),
+    ]
+}
+
+/// Whether this installation updates itself: Settings → Updates shows the updater's switches.
+pub fn can_check(cx: &App) -> bool {
+    cx.global::<UpdatesHandle>().0.read(cx).can_check()
 }
 
 /// What a click asks of the updater.
@@ -398,49 +353,17 @@ fn primary_button(updates: &Updates, target: bool, handle: &Entity<Updates>) -> 
     }
 }
 
-/// A small link under the version.
-fn update_link(id: &'static str, label: &'static str, palette: &Palette) -> Stateful<Div> {
-    div()
-        .id(id)
-        .role(Role::Link)
-        .keyboard_focus(palette.primary)
-        .aria_label(label)
-        .flex()
-        .items_center()
-        // A 24 px target, as every control's.
-        .min_h(px(24.))
-        .gap(px(2.))
-        .text_size(px(12.))
-        .text_color(palette.text_muted)
-        .cursor_pointer()
-        .pressable_text(palette.text)
-        .child(label)
-}
-
 /// This build's own notes, in the app; a newer release's are on its page until installed.
 fn whats_new(palette: &Palette) -> impl IntoElement {
-    update_link("whats-new-open", "What's new", palette)
+    crate::pages::settings::updates::link("whats-new-open", "What's new", palette)
         .on_click(|_, window, cx| crate::whats_new::open(window, cx))
-        .test_support()
-}
-
-/// A page outside KChess, marked with an arrow.
-fn external_link(
-    id: &'static str,
-    label: &'static str,
-    url: String,
-    palette: &Palette,
-) -> impl IntoElement {
-    update_link(id, label, palette)
-        .on_click(move |_, _, cx| cx.open_url(&url))
-        .child(icon("arrow-up-right").size(px(12.)))
         .test_support()
 }
 
 /// The newer release's notes, on its page.
 fn release_notes(updates: &Updates, palette: &Palette) -> Stateful<Div> {
     let page = updates.release_page();
-    update_link("update-notes", "Release notes", palette)
+    crate::pages::settings::updates::link("update-notes", "Release notes", palette)
         .on_click(move |_, _, cx| cx.open_url(&page))
         .child(icon("arrow-up-right").size(px(12.)))
 }
@@ -538,52 +461,4 @@ fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
         .when(updates.phase == Phase::Downloading, |block| {
             block.child(widgets::progress_bar("update-progress", percent, palette))
         })
-}
-
-/// The Lichess server running now, as About shows it: "Lichess server Nov 30, 2026 · 090c812".
-fn lichess_server_line(server: &kchess_contracts::types::LichessServer) -> String {
-    let commit: String = server.commit.chars().take(7).collect();
-    match crate::dates::written_date(&server.date) {
-        Some(built) => format!("Lichess server {} · {commit}", built.strftime("%b %-d, %Y")),
-        None => format!("Lichess server {commit}"),
-    }
-}
-
-impl SettingsPage {
-    /// Reads the Lichess server version for About; a failure leaves the line out and is logged.
-    pub(super) fn read_lichess_server(&mut self, cx: &mut Context<Self>) {
-        let server = cx
-            .global::<crate::core::AppCore>()
-            .request(kchess_contracts::calls::LichessServer {});
-        // gpui-lints: allow(unguarded_answer) the server's version does not change, so any answer is as good as the latest
-        cx.spawn(async move |this, cx| {
-            let Some(server) = server.await.warn_on_err() else {
-                return;
-            };
-            this.update(cx, |this, cx| {
-                this.lichess_server = Some(server);
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-    }
-}
-
-#[cfg(test)]
-mod lichess_server_tests {
-    use super::lichess_server_line;
-    use kchess_contracts::types::LichessServer;
-
-    #[test]
-    fn the_server_line_names_its_build_and_commit() {
-        let server = LichessServer {
-            date: "2026-11-30T16:36:04Z".into(),
-            commit: "090c812efcf2f14104c60b7655ce7140c32ede25".into(),
-        };
-        assert_eq!(
-            lichess_server_line(&server),
-            "Lichess server Nov 30, 2026 · 090c812"
-        );
-    }
 }

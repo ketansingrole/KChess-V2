@@ -103,7 +103,7 @@ struct TopbarInputs {
     sidebar_open: bool,
     online: bool,
     working: bool,
-    update: crate::pages::settings::updates::ButtonInputs,
+    update: crate::updates::view::ButtonInputs,
 }
 
 impl TopbarInputs {
@@ -112,7 +112,7 @@ impl TopbarInputs {
             sidebar_open: workspace.shown(),
             online: crate::network::online(cx),
             working: working(cx),
-            update: crate::pages::settings::updates::ButtonInputs::of(cx),
+            update: crate::updates::view::ButtonInputs::of(cx),
         }
     }
 }
@@ -844,7 +844,7 @@ impl Workspace {
                         .child("Offline"),
                 )
             })
-            .children(crate::pages::settings::updates::title_bar_button(cx))
+            .children(crate::updates::view::title_bar_button(cx))
             .when(working(cx), |bar| {
                 bar.child(
                     h_flex()

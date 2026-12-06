@@ -617,3 +617,5 @@ impl Updates {
 
 #[cfg(test)]
 mod tests;
+
+pub mod view;

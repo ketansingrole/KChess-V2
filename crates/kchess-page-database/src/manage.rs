@@ -8,7 +8,7 @@ use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource};
 use kchess_ui::icon;
 use kchess_ui::name_dialog::NameDialog;
-use kchess_ui_board::game_db::GameDbHandle;
+use kchess_ui_board::game_db::{GameDbHandle, total_bytes};
 use kchess_ui_board::widgets;
 
 use crate::theme::Palette;
@@ -23,11 +23,6 @@ fn source_label(source: DatabaseSource) -> &'static str {
         DatabaseSource::Lichess => "Lichess games",
         DatabaseSource::Tcec => "Engine games",
     }
-}
-
-/// The bytes every database takes on this computer.
-pub fn total_bytes(databases: &[DatabaseInfo]) -> u64 {
-    databases.iter().map(|info| info.bytes).sum()
 }
 
 /// "Player's games · 1,204 games · 3.1 MB · updated Nov 24, 2026".

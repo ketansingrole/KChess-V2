@@ -22,6 +22,7 @@
 use kchess_hack as _;
 
 pub mod accounts;
+pub mod background;
 pub mod board_size;
 pub mod core;
 pub mod crashes;

@@ -9,10 +9,10 @@ use kchess_contracts::calls;
 use kchess_contracts::types::{TablebasePhase, TablebaseProgress, TablebaseStatus};
 
 use super::{Section, SettingsPage};
-use crate::assets::icon;
 use crate::core::AppCore;
 use crate::log::ResultExt as _;
 use crate::widgets::{self, DownloadRow, format_bytes};
+use kchess_ui::icon;
 
 impl SettingsPage {
     /// Read what the profile holds of the tablebases again (Storage was shown): the failure of

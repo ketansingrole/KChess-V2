@@ -1794,6 +1794,7 @@ impl PageView for DatabasePage {
                 player,
                 structure,
             } => self.show_structure(database, player, structure, window, cx),
+            Link::ManageDatabases => manage::open(window, cx),
             _ => {}
         }
     }
@@ -1865,15 +1866,6 @@ pub fn event_table(database: String, game: u64, event: String, window: &mut Wind
         event::open(cx.entity().downgrade(), database, game, event, window, cx)
     });
 }
-
-/// The Database page with its databases listed to manage (from Settings → Data).
-pub fn manage_databases(window: &mut Window, cx: &mut App) {
-    kchess_ui_nav::shell::show::<DatabasePage>(window, cx, |_, window, cx| {
-        manage::open(window, cx)
-    });
-}
-
-pub use manage::total_bytes;
 
 /// Import a PGN file dropped on the Database page, once the disk has room for it.
 pub fn import_dropped(path: std::path::PathBuf, window: &mut Window, cx: &mut App) {
@@ -2054,6 +2046,26 @@ mod tests {
             *shell.opened.borrow(),
             [format!("Database:GamesAt({fen:?})")]
         );
+    }
+
+    /// Settings → Storage's Manage follows a link that opens this page with its databases listed
+    /// to manage, without naming this crate.
+    #[gpui_kit::test]
+    fn databases_to_manage_open_here_through_a_link(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::component::WindowExt as _;
+        let (mut app, _script) = kchess_ui_board::testing::Started::scripted(cx);
+        let shell = app.with_window(|window, cx| {
+            let page = cx.new(|cx| DatabasePage::new(window, cx));
+            let shell = std::rc::Rc::new(kchess_ui_nav::testing::OnlyPage::of(page));
+            cx.set_global(kchess_ui_nav::shell::Navigator(shell.clone()));
+            shell
+        });
+        assert!(!app.with_window(|window, cx| window.has_active_dialog(cx)));
+        app.with_window(|window, cx| {
+            kchess_ui_nav::link::follow(Link::ManageDatabases, window, cx)
+        });
+        assert!(app.with_window(|window, cx| window.has_active_dialog(cx)));
+        assert_eq!(*shell.opened.borrow(), ["Database:ManageDatabases"]);
     }
 
     /// Insights' pawn structures follow a link that opens this page on a database's games of a

@@ -5,7 +5,7 @@ use kchess_contracts::types::Settings;
 
 use super::Section;
 
-pub(crate) struct Toggle {
+pub struct Toggle {
     /// The switch's element id.
     pub id: &'static str,
     pub title: &'static str,
@@ -19,7 +19,7 @@ pub(crate) struct Toggle {
 
 /// How Quick Pick lists a toggle: its id (kept in recent entries), a shorter name where Quick
 /// Pick has one, its icon and other words for it.
-pub(crate) struct Quick {
+pub struct Quick {
     pub id: &'static str,
     pub label: Option<&'static str>,
     pub icon: &'static str,
@@ -64,7 +64,7 @@ const fn quick(id: &'static str, icon: &'static str, keywords: &'static str) -> 
     })
 }
 
-pub(crate) static TOGGLES: [Toggle; 35] = [
+pub static TOGGLES: [Toggle; 35] = [
     Toggle {
         id: "legal-moves",
         title: "Show possible moves",
@@ -140,7 +140,7 @@ pub(crate) static TOGGLES: [Toggle; 35] = [
             label: None,
             icon: "minimize",
             keywords: "focus distraction",
-            page_key: Some(|cx| crate::menu::keys(&crate::menu::ToggleZen, cx)),
+            page_key: Some(|cx| kchess_ui::keys::keys(&kchess_ui_board::ToggleZen, cx)),
         }),
     },
     Toggle {

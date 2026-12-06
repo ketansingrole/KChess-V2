@@ -16,7 +16,7 @@ pub use kchess_page_openings as openings;
 pub use kchess_page_players as players;
 pub use kchess_page_practice as practice;
 pub use kchess_page_puzzles as puzzles;
-pub mod settings;
+pub use kchess_page_settings as settings;
 pub use kchess_page_studies as studies;
 pub use kchess_page_teams as teams;
 pub use kchess_page_tournaments as tournaments;

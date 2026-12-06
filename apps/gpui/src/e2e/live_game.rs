@@ -57,7 +57,7 @@ fn an_update_waits_for_the_live_game(cx: &mut gpui_kit::TestAppContext) {
     });
     app.tick();
     assert!(!app.shows("update-button"));
-    let cost = app.with_window(|_, cx| crate::pages::settings::updates::restart_cost(cx));
+    let cost = app.with_window(|_, cx| crate::updates::view::restart_cost(cx));
     assert!(cost.is_some_and(|cost| cost.contains("clock keeps running")));
     app.click("online-abort");
     app.wait_for("the game to end", |_, cx| {
