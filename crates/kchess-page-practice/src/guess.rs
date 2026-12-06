@@ -452,12 +452,8 @@ impl GuessMoves {
 
     fn voice_heard(&mut self, event: &crate::voice::VoiceEvent, cx: &mut Context<Self>) {
         let setup = self.setup_now();
-        let taking = self.your_turn();
-        let Some(heard) = self.voice.heard(event, &setup.fen, taking, cx) else {
-            return;
-        };
         let turn = Turn {
-            taking,
+            taking: self.your_turn(),
             idle: Some(if self.finished() {
                 "The game is over"
             } else {
@@ -465,7 +461,10 @@ impl GuessMoves {
             }),
             immediate: false,
         };
-        if let Action::Play(uci) = self.voice.hear(&heard, &setup, turn, |_| None, cx) {
+        let Some(action) = self.voice.hear(event, &setup, turn, |_| None, cx) else {
+            return;
+        };
+        if let Action::Play(uci) = action {
             self.guess(uci, cx);
         }
         cx.notify();

@@ -85,13 +85,9 @@ impl AnalysisPage {
     }
 
     pub(super) fn voice_heard(&mut self, event: &crate::voice::VoiceEvent, cx: &mut Context<Self>) {
-        let fen = self.node().fen.clone();
-        let Some(heard) = self.voice.heard(event, &fen, true, cx) else {
-            return;
-        };
         let setup = Setup {
             variant: self.root.variant(),
-            fen,
+            fen: self.node().fen.clone(),
         };
         // The threat's best move is the opponent's: "best move" waits for the position's own.
         let best = (Self::assistance_allowed(cx)
@@ -106,8 +102,8 @@ impl AnalysisPage {
             idle: None,
             immediate: true,
         };
-        let action = self.voice.hear(
-            &heard,
+        let Some(action) = self.voice.hear(
+            event,
             &setup,
             turn,
             |text| {
@@ -125,7 +121,9 @@ impl AnalysisPage {
                 })
             },
             cx,
-        );
+        ) else {
+            return;
+        };
         match (action, command) {
             (Action::Play(uci), _) => {
                 self.play(&uci, cx);
