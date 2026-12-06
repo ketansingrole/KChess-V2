@@ -15,6 +15,18 @@ wire_enum!(#[doc = "Everything the runs table (local scores) records."] RunKind,
     Lesson = "lesson",
 });
 
+impl From<kchess_domain::training::rush::RushMode> for RunKind {
+    /// The kind a Storm, Streak or Rush run is saved under.
+    fn from(mode: kchess_domain::training::rush::RushMode) -> RunKind {
+        use kchess_domain::training::rush::RushMode;
+        match mode {
+            RushMode::Storm => RunKind::Storm,
+            RushMode::Streak => RunKind::Streak,
+            RushMode::Rush => RunKind::Rush,
+        }
+    }
+}
+
 /// A drill missed at least once (a run of its kind that scored nothing), and when it comes
 /// back: its spaced-repetition card, from its runs in order.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
