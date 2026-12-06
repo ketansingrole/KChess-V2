@@ -164,6 +164,11 @@ impl EndgameDrills {
         kchess_domain::color::from_name(&self.drill.player).unwrap_or(Color::White)
     }
 
+    /// The position moves are typed and said at.
+    fn setup(&self) -> kchess_domain::variant::Setup {
+        kchess_domain::variant::Setup::standard_at(self.status().fen)
+    }
+
     fn your_turn(&self) -> bool {
         let status = self.status();
         !status.over && status.turn == self.drill.player
@@ -224,9 +229,8 @@ impl EndgameDrills {
     }
 
     fn typed_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let variant = kchess_domain::variant::Variant::Standard;
-        let position = kchess_domain::rules::setup_start(variant, &self.status().fen);
-        if let Some(uci) = self.move_box.take(position.as_ref(), window, cx) {
+        let setup = self.setup();
+        if let Some(uci) = self.move_box.take_at(&setup, window, cx) {
             self.on_move(&uci, cx);
         }
     }
@@ -268,17 +272,17 @@ impl EndgameDrills {
     }
 
     fn voice_heard(&mut self, event: &crate::voice::VoiceEvent, cx: &mut Context<Self>) {
-        let setup = kchess_domain::variant::Setup::standard_at(&self.status().fen);
-        let Some(heard) = self.voice.heard(event, &setup.fen, self.your_turn(), cx) else {
-            return;
-        };
+        let setup = self.setup();
         let turn = Turn {
             taking: self.your_turn(),
             idle: self.status().over.then_some("Say “retry” to play it again"),
             immediate: false,
         };
         let offers = self.voice_offers();
-        match self.voice.hear_offered(&heard, &setup, turn, &offers, cx) {
+        let Some(said) = self.voice.hear_offered(event, &setup, turn, &offers, cx) else {
+            return;
+        };
+        match said {
             Said::Play(uci) => self.on_move(&uci, cx),
             Said::Command(PuzzleCommand::Hint) => self.act(DrillAction::Hint, cx),
             Said::Command(PuzzleCommand::Retry) => self.act(DrillAction::Restart, cx),

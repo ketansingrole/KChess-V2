@@ -256,7 +256,7 @@ impl VoiceMoves {
     /// The phrase `event` brings this board to act on: none when the event is another page's, or
     /// when the phrase was too unsure (or only noise), which is recorded at `fen`; `taking` as for
     /// `hear`.
-    pub fn heard(
+    fn heard(
         &mut self,
         event: &VoiceEvent,
         fen: &str,
@@ -281,9 +281,23 @@ impl VoiceMoves {
         }
     }
 
+    /// A voice event on this board, as `phrase` takes its phrase: `None` when it is another page's,
+    /// or too unsure (or only noise), which is recorded at `setup` and asks nothing of the page.
+    pub fn hear(
+        &mut self,
+        event: &VoiceEvent,
+        setup: &Setup,
+        turn: Turn,
+        command: impl FnOnce(&str) -> Option<Reply>,
+        cx: &mut App,
+    ) -> Option<Action> {
+        let heard = self.heard(event, &setup.fen, turn.taking, cx)?;
+        Some(self.phrase(&heard, setup, turn, command, cx))
+    }
+
     /// A phrase on this board: the page's command, a choice's number, confirm or cancel, or a
     /// move.
-    pub fn hear(
+    fn phrase(
         &mut self,
         heard: &Heard,
         setup: &Setup,
@@ -422,16 +436,16 @@ impl VoiceMoves {
         }
     }
 
-    /// A phrase on a training board: one of the commands `offers` (as its button, when it does
-    /// something now), else as `hear` takes it.
+    /// A voice event on a training board: one of the commands `offers` (as its button, when it
+    /// does something now), else as `hear` takes it; `None` as for `hear`.
     pub fn hear_offered(
         &mut self,
-        heard: &Heard,
+        event: &VoiceEvent,
         setup: &Setup,
         turn: Turn,
         offers: &[Offer],
         cx: &mut App,
-    ) -> Said {
+    ) -> Option<Said> {
         let mut chosen = None;
         let command = |text: &str| {
             let command = kchess_domain::voice::puzzle_command(text)?;
@@ -443,10 +457,11 @@ impl VoiceMoves {
                 understood: offer.now,
             })
         };
-        match self.hear(heard, setup, turn, command, cx) {
+        let action = self.hear(event, setup, turn, command, cx)?;
+        Some(match action {
             Action::Play(uci) => Said::Play(uci),
             Action::Nothing => chosen.map_or(Said::Nothing, Said::Command),
-        }
+        })
     }
 
     fn offer(
@@ -661,7 +676,75 @@ pub fn board_bar<V: 'static>(
 
 #[cfg(test)]
 mod tests {
-    use super::{Setup, SpokenMove, meant, spoken_move};
+    use super::{Action, Offer, Said, Setup, SpokenMove, Turn, VoiceMoves, meant, spoken_move};
+    use crate::voice::{Heard, VoiceEvent};
+    use kchess_contracts::types::VoiceSource;
+    use kchess_domain::voice::PuzzleCommand;
+
+    /// A board acts on a phrase only when it is its own and clear enough; a move then waits for
+    /// the player's turn, and a command the page offers comes before any move.
+    #[gpui_kit::test]
+    fn a_board_acts_only_on_its_own_clear_phrases(cx: &mut gpui_kit::TestAppContext) {
+        // A scripted core answers on the test's executor: a real core's thread would still hold
+        // the history's saves, which run on the main thread, when the test ends.
+        let script = cx.update(|cx| {
+            gpui_kit::init(cx);
+            let script = kchess_ui_app::scripted::start(cx);
+            kchess_ui_app::settings::init_for_tests(cx);
+            crate::voice::init(cx);
+            script
+        });
+        script.answer::<kchess_contracts::calls::SaveVoiceAttempt>(1);
+        cx.update(|cx| {
+            let start = Setup::standard();
+            let turn = |taking| Turn {
+                taking,
+                idle: Some("Wait for your move"),
+                immediate: true,
+            };
+            let mut board = VoiceMoves::new(VoiceSource::Puzzles, cx);
+            let mut other = VoiceMoves::new(VoiceSource::Puzzles, cx);
+            let theirs = other.control.hear_clearly("e four");
+            assert_eq!(board.hear(&theirs, &start, turn(true), |_| None, cx), None);
+            let mine = board.control.hear_clearly("e four");
+            let unsure = VoiceEvent::Missed {
+                owner: board.control.owner,
+                heard: Heard::clear("e four"),
+            };
+            assert_eq!(board.hear(&unsure, &start, turn(true), |_| None, cx), None);
+            assert_eq!(board.control.feedback, None);
+            assert_eq!(
+                board.hear(&mine, &start, turn(false), |_| None, cx),
+                Some(Action::Nothing)
+            );
+            assert_eq!(
+                board.control.feedback.as_ref().map(ToString::to_string),
+                Some("Wait for your move".to_string())
+            );
+            assert_eq!(
+                board.hear(&mine, &start, turn(true), |_| None, cx),
+                Some(Action::Play("e2e4".into()))
+            );
+            let offers = [Offer::new(PuzzleCommand::Hint, true, "Hint", "No hint")];
+            let hint = board.control.hear_clearly("hint");
+            assert_eq!(
+                board.hear_offered(&hint, &start, turn(true), &offers, cx),
+                Some(Said::Command(PuzzleCommand::Hint))
+            );
+            let not_now = [Offer::new(PuzzleCommand::Hint, false, "Hint", "No hint")];
+            assert_eq!(
+                board.hear_offered(&hint, &start, turn(true), &not_now, cx),
+                Some(Said::Nothing)
+            );
+            assert_eq!(
+                board.control.feedback.as_ref().map(ToString::to_string),
+                Some("No hint".to_string())
+            );
+        });
+        cx.run_until_parked();
+        // What this board heard was saved to the voice history.
+        assert!(script.count::<kchess_contracts::calls::SaveVoiceAttempt>() >= 1);
+    }
 
     #[test]
     fn phrases_learn_the_move_played_next_and_nothing_else() {

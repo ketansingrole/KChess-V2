@@ -1,0 +1,171 @@
+//! Making a repertoire: from your games or a player's, or saving the opening drilled as a study.
+
+use super::{Repertoire, train_study};
+use crate::core::AppCore;
+use crate::game::tree::TreePgn as _;
+use crate::prefs::ViewPreference;
+use crate::studies::StudyHandle;
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::*;
+use kchess_contracts::types::StudyCommand;
+use kchess_contracts::{Level, calls};
+use shakmaty::Color;
+
+impl Repertoire {
+    /// A repertoire of `color`, made from the games of `database` (Your games, or `name`'s from
+    /// Player's games) and saved as a study, which is then drilled with that side.
+    #[doc(hidden)]
+    pub fn make_from_games(
+        &mut self,
+        database: String,
+        name: Option<String>,
+        color: Color,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let side = if color == Color::White {
+            "White"
+        } else {
+            "Black"
+        };
+        let made = cx
+            .global::<AppCore>()
+            .request(calls::GameDbRepertoireBuild {
+                color: kchess_contracts::check::Side(color),
+                database: kchess_contracts::check::DatabaseId(database),
+            });
+        let library = cx.global::<StudyHandle>().0.clone();
+        self.making = true;
+        cx.notify();
+        // gpui-lints: allow(unguarded_answer) one build at a time: `making` hides the button until it ends
+        cx.spawn_in(window, async move |this, cx| {
+            let whose = name
+                .as_deref()
+                .map_or("your".to_string(), |name| format!("{name}'s"));
+            let built = match made.await {
+                Ok(built) if built.moves > 0 => Ok(built),
+                Ok(built) if built.games == 0 => Err(format!("None of {whose} games as {side}")),
+                Ok(_) => Err(format!("Too few of {whose} games as {side}")),
+                Err(cause) => {
+                    crate::log::write(
+                        Level::Warn,
+                        "repertoire",
+                        &format!("Making a repertoire from games failed: {cause}"),
+                    );
+                    Err("Could not make the repertoire".to_string())
+                }
+            };
+            let saved = match built {
+                Ok(built) => {
+                    let title = match &name {
+                        Some(name) => format!("{name} as {side}"),
+                        None => format!("Your games as {side}"),
+                    };
+                    let save = this.update(cx, |_, cx| {
+                        let library = library.read(cx);
+                        library.command(StudyCommand::Save {
+                            name: library.fresh_name(&title),
+                            pgn: built.pgn,
+                            id: None,
+                            chapter_id: None,
+                        })
+                    });
+                    match save {
+                        Ok(save) => Some(save.await),
+                        Err(_) => return,
+                    }
+                }
+                Err(message) => {
+                    this.update_in(cx, |this, window, cx| {
+                        this.making = false;
+                        window.push_notification(message, cx);
+                        cx.notify();
+                    })
+                    .ok();
+                    return;
+                }
+            };
+            this.update_in(cx, |this, window, cx| {
+                this.making = false;
+                match saved {
+                    Some(Ok(result)) => {
+                        library.update(cx, |library, cx| {
+                            library.apply(&result);
+                            cx.notify();
+                        });
+                        if let Some(id) = result.id.clone() {
+                            let side = if color == Color::White {
+                                "white"
+                            } else {
+                                "black"
+                            };
+                            crate::prefs::set(
+                                cx,
+                                ViewPreference::RepertoireColor(Some(side.to_string())),
+                            );
+                            train_study(id, window, cx);
+                        }
+                        window.push_notification("Saved to Studies", cx);
+                    }
+                    Some(Err(cause)) => {
+                        crate::log::write(
+                            Level::Warn,
+                            "repertoire",
+                            &format!("Saving the repertoire made from games failed: {cause}"),
+                        );
+                        window.push_notification("Could not save the study", cx);
+                    }
+                    None => {}
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Keep the drilled opening, with the replies found for it, as a study to edit or drill later.
+    pub(super) fn save_opening(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(mut tree), Some(opening)) = (self.drill.clone(), Self::opening(cx)) else {
+            return;
+        };
+        tree.headers = None;
+        tree.set_header("Event", &opening.name);
+        let library = cx.global::<StudyHandle>().0.clone();
+        let name = library.read(cx).fresh_name(&opening.name);
+        self.saving = true;
+        cx.notify();
+        let saved = library.read(cx).command(StudyCommand::Save {
+            name,
+            pgn: tree.pgn_text(),
+            id: None,
+            chapter_id: None,
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let saved = saved.await;
+            this.update_in(cx, |this, window, cx| {
+                this.saving = false;
+                match saved {
+                    Ok(result) => {
+                        library.update(cx, |library, cx| {
+                            library.apply(&result);
+                            cx.notify();
+                        });
+                        window.push_notification("Saved to Studies", cx);
+                    }
+                    Err(cause) => {
+                        crate::log::write(
+                            Level::Warn,
+                            "opening-trainer",
+                            &format!("Saving the opening failed: {cause}"),
+                        );
+                        window.push_notification("Could not save the study", cx);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+}

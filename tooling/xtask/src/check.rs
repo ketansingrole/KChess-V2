@@ -112,20 +112,20 @@ fn lints() -> Result {
     clippy_workspace()
 }
 
-/// The attribute every library's root and every shipped program's but the app's holds. What
+/// The attribute every library's root and every shipped program's holds, the app's too. What
 /// other crates' tests build (`test-support`) allows `unwrap` item by item: a crate-wide exception
 /// would be off in every workspace run, which builds the tests' features too.
 #[cfg(test)]
 const DENY_UNWRAP: &str = "#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]";
 
 /// The crate roots that must deny `unwrap` and `expect` outside tests, from `cargo metadata`:
-/// every member's library, and the programs of every shipped crate but the app (`shipped`). From
+/// every member's library, and the programs of every shipped crate (`shipped`), the app's too. From
 /// the workspace root as the metadata names it: `root()` is canonical, which on Windows is a
 /// `\\?\` path that Cargo's `D:\` paths do not start with.
 #[cfg(test)]
 fn unwrap_free_roots(metadata: &serde_json::Value) -> Vec<String> {
     let repo = Path::new(metadata["workspace_root"].as_str().unwrap_or_default());
-    let shipped: Vec<&str> = members::shipped().filter(|name| *name != APP).collect();
+    let shipped: Vec<&str> = members::shipped().collect();
     let mut roots = Vec::new();
     for package in metadata["packages"].as_array().into_iter().flatten() {
         let name = package["name"].as_str().unwrap_or_default();
@@ -1754,7 +1754,7 @@ checksum = "aa"
         assert!(missing.is_empty(), "{missing:?} lack {WARN_LONG:?}");
     }
 
-    /// Every library and shipped program but the app denies `unwrap` and `expect` outside its
+    /// Every library and shipped program, the app too, denies `unwrap` and `expect` outside its
     /// tests in its own root, so the clippy runs `check-fast` and `check` share enforce it.
     #[test]
     fn every_crate_root_denies_unwrap_outside_tests() {
@@ -1770,6 +1770,7 @@ checksum = "aa"
             "crates/kchess-ui-board/src/lib.rs",
             "crates/kchess-service/src/bin/kchess-service.rs",
             "apps/cli/src/main.rs",
+            "apps/gpui/src/main.rs",
             "crates/kchess-voice/src/main.rs",
         ] {
             assert!(
@@ -1777,9 +1778,8 @@ checksum = "aa"
                 "{expected}: {roots:?}"
             );
         }
-        // The app's program, xtask's and the core's test helpers may unwrap.
+        // xtask's program and the core's test helpers may unwrap.
         for allowed in [
-            "apps/gpui/src/main.rs",
             "tooling/xtask/src/main.rs",
             "crates/kchess-core-engine/tests/support/fake_uci.rs",
         ] {

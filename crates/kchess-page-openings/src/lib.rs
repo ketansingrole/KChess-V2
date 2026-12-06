@@ -396,9 +396,8 @@ impl OpeningsPage {
         let fen = line_of(&line)
             .last()
             .map_or_else(|| STANDARD_FEN.to_string(), |(_, _, fen)| fen.clone());
-        let variant = kchess_domain::variant::Variant::Standard;
-        let position = kchess_domain::rules::setup_start(variant, &fen);
-        if let Some(uci) = self.move_box.take(position.as_ref(), window, cx) {
+        let setup = kchess_domain::variant::Setup::standard_at(fen);
+        if let Some(uci) = self.move_box.take_at(&setup, window, cx) {
             let mut moves = line;
             moves.push(uci);
             self.show_line(Some(moves), window, cx);

@@ -1,0 +1,171 @@
+//! What the board follows: quitting, its settings and the app's events, and the engine lines
+//! chosen.
+
+use super::engine::prefs_lines;
+use super::{AnalysisPage, LinesChoice};
+use crate::board::{BoardEvent, ChessBoard};
+use crate::core::{AppCore, ClientEvent, CoreEvent};
+use crate::game_db::GameDbHandle;
+use crate::prefs::ViewPreference;
+use crate::quit::BoxedSave;
+use crate::reviews::ReviewHandle;
+use crate::settings::{SettingsChanged, SettingsHandle};
+use crate::studies::StudyHandle;
+use gpui_kit::component::input::{InputEvent, TextareaState};
+use gpui_kit::component::select::SelectEvent;
+use gpui_kit::*;
+use kchess_ui_explorer::{ExplorerEvent, PositionExplorer};
+
+impl AnalysisPage {
+    /// The session is the saver's to save on quit; the open study's chapter is the page's.
+    pub(super) fn persist_on_quit(cx: &mut Context<Self>) {
+        let weak = cx.entity().downgrade();
+        crate::quit::on_quit(cx, move |cx| {
+            let page = weak.upgrade()?;
+            let study = page.update(cx, |page, cx| page.persist_study(cx))?;
+            Some(
+                Box::pin(async move { study.await.map(|_| ()).map_err(|cause| cause.message) })
+                    as BoxedSave,
+            )
+        });
+    }
+
+    /// What the page follows in its own parts (the explorer, the comment, the board, voice,
+    /// the move box and the lines choice), then outside itself.
+    pub(super) fn subscribe(
+        (explorer, notes_field, board, lines_choice): (
+            &Entity<PositionExplorer>,
+            &Entity<TextareaState>,
+            &Entity<ChessBoard>,
+            &Entity<LinesChoice>,
+        ),
+        typed: Subscription,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        let mut subscriptions = vec![
+            cx.subscribe(explorer, |this, _, event: &ExplorerEvent, cx| {
+                let ExplorerEvent::Play(uci) = event;
+                this.play(uci, cx);
+            }),
+            cx.subscribe(notes_field, |this, _, event: &InputEvent, cx| match event {
+                InputEvent::Change => this.write_comment(cx),
+                InputEvent::Focus => this.notes.editing = true,
+                InputEvent::Blur => {
+                    this.notes.editing = false;
+                    cx.notify();
+                }
+                _ => {}
+            }),
+            cx.subscribe(board, |this, _, event: &BoardEvent, cx| {
+                if let BoardEvent::Move(uci) = event {
+                    this.play(uci, cx);
+                }
+            }),
+            cx.subscribe(
+                &crate::voice::handle(cx),
+                |this, _, event: &crate::voice::VoiceEvent, cx| this.voice_heard(event, cx),
+            ),
+            cx.observe(&crate::voice::handle(cx), |_, _, cx| cx.notify()),
+            typed,
+            cx.subscribe_in(
+                lines_choice,
+                window,
+                |this, state, _: &SelectEvent<Vec<SharedString>>, window, cx| {
+                    this.lines_chosen(state, window, cx)
+                },
+            ),
+        ];
+        subscriptions.extend(Self::follow_app(cx));
+        subscriptions
+    }
+
+    /// What the page follows outside itself: settings, Lichess's engines, the live game,
+    /// the game databases, reviews, the study library and the core's analysis.
+    fn follow_app(cx: &mut Context<Self>) -> Vec<Subscription> {
+        let library = cx.global::<StudyHandle>().0.clone();
+        let settings = cx.global::<SettingsHandle>().0.clone();
+        // Engine help as the live Lichess game lends it.
+        let live_game = kchess_ui_board::live_game::handle(cx);
+        let events = cx.global::<AppCore>().events.clone();
+        vec![
+            cx.subscribe(&settings, |this, _, _: &SettingsChanged, cx| {
+                this.ask_cloud(cx);
+                this.redraw(cx);
+            }),
+            cx.observe(&crate::lichess_engines::handle(cx), |this, _, cx| {
+                this.pick_lichess_engine(cx)
+            }),
+            cx.observe(&live_game, |this, _, cx| {
+                this.engine_changed(cx);
+                let assisted = Self::assistance_allowed(cx);
+                if assisted != this.assisted {
+                    this.assisted = assisted;
+                    this.follow_review(cx);
+                    this.find_novelty(cx);
+                    // Practice held back shows again, its arrows too.
+                    this.redraw(cx);
+                }
+            }),
+            // A database imported, changed or deleted: the novelty is looked up again.
+            cx.observe(&cx.global::<GameDbHandle>().0.clone(), |this, _, cx| {
+                this.find_novelty(cx)
+            }),
+            // Reviews streaming in, and the review queue: labels follow, and the engine makes way
+            // while this game is reviewed.
+            cx.observe(&cx.global::<ReviewHandle>().0.clone(), |this, _, cx| {
+                this.follow_review(cx);
+                this.check_practice(cx);
+                let reviewing = this.reviewing(cx).is_some();
+                if reviewing != this.paused_for_review {
+                    this.paused_for_review = reviewing;
+                    this.analyse(cx);
+                }
+                this.redraw(cx);
+            }),
+            // A study removed from the library (here or on the Studies page) gets no more edits.
+            cx.observe(&library, |this, library, cx| {
+                if !this.study.is_empty() && library.read(cx).study(&this.study).is_none() {
+                    this.study.clear();
+                    this.schedule_save(cx);
+                    cx.notify();
+                }
+            }),
+            cx.subscribe(&events, |this, _, event: &ClientEvent, cx| match event {
+                ClientEvent::Event(CoreEvent::Analysis(update)) => this.receive(update.clone(), cx),
+                // A search on a lost connection ended with it: the board's is started again.
+                ClientEvent::Reconnected => this.analyse(cx),
+                _ => {}
+            }),
+        ]
+    }
+
+    /// A number of engine lines chosen: kept, and a notice offers to undo it.
+    fn lines_chosen(
+        &mut self,
+        state: &Entity<LinesChoice>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let row = state
+            .read(cx)
+            .selected_index(cx)
+            .map_or(2, |index| index.row);
+        let before = prefs_lines(cx);
+        if before == row + 1 {
+            return;
+        }
+        crate::prefs::set(cx, ViewPreference::AnalysisLines(Some(row + 1)));
+        self.engine_changed(cx);
+        let page = cx.entity().downgrade();
+        crate::setting_notice::offer(
+            "Engine lines changed",
+            move |window, cx| {
+                page.update(cx, |page, cx| page.set_lines(before, window, cx))
+                    .ok();
+            },
+            window,
+            cx,
+        );
+    }
+}
