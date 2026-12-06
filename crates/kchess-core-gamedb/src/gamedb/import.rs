@@ -721,16 +721,12 @@ pub(crate) fn read_into<R: Read + Seek + Send + 'static>(
     })();
     let (import, (count, tree, deep)) = match result {
         Ok(done) => done,
-        Err(error) => {
-            undo(db, target);
-            return Err(error);
-        }
+        Err(error) => return Err(undone(error, db, target)),
     };
     watch.indexing(count);
     let finished = finish_import(&db, import, count, (tree, deep), (adding, replacing), watch);
     if let Err(error) = finished {
-        undo(db, target);
-        return Err(error);
+        return Err(undone(error, db, target));
     }
     drop(db);
     if let Target::New { file, partial, .. } = target {
@@ -968,13 +964,23 @@ pub(crate) fn remove_files(file: &Path) {
     }
 }
 
+/// The import's `error`, with the failure of undoing what it left (`undo`) added to its cause.
+/// What an undo leaves, the next import or edit of the database removes (`begin_import`).
+fn undone(error: CoreError, db: Connection, target: &Target) -> CoreError {
+    match undo(db, target) {
+        Ok(()) => error,
+        Err(failure) => error.with_failed_step("undoing the import", failure),
+    }
+}
+
 /// What a failed import leaves undone: a new database's file removed, or an existing one's games
 /// of this import deleted (its tree rows were never written).
-fn undo(db: Connection, target: &Target) {
+fn undo(db: Connection, target: &Target) -> Result<()> {
     match target {
         Target::New { partial, .. } => {
             drop(db);
             remove_files(partial);
+            Ok(())
         }
         Target::Existing { .. } | Target::Replace { .. } => {
             let unfinished: Option<i64> = db
@@ -984,18 +990,64 @@ fn undo(db: Connection, target: &Target) {
                     |row| row.get(0),
                 )
                 .optional()
-                .ok()
-                .flatten();
-            if let Some(import) = unfinished {
-                transaction(&db, || {
-                    db.execute("DELETE FROM games WHERE import_id = ?1", [import])
-                        .sql()?;
-                    db.execute("DELETE FROM imports WHERE id = ?1", [import])
-                        .sql()?;
-                    Ok(())
-                })
-                .ok();
-            }
+                .sql()?;
+            let Some(import) = unfinished else {
+                return Ok(());
+            };
+            transaction(&db, || {
+                db.execute("DELETE FROM games WHERE import_id = ?1", [import])
+                    .sql()?;
+                db.execute("DELETE FROM imports WHERE id = ?1", [import])
+                    .sql()?;
+                Ok(())
+            })
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::OpenFlags;
+
+    use super::*;
+
+    /// A failed import's undo that fails in turn (here a database it can no longer write) is not
+    /// thrown away: the import's error reports it beside its own cause, and the person is told
+    /// what failed, as before. It was dropped, so the log said nothing of the games left behind.
+    #[test]
+    fn an_undo_that_fails_joins_the_imports_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("games.db");
+        let db = schema::create(&file, "Games", DatabaseSource::Imported, None, 1).unwrap();
+        db.execute(
+            "INSERT INTO imports (started_at, file) VALUES (1, 'a.pgn')",
+            [],
+        )
+        .unwrap();
+        drop(db);
+        let read_only =
+            Connection::open_with_flags(&file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        let target = Target::Existing { file: file.clone() };
+        let error = undone(
+            CoreError::new("Could not import the games."),
+            read_only,
+            &target,
+        );
+        assert_eq!(error.message, "Could not import the games.");
+        let detail = error.detail.unwrap_or_default();
+        assert!(
+            detail.starts_with("undoing the import failed: "),
+            "{detail}"
+        );
+
+        // Once it can write, the undo removes the unfinished import.
+        let db = schema::open_write(&file).unwrap();
+        let error = undone(CoreError::new("Could not import the games."), db, &target);
+        assert_eq!(error.detail, None);
+        let left: i64 = Connection::open(&file)
+            .unwrap()
+            .query_row("SELECT count(*) FROM imports", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(left, 0);
     }
 }
