@@ -6,6 +6,7 @@
 use std::fmt::Write as _;
 
 use crate::js;
+use crate::result::GameResult;
 use crate::rules;
 
 /// A move's text. Lexed tokens are at most ten bytes and stay inline, so parsing allocates
@@ -185,7 +186,7 @@ impl Game {
     /// A parsed header: `Result` is normalized.
     pub(crate) fn set_header(&mut self, name: &str, value: String) {
         let value = if name == "Result" {
-            outcome(&value).to_string()
+            GameResult::parse(&value).as_str().to_string()
         } else {
             value
         };
@@ -193,15 +194,6 @@ impl Game {
             Some(entry) => entry.1 = value,
             None => self.headers.push((name.to_string(), value)),
         }
-    }
-}
-
-fn outcome(value: &str) -> &'static str {
-    match value {
-        "1-0" | "1–0" | "1—0" => "1-0",
-        "0-1" | "0–1" | "0—1" => "0-1",
-        "1/2-1/2" | "1/2–1/2" | "1/2—1/2" => "1/2-1/2",
-        _ => "*",
     }
 }
 
@@ -599,9 +591,8 @@ impl Parser {
                 _ if token.starts_with('$') => {
                     self.handle_nag(token[1..].parse().unwrap_or(0));
                 }
-                "1-0" | "1–0" | "1—0" | "0-1" | "0–1" | "0—1" | "1/2-1/2" | "1/2–1/2"
-                | "1/2—1/2" | "*" => {
-                    if self.stack.at_root() && token != "*" {
+                _ if GameResult::is_token(token) => {
+                    if self.stack.at_root() && GameResult::parse(token).is_decided() {
                         self.game.set_header("Result", token.to_string());
                     }
                 }
@@ -862,7 +853,7 @@ pub fn make_pgn(game: &Game) -> String {
             Step::Pre => unreachable!("handled above"),
         }
     }
-    tokens.push(outcome(game.header("Result").unwrap_or("")));
+    tokens.push(GameResult::parse(game.header("Result").unwrap_or("")).as_str());
     let mut out = tokens.text;
     out.push('\n');
     out

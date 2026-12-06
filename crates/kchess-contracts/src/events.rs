@@ -428,7 +428,7 @@ mod tests {
             name: "R1".into(),
             white: player("A", Some("IM"), Some(2400.)),
             black: player("B", None, None),
-            result: "*".into(),
+            result: GameResult::Unknown,
             start_fen: "s".into(),
             moves: vec!["e2e4".into()],
             fen: "f".into(),
@@ -443,7 +443,7 @@ mod tests {
             white_clock: None,
             black_clock: None,
             ongoing: false,
-            result: "1-0".into(),
+            result: GameResult::WhiteWins,
             moves: vec![],
             ..game.clone()
         };

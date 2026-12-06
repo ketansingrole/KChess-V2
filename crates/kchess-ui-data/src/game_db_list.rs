@@ -84,7 +84,7 @@ pub fn row(
         .child(
             column(64.)
                 .font_weight(FontWeight::MEDIUM)
-                .child(game.result.clone()),
+                .child(game.result.as_str()),
         )
         .when(!narrow, |row| {
             row.child(

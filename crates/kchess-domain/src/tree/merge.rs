@@ -327,7 +327,8 @@ pub(crate) fn label(game: &Game) -> String {
         known("White").unwrap_or("?"),
         known("Black").unwrap_or("?")
     )];
-    if let Some(result) = known("Result").filter(|result| *result != "*") {
+    let result = known("Result").map(crate::result::GameResult::parse);
+    if let Some(result) = result.filter(|result| result.is_decided()) {
         parts.push(result.to_string());
     }
     let year = known("Date")

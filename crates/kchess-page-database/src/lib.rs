@@ -600,7 +600,7 @@ mod tests {
             black: "B".into(),
             white_elo: None,
             black_elo: None,
-            result: "1-0".into(),
+            result: kchess_contracts::types::GameResult::WhiteWins,
             event: None,
             site: None,
             date: None,

@@ -21,6 +21,7 @@ use kchess_contracts::types::{
     RelationAction, TimelineEntry, TopList, UploadedGame, UsageKind,
 };
 use kchess_domain::records::RATING_DISPLAY_NAMES;
+use kchess_domain::result::GameResult;
 
 /// `/api/users` takes at most this many names a request.
 const USERS_PER_REQUEST: usize = 300;
@@ -676,7 +677,9 @@ fn read_imports(text: &str) -> Vec<UploadedGame> {
             UploadedGame {
                 white: tag("White").unwrap_or_else(|| "?".into()),
                 black: tag("Black").unwrap_or_else(|| "?".into()),
-                result: tag("Result").unwrap_or_else(|| "*".into()),
+                result: game
+                    .header("Result")
+                    .map_or(GameResult::Unknown, GameResult::parse),
                 event: tag("Event"),
                 date: tag("Date").filter(|date| date != "????.??.??"),
                 pgn: kchess_domain::pgn::make_pgn(game),

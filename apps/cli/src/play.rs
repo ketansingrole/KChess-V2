@@ -15,6 +15,7 @@ use kchess_domain::games::archive::Snapshot;
 use kchess_domain::games::computer::{self, ComputerGame, SearchRequest};
 use kchess_domain::games::local::{self, LocalGame};
 use kchess_domain::games::{Host, Setup};
+use kchess_domain::result::GameResult;
 use kchess_domain::variant::Variant;
 use kchess_games::history::{self, HistoryPlace, Write};
 use tokio::sync::mpsc::UnboundedReceiver;
@@ -129,7 +130,7 @@ impl Session<'_> {
 
     /// The game as PGN, with its result, as the app's Copy PGN writes it.
     fn pgn(&self) -> Result<String, String> {
-        let result = Outcome::tag(self.outcome());
+        let result = GameResult::from(self.outcome()).as_str();
         let (white, black, event) = match &self.game {
             Game::Local(_) => ("White", "Black", local::EVENT),
             Game::Computer(game) => {

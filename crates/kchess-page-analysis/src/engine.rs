@@ -423,7 +423,7 @@ impl AnalysisPage {
             "—".to_string()
         } else {
             result
-                .map(str::to_string)
+                .map(|result| crate::engine_view::result_score(result).to_string())
                 .unwrap_or_else(|| format_eval(lines.first()))
         };
         let settings = cx.global::<SettingsHandle>().0.read(cx).settings.clone();

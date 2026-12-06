@@ -126,7 +126,7 @@ pub struct BroadcastGame {
     pub name: String,
     pub white: WatchPlayer,
     pub black: WatchPlayer,
-    pub result: String,
+    pub result: GameResult,
     pub start_fen: String,
     /// UCI moves of the main line.
     pub moves: Vec<String>,

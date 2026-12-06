@@ -8,7 +8,7 @@ use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_contracts::types::EngineLine;
+use kchess_contracts::types::{EngineLine, GameResult};
 use shakmaty::Color;
 
 use crate::game::tree::{format_eval, pv_san, winning_chances};
@@ -30,13 +30,25 @@ const PENDING_WIDTHS: [f32; 3] = [0.62, 0.48, 0.55];
 /// Play an engine line's moves up to the one at an index.
 pub(crate) type PlayLine = Rc<dyn Fn(&[String], usize, &mut Window, &mut App)>;
 
+/// A result where the engine's score goes: "1-0", "0-1" or "½-½".
+pub fn result_score(result: GameResult) -> &'static str {
+    match result {
+        GameResult::Draw => "½-½",
+        result => result.as_str(),
+    }
+}
+
 /// The evaluation bar: White's share fills from White's side of the board; stripes until there is
 /// something to show.
-pub fn eval_bar(line: Option<&EngineLine>, orientation: Color, result: Option<&str>) -> Canvas<()> {
+pub fn eval_bar(
+    line: Option<&EngineLine>,
+    orientation: Color,
+    result: Option<GameResult>,
+) -> Canvas<()> {
     let known = line.is_some() || result.is_some();
     let white = match result {
-        Some("1-0") => 1.,
-        Some("0-1") => 0.,
+        Some(GameResult::WhiteWins) => 1.,
+        Some(GameResult::BlackWins) => 0.,
         Some(_) => 0.5,
         None => 0.5 + 0.5 * winning_chances(line),
     };

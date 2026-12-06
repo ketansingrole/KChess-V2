@@ -46,6 +46,7 @@ pub use kchess_domain::records::ratings::RatingSeries;
 pub use kchess_domain::records::review::{
     Judgment, ReviewAccuracy, ReviewEval, ReviewSide, ReviewSource, ReviewSummary, StoredReview,
 };
+pub use kchess_domain::result::GameResult;
 pub use kchess_domain::tactics::MissedTactic;
 pub use kchess_domain::training::puzzle::{
     PUZZLE_DIFFICULTIES, PUZZLE_TRAIN_MODES, Puzzle, PuzzleColor, PuzzleDifficulty, PuzzleTrainMode,

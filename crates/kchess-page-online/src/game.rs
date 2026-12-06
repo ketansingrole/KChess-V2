@@ -20,6 +20,7 @@ use crate::widgets::{self, KeyboardFocus as _, Side, Tone};
 use kchess_contracts::ErrorKind;
 use kchess_contracts::types::{DeclineReason, OnlineAction, OnlinePhase};
 use kchess_domain::online_game::model::{Model, Offer};
+use kchess_domain::result::GameResult;
 use kchess_ui::icon;
 use kchess_ui_board::game::played::PlayedGame;
 use kchess_ui_board::game::surface::{self, Steps};
@@ -1030,7 +1031,7 @@ impl OnlinePage {
         };
         PlayedGame {
             ply: Some(online.ply()),
-            result: kchess_domain::games::Outcome::from_tag(&model.online_result),
+            result: model.online_result.and_then(GameResult::outcome),
             player: Some(online.color()),
             lichess_id: Some(online.id().to_string()).filter(|id| !id.is_empty()),
             account: Some(model.online_account.clone()),

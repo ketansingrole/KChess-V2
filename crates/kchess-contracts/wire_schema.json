@@ -6845,7 +6845,7 @@
           "$ref": "#/$defs/WatchPlayer"
         },
         "result": {
-          "type": "string"
+          "$ref": "#/$defs/GameResult"
         },
         "startFen": {
           "type": "string"
@@ -10211,7 +10211,7 @@
           "minimum": 0
         },
         "result": {
-          "type": "string"
+          "$ref": "#/$defs/GameResult"
         },
         "event": {
           "type": [
@@ -10690,6 +10690,15 @@
           ]
         }
       }
+    },
+    "GameResult": {
+      "type": "string",
+      "enum": [
+        "1-0",
+        "0-1",
+        "1/2-1/2",
+        "*"
+      ]
     },
     "GameResultFilter": {
       "type": "string",
@@ -13658,7 +13667,7 @@
           "type": "string"
         },
         "result": {
-          "type": "string"
+          "$ref": "#/$defs/GameResult"
         },
         "reason": {
           "type": "string"
@@ -18258,7 +18267,7 @@
           "type": "string"
         },
         "result": {
-          "type": "string"
+          "$ref": "#/$defs/GameResult"
         },
         "event": {
           "type": [

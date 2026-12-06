@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use crate::js::{self, finite, integer, string, text};
 use crate::misc::constants::HistoryKind;
 use crate::replay;
+use crate::result::GameResult;
 use crate::tactics::MissedTactic;
 use crate::tree;
 
@@ -194,8 +195,8 @@ pub struct PlayedGame {
     pub updated_at: f64,
     pub white: String,
     pub black: String,
-    /// `*` while it is unfinished, else `1-0`, `0-1` or `1/2-1/2`.
-    pub result: String,
+    /// `*` while it is unfinished.
+    pub result: GameResult,
     pub reason: String,
     /// It will not be played on (a resumed game's entry is open until then).
     pub finished: bool,
@@ -231,22 +232,15 @@ impl PlayedGame {
         if self.source == HistoryKind::Clock {
             return "clock";
         }
-        match self.result.as_str() {
-            "*" if !self.finished => "ongoing",
-            "*" => "unfinished",
-            "1/2-1/2" => "draw",
-            result => {
-                let winner = if result == "1-0" {
-                    shakmaty::Color::White
-                } else {
-                    shakmaty::Color::Black
-                };
-                match self.player_side() {
-                    None => crate::color::name(winner),
-                    Some(you) if you == winner => "win",
-                    Some(_) => "loss",
-                }
-            }
+        match self.result.winner() {
+            Some(winner) => match self.player_side() {
+                None => crate::color::name(winner),
+                Some(you) if you == winner => "win",
+                Some(_) => "loss",
+            },
+            None if self.result == GameResult::Draw => "draw",
+            None if !self.finished => "ongoing",
+            None => "unfinished",
         }
     }
 }
@@ -258,7 +252,7 @@ pub fn decode_archived_game(raw: &Value) -> Option<PlayedGame> {
     let source = string(g.get("source")).and_then(HistoryKind::from_key)?;
     let started_at = finite(g.get("startedAt"))?;
     let updated_at = finite(g.get("updatedAt"))?;
-    let result = string(g.get("result")).filter(|s| ["*", "1-0", "0-1", "1/2-1/2"].contains(s))?;
+    let result = string(g.get("result")).and_then(GameResult::from_key)?;
     let Some(Value::Bool(finished)) = g.get("finished") else {
         return None;
     };
@@ -296,7 +290,7 @@ pub fn decode_archived_game(raw: &Value) -> Option<PlayedGame> {
         updated_at,
         white: white.into(),
         black: black.into(),
-        result: result.into(),
+        result,
         reason: reason.into(),
         finished: *finished,
         setup: Setup {
@@ -433,12 +427,36 @@ mod tests {
         })
     }
 
+    /// A game Game history stored while its result was a string reads with every result, and
+    /// writes back exactly as it was stored; any other result is still refused.
+    #[test]
+    fn stored_played_games_keep_their_result_strings() {
+        for result in ["*", "1-0", "0-1", "1/2-1/2"] {
+            let stored = json!({
+                "id": "g1", "source": "computer", "startedAt": 1.5, "updatedAt": 2.5,
+                "white": "You", "black": "Stockfish", "result": result, "reason": "Checkmate",
+                "finished": true, "setup": { "variant": "standard", "fen": START },
+                "moves": ["e2e4"], "timeControl": "-",
+            });
+            let game = decode_archived_game(&stored).unwrap();
+            assert_eq!(game.result.as_str(), result);
+            assert_eq!(serde_json::to_value(&game).unwrap(), stored);
+            assert_eq!(serde_json::from_value::<PlayedGame>(stored).unwrap(), game);
+        }
+        for result in ["draw", "", "½-½", "1–0"] {
+            let mut stored = game(&[]);
+            stored["result"] = json!(result);
+            assert_eq!(decode_archived_game(&stored), None, "{result}");
+        }
+    }
+
     #[test]
     fn played_games_end_for_their_player_or_by_colour() {
         let computer = |white: &str, black: &str, result: &str| {
             let mut game = decode_archived_game(&game(&[])).unwrap();
             game.source = HistoryKind::Computer;
-            (game.white, game.black, game.result) = (white.into(), black.into(), result.into());
+            (game.white, game.black) = (white.into(), black.into());
+            game.result = GameResult::from_key(result).unwrap();
             game.finished = true;
             game
         };
@@ -453,7 +471,7 @@ mod tests {
         assert_eq!(board.outcome(), "ongoing");
         let clock = PlayedGame {
             source: HistoryKind::Clock,
-            result: "1-0".into(),
+            result: GameResult::WhiteWins,
             ..board
         };
         assert_eq!(clock.outcome(), "clock");
