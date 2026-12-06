@@ -379,9 +379,18 @@ fn report(
     flaky: &[(Job, Vec<String>)],
 ) -> String {
     let mut out = format!("## CI times: the last {days} days (since {since})\n\n");
-    // A run's own time: from its creation to its first attempt's last job, for the runs no newer
-    // push cancelled.
-    out += "| Runs | Count | Median | 90% within | Slowest |\n|---|---|---|---|---|\n";
+    out += &run_times(runs, jobs);
+    out += &job_times(jobs);
+    out += &recurring_table(repo, runs, failed);
+    out += &flaky_tables(repo, flaky);
+    out
+}
+
+/// A run's own time: from its creation to its first attempt's last job, for the runs no newer
+/// push cancelled.
+fn run_times(runs: &[Run], jobs: &[Job]) -> String {
+    let mut out =
+        "| Runs | Count | Median | 90% within | Slowest |\n|---|---|---|---|---|\n".to_string();
     for (event, label) in [
         ("pull_request", "Pull requests"),
         ("push", "Pushes to main"),
@@ -408,6 +417,11 @@ fn report(
             out += &row(label, minutes, "");
         }
     }
+    out
+}
+
+/// Each job's times, slowest first by the time 90% of its runs finish within.
+fn job_times(jobs: &[Job]) -> String {
     let mut by_name: BTreeMap<String, (Vec<f64>, usize)> = BTreeMap::new();
     for job in jobs.iter().filter(|job| job.finished()) {
         let entry = by_name.entry(normalize(&job.name)).or_default();
@@ -423,7 +437,7 @@ fn report(
         };
         p90(&b.1.0).total_cmp(&p90(&a.1.0))
     });
-    out += "\n### Jobs, slowest first\n\n| Job | Runs | Median | 90% within | Slowest |\n|---|---|---|---|---|\n";
+    let mut out = "\n### Jobs, slowest first\n\n| Job | Runs | Median | 90% within | Slowest |\n|---|---|---|---|---|\n".to_string();
     for (name, (minutes, failed)) in names {
         let extra = if failed > 0 {
             format!(" ({failed} failed)")
@@ -432,26 +446,36 @@ fn report(
         };
         out += &row(&name, minutes, &extra);
     }
-    out += "\n### Tests that failed in more than one place\n\n";
+    out
+}
+
+/// The tests that failed on main or on more than one branch.
+fn recurring_table(repo: &str, runs: &[Run], failed: &[(Job, Vec<String>)]) -> String {
+    let mut out = "\n### Tests that failed in more than one place\n\n".to_string();
     let recurring = recurring_failures(runs, failed);
     if recurring.is_empty() {
         out += "None: no test failed on main or on more than one branch.\n";
-    } else {
-        out += "Failed on main, which each change reached passing them, or on more than one \
-                branch: most likely flaky.\n\n\
-                | Test | Times | Branches | On main | Last failed in |\n|---|---|---|---|---|\n";
-        for test in recurring {
-            out += &format!(
-                "| `{}` | {} | {} | {} | [run {run}](https://github.com/{repo}/actions/runs/{run}) |\n",
-                test.name,
-                test.times,
-                test.branches,
-                if test.on_main { "yes" } else { "no" },
-                run = test.last_run,
-            );
-        }
+        return out;
     }
-    out += "\n### Flaky tests\n\n";
+    out += "Failed on main, which each change reached passing them, or on more than one \
+            branch: most likely flaky.\n\n\
+            | Test | Times | Branches | On main | Last failed in |\n|---|---|---|---|---|\n";
+    for test in recurring {
+        out += &format!(
+            "| `{}` | {} | {} | {} | [run {run}](https://github.com/{repo}/actions/runs/{run}) |\n",
+            test.name,
+            test.times,
+            test.branches,
+            if test.on_main { "yes" } else { "no" },
+            run = test.last_run,
+        );
+    }
+    out
+}
+
+/// The tests, and the jobs naming none, that failed and then passed on the same commit.
+fn flaky_tables(repo: &str, flaky: &[(Job, Vec<String>)]) -> String {
+    let mut out = "\n### Flaky tests\n\n".to_string();
     if flaky.is_empty() {
         out += "None: no job failed and then passed on the same commit.\n";
         return out;
