@@ -86,11 +86,19 @@ impl CoreError {
     /// also shows the connection may still be inside the transaction. The person is told what
     /// failed, as before.
     #[must_use]
-    pub fn with_rollback_failure(mut self, rollback: impl std::fmt::Display) -> CoreError {
-        let rollback = format!("rollback failed: {rollback:#}");
+    pub fn with_rollback_failure(self, rollback: impl std::fmt::Display) -> CoreError {
+        self.with_failed_step("rollback", rollback)
+    }
+
+    /// This error with the failure of `step`, taken to undo or clean up after it, added to its
+    /// cause: the log that reports the error also shows what it left behind. The person is told
+    /// what failed, as before.
+    #[must_use]
+    pub fn with_failed_step(mut self, step: &str, failure: impl std::fmt::Display) -> CoreError {
+        let failed = format!("{step} failed: {failure:#}");
         self.detail = Some(match self.detail.take() {
-            Some(detail) => format!("{detail}; {rollback}"),
-            None => rollback,
+            Some(detail) => format!("{detail}; {failed}"),
+            None => failed,
         });
         self
     }
