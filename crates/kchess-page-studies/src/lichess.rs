@@ -659,7 +659,8 @@ impl StudiesPage {
                 .into_any_element(),
             width: card_width,
             on_open: std::rc::Rc::new(move |window, cx| {
-                let _ = page.update(cx, |page, cx| page.open_remote(opened.clone(), window, cx));
+                page.update(cx, |page, cx| page.open_remote(opened.clone(), window, cx))
+                    .ok();
             }),
         }
         .into_any_element()

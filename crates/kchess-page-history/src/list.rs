@@ -441,7 +441,9 @@ fn row_actions(
                     })
                     .on_click(move |_, _, cx| {
                         if let Some(game) = played_game(&exported, cx) {
-                            let _ = export_page.update(cx, |page, cx| page.export(&game, cx));
+                            export_page
+                                .update(cx, |page, cx| page.export(&game, cx))
+                                .ok();
                         }
                     }),
             )

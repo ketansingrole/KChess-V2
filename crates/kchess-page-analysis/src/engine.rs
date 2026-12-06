@@ -615,7 +615,7 @@ fn engine_settings(
                 .disabled(!engine_on)
                 .accessibility_label("Show threat")
                 .on_click(move |_, _, cx| {
-                    let _ = on_threat.update(cx, |page, cx| page.toggle_threat(cx));
+                    on_threat.update(cx, |page, cx| page.toggle_threat(cx)).ok();
                 }),
         ))
         .child(crate::widgets::setting_row(
@@ -657,7 +657,7 @@ fn infinite_switch(page: WeakEntity<AnalysisPage>, infinite: bool, engine_on: bo
                 let page = page.clone();
                 move |on: bool, cx: &mut App| {
                     crate::prefs::set(cx, ViewPreference::AnalysisInfinite(Some(on)));
-                    let _ = page.update(cx, |page, cx| page.engine_changed(cx));
+                    page.update(cx, |page, cx| page.engine_changed(cx)).ok();
                 }
             };
             set(on, cx);
