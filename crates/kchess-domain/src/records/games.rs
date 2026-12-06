@@ -8,6 +8,7 @@ use shakmaty::variant::VariantPosition;
 use shakmaty::{Color, Position};
 
 use crate::js;
+use crate::named::Named;
 use crate::variant::Variant;
 
 use crate::{position, replay, rules};
@@ -127,28 +128,79 @@ pub fn setup_draw_reason(variant: Variant, fen: &str, moves: &[&str]) -> Option<
     repetition(start, &played)
 }
 
+crate::union!(
+    /// How Lichess says a game stands (its `status`): not yet ended (`created`, `started`), or
+    /// how it ended. Lichess may add one, so a field holding it is a `Named<GameStatus>`, which
+    /// keeps a status KChess does not know as Lichess sent it.
+    GameStatus {
+        /// Made, before its first move.
+        Created = "created",
+        Started = "started",
+        Aborted = "aborted",
+        Mate = "mate",
+        Resign = "resign",
+        Stalemate = "stalemate",
+        /// A player left the game and the other claimed it.
+        Timeout = "timeout",
+        Draw = "draw",
+        /// A clock ran out.
+        OutOfTime = "outoftime",
+        Cheat = "cheat",
+        /// A player never made a first move.
+        NoStart = "noStart",
+        UnknownFinish = "unknownFinish",
+        InsufficientMaterialClaim = "insufficientMaterialClaim",
+        /// The variant's own win (three checks, the king on the hill, ...).
+        VariantEnd = "variantEnd",
+    }
+);
+
+impl GameStatus {
+    /// The game goes on: made, or started.
+    pub const fn in_progress(self) -> bool {
+        matches!(self, GameStatus::Created | GameStatus::Started)
+    }
+
+    /// It ended before it was played out: aborted, or a first move never made.
+    pub const fn aborted(self) -> bool {
+        matches!(self, GameStatus::Aborted | GameStatus::NoStart)
+    }
+
+    /// How the game ended, in words; none for a status without a name.
+    pub const fn label(self) -> Option<&'static str> {
+        Some(match self {
+            GameStatus::Mate => "Checkmate",
+            GameStatus::Resign => "Resignation",
+            GameStatus::OutOfTime => "Time out",
+            GameStatus::Timeout => "Left the game",
+            GameStatus::Draw => "Draw",
+            GameStatus::Stalemate => "Stalemate",
+            GameStatus::Aborted => "Aborted",
+            GameStatus::NoStart => "Did not start",
+            GameStatus::Cheat => "Cheat detected",
+            GameStatus::VariantEnd => "Variant win",
+            _ => return None,
+        })
+    }
+}
+
 /// Whether a Lichess game's `status` is live: none, or a game started (`created` is before its
 /// first move).
 pub fn is_game_in_progress(status: Option<&Value>) -> bool {
-    js::falsy(status) || matches!(status.and_then(Value::as_str), Some("started" | "created"))
+    js::falsy(status)
+        || status
+            .and_then(Value::as_str)
+            .and_then(GameStatus::from_key)
+            .is_some_and(GameStatus::in_progress)
 }
 
 /// How a game ended, in words, from Lichess's status ("mate", "outoftime"); the status itself for
 /// one without a name.
-pub fn status_label(status: &str) -> &str {
-    match status {
-        "mate" => "Checkmate",
-        "resign" => "Resignation",
-        "outoftime" => "Time out",
-        "timeout" => "Left the game",
-        "draw" => "Draw",
-        "stalemate" => "Stalemate",
-        "aborted" => "Aborted",
-        "noStart" => "Did not start",
-        "cheat" => "Cheat detected",
-        "variantEnd" => "Variant win",
-        other => other,
-    }
+pub fn status_label(status: &Named<GameStatus>) -> &str {
+    status
+        .known()
+        .and_then(GameStatus::label)
+        .unwrap_or_else(|| status.as_str())
 }
 
 #[cfg(test)]
@@ -157,9 +209,51 @@ mod tests {
 
     #[test]
     fn a_status_is_named_or_shown_as_it_is() {
-        assert_eq!(status_label("outoftime"), "Time out");
-        assert_eq!(status_label("noStart"), "Did not start");
-        assert_eq!(status_label("unknownFinish"), "unknownFinish");
+        let label = |status: &str| status_label(&Named::from(status)).to_string();
+        assert_eq!(label("outoftime"), "Time out");
+        assert_eq!(label("noStart"), "Did not start");
+        assert_eq!(label("unknownFinish"), "unknownFinish");
+        assert_eq!(label("someNewEnding"), "someNewEnding");
+    }
+
+    /// Every status reads and writes the exact word Lichess sends, and a word KChess does not
+    /// know is kept as it came rather than refused.
+    #[test]
+    fn a_status_keeps_its_lichess_word() {
+        let words = [
+            "created",
+            "started",
+            "aborted",
+            "mate",
+            "resign",
+            "stalemate",
+            "timeout",
+            "draw",
+            "outoftime",
+            "cheat",
+            "noStart",
+            "unknownFinish",
+            "insufficientMaterialClaim",
+            "variantEnd",
+        ];
+        assert_eq!(GameStatus::ALL.len(), words.len());
+        for (status, word) in GameStatus::ALL.iter().zip(words) {
+            let json = serde_json::to_value(status).unwrap();
+            assert_eq!(json, Value::String(word.into()));
+            assert_eq!(
+                serde_json::from_value::<GameStatus>(json.clone()).unwrap(),
+                *status
+            );
+            let named: Named<GameStatus> = serde_json::from_value(json.clone()).unwrap();
+            assert_eq!(named.known(), Some(*status));
+            assert_eq!(serde_json::to_value(&named).unwrap(), json);
+        }
+        let new: Named<GameStatus> = serde_json::from_str("\"someNewEnding\"").unwrap();
+        assert_eq!(new, Named::Other("someNewEnding".into()));
+        assert_eq!(serde_json::to_string(&new).unwrap(), "\"someNewEnding\"");
+        assert!(is_game_in_progress(Some(&Value::from("started"))));
+        assert!(is_game_in_progress(Some(&Value::from(""))));
+        assert!(!is_game_in_progress(Some(&Value::from("someNewEnding"))));
     }
 
     /// The fifty-move rule draws a game that goes on, and none that has ended already.

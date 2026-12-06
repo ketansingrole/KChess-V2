@@ -6,7 +6,7 @@ use super::*;
 use crate::board::{BoardState, ChessBoard, Previews};
 use kchess_contracts::check::{GameId, GameIds, StreamUsers, TvChannelKey, Username};
 use kchess_contracts::types::{
-    ChatLine, FEATURED_CHANNEL, GamesUpdate, LiveGame, LiveStreamer, Simul,
+    ChatLine, FEATURED_CHANNEL, GameStatus, GamesUpdate, LiveGame, LiveStreamer, Named, Simul,
 };
 use kchess_domain::watch_chat::{self, WatchChat};
 use kchess_ui_app::loading::Loading;
@@ -131,7 +131,14 @@ fn game_status(game: &LiveGame) -> String {
     match game.winner {
         Some(Color::White) => "1–0".into(),
         Some(Color::Black) => "0–1".into(),
-        None if matches!(game.status.as_deref(), Some("aborted" | "noStart")) => "Aborted".into(),
+        None if game
+            .status
+            .as_ref()
+            .and_then(Named::known)
+            .is_some_and(GameStatus::aborted) =>
+        {
+            "Aborted".into()
+        }
         None => "½–½".into(),
     }
 }

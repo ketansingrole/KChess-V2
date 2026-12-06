@@ -12,6 +12,7 @@ use kchess_contracts::types::LiveGame;
 use kchess_domain::color::Color;
 use kchess_domain::named::Named;
 use kchess_domain::perf::Speed;
+use kchess_domain::records::games::GameStatus;
 use kchess_domain::variant::{Setup, Variant};
 use kchess_domain::{js, position, rules};
 
@@ -225,7 +226,7 @@ pub struct TvGame {
     /// Absent for variants KChess cannot replay.
     pub setup: Option<Setup>,
     pub san: Vec<String>,
-    pub status: Option<String>,
+    pub status: Option<Named<GameStatus>>,
     pub winner: Option<Color>,
 }
 
@@ -294,7 +295,7 @@ pub fn parse_tv_game(raw: &Value) -> TvGame {
                     .collect()
             })
             .unwrap_or_default(),
-        status: status.map(str::to_string),
+        status: status.map(Named::from),
         winner,
     }
 }
@@ -302,8 +303,8 @@ pub fn parse_tv_game(raw: &Value) -> TvGame {
 /* ── Lists of games (pure) ── */
 
 /// Whether a game of this Lichess status is still being played.
-fn playing(status: &str) -> bool {
-    matches!(status, "created" | "started")
+pub(crate) fn playing(status: &Named<GameStatus>) -> bool {
+    status.known().is_some_and(GameStatus::in_progress)
 }
 
 /// The fields of a listed game (an export, or a TV channel's) that `parse_tv_game` leaves out.
@@ -344,10 +345,7 @@ pub fn live_game(raw: &Value) -> Option<LiveGame> {
             .0
             .map_or(Named::Known(Variant::Standard), Named::from),
         speed: listed.speed.0,
-        finished: game
-            .status
-            .as_deref()
-            .is_some_and(|status| !playing(status)),
+        finished: game.status.as_ref().is_some_and(|status| !playing(status)),
         status: game.status,
         winner: game.winner,
         fen,
@@ -408,7 +406,7 @@ pub(crate) fn streamed_game(raw: &Value) -> Option<LiveGame> {
             rating: raw.rating.0,
         }
     };
-    let status = game.status_name.0;
+    let status = game.status_name.0.map(Named::from);
     Some(LiveGame {
         id: game.id.into(),
         white: player(players.white),
@@ -418,7 +416,7 @@ pub(crate) fn streamed_game(raw: &Value) -> Option<LiveGame> {
             .0
             .map_or(Named::Known(Variant::Standard), Named::from),
         speed: game.speed.0,
-        finished: status.as_deref().is_some_and(|status| !playing(status)),
+        finished: status.as_ref().is_some_and(|status| !playing(status)),
         status,
         winner: game
             .winner
