@@ -1,5 +1,7 @@
+use super::bench::{BENCH_CODE, line_game_next, line_state, line_tv_next};
 use super::*;
 use std::io::{BufRead, BufReader};
+use std::time::Instant;
 
 /// A line of three plies, each with the position it reaches.
 const LINE: [(&str, &str); 3] = [
