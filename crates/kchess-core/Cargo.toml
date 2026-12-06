@@ -66,6 +66,8 @@ kchess-hack = { version = "0.1", path = "../kchess-hack" }
 packaged = ["kchess-host/packaged", "kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-core-lichess/packaged", "kchess-core-chesscom/packaged", "kchess-core-voice/packaged", "kchess-core-gamedb/packaged", "kchess-core-engine/packaged"]
 
 [dev-dependencies]
+# The test host, which keeps what the core logs and emits (`test_host`, `test-support`).
+kchess-core-base = { workspace = true, features = ["test-support"] }
 # The loopback HTTP fixture's request parsing and response heads
 # (`kchess-core-lichess/tests/support/lichess_http.rs`, which its tests include).
 kchess-testkit.workspace = true

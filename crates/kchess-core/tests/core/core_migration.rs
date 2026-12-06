@@ -62,7 +62,7 @@ impl Host for Sealer {
 fn earlier_database(earlier: &tempfile::TempDir) -> std::path::PathBuf {
     let database = Database::new(
         Config::new(earlier.path().to_path_buf()),
-        kchess_core::test_host::TestHost::quiet(),
+        kchess_core_base::test_host::TestHost::quiet(),
     );
     database
         .read(|_| Ok(()))

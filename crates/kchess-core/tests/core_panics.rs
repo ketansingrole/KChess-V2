@@ -9,8 +9,8 @@
 
 use std::time::Duration;
 
-use kchess_core::test_host::TestHost;
 use kchess_core::{Config, Core};
+use kchess_core_base::test_host::TestHost;
 
 #[tokio::test]
 async fn a_method_that_panics_is_answered_with_an_error() {

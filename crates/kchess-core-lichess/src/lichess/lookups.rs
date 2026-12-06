@@ -42,6 +42,7 @@ const DEFAULT_OPENING: &str = r#"{"speeds":["blitz","rapid","classical"]}"#;
 const MAX_CACHED_GAMES: usize = 30;
 const MAX_MOVES: usize = 256;
 /// How long a lookup's answer may take by default (the player database's stream excepted).
+#[doc(hidden)]
 pub const LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
 /// How long the player database may take to finish its stream of ever more complete results.
 const PLAYER_TIMEOUT: Duration = Duration::from_secs(60);
@@ -200,6 +201,7 @@ fn decode_cloud(raw: &Value) -> CoreResult<CloudData> {
 /* ── Position lookups ── */
 
 /// The stored saved-lookup cache: the newest entries, as the store keeps them.
+#[doc(hidden)]
 pub trait LookupCache: Send + Sync {
     /// The saved JSON for `key`, if any (a missing or unreadable entry is None).
     fn read<'a>(
@@ -234,6 +236,7 @@ fn max_bytes(kind: Kind) -> usize {
 
 /// The origins the lookups are sent to. Production uses the Lichess explorer and tablebase.
 #[derive(Clone, Debug)]
+#[doc(hidden)]
 pub struct Endpoints {
     /// The opening explorer: `/lichess`, `/masters`, `/player`, `/masters/pgn/{id}` and
     /// `/lichess/history` under it.
@@ -302,6 +305,7 @@ impl Drop for PendingLookup<'_> {
 
 /// The login the opening explorer and master games are asked with: the account the explorer is set
 /// to use, and its token. Tablebase lookups never carry it.
+#[doc(hidden)]
 pub trait ExplorerLogin: Send + Sync {
     /// The token of the explorer's account, or None when no account is set or it has no login.
     fn token(&self) -> BoxFuture<'_, CoreResult<Option<String>>>;
@@ -347,6 +351,7 @@ impl PositionLookups {
 
     /// Asks the explorer and master games with `login`'s token. Without a token the explorer is
     /// not asked at all: it requires a Lichess login.
+    #[doc(hidden)]
     pub fn with_login(mut self, login: Arc<dyn ExplorerLogin>) -> PositionLookups {
         self.login = Some(login);
         self

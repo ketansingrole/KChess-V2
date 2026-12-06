@@ -2,8 +2,8 @@
 //! store whether encryption is available (on macOS a keychain read that can wait on a prompt).
 //! Only an import of an earlier release's tokens may ask, as `ensureMigrated` did.
 
-use kchess_core::test_host::TestHost;
 use kchess_core::{Config, Core};
+use kchess_core_base::test_host::TestHost;
 
 #[tokio::test]
 async fn a_fresh_profile_starts_without_asking_the_secret_store() {

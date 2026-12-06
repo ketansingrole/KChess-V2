@@ -62,6 +62,8 @@ windows-sys = { version = "0.61", features = ["Win32_System_Power", "Win32_Stora
 [features]
 # Set by `cargo xtask package` through `kchess-core/packaged`: the development overrides are ignored.
 packaged = ["kchess-host/packaged"]
+# The test host (`test_host`), for the tests of the crates above this one; no shipped build has it.
+test-support = []
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }

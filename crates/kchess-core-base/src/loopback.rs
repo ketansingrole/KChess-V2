@@ -7,7 +7,7 @@ use tokio::io::AsyncReadExt;
 use tokio::net::TcpStream;
 
 /// How long a connection whose response is written waits for its client to hang up.
-pub const HANG_UP_WAIT: Duration = Duration::from_secs(10);
+pub(crate) const HANG_UP_WAIT: Duration = Duration::from_secs(10);
 
 /// Ends a connection whose response is written in full (`Connection: close`, with its length
 /// known): waits for the client to hang up, then closes.

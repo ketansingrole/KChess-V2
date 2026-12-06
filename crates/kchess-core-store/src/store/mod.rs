@@ -20,6 +20,7 @@ pub mod reviews;
 pub mod runs;
 pub mod sql;
 pub mod studies;
+#[doc(hidden)]
 pub mod usage;
 pub mod view_preferences;
 pub mod voice_log;
