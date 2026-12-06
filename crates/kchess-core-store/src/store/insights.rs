@@ -482,6 +482,7 @@ impl Tally {
 /// decided without tables), and the pawn structures each side reached and kept. Neither for a
 /// variant. A game from a set-up position starts from its PGN's `FEN`; a game whose moves do
 /// not replay is left out.
+#[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 pub fn replayed_games(
     db: &Connection,

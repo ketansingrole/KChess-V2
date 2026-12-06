@@ -69,27 +69,48 @@ pub fn check() -> Result {
         return Err(format!("{CONFIG} names no platforms."));
     }
     let members = crate::check::members()?;
-    let mut shipped = BTreeSet::new();
+    every_headless_package_ships(&members, &platforms)?;
+    headless_packages_build_nothing_more(&text, &members, &platforms)?;
     for platform in &platforms {
-        let mut args = vec!["tree", "--locked"];
-        for program in crate::members::shipped()
-            .filter(|member| crate::members::role(member) == crate::members::Role::Program)
-        {
-            args.extend(["-p", program]);
-        }
-        args.extend([
-            "-e",
-            "normal,build,dev",
-            "--target",
-            platform,
-            "--prefix",
-            "none",
-            "-f",
-            "{p}",
-        ]);
-        shipped.extend(packages(&output("cargo", &args)?));
+        one_feature_set(platform)?;
     }
-    if let unreached @ [_, ..] = unreached(&members, &shipped).as_slice() {
+    let metadata = metadata()?;
+    let source = |path: &str| std::fs::read_to_string(path).unwrap_or_default();
+    if let unnamed @ [_, ..] = unnamed(&metadata, source).as_slice() {
+        return Err(format!("{} {NAMED_HELP}", unnamed.join(", ")));
+    }
+    unkept(&hack_only(&metadata), &kept(&read(DEPENDABOT)?))
+}
+
+/// `cargo tree` of `selection` on `platform`, its normal, build and dev dependencies (`edges`
+/// adds to them), each package as `format` writes it.
+fn tree(selection: &[&str], platform: &str, edges: &str, format: &str) -> Result<String> {
+    let mut args = vec!["tree", "--locked"];
+    args.extend(selection);
+    args.extend([
+        "-e", edges, "--target", platform, "--prefix", "none", "-f", format,
+    ]);
+    output("cargo", &args)
+}
+
+/// Every package counted headless is one a shipped program depends on.
+fn every_headless_package_ships(members: &[String], platforms: &[String]) -> Result {
+    let mut selection = Vec::new();
+    for program in crate::members::shipped()
+        .filter(|member| crate::members::role(member) == crate::members::Role::Program)
+    {
+        selection.extend(["-p", program]);
+    }
+    let mut shipped = BTreeSet::new();
+    for platform in platforms {
+        shipped.extend(packages(&tree(
+            &selection,
+            platform,
+            "normal,build,dev",
+            "{p}",
+        )?));
+    }
+    if let unreached @ [_, ..] = unreached(members, &shipped).as_slice() {
         return Err(format!(
             "{} {} counted headless, but no program depends on {}: name {} role in `ROLES` \
              (tooling/xtask/src/members.rs), or the hack makes every headless package build {} \
@@ -101,28 +122,32 @@ pub fn check() -> Result {
             if unreached.len() == 1 { "its" } else { "their" },
         ));
     }
-    let mut headless = BTreeSet::new();
-    for platform in &platforms {
-        let mut args = vec!["tree", "--locked", "--prune", "kchess-hack"];
-        for package in members
-            .iter()
-            .filter(|member| crate::members::headless(member))
-        {
-            args.extend(["-p", package]);
-        }
-        args.extend([
-            "-e",
-            "normal,build,dev",
-            "--target",
-            platform,
-            "--prefix",
-            "none",
-            "-f",
-            "{p}",
-        ]);
-        headless.extend(packages(&output("cargo", &args)?));
+    Ok(())
+}
+
+/// The hack's dependencies are all ones the headless packages build anyway.
+fn headless_packages_build_nothing_more(
+    text: &str,
+    members: &[String],
+    platforms: &[String],
+) -> Result {
+    let mut selection = vec!["--prune", "kchess-hack"];
+    for package in members
+        .iter()
+        .filter(|member| crate::members::headless(member))
+    {
+        selection.extend(["-p", package.as_str()]);
     }
-    if let extra @ [_, ..] = outside(&dependencies(&text), &headless).as_slice() {
+    let mut headless = BTreeSet::new();
+    for platform in platforms {
+        headless.extend(packages(&tree(
+            &selection,
+            platform,
+            "normal,build,dev",
+            "{p}",
+        )?));
+    }
+    if let extra @ [_, ..] = outside(&dependencies(text), &headless).as_slice() {
         return Err(format!(
             "The hack makes the headless packages build {}: add {} to `[final-excludes]` in \
              .config/hakari.toml and run `cargo hakari generate`.",
@@ -130,40 +155,32 @@ pub fn check() -> Result {
             if extra.len() == 1 { "it" } else { "them" }
         ));
     }
-    for platform in &platforms {
-        let features = |selection: &[&str]| -> Result<BTreeMap<String, BTreeSet<String>>> {
-            let mut args = vec!["tree", "--locked"];
-            args.extend(selection);
-            args.extend([
-                "-e",
-                "normal,build,dev,no-proc-macro",
-                "--target",
-                platform,
-                "--prefix",
-                "none",
-                "-f",
-                "{p} [{f}]",
-            ]);
-            Ok(feature_sets(&output("cargo", &args)?))
-        };
-        let app = features(&["-p", crate::members::APP])?;
-        let rest = features(&["--workspace", "--exclude", crate::members::APP])?;
-        if let differing @ [_, ..] = differing(&app, &rest).as_slice() {
-            return Err(format!(
-                "On {platform} the app builds {} with other features than the rest of the \
-                 workspace, so each build rebuilds it and every crate above it, GPUI's too: \
-                 enable only what the workspace's other packages do (see \
-                 `hack::one_feature_set_for_the_app_and_the_rest`).",
-                differing.join("; ")
-            ));
-        }
+    Ok(())
+}
+
+/// On `platform` the app builds each dependency with the features the rest of the workspace does.
+fn one_feature_set(platform: &str) -> Result {
+    let features = |selection: &[&str]| -> Result<BTreeMap<String, BTreeSet<String>>> {
+        let edges = "normal,build,dev,no-proc-macro";
+        Ok(feature_sets(&tree(
+            selection,
+            platform,
+            edges,
+            "{p} [{f}]",
+        )?))
+    };
+    let app = features(&["-p", crate::members::APP])?;
+    let rest = features(&["--workspace", "--exclude", crate::members::APP])?;
+    if let differing @ [_, ..] = differing(&app, &rest).as_slice() {
+        return Err(format!(
+            "On {platform} the app builds {} with other features than the rest of the \
+             workspace, so each build rebuilds it and every crate above it, GPUI's too: \
+             enable only what the workspace's other packages do (see \
+             `hack::one_feature_set_for_the_app_and_the_rest`).",
+            differing.join("; ")
+        ));
     }
-    let metadata = metadata()?;
-    let source = |path: &str| std::fs::read_to_string(path).unwrap_or_default();
-    if let unnamed @ [_, ..] = unnamed(&metadata, source).as_slice() {
-        return Err(format!("{} {NAMED_HELP}", unnamed.join(", ")));
-    }
-    unkept(&hack_only(&metadata), &kept(&read(DEPENDABOT)?))
+    Ok(())
 }
 
 /// `hack`: writes everything `check` wants to follow the dependencies, so a crate update needs no

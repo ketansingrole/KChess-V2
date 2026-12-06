@@ -99,6 +99,7 @@ impl FollowingWatch {
 
     /// Tests only: look now. Answers the look's number, which `served` reaches once a look begun
     /// after this ask has finished.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn look_now(&self) -> u64 {
         let ticket = self.asked.fetch_add(1, Ordering::SeqCst) + 1;
         self.wake.notify_one();
@@ -106,6 +107,7 @@ impl FollowingWatch {
     }
 
     /// Tests only: the last look asked for that has finished.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn served(&self) -> u64 {
         self.served.load(Ordering::SeqCst)
     }

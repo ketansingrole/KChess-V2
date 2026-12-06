@@ -25,6 +25,8 @@ kchess-hack = { version = "0.1", path = "../kchess-hack" }
 packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-host/packaged"]
 
 [dev-dependencies]
+# The test host (`kchess_core_base::test_host`), which shipped builds leave out.
+kchess-core-base = { workspace = true, features = ["test-support"] }
 # The loopback HTTP fixture's request parsing and response heads
 # (`kchess-core-base/tests/support/loopback_http.rs`).
 kchess-testkit.workspace = true

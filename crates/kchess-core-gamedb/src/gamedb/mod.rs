@@ -495,11 +495,13 @@ impl GameDbService {
 
     /// Tests: "Your games" follows the games as they are now, without waiting for quiet; what the
     /// keeper has done once it has.
+    #[cfg(any(test, feature = "test-support"))]
     pub async fn settle_own(&self) -> own::Report {
         own::settle(&self.inner).await
     }
 
     /// Tests: the hold on the keeper's passes (`own::Held`).
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn own_hold(&self) -> &tokio::sync::watch::Sender<own::Held> {
         &self.inner.own.held

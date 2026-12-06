@@ -98,6 +98,7 @@ impl VoiceRecognizer {
     }
 
     /// Shorter bounds for model loading and for each request (tests).
+    #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn with_deadlines(mut self, startup: Duration, request: Duration) -> Self {
         self.startup_deadline = startup;
