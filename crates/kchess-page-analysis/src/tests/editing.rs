@@ -1,0 +1,172 @@
+//! Moving through a game and editing it as a person does: the step buttons and keys, a move
+//! clicked in the list, moves played on the board, the More menu's edits and their Undo, and
+//! a move's comment and annotation written under the list.
+
+use crate::game::tree::path_of;
+
+use super::{Board, GAME, open};
+
+/// The path of the line `moves`, in UCI.
+fn path(moves: &[&str]) -> String {
+    let moves: Vec<String> = moves.iter().map(|uci| (*uci).to_string()).collect();
+    path_of(&moves)
+}
+
+/// The step buttons walk the main line, each held back where it would go nowhere.
+#[gpui_kit::test]
+fn the_step_buttons_walk_the_main_line(cx: &mut gpui_kit::TestAppContext) {
+    let mut board = open(cx);
+    board.load(GAME);
+    assert_eq!(board.disabled("analysis-back"), Some(true), "at the start");
+    assert_eq!(board.disabled("analysis-start"), Some(true));
+    board.click("analysis-forward");
+    assert_eq!(board.san(), "e4");
+    board.click("analysis-end");
+    assert_eq!(board.san(), "Nc6");
+    assert_eq!(board.disabled("analysis-forward"), Some(true), "at the end");
+    assert_eq!(board.disabled("analysis-end"), Some(true));
+    board.click("analysis-back");
+    assert_eq!(board.san(), "Nf3");
+    board.click("analysis-start");
+    assert_eq!(board.san(), "");
+    board.click("analysis-flip");
+    assert_eq!(
+        board.read(|page| page.orientation_for_test()),
+        shakmaty::Color::Black
+    );
+}
+
+/// The arrow keys step, Shift and the arrows go into a variation and out of it, Home and End go
+/// to either end.
+#[gpui_kit::test]
+fn the_keys_step_through_the_tree(cx: &mut gpui_kit::TestAppContext) {
+    let mut board = open(cx);
+    board.load(GAME);
+    board.on_page(|page, window, cx| window.focus(&page.focus, cx));
+    board.press("right");
+    assert_eq!(board.san(), "e4");
+    board.press("right");
+    board.press("left");
+    board.press("shift-right");
+    assert_eq!(board.san(), "c5", "into the variation");
+    board.press("shift-left");
+    assert_eq!(board.san(), "e4", "back where it branched off");
+    board.press("end");
+    assert_eq!(board.san(), "Nc6");
+    board.press("home");
+    assert_eq!(board.san(), "");
+    board.press("f");
+    board.press("end");
+    board.press("delete");
+    assert_eq!(board.san(), "Nf3", "the last move deleted");
+    assert!(!board.pgn().contains("Nc6"));
+}
+
+/// A move clicked in the list is shown, a variation's too, and a comment clicked shows the move
+/// it is on.
+#[gpui_kit::test]
+fn a_move_or_comment_clicked_is_shown(cx: &mut gpui_kit::TestAppContext) {
+    let mut board = open(cx);
+    board.load(GAME);
+    let sidelined = path(&["e2e4", "c7c5", "g1f3"]);
+    board.click(format!("tree-{sidelined}"));
+    assert_eq!(board.read(|page| page.path.clone()), sidelined);
+    assert_eq!(board.san(), "Nf3");
+    let commented = path(&["e2e4", "e7e5", "g1f3"]);
+    board.click(format!("comment-{commented}"));
+    assert_eq!(board.read(|page| page.path.clone()), commented);
+    board.click(format!("tree-{}", path(&["e2e4"])));
+    assert_eq!(board.san(), "e4");
+}
+
+/// A move played where the game has one follows it; a new one starts a variation, which Make
+/// main line promotes; Undo and Redo, from the More menu, take each edit back and again.
+#[gpui_kit::test]
+fn the_more_menu_edits_the_tree_and_takes_edits_back(cx: &mut gpui_kit::TestAppContext) {
+    let mut board = open(cx);
+    board.load(GAME);
+    board.click("analysis-forward");
+    board.drag_square("e7", "e5", true);
+    assert_eq!(board.san(), "e5", "the game's move followed");
+    board.click("analysis-back");
+    board.drag_square("d7", "d5", true);
+    assert_eq!(board.san(), "d5", "a new variation");
+    assert!(board.pgn().contains("1. e4 e5"), "{}", board.pgn());
+    board.more("Make main line");
+    assert!(board.pgn().contains("1. e4 d5"), "{}", board.pgn());
+    board.more("Undo");
+    assert!(board.pgn().contains("1. e4 e5"), "{}", board.pgn());
+    board.more("Redo");
+    assert!(board.pgn().contains("1. e4 d5"), "{}", board.pgn());
+    board.more("Delete from here");
+    assert_eq!(board.san(), "e4");
+    assert!(!board.pgn().contains("d5"), "{}", board.pgn());
+    // The notice's Undo brings the moves back.
+    board.click("undo-delete-moves");
+    assert!(board.pgn().contains("d5"), "{}", board.pgn());
+    board.more("New analysis");
+    assert!(!board.pgn().contains("e4"), "{}", board.pgn());
+    assert_eq!(board.san(), "");
+}
+
+/// Typing a comment under the list writes it on the move shown and lists it; an annotation
+/// clicked is set on the move, replaced by another and taken off again.
+#[gpui_kit::test]
+fn a_comment_and_an_annotation_are_written_on_the_move(cx: &mut gpui_kit::TestAppContext) {
+    let mut board = open(cx);
+    board.load(GAME);
+    board.click("analysis-forward");
+    board.click("add-comment");
+    assert!(board.read(|page| page.notes.editing));
+    board.click_label("Comment on 1. e4");
+    board.type_text("Best by test");
+    assert!(
+        board.pgn().contains("e4 { Best by test }"),
+        "{}",
+        board.pgn()
+    );
+    assert!(board.shows_label("Best by test"), "listed under the move");
+    let at = path(&["e2e4"]);
+    board.click("glyph-1");
+    assert_eq!(board.read(|page| page.glyph_of(&at)), Some(1));
+    board.click("glyph-3");
+    assert_eq!(board.read(|page| page.glyph_of(&at)), Some(3), "replaced");
+    assert!(board.pgn().contains("e4 $3"), "{}", board.pgn());
+    board.click("glyph-3");
+    assert_eq!(board.read(|page| page.glyph_of(&at)), None, "taken off");
+    // Each annotation is a step to undo, and the comment typed letter by letter one more.
+    for _ in 0..3 {
+        board.more("Undo");
+    }
+    assert!(
+        board.pgn().contains("e4 { Best by test }"),
+        "{}",
+        board.pgn()
+    );
+    board.more("Undo");
+    assert!(!board.pgn().contains("Best by test"), "{}", board.pgn());
+}
+
+/// Copy FEN, Copy PGN and Copy line put the position, the game and the line shown on the
+/// clipboard.
+#[gpui_kit::test]
+fn the_copies_reach_the_clipboard(cx: &mut gpui_kit::TestAppContext) {
+    let mut board: Board = open(cx);
+    board.load(GAME);
+    board.click("analysis-forward");
+    let clipboard = |board: &mut Board| {
+        board.read_with(|_, cx| {
+            cx.read_from_clipboard()
+                .and_then(|item| item.text())
+                .unwrap_or_default()
+        })
+    };
+    board.more("Copy FEN");
+    assert_eq!(clipboard(&mut board), super::AFTER_E4);
+    board.more("Copy PGN");
+    assert!(clipboard(&mut board).contains("Develops"));
+    board.click("analysis-end");
+    board.more("Copy line");
+    let line = clipboard(&mut board);
+    assert!(line.contains("Nc6") && !line.contains("c5"), "{line}");
+}

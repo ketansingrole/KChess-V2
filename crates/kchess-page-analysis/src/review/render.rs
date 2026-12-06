@@ -5,6 +5,7 @@ use kchess_contracts::types::{ReviewCurrent, ReviewSource, StoredReview};
 use kchess_domain::review::{Classification, GameAnalysis, PhaseAccuracy};
 use std::collections::HashMap;
 
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -526,6 +527,7 @@ fn count_rows(
                             "count-{}-{side:?}",
                             kind.as_str()
                         )))
+                        .test_support()
                         .role(Role::Button)
                         .keyboard_focus(palette.primary)
                         .aria_label(format!("Next {title}: {count}"))

@@ -401,3 +401,161 @@ fn a_review_of_the_game_before_is_not_shown(cx: &mut gpui_kit::TestAppContext) {
     let (_, shown, first) = review_answered_on_the_next_game(cx, Ok(None));
     assert_ne!(shown, first);
 }
+
+// The page driven as a person would, by area: each opens it in a window of its own over the
+// scripted core (`Board`).
+mod editing;
+mod engine;
+mod import;
+mod links;
+mod lookups;
+mod opens;
+mod practice;
+mod review;
+mod study;
+
+/// The page in a window of its own, as the shell shows it, over a scripted core: what the
+/// tests in this module's files drive as a person would, and read as a screen reader would.
+pub(crate) struct Board(kchess_ui_board::testing::PageWindow<AnalysisPage>);
+
+impl std::ops::Deref for Board {
+    type Target = kchess_ui_board::testing::PageWindow<AnalysisPage>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Board {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+/// Stockfish found, as the core says on a profile that has it.
+fn stockfish(ready: bool) -> EngineStatus {
+    EngineStatus {
+        ready,
+        path: String::new(),
+        bundled: true,
+        managed: EngineManaged {
+            installed: false,
+            path: String::new(),
+            version: None,
+            bytes: 0,
+        },
+        can_download: false,
+        identity: ready.then(|| "stockfish".into()),
+    }
+}
+
+/// The page shown over a scripted core that keeps no session, finds Stockfish and keeps no
+/// positions to practise; `script` says what else the core answers before the page opens, and
+/// `library` the studies it starts with.
+pub(crate) fn open_board(
+    cx: &mut gpui_kit::TestAppContext,
+    library: kchess_contracts::types::Library,
+    script: impl FnOnce(&kchess_ui_app::scripted::Script),
+) -> Board {
+    let (mut app, scripted) = Started::scripted(cx);
+    scripted
+        .answer::<calls::Session>(None)
+        .answer::<calls::EngineStatus>(stockfish(true))
+        .answer::<calls::Mistakes>(Vec::new())
+        .answer::<calls::SetViewPreference>(())
+        .answer::<calls::StartAnalysis>(1)
+        .answer::<calls::StopAnalysis>(())
+        .answer::<calls::CloudEval>(None)
+        .answer::<calls::ReviewGet>(None);
+    script(&scripted);
+    app.with_window(|_, cx| {
+        kchess_ui_app::played::init(&library, cx);
+        kchess_ui_app::studies::init(&library, cx);
+        kchess_ui_app::reviews::init(cx);
+        kchess_ui_app::lichess_engines::init(cx);
+        kchess_ui_board::ai::init(cx);
+        crate::init(cx);
+    });
+    app.cx().run_until_parked();
+    let size = gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(1000.));
+    let driver = kchess_ui_board::testing::PageWindow::open(app, scripted, size, |window, cx| {
+        AnalysisPage::create(window, cx)
+    });
+    let mut board = Board(driver);
+    board.show();
+    board
+}
+
+/// `open_board` with no studies and nothing else scripted.
+pub(crate) fn open(cx: &mut gpui_kit::TestAppContext) -> Board {
+    open_board(cx, Default::default(), |_| {})
+}
+
+impl Board {
+    /// Work on the page and let what it started run.
+    pub(crate) fn act<R>(
+        &mut self,
+        work: impl FnOnce(&mut AnalysisPage, &mut gpui_kit::Context<AnalysisPage>) -> R,
+    ) -> R {
+        self.on_page(|page, _, cx| work(page, cx))
+    }
+
+    /// The game on the board, as its PGN.
+    pub(crate) fn pgn(&mut self) -> String {
+        self.read(|page| page.pgn())
+    }
+
+    /// The move shown, by its SAN ("" at the start).
+    pub(crate) fn san(&mut self) -> String {
+        self.read(|page| page.node().san.clone())
+    }
+
+    pub(crate) fn fen(&mut self) -> String {
+        self.read(|page| page.shown_fen())
+    }
+
+    /// Load `pgn` on the board, as an import does.
+    pub(crate) fn load(&mut self, pgn: &str) {
+        let pgn = pgn.to_string();
+        self.act(move |page, cx| assert!(page.load_pgn(&pgn, cx), "{pgn}"));
+    }
+
+    pub(crate) fn dialog_open(&mut self) -> bool {
+        use gpui_kit::component::WindowExt as _;
+        self.drawn(|window, cx| window.has_active_dialog(cx))
+    }
+
+    /// Let a dialog's or a menu's closing animation end.
+    pub(crate) fn after_animations(&mut self) {
+        self.wait(std::time::Duration::from_secs(1));
+    }
+
+    /// Open the More menu and choose `item`.
+    pub(crate) fn more(&mut self, item: &str) {
+        self.click("analysis-more");
+        self.click_label(item);
+        self.after_animations();
+    }
+
+    /// Every accessible name drawn.
+    pub(crate) fn labels(&mut self) -> Vec<String> {
+        use gpui_kit::test::TestQueryExt as _;
+        self.drawn(|window, _| {
+            window
+                .elements()
+                .iter()
+                .filter_map(|element| element.label().map(str::to_string))
+                .collect()
+        })
+    }
+
+    /// The core is told `event`, as it tells every window.
+    pub(crate) fn core_event(&mut self, event: kchess_contracts::CoreEvent) {
+        self.in_window(move |_, cx| {
+            let events = cx.global::<kchess_ui_app::core::AppCore>().events.clone();
+            events.update(cx, |_, cx| {
+                cx.emit(kchess_ui_app::core::ClientEvent::Event(event))
+            });
+        });
+    }
+}
