@@ -20,12 +20,48 @@ const FLOORS: [(&str, f64); 3] = [("lines", 95.0), ("regions", 93.0), ("function
 
 /// Coverage floors for the app's UI crates (`members::ui`) under their own tests, which CI's
 /// `gpui` job measures on Linux (`ui-tests`): whole percentages rounded down from the totals of
-/// `cargo llvm-cov` over their own tests (2026-12-05, Linux: lines 50.53%, regions 54.55%,
-/// functions 52.39%; first measured that day at 42.71%, 47.07% and 45.48%, before the pages of
-/// practice, analysis and Over the board, then the lowest at 19–24% of lines, had their handlers
-/// tested). Their views are checked by the app's end-to-end suite, which this leaves out; these
-/// hold their own tests, of the logic beside the views, from rotting. Ratchet them as `FLOORS`.
-const UI_FLOORS: [(&str, f64); 3] = [("lines", 50.0), ("regions", 54.0), ("functions", 52.0)];
+/// `cargo llvm-cov` over their own tests (2026-12-06, Linux: lines 58.92%, regions 60.82%,
+/// functions 59.49% on main, the same within 0.3 in its three green runs that morning and in a
+/// local run; 2026-12-05's floors were 50/54/52, and the first measurement that day 42.71%,
+/// 47.07% and 45.48%, before the pages of practice, analysis and Over the board, then the lowest
+/// at 19–24% of lines, had their handlers tested). Their views are checked by the app's
+/// end-to-end suite, which this leaves out; these hold their own tests, of the logic beside the
+/// views, from rotting. Ratchet them as `FLOORS`.
+const UI_FLOORS: [(&str, f64); 3] = [("lines", 58.0), ("regions", 60.0), ("functions", 59.0)];
+
+/// Each UI crate's own floor of lines covered, so one crate's lost tests cannot hide behind the
+/// others' in the total: a point under what it measured on 2026-12-06 (the same run as
+/// `UI_FLOORS`), which leaves room for a run's noise and none for a page's tests to go. Every UI
+/// crate has one (`every_ui_crate_has_a_floor_of_its_own`). Ratchet each as its tests grow.
+const UI_CRATE_FLOORS: [(&str, f64); 27] = [
+    ("kchess-page-analysis", 42.0),
+    ("kchess-page-books", 90.0),
+    ("kchess-page-computer", 75.0),
+    ("kchess-page-database", 30.0),
+    ("kchess-page-editor", 84.0),
+    ("kchess-page-friends", 90.0),
+    ("kchess-page-history", 33.0),
+    ("kchess-page-home", 42.0),
+    ("kchess-page-insights", 83.0),
+    ("kchess-page-local", 46.0),
+    ("kchess-page-online", 18.0),
+    ("kchess-page-openings", 88.0),
+    ("kchess-page-players", 87.0),
+    ("kchess-page-practice", 43.0),
+    ("kchess-page-puzzles", 55.0),
+    ("kchess-page-settings", 56.0),
+    ("kchess-page-studies", 34.0),
+    ("kchess-page-teams", 88.0),
+    ("kchess-page-tournaments", 74.0),
+    ("kchess-page-watch", 35.0),
+    ("kchess-ui", 86.0),
+    ("kchess-ui-app", 84.0),
+    ("kchess-ui-audio", 59.0),
+    ("kchess-ui-board", 72.0),
+    ("kchess-ui-explorer", 39.0),
+    ("kchess-ui-nav", 74.0),
+    ("kchess-ui-reader", 75.0),
+];
 
 fn step(name: &str, work: impl FnOnce() -> Result) -> Result {
     say(&format!("Checking {name}…"));
@@ -291,6 +327,8 @@ struct Gate {
     /// `cargo llvm-cov`'s package arguments.
     packages: fn() -> Vec<&'static str>,
     floors: [(&'static str, f64); 3],
+    /// Each crate's own floor of lines covered, by package name.
+    crate_floors: &'static [(&'static str, f64)],
     report: &'static str,
 }
 
@@ -300,6 +338,7 @@ const WORKSPACE: Gate = Gate {
     name: "Rust",
     packages: covered_packages,
     floors: FLOORS,
+    crate_floors: &[],
     report: "summary.json",
 };
 
@@ -309,6 +348,7 @@ const UI: Gate = Gate {
     name: "UI crates'",
     packages: ui_packages,
     floors: UI_FLOORS,
+    crate_floors: &UI_CRATE_FLOORS,
     report: "ui-summary.json",
 };
 
@@ -374,8 +414,14 @@ fn coverage(gate: &Gate) -> Result {
     let text = std::fs::read_to_string(&report).map_err(|cause| cause.to_string())?;
     let summary: serde_json::Value =
         serde_json::from_str(&text).map_err(|cause| cause.to_string())?;
-    let (measured, below) = against_floors(&summary["data"][0]["totals"], &gate.floors)?;
+    let (measured, mut below) = against_floors(&summary["data"][0]["totals"], &gate.floors)?;
     say(&format!("{} coverage: {}.", gate.name, measured.join(", ")));
+    let (crates, crates_below) =
+        crates_against_floors(&summary["data"][0]["files"], gate.crate_floors)?;
+    if !crates.is_empty() {
+        say(&format!("Each crate's lines: {}.", crates.join(", ")));
+    }
+    below.extend(crates_below);
     if below.is_empty() {
         Ok(())
     } else {
@@ -398,6 +444,49 @@ fn against_floors(
         if percent < *floor {
             below.push(format!(
                 "{metric} coverage {percent:.2}% is below the {floor}% floor"
+            ));
+        }
+    }
+    Ok((measured, below))
+}
+
+/// The lines covered of each crate in `floors`, summed over its files under `crates/<name>/` in
+/// the report, as `name 12.34%`, and those below their floors; a crate with a floor and no files
+/// in the report is refused. CI's log lists them all, so a floor is ratcheted from CI's own run.
+fn crates_against_floors(
+    files: &serde_json::Value,
+    floors: &[(&str, f64)],
+) -> Result<(Vec<String>, Vec<String>)> {
+    let mut lines = std::collections::BTreeMap::<&str, (u64, u64)>::new();
+    for file in files.as_array().map(Vec::as_slice).unwrap_or_default() {
+        let name = file["filename"]
+            .as_str()
+            .unwrap_or_default()
+            .replace('\\', "/");
+        let Some((package, _)) = floors
+            .iter()
+            .find(|(package, _)| name.contains(&format!("/crates/{package}/")))
+        else {
+            continue;
+        };
+        let summary = &file["summary"]["lines"];
+        let entry = lines.entry(package).or_default();
+        entry.0 += summary["covered"].as_u64().unwrap_or_default();
+        entry.1 += summary["count"].as_u64().unwrap_or_default();
+    }
+    let mut measured = Vec::new();
+    let mut below = Vec::new();
+    for (package, floor) in floors {
+        let (covered, count) = lines
+            .get(package)
+            .copied()
+            .filter(|(_, count)| *count > 0)
+            .ok_or_else(|| format!("The coverage report has no lines of {package}."))?;
+        let percent = 100.0 * covered as f64 / count as f64;
+        measured.push(format!("{package} {percent:.2}%"));
+        if percent < *floor {
+            below.push(format!(
+                "{package}'s line coverage {percent:.2}% is below its {floor}% floor"
             ));
         }
     }
@@ -1801,7 +1890,7 @@ checksum = "aa"
         assert_ne!(UI.report, WORKSPACE.report);
         assert_eq!(
             UI.floors,
-            [("lines", 50.0), ("regions", 54.0), ("functions", 52.0)]
+            [("lines", 58.0), ("regions", 60.0), ("functions", 59.0)]
         );
         let packages = (UI.packages)();
         let args = coverage_args(true, &packages, "ui.json");
@@ -1837,6 +1926,44 @@ checksum = "aa"
         );
         assert_eq!(below, ["regions coverage 58.99% is below the 59% floor"]);
         assert!(against_floors(&serde_json::json!({}), &floors).is_err());
+    }
+
+    /// Each UI crate has a floor of its own, and only they do: a new UI crate names its floor.
+    #[test]
+    fn every_ui_crate_has_a_floor_of_its_own() {
+        let mut floored: Vec<_> = UI
+            .crate_floors
+            .iter()
+            .map(|(package, _)| *package)
+            .collect();
+        let mut ui: Vec<_> = members::ui().collect();
+        floored.sort_unstable();
+        ui.sort_unstable();
+        assert_eq!(floored, ui);
+        assert!(WORKSPACE.crate_floors.is_empty());
+    }
+
+    /// A crate's lines are summed over its files, wherever the checkout is and on Windows too;
+    /// one below its floor fails, and one with no files in the report is refused.
+    #[test]
+    fn each_crate_is_held_to_its_own_floor() {
+        let file = |name: &str, covered: u64, count: u64| serde_json::json!({"filename": name, "summary": {"lines": {"covered": covered, "count": count}}});
+        let files = serde_json::json!([
+            file("/w/KChess-V2/crates/kchess-page-a/src/lib.rs", 30, 100),
+            file("C:\\w\\crates\\kchess-page-a\\src\\b.rs", 10, 100),
+            file("/w/crates/kchess-page-ab/src/lib.rs", 90, 100),
+            file("/w/crates/kchess-other/src/lib.rs", 0, 100),
+        ]);
+        let floors = [("kchess-page-a", 20.0), ("kchess-page-ab", 91.0)];
+        let (measured, below) = crates_against_floors(&files, &floors).unwrap();
+        assert_eq!(measured, ["kchess-page-a 20.00%", "kchess-page-ab 90.00%"]);
+        assert_eq!(
+            below,
+            ["kchess-page-ab's line coverage 90.00% is below its 91% floor"]
+        );
+        let (_, below) = crates_against_floors(&files, &[("kchess-page-a", 21.0)]).unwrap();
+        assert_eq!(below.len(), 1);
+        assert!(crates_against_floors(&files, &[("kchess-missing", 1.0)]).is_err());
     }
 
     /// A scratch repository with xtask's packaging sources: `package/` names a module by path,
