@@ -90,6 +90,8 @@ crates/
   kchess-recognise/      A picture of a chess diagram to its position, on this computer alone
   kchess-books/          A chess book's pages: a PDF opened and each page drawn, on this computer
   kchess-testkit/        The loopback HTTP/1.1 server the tests' and xtask's stand-ins answer through
+  kchess-core-testkit/   What the core crates' tests share (loopback server, wire recordings, host,
+                         store, Lichess fixtures, engine surroundings); only a dev-dependency
   kchess-standin/        The stand-in Lichess the app's end-to-end tests and `cargo xtask bench` sign in to
   kchess-hack/           The workspace hack (`cargo hakari`): one feature set for every dependency
 tooling/xtask/           `cargo xtask`: checks, the pre-push hook, release versions, packaging
@@ -107,6 +109,7 @@ One Cargo workspace, one `Cargo.lock`, one version (the release, in `[workspace.
 | Layer | Name | Examples |
 | --- | --- | --- |
 | The headless core | `kchess-core`, `kchess-core-*` | `kchess-core-store`, `kchess-core-lichess` |
+| What the core's tests share (only a dev-dependency, `Role::TestSupport`) | `kchess-core-testkit` | |
 | What every page builds on (GPUI) | `kchess-ui`, `kchess-ui-*` | `kchess-ui-app`, `kchess-ui-board`, `kchess-ui-nav` |
 | One page (GPUI) | `kchess-page-*` | `kchess-page-puzzles`, `kchess-page-database` |
 | Anything else | `kchess-<what it is>` | `kchess-domain`, `kchess-contracts`, `kchess-service` |

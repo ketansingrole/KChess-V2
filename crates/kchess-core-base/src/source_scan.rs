@@ -2,9 +2,14 @@
 //! its scope (`tasks`), a clock other than the one tests can stop (`time`), a network that is not
 //! its host's or a body read without a limit (`net`). They read every crate of the core: this
 //! one, `kchess-core` and the services between them (`kchess-core-*`), found by name so a crate
-//! split off later is read too.
+//! split off later is read too. Not the core's tests' helpers (`kchess-core-testkit`): test code,
+//! which only tests link, as the crates' own `tests` folders are.
 
 use std::path::Path;
+
+/// The crate the core's crates' tests share helpers through: a test helper serves loopback
+/// fixtures with `tokio::spawn`, waits on std's clock and locks by hand, as the tests do.
+const TESTS_HELPERS: &str = "kchess-core-testkit";
 
 /// A source's lines up to its test module, whichever line endings its checkout has.
 pub(crate) fn before_tests(text: &str) -> Vec<&str> {
@@ -16,7 +21,7 @@ pub(crate) fn before_tests(text: &str) -> Vec<&str> {
 }
 
 /// The source folders of the core's crates: every `kchess-core` and `kchess-core-*` beside this
-/// one.
+/// one, but the tests' helpers (`TESTS_HELPERS`).
 pub(crate) fn core_sources() -> Vec<std::path::PathBuf> {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -25,10 +30,9 @@ pub(crate) fn core_sources() -> Vec<std::path::PathBuf> {
         .expect("the crates")
         .filter_map(|entry| entry.ok())
         .filter(|entry| {
-            entry
-                .file_name()
-                .to_str()
-                .is_some_and(|name| name == "kchess-core" || name.starts_with("kchess-core-"))
+            entry.file_name().to_str().is_some_and(|name| {
+                (name == "kchess-core" || name.starts_with("kchess-core-")) && name != TESTS_HELPERS
+            })
         })
         .map(|entry| entry.path().join("src"))
         .filter(|src| src.is_dir())
@@ -146,5 +150,6 @@ mod tests {
         ] {
             assert!(names.iter().any(|found| found == name), "{name}: {names:?}");
         }
+        assert!(!names.iter().any(|found| found == super::TESTS_HELPERS));
     }
 }

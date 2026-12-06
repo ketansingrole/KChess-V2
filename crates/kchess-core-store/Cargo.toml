@@ -40,6 +40,8 @@ kchess-core-store = { workspace = true, features = ["test-support"] }
 kchess-core-base = { workspace = true, features = ["test-support"] }
 tokio = { version = "1", features = ["test-util"] }
 kchess-testkit.workspace = true
+# The tests' host and the profile (`host`, `store`), which `kchess-core`'s tests share.
+kchess-core-testkit = { workspace = true, features = ["store"] }
 
 [lints]
 workspace = true

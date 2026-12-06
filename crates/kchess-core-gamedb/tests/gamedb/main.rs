@@ -2,9 +2,8 @@
 //! they ran in `kchess-core`'s, so an edit here rebuilt the whole core before they could run.
 //! What starts a `Core` stays in `kchess-core`'s tests.
 
-// The tests' host lives with the store's tests, which share it.
-#[path = "../../../kchess-core-store/tests/support/host.rs"]
-mod support;
+// The tests' host, which the other core crates' tests share (`kchess-core-testkit`).
+use kchess_core_testkit::host as support;
 
 mod gamedb_explore_scale;
 mod gamedb_scale;

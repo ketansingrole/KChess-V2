@@ -2,7 +2,6 @@
 //! duties are here too: the one-time import of an earlier profile runs before each call, its plaintext tokens are encrypted with the fake secret store, and login
 //! and token calls check the OS encryption and the logout race. The fake store "encrypts" by
 //! prefixing `enc:`, so a test can see the stored ciphertext without a keychain.
-#![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -18,7 +17,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 
-use super::Recording;
+use crate::host::Recording;
 
 pub const ENCRYPTED_PREFIX: &str = "enc:";
 

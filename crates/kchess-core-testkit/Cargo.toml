@@ -1,0 +1,42 @@
+[package]
+name = "kchess-core-testkit"
+description = "What the core crates' integration tests share: the scripted loopback HTTP server, the wire recordings' check, the tests' host and waits, the store's profile, the Lichess fixtures and the engine services' surroundings. Only ever a dev-dependency."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Each crate's tests turn on what they use, so a crate's tests build none of the services over it:
+# the store's tests build no Lichess service, the engines' none either (`boundaries`' `APART`).
+[features]
+# The store's profile (`store`).
+store = ["dep:kchess-contracts", "dep:kchess-core-store", "dep:rusqlite", "dep:tempfile"]
+# The Lichess fixtures (`lichess_http`): a recording host, the in-memory store and tokens.
+lichess = ["store", "dep:kchess-core-lichess", "dep:futures-util", "dep:reqwest", "dep:tokio-util"]
+# The engine services' surroundings (`engines`): the scripted engine's commands and the review
+# queue's profile.
+engine = ["store", "dep:kchess-core-engine", "dep:futures-util"]
+
+[dependencies]
+# The test host (`kchess_core_base::test_host`) and the loopback connections' close.
+kchess-core-base = { workspace = true, features = ["test-support"] }
+# `KCHESS_WRITE_WIRE` (`wire`) and the engine paths (`engines`), as a test sets them in memory too.
+kchess-host.workspace = true
+# The loopback fixture's request parsing and response heads (`loopback_http`).
+kchess-testkit.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "process", "net"] }
+kchess-contracts = { workspace = true, optional = true }
+kchess-core-store = { workspace = true, optional = true }
+kchess-core-lichess = { workspace = true, optional = true }
+kchess-core-engine = { workspace = true, optional = true }
+rusqlite = { version = "0.43", features = ["bundled", "hooks"], optional = true }
+tempfile = { version = "3", optional = true }
+futures-util = { version = "0.3", optional = true }
+tokio-util = { version = "0.7", features = ["rt"], optional = true }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "json", "form", "http2", "gzip"], optional = true }
+kchess-hack = { version = "0.1", path = "../kchess-hack" }
+
+[lints]
+workspace = true

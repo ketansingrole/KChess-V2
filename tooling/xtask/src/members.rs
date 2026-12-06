@@ -28,6 +28,11 @@ pub enum Role {
     /// This tooling and the stand-in Lichess it shares with the app's tests (`kchess-standin`),
     /// checked by running them.
     Tooling,
+    /// A library only tests link (`kchess-core-testkit`, what the core crates' tests share): only
+    /// ever a dev-dependency (`dependencies`), so nothing shipped builds it, and checked by the
+    /// tests that use it. It takes the prefix of the layer whose tests it serves, and fails the
+    /// test that called it with `expect`, as test code does.
+    TestSupport,
     /// The workspace hack (`crates/kchess-hack`): every member depends on it only so their
     /// dependencies build with one feature set; nothing ships its own dependencies.
     Hack,
@@ -70,7 +75,7 @@ pub const APP_SOURCES: [&str; 29] = [
     "crates/kchess-page-watch/src",
 ];
 
-const ROLES: [(&str, Role); 39] = [
+const ROLES: [(&str, Role); 40] = [
     (APP, Role::App),
     ("kchess-ui", Role::Ui),
     ("kchess-ui-app", Role::Ui),
@@ -109,6 +114,7 @@ const ROLES: [(&str, Role); 39] = [
     ("kchess-voice", Role::Program),
     ("xtask", Role::Tooling),
     ("kchess-standin", Role::Tooling),
+    ("kchess-core-testkit", Role::TestSupport),
     ("kchess-hack", Role::Hack),
 ];
 
@@ -131,11 +137,27 @@ pub fn shipped() -> impl Iterator<Item = &'static str> {
 }
 
 /// The members outside the coverage totals: the app's views (its own and its UI crates') are
-/// checked by its end-to-end suite, and this tooling by running it. Their tests still run.
+/// checked by its end-to-end suite, this tooling by running it, and the tests' own helpers by the
+/// tests that use them. Their tests still run.
 pub fn uncovered() -> impl Iterator<Item = &'static str> {
     ROLES
         .iter()
-        .filter(|(_, role)| matches!(role, Role::App | Role::Ui | Role::Page | Role::Tooling))
+        .filter(|(_, role)| {
+            matches!(
+                role,
+                Role::App | Role::Ui | Role::Page | Role::Tooling | Role::TestSupport
+            )
+        })
+        .map(|(name, _)| *name)
+}
+
+/// The members only tests link (`Role::TestSupport`): `dependencies` holds every other member to
+/// naming them only as a dev-dependency.
+#[cfg(test)]
+pub fn test_support() -> impl Iterator<Item = &'static str> {
+    ROLES
+        .iter()
+        .filter(|(_, role)| *role == Role::TestSupport)
         .map(|(name, _)| *name)
 }
 
@@ -182,6 +204,8 @@ mod tests {
             Role::Ui => ui,
             Role::Page => page && name != "kchess-page",
             Role::Library => !ui && !page,
+            // The tests' helpers of a layer take its prefix: the core's are `kchess-core-testkit`.
+            Role::TestSupport => !ui && !page && name.ends_with("-testkit"),
             Role::App | Role::Program | Role::AppLibrary | Role::Tooling | Role::Hack => {
                 !ui && !page && !core
             }
@@ -199,7 +223,7 @@ mod tests {
         assert_eq!(role("kchess-core"), Role::Library);
         assert!(headless("kchess-core") && headless("kchess-cli"));
         assert!(!headless(APP) && !headless("xtask") && !headless("kchess-hack"));
-        assert!(!headless("kchess-standin"));
+        assert!(!headless("kchess-standin") && !headless("kchess-core-testkit"));
         assert!(
             !headless("kchess-ui") && !headless("kchess-ui-app") && !headless("kchess-ui-board")
         );
@@ -260,9 +284,11 @@ mod tests {
                 "kchess-page-tournaments",
                 "kchess-page-watch",
                 "xtask",
-                "kchess-standin"
+                "kchess-standin",
+                "kchess-core-testkit"
             ]
         );
+        assert_eq!(test_support().collect::<Vec<_>>(), ["kchess-core-testkit"]);
         assert_eq!(
             ui().collect::<Vec<_>>(),
             [
@@ -336,6 +362,10 @@ mod tests {
         assert!(!name_fits("kchess-core-ui", Role::Program));
         assert!(!name_fits("kchess-core-tray", Role::AppLibrary));
         assert!(name_fits("kchess-uikit", Role::Library) && !name_fits("kchess-uikit", Role::Ui));
+        // The tests' helpers of the core take its prefix, and say what they are.
+        assert!(name_fits("kchess-core-testkit", Role::TestSupport));
+        assert!(!name_fits("kchess-core-store", Role::TestSupport));
+        assert!(!name_fits("kchess-ui-testkit", Role::TestSupport));
     }
 
     /// Each crate's folder is its package's name (`crates/<name>`), so a crate is found by its name.
