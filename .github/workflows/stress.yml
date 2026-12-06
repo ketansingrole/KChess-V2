@@ -25,6 +25,9 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    # Twice the slowest green run: a branch's Windows run, 39 minutes (2026-12-03); main's nightly
+    # Windows run takes 24 to 34. A larger `count` needs a longer limit.
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -56,6 +59,8 @@ jobs:
     needs: [stress]
     if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
+    # Its slowest green run took a few seconds.
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write

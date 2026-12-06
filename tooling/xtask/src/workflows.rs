@@ -1,6 +1,6 @@
 //! Checks of the workflows and the repository's own actions (`.github/`): every bash step
-//! parses and every file is valid YAML. `check-fast` runs them for a change to one
-//! (`check::scope_of`).
+//! parses, every file is valid YAML and every job has a time limit. `check-fast` runs them for a
+//! change to one (`check::scope_of`).
 
 /// Each workflow step's shell script that runs on bash, with its line: every step of a
 /// workflow that never runs on Windows, and elsewhere those that say `shell: bash` (a Windows
@@ -212,6 +212,72 @@ jobs:
             path.display()
         );
     }
+}
+
+/// The jobs of `workflow` with no time limit, by name: those without a `timeout-minutes` of a
+/// positive number or an expression. A job that calls a reusable workflow (`uses:`) may not have
+/// one; the called workflow's own jobs do.
+fn jobs_without_a_time_limit(workflow: &yaml_rust2::Yaml) -> Vec<String> {
+    use yaml_rust2::Yaml;
+    let Some(jobs) = workflow["jobs"].as_hash() else {
+        return Vec::new();
+    };
+    jobs.iter()
+        .filter(|(_, job)| job["uses"].is_badvalue())
+        .filter(|(_, job)| match &job["timeout-minutes"] {
+            Yaml::Integer(minutes) => *minutes <= 0,
+            Yaml::Real(minutes) => minutes.parse::<f64>().is_ok_and(|minutes| minutes <= 0.0),
+            Yaml::String(expression) => !expression.trim_start().starts_with("${{"),
+            _ => true,
+        })
+        .map(|(name, _)| name.as_str().unwrap_or_default().to_string())
+        .collect()
+}
+
+/// 2026-12-06: 17 jobs in ten workflows had no `timeout-minutes`, so a hung one held its runner
+/// for GitHub's six hours. Every job has a limit, about twice its slowest green run (AGENTS.md).
+#[test]
+fn every_job_has_a_time_limit() {
+    let parse = |text: &str| {
+        yaml_rust2::YamlLoader::load_from_str(text)
+            .unwrap()
+            .remove(0)
+    };
+    let sample = parse(
+        "jobs:
+  limited:
+    runs-on: x
+    timeout-minutes: 10
+  computed:
+    runs-on: x
+    timeout-minutes: ${{ inputs.minutes }}
+  unlimited:
+    runs-on: x
+  zero:
+    runs-on: x
+    timeout-minutes: 0
+  reusable:
+    uses: ./.github/workflows/other.yml
+",
+    );
+    assert_eq!(jobs_without_a_time_limit(&sample), ["unlimited", "zero"]);
+    let workflows = crate::util::root().join(".github/workflows");
+    let mut checked = 0;
+    for path in workflow_files()
+        .into_iter()
+        .filter(|path| path.starts_with(&workflows))
+    {
+        let workflow = parse(&std::fs::read_to_string(&path).unwrap());
+        let unlimited = jobs_without_a_time_limit(&workflow);
+        assert!(
+            unlimited.is_empty(),
+            "{} has jobs without `timeout-minutes`: {unlimited:?}; give each about twice its \
+             slowest green run",
+            path.display()
+        );
+        checked += workflow["jobs"].as_hash().map_or(0, |jobs| jobs.len());
+    }
+    assert!(checked > 30, "only {checked} jobs found");
 }
 
 /// The `rust-cache` steps of `yaml`, by their path from the root.
