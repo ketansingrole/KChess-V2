@@ -163,6 +163,7 @@ fn opened(path: &Path, flags: OpenFlags) -> Result<Connection> {
 }
 
 /// The file to search: read-only, so a search can never change it.
+#[doc(hidden)]
 pub fn open_read(path: &Path) -> Result<Connection> {
     let db = opened(
         path,
@@ -176,6 +177,7 @@ pub fn open_read(path: &Path) -> Result<Connection> {
 
 /// Brings a file an older release wrote up to this one's schema, so that what its readers
 /// expect is there; a file already current is only read.
+#[doc(hidden)]
 pub fn upgrade(path: &Path) -> Result<()> {
     let db = opened(
         path,

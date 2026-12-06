@@ -639,6 +639,7 @@ fn standing_of(row: &RawStanding) -> TournamentStanding {
 
 /// The featured game, the games in progress, the podium and the totals of an
 /// arena. The schema is checked as one: when any part is unreadable, none of them is kept.
+#[doc(hidden)]
 pub fn arena_extras(raw: &Value) -> TournamentExtras {
     let Some(extras) = read::<RawExtras>(raw) else {
         return TournamentExtras::default();
@@ -1139,6 +1140,7 @@ pub async fn leave_tournament(
 
 /// The form fields of an arena to create. An unset field is left out,
 /// and a start date replaces the wait.
+#[doc(hidden)]
 pub fn arena_form(arena: &NewArena) -> Vec<(&'static str, String)> {
     let mut form: Vec<(&'static str, String)> = Vec::new();
     if let Some(name) = arena.name.as_deref().filter(|name| !name.is_empty()) {

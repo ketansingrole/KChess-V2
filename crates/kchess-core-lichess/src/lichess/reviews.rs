@@ -86,6 +86,7 @@ struct RawGame {
 /// Lichess's computer analysis of a game, as a review (scores from
 /// White's side, its labels and accuracy). None when the game is unfinished, has no analysis,
 /// or is a variant reviews cannot replay.
+#[doc(hidden)]
 pub fn review_from_lichess(raw: &Value) -> Option<StoredReview> {
     let game: RawGame = read(raw)?;
     if records::games::is_game_in_progress(game.status.as_ref()) {

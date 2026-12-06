@@ -44,6 +44,7 @@ const INITIAL_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 
 const WARM_IDLE: Duration = Duration::from_secs(120);
 
 /// The random source for the weakest levels' random moves; tests replace it.
+#[doc(hidden)]
 pub type RandomSource = Arc<dyn Fn() -> f64 + Send + Sync>;
 
 /// `EngineLevelInfo` for the level asked for.
@@ -157,6 +158,7 @@ impl Search {
     }
 
     /// `new` with the random source for the weakest levels' random moves replaced.
+    #[doc(hidden)]
     pub fn with_random(ctx: EngineContext, random: RandomSource) -> Search {
         Search {
             shared: Arc::new(Shared {
@@ -187,6 +189,7 @@ impl Search {
 
     /// Supersedes every search (settings, a live game, closing); with `close`, also ends the warm
     /// engine and its idle timer.
+    #[doc(hidden)]
     pub fn stop_engine(&self, close: bool) {
         let mut state = lock(&self.shared.state);
         state.generation += 1;
@@ -214,6 +217,7 @@ impl Search {
     }
 
     /// A search runs, or a move was computed within `within_ms`.
+    #[doc(hidden)]
     pub fn computer_playing(&self, within_ms: i64) -> bool {
         let state = lock(&self.shared.state);
         computer_playing(
@@ -228,6 +232,7 @@ impl Search {
     /// moves reach, at the level's strength. Invalid input is refused at once; otherwise the
     /// search supersedes the one the same connection asked for, and waits its turn in line
     /// behind other connections' searches.
+    #[doc(hidden)]
     pub fn best_move(
         &self,
         moves: Value,
@@ -241,6 +246,7 @@ impl Search {
 
     /// The engine's best move at full strength from the position the moves reach, with its
     /// score for the side to move. In line, superseded and stopped as `best_move` is.
+    #[doc(hidden)]
     pub fn best_line(
         &self,
         moves: Value,
@@ -253,6 +259,7 @@ impl Search {
     /// The move people rated `rating` would play from the position the moves reach: one search
     /// of `human::LINES` lines at full strength, for the rating's time (or `movetime`), and one
     /// of them drawn as they would choose it. In line, superseded and stopped as `best_move` is.
+    #[doc(hidden)]
     pub fn human_move(
         &self,
         moves: Value,

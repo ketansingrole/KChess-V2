@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use kchess_core::connection::ClientInfo;
-use kchess_core::test_host::TestHost;
 use kchess_core::{Config, Core};
+use kchess_core_base::test_host::TestHost;
 use serde_json::json;
 
 /// The scripted helper, `kchess-core-voice`'s, built once per test run.

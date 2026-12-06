@@ -15,6 +15,7 @@ use kchess_contracts::error::Result;
 
 /// Who holds the engine budget. A higher priority preempts a lower one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[doc(hidden)]
 pub enum Priority {
     Review,
     Analysis,
@@ -23,6 +24,7 @@ pub enum Priority {
 
 /// Whether the machine runs on battery power. `refresh` runs before every lease and must not
 /// wait for the answer: the lease uses the latest reading.
+#[doc(hidden)]
 pub trait Power: Send + Sync {
     fn on_battery(&self) -> bool;
     fn refresh(&self) {}
@@ -106,6 +108,7 @@ impl Scheduler {
     /// Waits for the lease. A higher priority cancels the active lease's `token` at once, which
     /// stops its search. Cancelling `token` while waiting removes the waiter and reports
     /// `search_cancelled()`.
+    #[doc(hidden)]
     pub async fn acquire(&self, priority: Priority, token: &CancellationToken) -> Result<Lease> {
         if token.is_cancelled() {
             return Err(search_cancelled());
@@ -143,6 +146,7 @@ impl Scheduler {
 
     /// Runs `work` while holding the lease. The lease is a guard owned by this future, so it is
     /// released on success, failure, cancellation and panic alike.
+    #[doc(hidden)]
     pub async fn with_lease<T>(
         &self,
         priority: Priority,

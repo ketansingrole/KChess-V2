@@ -209,6 +209,7 @@ impl OnlineSession {
 
     /// Sets the hook run before each state is reported, given whether a live game is in progress
     /// and whether assistance is blocked (see `Inner::state_hook`).
+    #[doc(hidden)]
     pub fn set_state_hook(&self, hook: Arc<dyn Fn(bool, bool) + Send + Sync>) {
         *crate::tasks::lock(&self.inner.state_hook) = Some(hook);
     }

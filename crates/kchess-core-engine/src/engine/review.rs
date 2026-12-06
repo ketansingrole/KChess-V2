@@ -88,6 +88,7 @@ const REVIEW_LIMIT: usize = 300;
 
 /// The reviews in `kchess.db`, through the one shared connection.
 #[derive(Clone)]
+#[doc(hidden)]
 pub struct ReviewStore(Arc<Database>);
 
 pub(crate) fn parse<T: serde::de::DeserializeOwned>(value: Value) -> Result<T> {
@@ -139,6 +140,7 @@ impl ReviewStore {
 
     /// Marks these games as looked up on Lichess, unless `current` no longer holds once the
     /// database admits the write. Whether they were marked.
+    #[doc(hidden)]
     pub async fn mark_checked_if(
         &self,
         ids: &[String],
@@ -161,6 +163,7 @@ impl ReviewStore {
 
     /// Finished games of these accounts with no finished review, newest first, played after
     /// `since` (ms).
+    #[doc(hidden)]
     pub async fn games_to_review(
         &self,
         accounts: &[String],
@@ -482,6 +485,7 @@ impl Reviews {
 
     /// The engine was deleted or replaced. The review in progress stops,
     /// keeping its work, and the engine is dropped.
+    #[doc(hidden)]
     pub fn restart_review_engine(&self) {
         let stopped = {
             let mut state = lock(&self.shared.state);
