@@ -25,7 +25,8 @@ use kchess_contracts::types::{AiKind, AiRequest, PuzzleOpening};
 use kchess_ui::{chart, dates, theme};
 use kchess_ui_app::prefs::{ViewPreference, ViewPreferences};
 use kchess_ui_app::{accounts, core, loading, log, network, prefs, quit, settings, timer};
-use kchess_ui_board::{ai, board, game, puzzle_board, puzzle_db, rating_history, sound, widgets};
+use kchess_ui_board::{ai, board, game, puzzle_board, sound, widgets};
+use kchess_ui_data::{puzzle_db, rating_history};
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};

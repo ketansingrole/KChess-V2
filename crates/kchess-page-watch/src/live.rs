@@ -485,7 +485,7 @@ impl Live {
                         .gap(px(8.))
                         .text_size(px(12.))
                         .child(
-                            kchess_ui_board::player_search::player_link(
+                            kchess_ui_data::player_search::player_link(
                                 ("watch-past-player", index * 2 + slot),
                                 player_of(&entry.white, &entry.black, side).name.clone(),
                                 palette.primary,
@@ -1214,7 +1214,7 @@ fn player_name(index: usize, name: &str, shown: String, palette: &Palette) -> An
             .cursor_pointer()
             .pressable_link()
             .on_click(move |_, window, cx| {
-                kchess_ui_board::player_search::open_player(&link, window, cx)
+                kchess_ui_data::player_search::open_player(&link, window, cx)
             })
             .child(shown)
             .into_any_element()

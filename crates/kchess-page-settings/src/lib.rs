@@ -23,7 +23,8 @@ use kchess_ui::{dates, name_dialog, theme};
 // The sections `accounts`, `ai`, `lichess_engines` and `voice` are this crate's own modules: the
 // services of those names are named in full.
 use kchess_ui_app::{core, loading, log, network, prefs, reviews, setting_notice, settings};
-use kchess_ui_board::{board, export, game, game_db, microphone, puzzle_db, room, widgets};
+use kchess_ui_board::{board, export, game, microphone, widgets};
+use kchess_ui_data::{game_db, puzzle_db, room};
 use kchess_ui_nav::{interface_zoom, play_layout};
 
 mod accounts;

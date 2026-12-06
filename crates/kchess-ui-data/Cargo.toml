@@ -1,0 +1,37 @@
+[package]
+name = "kchess-ui-data"
+description = "KChess's lists and databases over GPUI: the game and puzzle databases, finding players, rating history, Lichess activity, tournaments' rows."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# What the app's end-to-end tests and the pages' set: the free space a test pins
+# (`room::PinnedFreeSpace`), a download shown busy (`puzzle_db::PuzzleDb::show_busy`), a FIDE card
+# opened (`player_search::open_fide_player`).
+test-support = []
+
+[dependencies]
+kchess-ui-app.workspace = true
+kchess-contracts.workspace = true
+kchess-domain.workspace = true
+kchess-ui.workspace = true
+# Pinned with the app's (apps/gpui/Cargo.toml).
+gpui-kit = "=0.12.0"
+futures = "0.3"
+jiff = "1.0"
+kchess-hack = { version = "0.1", path = "../kchess-hack" }
+
+[dev-dependencies]
+# Headless windows for the tests (`#[gpui_kit::test]`).
+gpui-kit = { version = "=0.12.0", features = ["test-support"] }
+# A real core and a scripted one for the tests (`src/test_app.rs`).
+kchess-ui-app = { workspace = true, features = ["real-core"] }
+# A stand-in Lichess for the puzzle database's download (`puzzle_db.rs`).
+kchess-testkit.workspace = true
+# The activity's fixtures (`activity.rs`).
+serde_json.workspace = true
+
+[lints]
+workspace = true

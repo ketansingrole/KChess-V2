@@ -10,8 +10,8 @@ use kchess_contracts::check::{DatabaseId, LibraryId, StudyName};
 use kchess_contracts::types::{DatabaseInfo, GameDbMerged};
 use kchess_ui_app::studies::StudyHandle;
 use kchess_ui_board::analysis::Open;
-use kchess_ui_board::game_db::Chosen;
 use kchess_ui_board::widgets;
+use kchess_ui_data::game_db::Chosen;
 
 use crate::core::AppCore;
 use crate::loading;

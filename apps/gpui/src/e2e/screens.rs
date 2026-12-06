@@ -1797,7 +1797,7 @@ fn repertoire_your_games() {
         // Your games follows the games once they have stopped changing.
         let started = std::time::Instant::now();
         while !cx.update(|cx| {
-            cx.global::<kchess_ui_board::game_db::GameDbHandle>()
+            cx.global::<kchess_ui_data::game_db::GameDbHandle>()
                 .0
                 .read(cx)
                 .databases(cx)
@@ -1906,7 +1906,7 @@ fn repertoire_from_games() {
         }
         let started = std::time::Instant::now();
         while !cx.update(|cx| {
-            cx.global::<kchess_ui_board::game_db::GameDbHandle>()
+            cx.global::<kchess_ui_data::game_db::GameDbHandle>()
                 .0
                 .read(cx)
                 .databases(cx)
@@ -2198,7 +2198,7 @@ fn your_endgames() {
         }
         let started = std::time::Instant::now();
         while !cx.update(|cx| {
-            cx.global::<kchess_ui_board::game_db::GameDbHandle>()
+            cx.global::<kchess_ui_data::game_db::GameDbHandle>()
                 .0
                 .read(cx)
                 .databases(cx)

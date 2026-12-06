@@ -25,8 +25,9 @@ use kchess_ui_app::{
     studies, timer,
 };
 use kchess_ui_board::{
-    ai, board, engine_view, export, game, game_db, notation, position_engine, sound, voice, widgets,
+    ai, board, engine_view, export, game, notation, position_engine, sound, voice, widgets,
 };
+use kchess_ui_data::game_db;
 use kchess_ui_nav::{part, play_layout};
 
 mod computer_practice;

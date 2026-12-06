@@ -253,7 +253,7 @@ fn a_team_shows_its_members_and_events(cx: &mut gpui_kit::TestAppContext) {
     let mut teams = open(cx, false, false);
     let seen = opened.clone();
     teams.app.with_window(move |_, cx| {
-        cx.set_global(kchess_ui_board::player_search::OpenPlayer(|name, _, cx| {
+        cx.set_global(kchess_ui_data::player_search::OpenPlayer(|name, _, cx| {
             cx.global::<Players>().0.borrow_mut().push(name.to_string());
         }));
         cx.set_global(Players(seen));

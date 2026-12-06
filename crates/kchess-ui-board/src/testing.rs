@@ -96,7 +96,7 @@ fn init_app(cx: &mut App) {
     kchess_ui_app::settings::init_for_tests(cx);
     kchess_ui_app::accounts::init(cx);
     crate::live_game::init(cx);
-    crate::game_db::init(cx);
+    kchess_ui_data::game_db::init(cx);
     let colors = kchess_ui::theme::colors("kchess", &[], false);
     cx.set_global(kchess_ui::theme::Palette::of(&colors, false));
     crate::voice::init(cx);

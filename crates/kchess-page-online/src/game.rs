@@ -1131,7 +1131,7 @@ fn player_name(
             .cursor_pointer()
             .pressable_link()
             .on_click(move |_, window, cx| {
-                kchess_ui_board::player_search::open_player(&link, window, cx)
+                kchess_ui_data::player_search::open_player(&link, window, cx)
             })
             .child(name)
             .into_any_element()

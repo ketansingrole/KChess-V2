@@ -781,7 +781,7 @@ impl TeamsPage {
                 card.child(
                     v_flex().children(events.iter().enumerate().map(|(index, event)| {
                         let (system, id) = (event.system, event.id.clone());
-                        kchess_ui_board::event_rows::event_row(
+                        kchess_ui_data::event_rows::event_row(
                             ("teams-event", index),
                             event,
                             None,
@@ -919,7 +919,7 @@ fn player_link(id: (&'static str, usize), name: &str, palette: &Palette) -> AnyE
         .cursor_pointer()
         .pressable_link()
         .on_click(move |_, window, cx| {
-            kchess_ui_board::player_search::open_player(&name, window, cx)
+            kchess_ui_data::player_search::open_player(&name, window, cx)
         })
         .child(shown)
         .into_any_element()

@@ -676,9 +676,9 @@ impl PlayersPage {
             Some(days) if days.is_empty() => {
                 card.child(widgets::hint("No recent activity", palette))
             }
-            Some(days) => card.child(kchess_ui_board::activity::activity_list(
+            Some(days) => card.child(kchess_ui_data::activity::activity_list(
                 "players-activity",
-                &kchess_ui_board::activity::activity_groups(days),
+                &kchess_ui_data::activity::activity_groups(days),
                 narrow,
                 palette,
             )),

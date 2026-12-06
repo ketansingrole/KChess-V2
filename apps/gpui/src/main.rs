@@ -61,7 +61,9 @@ use kchess_ui_app::{
     studies, timer,
 };
 // The board and the games on it (`crates/kchess-ui-board`).
-use kchess_ui_board::{ai, export, game, game_db, player_search, puzzle_db, sound, voice, widgets};
+use kchess_ui_board::{ai, export, game, sound, voice, widgets};
+// The lists and databases (`crates/kchess-ui-data`).
+use kchess_ui_data::{game_db, player_search, puzzle_db};
 // The pages as the shell drives them (`crates/kchess-ui-nav`).
 use kchess_ui_nav::{interface_zoom, part, swipe};
 // The live Lichess game, which the whole app reads (`crates/kchess-page-online`).

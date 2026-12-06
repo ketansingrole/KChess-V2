@@ -692,9 +692,9 @@ impl StudyBar {
             .read(cx)
             .database_game()
             .map(|game| game.database.clone());
-        let ask = kchess_ui_board::database_target::Ask {
+        let ask = kchess_ui_data::database_target::Ask {
             title: "Save to a database",
-            choices: kchess_ui_board::database_target::targets(
+            choices: kchess_ui_data::database_target::targets(
                 cx.global::<GameDbHandle>().0.read(cx).databases(cx),
                 None,
             ),
@@ -704,7 +704,7 @@ impl StudyBar {
             confirm: "Save".to_string(),
             glyph: "save",
         };
-        kchess_ui_board::database_target::open(ask, window, cx, move |into, name, window, cx| {
+        kchess_ui_data::database_target::open(ask, window, cx, move |into, name, window, cx| {
             save_game(&analysis, into, name, None, window, cx)
         });
     }

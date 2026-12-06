@@ -8,8 +8,8 @@ use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource};
 use kchess_ui::icon;
 use kchess_ui::name_dialog::NameDialog;
-use kchess_ui_board::game_db::{GameDbHandle, total_bytes};
 use kchess_ui_board::widgets;
+use kchess_ui_data::game_db::{GameDbHandle, total_bytes};
 
 use crate::theme::Palette;
 

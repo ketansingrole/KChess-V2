@@ -307,7 +307,7 @@ impl Harness {
             // disk is the one running the tests: one filled by a build made
             // `the_broadcast_games_are_downloaded_and_listed` wait for that question until it
             // timed out. Every test has room, then, unless it pins less.
-            cx.set_global(kchess_ui_board::room::PinnedFreeSpace(ROOMY));
+            cx.set_global(kchess_ui_data::room::PinnedFreeSpace(ROOMY));
         });
         // A restart opens the profile in the same process, where the earlier core may still be
         // letting it go (quit waits for it only so long); a relaunched app is a new process.

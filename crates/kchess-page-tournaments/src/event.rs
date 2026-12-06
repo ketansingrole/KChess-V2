@@ -17,9 +17,9 @@ use super::{RESULTS_PAGE, TournamentsPage, control};
 use kchess_ui::icon;
 use kchess_ui::theme::{Palette, radii};
 use kchess_ui_board::board::{BoardState, ChessBoard};
-use kchess_ui_board::player_search::player_link;
 use kchess_ui_board::widgets::Pressable as _;
 use kchess_ui_board::widgets::{self, KeyboardFocus as _, Look};
+use kchess_ui_data::player_search::player_link;
 
 /// A number Lichess may leave out.
 fn number(value: Option<&Number>) -> Option<f64> {

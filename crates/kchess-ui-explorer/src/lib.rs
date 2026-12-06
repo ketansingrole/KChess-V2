@@ -64,9 +64,9 @@ use kchess_domain::misc::constants::EXPLORER_RATINGS;
 use kchess_domain::variant::Variant;
 use kchess_ui::icon;
 use kchess_ui_board::analysis::{Open, Opening};
-use kchess_ui_board::game_db::{self, GameDbHandle};
 use kchess_ui_board::live_game::Refused;
 use kchess_ui_board::widgets::{self, Choice, KeyboardFocus as _, Pill};
+use kchess_ui_data::game_db::{self, GameDbHandle};
 use kchess_ui_nav::link::Link;
 
 mod draw;

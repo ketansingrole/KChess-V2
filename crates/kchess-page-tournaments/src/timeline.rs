@@ -12,10 +12,10 @@ use kchess_contracts::types::{TournamentStatus, TournamentSummary};
 use super::{TournamentsPage, control};
 use kchess_ui::icon;
 use kchess_ui::theme::{Palette, radii, tint};
-use kchess_ui_board::event_rows::{describe, event_row, perf_icon};
 use kchess_ui_board::widgets;
 use kchess_ui_board::widgets::KeyboardFocus as _;
 use kchess_ui_board::widgets::Pressable as _;
+use kchess_ui_data::event_rows::{describe, event_row, perf_icon};
 
 const MINUTE: f64 = 60_000.;
 /// About this much of the schedule fits across the box, so the scale follows the window.

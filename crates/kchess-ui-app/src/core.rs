@@ -1053,14 +1053,14 @@ mod tests {
             ProfileArea::LichessGames => "accounts.rs: every write of it writes Accounts too",
             ProfileArea::Accounts | ProfileArea::Usage => "accounts.rs",
             ProfileArea::DesktopSettings => "settings.rs: the SettingsSaved event",
-            ProfileArea::Puzzles => "puzzle_db.rs",
+            ProfileArea::Puzzles => "kchess-ui-data puzzle_db.rs",
             ProfileArea::VoiceHistory | ProfileArea::Engine | ProfileArea::Tablebases => {
                 "pages/settings"
             }
             ProfileArea::ViewPreferences => "prefs.rs",
             ProfileArea::Broadcasts => "kchess-page-watch broadcasts.rs: the alerts shown",
             ProfileArea::Notifications => "apps/gpui notifications/centre.rs",
-            ProfileArea::GameDb => "kchess-ui-board game_db.rs",
+            ProfileArea::GameDb => "kchess-ui-data game_db.rs",
         }
     }
 
