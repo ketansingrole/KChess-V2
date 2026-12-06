@@ -46,6 +46,8 @@ test-support = []
 kchess-core-base = { workspace = true, features = ["test-support"] }
 tokio = { version = "1", features = ["test-util"] }
 kchess-testkit.workspace = true
+# The tests' host (`host`), which the other core crates' tests share.
+kchess-core-testkit.workspace = true
 
 [lints]
 workspace = true

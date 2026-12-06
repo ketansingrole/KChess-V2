@@ -7,12 +7,10 @@
     reason = "the helper answers JSON, and the recordings are compared as JSON"
 )]
 
-#[path = "../../../kchess-core-base/tests/support/wire.rs"]
-#[allow(
-    dead_code,
-    reason = "the other core crates' tests use the rest: the steadied comparison"
-)]
-mod wire;
+/// The wire recordings' check, on this crate's `tests/wire` (`kchess-core-testkit`).
+mod wire {
+    kchess_core_testkit::wire_recordings!();
+}
 
 mod voice_model;
 mod voice_recognizer;

@@ -6,12 +6,8 @@
     reason = "Chess.com answers JSON; its tests write it so"
 )]
 
-#[path = "../../../kchess-core-base/tests/support/loopback_http.rs"]
-#[allow(
-    dead_code,
-    reason = "the other web clients' tests use the rest: streams and request waits"
-)]
-mod fixtures;
+// The scripted loopback server the other web clients' tests share (`kchess-core-testkit`).
+use kchess_core_testkit::loopback_http as fixtures;
 #[path = "../support/mod.rs"]
 mod support;
 

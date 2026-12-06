@@ -7,8 +7,11 @@
     reason = "the store keeps the profile as JSON; its tests write it so"
 )]
 
-#[path = "../support/mod.rs"]
-mod support;
+/// Helpers shared by the store's tests: the profile, which `kchess-core`'s tests share
+/// (`kchess-core-testkit`).
+mod support {
+    pub use kchess_core_testkit::store;
+}
 
 mod store_accounts;
 mod store_games;

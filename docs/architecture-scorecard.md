@@ -69,10 +69,9 @@ Largest gain first in each row.
   (19.8% → 81.3% of its lines, #834).
 - Pages with few tests of their own: Books (8), Insights (9), Home (12), Teams (14). The lowest
   coverage after Online: Database 31.6%, History 34.2%, Studies 35.3%, Watch 36.8%.
-- The core's tests share support code by about ten `#[path]` includes across crate folders
-  (`kchess-core/tests/support/mod.rs` → engines → Lichess `waits.rs`); it belongs in a
-  test-support crate beside `kchess-testkit`. About 135 real-time sleeps in test code, mostly
-  simulated latency.
+- About 135 real-time sleeps in test code, mostly simulated latency. (The core's tests' support
+  code, once shared by about ten `#[path]` includes across crate folders, is the
+  `kchess-core-testkit` crate now.)
 - `core_migration::an_import_whose_first_call_is_cancelled_still_seals_the_logins` failed once on
   Windows (12-06). The core asks its host nothing before the first call, so the test's host
   misses nothing; a locked earlier database made the import wait 5 s per table it read. The

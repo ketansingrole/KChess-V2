@@ -1,7 +1,6 @@
 //! Deterministic local fixtures for the Lichess tests: a scripted HTTP/1.1 server on 127.0.0.1
-//! (`kchess-core-base/tests/support/loopback_http.rs`), a host that records logs and events, and
-//! the in-memory store and token source the account code uses. `kchess-core`'s tests include this
-//! file too (`tests/core/main.rs`).
+//! (`loopback_http`), a host that records logs and events, and the in-memory store and token
+//! source the account code uses. The Lichess service's tests and `kchess-core`'s use them.
 
 use kchess_contracts::{CoreEvent, HostAsk, HostReply, HostRequest};
 use std::collections::HashMap;
@@ -18,13 +17,7 @@ use kchess_core_lichess::lichess::client::TokenSource;
 use serde_json::Value;
 
 // The scripted server itself is shared with the other web clients' tests.
-#[path = "../../../kchess-core-base/tests/support/loopback_http.rs"]
-mod loopback_http;
-#[allow(
-    unused_imports,
-    reason = "each test binary that includes this file uses part of it"
-)]
-pub use loopback_http::{Fixture, REQUEST_WAIT, Reply, Request, serve};
+pub use crate::loopback_http::{Fixture, REQUEST_WAIT, Reply, Request, serve};
 
 /// The NDJSON body of a list of game records (one per line).
 pub fn ndjson(lines: &[Value]) -> String {
