@@ -958,6 +958,25 @@ fn moves_and_endings_sound(cx: &mut gpui_kit::TestAppContext) {
     page.hear_sounds();
     page.type_moves(&SCHOLARS_MATE);
     assert_eq!(page.sounds().last(), Some(&Sound::Victory));
+    assert_eq!(
+        page.sounds()
+            .iter()
+            .filter(|sound| **sound == Sound::Victory)
+            .count(),
+        1,
+        "the mate sounds as a win, once"
+    );
+}
+
+/// A capture in Atomic explodes; a quiet move there sounds as usual.
+#[gpui_kit::test]
+fn an_atomic_capture_explodes(cx: &mut gpui_kit::TestAppContext) {
+    use crate::sound::Sound;
+    let mut page = open(cx);
+    page.start(Setup::of(Variant::Atomic), None);
+    page.hear_sounds();
+    page.type_moves(&["e4", "d5", "exd5"]);
+    assert_eq!(page.sounds(), [Sound::Move, Sound::Move, Sound::Explosion]);
 }
 
 /// The side to move hears its clock run low, once, before its flag falls; the flag falling
@@ -1018,10 +1037,114 @@ fn a_crazyhouse_capture_drops_back(cx: &mut gpui_kit::TestAppContext) {
     page.click_square("e3", true);
     assert_eq!(page.moves(), ["e4", "d5", "exd5", "Qxd5", "P@e3"]);
     assert_eq!(page.side_to_move(), "Black");
+    // Black's pawn is still in hand; White's was spent.
     assert!(
         page.label("pocket-Black-Pawn")
             .is_some_and(|label| label.ends_with(": 1"))
     );
+    assert!(
+        page.label("pocket-White-Pawn")
+            .is_some_and(|label| label.ends_with(": 0"))
+    );
+}
+
+/// A new game starts from a FEN in any variant, read by that variant's rules: a Crazyhouse
+/// position's pocket pawn drops at once, and the next form opens on that variant and position.
+#[gpui_kit::test]
+fn a_new_game_starts_a_variant_from_a_position(cx: &mut gpui_kit::TestAppContext) {
+    const POCKETS: &str = "rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR[Pp] w KQkq - 0 3";
+    let mut page = open(cx);
+    page.open_new_game();
+    page.click_label("Choose a variant");
+    // Crazyhouse is the last of the nine.
+    for _ in 0..8 {
+        page.press("down");
+    }
+    page.press("enter");
+    page.fill_in(FEN_FIELD, POCKETS);
+    page.start_from_form();
+    assert_eq!(page.read(|page| page.setup().variant), Variant::Crazyhouse);
+    page.click("pocket-White-Pawn");
+    page.click_square("e3", true);
+    assert_eq!(page.moves(), ["P@e3"]);
+    assert_eq!(page.side_to_move(), "Black");
+    page.open_new_game();
+    let typed = page.drawn(|window, _| {
+        window
+            .try_find_by_label(FEN_FIELD)
+            .and_then(|field| field.value().map(str::to_string))
+    });
+    assert_eq!(typed.as_deref(), Some(POCKETS));
+}
+
+/// The Opera Game: 33 moves, more than the move list has room for.
+const OPERA: &str = "e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 \
+                     c1g5 b7b5 c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 \
+                     d7b8 d1d8";
+
+impl Local {
+    /// Whether the move list shows the move at `index` whole, inside its visible bounds.
+    fn move_in_view(&mut self, index: usize) -> bool {
+        self.drawn(|window, _| {
+            let (Some(list), Some(cell)) = (
+                window.try_find("local-moves"),
+                window.try_find(("move", index)),
+            ) else {
+                return false;
+            };
+            let (list, cell) = (list.bounds(), cell.bounds());
+            list.top() <= cell.top() && cell.bottom() <= list.bottom()
+        })
+    }
+
+    /// Play `uci` as the players would, and let the list follow it.
+    fn play(&mut self, uci: &str) {
+        self.update(|page, _, cx| page.play(uci, cx));
+        self.settle();
+        // Scrolling into view takes the frame after the one that laid the move out.
+        self.drawn(|_, _| ());
+    }
+}
+
+/// Each move as it is played comes into view: White's too, which starts a new row. The list
+/// followed Black's moves only, leaving White's on the row below the list's edge.
+#[gpui_kit::test]
+fn each_move_comes_into_view_as_it_is_played(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open_sized(
+        cx,
+        gpui_kit::size(gpui_kit::px(1320.), gpui_kit::px(720.)),
+        |_| {},
+    );
+    for (index, uci) in OPERA.split_whitespace().enumerate() {
+        page.play(uci);
+        assert!(page.move_in_view(index), "move {index} in view");
+    }
+    assert!(!page.move_in_view(0), "the list is shorter than the game");
+}
+
+/// The move list stayed scrolled at move 1 as a long game went on, the board at the last move
+/// and the list showing the first ones until scrolled by hand (2026.11.10): it keeps the move on
+/// the board in view, the newest as it is played.
+#[gpui_kit::test]
+fn a_long_games_move_list_keeps_the_newest_move_in_view(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open_sized(
+        cx,
+        gpui_kit::size(gpui_kit::px(1320.), gpui_kit::px(720.)),
+        |_| {},
+    );
+    let moves: Vec<&str> = OPERA.split_whitespace().collect();
+    page.update(|page, _, cx| {
+        for uci in &moves {
+            page.play(uci, cx);
+        }
+    });
+    page.settle();
+    page.drawn(|_, _| ());
+    assert!(page.move_in_view(moves.len() - 1), "the last move in view");
+    assert!(!page.move_in_view(0), "the first has scrolled out");
+    page.click("skip-back");
+    page.drawn(|_, _| ());
+    assert!(page.move_in_view(0), "back at the start, the list follows");
 }
 
 /// The board's Undo (⌘Z outside the move box) takes back as the button does, and the mouse wheel
