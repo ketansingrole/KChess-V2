@@ -111,15 +111,17 @@ impl LocalPage {
             return;
         };
         match action {
-            ClockKey::Press => {
-                let side = self.clock.running.unwrap_or(Side::Top);
-                self.press(side, cx);
-            }
+            ClockKey::Press => match self.clock.running {
+                Some(side) => self.press(side, cx),
+                // A clock standing starts as Start starts it: a pause resumes the side it
+                // stopped. Pressing for Player 1 gave Player 2 the turn whoever's was paused.
+                None if self.clock.flagged.is_none() => self.start_or_pause(cx),
+                None => {}
+            },
             ClockKey::Pause => {
-                if self.clock.pause(self.now()) {
-                    self.clock_flagged(cx);
+                if self.clock.running.is_some() {
+                    self.start_or_pause(cx);
                 }
-                self.clock_changed(cx);
             }
         }
         cx.stop_propagation();
