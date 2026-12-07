@@ -413,14 +413,7 @@ mod tests {
 
     /// Steps the app until `ready` holds: the core answers on its own threads.
     fn wait(cx: &mut TestAppContext, what: &str, ready: &dyn Fn(&mut TestAppContext) -> bool) {
-        for _ in 0..3000 {
-            cx.run_until_parked();
-            if ready(cx) {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        panic!("timed out waiting for {what}");
+        crate::tests::wait_in_real_time(cx, what, ready);
     }
 
     /// Two writes answered the other way round: the later write's answer shows, and the earlier

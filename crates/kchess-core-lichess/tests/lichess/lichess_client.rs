@@ -320,21 +320,25 @@ async fn an_ndjson_error_is_logged_with_the_request() {
 
 #[tokio::test]
 async fn cancelling_an_open_stream_ends_the_read_with_an_abort() {
-    let (_keep_open, receive) = mpsc::unbounded_channel::<String>();
+    let (keep_open, receive) = mpsc::unbounded_channel::<String>();
     let mut receive = Some(receive);
     let fixture = serve(move |_| Reply::Stream(receive.take().expect("one stream"))).await;
     let client = client_for(&fixture.base, Arc::new(Recording::default()));
     let cancel = CancellationToken::new();
     let canceller = cancel.clone();
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        canceller.cancel();
-    });
+    // Cancelled once the stream is open and its first line read: the read waits for the next.
+    keep_open.send("{}\n".into()).unwrap();
     let error = client
         .get("/api/stream/event", &nobody(&client))
         .lane(Lane::Live)
         .cancel(&cancel)
-        .lines(|| {}, |_| Ok(()))
+        .lines(
+            || {},
+            move |_| {
+                canceller.cancel();
+                Ok(())
+            },
+        )
         .await
         .unwrap_err();
     assert!(error.aborted);
