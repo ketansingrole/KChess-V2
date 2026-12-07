@@ -53,7 +53,9 @@ const UI_CRATE_FLOORS: [(&str, f64); 28] = [
     ("kchess-page-openings", 88.0),
     ("kchess-page-players", 87.0),
     ("kchess-page-practice", 79.0),
-    ("kchess-page-puzzles", 55.0),
+    // Puzzles' tests moved into its crate (#892): 91.36% of its lines on main at 9f9f296
+    // (2026-12-07, Linux), from 56%.
+    ("kchess-page-puzzles", 90.0),
     ("kchess-page-settings", 56.0),
     ("kchess-page-studies", 96.0),
     ("kchess-page-teams", 88.0),
