@@ -1,5 +1,4 @@
-//! Reviews, ratings, studies, game results, time controls, accounts, Lichess events and errors,
-//! and analysis contexts.
+//! Reviews, ratings, studies, game results, time controls, accounts and analysis contexts.
 
 use serde_json::{Value, json};
 use shakmaty::variant::VariantPosition;
@@ -7,9 +6,7 @@ use shakmaty::variant::VariantPosition;
 use super::side;
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
 use kchess_domain::records::review::Score;
-use kchess_domain::records::{
-    context, games, lichess, online, ratings, review, studies, time_control,
-};
+use kchess_domain::records::{context, games, ratings, review, studies, time_control};
 use kchess_domain::rules;
 use kchess_domain::{color, js};
 
@@ -185,18 +182,6 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
                 arg(args, 1).and_then(Value::as_str)
             ))
         }),
-        "validateOnlineEvent" => match arg(args, 0) {
-            None => Ok(Value::Null),
-            Some(raw) => online::validate(raw).map(|event| event.unwrap_or(Value::Null)),
-        },
-        "lichessError" => match arg(args, 0).and_then(|response| response.get("status")) {
-            Some(status) => Ok(json!({
-                "status": status,
-                "endpoint": str_or_empty(args, 2),
-                "detail": lichess::error_detail(status.as_f64(), arg(args, 1)),
-            })),
-            None => Err("response.status must be a number".into()),
-        },
         "analysisContext" => match arg(args, 1) {
             None => Ok(Value::String(format!("{}|", text_of(args, 0)))),
             Some(Value::Array(moves)) => Ok(Value::String(context::analysis_context(

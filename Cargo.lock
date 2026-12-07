@@ -4683,6 +4683,7 @@ dependencies = [
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
+ "kchess-readers",
  "reqwest",
  "serde_json",
  "tempfile",
@@ -4766,6 +4767,7 @@ dependencies = [
  "kchess-domain",
  "kchess-hack",
  "kchess-host",
+ "kchess-readers",
  "reqwest",
  "rusqlite",
  "serde",
@@ -5430,6 +5432,17 @@ dependencies = [
  "serde_json",
  "shakmaty",
  "tokio",
+]
+
+[[package]]
+name = "kchess-readers"
+version = "2026.11.11"
+dependencies = [
+ "flate2",
+ "kchess-domain",
+ "kchess-hack",
+ "serde_json",
+ "sha2 0.11.1",
 ]
 
 [[package]]

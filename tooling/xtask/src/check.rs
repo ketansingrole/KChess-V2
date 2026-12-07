@@ -531,7 +531,7 @@ fn with_app_tests(args: &[String]) -> bool {
 }
 
 /// The fuzz targets (`fuzz/`), their own workspace, which nothing else builds: they call the
-/// rules, and a change to the rules once left every target but one failing to compile until the
+/// rules and the readers, and a change to the rules once left every target but one failing to compile until the
 /// weekly Fuzz run. Stable Cargo checks them; only `cargo fuzz run` needs `fuzz/`'s nightly. In
 /// `target/fuzz`, so CI's build cache keeps their dependencies.
 fn fuzz_targets() -> Result {
@@ -553,8 +553,8 @@ fn fuzz_targets() -> Result {
     })
 }
 
-/// The member the fuzz targets build on.
-const FUZZED: &str = "kchess-domain";
+/// The members the fuzz targets build on: the rules, and the readers of what the sites send.
+const FUZZED: [&str; 2] = ["kchess-domain", "kchess-readers"];
 
 /// The package a changed file belongs to, by its nearest Cargo.toml: a workspace member, a
 /// vendored crate (`vendor/`) or an excluded one (`fuzz/`).
@@ -707,7 +707,8 @@ fn steps_for(files: &[String], selection: &Selection) -> Vec<(&'static str, Chec
     if any(crate::gpui_lints::reads) {
         steps.push(("GPUI lints", || crate::gpui_lints::check(&root())));
     }
-    if any(|file| file.starts_with("fuzz/")) || selection.tests(FUZZED) {
+    if any(|file| file.starts_with("fuzz/")) || FUZZED.iter().any(|fuzzed| selection.tests(fuzzed))
+    {
         steps.push(("fuzz targets", fuzz_targets));
     }
     steps
@@ -1369,6 +1370,13 @@ mod tests {
             steps(
                 &["crates/kchess-domain/src/tree.rs"],
                 Selection::Packages(vec!["kchess-domain".into(), "kchess-core".into()])
+            ),
+            ["fuzz targets"]
+        );
+        assert_eq!(
+            steps(
+                &["crates/kchess-readers/src/chesscom.rs"],
+                Selection::Packages(vec!["kchess-readers".into(), "kchess-core".into()])
             ),
             ["fuzz targets"]
         );

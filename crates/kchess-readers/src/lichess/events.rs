@@ -4,27 +4,47 @@
 
 use serde_json::{Map, Value};
 
-use crate::{js, rules};
+use kchess_domain::{js, rules};
 
 const UNREADABLE: &str = "Lichess sent an unreadable game event. Reconnect to refresh the board.";
 const INVALID_MOVES: &str = "Lichess sent an invalid move list.";
 
-crate::union!(
-    /// The event types the validator knows; other types are ignored by the caller.
-    EventKind {
-        GameState = "gameState",
-        GameFull = "gameFull",
-        GameStart = "gameStart",
-        GameFinish = "gameFinish",
-        OpponentGone = "opponentGone",
-        ChatLine = "chatLine",
-        Challenge = "challenge",
-        ChallengeCanceled = "challengeCanceled",
-        ChallengeDeclined = "challengeDeclined",
-    }
-);
+/// The event types the validator knows; other types are ignored by the caller.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EventKind {
+    GameState,
+    GameFull,
+    GameStart,
+    GameFinish,
+    OpponentGone,
+    ChatLine,
+    Challenge,
+    ChallengeCanceled,
+    ChallengeDeclined,
+}
 
 impl EventKind {
+    /// Every kind, with the `type` Lichess names it by.
+    pub const ALL: [(EventKind, &'static str); 9] = [
+        (EventKind::GameState, "gameState"),
+        (EventKind::GameFull, "gameFull"),
+        (EventKind::GameStart, "gameStart"),
+        (EventKind::GameFinish, "gameFinish"),
+        (EventKind::OpponentGone, "opponentGone"),
+        (EventKind::ChatLine, "chatLine"),
+        (EventKind::Challenge, "challenge"),
+        (EventKind::ChallengeCanceled, "challengeCanceled"),
+        (EventKind::ChallengeDeclined, "challengeDeclined"),
+    ];
+
+    /// The kind Lichess names `key`; `None` for any other `type`.
+    pub fn from_key(key: &str) -> Option<EventKind> {
+        EventKind::ALL
+            .iter()
+            .find(|(_, name)| *name == key)
+            .map(|(kind, _)| *kind)
+    }
+
     /// The kind of a validated event; `None` for one without a known `type`.
     pub fn of(event: &Value) -> Option<EventKind> {
         event["type"].as_str().and_then(EventKind::from_key)
@@ -345,7 +365,7 @@ mod tests {
         assert_eq!(EventKind::of(&json!({})), None);
         let inbox: Vec<EventKind> = EventKind::ALL
             .iter()
-            .copied()
+            .map(|(kind, _)| *kind)
             .filter(|kind| kind.is_challenge())
             .collect();
         assert_eq!(

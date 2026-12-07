@@ -1,0 +1,20 @@
+[package]
+name = "kchess-readers"
+description = "Pure readers of what Lichess and Chess.com send: their stream events, error responses and archive games, shared by the core's service crates and the fuzz targets."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kchess-domain.workspace = true
+serde_json.workspace = true
+kchess-hack = { version = "0.1", path = "../kchess-hack" }
+
+[dev-dependencies]
+# Reads the domain's rules corpus for the cases of the readers that left it (tests/rules_corpus.rs).
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+sha2 = { version = "0.11", default-features = false }
+
+[lints]
+workspace = true
