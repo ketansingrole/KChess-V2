@@ -10,6 +10,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::decode::{Loose, Object, object};
 use crate::js;
 use crate::keyed::Keyed;
 
@@ -92,26 +93,47 @@ impl Card {
         }
     }
 
-    fn decode(raw: &Value) -> Option<Card> {
-        let field = |name: &str| {
-            raw.get(name)
-                .and_then(Value::as_f64)
-                .filter(|n| n.is_finite())
-        };
-        let whole = |name: &str| {
-            field(name)
-                .filter(|n| *n >= 0.0 && n.fract() == 0.0)
+    fn decode(raw: StoredCard) -> Option<Card> {
+        let whole = |n: Loose<f64>| {
+            n.0.filter(|n| *n >= 0.0 && n.fract() == 0.0)
                 .map(|n| n.min(f64::from(u32::MAX)) as u32)
         };
         let card = Card {
-            interval: field("interval").filter(|n| (0.0..=MAX_INTERVAL_DAYS).contains(n))?,
-            ease: field("ease").filter(|n| (MIN_EASE..=START_EASE).contains(n))?,
-            due: field("due").filter(|n| *n >= 0.0)?,
-            reps: whole("reps")?,
-            lapses: whole("lapses")?,
+            interval: raw
+                .interval
+                .0
+                .filter(|n| (0.0..=MAX_INTERVAL_DAYS).contains(n))?,
+            ease: raw.ease.0.filter(|n| (MIN_EASE..=START_EASE).contains(n))?,
+            due: raw.due.0.filter(|n| *n >= 0.0)?,
+            reps: whole(raw.reps)?,
+            lapses: whole(raw.lapses)?,
         };
         Some(card)
     }
+}
+
+/// A card as stored: each number read when it is one (JSON's are always finite).
+#[derive(Deserialize)]
+struct StoredCard {
+    #[serde(default)]
+    interval: Loose<f64>,
+    #[serde(default)]
+    ease: Loose<f64>,
+    #[serde(default)]
+    due: Loose<f64>,
+    #[serde(default)]
+    reps: Loose<f64>,
+    #[serde(default)]
+    lapses: Loose<f64>,
+}
+
+/// The schedule document: version 1 and its lines, `key` → line → card, in their stored order.
+#[derive(Deserialize)]
+struct StoredSchedule {
+    #[serde(default)]
+    version: Loose<u64>,
+    #[serde(default)]
+    lines: Loose<Keyed<Object<Keyed<Object<StoredCard>>>>>,
 }
 
 /// The card a drill's answers leave, `(right, at)` oldest first, each reviewed in turn: so a
@@ -166,26 +188,30 @@ pub(crate) fn line_id(root_fen: &str, standard: bool, path: &str) -> String {
 /// The stored schedule document's lines, `key` → line → card; anything unreadable is dropped.
 pub fn decode_schedule(raw: &Value) -> RepertoireSchedule {
     let mut result = Keyed::default();
-    if raw.get("version").and_then(Value::as_u64) != Some(SCHEDULE_VERSION) {
-        return result;
-    }
-    let Some(keys) = raw.get("lines").and_then(Value::as_object) else {
+    let Some(stored) = object::<StoredSchedule>(raw) else {
         return result;
     };
-    for (key, table) in keys.iter().take(MAX_KEYS) {
-        let Some(table) = table.as_object() else {
+    if stored.version.0 != Some(SCHEDULE_VERSION) {
+        return result;
+    }
+    let Some(keys) = stored.lines.0 else {
+        return result;
+    };
+    for (key, Object(table)) in keys.0.into_iter().take(MAX_KEYS) {
+        let Some(table) = table else {
             continue;
         };
-        if key.is_empty() || js::utf16_len(key) > MAX_KEY_CHARS {
+        if key.is_empty() || js::utf16_len(&key) > MAX_KEY_CHARS {
             continue;
         }
         let cards = table
-            .iter()
+            .0
+            .into_iter()
             .take(MAX_LINES)
             .filter(|(line, _)| valid_line(line))
-            .filter_map(|(line, card)| Some((line.clone(), Card::decode(card)?)))
+            .filter_map(|(line, Object(card))| Some((line, Card::decode(card?)?)))
             .collect();
-        result.insert(key.clone(), Keyed(cards));
+        result.insert(key, Keyed(cards));
     }
     result
 }
@@ -476,5 +502,84 @@ mod tests {
         assert_eq!(most_overdue(&lines, table, NOW), Some(1));
         assert_eq!(most_overdue(&["c2c4", "g1f3"], table, NOW), None);
         assert_eq!(summary(lines, None, NOW).new, 4);
+    }
+
+    /// The reader the records replaced, picking each key from the `Value`: the oracle that the
+    /// records read every stored schedule as it did.
+    mod by_value {
+        use super::super::*;
+
+        fn card_of(raw: &Value) -> Option<Card> {
+            let field = |name: &str| {
+                raw.get(name)
+                    .and_then(Value::as_f64)
+                    .filter(|n| n.is_finite())
+            };
+            let whole = |name: &str| {
+                field(name)
+                    .filter(|n| *n >= 0.0 && n.fract() == 0.0)
+                    .map(|n| n.min(f64::from(u32::MAX)) as u32)
+            };
+            let card = Card {
+                interval: field("interval").filter(|n| (0.0..=MAX_INTERVAL_DAYS).contains(n))?,
+                ease: field("ease").filter(|n| (MIN_EASE..=START_EASE).contains(n))?,
+                due: field("due").filter(|n| *n >= 0.0)?,
+                reps: whole("reps")?,
+                lapses: whole("lapses")?,
+            };
+            Some(card)
+        }
+
+        pub(super) fn decode_schedule(raw: &Value) -> RepertoireSchedule {
+            let mut result = Keyed::default();
+            if raw.get("version").and_then(Value::as_u64) != Some(SCHEDULE_VERSION) {
+                return result;
+            }
+            let Some(keys) = raw.get("lines").and_then(Value::as_object) else {
+                return result;
+            };
+            for (key, table) in keys.iter().take(MAX_KEYS) {
+                let Some(table) = table.as_object() else {
+                    continue;
+                };
+                if key.is_empty() || js::utf16_len(key) > MAX_KEY_CHARS {
+                    continue;
+                }
+                let cards = table
+                    .iter()
+                    .take(MAX_LINES)
+                    .filter(|(line, _)| valid_line(line))
+                    .filter_map(|(line, card)| Some((line.clone(), card_of(card)?)))
+                    .collect();
+                result.insert(key.clone(), Keyed(cards));
+            }
+            result
+        }
+    }
+
+    /// A stored schedule reads as before with each key, line and number removed or oddly
+    /// shaped.
+    #[test]
+    fn schedules_read_as_before() {
+        let card = json!({ "interval": 6, "ease": 2.36, "due": 1_700_000_000_000_u64,
+            "reps": 2, "lapses": 1 });
+        let recorded = json!({ "version": 1, "lines": {
+            "study1:white": { "e2e4 e7e5": card.clone(), "d2d4": card.clone() },
+            "study2:black": { "0123abcd:e2e4": card.clone() },
+            // Not a repertoire, and not a line: left out.
+            "": { "e2e4": card.clone() },
+            "study3:white": { "not a line": card.clone(), "g1f3": card },
+        } });
+        let mut checked = 0;
+        for case in crate::decode::cases::variants(&recorded) {
+            assert_eq!(
+                decode_schedule(&case),
+                by_value::decode_schedule(&case),
+                "{case}"
+            );
+            checked += 1;
+        }
+        assert!(checked > 800, "{checked}");
+        assert_eq!(decode_schedule(&recorded).len(), 3);
     }
 }

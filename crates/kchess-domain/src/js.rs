@@ -59,32 +59,11 @@ pub fn slice_utf16(s: &str, max: usize) -> &str {
     s
 }
 
-/// `typeof v === 'string' && v.length <= max`
-pub(crate) fn text(v: Option<&Value>, max: usize) -> Option<&str> {
-    match v {
-        Some(Value::String(s)) if utf16_len(s) <= max => Some(s),
-        _ => None,
-    }
-}
-
 pub fn string(v: Option<&Value>) -> Option<&str> {
     match v {
         Some(Value::String(s)) => Some(s),
         _ => None,
     }
-}
-
-/// `Number.isFinite(v)`: a number (JSON numbers are always finite).
-pub(crate) fn finite(v: Option<&Value>) -> Option<f64> {
-    match v {
-        Some(Value::Number(n)) => n.as_f64(),
-        _ => None,
-    }
-}
-
-/// `Number.isInteger(v)`
-pub(crate) fn integer(v: Option<&Value>) -> Option<f64> {
-    finite(v).filter(|n| n.fract() == 0.0)
 }
 
 /// `!v`
@@ -467,15 +446,6 @@ mod tests {
         assert_eq!(slice_utf16("ab😀cd", 4), "ab😀");
         assert_eq!(slice_utf16("abc", 10), "abc");
         assert_eq!(slice_utf16("abc", 0), "");
-    }
-
-    #[test]
-    fn text_is_a_string_within_its_utf16_length() {
-        use serde_json::json;
-        assert_eq!(text(Some(&json!("abc")), 3), Some("abc"));
-        assert_eq!(text(Some(&json!("abcd")), 3), None);
-        assert_eq!(text(Some(&json!("a😀")), 2), None);
-        assert_eq!(text(Some(&json!(5)), 3), None);
     }
 
     #[test]

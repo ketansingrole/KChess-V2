@@ -2,9 +2,10 @@
 //! board. Each returns the document normalized.
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
-use crate::js::{self, finite, integer, string, text};
+use crate::decode::{Loose, Object, object, present};
+use crate::js;
 use crate::misc::constants::HistoryKind;
 use crate::named::Named;
 use crate::records::review::Judgment;
@@ -19,15 +20,9 @@ pub const MAX_MISTAKES: usize = 500;
 
 use crate::variant::{Setup, Variant};
 
-fn is_variant(v: Option<&Value>) -> Option<Variant> {
-    string(v).and_then(Variant::from_key)
-}
-
-fn object(v: Option<&Value>) -> Option<&Map<String, Value>> {
-    match v {
-        Some(Value::Object(map)) => Some(map),
-        _ => None,
-    }
+/// A string no longer than `max` UTF-16 units.
+fn within(text: String, max: usize) -> Option<String> {
+    (js::utf16_len(&text) <= max).then_some(text)
 }
 
 /* ── Studies ── */
@@ -88,31 +83,60 @@ impl Study {
     }
 }
 
-fn decode_chapters(raw: Option<&Value>, fallback: StudyChapter) -> Option<Vec<StudyChapter>> {
-    let chapters = match raw {
-        None | Some(Value::Null) => {
-            return tree::valid_pgn(&fallback.pgn).then(|| vec![fallback]);
-        }
-        Some(Value::Array(chapters)) => chapters,
-        Some(_) => return None,
+/// A stored or sent study as written: each key read once. The texts must be strings and the
+/// time a number, or the study is not one.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredStudy {
+    id: String,
+    name: String,
+    pgn: String,
+    updated_at: f64,
+    /// Absent or null: a study from before chapters. Anything but a list is no study, and so is
+    /// a list holding anything but chapters.
+    #[serde(default)]
+    chapters: Option<Vec<Object<StoredChapter>>>,
+    /// A broken link is dropped and the study kept.
+    #[serde(default)]
+    cloud: Object<StoredCloud>,
+}
+
+#[derive(Deserialize)]
+struct StoredChapter {
+    id: String,
+    name: String,
+    pgn: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredCloud {
+    account: String,
+    id: String,
+    downloaded_pgn: String,
+    #[serde(default)]
+    structure_changed: Loose<bool>,
+    #[serde(default)]
+    downloaded_at: Loose<f64>,
+    #[serde(default)]
+    lichess_modified: Loose<f64>,
+}
+
+fn decode_chapters(
+    chapters: Option<Vec<Object<StoredChapter>>>,
+    fallback: StudyChapter,
+) -> Option<Vec<StudyChapter>> {
+    let Some(chapters) = chapters else {
+        return tree::valid_pgn(&fallback.pgn).then(|| vec![fallback]);
     };
     if chapters.is_empty() || chapters.len() > MAX_CHAPTERS {
         return None;
     }
     chapters
-        .iter()
-        .map(|c| {
-            let c = object(Some(c))?;
-            let (id, name, pgn) = (
-                string(c.get("id"))?,
-                string(c.get("name"))?,
-                string(c.get("pgn"))?,
-            );
-            tree::valid_pgn(pgn).then(|| StudyChapter {
-                id: id.into(),
-                name: name.into(),
-                pgn: pgn.into(),
-            })
+        .into_iter()
+        .map(|Object(chapter)| {
+            let StoredChapter { id, name, pgn } = chapter?;
+            tree::valid_pgn(&pgn).then_some(StudyChapter { id, name, pgn })
         })
         .collect()
 }
@@ -124,62 +148,61 @@ fn cloud_id(s: &str) -> bool {
 /// A stored or sent study, checked: every chapter's PGN valid. A study from before chapters is
 /// its one chapter, and a broken cloud link is dropped.
 pub fn decode_study(raw: &Value) -> Option<Study> {
-    let item = object(Some(raw))?;
-    let id = string(item.get("id"))?;
-    let name = string(item.get("name"))?;
-    let pgn = string(item.get("pgn"))?;
-    let updated_at = finite(item.get("updatedAt"))?;
+    study_of(object(raw)?)
+}
+
+fn study_of(item: StoredStudy) -> Option<Study> {
     let chapters = decode_chapters(
-        item.get("chapters"),
+        item.chapters,
         StudyChapter {
-            id: id.into(),
-            name: name.into(),
-            pgn: pgn.into(),
+            id: item.id.clone(),
+            name: item.name.clone(),
+            pgn: item.pgn,
         },
     )?;
-    let cloud = object(item.get("cloud")).and_then(|cloud| {
-        let (account, cid, downloaded) = (
-            string(cloud.get("account"))?,
-            string(cloud.get("id"))?,
-            string(cloud.get("downloadedPgn"))?,
-        );
-        cloud_id(cid).then(|| StudyCloud {
-            account: account.into(),
-            id: cid.into(),
-            downloaded_pgn: downloaded.into(),
-            structure_changed: cloud.get("structureChanged") == Some(&Value::Bool(true)),
-            downloaded_at: cloud.get("downloadedAt").and_then(Value::as_f64),
-            lichess_modified: cloud.get("lichessModified").and_then(Value::as_f64),
+    let cloud = item.cloud.0.and_then(|cloud| {
+        cloud_id(&cloud.id).then(|| StudyCloud {
+            account: cloud.account,
+            id: cloud.id,
+            downloaded_pgn: cloud.downloaded_pgn,
+            structure_changed: cloud.structure_changed.0 == Some(true),
+            downloaded_at: cloud.downloaded_at.0,
+            lichess_modified: cloud.lichess_modified.0,
         })
     });
     Some(Study {
-        id: id.into(),
-        name: name.into(),
+        id: item.id,
+        name: item.name,
         pgn: chapters[0].pgn.clone(),
         chapters,
-        updated_at: float(updated_at),
+        updated_at: float(item.updated_at),
         cloud,
     })
 }
 
+/// The studies document: its version, which JavaScript's `Number(…)` read (so `"2"` is 2), and
+/// its items.
+#[derive(Deserialize)]
+struct StoredStudies {
+    #[serde(default, deserialize_with = "present")]
+    version: Option<Value>,
+    #[serde(default)]
+    items: Loose<Vec<Object<StoredStudy>>>,
+}
+
 /// Invalid studies are left out rather than failing the whole library.
 pub fn decode_studies(raw: &Value) -> Option<Vec<Study>> {
-    let doc = object(Some(raw))?;
-    let version = js::to_number(doc.get("version"));
-    if !doc.contains_key("version")
-        || !(version == 1.0 || version == 2.0)
-        || !doc.contains_key("items")
-    {
+    let doc: StoredStudies = object(raw)?;
+    let version = js::to_number(doc.version.as_ref());
+    if doc.version.is_none() || !(version == 1.0 || version == 2.0) {
         return None;
     }
-    let Value::Array(items) = doc.get("items")? else {
-        return None;
-    };
     Some(
-        items
-            .iter()
+        doc.items
+            .0?
+            .into_iter()
             .take(MAX_STUDIES)
-            .filter_map(decode_study)
+            .filter_map(|Object(study)| study_of(study?))
             .collect(),
     )
 }
@@ -247,61 +270,71 @@ impl PlayedGame {
     }
 }
 
+/// A stored or sent played game as written: each key read once. Every one but the clock
+/// summary is needed, with its type: a game missing one, or holding another, is not one.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredGame {
+    id: String,
+    source: String,
+    started_at: f64,
+    updated_at: f64,
+    result: String,
+    finished: bool,
+    white: String,
+    black: String,
+    reason: String,
+    time_control: String,
+    /// Optional, but a string when present (null is not).
+    #[serde(default, deserialize_with = "present")]
+    clock_summary: Option<String>,
+    setup: Object<StoredSetup>,
+    moves: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct StoredSetup {
+    variant: String,
+    fen: String,
+}
+
 /// A stored or sent played game, checked: every field in bounds and every move legal.
 pub fn decode_archived_game(raw: &Value) -> Option<PlayedGame> {
-    let g = object(Some(raw))?;
-    let id = text(g.get("id"), 80)?;
-    let source = string(g.get("source")).and_then(HistoryKind::from_key)?;
-    let started_at = finite(g.get("startedAt"))?;
-    let updated_at = finite(g.get("updatedAt"))?;
-    let result = string(g.get("result")).and_then(GameResult::from_key)?;
-    let Some(Value::Bool(finished)) = g.get("finished") else {
-        return None;
-    };
-    let white = text(g.get("white"), 200)?;
-    let black = text(g.get("black"), 200)?;
-    let reason = text(g.get("reason"), 200)?;
-    let time_control = text(g.get("timeControl"), 200)?;
-    let clock_summary = match g.get("clockSummary") {
+    let g: StoredGame = object(raw)?;
+    let id = within(g.id, 80)?;
+    let source = HistoryKind::from_key(&g.source)?;
+    let result = GameResult::from_key(&g.result)?;
+    let white = within(g.white, 200)?;
+    let black = within(g.black, 200)?;
+    let reason = within(g.reason, 200)?;
+    let time_control = within(g.time_control, 200)?;
+    let clock_summary = match g.clock_summary {
         None => None,
-        some => Some(text(some, 200)?),
+        Some(summary) => Some(within(summary, 200)?),
     };
-    if js::falsy(g.get("setup")) {
+    let setup = g.setup.0?;
+    let variant = Variant::from_key(&setup.variant)?;
+    let fen = within(setup.fen, 120)?;
+    if g.moves.len() > 1024 || g.moves.iter().any(|m| js::utf16_len(m) > 10) {
         return None;
     }
-    let setup = object(g.get("setup"))?;
-    let variant = is_variant(setup.get("variant"))?;
-    let fen = text(setup.get("fen"), 120)?;
-    let Some(Value::Array(moves)) = g.get("moves") else {
-        return None;
-    };
-    if moves.len() > 1024 {
-        return None;
-    }
-    let moves: Vec<&str> = moves
-        .iter()
-        .map(|m| text(Some(m), 10))
-        .collect::<Option<_>>()?;
-    if replay::replay_setup_count(variant, fen, &moves) != Some(moves.len()) {
+    if replay::replay_setup_count(variant, &fen, &g.moves) != Some(g.moves.len()) {
         return None;
     }
     Some(PlayedGame {
-        id: id.into(),
+        id,
         source,
-        started_at,
-        updated_at,
-        white: white.into(),
-        black: black.into(),
+        started_at: g.started_at,
+        updated_at: g.updated_at,
+        white,
+        black,
         result,
-        reason: reason.into(),
-        finished: *finished,
-        setup: Setup {
-            variant,
-            fen: fen.into(),
-        },
-        moves: moves.into_iter().map(String::from).collect(),
-        time_control: time_control.into(),
-        clock_summary: clock_summary.map(String::from),
+        reason,
+        finished: g.finished,
+        setup: Setup { variant, fen },
+        moves: g.moves,
+        time_control,
+        clock_summary,
     })
 }
 
@@ -356,63 +389,78 @@ fn float(n: f64) -> serde_json::Number {
     serde_json::Number::from_f64(n).unwrap_or_else(|| 0.into())
 }
 
+/// The mistakes document: version 1 and its items.
+#[derive(Deserialize)]
+struct StoredMistakes {
+    #[serde(default)]
+    version: Loose<f64>,
+    #[serde(default)]
+    items: Loose<Vec<Object<StoredDrill>>>,
+}
+
+/// A stored drill as written: each key read once. The texts, the solution and the numbers are
+/// needed, with their types: a drill missing one, or holding another, is left out.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredDrill {
+    id: String,
+    fen: String,
+    solution: Vec<String>,
+    /// Absent or null: standard chess. Any other value must name a variant.
+    #[serde(default)]
+    variant: Option<String>,
+    due_at: f64,
+    streak: f64,
+    attempts: f64,
+    /// A kind this release does not know is no kind, not a broken drill.
+    #[serde(default)]
+    tactic: Loose<String>,
+    /// Kept as JavaScript's `String(…)` wrote it: absent is `undefined`.
+    #[serde(default, deserialize_with = "present")]
+    judgment: Option<Value>,
+}
+
 pub fn decode_mistakes(raw: &Value) -> Option<Vec<Drill>> {
-    let doc = object(Some(raw))?;
-    if finite(doc.get("version")) != Some(1.0) {
+    let doc: StoredMistakes = object(raw)?;
+    if doc.version.0 != Some(1.0) {
         return None;
     }
-    let Some(Value::Array(items)) = doc.get("items") else {
-        return None;
-    };
     Some(
-        items
-            .iter()
+        doc.items
+            .0?
+            .into_iter()
             .take(MAX_MISTAKES)
-            .filter_map(|raw| {
-                if js::falsy(Some(raw)) {
-                    return None;
-                }
-                let item = object(Some(raw))?;
-                let id = string(item.get("id"))?;
-                let fen = string(item.get("fen"))?;
-                let Some(Value::Array(solution)) = item.get("solution") else {
-                    return None;
-                };
-                let solution: Vec<&str> = solution
-                    .iter()
-                    .map(|m| string(Some(m)))
-                    .collect::<Option<_>>()?;
-                // A drill from a variant game is played by that variant's rules.
-                let variant = match item.get("variant") {
-                    None | Some(Value::Null) => None,
-                    Some(variant) => Some(string(Some(variant)).and_then(Variant::from_key)?),
-                };
-                let playable = match variant {
-                    Some(variant) => replay::replay_setup_count(variant, fen, &solution)? + 1,
-                    None => replay::replay_positions_count(fen, &solution),
-                };
-                if playable != solution.len() + 1 {
-                    return None;
-                }
-                let due_at = finite(item.get("dueAt"))?;
-                let streak = integer(item.get("streak"))?;
-                let attempts = integer(item.get("attempts"))?;
-                // A kind this release does not know is no kind, not a broken drill.
-                let tactic = string(item.get("tactic")).and_then(MissedTactic::from_key);
-                Some(Drill {
-                    id: id.into(),
-                    fen: fen.into(),
-                    solution: solution.into_iter().map(String::from).collect(),
-                    judgment: Named::from(js::to_string(item.get("judgment"))),
-                    due_at: float(due_at),
-                    streak: float(streak),
-                    attempts: float(attempts),
-                    variant,
-                    tactic,
-                })
-            })
+            .filter_map(|Object(item)| drill_of(item?))
             .collect(),
     )
+}
+
+fn drill_of(item: StoredDrill) -> Option<Drill> {
+    // A drill from a variant game is played by that variant's rules.
+    let variant = match item.variant {
+        None => None,
+        Some(variant) => Some(Variant::from_key(&variant)?),
+    };
+    let solution = item.solution;
+    let playable = match variant {
+        Some(variant) => replay::replay_setup_count(variant, &item.fen, &solution)? + 1,
+        None => replay::replay_positions_count(&item.fen, &solution),
+    };
+    if playable != solution.len() + 1 {
+        return None;
+    }
+    let whole = |n: f64| (n.fract() == 0.0).then_some(n);
+    Some(Drill {
+        judgment: Named::from(js::to_string(item.judgment.as_ref())),
+        id: item.id,
+        fen: item.fen,
+        solution,
+        due_at: float(item.due_at),
+        streak: float(whole(item.streak)?),
+        attempts: float(whole(item.attempts)?),
+        variant,
+        tactic: item.tactic.0.as_deref().and_then(MissedTactic::from_key),
+    })
 }
 
 #[cfg(test)]
@@ -680,5 +728,358 @@ mod tests {
         );
         atomic["setup"]["variant"] = json!("shogi");
         assert!(decode_archived_game(&atomic).is_none());
+    }
+
+    /// A text's limit counts UTF-16 units.
+    #[test]
+    fn a_text_is_within_its_utf16_length() {
+        assert_eq!(within("abc".into(), 3).as_deref(), Some("abc"));
+        assert_eq!(within("abcd".into(), 3), None);
+        assert_eq!(within("a😀".into(), 2), None);
+    }
+
+    /// The readers the records replaced, picking each field from the `Value`: the oracle that
+    /// the records read every stored document as they did.
+    mod by_value {
+        use super::super::*;
+        use crate::js::string;
+        use serde_json::{Map, Value};
+
+        /// `typeof v === 'string' && v.length <= max`
+        fn text(v: Option<&Value>, max: usize) -> Option<&str> {
+            match v {
+                Some(Value::String(s)) if js::utf16_len(s) <= max => Some(s),
+                _ => None,
+            }
+        }
+
+        /// `Number.isFinite(v)`: a number (JSON numbers are always finite).
+        fn finite(v: Option<&Value>) -> Option<f64> {
+            match v {
+                Some(Value::Number(n)) => n.as_f64(),
+                _ => None,
+            }
+        }
+
+        /// `Number.isInteger(v)`
+        fn integer(v: Option<&Value>) -> Option<f64> {
+            finite(v).filter(|n| n.fract() == 0.0)
+        }
+
+        fn is_variant(v: Option<&Value>) -> Option<Variant> {
+            string(v).and_then(Variant::from_key)
+        }
+
+        fn object(v: Option<&Value>) -> Option<&Map<String, Value>> {
+            match v {
+                Some(Value::Object(map)) => Some(map),
+                _ => None,
+            }
+        }
+
+        fn decode_chapters(
+            raw: Option<&Value>,
+            fallback: StudyChapter,
+        ) -> Option<Vec<StudyChapter>> {
+            let chapters = match raw {
+                None | Some(Value::Null) => {
+                    return tree::valid_pgn(&fallback.pgn).then(|| vec![fallback]);
+                }
+                Some(Value::Array(chapters)) => chapters,
+                Some(_) => return None,
+            };
+            if chapters.is_empty() || chapters.len() > MAX_CHAPTERS {
+                return None;
+            }
+            chapters
+                .iter()
+                .map(|c| {
+                    let c = object(Some(c))?;
+                    let (id, name, pgn) = (
+                        string(c.get("id"))?,
+                        string(c.get("name"))?,
+                        string(c.get("pgn"))?,
+                    );
+                    tree::valid_pgn(pgn).then(|| StudyChapter {
+                        id: id.into(),
+                        name: name.into(),
+                        pgn: pgn.into(),
+                    })
+                })
+                .collect()
+        }
+
+        pub(super) fn decode_study(raw: &Value) -> Option<Study> {
+            let item = object(Some(raw))?;
+            let id = string(item.get("id"))?;
+            let name = string(item.get("name"))?;
+            let pgn = string(item.get("pgn"))?;
+            let updated_at = finite(item.get("updatedAt"))?;
+            let chapters = decode_chapters(
+                item.get("chapters"),
+                StudyChapter {
+                    id: id.into(),
+                    name: name.into(),
+                    pgn: pgn.into(),
+                },
+            )?;
+            let cloud = object(item.get("cloud")).and_then(|cloud| {
+                let (account, cid, downloaded) = (
+                    string(cloud.get("account"))?,
+                    string(cloud.get("id"))?,
+                    string(cloud.get("downloadedPgn"))?,
+                );
+                cloud_id(cid).then(|| StudyCloud {
+                    account: account.into(),
+                    id: cid.into(),
+                    downloaded_pgn: downloaded.into(),
+                    structure_changed: cloud.get("structureChanged") == Some(&Value::Bool(true)),
+                    downloaded_at: cloud.get("downloadedAt").and_then(Value::as_f64),
+                    lichess_modified: cloud.get("lichessModified").and_then(Value::as_f64),
+                })
+            });
+            Some(Study {
+                id: id.into(),
+                name: name.into(),
+                pgn: chapters[0].pgn.clone(),
+                chapters,
+                updated_at: float(updated_at),
+                cloud,
+            })
+        }
+
+        /// Invalid studies are left out rather than failing the whole library.
+        pub(super) fn decode_studies(raw: &Value) -> Option<Vec<Study>> {
+            let doc = object(Some(raw))?;
+            let version = js::to_number(doc.get("version"));
+            if !doc.contains_key("version")
+                || !(version == 1.0 || version == 2.0)
+                || !doc.contains_key("items")
+            {
+                return None;
+            }
+            let Value::Array(items) = doc.get("items")? else {
+                return None;
+            };
+            Some(
+                items
+                    .iter()
+                    .take(MAX_STUDIES)
+                    .filter_map(decode_study)
+                    .collect(),
+            )
+        }
+
+        pub(super) fn decode_archived_game(raw: &Value) -> Option<PlayedGame> {
+            let g = object(Some(raw))?;
+            let id = text(g.get("id"), 80)?;
+            let source = string(g.get("source")).and_then(HistoryKind::from_key)?;
+            let started_at = finite(g.get("startedAt"))?;
+            let updated_at = finite(g.get("updatedAt"))?;
+            let result = string(g.get("result")).and_then(GameResult::from_key)?;
+            let Some(Value::Bool(finished)) = g.get("finished") else {
+                return None;
+            };
+            let white = text(g.get("white"), 200)?;
+            let black = text(g.get("black"), 200)?;
+            let reason = text(g.get("reason"), 200)?;
+            let time_control = text(g.get("timeControl"), 200)?;
+            let clock_summary = match g.get("clockSummary") {
+                None => None,
+                some => Some(text(some, 200)?),
+            };
+            if js::falsy(g.get("setup")) {
+                return None;
+            }
+            let setup = object(g.get("setup"))?;
+            let variant = is_variant(setup.get("variant"))?;
+            let fen = text(setup.get("fen"), 120)?;
+            let Some(Value::Array(moves)) = g.get("moves") else {
+                return None;
+            };
+            if moves.len() > 1024 {
+                return None;
+            }
+            let moves: Vec<&str> = moves
+                .iter()
+                .map(|m| text(Some(m), 10))
+                .collect::<Option<_>>()?;
+            if replay::replay_setup_count(variant, fen, &moves) != Some(moves.len()) {
+                return None;
+            }
+            Some(PlayedGame {
+                id: id.into(),
+                source,
+                started_at,
+                updated_at,
+                white: white.into(),
+                black: black.into(),
+                result,
+                reason: reason.into(),
+                finished: *finished,
+                setup: Setup {
+                    variant,
+                    fen: fen.into(),
+                },
+                moves: moves.into_iter().map(String::from).collect(),
+                time_control: time_control.into(),
+                clock_summary: clock_summary.map(String::from),
+            })
+        }
+
+        pub(super) fn decode_mistakes(raw: &Value) -> Option<Vec<Drill>> {
+            let doc = object(Some(raw))?;
+            if finite(doc.get("version")) != Some(1.0) {
+                return None;
+            }
+            let Some(Value::Array(items)) = doc.get("items") else {
+                return None;
+            };
+            Some(
+                items
+                    .iter()
+                    .take(MAX_MISTAKES)
+                    .filter_map(|raw| {
+                        if js::falsy(Some(raw)) {
+                            return None;
+                        }
+                        let item = object(Some(raw))?;
+                        let id = string(item.get("id"))?;
+                        let fen = string(item.get("fen"))?;
+                        let Some(Value::Array(solution)) = item.get("solution") else {
+                            return None;
+                        };
+                        let solution: Vec<&str> = solution
+                            .iter()
+                            .map(|m| string(Some(m)))
+                            .collect::<Option<_>>()?;
+                        // A drill from a variant game is played by that variant's rules.
+                        let variant = match item.get("variant") {
+                            None | Some(Value::Null) => None,
+                            Some(variant) => {
+                                Some(string(Some(variant)).and_then(Variant::from_key)?)
+                            }
+                        };
+                        let playable = match variant {
+                            Some(variant) => {
+                                replay::replay_setup_count(variant, fen, &solution)? + 1
+                            }
+                            None => replay::replay_positions_count(fen, &solution),
+                        };
+                        if playable != solution.len() + 1 {
+                            return None;
+                        }
+                        let due_at = finite(item.get("dueAt"))?;
+                        let streak = integer(item.get("streak"))?;
+                        let attempts = integer(item.get("attempts"))?;
+                        // A kind this release does not know is no kind, not a broken drill.
+                        let tactic = string(item.get("tactic")).and_then(MissedTactic::from_key);
+                        Some(Drill {
+                            id: id.into(),
+                            fen: fen.into(),
+                            solution: solution.into_iter().map(String::from).collect(),
+                            judgment: Named::from(js::to_string(item.get("judgment"))),
+                            due_at: float(due_at),
+                            streak: float(streak),
+                            attempts: float(attempts),
+                            variant,
+                            tactic,
+                        })
+                    })
+                    .collect(),
+            )
+        }
+    }
+
+    /// A study, a library of them, a played game and a mistakes document as the library stores
+    /// them, every field present.
+    fn recorded_study() -> Value {
+        json!({ "id": "s", "name": "S", "pgn": "1. e4 *", "updatedAt": 1.5,
+            "chapters": [
+                { "id": "c1", "name": "One", "pgn": "1. e4 *" },
+                { "id": "c2", "name": "Two", "pgn": "1. d4 *" },
+            ],
+            "cloud": { "account": "a", "id": "abcdEFGH", "downloadedPgn": "1. e4 *",
+                "structureChanged": true, "downloadedAt": 5, "lichessModified": 6.5 } })
+    }
+
+    fn recorded_game() -> Value {
+        json!({
+            "id": "g1", "source": "computer", "startedAt": 1.5, "updatedAt": 2,
+            "white": "You", "black": "Stockfish", "result": "1-0", "reason": "Checkmate",
+            "finished": true, "setup": { "variant": "atomic", "fen": START },
+            "moves": ["e2e4", "e7e5"], "timeControl": "5+0", "clockSummary": "1:00 0:59",
+        })
+    }
+
+    fn recorded_drill() -> Value {
+        json!({ "id": "r:3", "fen": START, "solution": ["e2e4", "e7e5"], "variant": "atomic",
+            "judgment": "blunder", "dueAt": 1234.5, "streak": 2, "attempts": 3,
+            "tactic": "missedFork" })
+    }
+
+    #[test]
+    fn studies_read_as_before() {
+        let mut checked = 0;
+        for case in crate::decode::cases::variants(&recorded_study()) {
+            assert_eq!(decode_study(&case), by_value::decode_study(&case), "{case}");
+            checked += 1;
+        }
+        let library = json!({ "version": 2, "items": [recorded_study(), recorded_study()] });
+        for case in crate::decode::cases::variants(&library) {
+            assert_eq!(
+                decode_studies(&case),
+                by_value::decode_studies(&case),
+                "{case}"
+            );
+            checked += 1;
+        }
+        for version in [
+            json!("1"),
+            json!(" 2 "),
+            json!([2]),
+            json!(["1"]),
+            json!(true),
+        ] {
+            let case = json!({ "version": version, "items": [recorded_study()] });
+            assert_eq!(
+                decode_studies(&case),
+                by_value::decode_studies(&case),
+                "{case}"
+            );
+        }
+        assert!(checked > 1300, "{checked}");
+        assert!(decode_study(&recorded_study()).is_some_and(|s| s.cloud.is_some()));
+    }
+
+    #[test]
+    fn played_games_read_as_before() {
+        let mut checked = 0;
+        for case in crate::decode::cases::variants(&recorded_game()) {
+            assert_eq!(
+                decode_archived_game(&case),
+                by_value::decode_archived_game(&case),
+                "{case}"
+            );
+            checked += 1;
+        }
+        assert!(checked > 350, "{checked}");
+        assert!(decode_archived_game(&recorded_game()).is_some());
+    }
+
+    #[test]
+    fn mistakes_read_as_before() {
+        let doc = json!({ "version": 1, "items": [recorded_drill(), recorded_drill()] });
+        let mut checked = 0;
+        for case in crate::decode::cases::variants(&doc) {
+            assert_eq!(
+                decode_mistakes(&case),
+                by_value::decode_mistakes(&case),
+                "{case}"
+            );
+            checked += 1;
+        }
+        assert!(checked > 500, "{checked}");
+        assert_eq!(decode_mistakes(&doc).map(|drills| drills.len()), Some(2));
     }
 }

@@ -18,6 +18,7 @@ pub mod calendar;
 pub mod chesscom;
 pub mod coach;
 pub mod color;
+pub mod decode;
 pub mod editor;
 pub(crate) mod embedded;
 pub mod gamedb;
