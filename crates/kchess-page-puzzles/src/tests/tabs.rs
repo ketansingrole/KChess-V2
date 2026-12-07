@@ -35,6 +35,7 @@ impl Page {
 /// The puzzle of the day is played on its own board, with no Next; Hint and Flip work on it.
 #[gpui_kit::test]
 fn the_daily_puzzle_is_played_on_its_board(cx: &mut gpui_kit::TestAppContext) {
+    let day = crate::daily::utc_day();
     let mut page = open(cx, Tab::Daily, |core| {
         core.answer::<calls::PuzzleDaily>(mate_in_one("Daily1"));
         deal(core, vec![mate_in_one("Puz01")]);
@@ -49,6 +50,12 @@ fn the_daily_puzzle_is_played_on_its_board(cx: &mut gpui_kit::TestAppContext) {
     assert!(!page.shows("puzzle-next"));
     // Nothing of the day's puzzle is logged: it is not training.
     assert!(page.logged().is_empty());
+    // Shown again the same day, it is not fetched again. Across the UTC day's end the next
+    // day's puzzle is rightly fetched, so the count is only certain when the day is unchanged.
+    page.show();
+    if crate::daily::utc_day() == day {
+        assert_eq!(page.script.count::<calls::PuzzleDaily>(), 1);
+    }
 }
 
 /// The daily puzzle cannot be fetched: Try again, or the downloaded puzzles on Train.

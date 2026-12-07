@@ -44,7 +44,8 @@ pub(crate) struct DailyPuzzle {
     _subscriptions: Vec<Subscription>,
 }
 
-fn utc_day() -> String {
+/// Today, in UTC: Lichess's puzzle of the day changes when it does.
+pub(crate) fn utc_day() -> String {
     jiff::Timestamp::now().strftime("%Y-%m-%d").to_string()
 }
 
