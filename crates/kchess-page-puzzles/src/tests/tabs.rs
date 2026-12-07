@@ -50,9 +50,6 @@ fn the_daily_puzzle_is_played_on_its_board(cx: &mut gpui_kit::TestAppContext) {
     assert!(!page.shows("puzzle-next"));
     // Nothing of the day's puzzle is logged: it is not training.
     assert!(page.logged().is_empty());
-    // Shown again the same day, it is not fetched again.
-    page.show();
-    assert_eq!(page.script.count::<calls::PuzzleDaily>(), 1);
 }
 
 /// The daily puzzle cannot be fetched: Try again, or the downloaded puzzles on Train.

@@ -45,22 +45,22 @@ fn practice(cx: &mut gpui_kit::TestAppContext) -> Page {
 
 impl Page {
     /// The id of the puzzle on the board.
-    pub(super) fn on_board(&mut self) -> Option<String> {
+    pub(crate) fn on_board(&mut self) -> Option<String> {
         self.read(PuzzlesPage::current_puzzle)
     }
 
-    pub(super) fn phase(&mut self) -> Phase {
+    pub(crate) fn phase(&mut self) -> Phase {
         self.read(|page| page.session.phase())
     }
 
     /// Play `uci` on the board, White at the bottom, as a pointer would.
-    pub(super) fn play(&mut self, uci: &str) {
+    pub(crate) fn play(&mut self, uci: &str) {
         self.click_square(&uci[..2], true);
         self.click_square(&uci[2..4], true);
     }
 
     /// The attempts logged, as the core read them.
-    pub(super) fn logged(&self) -> Vec<Value> {
+    pub(crate) fn logged(&self) -> Vec<Value> {
         args::<calls::RecordPuzzleAttempt>(self)
     }
 
