@@ -201,11 +201,11 @@ impl Mistakes {
         let read = self.items_reads.start();
         let core = cx.global::<AppCore>().clone();
         let (library, games, data) = (
-            core.request(calls::Mistakes {}),
-            core.request(calls::MistakeGames {}),
-            core.request(calls::LoadData {}),
+            core.lookup(calls::Mistakes {}),
+            core.lookup(calls::MistakeGames {}),
+            core.lookup(calls::LoadData {}),
         );
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let (library, games, data) = (library.await, games.await, data.await);
             this.update(cx, |this, cx| {
                 // A failure to load is the last load's: one that worked clears it.
@@ -236,8 +236,8 @@ impl Mistakes {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.loading.hold(task);
         cx.notify();
     }
 

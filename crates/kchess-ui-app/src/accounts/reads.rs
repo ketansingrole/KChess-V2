@@ -48,11 +48,11 @@ impl Accounts {
         let usage_read = self.usage_reads.start();
         let core = cx.global::<AppCore>().clone();
         let (data, usage, chesscom) = (
-            core.request(calls::LoadData {}),
-            core.request(calls::Usage {}),
-            core.request(calls::ChesscomAccounts {}),
+            core.lookup(calls::LoadData {}),
+            core.lookup(calls::Usage {}),
+            core.lookup(calls::ChesscomAccounts {}),
         );
-        cx.spawn(async move |this, cx| {
+        self.refreshing = Some(cx.spawn(async move |this, cx| {
             let (data, usage, chesscom) = (data.await, usage.await, chesscom.await);
             this.update(cx, |this, cx| {
                 // Only the newest read shows: an older answer may predate a sign-in or sync, so one
@@ -73,8 +73,7 @@ impl Accounts {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        }));
     }
 }
 
@@ -128,6 +127,7 @@ mod tests {
             busy: false,
             syncs: 0,
             reads: Reads::default(),
+            refreshing: None,
             usage_reads: Epoch::default(),
             login_reads: Epoch::default(),
             kid_writes: HashMap::new(),

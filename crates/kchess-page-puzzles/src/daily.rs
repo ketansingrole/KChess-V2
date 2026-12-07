@@ -99,7 +99,7 @@ impl DailyPuzzle {
         self.error = None;
         cx.notify();
         let day = utc_day();
-        let daily = cx.global::<AppCore>().request(calls::PuzzleDaily {});
+        let daily = cx.global::<AppCore>().lookup(calls::PuzzleDaily {});
         self.fetch(daily, day, cx);
     }
 
@@ -119,7 +119,7 @@ impl DailyPuzzle {
         self.error = None;
         self.puzzle = None;
         cx.notify();
-        let puzzle = cx.global::<AppCore>().request(calls::PuzzleById {
+        let puzzle = cx.global::<AppCore>().lookup(calls::PuzzleById {
             id: kchess_contracts::check::PuzzleId(id),
         });
         self.fetch(puzzle, String::new(), cx);
@@ -150,7 +150,7 @@ impl DailyPuzzle {
         cx: &mut Context<Self>,
     ) {
         let asked = self.request.start();
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let daily = request.await;
             this.update(cx, |this, cx| {
                 // An answer for a puzzle no longer asked for.
@@ -180,8 +180,8 @@ impl DailyPuzzle {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.request.hold(task);
     }
 }
 

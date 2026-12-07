@@ -8,7 +8,7 @@ impl PlayersPage {
     /// The active account's notes about the open player.
     pub(super) fn load_notes(&mut self, account: String, username: &str, cx: &mut Context<Self>) {
         self.notes = None;
-        let notes = cx.global::<AppCore>().request(calls::PlayerNotes {
+        let notes = cx.global::<AppCore>().lookup(calls::PlayerNotes {
             account: Username(account),
             username: Username(username.to_string()),
         });

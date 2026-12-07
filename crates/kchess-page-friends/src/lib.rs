@@ -299,7 +299,7 @@ impl FriendsPage {
             self.timeline = None;
             return;
         }
-        let timeline = cx.global::<AppCore>().request(calls::Timeline {});
+        let timeline = cx.global::<AppCore>().lookup(calls::Timeline {});
         self.timeline_loading.load(
             cx,
             "friends",

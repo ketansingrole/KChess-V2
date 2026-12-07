@@ -203,8 +203,8 @@ impl Endgames {
         let core = cx.global::<AppCore>().clone();
         let read = self.reads.start();
         if self.own {
-            let yours = core.request(calls::GameDbYourEndgames {});
-            cx.spawn(async move |this, cx| match yours.await {
+            let yours = core.lookup(calls::GameDbYourEndgames {});
+            let task = cx.spawn(async move |this, cx| match yours.await {
                 Ok(yours) => {
                     this.update(cx, |this, cx| {
                         if !this.reads.is_current(read) {
@@ -221,13 +221,13 @@ impl Endgames {
                     "endgame-training",
                     &format!("Could not look through your endgames: {}", cause.message),
                 ),
-            })
-            .detach();
+            });
+            self.reads.hold(task);
         }
-        let schedule = core.request(calls::RunSchedule {
+        let schedule = core.lookup(calls::RunSchedule {
             kind: RunKind::Endgame,
         });
-        cx.spawn(async move |this, cx| match schedule.await {
+        let task = cx.spawn(async move |this, cx| match schedule.await {
             Ok(cards) => {
                 let now = kchess_games::now_ms() as f64;
                 this.update(cx, |this, cx| {
@@ -249,8 +249,8 @@ impl Endgames {
                 "endgame-training",
                 &format!("Could not load the missed endgames: {}", cause.message),
             ),
-        })
-        .detach();
+        });
+        self.reads.hold(task);
         self.lessons.load(
             RunKind::Lesson,
             "endgame-training",

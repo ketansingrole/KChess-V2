@@ -753,6 +753,31 @@ fn an_earlier_lookup_answering_late_is_dropped(cx: &mut gpui_kit::TestAppContext
     assert_eq!(players.typed(), "Second");
 }
 
+/// A player looked up while another's profile is on its way cancels that lookup, and the reads
+/// that followed from the player shown before: they no longer ran on for answers nobody shows.
+#[gpui_kit::test]
+fn a_superseded_lookup_is_cancelled(cx: &mut gpui_kit::TestAppContext) {
+    let mut players = open(cx);
+    let activity = players.script.hold::<calls::Activity>();
+    players.show("First");
+    players.app.cx().run_until_parked();
+    assert_eq!(activity.waiting(), 1, "First's activity is on its way");
+    let profile = players.script.hold::<calls::Profile>();
+    players.show("Second");
+    players.app.cx().run_until_parked();
+    assert_eq!(activity.waiting(), 0, "First's activity was cancelled");
+    players.show("Third");
+    players.app.cx().run_until_parked();
+    assert_eq!(profile.held(), 2, "both were asked");
+    assert_eq!(profile.waiting(), 1, "Second's lookup was cancelled");
+    profile.release();
+    players.app.cx().run_until_parked();
+    assert_eq!(
+        players.read(|page| page.username()).as_deref(),
+        Some("Third")
+    );
+}
+
 /// An invalid name searched while a lookup was on its way left that lookup current: its answer
 /// showed the old player under the error and put their name back over the typing.
 #[gpui_kit::test]

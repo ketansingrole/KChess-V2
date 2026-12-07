@@ -291,10 +291,10 @@ impl WatchPage {
         self.stop(cx);
         self.error = None;
         let epoch = self.epoch.current();
-        let found = cx.global::<AppCore>().request(calls::BroadcastRound {
+        let found = cx.global::<AppCore>().lookup(calls::BroadcastRound {
             id: LichessId(round.clone()),
         });
-        cx.spawn_in(window, async move |this, cx| {
+        let task = cx.spawn_in(window, async move |this, cx| {
             let answer = found.await;
             this.update_in(cx, |this, window, cx| {
                 if !this.epoch.is_current(epoch) {
@@ -311,8 +311,8 @@ impl WatchPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.epoch.hold(task);
     }
 
     /// Watch a Lichess TV channel, as its link names it, on the TV tab.

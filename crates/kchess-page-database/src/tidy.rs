@@ -107,7 +107,7 @@ impl NamesDialog {
             merging: false,
             error: None,
         };
-        let groups = cx.global::<AppCore>().request(calls::GameDbNameGroups {
+        let groups = cx.global::<AppCore>().lookup(calls::GameDbNameGroups {
             database: DatabaseId(dialog.database.clone()),
         });
         dialog.loading.load(

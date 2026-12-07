@@ -145,10 +145,8 @@ impl LichessDialog {
 
     fn load_months(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let turn = self.months.start();
-        let request = cx
-            .global::<AppCore>()
-            .request(calls::GameDbLichessMonths {});
-        cx.spawn_in(window, async move |this, cx| {
+        let request = cx.global::<AppCore>().lookup(calls::GameDbLichessMonths {});
+        let task = cx.spawn_in(window, async move |this, cx| {
             let answer = request.await;
             this.update_in(cx, |this, window, cx| {
                 if !this.months.settle(turn, "game-db", &answer) {
@@ -161,8 +159,8 @@ impl LichessDialog {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.months.hold(task);
     }
 
     /// The months the floor's database lacks, newest first.

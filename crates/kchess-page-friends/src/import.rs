@@ -37,7 +37,7 @@ impl ImportDialog {
 
     /// Ask Lichess afresh each time.
     fn load(&mut self, cx: &mut Context<Self>) {
-        let following = cx.global::<AppCore>().request(calls::Following {});
+        let following = cx.global::<AppCore>().lookup(calls::Following {});
         self.loading.load(
             cx,
             "friends",

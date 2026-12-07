@@ -268,7 +268,7 @@ impl NameMatches {
             && kchess_domain::links::is_username(&term)
             && !shown.is_some_and(|name| name.eq_ignore_ascii_case(&term));
         self.run(asked, matches, cx, async move |core| {
-            let found = core.request(calls::SearchPlayers {
+            let found = core.lookup(calls::SearchPlayers {
                 term: Username(term),
             });
             Some(
@@ -293,7 +293,7 @@ impl NameMatches {
         let query = typed.trim().to_string();
         let asked = query.chars().count() >= 3;
         self.run(asked, matches, cx, async move |core| {
-            let found = core.request(calls::SearchFidePlayers {
+            let found = core.lookup(calls::SearchFidePlayers {
                 query: FideQuery(query),
             });
             Some(
@@ -323,7 +323,7 @@ impl NameMatches {
             return;
         }
         let core = cx.global::<AppCore>().clone();
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SEARCH_WAIT).await;
             let current = this
                 .update(cx, |owner, _| matches(owner).epoch.is_current(epoch))
@@ -344,8 +344,8 @@ impl NameMatches {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.epoch.hold(task);
     }
 }
 

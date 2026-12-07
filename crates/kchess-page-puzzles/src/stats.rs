@@ -247,22 +247,22 @@ impl PuzzleStats {
         let days = crate::prefs::get(cx).puzzle_dashboard_days.unwrap_or(30);
         let core = cx.global::<AppCore>().clone();
         let calls = (
-            core.request(calls::Profile {
+            core.lookup(calls::Profile {
                 username: Username(who.clone()),
             }),
-            core.request(calls::RatingHistory {
+            core.lookup(calls::RatingHistory {
                 username: Username(who.clone()),
             }),
-            core.request(calls::PuzzleDashboard {
+            core.lookup(calls::PuzzleDashboard {
                 account: Username(who.clone()),
                 days: Days(days),
             }),
-            core.request(calls::StormDashboard {
+            core.lookup(calls::StormDashboard {
                 username: Username(who.clone()),
                 days: Days(30),
             }),
         );
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let (profile, history, dashboard, storm) =
                 (calls.0.await, calls.1.await, calls.2.await, calls.3.await);
             this.update(cx, |this, cx| {
@@ -281,8 +281,8 @@ impl PuzzleStats {
                 this.draw(cx);
             })
             .ok();
-        })
-        .detach();
+        });
+        self.loading.hold(task);
     }
 
     /// The puzzle rating history on the chart.

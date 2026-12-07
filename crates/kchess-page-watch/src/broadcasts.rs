@@ -425,7 +425,7 @@ impl Broadcasts {
         }
         let call = cx
             .global::<AppCore>()
-            .request(calls::Broadcasts { query: None });
+            .lookup(calls::Broadcasts { query: None });
         self.loading.load(
             cx,
             "watch",
