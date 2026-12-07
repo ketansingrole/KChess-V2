@@ -54,7 +54,7 @@ pub(crate) fn when_read(
     });
 }
 
-use kchess_ui_board::analysis::{is_latest_open, start_open};
+use kchess_ui_board::analysis::{hold_open, is_latest_open, start_open};
 
 /// Put something else on the analysis board and show it, asking first while the board holds
 /// moves no study keeps. `load` says whether the board took it.
@@ -200,7 +200,7 @@ fn open_exported_at(
     cx: &mut App,
 ) {
     let turn = start_open(cx);
-    let export = cx.global::<AppCore>().request(calls::ExportGame {
+    let export = cx.global::<AppCore>().lookup(calls::ExportGame {
         id: GameId(id.to_string()),
     });
     let opening = Opening {
@@ -228,39 +228,38 @@ fn open_exported_at(
 /// shows it.
 pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App) {
     let turn = start_open(cx);
-    let fetch = cx.global::<AppCore>().request(calls::LichessStudyChapter {
+    let fetch = cx.global::<AppCore>().lookup(calls::LichessStudyChapter {
         id: LichessId(study.to_string()),
         chapter: StudyId(chapter.to_string()),
     });
-    window
-        .spawn(cx, async move |cx| {
-            let pgn = match fetch.await {
-                Ok(found) => Some(found.pgn),
-                Err(_) if !cx.update(|_, cx| is_latest_open(turn, cx)).unwrap_or(false) => return,
-                Err(cause) => {
-                    let message = format!(
-                        "Could not open the study: {}",
-                        kchess_ui_app::loading::failure("analysis", &cause)
-                    );
-                    cx.update(|window, cx| window.push_notification(message, cx))
-                        .ok();
-                    return;
-                }
+    let task = window.spawn(cx, async move |cx| {
+        let pgn = match fetch.await {
+            Ok(found) => Some(found.pgn),
+            Err(_) if !cx.update(|_, cx| is_latest_open(turn, cx)).unwrap_or(false) => return,
+            Err(cause) => {
+                let message = format!(
+                    "Could not open the study: {}",
+                    kchess_ui_app::loading::failure("analysis", &cause)
+                );
+                cx.update(|window, cx| window.push_notification(message, cx))
+                    .ok();
+                return;
+            }
+        };
+        cx.update(|window, cx| {
+            let orientation = pgn.as_deref().and_then(crate::game::pgn_orientation);
+            let pgn = async move {
+                pgn.ok_or_else(|| Unfetched::Message("That study could not be read".into()))
             };
-            cx.update(|window, cx| {
-                let orientation = pgn.as_deref().and_then(crate::game::pgn_orientation);
-                let pgn = async move {
-                    pgn.ok_or_else(|| Unfetched::Message("That study could not be read".into()))
-                };
-                let opening = Opening {
-                    orientation,
-                    ..Opening::default()
-                };
-                open_fetched(turn, pgn, opening, window, cx);
-            })
-            .ok();
+            let opening = Opening {
+                orientation,
+                ..Opening::default()
+            };
+            open_fetched(turn, pgn, opening, window, cx);
         })
-        .detach();
+        .ok();
+    });
+    hold_open(task, cx);
 }
 
 /// Why a game fetched for the analysis board did not come.
@@ -280,20 +279,19 @@ fn open_fetched(
     window: &mut Window,
     cx: &mut App,
 ) {
-    window
-        .spawn(cx, async move |cx| {
-            let pgn = pgn.await;
-            cx.update(|window, cx| match pgn {
-                _ if !is_latest_open(turn, cx) => {}
-                Ok(pgn) => show_fetched(pgn, opening, window, cx),
-                Err(Unfetched::Message(message)) => window.push_notification(message, cx),
-                Err(Unfetched::Challenge(id)) => {
-                    kchess_ui_nav::link::follow(Link::Challenge(id), window, cx)
-                }
-            })
-            .ok();
+    let task = window.spawn(cx, async move |cx| {
+        let pgn = pgn.await;
+        cx.update(|window, cx| match pgn {
+            _ if !is_latest_open(turn, cx) => {}
+            Ok(pgn) => show_fetched(pgn, opening, window, cx),
+            Err(Unfetched::Message(message)) => window.push_notification(message, cx),
+            Err(Unfetched::Challenge(id)) => {
+                kchess_ui_nav::link::follow(Link::Challenge(id), window, cx)
+            }
         })
-        .detach();
+        .ok();
+    });
+    hold_open(task, cx);
 }
 
 /// A fetched game on the analysis board. A variant the board cannot play (Crazyhouse,
@@ -313,35 +311,34 @@ fn show_fetched(pgn: String, opening: Opening, window: &mut Window, cx: &mut App
 /// Chess.com player yet, a way to add one).
 pub fn open_synced(id: &str, window: &mut Window, cx: &mut App) {
     let turn = start_open(cx);
-    let read = cx.global::<AppCore>().request(calls::SyncedGame {
+    let read = cx.global::<AppCore>().lookup(calls::SyncedGame {
         id: GameId(id.to_string()),
     });
-    window
-        .spawn(cx, async move |cx| {
-            let read = read.await;
-            cx.update(|window, cx| match read {
-                _ if !is_latest_open(turn, cx) => {}
-                Ok(Some(game)) if game.pgn.is_some() => {
-                    let opening = Opening {
-                        ply: 0,
-                        orientation: Some(game.color),
-                        origin: Some(GameOrigin::synced(&game)),
-                        review: false,
-                    };
-                    show_fetched(game.pgn.unwrap_or_default(), opening, window, cx);
-                }
-                Ok(_) => not_synced(window, cx),
-                Err(cause) => window.push_notification(
-                    format!(
-                        "Could not open the game: {}",
-                        kchess_ui_app::loading::failure("analysis", &cause)
-                    ),
-                    cx,
+    let task = window.spawn(cx, async move |cx| {
+        let read = read.await;
+        cx.update(|window, cx| match read {
+            _ if !is_latest_open(turn, cx) => {}
+            Ok(Some(game)) if game.pgn.is_some() => {
+                let opening = Opening {
+                    ply: 0,
+                    orientation: Some(game.color),
+                    origin: Some(GameOrigin::synced(&game)),
+                    review: false,
+                };
+                show_fetched(game.pgn.unwrap_or_default(), opening, window, cx);
+            }
+            Ok(_) => not_synced(window, cx),
+            Err(cause) => window.push_notification(
+                format!(
+                    "Could not open the game: {}",
+                    kchess_ui_app::loading::failure("analysis", &cause)
                 ),
-            })
-            .ok();
+                cx,
+            ),
         })
-        .detach();
+        .ok();
+    });
+    hold_open(task, cx);
 }
 
 /// A Chess.com game that is not among the synced ones: Sync fetches the players' new games;

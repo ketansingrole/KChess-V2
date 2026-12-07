@@ -241,7 +241,7 @@ impl VoiceHistory {
     /// The history as stored: a reload (after clearing it, or Refresh) replaces an earlier read
     /// still on its way, which would bring back what was cleared.
     pub(crate) fn load(&mut self, cx: &mut Context<Self>) {
-        let read = cx.global::<AppCore>().request(calls::VoiceHistory {
+        let read = cx.global::<AppCore>().lookup(calls::VoiceHistory {
             limit: VoiceLimit(LIMIT as u32),
         });
         self.loading.load(

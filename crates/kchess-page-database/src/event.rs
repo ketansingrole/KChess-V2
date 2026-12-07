@@ -147,7 +147,7 @@ impl EventTable {
             report: None,
             loading: Loading::default(),
         };
-        let request = cx.global::<AppCore>().request(calls::GameDbEvent {
+        let request = cx.global::<AppCore>().lookup(calls::GameDbEvent {
             database: DatabaseId(database),
             game: GameDbGameId(game),
         });

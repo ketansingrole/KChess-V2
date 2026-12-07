@@ -32,8 +32,8 @@ pub(crate) enum Pending {
 impl WatchPage {
     pub(crate) fn load_channels(&mut self, cx: &mut Context<Self>) {
         let read = self.channel_reads.start();
-        let channels = cx.global::<AppCore>().request(calls::TvChannels {});
-        cx.spawn(async move |this, cx| {
+        let channels = cx.global::<AppCore>().lookup(calls::TvChannels {});
+        let task = cx.spawn(async move |this, cx| {
             let answer = channels.await;
             this.update(cx, |this, cx| {
                 if !this.channel_reads.is_current(read) {
@@ -52,8 +52,8 @@ impl WatchPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.channel_reads.hold(task);
     }
 
     pub(crate) fn watch_channel(&mut self, channel: String, cx: &mut Context<Self>) {
@@ -234,10 +234,10 @@ impl WatchPage {
         // Every chunk of one read is the same turn.
         let turn = self.presence_polls.start();
         for chunk in names.chunks(50) {
-            let presence = core.request(calls::Presence {
+            let presence = core.lookup(calls::Presence {
                 usernames: PresenceUsers(chunk.to_vec()),
             });
-            cx.spawn(async move |this, cx| {
+            let task = cx.spawn(async move |this, cx| {
                 let answer = presence.await;
                 this.update(cx, |this, cx| {
                     if !this.presence_polls.is_current(turn) {
@@ -257,8 +257,8 @@ impl WatchPage {
                     cx.notify();
                 })
                 .ok();
-            })
-            .detach();
+            });
+            self.presence_polls.hold(task);
         }
     }
 }

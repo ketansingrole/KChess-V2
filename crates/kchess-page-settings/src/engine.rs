@@ -99,8 +99,8 @@ impl SettingsPage {
         let read = self.engine_reads.start();
         let status = cx
             .global::<AppCore>()
-            .request(calls::EngineStatus { variant: None });
-        cx.spawn(async move |this, cx| {
+            .lookup(calls::EngineStatus { variant: None });
+        let task = cx.spawn(async move |this, cx| {
             let status = status.await;
             this.update(cx, |this, cx| {
                 if !this.engine_reads.is_current(read) {
@@ -110,8 +110,8 @@ impl SettingsPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.engine_reads.hold(task);
     }
 
     /// Set the engine path, then check the engine once the core has it; `chosen` says when a

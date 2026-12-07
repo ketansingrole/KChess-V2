@@ -349,10 +349,10 @@ impl TournamentsPage {
     fn refresh(&mut self, cx: &mut Context<Self>) {
         let turn = self.loading.start();
         cx.notify();
-        let call = cx.global::<AppCore>().request(calls::Tournaments {
+        let call = cx.global::<AppCore>().lookup(calls::Tournaments {
             account: Self::account_arg(cx),
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = call.await;
             this.update(cx, |this, cx| {
                 // A later refresh (another account's) owns the list and its spinner now.
@@ -369,8 +369,8 @@ impl TournamentsPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.loading.hold(task);
     }
 
     fn reload_joined(&mut self, cx: &mut Context<Self>) {
@@ -460,13 +460,13 @@ impl TournamentsPage {
         };
         let epoch = open.epoch.start();
         let (system, id, page) = (open.system.clone(), open.id.clone(), open.page);
-        let call = cx.global::<AppCore>().request(calls::Tournament {
+        let call = cx.global::<AppCore>().lookup(calls::Tournament {
             system: system_named(&system),
             id: TournamentId(id.clone()),
             account,
             page: Some(Bounded(page as u64)),
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = call.await;
             this.update(cx, |this, cx| {
                 // Every tournament opened counts from 1: a reply is this one's only if it also
@@ -504,8 +504,8 @@ impl TournamentsPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        open.epoch.hold(task);
     }
 
     fn go_to_page(&mut self, page: usize, cx: &mut Context<Self>) {
@@ -540,11 +540,11 @@ impl TournamentsPage {
         open.results_error = None;
         let nb = (open.page * RESULTS_PAGE).min(MAX_RESULTS);
         let (system, id) = (open.system.clone(), open.id.clone());
-        let call = cx.global::<AppCore>().request(calls::TournamentResults {
+        let call = cx.global::<AppCore>().lookup(calls::TournamentResults {
             id: TournamentId(id.clone()),
             nb: Some(Bounded(nb as u64)),
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = call.await;
             this.update(cx, |this, cx| {
                 let Some(open) = this.open.as_mut().filter(|open| {
@@ -562,8 +562,8 @@ impl TournamentsPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        open.results_reads.hold(task);
     }
 
     /// A team battle's teams.
@@ -573,10 +573,10 @@ impl TournamentsPage {
         };
         let turn = open.teams_reads.start();
         let (system, id) = (open.system.clone(), open.id.clone());
-        let call = cx.global::<AppCore>().request(calls::TournamentTeams {
+        let call = cx.global::<AppCore>().lookup(calls::TournamentTeams {
             id: TournamentId(id.clone()),
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = call.await;
             this.update(cx, |this, cx| {
                 let Some(open) = this.open.as_mut().filter(|open| {
@@ -594,8 +594,8 @@ impl TournamentsPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        open.teams_reads.hold(task);
     }
 
     /// Whether the open event can be joined now: not over, not joined yet, playable here and open

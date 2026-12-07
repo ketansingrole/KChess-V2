@@ -14,8 +14,8 @@ impl OnlineState {
             return;
         }
         let turn = self.ongoing_loading.start();
-        let call = cx.global::<AppCore>().request(calls::OngoingGames {});
-        cx.spawn(async move |this, cx| {
+        let call = cx.global::<AppCore>().lookup(calls::OngoingGames {});
+        let task = cx.spawn(async move |this, cx| {
             let answer = call.await;
             this.update(cx, |this, cx| {
                 if !this.ongoing_loading.settle(turn, "online-game", &answer) {
@@ -37,8 +37,8 @@ impl OnlineState {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.ongoing_loading.hold(task);
     }
 
     /// The account whose event stream stays open while idle: one taking part in a tournament,
@@ -98,8 +98,8 @@ impl OnlineState {
     #[doc(hidden)]
     pub fn load_challenges(&mut self, cx: &mut Context<Self>) {
         let read = self.challenge_reads.start();
-        let call = cx.global::<AppCore>().request(calls::Challenges {});
-        cx.spawn(async move |this, cx| {
+        let call = cx.global::<AppCore>().lookup(calls::Challenges {});
+        let task = cx.spawn(async move |this, cx| {
             if let Some(list) = call.await.warn_on_err() {
                 this.update(cx, |this, cx| {
                     if !this.challenge_reads.is_current(read) {
@@ -110,8 +110,8 @@ impl OnlineState {
                 })
                 .ok();
             }
-        })
-        .detach();
+        });
+        self.challenge_reads.hold(task);
     }
 
     /// The account's challenges as Lichess lists them, after those opened by their link.

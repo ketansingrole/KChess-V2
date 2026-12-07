@@ -39,13 +39,13 @@ impl PlayersPage {
         self.events.played = None;
         self.events.organised = None;
         let core = cx.global::<AppCore>().clone();
-        let played = core.request(calls::PlayedTournaments {
+        let played = core.lookup(calls::PlayedTournaments {
             username: Username(username.clone()),
         });
-        let organised = core.request(calls::CreatedTournaments {
+        let organised = core.lookup(calls::CreatedTournaments {
             username: Username(username),
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let played = played.await;
             this.update(cx, |this, cx| {
                 if !this.profile_loading.is_current(epoch) {
@@ -68,8 +68,8 @@ impl PlayersPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.profile_loading.hold(task);
     }
 
     /// The tournaments of the tab chosen, once Lichess has sent them, or that it did not.

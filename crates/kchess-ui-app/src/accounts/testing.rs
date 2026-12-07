@@ -95,6 +95,7 @@ pub(super) fn with_player(
         busy: false,
         syncs: 0,
         reads: Reads::default(),
+        refreshing: None,
         usage_reads: Epoch::default(),
         login_reads: Epoch::default(),
         kid_writes: HashMap::new(),

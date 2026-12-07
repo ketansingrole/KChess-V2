@@ -7,7 +7,7 @@ use kchess_contracts::types::{LichessPreferences, Reply};
 
 use super::{AccountDetails, Accounts, say};
 use crate::core::AppCore;
-use crate::loading::Turn;
+use crate::loading::{Epoch, Turn};
 use crate::log::ResultExt as _;
 
 /// A read's answer when Lichess gave one; a failure is logged.
@@ -29,8 +29,8 @@ impl Accounts {
     pub fn check_logins(&mut self, cx: &mut Context<Self>) {
         let turn = self.login_reads.start();
         self.read_details(turn, cx);
-        let checks = cx.global::<AppCore>().request(calls::LoginChecks {});
-        cx.spawn(async move |this, cx| {
+        let checks = cx.global::<AppCore>().lookup(calls::LoginChecks {});
+        let task = cx.spawn(async move |this, cx| {
             let Some(checks) = checks.await.warn_on_err() else {
                 return;
             };
@@ -42,8 +42,8 @@ impl Accounts {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.login_reads.hold(task);
     }
 
     /// What Lichess last said of `username` itself.
@@ -67,9 +67,7 @@ impl Accounts {
     fn kid_write(&self, username: &str) -> Turn {
         self.kid_writes
             .get(&username.to_lowercase())
-            .copied()
-            .unwrap_or_default()
-            .current()
+            .map_or_else(|| Epoch::default().current(), Epoch::current)
     }
 
     /// Reads each connected account's email address and kid mode. A failure or a login without
@@ -101,13 +99,13 @@ impl Accounts {
             self.details_asked.insert(username.to_lowercase());
             let kid_write = self.kid_write(&username);
             let core = cx.global::<AppCore>();
-            let email = core.request(calls::AccountEmail {
+            let email = core.lookup(calls::AccountEmail {
                 account: Username(username.clone()),
             });
-            let kid = core.request(calls::AccountKid {
+            let kid = core.lookup(calls::AccountKid {
                 account: Username(username.clone()),
             });
-            cx.spawn(async move |this, cx| {
+            let task = cx.spawn(async move |this, cx| {
                 let (email, kid) = futures::join!(email, kid);
                 let mut details = AccountDetails {
                     email: done(email).filter(|email: &String| !email.is_empty()),
@@ -123,8 +121,8 @@ impl Accounts {
                     }
                 })
                 .ok();
-            })
-            .detach();
+            });
+            self.login_reads.hold(task);
         }
     }
 

@@ -43,7 +43,7 @@ pub(super) fn ratings(bot: &OnlineBot) -> String {
 impl OnlinePage {
     /// Read the bots online afresh.
     pub(super) fn load_bots(&mut self, cx: &mut Context<Self>) {
-        let request = cx.global::<AppCore>().request(calls::OnlineBots {});
+        let request = cx.global::<AppCore>().lookup(calls::OnlineBots {});
         self.bots.loading.load(
             cx,
             "online-game",

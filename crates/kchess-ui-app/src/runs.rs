@@ -61,8 +61,8 @@ impl Records {
         cx: &mut Context<V>,
     ) {
         let turn = self.requests.start();
-        let summary = cx.global::<AppCore>().request(calls::RunSummary { kind });
-        cx.spawn(async move |this, cx| match summary.await {
+        let summary = cx.global::<AppCore>().lookup(calls::RunSummary { kind });
+        let task = cx.spawn(async move |this, cx| match summary.await {
             Ok(summary) => {
                 this.update(cx, |view, cx| {
                     let records = slot(view);
@@ -78,8 +78,8 @@ impl Records {
                 area,
                 &format!("Could not load saved runs: {}", cause.message),
             ),
-        })
-        .detach();
+        });
+        self.requests.hold(task);
     }
 
     /// Save a finished run. Its answer is kept, and `saved` hears it (whether the run is a best,

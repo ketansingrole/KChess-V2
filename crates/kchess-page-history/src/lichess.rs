@@ -227,8 +227,8 @@ impl HistoryPage {
             limit: tab.page_size as u64,
         };
         let core = cx.global::<AppCore>().clone();
-        let page = core.request(calls::GamePage { query });
-        cx.spawn(async move |this, cx| {
+        let page = core.lookup(calls::GamePage { query });
+        let task = cx.spawn(async move |this, cx| {
             let page = page.await;
             let ids: Vec<String> = page
                 .as_ref()
@@ -237,7 +237,7 @@ impl HistoryPage {
             let summaries = if ids.is_empty() {
                 None
             } else {
-                core.request(calls::ReviewSummaries { ids: GameIds(ids) })
+                core.lookup(calls::ReviewSummaries { ids: GameIds(ids) })
                     .await
                     .warn_on_err()
             };
@@ -262,8 +262,8 @@ impl HistoryPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.lichess.loading.hold(task);
     }
 
     pub(super) fn set_lichess_account(
@@ -331,12 +331,12 @@ impl HistoryPage {
         let read = if game.pgn.is_some() {
             None
         } else {
-            Some(cx.global::<AppCore>().request(calls::GamePgn {
+            Some(cx.global::<AppCore>().lookup(calls::GamePgn {
                 account: GameAccount(game.account.clone()),
                 id: GameId(game.id.clone()),
             }))
         };
-        cx.spawn_in(window, async move |this, cx| {
+        let task = cx.spawn_in(window, async move |this, cx| {
             let pgn = match read {
                 Some(read) => read.await.warn_on_err().flatten(),
                 None => game.pgn.clone(),
@@ -364,8 +364,8 @@ impl HistoryPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.lichess.opening.hold(task);
     }
 
     /// The game `step` rows from the open one on the list's page (-1 the one above, newer).

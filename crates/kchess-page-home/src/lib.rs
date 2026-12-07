@@ -602,13 +602,13 @@ impl HomePage {
         let turn = self.today_read.start();
         let core = cx.global::<AppCore>().clone();
         let (library, missed, puzzles) = (
-            core.request(calls::PracticeLibrary {}),
-            core.request(calls::RunSchedule {
+            core.lookup(calls::PracticeLibrary {}),
+            core.lookup(calls::RunSchedule {
                 kind: kchess_contracts::types::RunKind::Endgame,
             }),
-            core.request(calls::PuzzleSchedule {}),
+            core.lookup(calls::PuzzleSchedule {}),
         );
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let (library, missed, puzzles) = match (library.await, missed.await, puzzles.await) {
                 (Ok(library), Ok(missed), Ok(puzzles)) => (library, missed, puzzles),
                 (Err(cause), _, _) | (_, Err(cause), _) | (_, _, Err(cause)) => {
@@ -646,8 +646,8 @@ impl HomePage {
                 }
             })
             .ok();
-        })
-        .detach();
+        });
+        self.today_read.hold(task);
     }
 
     /// Read the unfinished computer game again.

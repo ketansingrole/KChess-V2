@@ -110,7 +110,7 @@ impl TeamsPage {
     pub(super) fn load_team(&mut self, id: &str, cx: &mut Context<Self>) {
         let core = cx.global::<AppCore>().clone();
         let account = OptionalAccount(Self::account(cx).unwrap_or_default());
-        let team = core.request(calls::Team {
+        let team = core.lookup(calls::Team {
             id: TeamId(id.to_string()),
             account: account.clone(),
         });
@@ -126,7 +126,7 @@ impl TeamsPage {
                 }
             },
         );
-        let events = core.request(calls::TeamTournaments {
+        let events = core.lookup(calls::TeamTournaments {
             id: TeamId(id.to_string()),
         });
         self.view.events_loading.load(
@@ -143,7 +143,7 @@ impl TeamsPage {
         let Some(id) = self.view.id.clone() else {
             return;
         };
-        let members = cx.global::<AppCore>().request(calls::TeamMembers {
+        let members = cx.global::<AppCore>().lookup(calls::TeamMembers {
             id: TeamId(id),
             account: OptionalAccount(Self::account(cx).unwrap_or_default()),
         });
@@ -178,7 +178,7 @@ impl TeamsPage {
             self.view.requests = None;
             return;
         }
-        let requests = cx.global::<AppCore>().request(calls::TeamRequests {
+        let requests = cx.global::<AppCore>().lookup(calls::TeamRequests {
             account: Username(account),
             id: TeamId(team.id),
         });
@@ -202,7 +202,7 @@ impl TeamsPage {
             return;
         };
         self.view.updates_page = page;
-        let updates = cx.global::<AppCore>().request(calls::TeamUpdates {
+        let updates = cx.global::<AppCore>().lookup(calls::TeamUpdates {
             account: Username(account),
             team: Some(TeamId(id)),
             page: Some(Bounded(page as u64 + 1)),

@@ -74,7 +74,7 @@ impl HistoryPage {
         self.bookmarks.account = Some(account.clone());
         let games = cx
             .global::<crate::core::AppCore>()
-            .request(calls::BookmarkedGames {
+            .lookup(calls::BookmarkedGames {
                 account: Username(account),
             });
         self.bookmarks.loading.load_reply(
@@ -95,7 +95,7 @@ impl HistoryPage {
         self.imported.account = Some(account.clone());
         let games = cx
             .global::<crate::core::AppCore>()
-            .request(calls::ImportedGames {
+            .lookup(calls::ImportedGames {
                 account: Username(account),
             });
         self.imported.loading.load_reply(

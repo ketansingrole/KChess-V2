@@ -95,8 +95,12 @@ Largest gain first in each row.
 ### Concurrency (app 9)
 
 - The chat test's race is fixed (#843); Stress must now be green for several nights.
-- 292 detached tasks: each is held by the `unguarded_answer` lint, but a superseded load is
-  ignored rather than cancelled.
+- A superseded load is cancelled, not only ignored: `Epoch` and `Loading` hold the waits of the
+  latest request and drop them on the next, and the pages' reads go through `AppCore::lookup`,
+  whose dropped call the service aborts (`Cancel`). 55 of 68 superseded loads moved from
+  `.detach()` to a held task (266 → 211 detached in the app's code); the 13 left must run their
+  answer even when superseded (a session to stop, a shared cache to fill), and the rest are
+  writes, which run to the end.
 
 ### Build, tooling and CI (9)
 

@@ -212,13 +212,13 @@ impl InsightsPage {
         let core = cx.global::<AppCore>();
         let call = match self.player_database() {
             Some(database) => core
-                .request(calls::GameDbInsights {
+                .lookup(calls::GameDbInsights {
                     database: DatabaseId(database.to_string()),
                     filters: self.filters(cx),
                 })
                 .boxed_local(),
             None => core
-                .request(calls::Insights {
+                .lookup(calls::Insights {
                     query: self.query(cx),
                 })
                 .boxed_local(),
