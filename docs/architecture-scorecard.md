@@ -84,8 +84,8 @@ Largest gain first in each row.
   now). Moving them takes a pure crate per site's readers, or the fuzz targets and corpus cases
   moving with them; that is what keeps the row at 9. The engine's game review is a module of nine
   files (#889).
-- App: over 1,250 lines in one module: the Watch and Insights pages' `lib.rs`, `kchess-ui-app`'s
-  accounts. The command palette is a module of eight files.
+- App: no module holds over 1,250 lines now: the command palette, `kchess-ui-app`'s accounts
+  (#905), and the Watch and Insights pages are modules of files with one job each.
 
 ### Testability (core 9, app 9)
 

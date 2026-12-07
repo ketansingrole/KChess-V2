@@ -1,0 +1,173 @@
+//! Drawing the page: its tabs, what went wrong, and the body of the tab shown.
+
+use super::*;
+
+impl WatchPage {
+    fn notices(&self, cx: &mut Context<Self>, palette: &Palette) -> Vec<AnyElement> {
+        let mut notices = Vec::new();
+        if Self::playing_own_game(cx) {
+            notices.push(
+                widgets::StatusBanner::new(
+                    widgets::Tone::Alert,
+                    icon("swords"),
+                    "You are in a game".into(),
+                )
+                .detail("Watching is paused while your game uses the connection".into())
+                .into_any_element(),
+            );
+        }
+        // TV with no channels and no game says it once, in its place.
+        if self.tv_unreachable() {
+            return notices;
+        }
+        // A finished game's feed ends with it: there is nothing to retry.
+        let over = self.live.frame.as_ref().is_some_and(|frame| frame.finished);
+        // A retry helps a feed that dropped, not one Lichess refused or has no game for.
+        let failed = match self.phase {
+            Some(WatchPhase::Error) => !matches!(
+                self.failure,
+                Some(ErrorKind::Refused | ErrorKind::NotFound | ErrorKind::Login)
+            ),
+            Some(WatchPhase::Ended) => !over,
+            _ => false,
+        };
+        let retry = self.target.clone().filter(|_| failed).map(|target| {
+            cx.listener(move |this, _: &ClickEvent, _, cx| this.watch(target.clone(), cx))
+        });
+        // Try again goes beside what went wrong, as on every card that failed to load.
+        match (self.error.clone(), retry) {
+            (Some(error), Some(retry)) => notices.push(
+                widgets::retry_line("watch-retry", error, palette.error, retry)
+                    .id("watch-error")
+                    .test_support()
+                    .into_any_element(),
+            ),
+            (Some(error), None) => notices.push(
+                div()
+                    .id("watch-error")
+                    .test_support()
+                    .text_size(px(13.))
+                    .text_color(palette.error)
+                    .child(error)
+                    .into_any_element(),
+            ),
+            (None, Some(retry)) => notices.push(
+                h_flex()
+                    .child(
+                        widgets::text_button("watch-retry")
+                            .icon(icon("rotate-cw"))
+                            .label("Try again")
+                            .on_click(retry),
+                    )
+                    .into_any_element(),
+            ),
+            (None, None) => {}
+        }
+        notices
+    }
+}
+
+impl Render for WatchPage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = *cx.global::<Palette>();
+        let selected = self.tab.index();
+        let page = cx.entity().downgrade();
+        let choose = move |index: usize, window: &mut Window, cx: &mut App| {
+            let tab = Tab::ALL[index];
+            page.update(cx, |page, cx| page.choose_tab(tab, window, cx))
+                .ok();
+        };
+        // An open tournament's toolbar takes a row of its own under the tabs: beside them, the
+        // five tabs left it too little room, and its menu was drawn under them.
+        let header = v_flex()
+            .gap(px(12.))
+            .child(widgets::header_pills(
+                "watch-tabs",
+                Tab::pills(),
+                selected,
+                choose,
+                &palette,
+            ))
+            .children(
+                (self.tab == Tab::Broadcasts)
+                    .then(|| self.broadcasts_toolbar(cx, &palette))
+                    .flatten(),
+            );
+        let notices = self.notices(cx, &palette);
+        let body = match self.tab {
+            Tab::Tv if self.tv_unreachable() => self.tv_error(cx, &palette),
+            Tab::Tv | Tab::Friends | Tab::Streamers | Tab::Simuls => {
+                self.live_layout(window, cx, &palette)
+            }
+            Tab::Boards => self.boards_body(window, cx, &palette),
+            Tab::Broadcasts => self.broadcasts_body(window, cx, &palette),
+        };
+        let more = self.more_games(cx, &palette);
+        crate::game::surface::keys(div().id("watch-page"), &self.focus, cx)
+            .on_key_down(cx.listener(Self::key))
+            .size_full()
+            .relative()
+            .overflow_y_scroll()
+            .child(self.layout_probe(cx))
+            .child(
+                v_flex()
+                    .gap(px(16.))
+                    .px(side_padding(window))
+                    .pt(PAGE_TOP)
+                    .pb(PAGE_BOTTOM)
+                    .child(header)
+                    .children(notices)
+                    .child(body)
+                    .children(more)
+                    .when(self.tab == Tab::Tv, |page| {
+                        page.children(self.live.past_games(cx, &palette))
+                    }),
+            )
+    }
+}
+
+impl WatchPage {
+    /// TV could reach neither its channels nor a game: nothing to show but the failure.
+    fn tv_unreachable(&self) -> bool {
+        self.tab == Tab::Tv
+            && self.channels.is_empty()
+            && (self.error.is_some() || self.channels_error.is_some())
+            && self.live.frame.is_none()
+    }
+
+    fn tv_error(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
+        let message = self
+            .error
+            .clone()
+            .or_else(|| self.channels_error.clone())
+            .unwrap_or_default();
+        widgets::card(palette)
+            .child(
+                widgets::empty_state(icon("triangle-alert"), message, None, palette).child(
+                    h_flex().justify_center().mt(px(8.)).child(
+                        crate::widgets::try_again("watch-try-again").on_click(cx.listener(
+                            |this, _, window, cx| {
+                                this.error = None;
+                                this.channels_error = None;
+                                this.load_channels(cx);
+                                this.stop(cx);
+                                this.resume(window, cx);
+                            },
+                        )),
+                    ),
+                ),
+            )
+            .into_any_element()
+    }
+
+    fn layout_probe(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        self.layout.probe(cx)
+    }
+}
+
+/// The page's badge for a live game.
+pub(crate) fn live_badge(palette: &Palette) -> Div {
+    widgets::badge("Live", Look::Error, palette)
+        .gap(px(4.))
+        .child(icon("radio").size(px(12.)))
+}
