@@ -60,7 +60,7 @@ fn is_square_text(file: u8, rank: u8) -> bool {
 }
 
 /// A move written square to square in UCI, lower case: `e2e4`, `e7e8q`.
-pub(crate) fn is_uci_text(token: &str) -> bool {
+pub fn is_uci_text(token: &str) -> bool {
     match *token.as_bytes() {
         [f1, r1, f2, r2] => is_square_text(f1, r1) && is_square_text(f2, r2),
         [f1, r1, f2, r2, promotion] => {
@@ -71,7 +71,7 @@ pub(crate) fn is_uci_text(token: &str) -> bool {
 }
 
 /// A Crazyhouse drop in UCI: `P@e4`.
-pub(crate) fn is_drop_text(token: &str) -> bool {
+pub fn is_drop_text(token: &str) -> bool {
     matches!(*token.as_bytes(), [role, b'@', file, rank] if b"PNBRQ".contains(&role) && is_square_text(file, rank))
 }
 

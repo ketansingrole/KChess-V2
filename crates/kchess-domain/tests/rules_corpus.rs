@@ -58,6 +58,11 @@ const MOVED: &[(&str, &str)] = &[
         "oauthPage",
         "kchess-core-lichess: lichess::oauth::page::tests",
     ),
+    (
+        "validateOnlineEvent",
+        "kchess-readers: tests/rules_corpus.rs",
+    ),
+    ("lichessError", "kchess-readers: tests/rules_corpus.rs"),
 ];
 
 /// The cases recorded with a game session on an illegal setup.
@@ -182,7 +187,7 @@ fn check_the_corpus() {
     }
     assert_eq!(
         cases + superseded,
-        29_680,
+        29_277,
         "the corpus checks {cases} cases"
     );
     assert_eq!(

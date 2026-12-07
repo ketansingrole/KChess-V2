@@ -14,6 +14,8 @@ apps/
 crates/
   kchess-domain/         Chess, PGN, review, training and library document rules, and what
                          pasted text is
+  kchess-readers/        Pure readers of what Lichess and Chess.com send (stream events, error
+                         responses, archive games), for their service crates and `fuzz/`
   kchess-games/          Sessions as frontends drive them: computer, over-the-board, puzzle,
                          archive and Game history, and the round a broadcast opens at
   kchess-contracts/      `CoreApi`, its typed calls, its events and the serde types frontends decode
@@ -95,7 +97,8 @@ crates/
   kchess-standin/        The stand-in Lichess the app's end-to-end tests and `cargo xtask bench` sign in to
   kchess-hack/           The workspace hack (`cargo hakari`): one feature set for every dependency
 tooling/xtask/           `cargo xtask`: checks, the pre-push hook, release versions, packaging
-fuzz/                    cargo-fuzz targets over the rules (its own workspace; `check` builds it)
+fuzz/                    cargo-fuzz targets over the rules and readers (its own workspace; `check`
+                         builds it)
 vendor/gpui-pre/         GPUI with a window zoom (`KCHESS-PATCH.md`)
 ```
 
@@ -138,9 +141,11 @@ xtask's `boundaries` tests (`tooling/xtask/src/boundaries.rs`) hold each side to
 
 The chess and document rules are one Rust implementation (`crates/kchess-domain`), a library of
 typed functions the core, the games, the app and the CLI call directly. `tests/rules_corpus.rs`
-pins their answers through its own name-to-function table (`tests/corpus/`). It also keeps the
-pure readers of what Lichess and Chess.com send, which the corpus pins and `fuzz/` runs without
-the core's network stack; what a service shows or sends (the sign-in page) is that service's.
+pins their answers through its own name-to-function table (`tests/corpus/`). The pure readers
+of what Lichess and Chess.com send, each called by one service crate, are `crates/kchess-readers`:
+not rules, and not in their services' crates, so that `fuzz/` runs them and their recorded corpus
+cases are checked (`kchess-readers/tests/rules_corpus.rs`) without the core's network stack. What
+a service shows or sends (the sign-in page) is that service's.
 
 The app holds positions as FEN strings answered by the rules, keeps view preferences in the core
 (`viewPreferences`) so a page opens as it was left, and owns only presentation: drawing, input,

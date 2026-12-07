@@ -11,6 +11,7 @@ kchess-contracts.workspace = true
 kchess-core-base.workspace = true
 kchess-core-store.workspace = true
 kchess-domain.workspace = true
+kchess-readers.workspace = true
 # The core's HTTP client builder (`kchess_host::http::client`).
 kchess-host.workspace = true
 # Its status codes and headers; the client itself is the core's (`kchess_core_base::net::Http`).

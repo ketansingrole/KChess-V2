@@ -270,7 +270,7 @@ pub fn number_to_json(n: f64) -> Value {
 
 /// `JSON.stringify(value)`: compact, with JavaScript's number text and key order (integer-like
 /// keys first, in order, then the rest as they were written).
-pub(crate) fn stringify(value: &Value) -> String {
+pub fn stringify(value: &Value) -> String {
     let mut out = String::new();
     write_json(value, &mut out);
     out

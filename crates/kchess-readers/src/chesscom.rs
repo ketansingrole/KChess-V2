@@ -3,27 +3,27 @@
 //! Lichess's words for its speed, variant and how it ended, so History, the review queue, insights
 //! and mistake drills read both alike.
 //!
-//! Only the Chess.com sync (`kchess-core-chesscom`) calls it, yet it stays in the domain: it does
-//! no I/O and is made of the domain's rules (PGN, openings, speeds, the calendar), and `fuzz/`
-//! runs it on the domain alone, without the core's network stack and store.
+//! Only the Chess.com sync (`kchess-core-chesscom`) calls it. It does no I/O and is made of the
+//! domain's rules (PGN, openings, speeds, the calendar), so `fuzz/` runs it without the core's
+//! network stack and store.
 
 use serde_json::{Value, json};
 
-use super::{account_of, game_id};
-use crate::perf::Speed;
-use crate::pgn::{Game, parse_pgn};
-use crate::review::san_to_uci;
-use crate::rules;
-use crate::training::openings::opening_at;
+use kchess_domain::chesscom::{account_of, game_id};
+use kchess_domain::perf::Speed;
+use kchess_domain::pgn::{Game, parse_pgn};
+use kchess_domain::review::san_to_uci;
+use kchess_domain::rules;
+use kchess_domain::training::openings::opening_at;
 
-/// Lichess's speed for a Chess.com game, by its time control (`crate::time_control::speed_of`:
+/// Lichess's speed for a Chess.com game, by its time control (`kchess_domain::time_control::speed_of`:
 /// `1/86400`, a day a move, is correspondence). Chess.com's own class has the last word on a
 /// daily game, and names the speed of a control KChess cannot read; failing both, classical.
 fn speed(time_control: &str, time_class: &str) -> &'static str {
     if time_class == "daily" {
         return Speed::Correspondence.as_str();
     }
-    crate::time_control::speed_of(time_control)
+    kchess_domain::time_control::speed_of(time_control)
         .or_else(|| Speed::from_key(time_class))
         .unwrap_or(Speed::Classical)
         .as_str()
@@ -62,7 +62,7 @@ fn started_at(game: &Game) -> Option<i64> {
     let (year, month, day) = (day.next()??, day.next()??, day.next()??);
     // Bounded years (±9999): an archive's `[UTCDate "300000000.01.01"]` overflowed the
     // arithmetic below, a panic in release builds that failed the month's sync every time.
-    let days = crate::calendar::days_from_civil(year, month, day)?;
+    let days = kchess_domain::calendar::days_from_civil(year, month, day)?;
     let mut time = game
         .header("UTCTime")
         .unwrap_or("00:00:00")
@@ -121,7 +121,7 @@ pub fn game_row(username: &str, game: &Value) -> Option<Value> {
         variant
     };
     let sans = parsed.main_line_sans();
-    let start = crate::position::setup_fen(&parsed).unwrap_or(crate::rules::INITIAL_FEN);
+    let start = kchess_domain::position::setup_fen(&parsed).unwrap_or(rules::INITIAL_FEN);
     let opening = (variant == "standard")
         .then(|| opening(start, &sans))
         .flatten();

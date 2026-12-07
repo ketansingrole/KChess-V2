@@ -146,17 +146,14 @@ impl From<LichessError> for CoreError {
     }
 }
 
-/// The error of a failed response: the domain rule chooses the detail
-/// (`kchess_domain::records::lichess`). `body` is the parsed JSON body, the raw text when the
+/// The error of a failed response: the reader chooses the detail
+/// (`kchess_readers::lichess`). `body` is the parsed JSON body, the raw text when the
 /// body is not JSON, or None when it is empty.
 pub(crate) fn lichess_error(status: u16, body: Option<Value>, endpoint: &str) -> LichessError {
     LichessError {
         status,
         endpoint: endpoint.to_string(),
-        detail: kchess_domain::records::lichess::error_detail(
-            Some(f64::from(status)),
-            body.as_ref(),
-        ),
+        detail: kchess_readers::lichess::error_detail(Some(f64::from(status)), body.as_ref()),
     }
 }
 
