@@ -254,10 +254,10 @@ impl PuzzleHistory {
     pub(crate) fn shown(&mut self, account: String, cx: &mut Context<Self>) {
         let today = crate::dates::today("%Y-%m-%d");
         let read = self.progress_reads.start();
-        let progress = cx.global::<AppCore>().request(calls::PuzzleProgress {
+        let progress = cx.global::<AppCore>().lookup(calls::PuzzleProgress {
             query: PuzzleProgressQuery { today, limit: 200 },
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             // A failure leaves the totals as they were, logged, and the page shown.
             let progress = progress.await.warn_on_err();
             this.update(cx, |this, cx| {
@@ -271,8 +271,8 @@ impl PuzzleHistory {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.progress_reads.hold(task);
         if account != self.account {
             self.account = account;
             self.activity.clear();
@@ -292,7 +292,7 @@ impl PuzzleHistory {
         if !force && self.loaded == who {
             return;
         }
-        let activity = cx.global::<AppCore>().request(calls::PuzzleActivity {
+        let activity = cx.global::<AppCore>().lookup(calls::PuzzleActivity {
             account: Username(who.clone()),
             max: ActivityMax(100),
         });

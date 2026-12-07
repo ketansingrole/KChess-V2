@@ -184,6 +184,18 @@ impl Hold {
             .map_or(0, Vec::len)
     }
 
+    /// How many held answers a caller still waits for: a call whose wait was dropped (a load a
+    /// later one superseded, cancelled) no longer does.
+    pub fn waiting(&self) -> usize {
+        self.script
+            .inner()
+            .holding
+            .get(self.method)
+            .map_or(0, |held| {
+                held.iter().filter(|release| !release.is_canceled()).count()
+            })
+    }
+
     /// The answer to the `index`th call still held (0 the oldest) reaches the app; later calls
     /// are still held.
     pub fn release_one(&self, index: usize) {

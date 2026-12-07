@@ -144,8 +144,8 @@ impl LichessActivity {
         }
         let turn = self.games.start();
         let core = cx.global::<AppCore>().clone();
-        let overview = core.request(calls::GameLibraryOverview {});
-        let recent = core.request(calls::GamePage {
+        let overview = core.lookup(calls::GameLibraryOverview {});
+        let recent = core.lookup(calls::GamePage {
             query: GamePageQuery {
                 account: Some(account.to_string()),
                 offset: 0,
@@ -153,12 +153,12 @@ impl LichessActivity {
                 ..GamePageQuery::default()
             },
         });
-        let fallback = core.request(calls::GameRatingHistory {
+        let fallback = core.lookup(calls::GameRatingHistory {
             account: GameAccount(account.to_string()),
         });
         if let Source::Chesscom(_) = self.source {
             // No profile to ask for: each speed's games come from the synced games' report.
-            let speeds = core.request(calls::Insights {
+            let speeds = core.lookup(calls::Insights {
                 query: InsightsQuery {
                     account: account.to_string(),
                     speed: None,
@@ -167,7 +167,7 @@ impl LichessActivity {
                     variant: None,
                 },
             });
-            cx.spawn(async move |this, cx| {
+            let task = cx.spawn(async move |this, cx| {
                 let (overview, recent, fallback, speeds) =
                     (overview.await, recent.await, fallback.await, speeds.await);
                 this.update(cx, |this, cx| {
@@ -183,19 +183,19 @@ impl LichessActivity {
                     this.show_local(turn, overview, recent, fallback, cx);
                 })
                 .ok();
-            })
-            .detach();
+            });
+            self.games.hold(task);
             return;
         }
         let name = Username(account.to_string());
-        let saved = core.request(calls::CachedProfile {
+        let saved = core.lookup(calls::CachedProfile {
             username: name.clone(),
         });
-        let profile = core.request(calls::Profile {
+        let profile = core.lookup(calls::Profile {
             username: name.clone(),
         });
-        let history = core.request(calls::RatingHistory { username: name });
-        cx.spawn(async move |this, cx| {
+        let history = core.lookup(calls::RatingHistory { username: name });
+        let task = cx.spawn(async move |this, cx| {
             // What was saved last time paints first.
             let saved = saved.await;
             let local = (overview.await, recent.await, fallback.await);
@@ -227,8 +227,8 @@ impl LichessActivity {
                 this.show_lichess(profile, history, cx);
             })
             .ok();
-        })
-        .detach();
+        });
+        self.games.hold(task);
     }
 
     /// What Lichess answered of the account: its profile and its rating history, each shown on

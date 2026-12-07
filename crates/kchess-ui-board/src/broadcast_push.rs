@@ -97,10 +97,10 @@ impl PushDialog {
 
     fn read_rounds(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let turn = self.reading.start();
-        let read = cx.global::<AppCore>().request(calls::MyBroadcastRounds {
+        let read = cx.global::<AppCore>().lookup(calls::MyBroadcastRounds {
             account: Username(self.account.clone()),
         });
-        cx.spawn_in(window, async move |this, cx| {
+        let task = cx.spawn_in(window, async move |this, cx| {
             let answer = read.await;
             this.update_in(cx, |this, window, cx| {
                 if !this.reading.settle_reply(turn, "watch", &answer) {
@@ -123,8 +123,8 @@ impl PushDialog {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.reading.hold(task);
     }
 
     /// The round the games go to.

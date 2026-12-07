@@ -15,8 +15,8 @@ impl Repertoire {
     /// The missed moves, as the core keeps them.
     pub(super) fn load_misses(&mut self, cx: &mut Context<Self>) {
         let turn = self.misses_read.start();
-        let library = cx.global::<AppCore>().request(calls::PracticeLibrary {});
-        cx.spawn(async move |this, cx| match library.await {
+        let library = cx.global::<AppCore>().lookup(calls::PracticeLibrary {});
+        let task = cx.spawn(async move |this, cx| match library.await {
             Ok(library) => {
                 this.update(cx, |this, cx| this.adopt_misses(turn, library, cx))
                     .ok();
@@ -26,8 +26,8 @@ impl Repertoire {
                 "repertoire",
                 &format!("Reading the missed moves failed: {}", cause.message),
             ),
-        })
-        .detach();
+        });
+        self.misses_read.hold(task);
     }
 
     /// The misses and schedule `turn` read, if it is the latest read.

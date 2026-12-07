@@ -211,7 +211,7 @@ impl RepertoireCheck {
         };
         let request = cx
             .global::<AppCore>()
-            .request(calls::GameDbRepertoire { steps: sent });
+            .lookup(calls::GameDbRepertoire { steps: sent });
         this.loading.load(
             cx,
             "database",

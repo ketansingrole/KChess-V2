@@ -223,7 +223,7 @@ impl TeamsPage {
             self.updates = None;
             return;
         };
-        let teams = cx.global::<AppCore>().request(calls::TeamsOf {
+        let teams = cx.global::<AppCore>().lookup(calls::TeamsOf {
             username: Username(account.clone()),
         });
         self.mine_loading.load(
@@ -245,7 +245,7 @@ impl TeamsPage {
             return;
         };
         self.updates_page = page;
-        let updates = cx.global::<AppCore>().request(calls::TeamUpdates {
+        let updates = cx.global::<AppCore>().lookup(calls::TeamUpdates {
             account: Username(account),
             team: None,
             page: Some(Bounded(page as u64 + 1)),
@@ -272,7 +272,7 @@ impl TeamsPage {
         }
         self.searched = text.clone();
         self.found_page = page;
-        let found = cx.global::<AppCore>().request(calls::SearchTeams {
+        let found = cx.global::<AppCore>().lookup(calls::SearchTeams {
             text: (!text.is_empty()).then_some(TeamQuery(text)),
             page: Some(Bounded(page as u64 + 1)),
         });

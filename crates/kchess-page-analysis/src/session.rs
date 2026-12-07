@@ -100,8 +100,8 @@ impl AnalysisPage {
     /// The positions kept for practice, which the review counts its own among.
     pub(super) fn read_mistakes(&mut self, cx: &mut Context<Self>) {
         let turn = self.review.mistake_answers.start();
-        let read = cx.global::<AppCore>().request(calls::Mistakes {});
-        cx.spawn(async move |this, cx| {
+        let read = cx.global::<AppCore>().lookup(calls::Mistakes {});
+        let task = cx.spawn(async move |this, cx| {
             let read = read.await;
             this.update(cx, |this, cx| match read {
                 // A review that saved mistakes meanwhile holds the newer list.
@@ -117,7 +117,7 @@ impl AnalysisPage {
                 ),
             })
             .ok();
-        })
-        .detach();
+        });
+        self.review.mistake_answers.hold(task);
     }
 }

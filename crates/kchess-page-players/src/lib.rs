@@ -378,7 +378,7 @@ impl PlayersPage {
         self.board = None;
         self.tops = None;
         if self.board_perf == ALL_CATEGORIES {
-            let tops = cx.global::<AppCore>().request(calls::TopPlayers {});
+            let tops = cx.global::<AppCore>().lookup(calls::TopPlayers {});
             self.board_loading.load(
                 cx,
                 "players",
@@ -389,7 +389,7 @@ impl PlayersPage {
             cx.notify();
             return;
         }
-        let board = cx.global::<AppCore>().request(calls::Leaderboard {
+        let board = cx.global::<AppCore>().lookup(calls::Leaderboard {
             perf: perf_type(&self.board_perf),
         });
         self.board_loading.load(
@@ -551,10 +551,10 @@ impl PlayersPage {
         self.names.clear();
         self.history.update(cx, |history, cx| history.clear(cx));
         cx.notify();
-        let profile = cx.global::<AppCore>().request(calls::Profile {
+        let profile = cx.global::<AppCore>().lookup(calls::Profile {
             username: Username(name.clone()),
         });
-        cx.spawn_in(window, async move |this, cx| {
+        let task = cx.spawn_in(window, async move |this, cx| {
             let found = profile.await;
             this.update_in(cx, |this, window, cx| {
                 if !this.profile_loading.settle(turn, "players", &found) {
@@ -567,8 +567,8 @@ impl PlayersPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.profile_loading.hold(task);
     }
 
     fn found(&mut self, found: LichessUser, window: &mut Window, cx: &mut Context<Self>) {
@@ -602,10 +602,10 @@ impl PlayersPage {
     /// What the player did lately on Lichess.
     fn load_days(&mut self, username: &str, cx: &mut Context<Self>) {
         let epoch = self.profile_loading.current();
-        let days = cx.global::<AppCore>().request(calls::Activity {
+        let days = cx.global::<AppCore>().lookup(calls::Activity {
             username: Username(username.to_string()),
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = days.await;
             this.update(cx, |this, cx| {
                 if !this.profile_loading.is_current(epoch) {
@@ -621,8 +621,8 @@ impl PlayersPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.profile_loading.hold(task);
     }
 
     /// Block or unblock the player as the online account; blocking asks first.
@@ -686,11 +686,11 @@ impl PlayersPage {
         let epoch = self.profile_loading.current();
         let core = cx.global::<AppCore>().clone();
         self.load_account_extras(username, cx);
-        let presence = core.request(calls::Presence {
+        let presence = core.lookup(calls::Presence {
             usernames: PresenceUsers(vec![username.to_string()]),
         });
         let key = username.to_lowercase();
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = presence.await;
             this.update(cx, |this, cx| {
                 if !this.profile_loading.is_current(epoch) {
@@ -706,8 +706,8 @@ impl PlayersPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.profile_loading.hold(task);
     }
 
     /// The online account changed while a player is open: their record and relation were the
@@ -748,11 +748,11 @@ impl PlayersPage {
             self.load_notes(me.clone(), username, cx);
         }
         let core = cx.global::<AppCore>().clone();
-        let relation = core.request(calls::Relation {
+        let relation = core.lookup(calls::Relation {
             account: Username(me.clone()),
             username: Username(username.to_string()),
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = relation.await.warn_on_err();
             this.update(cx, |this, cx| {
                 if this.account_epoch.is_current(account_epoch)
@@ -763,13 +763,13 @@ impl PlayersPage {
                 }
             })
             .ok();
-        })
-        .detach();
-        let crosstable = core.request(calls::Crosstable {
+        });
+        self.account_epoch.hold(task);
+        let crosstable = core.lookup(calls::Crosstable {
             a: Username(me),
             b: Username(username.to_string()),
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = crosstable.await;
             this.update(cx, |this, cx| {
                 if !this.account_epoch.is_current(account_epoch) {
@@ -785,8 +785,8 @@ impl PlayersPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.account_epoch.hold(task);
     }
 
     /// Their record in the chosen speed.
@@ -795,7 +795,7 @@ impl PlayersPage {
             return;
         };
         self.stats = None;
-        let stats = cx.global::<AppCore>().request(calls::PlayerPerf {
+        let stats = cx.global::<AppCore>().lookup(calls::PlayerPerf {
             username: Username(username),
             perf: perf_type(&self.perf),
         });
@@ -819,11 +819,11 @@ impl PlayersPage {
         self.games = None;
         self.games_error = false;
         let core = cx.global::<AppCore>().clone();
-        let games = core.request(calls::RecentGames {
+        let games = core.lookup(calls::RecentGames {
             username: Username(username.clone()),
             rated: None,
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = games.await;
             this.update(cx, |this, cx| {
                 if !this.profile_loading.is_current(epoch) {
@@ -840,17 +840,17 @@ impl PlayersPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
-        let official = core.request(calls::RatingHistory {
+        });
+        self.profile_loading.hold(task);
+        let official = core.lookup(calls::RatingHistory {
             username: Username(username.clone()),
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let official = official.await.warn_on_err().unwrap_or_default();
             let rebuilt = if has_points(&official) {
                 None
             } else {
-                let rated = core.request(calls::RecentGames {
+                let rated = core.lookup(calls::RecentGames {
                     username: Username(username),
                     rated: Some(true),
                 });
@@ -870,8 +870,8 @@ impl PlayersPage {
                 });
             })
             .ok();
-        })
-        .detach();
+        });
+        self.profile_loading.hold(task);
     }
 
     /// Rated games on the profile but nothing to chart: Lichess withheld the data.
