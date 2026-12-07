@@ -2,7 +2,7 @@
 
 use kchess_contracts::CoreEvent;
 use kchess_domain::online_game::server::ServerEvent;
-use kchess_domain::records::online::EventKind;
+use kchess_readers::lichess::events::EventKind;
 use std::sync::Arc;
 
 use kchess_contracts::types::{LobbyState, OnlinePhase};

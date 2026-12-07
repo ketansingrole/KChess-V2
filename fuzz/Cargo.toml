@@ -1,6 +1,6 @@
 [package]
 name = "kchess-fuzz"
-description = "Coverage-guided fuzzing of the KChess rules' parsers of outside input (cargo fuzz)."
+description = "Coverage-guided fuzzing of the KChess rules' and readers' parsers of outside input (cargo fuzz)."
 version = "0.0.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
@@ -16,6 +16,7 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 serde_json = "1"
 kchess-domain = { path = "../crates/kchess-domain" }
+kchess-readers = { path = "../crates/kchess-readers" }
 
 [[bin]]
 name = "pgn"

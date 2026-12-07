@@ -1,6 +1,6 @@
 use kchess_contracts::CoreEvent;
 use kchess_domain::online_game::server::ServerEvent;
-use kchess_domain::records::online::EventKind;
+use kchess_readers::lichess::events::EventKind;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -426,7 +426,7 @@ impl OnlineSession {
                 return Ok(());
             }
             let parsed = match serde_json::from_str::<Value>(line) {
-                Ok(raw) => kchess_domain::records::online::validate(&raw),
+                Ok(raw) => kchess_readers::lichess::events::validate(&raw),
                 Err(cause) => Err(cause.to_string()),
             };
             match parsed {

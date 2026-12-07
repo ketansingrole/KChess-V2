@@ -105,7 +105,7 @@ pub fn archives(db: &Connection, username: &str) -> Result<Value> {
 
 /// One month's games and its validators, in one transaction: a month is never marked read
 /// without its games. `archive` is `{username, month, etag?, lastModified?, complete, games}`,
-/// each game a `games` row (`kchess_domain::chesscom::archive::game_row`).
+/// each game a `games` row (`kchess_readers::chesscom::game_row`).
 pub fn save_archive(db: &Connection, archive: &Value) -> Result<()> {
     let text = |key: &str| archive.get(key).and_then(Value::as_str);
     let username = text("username").ok_or_else(|| CoreError::new("Invalid archive."))?;

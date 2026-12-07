@@ -983,6 +983,7 @@ name = "kchess-fuzz"
 version = "0.0.0"
 dependencies = [
  "kchess-domain",
+ "kchess-readers",
  "libfuzzer-sys",
  "serde_json",
 ]
@@ -1073,6 +1074,15 @@ dependencies = [
  "zvariant",
  "zvariant_derive",
  "zvariant_utils",
+]
+
+[[package]]
+name = "kchess-readers"
+version = "2026.11.11"
+dependencies = [
+ "kchess-domain",
+ "kchess-hack",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,11 +1,9 @@
 //! Chess.com players and games as KChess names them, shared by the core and the pages; how a
-//! game from a player's monthly archive becomes a synced game is `archive`.
+//! game from a player's monthly archive becomes a synced game is `kchess-readers`'.
 //!
 //! A Chess.com player's games are kept under the account `name@chess.com` (a Lichess name has no
 //! `@`), and each game's id is `cc-l<number>` (live) or `cc-d<number>` (daily): a Lichess id has
 //! no dash, so ids from the two sites never meet.
-
-pub mod archive;
 
 /// The suffix of a Chess.com player's account.
 pub const ACCOUNT_SUFFIX: &str = "@chess.com";

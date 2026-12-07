@@ -1,5 +1,5 @@
-//! The reader of a challenge event from an account's event stream, a pure rule beside
-//! `online::validate`.
+//! The reader of a challenge event from an account's event stream, a pure rule (the stream's
+//! other events are read by `kchess-readers`).
 //!
 //! Unknown keys pass, an optional key may be absent but not null, lengths count UTF-16 units,
 //! and a malformed event is not a challenge at all. The variant mapping comes from
