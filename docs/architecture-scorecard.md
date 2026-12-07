@@ -68,8 +68,8 @@ Largest gain first in each row.
 
 - Core: the domain holds what is not a rule (Chess.com parsing, `misc/`, `js.rs`, the records).
   The engine's game review is a module of nine files (#889).
-- App: over 1,250 lines in one module: the Watch and Insights pages' `lib.rs`, `kchess-ui-app`'s
-  accounts. The command palette is a module of eight files.
+- App: over 1,250 lines in one module: `kchess-ui-app`'s accounts. The command palette, and the
+  Watch and Insights pages, are modules of files with one job each.
 
 ### Testability (core 9, app 9)
 
