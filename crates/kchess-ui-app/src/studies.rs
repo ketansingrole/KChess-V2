@@ -649,14 +649,7 @@ mod tests {
         let wait = |cx: &mut gpui_kit::TestAppContext,
                     what: &str,
                     ready: &dyn Fn(&mut gpui_kit::App) -> bool| {
-            for _ in 0..3000 {
-                cx.run_until_parked();
-                if cx.update(|cx| ready(cx)) {
-                    return;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(10));
-            }
-            panic!("timed out waiting for {what}");
+            crate::tests::wait_in_real_time(cx, what, |cx| cx.update(|cx| ready(cx)));
         };
         cx.update(|cx| super::init(&kchess_contracts::types::Library::default(), cx));
         let shown =

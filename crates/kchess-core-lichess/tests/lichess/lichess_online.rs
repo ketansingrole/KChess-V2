@@ -2090,7 +2090,8 @@ async fn reopens_the_idle_event_stream_after_it_ended_on_its_own() {
             .any(|state| state["phase"] == "auth-required")
     })
     .await;
-    tokio::time::sleep(Duration::from_millis(20)).await;
+    // The stream's task marks itself ended in the same step that reports auth-required, with no
+    // await between, so on this test's one thread it has ended by the time the test sees it.
     online.stay_connected("Alice");
     fixture.requested("/api/stream/event", 1).await;
     assert_eq!(tokens.calls_for("Alice"), 2);

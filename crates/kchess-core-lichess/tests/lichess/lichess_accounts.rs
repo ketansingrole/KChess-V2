@@ -326,12 +326,13 @@ async fn a_second_sync_joins_the_running_one() {
         let lichess = Arc::clone(&lichess);
         async move { lichess.sync_games(Some("Alice")).await }
     });
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    // Each sync first reads the players' profiles, held at the gate like every request.
+    fixture.requested("/api/users", 1).await;
     let second = tokio::spawn({
         let lichess = Arc::clone(&lichess);
         async move { lichess.sync_games(Some("Alice")).await }
     });
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    fixture.requested("/api/users", 2).await;
     gate_open.send(true).unwrap();
 
     first.await.unwrap().unwrap();

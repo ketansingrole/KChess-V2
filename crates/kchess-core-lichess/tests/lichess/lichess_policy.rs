@@ -27,9 +27,16 @@ fn nobody(policy: &Policy) -> Usage {
     policy.usage("", UsageKind::Other)
 }
 
-/// Lets spawned requests reach the queue before the next step.
-async fn settle() {
-    tokio::time::sleep(Duration::from_millis(60)).await;
+/// Polls `request` once and hands it back still waiting: a request takes its place in the
+/// policy's queue on its first poll, so the next step finds it queued. Fails the test if it was
+/// admitted at once.
+async fn queued<F: std::future::Future + Unpin>(mut request: F) -> F {
+    tokio::select! {
+        biased;
+        _ = &mut request => panic!("admitted at once"),
+        () = std::future::ready(()) => {}
+    }
+    request
 }
 
 #[tokio::test]
@@ -75,15 +82,15 @@ async fn runs_one_export_at_a_time_until_its_body_ends_without_blocking_other_re
         .body("abcdefgh")
         .build()
         .unwrap();
-    let second = tokio::spawn(async move {
+    let second = queued(Box::pin(async move {
         let usage = nobody(&second_policy);
         second_policy
             .send(second_request, Lane::Export, &usage, &second_cancel)
             .await
             .map(|admitted| admitted.response.status().as_u16())
-    });
-    settle().await;
-    assert!(!second.is_finished());
+    }))
+    .await;
+    let second = tokio::spawn(second);
 
     // Interactive traffic is not held behind the open export.
     let account = policy
@@ -99,6 +106,10 @@ async fn runs_one_export_at_a_time_until_its_body_ends_without_blocking_other_re
         .await
         .unwrap();
     assert!(account.response.status().is_success());
+    assert!(
+        fixture.to("/api/games/export/_ids").is_empty(),
+        "the second export waited"
+    );
 
     drop(chunks);
     while response.chunk().await.unwrap().is_some() {}
@@ -273,11 +284,12 @@ async fn interactive_game_moves_go_before_background_reads() {
                 .map(|_| ())
         }));
     }
-    settle().await;
+    fixture.requested("/api/hold/one", 1).await;
+    fixture.requested("/api/hold/two", 1).await;
 
     let background_policy = Arc::clone(&policy);
     let background_request = client.get(format!("{base}/api/account")).build().unwrap();
-    let background = tokio::spawn(async move {
+    let background = queued(Box::pin(async move {
         let usage = nobody(&background_policy);
         background_policy
             .send(
@@ -288,14 +300,15 @@ async fn interactive_game_moves_go_before_background_reads() {
             )
             .await
             .map(|_| ())
-    });
-    settle().await;
+    }))
+    .await;
+    let background = tokio::spawn(background);
     let move_policy = Arc::clone(&policy);
     let move_request = client
         .post(format!("{base}/api/board/game/abcdefgh/move/e2e4"))
         .build()
         .unwrap();
-    let game_move = tokio::spawn(async move {
+    let game_move = queued(Box::pin(async move {
         let usage = nobody(&move_policy);
         move_policy
             .send(
@@ -306,8 +319,9 @@ async fn interactive_game_moves_go_before_background_reads() {
             )
             .await
             .map(|_| ())
-    });
-    settle().await;
+    }))
+    .await;
+    let game_move = tokio::spawn(game_move);
 
     // The one freed slot goes to the move, though the read queued before it; the read gets
     // the slot only once the move's answer has come back.
@@ -357,24 +371,24 @@ async fn a_cancelled_request_ends_with_an_abort() {
     let fixture = serve(|_| Reply::Hang).await;
     let policy = policy_with(Arc::new(Recording::default()), Duration::from_secs(30));
     let cancel = CancellationToken::new();
-    let canceller = cancel.clone();
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(30)).await;
-        canceller.cancel();
-    });
-    let error = policy
-        .send(
+    let usage = nobody(&policy);
+    // Cancelled once Lichess has the request, while it waits for the answer.
+    let (outcome, ()) = tokio::join!(
+        policy.send(
             http_client()
                 .get(format!("{}/api/account", fixture.base))
                 .build()
                 .unwrap(),
             Lane::Background,
-            &nobody(&policy),
+            &usage,
             &cancel,
-        )
-        .await
-        .unwrap_err();
-    assert!(error.aborted);
+        ),
+        async {
+            fixture.requested("/api/account", 1).await;
+            cancel.cancel();
+        },
+    );
+    assert!(outcome.unwrap_err().aborted);
 }
 
 #[tokio::test]
