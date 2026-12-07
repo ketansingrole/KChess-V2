@@ -7,9 +7,9 @@ use kchess_delta::{Asset, Version};
 use crate::util::{Result, output, root, run, say, version, workspace_version};
 
 /// Every workspace whose Cargo.lock names the workspace crates' versions, so each follows a new
-/// version: the root and the fuzz targets' own (`fuzz/`, which builds on `kchess-domain`). The
-/// fuzz lock once stayed at 2026.11.7 when 2026.11.8 was prepared, and `check` refused it
-/// (2026-11-21).
+/// version: the root and the fuzz targets' own (`fuzz/`, which builds on `kchess-domain` and
+/// `kchess-readers`). The fuzz lock once stayed at 2026.11.7 when 2026.11.8 was prepared, and
+/// `check` refused it (2026-11-21).
 const LOCKED: [&str; 2] = ["Cargo.toml", crate::hack::FUZZ];
 
 /// The next release in `(year, month)` after `tags`.

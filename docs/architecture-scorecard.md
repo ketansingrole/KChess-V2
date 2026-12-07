@@ -12,7 +12,7 @@ they scored the same dimension, the row gives both.
 | Dimension | Core | App and tooling | Target |
 | --- | --- | --- | --- |
 | Layering and dependency direction | 9.5 | 9.5 | 9.5 |
-| Modularity and cohesion | 9 | 9 | 9.5 |
+| Modularity and cohesion | 9.5 | 9 | 9.5 |
 | Coupling and API surface | 9.5 | 9.5 | 9.5 |
 | Error handling | 9.5 | 9.5 | 9.5 |
 | Concurrency and async | 9.5 | 9 | 9.5 |
@@ -29,8 +29,9 @@ measurements (the morning's scores, at 332918d: 9/9, 8.5/8.5, 8/9.5, 9/9.5, 9/8.
 
 - Layers are held by the compiler and by tests. Each core service is its own crate, and so is
   each page. The domain does no I/O and names no service; what one service shows (the sign-in
-  page) is that service's. Every dependency arrow points down: the engines no longer build the Lichess client,
-  no page crate names another, and the app reaches the core only through the shared service (or
+  page) is that service's, and what one service reads from a site is `kchess-readers`'. Every
+  dependency arrow points down: the engines no longer build the Lichess client, no page crate
+  names another, and the app reaches the core only through the shared service (or
   `embedded-core` for the benchmark). xtask's `boundaries` test refuses calls by name, a page
   crate that names another, an app crate that builds the core, and test-only items outside a
   test module. The board crate holds the board alone: the databases, players and rating history
@@ -65,24 +66,21 @@ measurements (the morning's scores, at 332918d: 9/9, 8.5/8.5, 8/9.5, 9/9.5, 9/8.
 
 Largest gain first in each row.
 
-### Modularity (core 9, app 9)
+### Modularity (core 9.5, app 9)
 
 - Core: the domain was measured module by module (who names it, what it stands on). The sign-in
   page Lichess and the AI coach show (`records::oauth`) was a service's, not a rule: it is
   `kchess-core-lichess`'s `lichess/oauth/page.rs`, and its four rules-corpus cases are checked
   there. Chess.com's account and game-id naming (`chesscom`) is shared by the core, five pages
-  and the app's accounts; reading an archive game (`chesscom::archive`) is now a module of its
-  own. What stays is pure,
+  and the app's accounts. What stays is pure,
   does no I/O and has its reason in its module doc: `js.rs` and `misc/` (stored documents'
   values and decoders, the contracts' patterns and unions, used by the store, the core, the
   contracts and the domain's game sessions), and the records, shared by the core, the contracts
-  and the pages. Three readers of what a site sends are called by one service crate alone:
-  `chesscom::archive` (Chess.com sync), `records::online::validate` and
-  `records::lichess::error_detail` (Lichess). They stay because `fuzz/` runs the first two and the
-  rules corpus pins the last two (403 cases) on the domain alone; in the service crates they
-  would bring the network stack, the store and the keyring into the fuzz build (251 locked crates
-  now). Moving them takes a pure crate per site's readers, or the fuzz targets and corpus cases
-  moving with them; that is what keeps the row at 9. The engine's game review is a module of nine
+  and the pages. The three readers of what a site sends that one service crate alone calls,
+  Chess.com's archive games and Lichess's stream events and failed responses, left the domain for
+  `kchess-readers`, a pure crate both service crates and `fuzz/` build on: the fuzz build still
+  has no network stack, store or keyring, and the readers' 403 rules-corpus cases are checked
+  there against the same recorded digests, so nothing holds the core's row below 9.5. The engine's game review is a module of nine
   files (#889).
 - App: no module holds over 1,250 lines now: the command palette, `kchess-ui-app`'s accounts
   (#905), and the Watch and Insights pages are modules of files with one job each.

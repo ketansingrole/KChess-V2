@@ -1,9 +1,12 @@
-//! Which failed Lichess response becomes which error. The
-//! `LichessError` builds its message from these fields.
+//! What Lichess sends, read: its board and challenge streams' events (`events`), and which failed
+//! response becomes which error (`error_detail`, whose fields the Lichess client's
+//! `LichessError` builds its message from).
 
 use serde_json::Value;
 
-use crate::js;
+use kchess_domain::js;
+
+pub mod events;
 
 /// The most of a response body an error shows, in UTF-16 units.
 const DETAIL_UNITS: usize = 250;
