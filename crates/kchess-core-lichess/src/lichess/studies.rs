@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::accounts::{Lichess, Reply, path_segment};
 use super::client::{Lane, TextLimit};
+use kchess_contracts::done_or_reconnect;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{
     ChapterInput, LichessStudy, LichessStudyCopy, LichessStudyDownload, StudySyncRequest, UsageKind,
@@ -507,11 +508,10 @@ pub async fn sync_lichess_study(
             "Chapter structure changed. Upload a new cloud copy instead.",
         ));
     }
-    let current = match lichess_study_chapters(lichess, &request.account, &request.study_id).await?
-    {
-        Reply::Done(download) => download.chapters,
-        Reply::NeedsReconnect => return Ok(Reply::NeedsReconnect),
-    };
+    let current = done_or_reconnect!(
+        lichess_study_chapters(lichess, &request.account, &request.study_id).await?
+    )
+    .chapters;
     let joined: Vec<String> = current.iter().map(|chapter| chapter.pgn.clone()).collect();
     let remote = valid_chapters(&joined.join("\n\n"))?;
     let pending = pending_chapters(&remote, &before, &after)?;
@@ -563,14 +563,11 @@ pub async fn sync_lichess_study(
             Ok(())
         })
         .await?;
-    if let Reply::NeedsReconnect = result {
-        return Ok(Reply::NeedsReconnect);
-    }
-    let chapters =
-        match lichess_study_chapters(lichess, &request.account, &request.study_id).await? {
-            Reply::Done(download) => download.chapters,
-            Reply::NeedsReconnect => return Ok(Reply::NeedsReconnect),
-        };
+    done_or_reconnect!(result);
+    let chapters = done_or_reconnect!(
+        lichess_study_chapters(lichess, &request.account, &request.study_id).await?
+    )
+    .chapters;
     if chapters.len() < wanted {
         return Err(CoreError::new(format!(
             "Lichess holds only {} of {} chapters. Upload again to finish; your offline edits are kept.",

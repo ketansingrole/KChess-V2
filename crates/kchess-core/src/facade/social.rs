@@ -43,10 +43,7 @@ impl SocialApi for Core {
             .lichess()
             .send_message(&account.0, &username.0, &text.0)
             .await?;
-        Ok(match sent {
-            Reply::Done(()) => Reply::Done(MessageSent { sent: true }),
-            Reply::NeedsReconnect => Reply::NeedsReconnect,
-        })
+        Ok(sent.map(|()| MessageSent { sent: true }))
     }
 
     async fn relation(
@@ -71,10 +68,7 @@ impl SocialApi for Core {
             .lichess()
             .set_relation(&account.0, &username.0, action)
             .await?;
-        Ok(match done {
-            Reply::Done(()) => Reply::Done(true),
-            Reply::NeedsReconnect => Reply::NeedsReconnect,
-        })
+        Ok(done.map(|()| true))
     }
 
     async fn profiles(&self, usernames: FriendList) -> Result<Vec<LichessUser>> {
@@ -131,10 +125,7 @@ impl SocialApi for Core {
             .lichess()
             .set_bookmark(&account.0, &id.0, on)
             .await?;
-        Ok(match done {
-            Reply::Done(()) => Reply::Done(true),
-            Reply::NeedsReconnect => Reply::NeedsReconnect,
-        })
+        Ok(done.map(|()| true))
     }
 
     async fn imported_games(&self, account: Username) -> Result<Reply<Vec<UploadedGame>>> {
@@ -167,9 +158,6 @@ impl SocialApi for Core {
             .lichess()
             .add_player_note(&account.0, &username.0, &text.0)
             .await?;
-        Ok(match done {
-            Reply::Done(()) => Reply::Done(true),
-            Reply::NeedsReconnect => Reply::NeedsReconnect,
-        })
+        Ok(done.map(|()| true))
     }
 }
