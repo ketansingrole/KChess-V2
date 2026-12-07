@@ -7,7 +7,7 @@ use kchess_contracts::types::{LichessPreferences, Reply};
 
 use super::{AccountDetails, Accounts, say};
 use crate::core::AppCore;
-use crate::loading::Turn;
+use crate::loading::{Epoch, Turn};
 use crate::log::ResultExt as _;
 
 /// A read's answer when Lichess gave one; a failure is logged.
@@ -67,9 +67,7 @@ impl Accounts {
     fn kid_write(&self, username: &str) -> Turn {
         self.kid_writes
             .get(&username.to_lowercase())
-            .copied()
-            .unwrap_or_default()
-            .current()
+            .map_or_else(|| Epoch::default().current(), Epoch::current)
     }
 
     /// Reads each connected account's email address and kid mode. A failure or a login without
