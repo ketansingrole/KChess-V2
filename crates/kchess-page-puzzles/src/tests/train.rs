@@ -399,3 +399,46 @@ fn a_login_without_the_puzzle_permission_asks_to_reconnect(cx: &mut gpui_kit::Te
         Some("Reconnect")
     );
 }
+
+/// With ChatGPT connected, the coach nudges while solving (the solve then is not counted), says
+/// why a wrong move fails, and explains the solution once the puzzle is over; on a rated puzzle
+/// it says nothing until the puzzle is over.
+#[gpui_kit::test]
+fn the_coach_helps_unless_the_puzzle_is_rated(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_contracts::types::{AiConnection, AiExplanation};
+    let mut page = open(cx, Tab::Train, |core| {
+        deal(core, vec![two_movers("Puz01"), mate_in_one("Puz02")]);
+        core.answer::<calls::AiStatus>(AiConnection {
+            connected: true,
+            ..AiConnection::default()
+        })
+        .answer::<calls::AiExplain>(AiExplanation::Told {
+            text: "Develop with tempo.".into(),
+        })
+        .answer::<calls::LoadData>(data(&["alice"]))
+        .answer::<calls::PuzzleSolve>(Reply::Done(PuzzleSolveResult { rating_diff: None }));
+    });
+    page.click("puzzle-nudge-explain");
+    let asked = args::<calls::AiExplain>(&page);
+    assert_eq!(asked[0]["kind"], "nudge");
+    page.play("d2d4");
+    page.click("puzzle-wrong-explain");
+    let asked = args::<calls::AiExplain>(&page);
+    assert_eq!(
+        (&asked[1]["kind"], &asked[1]["played"]),
+        (&json!("wrong"), &json!("d2d4"))
+    );
+    page.play("e2e4");
+    page.wait(REPLY);
+    page.play("g1f3");
+    assert!(page.shows_label("Solved with a nudge — not counted"));
+    page.click("puzzle-why-explain");
+    assert_eq!(args::<calls::AiExplain>(&page)[2]["kind"], "solution");
+
+    // Rated: no coach until the puzzle is over.
+    page.click(("puzzle-mode", 2usize));
+    assert_eq!(page.on_board().as_deref(), Some("Puz02"));
+    assert!(!page.shows("puzzle-nudge-explain"));
+    page.play("h5f7");
+    assert!(page.shows("puzzle-why-explain"));
+}
