@@ -1050,8 +1050,8 @@ mod tests {
                 "ignored: the repertoire trainer reads it each time it is shown, and a reload \
                  would replace the line being practised"
             }
-            ProfileArea::LichessGames => "accounts.rs: every write of it writes Accounts too",
-            ProfileArea::Accounts | ProfileArea::Usage => "accounts.rs",
+            ProfileArea::LichessGames => "accounts/mod.rs: every write of it writes Accounts too",
+            ProfileArea::Accounts | ProfileArea::Usage => "accounts/mod.rs",
             ProfileArea::DesktopSettings => "settings.rs: the SettingsSaved event",
             ProfileArea::Puzzles => "kchess-ui-data puzzle_db.rs",
             ProfileArea::VoiceHistory | ProfileArea::Engine | ProfileArea::Tablebases => {
