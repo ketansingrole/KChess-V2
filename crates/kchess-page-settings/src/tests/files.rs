@@ -1,0 +1,170 @@
+//! What Settings asks the system's file dialogs for: the diagnostics and voice history saved
+//! where the player chooses, and an engine file chosen.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use kchess_contracts::calls;
+use kchess_contracts::types::EngineStatus;
+
+use super::{Section, Settings, engine_status, open, open_with};
+
+/// A folder of the test's own, removed when it ends.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> Folder {
+        let path =
+            std::env::temp_dir().join(format!("kchess-settings-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&path).expect("a folder");
+        Folder(path)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).ok();
+    }
+}
+
+fn diagnostics_note(settings: &mut Settings) -> Option<String> {
+    let page = settings.page.clone();
+    settings
+        .app
+        .cx()
+        .update(|cx| page.read(cx).diagnostics_note.clone())
+        .map(|note| note.to_string())
+}
+
+/// Export diagnostics asks where to save them and saves this build's facts there; cancelled, it
+/// says nothing.
+#[gpui_kit::test]
+fn diagnostics_are_saved_where_chosen(cx: &mut gpui_kit::TestAppContext) {
+    let folder = Folder::new("diagnostics");
+    let file = folder.0.join("diagnostics.json");
+    let mut settings = open(cx);
+    settings.show(Section::Storage);
+    settings.click("data-diagnostics");
+    assert!(settings.app.cx().did_prompt_for_new_path());
+    settings.app.cx().simulate_new_path_selection(|_| None);
+    settings.drawn(|_, _| ());
+    assert_eq!(diagnostics_note(&mut settings), None, "cancelled");
+
+    settings.click("data-diagnostics");
+    let chosen = file.clone();
+    settings
+        .app
+        .cx()
+        .simulate_new_path_selection(move |_| Some(chosen));
+    settings.drawn(|_, _| ());
+    assert_eq!(
+        diagnostics_note(&mut settings).as_deref(),
+        Some("Diagnostics exported")
+    );
+    let saved = std::fs::read_to_string(&file).expect("the diagnostics");
+    let report: serde_json::Value = serde_json::from_str(&saved).expect("JSON");
+    assert_eq!(report["client"], "gpui");
+    assert!(report["logs"].is_array());
+}
+
+/// Diagnostics that cannot be written say why.
+#[gpui_kit::test]
+fn diagnostics_that_cannot_be_written_say_why(cx: &mut gpui_kit::TestAppContext) {
+    let folder = Folder::new("unwritable");
+    let mut settings = open(cx);
+    settings.show(Section::Storage);
+    settings.click("data-diagnostics");
+    // In a folder that is not there: nothing can be written.
+    let chosen = folder.0.join("missing").join("diagnostics.json");
+    settings
+        .app
+        .cx()
+        .simulate_new_path_selection(move |_| Some(chosen));
+    settings.drawn(|_, _| ());
+    let note = diagnostics_note(&mut settings).unwrap_or_default();
+    assert!(!note.is_empty() && note != "Diagnostics exported", "{note}");
+}
+
+/// The voice history is saved where chosen, and says so.
+#[gpui_kit::test]
+fn the_voice_history_is_exported(cx: &mut gpui_kit::TestAppContext) {
+    let folder = Folder::new("voice");
+    let file = folder.0.join("voice.json");
+    let mut settings = open_with(cx, |script| {
+        script
+            .answer::<calls::VoiceHistory>(super::voice::phrases(1))
+            .answer::<calls::VoiceHistoryDocument>("[]".into());
+    });
+    settings.show(Section::Voice);
+    let before = settings.notifications();
+    settings.click("voice-history-export");
+    let chosen = file.clone();
+    settings
+        .app
+        .cx()
+        .simulate_new_path_selection(move |_| Some(chosen));
+    settings.drawn(|_, _| ());
+    assert_eq!(std::fs::read_to_string(&file).expect("the file"), "[]");
+    assert_eq!(
+        settings.notifications(),
+        before + 1,
+        "Saved the voice history"
+    );
+}
+
+/// A file chosen as the engine is trusted and used; one that does not start as an engine says
+/// so.
+#[gpui_kit::test]
+fn a_chosen_file_that_is_no_engine_says_so(cx: &mut gpui_kit::TestAppContext) {
+    let trusted = Arc::new(AtomicBool::new(false));
+    let mut settings = open_with(cx, |script| {
+        let (trust, read) = (trusted.clone(), trusted.clone());
+        script
+            .on::<calls::TrustEnginePath>(move |_| {
+                trust.store(true, Ordering::SeqCst);
+                Ok(())
+            })
+            .on::<calls::EngineStatus>(move |_| {
+                Ok(if read.load(Ordering::SeqCst) {
+                    EngineStatus {
+                        ready: false,
+                        ..engine_status(false)
+                    }
+                } else {
+                    engine_status(true)
+                })
+            });
+    });
+    settings.show(Section::Engine);
+    let before = settings.notifications();
+    settings.click("engine-choose");
+    assert!(settings.app.cx().did_prompt_for_paths());
+    settings
+        .app
+        .cx()
+        .simulate_path_prompt_response(|_| Some(vec![PathBuf::from("/home/me/notes.txt")]));
+    settings.drawn(|_, _| ());
+    let asked = settings.script.calls::<calls::TrustEnginePath>();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(settings.settings().core.engine_path, "/home/me/notes.txt");
+    assert_eq!(settings.notifications(), before + 1, "not a chess engine");
+    assert!(settings.shows("engine-use-bundled"));
+}
+
+/// Offline, nothing can be downloaded.
+#[gpui_kit::test]
+fn offline_nothing_can_be_downloaded(cx: &mut gpui_kit::TestAppContext) {
+    let mut settings = open(cx);
+    settings.app.with_window(|_, cx| {
+        use gpui_kit::AppContext as _;
+        let network = cx.new(|_| kchess_ui_app::network::Network {
+            online: false,
+            pinned: true,
+        });
+        cx.set_global(kchess_ui_app::network::NetworkHandle(network));
+    });
+    settings.show(Section::Storage);
+    assert!(!settings.enabled("storage-voice-download"));
+    assert!(!settings.enabled("storage-tablebases-download"));
+}

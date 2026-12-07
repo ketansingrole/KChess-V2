@@ -33,6 +33,13 @@ use kchess_ui_nav::testing::OnlyPage;
 
 use super::{Section, SettingsPage};
 
+mod accounts;
+mod choices;
+mod engine;
+mod files;
+mod storage;
+mod voice;
+
 /// A revealed row's light stays full while it is lit, then goes, easing in and out.
 #[test]
 fn a_revealed_rows_light_holds_then_fades() {
@@ -177,7 +184,33 @@ fn script_core(script: &Script) {
             date: "2026-11-30T16:36:04Z".into(),
             commit: "090c812efcf2f14104c60b7655ce7140c32ede25".into(),
         })
-        .answer::<calls::RecordNotification>(Vec::new());
+        .answer::<calls::RecordNotification>(Vec::new())
+        .answer::<calls::LoadData>(app_data(Vec::new()))
+        .answer::<calls::Usage>(Default::default())
+        .answer::<calls::ChesscomAccounts>(Vec::new())
+        .answer::<calls::LoginChecks>(Vec::new());
+}
+
+/// A Lichess account, connected or only tracked.
+fn account(username: &str, connected: bool) -> kchess_contracts::types::Account {
+    kchess_contracts::types::Account {
+        username: username.into(),
+        connected,
+        last_synced_at: None,
+        synced_play_time: None,
+        game_alerts: true,
+    }
+}
+
+/// What `loadData` answers: these accounts, and the core's settings as a new profile has them.
+fn app_data(accounts: Vec<kchess_contracts::types::Account>) -> kchess_contracts::types::AppData {
+    kchess_contracts::types::AppData {
+        settings: kchess_contracts::defaults::default_settings()
+            .expect("the default settings")
+            .core,
+        accounts,
+        game_count: 0,
+    }
 }
 
 struct Settings {
@@ -213,6 +246,8 @@ fn open_with(cx: &mut gpui_kit::TestAppContext, change: impl FnOnce(&Script)) ->
             .0
             .clone();
         databases.update(cx, |databases, cx| databases.refresh(cx));
+        // The accounts as now scripted, likewise.
+        kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
         let bounds = gpui_kit::Bounds::centered(
             None,
             gpui_kit::size(gpui_kit::px(1000.), gpui_kit::px(4000.)),
@@ -307,6 +342,77 @@ impl Settings {
                 .bounds()
                 .center()
         });
+        self.press_at(at);
+    }
+
+    /// Press the open dialog's button `id` ("ok" or "cancel"), named `label`: a button of the
+    /// page's own may have its name too ("Delete", "Disconnect").
+    fn dialog(&mut self, id: &'static str, label: &str) {
+        let id = ElementId::from(id);
+        let at = self.drawn(|window, _| {
+            window
+                .find_all_by_label(label)
+                .into_iter()
+                .find(|element| element.path().contains(&id))
+                .unwrap_or_else(|| panic!("a dialog's {label:?}"))
+                .bounds()
+                .center()
+        });
+        self.press_at(at);
+    }
+
+    /// Press a dialog's OK, named `label`.
+    fn confirm(&mut self, label: &str) {
+        self.dialog("ok", label);
+    }
+
+    /// Press a dialog's Cancel.
+    fn cancel(&mut self) {
+        self.dialog("cancel", "Cancel");
+    }
+
+    /// Whether a dialog is open.
+    fn asking(&mut self) -> bool {
+        self.drawn(|window, cx| {
+            use gpui_kit::component::WindowExt as _;
+            window.has_active_dialog(cx)
+        })
+    }
+
+    /// The notifications the window shows now.
+    fn notifications(&mut self) -> usize {
+        self.drawn(|window, cx| {
+            use gpui_kit::component::WindowExt as _;
+            window.notifications(cx).len()
+        })
+    }
+
+    /// The core sends `event`, as the real core sends a download's progress.
+    fn core_sends(&mut self, event: kchess_ui_app::core::CoreEvent) {
+        self.app.cx().update(|cx| {
+            let events = cx.global::<kchess_ui_app::core::AppCore>().events.clone();
+            events.update(cx, |_, cx| {
+                cx.emit(kchess_ui_app::core::ClientEvent::Event(event))
+            });
+        });
+        self.drawn(|_, _| ());
+    }
+
+    /// Time passes.
+    fn wait(&mut self, time: std::time::Duration) {
+        self.app.cx().executor().advance_clock(time);
+        self.drawn(|_, _| ());
+    }
+
+    /// Change the settings as another window or the app's own controls would.
+    fn change(&mut self, change: impl FnOnce(&mut kchess_contracts::types::Settings) + 'static) {
+        self.app
+            .cx()
+            .update(|cx| crate::settings::change(cx, change));
+        self.drawn(|_, _| ());
+    }
+
+    fn press_at(&mut self, at: gpui_kit::Point<gpui_kit::Pixels>) {
         self.drawn(|window, cx| {
             let down = MouseDownEvent {
                 button: MouseButton::Left,
