@@ -758,17 +758,11 @@ impl EventDialog {
                         form,
                     })
                     .await
-                    .map(|reply| match reply {
-                        Reply::Done(_) => Reply::Done(id),
-                        Reply::NeedsReconnect => Reply::NeedsReconnect,
-                    }),
+                    .map(|reply| reply.map(|_| id)),
                 None => core
                     .request(calls::CreateBroadcast { account, form })
                     .await
-                    .map(|reply| match reply {
-                        Reply::Done(tour) => Reply::Done(tour.id),
-                        Reply::NeedsReconnect => Reply::NeedsReconnect,
-                    }),
+                    .map(|reply| reply.map(|tour| tour.id)),
             }
         };
         cx.spawn_in(window, async move |this, cx| {

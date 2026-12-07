@@ -5,6 +5,7 @@ use kchess_contracts::check::{
     StandingPage, TeamId, TeamIds, TournamentId, TournamentPassword, Username,
 };
 use kchess_contracts::core_api::TournamentsApi;
+use kchess_contracts::done_or_reconnect;
 use kchess_contracts::types::JoinedTournament;
 use kchess_contracts::types::{
     BulkPairing, GameDbSaved, NewArena, NewBulkPairing, NewSwiss, PlayedTournament, Reply,
@@ -223,10 +224,7 @@ enum Forget {
 fn done<E: Into<kchess_contracts::error::CoreError>>(
     reply: std::result::Result<Reply<()>, E>,
 ) -> Result<Reply<bool>> {
-    Ok(match reply.map_err(Into::into)? {
-        Reply::Done(()) => Reply::Done(true),
-        Reply::NeedsReconnect => Reply::NeedsReconnect,
-    })
+    Ok(reply.map_err(Into::into)?.map(|()| true))
 }
 
 impl TournamentsApi for Core {
@@ -539,15 +537,12 @@ impl TournamentsApi for Core {
         id: LichessId,
         name: DatabaseName,
     ) -> Result<Reply<GameDbSaved>> {
-        let pgn = match self
-            .services
-            .lichess()
-            .bulk_pairing_games(&account.0, &id.0)
-            .await?
-        {
-            Reply::Done(pgn) => pgn,
-            Reply::NeedsReconnect => return Ok(Reply::NeedsReconnect),
-        };
+        let pgn = done_or_reconnect!(
+            self.services
+                .lichess()
+                .bulk_pairing_games(&account.0, &id.0)
+                .await?
+        );
         if pgn.trim().is_empty() {
             return Err(kchess_contracts::error::CoreError::new(
                 "This bulk pairing has no games yet.",
