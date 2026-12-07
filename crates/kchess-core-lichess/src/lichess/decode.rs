@@ -1,14 +1,11 @@
-//! Serde building blocks for reading Lichess answers into typed shapes: bounded strings, keys
-//! that may be absent but not null, and timestamps sent as JSON numbers.
-//!
-//! A plain `Option<T>` field (with `#[serde(default)]`) reads an absent key and null as None. A
-//! field marked `#[serde(default, deserialize_with = "present")]` reads an absent key as None
-//! but rejects null. A [`Loose`] field never fails: a value of another shape reads as None.
-//! Unknown keys are ignored.
+//! Serde building blocks for reading Lichess answers into typed shapes: bounded strings,
+//! timestamps sent as JSON numbers, lists read entry by entry and objects kept in order. The
+//! ones the store shares (`Loose`, `Object`, `present`, …) are `kchess_core_base::decode`'s.
 
 use serde::de::{DeserializeOwned, Error};
 use serde::{Deserialize, Deserializer};
-use serde_json::Value;
+
+pub(crate) use kchess_core_base::decode::{Loose, Object, object, present, read};
 
 /// A string of at most `MAX` UTF-16 code units.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,45 +44,6 @@ impl<'de> Deserialize<'de> for Millis {
     }
 }
 
-/// A value that reads as `T` when it has that shape, and as None otherwise (never an error).
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Loose<T>(pub Option<T>);
-
-impl<T> Default for Loose<T> {
-    fn default() -> Self {
-        Loose(None)
-    }
-}
-
-impl<'de, T: DeserializeOwned> Deserialize<'de> for Loose<T> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Value::deserialize(deserializer).map(|value| Loose(read(&value)))
-    }
-}
-
-/// A JSON object read as `T`, and None for anything else, never an error. Serde would also read
-/// a struct from an array, its fields in order, where indexing an array by key finds nothing:
-/// a record that replaces `value["key"]` reads only an object, as that did.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Object<T>(pub Option<T>);
-
-impl<T> Default for Object<T> {
-    fn default() -> Self {
-        Object(None)
-    }
-}
-
-impl<'de, T: DeserializeOwned> Deserialize<'de> for Object<T> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Value::deserialize(deserializer).map(|value| Object(object(&value)))
-    }
-}
-
-/// `value` read as `T` when it is a JSON object (see [`Object`]).
-pub(crate) fn object<T: DeserializeOwned>(value: &Value) -> Option<T> {
-    value.is_object().then(|| read(value)).flatten()
-}
-
 /// A list whose entries are read one by one: absent or of another shape, it is empty, and an
 /// entry that does not read is skipped by [`each`].
 pub(crate) type List<T> = Loose<Vec<Loose<T>>>;
@@ -109,21 +67,6 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Entries<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         kchess_contracts::types::ordered_map::deserialize(deserializer).map(Entries)
     }
-}
-
-/// For an optional key that must not be null: with `#[serde(default)]` an absent key is None,
-/// a present one must read as `T`.
-pub(crate) fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
-where
-    D: Deserializer<'de>,
-    T: Deserialize<'de>,
-{
-    T::deserialize(deserializer).map(Some)
-}
-
-/// `value` read as `T`, or None when it does not have that shape.
-pub(crate) fn read<T: DeserializeOwned>(value: &Value) -> Option<T> {
-    T::deserialize(value).ok()
 }
 
 #[cfg(test)]
@@ -166,29 +109,6 @@ mod tests {
             |value| read::<Shape>(&json!({ "name": "a", "at": 0, "any": value })).map(|s| s.any);
         assert_eq!(any(json!(7)), Some(Loose(Some(7))));
         assert_eq!(any(json!("7")), Some(Loose(None)));
-    }
-
-    #[test]
-    fn an_object_reads_only_from_an_object() {
-        #[derive(Debug, Default, Deserialize, PartialEq)]
-        #[serde(default)]
-        struct Named {
-            id: Loose<String>,
-        }
-        let named = |value| read::<Object<Named>>(&value).map(|named| named.0);
-        assert_eq!(
-            named(json!({ "id": "a" })),
-            Some(Some(Named {
-                id: Loose(Some("a".into()))
-            }))
-        );
-        assert_eq!(named(json!({})), Some(Some(Named::default())));
-        // Serde would read `["a"]` as `{ "id": "a" }`; `value["id"]` found nothing in it.
-        assert!(read::<Named>(&json!(["a"])).is_some());
-        for other in [json!(["a"]), json!(null), json!("a"), json!(1)] {
-            assert_eq!(named(other.clone()), Some(None), "{other}");
-            assert_eq!(object::<Named>(&other), None, "{other}");
-        }
     }
 
     #[test]

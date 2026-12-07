@@ -12,6 +12,7 @@ use kchess_domain::color::Color;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 
+use super::decode::Loose;
 use super::sql::Sql as _;
 use crate::host::{Host, Level};
 use kchess_contracts::error::{CoreError, ErrorKind, Result};
@@ -189,8 +190,7 @@ pub fn write_game(db: &Connection, game: &PlayedGame) -> Result<()> {
 
 /// The mistakes document as this release stores it: version 1 with a list of items.
 fn mistakes_readable(raw: &Value) -> bool {
-    raw.get("version").and_then(Value::as_f64) == Some(1.0)
-        && raw.get("items").is_some_and(Value::is_array)
+    super::documents::version(raw) == Some(1.0) && super::documents::item_count(raw).is_some()
 }
 
 fn write_mistakes(db: &Connection, items: Vec<Drill>) -> Result<()> {
@@ -601,18 +601,16 @@ pub const MAX_BROADCAST_ALERTS: usize = 100;
 
 /// The broadcast alerts, as stored: each one readable, at most `MAX_BROADCAST_ALERTS`.
 pub fn broadcast_alerts(host: &dyn Host, db: &Connection) -> Result<Vec<BroadcastAlert>> {
-    let raw = read_document(host, db, BROADCAST_ALERTS)?.unwrap_or(Value::Null);
-    Ok(raw
-        .as_array()
-        .map(|entries| {
-            entries
-                .iter()
-                .filter_map(|entry| serde_json::from_value::<BroadcastAlert>(entry.clone()).ok())
-                .filter(BroadcastAlert::readable)
-                .take(MAX_BROADCAST_ALERTS)
-                .collect()
-        })
-        .unwrap_or_default())
+    // Not a list: none. An entry that does not read is left out.
+    let entries: Vec<Loose<BroadcastAlert>> = read_document(host, db, BROADCAST_ALERTS)?
+        .and_then(|raw| serde_json::from_value(raw).ok())
+        .unwrap_or_default();
+    Ok(entries
+        .into_iter()
+        .filter_map(|entry| entry.0)
+        .filter(BroadcastAlert::readable)
+        .take(MAX_BROADCAST_ALERTS)
+        .collect())
 }
 
 /// Saves `alerts` in place of the stored ones.
@@ -950,6 +948,83 @@ mod tests {
         let replaced = session(&["g1f3"]);
         save(replaced.clone(), None).expect("without a base, replaced");
         assert_eq!(stored(), Some(replaced));
+    }
+
+    /// The broadcast alerts as the reader this replaced read them, entry by entry.
+    fn alerts_by_value(raw: &Value) -> Vec<BroadcastAlert> {
+        raw.as_array()
+            .map(|entries| {
+                entries
+                    .iter()
+                    .filter_map(|entry| {
+                        serde_json::from_value::<BroadcastAlert>(entry.clone()).ok()
+                    })
+                    .filter(BroadcastAlert::readable)
+                    .take(MAX_BROADCAST_ALERTS)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The mistake drills' shape as the check this replaced read it.
+    fn mistakes_readable_by_value(raw: &Value) -> bool {
+        raw.get("version").and_then(Value::as_f64) == Some(1.0)
+            && raw.get("items").is_some_and(Value::is_array)
+    }
+
+    /// Stored alerts, each entry or the list of another shape, read as before; so does the
+    /// drills' shape over odd documents.
+    #[test]
+    fn stored_alerts_and_drills_read_as_before() {
+        let alert = json!({ "tourId": "Tour0001", "tourName": "Candidates",
+            "roundId": "Round001", "roundName": "Round 1", "told": ["Round000"] });
+        let odd = [
+            json!(null),
+            json!(1),
+            json!(""),
+            json!("x".repeat(13)),
+            json!([]),
+            json!(["a"]),
+            json!({}),
+        ];
+        let mut entries = vec![alert.clone(), json!(["Tour0002", "Second"])];
+        for key in ["tourId", "tourName", "roundId", "roundName", "told"] {
+            let mut missing = alert.clone();
+            missing.as_object_mut().unwrap().remove(key);
+            entries.push(missing);
+            for value in &odd {
+                let mut changed = alert.clone();
+                changed[key] = value.clone();
+                entries.push(changed);
+            }
+        }
+        entries.extend(odd.iter().cloned());
+        let many: Vec<Value> = (0..MAX_BROADCAST_ALERTS + 5)
+            .map(|n| json!({ "tourId": format!("T{n}"), "tourName": "x" }))
+            .collect();
+        let mut documents = vec![Value::Array(entries.clone()), Value::Array(many)];
+        documents.extend(odd.iter().cloned());
+        documents.push(json!({ "items": entries }));
+        for raw in &documents {
+            let db = study_db();
+            write_document(&db, BROADCAST_ALERTS, raw, "").expect("stored");
+            let read = broadcast_alerts(&QUIET, &db).expect("read");
+            assert_eq!(read, alerts_by_value(raw), "{raw}");
+        }
+        for raw in documents.iter().chain(&entries).chain([
+            &json!({ "version": 1, "items": [] }),
+            &json!({ "version": 1.0, "items": [{ "id": "a" }] }),
+            &json!({ "version": "1", "items": [] }),
+            &json!({ "version": 1, "items": {} }),
+            &json!({ "version": 1 }),
+            &json!([1, []]),
+        ]) {
+            assert_eq!(
+                mistakes_readable(raw),
+                mistakes_readable_by_value(raw),
+                "{raw}"
+            );
+        }
     }
 
     fn study_db() -> Connection {
