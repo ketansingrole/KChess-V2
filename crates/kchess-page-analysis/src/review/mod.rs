@@ -8,7 +8,7 @@ mod data;
 mod open;
 mod render;
 
-use kchess_contracts::types::{Drill, Judgment, StoredReview};
+use kchess_contracts::types::{Drill, Judgment, Named, StoredReview};
 use kchess_domain::review::{Classification, GameAnalysis};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -62,8 +62,8 @@ pub(super) fn tablebase_said(review: &StoredReview, index: usize, mover: Color) 
         .collect();
     let variant = review
         .variant
-        .as_deref()
-        .and_then(kchess_domain::variant::Variant::from_key)
+        .as_ref()
+        .and_then(Named::known)
         .unwrap_or(kchess_domain::variant::Variant::Standard);
     let best = kchess_domain::tree::pv_san(&review.fen, &line, line.len(), variant)
         .into_iter()

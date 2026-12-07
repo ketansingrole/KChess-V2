@@ -146,8 +146,9 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             let fen: String = value_arg(args, 0, "fen")?;
             let moves: Vec<String> = value_arg(args, 1, "moves")?;
             let player: String = value_arg(args, 2, "player")?;
-            let goal: String = value_arg(args, 3, "goal")?;
-            to_value(endgames::evaluate(&fen, &moves, &player, &goal)?)
+            let player = kchess_domain::color::from_name(&player).ok_or("Invalid player.")?;
+            let goal: endgames::EndgameGoal = value_arg(args, 3, "goal")?;
+            to_value(endgames::evaluate(&fen, &moves, player, goal)?)
         })(),
         "sanFrom" => (|| {
             let fen: String = value_arg(args, 0, "fen")?;
