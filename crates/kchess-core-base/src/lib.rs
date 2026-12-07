@@ -18,6 +18,7 @@ use kchess_hack as _;
 pub mod archive;
 pub mod capabilities;
 pub mod connection;
+pub mod decode;
 pub mod disk;
 pub mod download;
 pub mod external_engine;

@@ -223,9 +223,7 @@ impl Meter for UsageLog {
 
 impl Meter for UsageBatch {
     fn count(&self, account: &str, kind: UsageKind, requests: u64, bytes: u64) {
-        let kind = serde_json::to_value(kind).unwrap_or_default();
-        let kind = kind.as_str().unwrap_or("other");
-        self.record(account, kind, requests as i64, bytes as i64);
+        self.record(account, kind.as_str(), requests as i64, bytes as i64);
     }
 }
 

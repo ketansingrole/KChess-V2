@@ -30,14 +30,8 @@ pub fn migrate_studies(db: &Connection) -> Result<()> {
     };
     // A migrated marker is any document whose `version` is 3; extra keys,
     // whitespace and key order must not un-migrate a healthy library.
-    let migrated = parse_text(&body)
-        .and_then(|doc| doc.get("version").cloned())
-        .is_some_and(|version| match &version {
-            Value::Number(n) => {
-                n.as_u64() == Some(3) || n.as_i64() == Some(3) || n.as_f64() == Some(3.0)
-            }
-            _ => false,
-        });
+    // A number that is 3 as an integer is 3.0 too.
+    let migrated = parse_text(&body).and_then(|doc| super::documents::version(&doc)) == Some(3.0);
     if migrated {
         return Ok(());
     }
