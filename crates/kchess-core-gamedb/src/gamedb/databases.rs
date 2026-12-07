@@ -145,7 +145,7 @@ impl GameDbService {
         self.write_run("import", &id, |running| async move {
             let id = target_id;
             std::fs::create_dir_all(&self.inner.dir)
-                .map_err(|e| CoreError::wrap("Could not create the databases folder.", e))?;
+                .map_err(|e| CoreError::caused_by("Could not create the databases folder.", e))?;
             let target = match into {
                 Some(_) => import::Target::Existing {
                     file: self.inner.file(&id),

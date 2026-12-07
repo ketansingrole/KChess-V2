@@ -4,6 +4,7 @@
 //! depending on `kchess-core`.
 
 use std::fmt;
+use std::sync::Arc;
 
 /// How serious a log line is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,7 +28,14 @@ impl Level {
 
 pub use kchess_domain::misc::constants::ErrorKind;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A failure of the core's, as a person is told it and as the log keeps it.
+///
+/// In the process that made it, the error behind it is kept too (`with_cause`, `caused_by`) and
+/// reached through [`std::error::Error::source`], so a caller can still ask what it was (an I/O
+/// error's kind, SQLite's code). It never crosses to another process: what crosses is `detail`,
+/// that error written out with its own causes, so two errors that read the same compare equal
+/// whether or not one still holds its source.
+#[derive(Debug, Clone)]
 pub struct CoreError {
     /// What a person is told: plain words, never a status, an endpoint or a response body.
     pub message: String,
@@ -39,7 +47,23 @@ pub struct CoreError {
     /// core logs it too when a call fails with one (`CoreApi::failed`). `{:#}` writes the error
     /// with it, as a log line does.
     pub detail: Option<String>,
+    /// The error behind this one, in this process alone (`source()`): never written to the wire,
+    /// and not compared.
+    cause: Option<Arc<dyn std::error::Error + Send + Sync + 'static>>,
 }
+
+/// Errors are equal when they read the same: the in-process cause is not compared, so an error
+/// that crossed from another process (without it) equals the one that was sent.
+impl PartialEq for CoreError {
+    fn eq(&self, other: &CoreError) -> bool {
+        self.message == other.message
+            && self.aborted == other.aborted
+            && self.kind == other.kind
+            && self.detail == other.detail
+    }
+}
+
+impl Eq for CoreError {}
 
 impl CoreError {
     pub fn new(message: impl Into<String>) -> CoreError {
@@ -48,6 +72,7 @@ impl CoreError {
             aborted: false,
             kind: None,
             detail: None,
+            cause: None,
         }
     }
 
@@ -57,6 +82,7 @@ impl CoreError {
             aborted: true,
             kind: None,
             detail: None,
+            cause: None,
         }
     }
 
@@ -75,11 +101,42 @@ impl CoreError {
         self
     }
 
+    /// This error with `cause`, the error behind it, kept: its words and those of every error
+    /// beneath it go to the log (`detail`), and the error itself stays reachable in this process
+    /// through `source()`. Prefer it to `with_detail` whenever the cause is an error.
+    #[must_use]
+    pub fn with_cause(
+        mut self,
+        cause: impl std::error::Error + Send + Sync + 'static,
+    ) -> CoreError {
+        self.detail = Some(chain(&cause));
+        self.cause = Some(Arc::new(cause));
+        self
+    }
+
+    /// This error with another message, its kind, cancellation and cause kept.
+    #[must_use]
+    pub fn with_message(mut self, message: impl Into<String>) -> CoreError {
+        self.message = message.into();
+        self
+    }
+
     /// A low-level failure with what was being attempted: `message` is what a person is told, in
     /// plain words ("Could not save the games."), and `err` goes to the log alone (`detail`).
-    /// Use it at `map_err` sites, so the person reads what failed and the log reads why.
+    /// Use it at `map_err` sites when the cause is only text; an error is `caused_by`.
     pub fn wrap(message: impl Into<String>, err: impl std::fmt::Display) -> CoreError {
         CoreError::new(message).with_detail(err)
+    }
+
+    /// A low-level failure with what was being attempted, the error behind it kept
+    /// (`with_cause`): `message` is what a person is told, in plain words ("Could not save the
+    /// games."), and `cause` is the log's and stays reachable through `source()`. Use it at
+    /// `map_err` sites, so the person reads what failed and the log reads why.
+    pub fn caused_by(
+        message: impl Into<String>,
+        cause: impl std::error::Error + Send + Sync + 'static,
+    ) -> CoreError {
+        CoreError::new(message).with_cause(cause)
     }
 
     /// This error with a failed `ROLLBACK` added to its cause, so the log that reports the error
@@ -116,7 +173,30 @@ impl fmt::Display for CoreError {
     }
 }
 
-impl std::error::Error for CoreError {}
+impl std::error::Error for CoreError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.cause
+            .as_deref()
+            .map(|cause| cause as &(dyn std::error::Error + 'static))
+    }
+}
+
+/// `error` as the log writes it: its own words as a log line writes them (`{:#}`), then the words
+/// of each error beneath it (`source()`) that they do not already hold, joined by `": "`. A
+/// `CoreError` beneath already writes its detail, and many errors repeat the one beneath them.
+fn chain(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut text = format!("{error:#}");
+    let mut next = error.source();
+    while let Some(cause) = next {
+        let words = format!("{cause:#}");
+        if !words.is_empty() && !text.contains(&words) {
+            text.push_str(": ");
+            text.push_str(&words);
+        }
+        next = cause.source();
+    }
+    text
+}
 
 pub type Result<T> = std::result::Result<T, CoreError>;
 
@@ -248,5 +328,87 @@ mod tests {
         );
         assert_eq!(CoreError::new("plain").detail, None);
         assert_eq!(format!("{:#}", CoreError::new("plain")), "plain");
+    }
+
+    /// An error with a cause of its own, as `std::io` or `rusqlite` give: its words, then its
+    /// cause's.
+    #[derive(Debug)]
+    struct Outer(std::io::Error);
+
+    impl fmt::Display for Outer {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("could not write the page")
+        }
+    }
+
+    impl std::error::Error for Outer {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            Some(&self.0)
+        }
+    }
+
+    fn nested() -> Outer {
+        Outer(std::io::Error::new(
+            std::io::ErrorKind::StorageFull,
+            "no space left",
+        ))
+    }
+
+    /// A cause kept with `caused_by` is reachable through `source()`, down to the error beneath
+    /// it, and the log's detail writes the whole chain.
+    #[test]
+    fn a_kept_cause_is_reachable_through_source() {
+        use std::error::Error;
+        let error = CoreError::caused_by("Could not save the games.", nested());
+        assert_eq!(error.to_string(), "Could not save the games.");
+        assert_eq!(
+            error.detail.as_deref(),
+            Some("could not write the page: no space left")
+        );
+        let cause = error.source().expect("the cause is kept");
+        assert_eq!(cause.to_string(), "could not write the page");
+        let io = cause
+            .source()
+            .and_then(|beneath| beneath.downcast_ref::<std::io::Error>())
+            .expect("the cause's own cause is kept");
+        assert_eq!(io.kind(), std::io::ErrorKind::StorageFull);
+
+        // A core error wrapped again keeps its own: the chain runs through it, and its detail is
+        // not written twice.
+        let outer = CoreError::caused_by("Could not copy the games.", error.clone());
+        assert_eq!(
+            outer.detail.as_deref(),
+            Some("Could not save the games. (could not write the page: no space left)")
+        );
+        let inner = outer.source().expect("the core error is kept");
+        assert_eq!(
+            inner.downcast_ref::<CoreError>(),
+            Some(&error),
+            "the wrapped error is the one given"
+        );
+        assert!(inner.source().and_then(Error::source).is_some());
+
+        // A new message keeps the cause.
+        let renamed = outer.with_message("Could not move the games.");
+        assert!(renamed.source().is_some());
+        assert_eq!(renamed.message, "Could not move the games.");
+
+        assert!(CoreError::new("plain").source().is_none());
+        assert!(CoreError::wrap("text alone", "cause").source().is_none());
+    }
+
+    /// The source is not compared: an error with the same words and none behind it (as one
+    /// read back from the wire, `kchess_client::protocol::Answer`) equals it.
+    #[test]
+    fn an_error_without_its_source_equals_the_one_with_it() {
+        use std::error::Error;
+        let kept = CoreError::caused_by("Could not save the games.", nested())
+            .with_kind(ErrorKind::Unavailable);
+        let mut words =
+            CoreError::new("Could not save the games.").with_kind(ErrorKind::Unavailable);
+        words.detail = kept.detail.clone();
+        assert!(words.source().is_none());
+        assert_eq!(words, kept);
+        assert_ne!(words, kept.clone().with_message("Something else."));
     }
 }

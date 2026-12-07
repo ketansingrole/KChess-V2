@@ -116,12 +116,18 @@ impl Answer {
                 kind,
                 aborted,
                 detail,
-            } => Err(CoreError {
-                message: error,
-                aborted,
-                kind,
-                detail,
-            }),
+            } => {
+                // What crosses is the error's words; the error behind it stayed in the core's
+                // process (`CoreError::source`).
+                let mut failure = if aborted {
+                    CoreError::aborted(error)
+                } else {
+                    CoreError::new(error)
+                };
+                failure.kind = kind;
+                failure.detail = detail;
+                Err(failure)
+            }
         }
     }
 }
@@ -335,6 +341,45 @@ mod tests {
             panic!("a result");
         };
         assert_eq!(answer.into_result(), Ok(Value::Null));
+    }
+
+    /// The error behind a failure stays in the core's process: the frame carries its words
+    /// (`detail`), and the error read back from it, with no source, equals the one sent.
+    #[test]
+    fn a_failure_crosses_with_its_cause_written_out() {
+        use std::error::Error;
+        let sent = CoreError::caused_by(
+            "KChess couldn't read or save its data.",
+            std::io::Error::other("disk I/O error"),
+        )
+        .with_kind(ErrorKind::Unavailable);
+        assert!(sent.source().is_some());
+        let frame = Frame::Result {
+            id: 9,
+            answer: sent.clone().into(),
+        };
+        let text = serde_json::to_string(&frame).expect("frame");
+        assert_eq!(
+            serde_json::from_str::<Value>(&text).expect("json"),
+            json!({
+                "type": "result",
+                "id": 9,
+                "error": "KChess couldn't read or save its data.",
+                "kind": "unavailable",
+                "detail": "disk I/O error",
+            })
+        );
+        let Frame::Result { answer, .. } = serde_json::from_str(&text).expect("frame") else {
+            panic!("a result");
+        };
+        let received = answer.into_result().expect_err("a failure");
+        assert!(received.source().is_none());
+        assert_eq!(received, sent);
+        assert_eq!(received.detail.as_deref(), Some("disk I/O error"));
+
+        let cancelled = CoreError::aborted("Stopped.");
+        let back = Answer::from(cancelled.clone()).into_result();
+        assert_eq!(back, Err(cancelled));
     }
 
     /// A result with neither a value nor an error is no frame at all.

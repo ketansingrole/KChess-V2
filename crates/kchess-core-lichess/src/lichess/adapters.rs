@@ -264,7 +264,7 @@ fn games_json(games: &[LichessGame]) -> CoreResult<Vec<Value>> {
         .iter()
         .map(|game| {
             serde_json::to_value(game)
-                .map_err(|cause| CoreError::wrap("Could not read a Lichess game.", cause))
+                .map_err(|cause| CoreError::caused_by("Could not read a Lichess game.", cause))
         })
         .collect()
 }

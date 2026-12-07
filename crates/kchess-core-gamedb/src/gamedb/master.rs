@@ -182,7 +182,7 @@ pub(super) async fn fetch_file(
     usage: download::Usage<'_>,
     reporter: &mut Reporter,
 ) -> Result<()> {
-    let staging = |cause| CoreError::wrap("Could not save the download.", cause);
+    let staging = |cause| CoreError::caused_by("Could not save the download.", cause);
     let limits = download::Limits {
         max_bytes: expected.max_bytes,
         deadline: None,
@@ -293,7 +293,7 @@ impl GameDbService {
             HashSet::new()
         };
         std::fs::create_dir_all(&inner.dir)
-            .map_err(|e| CoreError::wrap("Could not create the databases folder.", e))?;
+            .map_err(|e| CoreError::caused_by("Could not create the databases folder.", e))?;
         let mut total = import::Count::default();
         for month in months.into_iter().filter(|m| !held.contains(&m.file)) {
             let partial = Partial(

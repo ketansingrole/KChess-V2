@@ -141,7 +141,7 @@ pub async fn engine_identity(status: &EngineStatus) -> Result<String> {
     }
     let metadata = tokio::fs::metadata(&status.path)
         .await
-        .map_err(|cause| CoreError::wrap("Could not read the engine executable.", cause))?;
+        .map_err(|cause| CoreError::caused_by("Could not read the engine executable.", cause))?;
     let modified_ms = metadata
         .modified()
         .ok()

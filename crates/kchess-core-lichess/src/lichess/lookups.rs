@@ -517,7 +517,7 @@ impl PositionLookups {
                 .write(
                     key,
                     &serde_json::to_value(&result).map_err(|cause| {
-                        CoreError::wrap("Position lookup could not be saved.", cause)
+                        CoreError::caused_by("Position lookup could not be saved.", cause)
                     })?,
                 )
                 .await?;
@@ -656,10 +656,7 @@ fn master_game_error(cause: CoreError) -> CoreError {
         Some(ErrorKind::RateLimited | ErrorKind::TimedOut) => cause,
         _ if cause.aborted => cause,
         Some(ErrorKind::Login) => explorer_error(cause, ""),
-        _ => CoreError {
-            message: "The master game could not be loaded.".into(),
-            ..cause
-        },
+        _ => cause.with_message("The master game could not be loaded."),
     }
 }
 
@@ -671,17 +668,11 @@ fn lookup_error(cause: CoreError, kind: Kind, options: &LookupOptions) -> CoreEr
         Some(ErrorKind::Login | ErrorKind::Offline) if kind != Kind::Tablebase => {
             explorer_error(cause, OFFLINE)
         }
-        Some(ErrorKind::Offline) => CoreError {
-            message: OFFLINE.into(),
-            ..cause
-        },
-        Some(ErrorKind::NotFound) if kind == Kind::Player => CoreError {
-            message: format!(
-                "No Lichess player named \"{}\".",
-                options.player.as_deref().unwrap_or("")
-            ),
-            ..cause
-        },
+        Some(ErrorKind::Offline) => cause.with_message(OFFLINE),
+        Some(ErrorKind::NotFound) if kind == Kind::Player => cause.with_message(format!(
+            "No Lichess player named \"{}\".",
+            options.player.as_deref().unwrap_or("")
+        )),
         _ => cause,
     }
 }
@@ -691,10 +682,7 @@ fn lookup_error(cause: CoreError, kind: Kind, options: &LookupOptions) -> CoreEr
 fn explorer_error(cause: CoreError, offline: &str) -> CoreError {
     match cause.kind {
         Some(ErrorKind::Login) => CoreError::new(CONNECT_EXPLORER).with_kind(ErrorKind::Login),
-        Some(ErrorKind::Offline) => CoreError {
-            message: offline.into(),
-            ..cause
-        },
+        Some(ErrorKind::Offline) => cause.with_message(offline),
         _ => cause,
     }
 }
