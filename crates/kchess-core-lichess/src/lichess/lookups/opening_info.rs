@@ -160,7 +160,10 @@ pub(crate) fn popularity(parent: &Value, child: &Value) -> Vec<PopularityMonth> 
                 let count = |count: Loose<i64>| count.0.unwrap_or(0);
                 let valid = entry.month.len() == 7 && entry.month.as_bytes()[4] == b'-';
                 valid.then(|| {
-                    let games = count(entry.white) + count(entry.draws) + count(entry.black);
+                    // Saturating: a count near `i64::MAX` panicked a debug build and wrapped in release.
+                    let games = count(entry.white)
+                        .saturating_add(count(entry.draws))
+                        .saturating_add(count(entry.black));
                     (entry.month, games)
                 })
             })
@@ -476,6 +479,19 @@ mod tests {
         assert!(description_blocks("\n\n\nReferences\nA book.").is_empty());
     }
 
+    /// A month whose counts add past `i64::MAX` once panicked a debug build (and wrapped to a
+    /// negative total in release, dropping the month): its total now stops at the largest count.
+    #[test]
+    fn a_month_counted_past_the_largest_number_is_kept() {
+        let parent = json!({"history": [
+            {"month": "2024-01", "white": i64::MAX, "draws": i64::MAX, "black": 1}
+        ]});
+        let child = json!({"history": [{"month": "2024-01", "white": 5}]});
+        let months = popularity(&parent, &child);
+        assert_eq!(months.len(), 1);
+        assert_eq!(months[0].games, 5);
+    }
+
     #[test]
     fn popularity_is_the_share_of_the_earlier_positions_games() {
         let parent = json!({ "history": [
@@ -537,8 +553,7 @@ mod tests {
             json!(2.5),
             json!(1e19),
             json!(u64::MAX),
-            // Not `i64::MAX`: a month's counts are summed unchecked, by both readers.
-            json!(i64::MAX / 4),
+            json!(i64::MAX),
             json!(""),
             json!("2024-01"),
             json!("bad"),
@@ -595,7 +610,9 @@ mod tests {
                             valid.then(|| {
                                 (
                                     month.to_string(),
-                                    count("white") + count("draws") + count("black"),
+                                    count("white")
+                                        .saturating_add(count("draws"))
+                                        .saturating_add(count("black")),
                                 )
                             })
                         })
