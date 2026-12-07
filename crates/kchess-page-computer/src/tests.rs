@@ -387,6 +387,48 @@ fn an_unfinished_game_is_resumed(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(computer.moves(), ["e4", "e5", "d4", "Nc6"]);
 }
 
+/// A saved game holding a move the rules refuse goes on from the last legal move. The moves from
+/// that one were kept and never played, so the board took none of yours and the engine was asked
+/// about moves it could not play.
+#[gpui_kit::test]
+fn a_saved_game_goes_on_from_its_last_legal_move(cx: &mut gpui_kit::TestAppContext) {
+    let SessionDocument::Computer(mut session) = saved_game(2) else {
+        unreachable!("a computer game")
+    };
+    session
+        .moves
+        .extend(["e2e5".to_string(), "g1f3".to_string()]);
+    session.ply = session.moves.len();
+    let mut computer = open_with(cx, Some(SessionDocument::Computer(session)), |_| {});
+    assert_eq!(computer.moves(), ["e4", "e5"]);
+    assert!(computer.read(ComputerPage::takes_moves));
+    computer.play("d2d4");
+    assert_eq!(computer.moves(), ["e4", "e5", "d4", "Nc6"]);
+}
+
+/// The clock lit is the one running, the live game's side to move's, whichever move is looked
+/// back at: looking back at a position with the computer to move lit its clock while yours ran.
+#[gpui_kit::test]
+fn looking_back_leaves_the_running_clock_lit(cx: &mut gpui_kit::TestAppContext) {
+    let mut computer = open(cx);
+    computer.click("game-options");
+    computer.click_label("Clock");
+    computer.press("down");
+    computer.press("enter");
+    computer.click("start-game");
+    assert!(computer.read(|page| page.game.timed()));
+    computer.play("e2e4");
+    assert_eq!(computer.moves(), ["e4", "e5"]);
+    let lit = |computer: &mut Computer| {
+        computer.drawn(|_, _| ());
+        computer.read(|page| [page.clock_lit(Color::White), page.clock_lit(Color::Black)])
+    };
+    assert_eq!(lit(&mut computer), [true, false], "your clock runs");
+    computer.click("chevron-left");
+    assert_eq!(computer.read(ComputerPage::ply), 1, "Black to move there");
+    assert_eq!(lit(&mut computer), [true, false], "yours still runs");
+}
+
 /// Resumed on the computer's turn, the engine moves.
 #[gpui_kit::test]
 fn a_game_resumed_on_the_computers_turn_asks_the_engine(cx: &mut gpui_kit::TestAppContext) {

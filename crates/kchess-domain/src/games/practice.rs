@@ -17,8 +17,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use shakmaty::Color;
 
-use super::Host;
 use super::computer::{ComputerGame, Effect, Runtime, SearchOptions, State};
+use super::{Board, Host};
 use crate::training::guess::{self, Eval, Flaw};
 use crate::variant::{Setup, Variant};
 
@@ -136,6 +136,9 @@ impl Practice {
     pub fn new(setup: Setup, moves: Vec<String>, host: &Host) -> Result<Practice, String> {
         if !setup.variant.standard_rules() {
             return Err("Only chess and Chess960 are practised".into());
+        }
+        if Board::new(setup.clone(), moves.clone())?.sans().len() != moves.len() {
+            return Err("A move in this line can't be played".into());
         }
         let state = State {
             ply: moves.len(),
@@ -462,6 +465,12 @@ mod tests {
         assert_eq!(request.options.fen.as_deref(), Some(fen));
         assert_eq!(request.options.movetime, Some(MOVETIME));
         assert!(Practice::new(Setup::of(Variant::Atomic), Vec::new(), &host()).is_err());
+    }
+
+    #[test]
+    fn a_line_with_an_illegal_move_is_refused() {
+        let moves = ["e2e4", "e7e5", "e2e5"].map(String::from).to_vec();
+        assert!(Practice::new(Setup::standard(), moves, &host()).is_err());
     }
 
     #[test]

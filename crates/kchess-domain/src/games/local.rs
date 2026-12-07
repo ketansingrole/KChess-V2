@@ -106,10 +106,9 @@ impl LocalGame {
     /// played, and every move after them was refused too, so the game could not go on.
     pub fn resume(saved: Option<Saved>, now: f64) -> Result<LocalGame, String> {
         let mut state = State::from_saved(saved.unwrap_or_default());
-        let played = Board::new(state.setup.clone(), state.moves.clone())?
-            .sans()
-            .len();
-        state.moves.truncate(played);
+        state.moves = Board::playable(state.setup.clone(), state.moves.clone())?
+            .moves()
+            .to_vec();
         LocalGame::new(state, Runtime { turn_started: now })
     }
 
