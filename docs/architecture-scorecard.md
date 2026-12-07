@@ -66,10 +66,10 @@ Largest gain first in each row.
 
 ### Modularity (core 8.5, app 9)
 
-- Core: `kchess-core-engine/src/engine/review.rs` is 1,503 lines. The domain holds what is not a
-  rule (Chess.com parsing, `misc/`, `js.rs`, the records).
-- App: over 1,250 lines in one module: `apps/gpui/src/palette.rs` (1,507), the Watch and
-  Insights pages' `lib.rs`, `kchess-ui-app`'s accounts.
+- Core: the domain holds what is not a rule (Chess.com parsing, `misc/`, `js.rs`, the records).
+  The engine's game review is a module of nine files (#889).
+- App: over 1,250 lines in one module: the Watch and Insights pages' `lib.rs`, `kchess-ui-app`'s
+  accounts. The command palette is a module of eight files.
 
 ### Testability (core 9, app 9)
 
