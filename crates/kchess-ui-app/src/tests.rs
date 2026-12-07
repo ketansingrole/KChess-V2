@@ -121,14 +121,12 @@ pub fn logged_in(area: &str) -> usize {
 
 /// How long `wait_in_real_time` waits before it fails the test: a ceiling for a condition that
 /// never comes, not a pause.
-#[cfg(test)]
 const REAL_TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Steps the app until `ready` holds, and says whether it did before `REAL_TIME_LIMIT`. A real
 /// core answers on its own threads, so real time passes between looks (the test allows parking);
 /// it returns at the first look `ready` holds.
-#[cfg(test)]
-pub(crate) fn stepped_until(
+pub fn stepped_until(
     cx: &mut gpui_kit::TestAppContext,
     mut ready: impl FnMut(&mut gpui_kit::TestAppContext) -> bool,
 ) -> bool {
@@ -146,8 +144,7 @@ pub(crate) fn stepped_until(
 }
 
 /// `stepped_until`, failing the test, naming `what`, when `ready` never holds.
-#[cfg(test)]
-pub(crate) fn wait_in_real_time(
+pub fn wait_in_real_time(
     cx: &mut gpui_kit::TestAppContext,
     what: &str,
     ready: impl FnMut(&mut gpui_kit::TestAppContext) -> bool,
