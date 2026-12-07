@@ -541,18 +541,20 @@ mod tests {
 
     /// A server answering connections in turn by `answers` (the last repeats): a status line and
     /// headers, `CLOSE` to hang up before answering, or `HANG` to never answer. It counts the
-    /// connections.
-    async fn answering(answers: Vec<&'static str>) -> (String, Arc<Mutex<usize>>) {
+    /// connections, and a test can wait for the count.
+    async fn answering(
+        answers: Vec<&'static str>,
+    ) -> (String, Arc<tokio::sync::watch::Sender<usize>>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}/asset", listener.local_addr().unwrap());
-        let count = Arc::new(Mutex::new(0));
+        let count = Arc::new(tokio::sync::watch::Sender::new(0));
         let seen = Arc::clone(&count);
         tokio::spawn(async move {
             for turn in 0.. {
                 let Ok((mut socket, _)) = listener.accept().await else {
                     return;
                 };
-                *seen.lock().unwrap() += 1;
+                seen.send_modify(|count| *count += 1);
                 let answer = answers[turn.min(answers.len() - 1)];
                 tokio::spawn(async move {
                     let mut head = Vec::new();
@@ -614,7 +616,7 @@ mod tests {
                 (Some(200), 2),
                 "{failure}"
             );
-            assert_eq!(*connections.lock().unwrap(), 2);
+            assert_eq!(*connections.borrow(), 2);
         }
     }
 
@@ -622,7 +624,7 @@ mod tests {
     async fn a_lasting_failure_answers_after_three_attempts() {
         let (url, connections) = answering(vec!["504 Gateway Timeout"]).await;
         assert_eq!(send(&client(), &url, None).await, (Some(504), 3));
-        assert_eq!(*connections.lock().unwrap(), 3);
+        assert_eq!(*connections.borrow(), 3);
     }
 
     #[tokio::test]
@@ -631,7 +633,7 @@ mod tests {
             let (url, connections) = answering(vec![refusal, "200 OK"]).await;
             let status: u16 = refusal[..3].parse().unwrap();
             assert_eq!(send(&client(), &url, later()).await, (Some(status), 1));
-            assert_eq!(*connections.lock().unwrap(), 1);
+            assert_eq!(*connections.borrow(), 1);
         }
     }
 
@@ -658,7 +660,7 @@ mod tests {
     async fn a_connection_closed_before_any_answer_is_sent_again() {
         let (url, connections) = answering(vec![CLOSE, "200 OK"]).await;
         assert_eq!(send(&client(), &url, later()).await, (Some(200), 2));
-        assert_eq!(*connections.lock().unwrap(), 2);
+        assert_eq!(*connections.borrow(), 2);
     }
 
     #[tokio::test]
@@ -672,7 +674,7 @@ mod tests {
                 .unwrap(),
         );
         assert_eq!(send(&impatient, &url, None).await, (None, 1));
-        assert_eq!(*connections.lock().unwrap(), 1);
+        assert_eq!(*connections.borrow(), 1);
         assert_eq!(send(&client(), "not a url", None).await, (None, 1));
     }
 
@@ -683,7 +685,7 @@ mod tests {
         let deadline = Some(started + Duration::from_millis(200));
         assert_eq!(send(&client(), &url, deadline).await, (None, 1));
         assert!(started.elapsed() < Duration::from_secs(5));
-        assert_eq!(*connections.lock().unwrap(), 1);
+        assert_eq!(*connections.borrow(), 1);
     }
 
     /// Sums the requests and bytes reported as network use.
@@ -763,14 +765,15 @@ mod tests {
     #[tokio::test]
     async fn cancelling_ends_a_download_that_waits_for_its_answer() {
         let host = Metered::default();
-        let (url, _) = answering(vec![HANG]).await;
+        let (url, connections) = answering(vec![HANG]).await;
         let cancel = CancellationToken::new();
-        let stop = cancel.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(50)).await;
-            stop.cancel();
+        // Cancelled once the server has the connection, which it never answers.
+        let (outcome, ()) = tokio::join!(fetch(&url, UNLIMITED, &cancel, &host), async {
+            let mut connected = connections.subscribe();
+            connected.wait_for(|count| *count > 0).await.unwrap();
+            cancel.cancel();
         });
-        let error = fetch(&url, UNLIMITED, &cancel, &host).await.unwrap_err();
+        let error = outcome.unwrap_err();
         assert!(error.aborted);
         assert_eq!(error.message, ABORTED);
         assert_eq!(*host.0.lock().unwrap(), (1, 0));

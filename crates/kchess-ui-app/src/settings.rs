@@ -604,16 +604,10 @@ mod tests {
             // This window's edit is sent after that read started.
             entity.update(cx, |this, _| this.reads.edited());
         });
-        for _ in 0..3000 {
-            cx.run_until_parked();
-            if cx.update(|cx| entity.read(cx).stored.frontend.sound_enabled)
+        crate::tests::wait_in_real_time(cx, "the settings to be read again", |cx| {
+            cx.update(|cx| entity.read(cx).stored.frontend.sound_enabled)
                 == elsewhere.frontend.sound_enabled
-            {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        panic!("timed out waiting for the settings to be read again");
+        });
     }
 
     /// A save the core refused reads the settings again from inside the settings' own update,
@@ -636,14 +630,9 @@ mod tests {
             Err(kchess_contracts::CoreError::new("The disk is full")),
         ))
         .expect("the answer");
-        for _ in 0..300 {
-            cx.run_until_parked();
-            if cx.update(|cx| entity.read(cx).failed) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        panic!("timed out waiting for the refused save");
+        crate::tests::wait_in_real_time(cx, "the refused save", |cx| {
+            cx.update(|cx| entity.read(cx).failed)
+        });
     }
 
     fn settings(writes: Writer<Save>) -> AppSettings {

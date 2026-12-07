@@ -325,20 +325,19 @@ mod tests {
     #[tokio::test]
     async fn cancellation_ends_a_waiting_read_with_an_abort() {
         let token = CancellationToken::new();
-        let canceller = token.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-            canceller.cancel();
-        });
         let body = futures_util::stream::pending::<std::result::Result<Vec<u8>, String>>();
-        let error: CoreError = read_lines(
-            Box::pin(body),
-            Some(&token),
-            &LineOptions::default(),
-            |_| Ok::<(), CoreError>(()),
-        )
-        .await
-        .unwrap_err();
+        let options = LineOptions::default();
+        let mut read = Box::pin(read_lines(Box::pin(body), Some(&token), &options, |_| {
+            Ok::<(), CoreError>(())
+        }));
+        // Polled once, the read waits on a body that never sends; then it is cancelled.
+        tokio::select! {
+            biased;
+            _ = &mut read => panic!("the read ended without a body"),
+            () = std::future::ready(()) => {}
+        }
+        token.cancel();
+        let error: CoreError = read.await.unwrap_err();
         assert!(error.aborted);
     }
     #[tokio::test]
