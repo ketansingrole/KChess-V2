@@ -173,15 +173,7 @@ impl OnlineApi for Core {
             .lichess()
             .show_challenge(&account.0, &id.0)
             .await?;
-        Ok(match shown {
-            Reply::Done(raw) => Reply::Done(
-                self.services
-                    .online()
-                    .challenges()
-                    .shown(&account.0, &raw)?,
-            ),
-            Reply::NeedsReconnect => Reply::NeedsReconnect,
-        })
+        shown.try_map(|raw| self.services.online().challenges().shown(&account.0, &raw))
     }
 
     async fn online_bots(&self) -> Result<Vec<OnlineBot>> {

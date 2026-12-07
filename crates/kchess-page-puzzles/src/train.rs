@@ -146,10 +146,7 @@ where
 
 /// Lichess's answer, or that the account must be reconnected.
 fn lichess<T>(reply: kchess_contracts::types::Reply<T>, read: impl FnOnce(T) -> Answer) -> Answer {
-    match reply {
-        kchess_contracts::types::Reply::Done(answer) => read(answer),
-        kchess_contracts::types::Reply::NeedsReconnect => Answer::NeedsReconnect,
-    }
+    reply.done().map_or(Answer::NeedsReconnect, read)
 }
 
 /// A puzzle step's core call, sent, and its method's name.

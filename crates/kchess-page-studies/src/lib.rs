@@ -24,7 +24,7 @@ use kchess_ui_board::{board, export, game, widgets};
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{ChapterName, LichessId, PgnText, StudyId, Username};
-use kchess_contracts::types::{Reply, StudyExport, StudySyncRequest};
+use kchess_contracts::types::StudySyncRequest;
 use kchess_ui_nav::page::PageView;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -882,10 +882,7 @@ async fn push_to_lichess(
             })
             .await
             .map_err(|cause| cause.message)?;
-        match synced {
-            Reply::Done(chapters) => (remote, Some(chapters)),
-            Reply::NeedsReconnect => return Err(reconnect()),
-        }
+        (remote, Some(synced.done().ok_or_else(reconnect)?))
     } else {
         let name: String = study.name.chars().take(100).collect();
         let exported = core
@@ -897,26 +894,21 @@ async fn push_to_lichess(
             })
             .await
             .map_err(|cause| cause.message)?;
-        match exported {
-            Reply::Done(StudyExport { id }) => (id, None),
-            Reply::NeedsReconnect => return Err(reconnect()),
-        }
+        (exported.done().ok_or_else(reconnect)?.id, None)
     };
     let chapters = match synced {
         Some(chapters) => chapters,
-        None => match core
-            .request(calls::LichessStudyChapters {
+        None => {
+            core.request(calls::LichessStudyChapters {
                 account: Username(account.to_string()),
                 id: LichessId(remote.clone()),
             })
             .await
             .map_err(|cause| cause.message)?
-        {
-            Reply::Done(download) => download.chapters,
-            Reply::NeedsReconnect => {
-                return Err("Uploaded, but study access needs reconnection".into());
-            }
-        },
+            .done()
+            .ok_or_else(|| String::from("Uploaded, but study access needs reconnection"))?
+            .chapters
+        }
     };
     Ok((remote, chapters))
 }
