@@ -7,8 +7,11 @@
 //! `colors` is what the GPUI app paints with, so a theme looks the same in every frontend. Colors a palette leaves out are mixed from
 //! `bg`, `text` and `primary` as CSS `color-mix(in srgb, a p%, b)` would mix them.
 
+use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::sync::LazyLock;
+
+use crate::decode::{Loose, object};
 
 const THEMES_JSON: &str = include_str!("../data/themes.json");
 
@@ -121,35 +124,61 @@ pub const NAMES: &[&str] = &[
     "--ui-loss",
 ];
 
+/// A palette's colors as given: each one a text when it is one, and missing otherwise.
+#[derive(Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct Palette {
+    bg: Loose<String>,
+    text: Loose<String>,
+    primary: Loose<String>,
+    muted: Loose<String>,
+    elevated: Loose<String>,
+    accented: Loose<String>,
+    border: Loose<String>,
+    text_muted: Loose<String>,
+    success: Loose<String>,
+    warning: Loose<String>,
+    error: Loose<String>,
+    info: Loose<String>,
+}
+
 /// Every color a palette resolves to, by CSS variable name; `None` when `bg`, `text` or
 /// `primary` is missing or a color is not `#rgb`/`#rrggbb`.
 pub fn colors(palette: &Value, dark: bool) -> Option<Map<String, Value>> {
-    let given = |name: &str| palette.get(name).and_then(Value::as_str);
+    let palette: Palette = object(palette)?;
     let color = |text: &str| Rgb::parse(text).map(Rgb::hex);
-    let bg = Rgb::parse(given("bg")?)?;
-    let text = Rgb::parse(given("text")?)?;
+    let bg = Rgb::parse(palette.bg.0.as_deref()?)?;
+    let text = Rgb::parse(palette.text.0.as_deref()?)?;
     // A given color is kept (written as `#rrggbb`); a missing one is mixed.
-    let or_mix = |name: &str, derived: Rgb| -> Option<String> {
-        match given(name) {
+    let or_mix = |given: &Loose<String>, derived: Rgb| -> Option<String> {
+        match &given.0 {
             Some(value) => color(value),
             None => Some(derived.hex()),
         }
     };
-    let or_default = |name: &str, light: &str, night: &str| -> Option<String> {
-        color(given(name).unwrap_or(if dark { night } else { light }))
+    let or_default = |given: &Loose<String>, light: &str, night: &str| -> Option<String> {
+        color(
+            given
+                .0
+                .as_deref()
+                .unwrap_or(if dark { night } else { light }),
+        )
     };
-    let muted = or_mix("muted", bg.mix(95.0, text))?;
-    let elevated = or_mix("elevated", bg.mix(91.0, text))?;
-    let accented = or_mix("accented", bg.mix(84.0, text))?;
-    let border = or_mix("border", bg.mix(82.0, text))?;
+    let muted = or_mix(&palette.muted, bg.mix(95.0, text))?;
+    let elevated = or_mix(&palette.elevated, bg.mix(91.0, text))?;
+    let accented = or_mix(&palette.accented, bg.mix(84.0, text))?;
+    let border = or_mix(&palette.border, bg.mix(82.0, text))?;
     // Secondary text stays legible whatever a palette gives: thin grey labels under these
     // ratios read as blurred on a 1x display.
-    let text_muted_rgb =
-        Rgb::parse(&or_mix("textMuted", text.mix(62.0, bg))?)?.at_least(MUTED_CONTRAST, text, bg);
+    let text_muted_rgb = Rgb::parse(&or_mix(&palette.text_muted, text.mix(62.0, bg))?)?.at_least(
+        MUTED_CONTRAST,
+        text,
+        bg,
+    );
     let text_muted = text_muted_rgb.hex();
     let border_rgb = Rgb::parse(&border)?;
-    let success = or_default("success", "#246b37", "#62b57a")?;
-    let error = or_default("error", "#b4232c", "#e07979")?;
+    let success = or_default(&palette.success, "#246b37", "#62b57a")?;
+    let error = or_default(&palette.error, "#b4232c", "#e07979")?;
     let values = [
         bg.hex(),
         muted,
@@ -169,11 +198,11 @@ pub fn colors(palette: &Value, dark: bool) -> Option<Map<String, Value>> {
             .at_least(DIMMED_CONTRAST, text, bg)
             .hex(),
         bg.hex(),
-        color(given("primary")?)?,
+        color(palette.primary.0.as_deref()?)?,
         success.clone(),
-        or_default("warning", "#b8862b", "#e0b25c")?,
+        or_default(&palette.warning, "#b8862b", "#e0b25c")?,
         error.clone(),
-        or_default("info", "#2f7fd0", "#6cb6ff")?,
+        or_default(&palette.info, "#2f7fd0", "#6cb6ff")?,
         success,
         error,
     ];
@@ -327,5 +356,97 @@ mod tests {
         assert!((Rgb(255.0, 255.0, 255.0).luminance() - 1.0).abs() < 1e-9);
         let contrast = Rgb(5.0, 5.0, 5.0).contrast(Rgb(0.0, 0.0, 0.0));
         assert!((contrast - (expected + 0.05) / 0.05).abs() < 1e-9);
+    }
+
+    /// The reader the record replaced, picking each color from the `Value`: the oracle that
+    /// the record reads every palette as it did.
+    mod by_value {
+        use super::super::*;
+
+        pub(super) fn colors(palette: &Value, dark: bool) -> Option<Map<String, Value>> {
+            let given = |name: &str| palette.get(name).and_then(Value::as_str);
+            let color = |text: &str| Rgb::parse(text).map(Rgb::hex);
+            let bg = Rgb::parse(given("bg")?)?;
+            let text = Rgb::parse(given("text")?)?;
+            // A given color is kept (written as `#rrggbb`); a missing one is mixed.
+            let or_mix = |name: &str, derived: Rgb| -> Option<String> {
+                match given(name) {
+                    Some(value) => color(value),
+                    None => Some(derived.hex()),
+                }
+            };
+            let or_default = |name: &str, light: &str, night: &str| -> Option<String> {
+                color(given(name).unwrap_or(if dark { night } else { light }))
+            };
+            let muted = or_mix("muted", bg.mix(95.0, text))?;
+            let elevated = or_mix("elevated", bg.mix(91.0, text))?;
+            let accented = or_mix("accented", bg.mix(84.0, text))?;
+            let border = or_mix("border", bg.mix(82.0, text))?;
+            // Secondary text stays legible whatever a palette gives: thin grey labels under these
+            // ratios read as blurred on a 1x display.
+            let text_muted_rgb = Rgb::parse(&or_mix("textMuted", text.mix(62.0, bg))?)?.at_least(
+                MUTED_CONTRAST,
+                text,
+                bg,
+            );
+            let text_muted = text_muted_rgb.hex();
+            let border_rgb = Rgb::parse(&border)?;
+            let success = or_default("success", "#246b37", "#62b57a")?;
+            let error = or_default("error", "#b4232c", "#e07979")?;
+            let values = [
+                bg.hex(),
+                muted,
+                elevated,
+                accented,
+                text.hex(),
+                border,
+                border_rgb.mix(55.0, bg).hex(),
+                border_rgb.mix(65.0, text).hex(),
+                text.hex(),
+                text.hex(),
+                text.hex(),
+                text.mix(80.0, text_muted_rgb).hex(),
+                text_muted,
+                text_muted_rgb
+                    .mix(60.0, bg)
+                    .at_least(DIMMED_CONTRAST, text, bg)
+                    .hex(),
+                bg.hex(),
+                color(given("primary")?)?,
+                success.clone(),
+                or_default("warning", "#b8862b", "#e0b25c")?,
+                error.clone(),
+                or_default("info", "#2f7fd0", "#6cb6ff")?,
+                success,
+                error,
+            ];
+            Some(
+                NAMES
+                    .iter()
+                    .zip(values)
+                    .map(|(name, value)| ((*name).to_string(), Value::String(value)))
+                    .collect(),
+            )
+        }
+    }
+
+    /// Every preset's palettes, and each with a color removed or oddly shaped, resolve as before.
+    #[test]
+    fn palettes_resolve_as_before() {
+        let mut checked = 0;
+        for theme in presets().as_array().unwrap() {
+            for mode in ["light", "dark"] {
+                let Some(palette) = theme.get(mode) else {
+                    continue;
+                };
+                for case in crate::decode::cases::variants(palette) {
+                    for dark in [false, true] {
+                        assert_eq!(colors(&case, dark), by_value::colors(&case, dark), "{case}");
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        assert!(checked > 10_000, "{checked}");
     }
 }
