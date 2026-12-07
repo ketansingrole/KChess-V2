@@ -116,10 +116,7 @@ impl StudiesApi for Core {
             &pgn.0,
         )
         .await?;
-        Ok(match exported {
-            Reply::Done(id) => Reply::Done(StudyExport { id }),
-            Reply::NeedsReconnect => Reply::NeedsReconnect,
-        })
+        Ok(exported.map(|id| StudyExport { id }))
     }
 
     async fn export_game(&self, id: GameId) -> Result<String> {

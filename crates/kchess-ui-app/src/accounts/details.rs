@@ -12,10 +12,7 @@ use crate::log::ResultExt as _;
 
 /// A read's answer when Lichess gave one; a failure is logged.
 fn done<T>(answer: Result<Reply<T>, kchess_contracts::CoreError>) -> Option<T> {
-    match answer.warn_on_err()? {
-        Reply::Done(value) => Some(value),
-        Reply::NeedsReconnect => None,
-    }
+    answer.warn_on_err()?.done()
 }
 
 impl Accounts {
