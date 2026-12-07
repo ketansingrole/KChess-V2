@@ -1,0 +1,226 @@
+//! Playing (Stockfish, online, a new board), the app's own commands and followed players.
+
+use gpui_kit::*;
+
+use super::command::{Command, Kind};
+use crate::assets::icon;
+use crate::settings::SettingsHandle;
+
+/// Stockfish at each level and side, online games, a new analysis board.
+pub(super) fn play_commands(cx: &App) -> Vec<Command> {
+    let levels: Vec<String> = cx
+        .global::<SettingsHandle>()
+        .0
+        .read(cx)
+        .settings
+        .core
+        .engine_levels
+        .iter()
+        .filter_map(|level| {
+            serde_json::to_value(level)
+                .ok()?
+                .as_str()
+                .map(str::to_string)
+        })
+        .collect();
+    let mut list = Vec::new();
+    for level in levels {
+        let info = crate::game::engine_level(&level);
+        let name = info.map_or(level.clone(), |info| info.label.clone());
+        let strength = info
+            .and_then(|info| info.elo)
+            .map_or("Full strength".to_string(), |elo| format!("~{elo}"));
+        for (color, color_label) in [
+            ("white", "White"),
+            ("black", "Black"),
+            ("random", "Random side"),
+        ] {
+            let level = level.clone();
+            list.push(
+                Command::new(
+                    format!("play:stockfish:{level}:{color}"),
+                    format!("Play Stockfish: {name}"),
+                    icon("cpu"),
+                    move |window, cx| crate::pages::computer::play_level(&level, color, window, cx),
+                )
+                .kind(if color == "white" {
+                    Kind::Command
+                } else {
+                    Kind::OtherSide
+                })
+                .detail(format!("{strength} · {color_label}"))
+                .keywords("computer bot engine ai"),
+            );
+        }
+    }
+    if !crate::accounts::handle(cx).read(cx).connected().is_empty() {
+        for (minutes, increment) in [
+            (3., 2.),
+            (5., 0.),
+            (10., 0.),
+            (10., 5.),
+            (15., 10.),
+            (30., 0.),
+        ] {
+            if !kchess_domain::records::time_control::can_play_online(minutes, increment, false) {
+                continue;
+            }
+            let perf = kchess_domain::records::time_control::perf_for(minutes, increment);
+            for rated in [false, true] {
+                list.push(
+                    Command::new(
+                        format!(
+                            "play:online:{minutes}+{increment}:{}",
+                            if rated { "rated" } else { "casual" }
+                        ),
+                        format!("Play online: {minutes}+{increment}"),
+                        icon("globe"),
+                        move |window, cx| {
+                            crate::pages::online::play(minutes, increment, rated, window, cx)
+                        },
+                    )
+                    .detail(format!(
+                        "{perf} · {}",
+                        if rated { "Rated" } else { "Casual" }
+                    ))
+                    .keywords("lichess seek opponent"),
+                );
+            }
+        }
+    }
+    list.push(
+        Command::new(
+            "play:analysis",
+            "New analysis board",
+            icon("microscope"),
+            crate::pages::analysis::new_board,
+        )
+        .keywords("empty start position"),
+    );
+    list
+}
+
+/// Syncing or connecting Lichess, and the sidebar.
+pub(super) fn app_commands(cx: &App) -> Vec<Command> {
+    let connected = !crate::accounts::handle(cx).read(cx).connected().is_empty();
+    let sidebar = crate::shell::sidebar_open(cx);
+    let mut list = vec![
+        if connected {
+            Command::new(
+                "app:sync",
+                "Sync Lichess games",
+                icon("refresh-cw"),
+                |window, cx| {
+                    crate::accounts::handle(cx)
+                        .update(cx, |accounts, cx| accounts.sync(None, window, cx))
+                },
+            )
+            .keywords("download update import")
+        } else {
+            Command::new(
+                "app:connect",
+                "Connect Lichess account",
+                icon("log-in"),
+                |window, cx| {
+                    crate::accounts::handle(cx)
+                        .update(cx, |accounts, cx| accounts.connect(window, cx))
+                },
+            )
+            .keywords("sign in login oauth online")
+        },
+        Command::new(
+            "app:sidebar",
+            if sidebar {
+                "Hide sidebar"
+            } else {
+                "Show sidebar"
+            },
+            icon("panel-left"),
+            crate::shell::toggle_sidebar,
+        )
+        .keywords("toggle navigation")
+        .kbds(crate::menu::keys(&crate::menu::ToggleSidebar, cx)),
+        Command::new(
+            "app:shortcuts",
+            "Keyboard shortcuts",
+            icon("keyboard"),
+            crate::shortcuts::open,
+        )
+        .keywords("keys hotkeys help")
+        .kbds(crate::menu::keys(&crate::menu::ShowShortcuts, cx)),
+        Command::new(
+            "app:whats-new",
+            "What's new",
+            icon("rocket"),
+            crate::whats_new::open,
+        )
+        .keywords("release notes changelog update version"),
+    ];
+    // A development build's own: every shared widget in each state.
+    #[cfg(debug_assertions)]
+    list.push(
+        Command::new(
+            "dev:gallery",
+            "Component gallery",
+            icon("palette"),
+            crate::gallery::open,
+        )
+        .keywords("widgets components design system"),
+    );
+    // Studies' Lichess tab is there only with an account.
+    if connected {
+        list.push(
+            Command::new(
+                "studies:lichess",
+                "Lichess studies",
+                icon("cloud"),
+                crate::pages::studies::open_lichess,
+            )
+            .detail("Studies")
+            .keywords("account cloud chapters"),
+        );
+    }
+    list
+}
+
+/// Followed players' profiles and challenges.
+pub(super) fn player_commands(cx: &App) -> Vec<Command> {
+    let accounts = crate::accounts::handle(cx).read(cx);
+    let connected = !accounts.connected().is_empty();
+    let mut list = Vec::new();
+    for friend in accounts.tracked() {
+        let name = friend.username;
+        let profile = name.clone();
+        list.push(
+            Command::new(
+                format!("player:{name}"),
+                format!("@{name}"),
+                icon("user"),
+                move |window, cx| crate::pages::players::open_player(&profile, window, cx),
+            )
+            .detail("Profile")
+            .keywords("following friend"),
+        );
+        if connected {
+            for rated in [false, true] {
+                let target = name.clone();
+                list.push(
+                    Command::new(
+                        format!(
+                            "challenge:{name}:{}",
+                            if rated { "rated" } else { "casual" }
+                        ),
+                        format!("Challenge @{name}"),
+                        icon("swords"),
+                        move |window, cx| {
+                            crate::pages::online::challenge_rated(&target, rated, window, cx)
+                        },
+                    )
+                    .detail(if rated { "Rated" } else { "Casual" })
+                    .keywords("play game invite"),
+                );
+            }
+        }
+    }
+    list
+}
