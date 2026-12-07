@@ -82,8 +82,11 @@ Largest gain first in each row.
   has no network stack, store or keyring, and the readers' 403 rules-corpus cases are checked
   there against the same recorded digests, so nothing holds the core's row below 9.5. The engine's game review is a module of nine
   files (#889).
-- App: no module holds over 1,250 lines now: the command palette, `kchess-ui-app`'s accounts
-  (#905), and the Watch and Insights pages are modules of files with one job each.
+- App: the command palette, `kchess-ui-app`'s accounts (#905), the Watch and Insights pages,
+  the board's input, the Online page's game, the Computer page and xtask's GPUI lints and
+  boundaries tests are modules of files with one job each. Measured 2026-12-07 outside tests, no
+  module holds over 1,250 lines: the largest are Practice's `guess.rs` (1,247) and Settings'
+  `lib.rs` (1,244).
 
 ### Testability (core 9, app 9)
 
