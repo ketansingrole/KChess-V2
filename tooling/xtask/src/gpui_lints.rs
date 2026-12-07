@@ -36,7 +36,8 @@
 //!   with no guard (`Loading`, `Live`, `runs::Records`, an epoch or turn checked with
 //!   `is_current`/`is_latest`) lets an earlier, slower answer overwrite a later one: open game 1,
 //!   then game 2, and game 1 lands on the board (#715 fixed seven such races). Load through one
-//!   of them, or keep the task in a field that the next request replaces.
+//!   of them, or keep the task where the next request drops it (`Epoch::hold`, `Loading::hold`,
+//!   or a field it replaces), which cancels the superseded one too.
 //! - `ignored_update`: `let _ = page.update(cx, …)` throws a weak entity's answer away the way
 //!   `let _ =` would throw away any other failure; the closed view's `Err` is the one result that
 //!   may go unread, and `.ok()` says so (AGENTS.md). An entity's own `update` returns its

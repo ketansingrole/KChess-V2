@@ -38,7 +38,8 @@ pub struct Live<C: CoreCall> {
     error: Option<SharedString>,
     busy: bool,
     reads: Reads,
-    /// The latest read's wait for its answer: replaced, the earlier read is dropped.
+    /// The latest read's wait for its answer: replaced, the earlier read is dropped, and with
+    /// it the call, which `AppCore::lookup` stops in the core too.
     work: Option<Task<()>>,
     source: Source<C>,
     _changes: Option<Subscription>,
@@ -58,7 +59,7 @@ where
                 "a live call names the profile areas it reads: #[reads(..)] in core_api!"
             );
         }
-        let source: Source<C> = Rc::new(|call, cx| Box::pin(cx.global::<AppCore>().request(call)));
+        let source: Source<C> = Rc::new(|call, cx| Box::pin(cx.global::<AppCore>().lookup(call)));
         let live = cx.new(|cx| {
             let this: WeakEntity<Self> = cx.weak_entity();
             let changes = crate::core::profile_changes(cx, C::READS, move |cx| {

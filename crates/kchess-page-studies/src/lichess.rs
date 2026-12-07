@@ -122,10 +122,10 @@ impl StudiesPage {
         let turn = entry.loading.start();
         entry.attempted_at = at;
         cx.notify();
-        let studies = cx.global::<AppCore>().request(calls::LichessStudies {
+        let studies = cx.global::<AppCore>().lookup(calls::LichessStudies {
             account: Username(account),
         });
-        cx.spawn_in(window, async move |this, cx| {
+        let task = cx.spawn_in(window, async move |this, cx| {
             let result = studies.await;
             this.update_in(cx, |this, window, cx| {
                 let Some(entry) = this.lichess.entries.get_mut(&key) else {
@@ -143,8 +143,8 @@ impl StudiesPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        entry.loading.hold(task);
     }
 
     /// The account the tab shows follows the one playing online. Done as the accounts change,

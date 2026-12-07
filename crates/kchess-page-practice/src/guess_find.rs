@@ -110,11 +110,11 @@ impl GameFinder {
         self.opening = None;
         self.error = None;
         cx.notify();
-        let games = cx.global::<AppCore>().request(calls::RecentGames {
+        let games = cx.global::<AppCore>().lookup(calls::RecentGames {
             username: Username(name.clone()),
             rated: None,
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = games.await;
             this.update(cx, |this, cx| {
                 if !this.epoch.is_current(epoch) {
@@ -139,8 +139,8 @@ impl GameFinder {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.epoch.hold(task);
     }
 
     /// Show a picked player's games, their name in the field.
@@ -163,8 +163,8 @@ impl GameFinder {
         cx.notify();
         let export = cx
             .global::<AppCore>()
-            .request(calls::ExportGame { id: GameId(id) });
-        cx.spawn(async move |this, cx| {
+            .lookup(calls::ExportGame { id: GameId(id) });
+        let task = cx.spawn(async move |this, cx| {
             let answer = export.await;
             this.update(cx, |this, cx| {
                 if !this.epoch.is_current(epoch) || this.opening != Some(index) {
@@ -180,8 +180,8 @@ impl GameFinder {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.epoch.hold(task);
     }
 
     fn player_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {

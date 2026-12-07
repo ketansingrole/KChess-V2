@@ -127,7 +127,7 @@ impl WatchPage {
                 self.broadcasts.load(cx);
             }
             Filter::Official => {
-                let call = cx.global::<AppCore>().request(calls::OfficialBroadcasts {});
+                let call = cx.global::<AppCore>().lookup(calls::OfficialBroadcasts {});
                 self.broadcasts.directory.reads.load(
                     cx,
                     "watch",
@@ -151,7 +151,7 @@ impl WatchPage {
             return;
         };
         let core = cx.global::<AppCore>().clone();
-        let own = core.request(calls::UserBroadcasts {
+        let own = core.lookup(calls::UserBroadcasts {
             username: Username(account.clone()),
             page: Some(kchess_contracts::check::Bounded(u64::from(page))),
         });

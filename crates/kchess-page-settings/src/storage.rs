@@ -189,9 +189,9 @@ impl SettingsPage {
     /// in it, and what the app and its service take, read again.
     pub(super) fn refresh_free_space(&mut self, cx: &mut Context<Self>) {
         let read = self.size_reads.start();
-        let free = cx.global::<AppCore>().request(calls::FreeSpace {});
-        let profile = cx.global::<AppCore>().request(calls::ProfileSize {});
-        let leftovers = cx.global::<AppCore>().request(calls::LeftoverSize {});
+        let free = cx.global::<AppCore>().lookup(calls::FreeSpace {});
+        let profile = cx.global::<AppCore>().lookup(calls::ProfileSize {});
+        let leftovers = cx.global::<AppCore>().lookup(calls::LeftoverSize {});
         let install_path = crate::host::install_path(cx);
         let app = cx.background_spawn(async move {
             let install = install_path()?;
@@ -200,7 +200,7 @@ impl SettingsPage {
                 service.map_or(0, |folder| kchess_host::disk::folder_bytes(&folder)),
             ))
         });
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let free = free.await.warn_on_err().flatten();
             let profile = profile.await.warn_on_err();
             let leftovers = leftovers.await.warn_on_err();
@@ -216,8 +216,8 @@ impl SettingsPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.size_reads.hold(task);
     }
 
     /// What each kind of thing takes now.

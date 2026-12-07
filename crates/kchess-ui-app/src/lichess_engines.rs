@@ -93,15 +93,15 @@ impl LichessEngines {
             .map(|account| {
                 (
                     account.clone(),
-                    core.request(calls::LichessEngines {
+                    core.lookup(calls::LichessEngines {
                         account: Username(account.clone()),
                     }),
                 )
             })
             .collect();
-        let serving = core.request(calls::LichessEngineServing {});
+        let serving = core.lookup(calls::LichessEngineServing {});
         let turn = self.reads.start();
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let mut engines = Vec::new();
             let mut reconnect = Vec::new();
             let mut error = None;
@@ -134,8 +134,8 @@ impl LichessEngines {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.reads.hold(task);
     }
 
     /// Runs an action that answers `Reply<T>`, then reads the list again; `done` takes its

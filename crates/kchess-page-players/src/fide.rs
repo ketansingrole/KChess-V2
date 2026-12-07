@@ -116,8 +116,8 @@ impl PlayersPage {
         cx.notify();
         let player = cx
             .global::<AppCore>()
-            .request(calls::FidePlayer { id: FideId(id) });
-        cx.spawn_in(window, async move |this, cx| {
+            .lookup(calls::FidePlayer { id: FideId(id) });
+        let task = cx.spawn_in(window, async move |this, cx| {
             let found = player.await;
             this.update_in(cx, |this, window, cx| {
                 if !this.fide_loading.settle(turn, "players", &found) {
@@ -130,8 +130,8 @@ impl PlayersPage {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.fide_loading.hold(task);
     }
 
     fn fide_found(&mut self, player: FidePlayer, window: &mut Window, cx: &mut Context<Self>) {
@@ -149,9 +149,9 @@ impl PlayersPage {
             .update(cx, |history, cx| history.clear(cx));
         let ratings = cx
             .global::<AppCore>()
-            .request(calls::FideRatings { id: FideId(id) });
+            .lookup(calls::FideRatings { id: FideId(id) });
         let page = cx.entity().downgrade();
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = ratings.await;
             this.update(cx, |this, cx| {
                 if !this.fide_loading.is_current(turn) {
@@ -177,8 +177,8 @@ impl PlayersPage {
                 });
             })
             .ok();
-        })
-        .detach();
+        });
+        self.fide_loading.hold(task);
     }
 
     /// The open FIDE player's card: their title and name, federation, birth year and FIDE id,

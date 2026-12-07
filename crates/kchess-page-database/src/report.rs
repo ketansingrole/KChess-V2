@@ -98,7 +98,7 @@ impl PlayerReport {
             loading: Loading::default(),
             chart,
         };
-        let request = cx.global::<AppCore>().request(calls::GameDbPlayer {
+        let request = cx.global::<AppCore>().lookup(calls::GameDbPlayer {
             database: DatabaseId(database),
             name: PlayerName(name),
         });

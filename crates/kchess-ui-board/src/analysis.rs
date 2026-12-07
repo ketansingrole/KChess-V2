@@ -7,7 +7,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
 
-use gpui_kit::{App, Global, Hsla, Window, rgb};
+use gpui_kit::{App, Global, Hsla, Task, Window, rgb};
 use kchess_contracts::types::{Drill, LichessGame, MistakeGame, Puzzle, PuzzleWrongMove};
 use kchess_domain::variant::Setup;
 use shakmaty::Color;
@@ -174,6 +174,12 @@ pub fn is_latest_open(turn: kchess_ui_app::loading::Turn, cx: &App) -> bool {
         .is_some_and(|opens| opens.0.is_current(turn))
 }
 
+/// Keep `task`, the fetch of the game asked to open last (`start_open`), in place of detaching
+/// it: a later game asked for, or anything put on the board, drops it, which cancels the fetch.
+pub fn hold_open(task: Task<()>, cx: &mut App) {
+    cx.default_global::<Opens>().0.hold(task);
+}
+
 /// Something else was put on the board: no game fetched before now opens.
 pub fn supersede_opens(cx: &mut App) {
     cx.default_global::<Opens>().0.invalidate();
@@ -208,7 +214,7 @@ pub fn open_database_game(
     let turn = start_open(cx);
     let request = cx
         .global::<kchess_ui_app::core::AppCore>()
-        .request(calls::GameDbGame {
+        .lookup(calls::GameDbGame {
             database: DatabaseId(database.clone()),
             game: GameDbGameId(game),
         });
@@ -221,32 +227,31 @@ pub fn open_database_game(
         }),
         ..GameOrigin::default()
     };
-    window
-        .spawn(cx, async move |cx| {
-            let pgn = request.await;
-            cx.update(|window, cx| match pgn {
-                _ if !is_latest_open(turn, cx) => {}
-                Ok(pgn) => open(
-                    Open::Pgn {
-                        pgn,
-                        opening: Opening {
-                            origin: Some(origin),
-                            ..Opening::default()
-                        },
-                        unreadable: false,
+    let task = window.spawn(cx, async move |cx| {
+        let pgn = request.await;
+        cx.update(|window, cx| match pgn {
+            _ if !is_latest_open(turn, cx) => {}
+            Ok(pgn) => open(
+                Open::Pgn {
+                    pgn,
+                    opening: Opening {
+                        origin: Some(origin),
+                        ..Opening::default()
                     },
-                    window,
-                    cx,
-                ),
-                Err(cause) => window.push_notification(
-                    Notification::error(kchess_ui_app::loading::failure("database", &cause))
-                        .title("Could not open the game"),
-                    cx,
-                ),
-            })
-            .ok();
+                    unreadable: false,
+                },
+                window,
+                cx,
+            ),
+            Err(cause) => window.push_notification(
+                Notification::error(kchess_ui_app::loading::failure("database", &cause))
+                    .title("Could not open the game"),
+                cx,
+            ),
         })
-        .detach();
+        .ok();
+    });
+    hold_open(task, cx);
 }
 
 /// Open a Lichess game of an account's on the analysis board, from that account's side.

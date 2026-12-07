@@ -28,7 +28,8 @@ impl Lints {
                 "unguarded_answer",
                 "a detached task writes the core's answer into the view with nothing to keep a \
                  later request's answer from being overwritten by an earlier one: load through \
-                 `Loading` or `Live`, keep the task in a field that the next request replaces, \
+                 `Loading` or `Live`, hold the task in its `Epoch` or `Loading` (`hold`) or a \
+                 field that the next request replaces, \
                  or say why on the line before",
             );
         }

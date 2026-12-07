@@ -12,30 +12,62 @@ use kchess_contracts::{CoreError, Level};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Turn(u64);
 
-/// Which of a page's requests is the latest: only its answer counts.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Epoch(u64);
+/// Which of a page's requests is the latest: only its answer counts. It holds the waits for the
+/// latest request's answers (`hold`): the next request (`start`, `invalidate`) drops them, which
+/// cancels them, so a superseded load stops rather than running on for an answer nobody reads.
+#[derive(Default)]
+pub struct Epoch {
+    turn: u64,
+    /// The waits for the latest request's answer, and for the requests that follow from it.
+    work: Vec<Task<()>>,
+}
+
+impl std::fmt::Debug for Epoch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Epoch")
+            .field("turn", &self.turn)
+            .field("held", &self.work.len())
+            .finish()
+    }
+}
 
 impl Epoch {
-    /// A request goes out: answers to the ones before it no longer count.
+    /// A request goes out: answers to the ones before it no longer count, and their waits are
+    /// dropped.
     pub fn start(&mut self) -> Turn {
-        self.0 += 1;
-        Turn(self.0)
+        self.invalidate();
+        Turn(self.turn)
     }
 
-    /// Answers to every request so far no longer count.
+    /// Answers to every request so far no longer count, and their waits are dropped.
     pub fn invalidate(&mut self) {
-        self.0 += 1;
+        self.turn += 1;
+        self.work.clear();
     }
 
     /// The latest request.
     pub fn current(&self) -> Turn {
-        Turn(self.0)
+        Turn(self.turn)
     }
 
     /// Whether `turn` is the latest request.
     pub fn is_current(&self, turn: Turn) -> bool {
-        turn == Turn(self.0)
+        turn == Turn(self.turn)
+    }
+
+    /// Keep `task`, a wait for the latest request's answer (or for one that follows from it,
+    /// asked under `current`), in place of detaching it: the next request drops it, which
+    /// cancels it. A read the core makes with `AppCore::lookup` is then cancelled in the core
+    /// too. Only for reads: a write must finish, and is detached.
+    pub fn hold(&mut self, task: Task<()>) {
+        self.work.retain(|held| !held.is_ready());
+        self.work.push(task);
+    }
+
+    /// How many waits are held and not yet answered.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn held(&self) -> usize {
+        self.work.iter().filter(|held| !held.is_ready()).count()
     }
 }
 
@@ -54,9 +86,6 @@ pub struct Loading {
     error: Option<SharedString>,
     /// The latest answer was `Reply::NeedsReconnect`: the page offers to reconnect the account.
     reconnect: bool,
-    /// The latest `load`'s wait for its answer. Replaced, the earlier request's future is
-    /// dropped: one made with `AppCore::lookup` is then cancelled in the core, not left to run.
-    work: Option<Task<()>>,
 }
 
 impl std::fmt::Debug for Loading {
@@ -80,7 +109,7 @@ impl Loading {
     }
 
     /// Ask the core for what the page shows, the way every page loads: answers to earlier loads no
-    /// longer count, and their requests are dropped (`work`), the page is busy until this one's
+    /// longer count, and their waits are dropped (`hold`), the page is busy until this one's
     /// answer, and a failure is logged under `area` and shown (`error`). `done` receives the
     /// latest answer, a failure included, to keep or clear what the page showed; `slot` finds
     /// this `Loading` in the view again.
@@ -119,7 +148,7 @@ impl Loading {
         done: impl FnOnce(&mut V, Result<T, CoreError>, &mut Context<V>) + 'static,
     ) {
         let turn = self.start();
-        self.work = Some(cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = request.await;
             this.update(cx, |view, cx| {
                 if settle(slot(view), turn, area, &answer) {
@@ -128,7 +157,8 @@ impl Loading {
                 }
             })
             .ok();
-        }));
+        });
+        self.hold(task);
     }
 
     /// The answer to `turn` arrived: whether it is the latest request's, which ends the loading,
@@ -162,7 +192,6 @@ impl Loading {
     /// no failure is shown.
     pub fn stop(&mut self) {
         self.epoch.invalidate();
-        self.work = None;
         self.busy = false;
         self.error = None;
         self.reconnect = false;
@@ -184,6 +213,19 @@ impl Loading {
     /// Show `message` in place of the failure's own (the logged one stays the core's).
     pub fn show_error(&mut self, message: impl Into<SharedString>) {
         self.error = Some(message.into());
+    }
+
+    /// Keep `task`, a wait for the latest request's answer or for one that follows from it
+    /// (`current`), in place of detaching it: the next request drops it, which cancels it
+    /// (`Epoch::hold`). Only for reads: a write must finish, and is detached.
+    pub fn hold(&mut self, task: Task<()>) {
+        self.epoch.hold(task);
+    }
+
+    /// How many waits are held and not yet answered.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn held(&self) -> usize {
+        self.epoch.held()
     }
 
     /// The latest request, for the requests that follow from its answer (a player's games after
@@ -529,6 +571,103 @@ mod tests {
             assert!(!page.loading.busy());
             assert!(page.loading.error().is_none(), "no stale failure shows");
         });
+    }
+
+    /// A load a later one supersedes is cancelled, not left to wait on for an answer nobody
+    /// reads: its wait is dropped, and with it the request (a `lookup` stops in the core too).
+    /// Before, the superseded wait ran on detached and its answer was only ignored.
+    #[gpui_kit::test]
+    fn a_superseded_load_is_cancelled(cx: &mut gpui_kit::TestAppContext) {
+        use gpui_kit::AppContext as _;
+        use kchess_contracts::calls;
+        use kchess_contracts::types::UsageReport;
+
+        #[derive(Default)]
+        struct Page {
+            loading: Loading,
+            shown: Option<u64>,
+        }
+        let script = cx.update(crate::scripted::start);
+        let mut asked = 0;
+        script.on::<calls::Usage>(move |_| {
+            asked += 1;
+            Ok(UsageReport {
+                db_bytes: asked,
+                ..UsageReport::default()
+            })
+        });
+        let hold = script.hold::<calls::Usage>();
+        let page = cx.new(|_| Page::default());
+        let load = |page: &mut Page, cx: &mut gpui_kit::Context<Page>| {
+            let usage = cx.global::<crate::core::AppCore>().lookup(calls::Usage {});
+            page.loading.load(
+                cx,
+                "loading-test",
+                |page: &mut Page| &mut page.loading,
+                usage,
+                |page, answer, _| page.shown = answer.ok().map(|usage| usage.db_bytes),
+            );
+        };
+        page.update(cx, load);
+        cx.run_until_parked();
+        assert_eq!(hold.waiting(), 1, "the first load waits");
+        page.update(cx, load);
+        cx.run_until_parked();
+        assert_eq!(hold.held(), 2, "both were asked");
+        assert_eq!(hold.waiting(), 1, "the first load's wait was dropped");
+        page.read_with(cx, |page, _| assert_eq!(page.loading.held(), 1));
+        hold.release();
+        cx.run_until_parked();
+        page.read_with(cx, |page, _| {
+            assert_eq!(page.shown, Some(2), "the latest answer shows");
+            assert!(!page.loading.busy());
+            assert_eq!(page.loading.held(), 0);
+        });
+    }
+
+    /// A wait held by an `Epoch` is dropped by its next request and by `invalidate`; one asked
+    /// under the same request stays.
+    #[gpui_kit::test]
+    fn an_epoch_drops_the_waits_of_earlier_requests(cx: &mut gpui_kit::TestAppContext) {
+        use std::cell::Cell;
+        use std::rc::Rc;
+
+        struct Dropped(Rc<Cell<usize>>);
+        impl Drop for Dropped {
+            fn drop(&mut self) {
+                self.0.set(self.0.get() + 1);
+            }
+        }
+        let dropped = Rc::new(Cell::new(0));
+        let never = |dropped: &Rc<Cell<usize>>, cx: &mut gpui_kit::TestAppContext| {
+            let guard = Dropped(dropped.clone());
+            cx.spawn(async move |_| {
+                let _guard = guard;
+                std::future::pending::<()>().await;
+            })
+        };
+        let mut epoch = super::Epoch::default();
+        epoch.start();
+        epoch.hold(never(&dropped, cx));
+        epoch.hold(never(&dropped, cx));
+        cx.run_until_parked();
+        assert_eq!((epoch.held(), dropped.get()), (2, 0));
+        let turn = epoch.start();
+        cx.run_until_parked();
+        assert_eq!(
+            (epoch.held(), dropped.get()),
+            (0, 2),
+            "a new request drops them"
+        );
+        epoch.hold(never(&dropped, cx));
+        assert!(epoch.is_current(turn));
+        epoch.invalidate();
+        cx.run_until_parked();
+        assert_eq!(
+            (epoch.held(), dropped.get()),
+            (0, 3),
+            "invalidating drops it"
+        );
     }
 
     /// `load`'s failure is shown, and `done` still hears of it to clear what it showed.

@@ -649,7 +649,7 @@ impl PositionExplorer {
         let core = cx.global::<AppCore>();
         match self.result_kind() {
             Some(PositionLookupKind::Masters) => core
-                .request(calls::MastersGame {
+                .lookup(calls::MastersGame {
                     id: GameId(id.to_string()),
                 })
                 .boxed_local(),
@@ -657,7 +657,7 @@ impl PositionExplorer {
                 let database = self.looked_up.database.clone();
                 match id.parse::<u64>() {
                     Ok(game) => core
-                        .request(calls::GameDbGame {
+                        .lookup(calls::GameDbGame {
                             database: DatabaseId(database),
                             game: GameDbGameId(game),
                         })
@@ -669,7 +669,7 @@ impl PositionExplorer {
                 }
             }
             _ => core
-                .request(calls::ExportGame {
+                .lookup(calls::ExportGame {
                     id: GameId(id.to_string()),
                 })
                 .boxed_local(),
@@ -687,7 +687,7 @@ impl PositionExplorer {
         let id = game.id.clone();
         let turn = kchess_ui_board::analysis::start_open(cx);
         let call = self.game_pgn(&id, cx);
-        cx.spawn_in(window, async move |_, cx| {
+        let task = cx.spawn_in(window, async move |_, cx| {
             let outcome = call.await;
             cx.update(|window, cx| {
                 if !kchess_ui_board::analysis::is_latest_open(turn, cx) {
@@ -726,8 +726,8 @@ impl PositionExplorer {
                 );
             })
             .ok();
-        })
-        .detach();
+        });
+        kchess_ui_board::analysis::hold_open(task, cx);
     }
 
     /// Guess a listed game's moves on Practice, as the side that won (White after a draw).

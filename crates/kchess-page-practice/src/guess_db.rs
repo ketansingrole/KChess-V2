@@ -143,7 +143,7 @@ impl DatabaseFinder {
             limit: LISTED,
             ..GameDbQuery::default()
         };
-        let request = cx.global::<AppCore>().request(calls::GameDbGames { query });
+        let request = cx.global::<AppCore>().lookup(calls::GameDbGames { query });
         self.loading.load(
             cx,
             "guess",
@@ -163,7 +163,7 @@ impl DatabaseFinder {
             return;
         };
         let side = self.typed(cx).and_then(|typed| side_of(game, &typed));
-        let request = cx.global::<AppCore>().request(calls::GameDbGame {
+        let request = cx.global::<AppCore>().lookup(calls::GameDbGame {
             database: DatabaseId(database),
             game: GameDbGameId(game.id),
         });
@@ -171,7 +171,7 @@ impl DatabaseFinder {
         self.opening = Some(index);
         self.open_error = None;
         cx.notify();
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let answer = request.await;
             this.update(cx, |this, cx| {
                 if !this.open_epoch.is_current(epoch) {
@@ -191,8 +191,8 @@ impl DatabaseFinder {
                 cx.notify();
             })
             .ok();
-        })
-        .detach();
+        });
+        self.open_epoch.hold(task);
     }
 }
 
