@@ -97,22 +97,7 @@ fn report_for(days: u64, now: u64, gh: Gh) -> Result<String> {
         "--jq",
         RUNS,
     ])?);
-    let mut jobs = Vec::new();
-    for run in &runs {
-        jobs.extend(parse_jobs(
-            run.id,
-            &gh(&[
-                "api",
-                "--paginate",
-                &format!(
-                    "repos/{repo}/actions/runs/{}/jobs?per_page=100&filter=all",
-                    run.id
-                ),
-                "--jq",
-                JOBS,
-            ])?,
-        ));
-    }
+    let (runs, jobs, unread) = read_jobs(&repo, runs, gh)?;
     // Every failed job's log: a flaky test is mostly met by a new push, not by running the same
     // commit again (2026-11-13 to 11-20: 22 failed runs, none run again, and "no flaky test").
     let mut failed = Vec::new();
@@ -138,7 +123,60 @@ fn report_for(days: u64, now: u64, gh: Gh) -> Result<String> {
         .filter(|(job, _)| flaky_ids.contains(&job.id))
         .cloned()
         .collect();
-    Ok(report(days, &since, &repo, &runs, &jobs, &failed, &flaky))
+    let mut out = report(days, &since, &repo, &runs, &jobs, &failed, &flaky);
+    out += &unread_note(&repo, &unread);
+    Ok(out)
+}
+
+/// Each run's jobs, with the runs whose jobs were read and the ids of those GitHub kept answering
+/// with a server error. GitHub has spells of answering 502 to a share of reads, minutes long: on
+/// 2026-12-07 one run's three reads in a row did, and the whole week's report failed with them
+/// (#938), while minutes later 80 reads in a row were answered. Such a run is left out and named;
+/// any other error, or no run read at all, still fails the report.
+fn read_jobs(repo: &str, runs: Vec<Run>, gh: Gh) -> Result<(Vec<Run>, Vec<Job>, Vec<u64>)> {
+    let (mut read, mut jobs, mut unread) = (Vec::new(), Vec::new(), Vec::new());
+    let mut last_error = None;
+    for run in runs {
+        match gh(&[
+            "api",
+            "--paginate",
+            &format!(
+                "repos/{repo}/actions/runs/{}/jobs?per_page=100&filter=all",
+                run.id
+            ),
+            "--jq",
+            JOBS,
+        ]) {
+            Ok(tsv) => {
+                jobs.extend(parse_jobs(run.id, &tsv));
+                read.push(run);
+            }
+            Err(error) if server_error(&error) => {
+                unread.push(run.id);
+                last_error = Some(error);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    match last_error {
+        Some(error) if read.is_empty() => Err(error),
+        _ => Ok((read, jobs, unread)),
+    }
+}
+
+/// The runs left out because GitHub answered their jobs with a server error, or nothing.
+fn unread_note(repo: &str, unread: &[u64]) -> String {
+    if unread.is_empty() {
+        return String::new();
+    }
+    let links: Vec<String> = unread
+        .iter()
+        .map(|id| format!("[run {id}](https://github.com/{repo}/actions/runs/{id})"))
+        .collect();
+    format!(
+        "\nLeft out, as GitHub answered their jobs with a server error: {}.\n",
+        links.join(", ")
+    )
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -959,6 +997,59 @@ mod tests {
         assert!(
             text.contains("| `flaky::one` | 2 | 2 | no | [run 2](https://github.com/"),
             "{text}"
+        );
+    }
+
+    /// GitHub's answer for the report's reads when run 2's jobs answer `run_2`.
+    fn runs_where_run_2_answers(run_2: &'static str) -> impl Fn(&[&str]) -> Result<String> {
+        move |args: &[&str]| {
+            let path = args.iter().find(|arg| arg.starts_with("repos/")).unwrap();
+            if path.contains("/workflows/ci.yml/runs") {
+                Ok("1\tpush\tmain\ta\tsuccess\t0\n2\tpush\tmain\tb\tsuccess\t0\n".into())
+            } else if path.contains("/runs/2/jobs") {
+                Err(run_2.into())
+            } else {
+                Ok("10\t1\tcheck\tsuccess\t0\t60\n".into())
+            }
+        }
+    }
+
+    #[test]
+    fn a_run_github_answers_with_a_server_error_is_left_out_and_named() {
+        let text = report_for(
+            7,
+            0,
+            &runs_where_run_2_answers("gh: Server Error (HTTP 502)"),
+        )
+        .unwrap();
+        let repo = repository();
+        assert!(text.contains("| check | 1 |"), "{text}");
+        assert!(
+            text.ends_with(&format!(
+                "\nLeft out, as GitHub answered their jobs with a server error: \
+                 [run 2](https://github.com/{repo}/actions/runs/2).\n"
+            )),
+            "{text}"
+        );
+        assert_eq!(
+            report_for(7, 0, &runs_where_run_2_answers("x")),
+            Err("x".into())
+        );
+    }
+
+    #[test]
+    fn a_week_of_runs_github_answers_none_of_fails() {
+        let gh = |args: &[&str]| -> Result<String> {
+            let path = args.iter().find(|arg| arg.starts_with("repos/")).unwrap();
+            if path.contains("/workflows/ci.yml/runs") {
+                Ok("1\tpush\tmain\ta\tsuccess\t0\n".into())
+            } else {
+                Err("gh: Server Error (HTTP 502)".into())
+            }
+        };
+        assert_eq!(
+            report_for(7, 0, &gh),
+            Err("gh: Server Error (HTTP 502)".into())
         );
     }
 
