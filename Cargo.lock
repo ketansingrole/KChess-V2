@@ -4655,6 +4655,7 @@ dependencies = [
  "http",
  "kchess-contracts",
  "kchess-delta",
+ "kchess-domain",
  "kchess-hack",
  "kchess-host",
  "keyring",

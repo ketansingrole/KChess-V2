@@ -11,6 +11,8 @@ publish.workspace = true
 kchess-contracts.workspace = true
 # Lowercase hex and the SHA-256 of a file (`hex`, `file_digest`).
 kchess-delta.workspace = true
+# The decode helpers (`decode`), which the domain's readers use too.
+kchess-domain.workspace = true
 # The `KCHESS_*` switches, development overrides and the App Store sandbox.
 kchess-host.workspace = true
 serde.workspace = true

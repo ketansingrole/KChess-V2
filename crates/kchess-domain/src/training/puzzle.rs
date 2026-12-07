@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+
+use crate::decode::{Loose, Object, object, present};
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Position as _, Role};
 
@@ -139,16 +141,57 @@ pub struct PlayerMove {
     pub reply: Option<String>,
 }
 
-fn strings_of(value: Option<&Value>) -> Vec<String> {
-    value
-        .and_then(Value::as_array)
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(|item| item.as_str().map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default()
+/// A list's strings; anything else in it is left out, and anything but a list is empty.
+type Strings = Loose<Vec<Loose<String>>>;
+
+fn strings_of(strings: Strings) -> Vec<String> {
+    strings
+        .0
+        .into_iter()
+        .flatten()
+        .filter_map(|item| item.0)
+        .collect()
+}
+
+/// A puzzle as Lichess's API answers it. Every key is read as it was picked before: texts and
+/// lists of texts when they are, the id and rating copied as they are.
+#[derive(Deserialize)]
+struct ApiAnswer {
+    puzzle: Object<ApiPuzzle>,
+    #[serde(default)]
+    game: Object<ApiGame>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ApiPuzzle {
+    #[serde(default)]
+    id: Value,
+    #[serde(default)]
+    fen: Loose<String>,
+    #[serde(default)]
+    last_move: Loose<String>,
+    /// Read by JavaScript's `Number(…)`: absent is NaN, null is 0.
+    #[serde(default, deserialize_with = "present")]
+    initial_ply: Option<Value>,
+    #[serde(default)]
+    solution: Strings,
+    #[serde(default)]
+    rating: Value,
+    #[serde(default)]
+    themes: Strings,
+    /// Null is none.
+    #[serde(default)]
+    plays: Option<Value>,
+}
+
+#[derive(Deserialize)]
+struct ApiGame {
+    #[serde(default)]
+    pgn: Loose<String>,
+    /// Null is none.
+    #[serde(default)]
+    id: Option<Value>,
 }
 
 /// `/^\d+\.+$/`: a move number such as `12.` or `3...`.
@@ -171,19 +214,21 @@ fn expected_at<S: AsRef<str>>(solution: &[S], index: f64) -> Option<&str> {
 /// A Lichess API puzzle in KChess's shape. Current responses carry the starting `fen` and
 /// `lastMove`; older ones only the game's moves, of which the first `initialPly + 1` lead to it.
 pub fn from_api(raw: &Value) -> Option<Value> {
-    let puzzle = raw.get("puzzle")?;
-    let game = raw.get("game");
-    let mut fen = js::string(puzzle.get("fen")).map(str::to_string);
-    let mut last_move = js::string(puzzle.get("lastMove")).map(str::to_string);
+    let answer: ApiAnswer = object(raw)?;
+    // A puzzle that is not an object has no solution.
+    let puzzle = answer.puzzle.0?;
+    let game = answer.game.0;
+    let mut fen = puzzle.fen.0;
+    let mut last_move = puzzle.last_move.0;
     if fen.as_deref().is_none_or(str::is_empty) || last_move.as_deref().is_none_or(str::is_empty) {
         let start = rules::standard_from_fen(rules::INITIAL_FEN)?;
-        let pgn = game.and_then(|g| js::string(g.get("pgn"))).unwrap_or("");
+        let pgn = game.as_ref().and_then(|g| g.pgn.0.as_deref()).unwrap_or("");
         let sans: Vec<&str> = pgn
             .split(js::is_space)
             .filter(|token| !token.is_empty() && !is_move_number(token))
             .collect();
         // An absent `initialPly` reads as NaN, which slices nothing.
-        let initial_ply = js::to_number(puzzle.get("initialPly"));
+        let initial_ply = js::to_number(puzzle.initial_ply.as_ref());
         let end = super::js_slice_end(sans.len(), initial_ply + 1.0);
         let wanted = &sans[..end];
         let (_, line) = position::line(start.clone(), wanted, true, false);
@@ -196,30 +241,24 @@ pub fn from_api(raw: &Value) -> Option<Value> {
                 .map_or_else(|| rules::make_fen(&start), |step| step.fen.clone()),
         );
     }
-    let solution = strings_of(puzzle.get("solution"));
+    let solution = strings_of(puzzle.solution);
     if solution.is_empty() {
         return None;
     }
     let mut out = Map::new();
-    out.insert(
-        "id".into(),
-        puzzle.get("id").cloned().unwrap_or(Value::Null),
-    );
+    out.insert("id".into(), puzzle.id);
     out.insert("fen".into(), json!(fen));
     if let Some(last) = last_move {
         out.insert("lastMove".into(), json!(last));
     }
     out.insert("solution".into(), json!(solution));
-    out.insert(
-        "rating".into(),
-        puzzle.get("rating").cloned().unwrap_or(Value::Null),
-    );
-    out.insert("themes".into(), json!(strings_of(puzzle.get("themes"))));
-    if let Some(plays) = puzzle.get("plays").filter(|v| !v.is_null()) {
-        out.insert("plays".into(), plays.clone());
+    out.insert("rating".into(), puzzle.rating);
+    out.insert("themes".into(), json!(strings_of(puzzle.themes)));
+    if let Some(plays) = puzzle.plays {
+        out.insert("plays".into(), plays);
     }
-    if let Some(game_id) = game.and_then(|g| g.get("id")).filter(|v| !v.is_null()) {
-        out.insert("gameId".into(), game_id.clone());
+    if let Some(game_id) = game.and_then(|g| g.id) {
+        out.insert("gameId".into(), game_id);
     }
     Some(Value::Object(out))
 }
@@ -577,5 +616,107 @@ mod tests {
             move_squares("r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1", "e8c8"),
             Some(vec!["e8".to_string(), "c8".to_string()])
         );
+    }
+
+    /// The reader the records replaced, picking each key from the `Value`: the oracle that the
+    /// records read every answer as it did.
+    mod by_value {
+        use super::super::*;
+        use crate::js;
+        use serde_json::{Map, Value, json};
+
+        fn strings_of(value: Option<&Value>) -> Vec<String> {
+            value
+                .and_then(Value::as_array)
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter_map(|item| item.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default()
+        }
+
+        pub(super) fn from_api(raw: &Value) -> Option<Value> {
+            let puzzle = raw.get("puzzle")?;
+            let game = raw.get("game");
+            let mut fen = js::string(puzzle.get("fen")).map(str::to_string);
+            let mut last_move = js::string(puzzle.get("lastMove")).map(str::to_string);
+            if fen.as_deref().is_none_or(str::is_empty)
+                || last_move.as_deref().is_none_or(str::is_empty)
+            {
+                let start = rules::standard_from_fen(rules::INITIAL_FEN)?;
+                let pgn = game.and_then(|g| js::string(g.get("pgn"))).unwrap_or("");
+                let sans: Vec<&str> = pgn
+                    .split(js::is_space)
+                    .filter(|token| !token.is_empty() && !is_move_number(token))
+                    .collect();
+                // An absent `initialPly` reads as NaN, which slices nothing.
+                let initial_ply = js::to_number(puzzle.get("initialPly"));
+                let end = crate::training::js_slice_end(sans.len(), initial_ply + 1.0);
+                let wanted = &sans[..end];
+                let (_, line) = position::line(start.clone(), wanted, true, false);
+                if line.len() < wanted.len() {
+                    return None;
+                }
+                last_move = line.last().map(|step| step.uci.clone()).or(last_move);
+                fen = Some(
+                    line.last()
+                        .map_or_else(|| rules::make_fen(&start), |step| step.fen.clone()),
+                );
+            }
+            let solution = strings_of(puzzle.get("solution"));
+            if solution.is_empty() {
+                return None;
+            }
+            let mut out = Map::new();
+            out.insert(
+                "id".into(),
+                puzzle.get("id").cloned().unwrap_or(Value::Null),
+            );
+            out.insert("fen".into(), json!(fen));
+            if let Some(last) = last_move {
+                out.insert("lastMove".into(), json!(last));
+            }
+            out.insert("solution".into(), json!(solution));
+            out.insert(
+                "rating".into(),
+                puzzle.get("rating").cloned().unwrap_or(Value::Null),
+            );
+            out.insert("themes".into(), json!(strings_of(puzzle.get("themes"))));
+            if let Some(plays) = puzzle.get("plays").filter(|v| !v.is_null()) {
+                out.insert("plays".into(), plays.clone());
+            }
+            if let Some(game_id) = game.and_then(|g| g.get("id")).filter(|v| !v.is_null()) {
+                out.insert("gameId".into(), game_id.clone());
+            }
+            Some(Value::Object(out))
+        }
+    }
+
+    /// Lichess's answers, a current one (with `fen` and `lastMove`) and an older one (the game's
+    /// moves and `initialPly`), read as before with each key removed or oddly shaped.
+    #[test]
+    fn api_answers_read_as_before() {
+        let current = json!({
+            "game": { "id": "Game0001", "pgn": "e4 e5 Nf3" },
+            "puzzle": { "id": "p1", "rating": 1500, "plays": 20, "initialPly": 2,
+                "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+                "lastMove": "e7e5", "solution": ["g1f3", "b8c6"], "themes": ["opening", "short"] },
+        });
+        let older = json!({
+            "game": { "id": "Game0002", "pgn": "1. e4 e5 2. Nf3" },
+            "puzzle": { "id": "p2", "rating": 1600.5, "initialPly": 1, "solution": ["g1f3"],
+                "themes": ["fork"] },
+        });
+        let mut checked = 0;
+        for recorded in [current, older] {
+            assert!(from_api(&recorded).is_some());
+            for case in crate::decode::cases::variants(&recorded) {
+                assert_eq!(from_api(&case), by_value::from_api(&case), "{case}");
+                checked += 1;
+            }
+        }
+        assert!(checked > 600, "{checked}");
     }
 }

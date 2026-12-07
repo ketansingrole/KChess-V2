@@ -123,9 +123,13 @@ Largest gain first in each row.
   tests), and so are the store's documents and rows (#923: 69 → 17, the rest open shapes passed
   whole); the two crates share one copy of the decode helpers (`kchess_core_base::decode`). The
   reconnect arms are one `done_or_reconnect!` (#902).
-- The domain still picks 162 fields out of untyped values outside tests: `misc/documents.rs`
-  (50) and `library.rs` (50), which read documents the earlier app stored, `records/challenge.rs`
-  (29), `training/puzzle.rs` (14) and `training/repetition.rs` (7).
+- The domain reads its stored libraries, Lichess challenge events, API puzzles, review schedules
+  and theme palettes as records too (#929: 160 field picks → 68, of them 53 in
+  `misc/documents.rs` and the rest number conversions on typed fields); the decode helpers live
+  in `kchess_domain::decode`, re-exported by base. `misc/documents.rs` keeps its `J` reads on
+  purpose: it reads the earlier app's session documents under JavaScript rules (`undefined`
+  apart from null, NaN, truthiness, `String(…)`), which the rules corpus feeds it and a record
+  would only rename.
 
 ## Progress
 
@@ -170,3 +174,4 @@ counts them.
 | #921 Superseded loads cancelled, in the app and the core | Concurrency (app) |
 | #923 The store's documents read as records (69 → 17); one copy of the decode helpers | Consistency (core) |
 | #924 The five modules still over 1,250 lines split | Modularity (app) |
+| #929 The domain's stored documents, challenge events, puzzles and schedules read as records (160 → 68) | Consistency (core) |
