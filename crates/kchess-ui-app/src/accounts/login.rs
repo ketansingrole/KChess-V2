@@ -217,13 +217,9 @@ mod tests {
         })
         .unwrap();
         let _ = answer.send(Ok(data));
-        for _ in 0..500 {
-            cx.run_until_parked();
-            if RESTARTED.load(Ordering::SeqCst) != 0 {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
+        crate::tests::wait_in_real_time(cx, "the pages restarted", |_| {
+            RESTARTED.load(Ordering::SeqCst) != 0
+        });
         assert_eq!(LEFT.load(Ordering::SeqCst), 2, "an account is left");
         assert_eq!(RESTARTED.load(Ordering::SeqCst), 1);
     }

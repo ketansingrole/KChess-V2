@@ -259,9 +259,10 @@ async fn closing_the_core_ends_an_import_and_leaves_no_database() {
         let core = Arc::clone(&core);
         tokio::spawn(async move { core.call("gameDbImport", vec![json!(path)]).await })
     };
-    while host.named("gamedb:progress").is_empty() {
-        tokio::time::sleep(Duration::from_millis(1)).await;
-    }
+    support::until("the import to report progress", || {
+        !host.named("gamedb:progress").is_empty()
+    })
+    .await;
     tokio::time::timeout(Duration::from_secs(60), core.close())
         .await
         .expect("closing returns while the import runs");
