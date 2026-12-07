@@ -150,8 +150,23 @@ fn a_reviews_mistakes_are_practised(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(board.san(), "e5", "the position before the blunder");
     assert!(board.shows("practice-hint"));
 
+    // Regression: the board plays a move the moment it is made, and the page, refusing it,
+    // showed the same position again, which left the piece where it was dropped.
+    let squares = |board: &mut Board| {
+        shakmaty::Square::ALL.map(|square| board.label(("square", usize::from(square))))
+    };
+    let before = squares(&mut board);
+    assert_eq!(
+        before[usize::from(shakmaty::Square::D2)].as_deref(),
+        Some("d2, white pawn")
+    );
     board.drag_square("d2", "d4", true);
     assert_eq!(board.san(), "e5", "a wrong move goes back off the board");
+    assert_eq!(
+        squares(&mut board),
+        before,
+        "the piece is back on its square"
+    );
     assert!(board.read(|page| {
         page.practice
             .as_ref()
