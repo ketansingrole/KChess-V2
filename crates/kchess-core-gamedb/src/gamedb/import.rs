@@ -249,9 +249,9 @@ fn unzip_pgn(
         {
             return CoreError::new("That .zip is password-protected.");
         }
-        CoreError::wrap("That .zip could not be read.", cause)
+        CoreError::caused_by("That .zip could not be read.", cause)
     };
-    let stopped = |cause: io::Error| CoreError::wrap("That .zip could not be read.", cause);
+    let stopped = |cause: io::Error| CoreError::caused_by("That .zip could not be read.", cause);
     let mut archive = zip::ZipArchive::new(reader).map_err(unreadable)?;
     let mut found = false;
     let mut chunk = vec![0u8; 64 * 1024];
@@ -305,7 +305,7 @@ fn un7z_pgn(
         Error::MaxMemLimited { .. } => {
             CoreError::new("That .7z needs more memory than KChess allows.")
         }
-        cause => CoreError::wrap("That .7z could not be read.", cause),
+        cause => CoreError::caused_by("That .7z could not be read.", cause),
     };
     let mut archive =
         ArchiveReader::new_with_memory_limit(reader, Password::empty(), SEVEN_ZIP_MEMORY_KB)
@@ -351,7 +351,7 @@ fn un7z_pgn(
 /// The text of a `.pgn.bz2`, to `sink`: every bzip2 stream of it, one after another, as
 /// parallel compressors (`pbzip2`, `lbzip2`) write one stream per block of the text.
 fn bunzip_pgn(reader: impl Read, mut sink: impl FnMut(&[u8]) -> io::Result<()>) -> Result<()> {
-    let unreadable = |cause| CoreError::wrap("That file is not a readable .pgn.bz2.", cause);
+    let unreadable = |cause| CoreError::caused_by("That file is not a readable .pgn.bz2.", cause);
     let mut decoder = bzip2::read::MultiBzDecoder::new(BufReader::new(reader));
     let mut chunk = vec![0u8; 64 * 1024];
     loop {
@@ -378,7 +378,7 @@ impl Source {
     /// A file the user chose: a regular file outside the profile, so an import can never read
     /// the profile's own files (its logins, its databases).
     pub(crate) fn chosen(path: &Path, profile: &Path) -> Result<Source> {
-        let unreadable = |e| CoreError::wrap("Could not read that file.", e);
+        let unreadable = |e| CoreError::caused_by("Could not read that file.", e);
         let real = std::fs::canonicalize(path).map_err(unreadable)?;
         if let Ok(profile) = std::fs::canonicalize(profile)
             && real.starts_with(&profile)
@@ -403,8 +403,8 @@ impl Source {
 
     /// A file the core downloaded itself (`master`), recorded as the file `name` it came as.
     pub(crate) fn downloaded(path: &Path, name: &str) -> Result<Source> {
-        let file =
-            File::open(path).map_err(|e| CoreError::wrap("Could not read the download.", e))?;
+        let file = File::open(path)
+            .map_err(|e| CoreError::caused_by("Could not read the download.", e))?;
         Ok(Source {
             file,
             name: Some(name.to_string()),
@@ -732,7 +732,7 @@ pub(crate) fn read_into<R: Read + Seek + Send + 'static>(
     if let Target::New { file, partial, .. } = target {
         std::fs::rename(partial, file).map_err(|e| {
             remove_files(partial);
-            CoreError::wrap("Could not save the database.", e)
+            CoreError::caused_by("Could not save the database.", e)
         })?;
     }
     Ok(count)
@@ -810,11 +810,11 @@ fn start_decoder<R: Read + Seek + Send + 'static>(
                 PgnPacking::SevenZip => un7z_pgn(counted, wanted, sink),
                 PgnPacking::Bzip2 => bunzip_pgn(counted, sink),
                 _ => crate::zst::decode(counted, sink).map_err(|cause| {
-                    CoreError::wrap("That file is not a readable .pgn.zst.", cause)
+                    CoreError::caused_by("That file is not a readable .pgn.zst.", cause)
                 }),
             }
         })
-        .map_err(|e| CoreError::wrap("Could not start the import.", e))?;
+        .map_err(|e| CoreError::caused_by("Could not start the import.", e))?;
     Ok((receive, decoder))
 }
 
@@ -908,7 +908,7 @@ fn read_games(
     let mut open = false;
     let result = (|| {
         for item in PgnReader::new(input) {
-            let item = item.map_err(|e| CoreError::wrap("Could not read that file.", e))?;
+            let item = item.map_err(|e| CoreError::caused_by("Could not read that file.", e))?;
             let stored = match item {
                 PgnItem::Game(game) => gamedb::store(&game).ok(),
                 PgnItem::TooLarge => None,

@@ -284,7 +284,12 @@ impl Tablebases {
         match tokio::fs::remove_dir_all(&self.inner.directory).await {
             Ok(()) => {}
             Err(cause) if cause.kind() == std::io::ErrorKind::NotFound => {}
-            Err(cause) => return Err(CoreError::wrap("Could not delete the tablebases.", cause)),
+            Err(cause) => {
+                return Err(CoreError::caused_by(
+                    "Could not delete the tablebases.",
+                    cause,
+                ));
+            }
         }
         Ok(self.status().await)
     }
@@ -315,7 +320,9 @@ impl Tablebases {
         let directory = &self.inner.directory;
         tokio::fs::create_dir_all(directory)
             .await
-            .map_err(|cause| CoreError::wrap("Could not create the tablebases folder.", cause))?;
+            .map_err(|cause| {
+                CoreError::caused_by("Could not create the tablebases folder.", cause)
+            })?;
         let present = self.present().await;
         let total: u64 = self.inner.files.iter().map(|file| file.bytes).sum();
         let mut received = 0;
@@ -377,7 +384,7 @@ impl Tablebases {
         outcome?;
         tokio::fs::rename(&part, &path)
             .await
-            .map_err(|cause| CoreError::wrap("Could not keep a tablebase file.", cause))
+            .map_err(|cause| CoreError::caused_by("Could not keep a tablebase file.", cause))
     }
 
     async fn write(
@@ -401,18 +408,18 @@ impl Tablebases {
             download::open(client, || client.get(&url), limits, token, usage, &WORDING).await?;
         let mut out = tokio::fs::File::create(part)
             .await
-            .map_err(|cause| CoreError::wrap("Could not save a tablebase file.", cause))?;
+            .map_err(|cause| CoreError::caused_by("Could not save a tablebase file.", cause))?;
         let mut hash = Sha256::new();
         while let Some(chunk) = body.next().await? {
             hash.update(&chunk);
             out.write_all(&chunk)
                 .await
-                .map_err(|cause| CoreError::wrap("Could not save a tablebase file.", cause))?;
+                .map_err(|cause| CoreError::caused_by("Could not save a tablebase file.", cause))?;
             tell(chunk.len() as u64);
         }
         out.flush()
             .await
-            .map_err(|cause| CoreError::wrap("Could not save a tablebase file.", cause))?;
+            .map_err(|cause| CoreError::caused_by("Could not save a tablebase file.", cause))?;
         if body.received() != file.bytes || kchess_delta::hex(&hash.finalize()) != file.sha256 {
             return Err(CoreError::new(MISMATCH));
         }

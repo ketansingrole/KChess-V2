@@ -144,7 +144,7 @@ pub(crate) struct TreeBuilder {
 }
 
 fn io(error: std::io::Error) -> CoreError {
-    CoreError::wrap("Could not write the opening tree.", error)
+    CoreError::caused_by("Could not write the opening tree.", error)
 }
 
 impl TreeBuilder {

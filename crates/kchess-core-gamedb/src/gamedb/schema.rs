@@ -157,7 +157,7 @@ const NEWER: &str = "This database was written by a newer KChess. Update KChess 
 
 fn opened(path: &Path, flags: OpenFlags) -> Result<Connection> {
     let db = Connection::open_with_flags(path, flags)
-        .map_err(|e| CoreError::wrap("Could not open the game database.", e))?;
+        .map_err(|e| CoreError::caused_by("Could not open the game database.", e))?;
     db.execute_batch("PRAGMA busy_timeout = 5000;").sql()?;
     Ok(db)
 }
@@ -280,7 +280,7 @@ fn player_column(db: &Connection) -> Result<&'static str> {
 /// repeats.
 pub(crate) fn set_player(db: &Connection, player: &PlayerGames) -> Result<()> {
     let text = serde_json::to_string(player)
-        .map_err(|e| CoreError::wrap("Could not record the player's download.", e))?;
+        .map_err(|e| CoreError::caused_by("Could not record the player's download.", e))?;
     db.execute("UPDATE meta SET player = ?1 WHERE id = 1", [text])
         .sql()?;
     Ok(())

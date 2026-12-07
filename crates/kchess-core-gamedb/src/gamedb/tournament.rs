@@ -49,7 +49,7 @@ impl GameDbService {
             let id = target_id;
             let inner = &self.inner;
             std::fs::create_dir_all(&inner.dir)
-                .map_err(|e| CoreError::wrap("Could not create the databases folder.", e))?;
+                .map_err(|e| CoreError::caused_by("Could not create the databases folder.", e))?;
             let partial = Partial(inner.dir.join(format!("{id}.pgn.partial")));
             let file = File::create(&partial.0).map_err(Sink::saved)?;
             let mut reporter = Reporter::new(&inner.host, &id, &running.cancel);

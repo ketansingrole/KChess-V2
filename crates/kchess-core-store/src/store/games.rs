@@ -68,7 +68,8 @@ pub(crate) fn default_settings() -> Settings {
 }
 
 pub fn as_json<T: Serialize>(value: T) -> Result<Value> {
-    serde_json::to_value(value).map_err(|cause| CoreError::wrap("Could not save the game.", cause))
+    serde_json::to_value(value)
+        .map_err(|cause| CoreError::caused_by("Could not save the game.", cause))
 }
 
 /// A legacy token that could not be sealed again: the token goes, the account and games stay.

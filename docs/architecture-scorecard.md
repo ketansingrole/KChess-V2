@@ -14,7 +14,7 @@ they scored the same dimension, the row gives both.
 | Layering and dependency direction | 9 | 9.5 | 9.5 |
 | Modularity and cohesion | 8.5 | 9 | 9.5 |
 | Coupling and API surface | 9.5 | 9.5 | 9.5 |
-| Error handling | 9 | 9.5 | 9.5 |
+| Error handling | 9.5 | 9.5 | 9.5 |
 | Concurrency and async | 9.5 | 9 | 9.5 |
 | Testability and test architecture | 9 | 9 | 9.5 |
 | Contracts and wire design | 9 | — | 9.5 |
@@ -42,7 +42,8 @@ measurements (the morning's scores, at 332918d: 9/9, 8.5/8.5, 8/9.5, 9/9.5, 9/8.
 - Every shipped root denies `unwrap` and `expect`, the app's `main` included, and holds functions
   to 100 lines (`too_many_lines`), xtask included (#845).
 - A failure's message is for the person and its `detail` for the log (`CoreError`); no code
-  branches on our own error text. The GPUI rules, a failure dropped, an update ignored and an
+  branches on our own error text. A `CoreError` keeps the error behind it in the process
+  (`source()`), and its `detail` writes out the whole chain for the log and other processes. The GPUI rules, a failure dropped, an update ignored and an
   answer written back unguarded are lints over the syntax (`tooling/xtask/src/gpui_lints.rs`).
 - Each policy times its cooldowns on its own runtime's clock, so a cooldown lasts its time
   whichever runtime runs it (#872, #881); the simulation found the bug, with its seed kept.
@@ -78,10 +79,6 @@ Largest gain first in each row.
 - The chat test's race is fixed (#843); Stress must now be green for several nights.
 - 292 detached tasks: each is held by the `unguarded_answer` lint, but a superseded load is
   ignored rather than cancelled.
-
-### Error handling (core 9)
-
-- `CoreError::detail` is flattened text with no `source()` chain.
 
 ### Contracts (9)
 
