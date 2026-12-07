@@ -76,9 +76,9 @@ pub const APPIMAGE_RUNTIME: Pin = Pin {
 pub const FAIRY_STOCKFISH: Pin = Pin {
     name: "Fairy-Stockfish",
     repo: "fairy-stockfish/Fairy-Stockfish",
-    version: "ac4564824deed7fd0ea3eb1dcc7b50b91907d1c5",
+    version: "4779441312a5ddfbee5e340ce46a6b95d23cd421",
     file: "Fairy-Stockfish.tar.gz",
-    sha256: "8994ba141cae9c164f2bb33f63a6d44973359c33af382d12ded9e74c6def48b7",
+    sha256: "82cdabd255275fb8b948d92052cf200980d415ddb5ce8a1fade16c510f93ca3a",
     source: Source::Commit { branch: "master" },
 };
 
@@ -114,17 +114,17 @@ pub const VOSK_WINDOWS_X64: Pin = Pin {
 pub const ASC_MACOS_ARM64: Pin = Pin {
     name: "asc for Apple silicon",
     repo: "rorkai/App-Store-Connect-CLI",
-    version: "7.9.0",
-    file: "asc_7.9.0_macOS_arm64",
-    sha256: "d7bd97ba03667244e13f282a54a8330884032d58e450b5b3d93f400bd373e74c",
+    version: "7.15.0",
+    file: "asc_7.15.0_macOS_arm64",
+    sha256: "57129a4f2f6fb9131e8266fb3a7aafadc370452708715e5fd83a334f77c98673",
     source: Source::Release,
 };
 pub const ASC_MACOS_X64: Pin = Pin {
     name: "asc for Intel Macs",
     repo: "rorkai/App-Store-Connect-CLI",
-    version: "7.9.0",
-    file: "asc_7.9.0_macOS_amd64",
-    sha256: "bb3a6079b3b4e7986c0560d0971e1d56059874f98fd604dbcaaf2fba55bb562b",
+    version: "7.15.0",
+    file: "asc_7.15.0_macOS_amd64",
+    sha256: "c48a671a2d3d4ca809bcc29fbc276c04b4d11ea039580d877e3842af8e6ba839",
     source: Source::Release,
 };
 
