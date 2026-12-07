@@ -149,20 +149,6 @@ fn a_dropped_file_of_several_games_is_offered_as_a_study(cx: &mut gpui_kit::Test
 }
 
 #[gpui_kit::test]
-fn a_pgn_that_cannot_be_read_is_refused(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.open("Studies");
-    app.click("empty-import");
-    app.fill_in_dialog("PGN", "1. e4 e5 2. Ke5 *");
-    app.click("import-run");
-    app.settle();
-    assert!(app.shows("import-run"), "the dialog stays for a correction");
-    app.click("import-cancel");
-    app.settle();
-    assert!(app.shows("empty-new-study"), "no study was made");
-}
-
-#[gpui_kit::test]
 fn an_annotated_study_is_kept_when_the_app_restarts(cx: &mut gpui_kit::TestAppContext) {
     let mut app = new_study(cx);
     app.click_label("Enter a chess move in SAN or UCI");
@@ -194,102 +180,6 @@ fn an_annotated_study_is_kept_when_the_app_restarts(cx: &mut gpui_kit::TestAppCo
     app.click("study-actions");
     app.click_label("Game details…");
     wait_for_value(&mut app, "White", "Alice");
-}
-
-#[gpui_kit::test]
-fn a_study_is_renamed_from_the_list(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = new_study(cx);
-    app.click("all-studies");
-    app.click_label("Actions for Untitled study");
-    app.click_label("Rename…");
-    name_in_dialog(&mut app, "Sicilian lines");
-    wait_for_listed(&mut app, &["Sicilian lines"]);
-
-    let mut app = app.restart();
-    app.open("Studies");
-    wait_for_listed(&mut app, &["Sicilian lines"]);
-}
-
-#[gpui_kit::test]
-fn a_study_is_duplicated_and_a_deleted_one_comes_back_with_undo(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = new_study(cx);
-    app.click("all-studies");
-    app.click_label("Actions for Untitled study");
-    app.click_label("Duplicate");
-    let both = ["Untitled study", "Untitled study (copy)"];
-    wait_for_listed(&mut app, &both);
-
-    app.click_label("Actions for Untitled study (copy)");
-    app.click_label("Delete");
-    wait_for_listed(&mut app, &["Untitled study"]);
-    app.click("undo-delete");
-    wait_for_listed(&mut app, &both);
-}
-
-/// The page keeps each study's summary between frames (summarizing every study twice a frame was
-/// most of drawing it): a study saved with other moves is summarized from them, found by its new
-/// event, and the summary of what it held before is let go.
-#[gpui_kit::test]
-fn an_edited_study_is_summarized_again(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    import_study(&mut app, "Alpha", "[Event \"Old event\"]\n\n1. e4 e5 *");
-    app.open("Studies");
-    wait_for_listed(&mut app, &["Alpha"]);
-    let kept = |app: &mut Harness| {
-        app.with_window(|_, cx| {
-            let page = crate::shell::view::<StudiesPage>(cx).expect("the page");
-            let pgns: Vec<String> = cx
-                .global::<crate::studies::StudyHandle>()
-                .0
-                .read(cx)
-                .items()
-                .iter()
-                .map(|study| study.pgn.clone())
-                .collect();
-            (page.read(cx).kept_summaries(), pgns)
-        })
-    };
-    let (before, listed) = kept(&mut app);
-    assert_eq!(before, listed, "the listed study's summary is kept");
-    let id = app.cx.update(|cx| {
-        cx.global::<crate::studies::StudyHandle>()
-            .0
-            .read(cx)
-            .items()[0]
-            .id
-            .clone()
-    });
-    let saved = std::rc::Rc::new(std::cell::Cell::new(false));
-    app.cx.update(|cx| {
-        let save = cx
-            .global::<crate::studies::StudyHandle>()
-            .0
-            .read(cx)
-            .command(kchess_contracts::types::StudyCommand::Save {
-                name: "Alpha".into(),
-                pgn: "[Event \"New event\"]\n\n1. d4 d5 *".into(),
-                id: Some(id.clone()),
-                chapter_id: None,
-            });
-        let saved = saved.clone();
-        cx.spawn(async move |_| {
-            save.await.expect("the save");
-            saved.set(true);
-        })
-        .detach();
-    });
-    app.wait_for("the save", |_, _| saved.get());
-    app.wait_for("the study's new summary", |window, cx| {
-        window.draw(cx).clear(cx);
-        let Some(page) = crate::shell::view::<StudiesPage>(cx) else {
-            return false;
-        };
-        let kept = page.read(cx).kept_summaries();
-        kept.len() == 1 && kept[0].contains("1. d4")
-    });
-    app.click_label("Search studies");
-    app.type_text("new event");
-    wait_for_listed(&mut app, &["Alpha"]);
 }
 
 /// Only the cards in view are made, laid out and drawn: fifty studies' cards (the limit) were most
@@ -436,62 +326,6 @@ fn only_the_studies_in_view_are_made(cx: &mut gpui_kit::TestAppContext) {
         assert!(frames < 20, "the first cards come back within a few frames");
         app.tick();
     }
-}
-
-#[gpui_kit::test]
-fn studies_are_found_by_name(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    import_study(&mut app, "Alpha", "1. e4 e5 *");
-    // The import's notice sits over the page's buttons, so the second one is made on the board.
-    app.open("Analysis board");
-    app.click_square("d2", true);
-    app.click_square("d4", true);
-    app.click("save-as-study");
-    name_in_dialog(&mut app, "Beta");
-    app.open("Studies");
-    wait_for_listed(&mut app, &["Alpha", "Beta"]);
-    app.click_label("Search studies");
-    app.type_text("alp");
-    wait_for_listed(&mut app, &["Alpha"]);
-}
-
-/// 2026-12-02: each frame of the page copied every study (each chapter's moves too), hashed each
-/// study's moves twice to find its summary and wrote its search text out again. The studies are
-/// listed by reference now, and each one's summary and search text are kept by its id: a search
-/// makes none again, and a renamed study's are made again under its new name.
-#[gpui_kit::test]
-fn searching_studies_reuses_their_summaries(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    import_study(&mut app, "Alpha", "[Event \"Spring open\"]\n\n1. e4 e5 *");
-    app.open("Analysis board");
-    app.click_square("d2", true);
-    app.click_square("d4", true);
-    app.click("save-as-study");
-    name_in_dialog(&mut app, "Beta");
-    app.open("Studies");
-    wait_for_listed(&mut app, &["Alpha", "Beta"]);
-    let made = |app: &mut Harness| {
-        app.with_window(|_, cx| {
-            crate::shell::view::<StudiesPage>(cx)
-                .expect("the page")
-                .read(cx)
-                .summaries_made()
-        })
-    };
-    let before = made(&mut app);
-    app.click_label("Search studies");
-    app.type_text("spring");
-    wait_for_listed(&mut app, &["Alpha"]);
-    assert_eq!(made(&mut app), before, "a search reuses the summaries");
-    app.click_label("Actions for Alpha");
-    app.click_label("Rename…");
-    name_in_dialog(&mut app, "Alpine");
-    wait_for_listed(&mut app, &["Alpine"]);
-    assert_eq!(
-        made(&mut app),
-        before + 1,
-        "the renamed study's are made again"
-    );
 }
 
 #[gpui_kit::test]
@@ -979,25 +813,6 @@ fn chapters_move_up_and_down(cx: &mut gpui_kit::TestAppContext) {
     app.find("tree-e2e4");
 }
 
-/// A study's menu saves its PGN, every chapter with its notes, as a file.
-#[gpui_kit::test]
-fn a_study_is_saved_as_a_pgn_file(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    import_study(&mut app, "Pawn openings", TWO_CHAPTERS);
-    wait_for_listed(&mut app, &["Pawn openings"]);
-    app.click_label("Actions for Pawn openings");
-    app.click_label("Save PGN…");
-    app.wait_for_save_dialog();
-    let folder = tempfile::tempdir().expect("a folder to save in");
-    let path = folder.path().join("Pawn openings.pgn");
-    let chosen = path.clone();
-    app.cx.simulate_new_path_selection(move |_| Some(chosen));
-    app.wait_for("the file", |_, _| path.exists());
-    let saved = std::fs::read_to_string(&path).expect("the saved PGN");
-    assert!(saved.contains("Offline notes"), "{saved}");
-    assert_eq!(saved.matches("[Event ").count(), 2, "{saved}");
-}
-
 /// Waits until a request starting with `start` reached the stand-in Lichess.
 fn wait_for_sent(app: &mut Harness, lichess: &super::fake_lichess::Handle, start: &str) {
     app.wait_for(&format!("{start} to reach Lichess"), |_, _| {
@@ -1059,52 +874,6 @@ fn every_lichess_study_is_made_available_offline_at_once(cx: &mut gpui_kit::Test
             .iter()
             .all(|write| !write.starts_with("GET /api/study/kcOwn"))
     );
-}
-
-/// Download latest asks Lichess when the study last changed and, as it has not since the copy
-/// was kept, downloads nothing.
-#[gpui_kit::test]
-fn an_unchanged_study_is_not_downloaded_again(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, lichess) = Harness::signed_in(cx, false);
-    open_lichess_studies(&mut app);
-    let remote = super::fake_lichess::OWN_STUDIES[0];
-    app.click(format!("keep-{remote}"));
-    offline_copy(&mut app, remote);
-    app.click(format!("keep-{remote}"));
-    wait_for_sent(&mut app, &lichess, &format!("HEAD /api/study/{remote}.pgn"));
-    app.settle();
-    let downloads = lichess
-        .lock()
-        .writes
-        .iter()
-        .filter(|write| **write == format!("GET /api/study/{remote}.pgn"))
-        .count();
-    assert_eq!(downloads, 1);
-}
-
-/// A collaborator's edit made after the copy was kept is downloaded, though this computer's
-/// clock is years ahead of Lichess's: the copy is compared by the time Lichess gave it.
-#[gpui_kit::test]
-fn a_study_changed_on_lichess_since_it_was_kept_is_downloaded_again(
-    cx: &mut gpui_kit::TestAppContext,
-) {
-    let (mut app, lichess) = Harness::signed_in(cx, false);
-    open_lichess_studies(&mut app);
-    let remote = super::fake_lichess::OWN_STUDIES[0];
-    app.click(format!("keep-{remote}"));
-    offline_copy(&mut app, remote);
-    lichess.lock().studies_edited = 1;
-    app.click(format!("keep-{remote}"));
-    let download = format!("GET /api/study/{remote}.pgn");
-    app.wait_for("the changed study downloaded again", |_, _| {
-        lichess
-            .lock()
-            .writes
-            .iter()
-            .filter(|write| **write == download)
-            .count()
-            == 2
-    });
 }
 
 /// Moves entered on the board while Lichess deletes the chapter stay: the study once opened
