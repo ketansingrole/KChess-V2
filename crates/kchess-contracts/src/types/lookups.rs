@@ -15,6 +15,61 @@ pub use kchess_domain::perf::{SPEEDS, Speed};
 
 union!(#[doc = "Whether play is rated or casual."] LookupMode { Rated = "rated", Casual = "casual" });
 
+union!(
+    /// A tablebase's verdict on a position for the side to move, by the name Lichess's tablebase
+    /// gives it. A `cursed-win` is a win the fifty-move rule makes a draw, a `blessed-loss` the
+    /// loss it saves; `maybe-` and `syzygy-` verdicts are uncertain about that rule.
+    TablebaseCategory {
+        Win = "win",
+        Unknown = "unknown",
+        SyzygyWin = "syzygy-win",
+        MaybeWin = "maybe-win",
+        CursedWin = "cursed-win",
+        Draw = "draw",
+        BlessedLoss = "blessed-loss",
+        MaybeLoss = "maybe-loss",
+        SyzygyLoss = "syzygy-loss",
+        Loss = "loss",
+    }
+);
+
+impl TablebaseCategory {
+    /// The same verdict seen by the other side: a win is their loss, a cursed win their blessed
+    /// loss.
+    pub const fn for_opponent(self) -> TablebaseCategory {
+        use TablebaseCategory::*;
+        match self {
+            Win => Loss,
+            SyzygyWin => SyzygyLoss,
+            MaybeWin => MaybeLoss,
+            CursedWin => BlessedLoss,
+            BlessedLoss => CursedWin,
+            MaybeLoss => MaybeWin,
+            SyzygyLoss => SyzygyWin,
+            Loss => Win,
+            Unknown => Unknown,
+            Draw => Draw,
+        }
+    }
+
+    /// How it reads in a sentence: "cursed win".
+    pub const fn label(self) -> &'static str {
+        use TablebaseCategory::*;
+        match self {
+            Win => "win",
+            Unknown => "unknown",
+            SyzygyWin => "syzygy win",
+            MaybeWin => "maybe win",
+            CursedWin => "cursed win",
+            Draw => "draw",
+            BlessedLoss => "blessed loss",
+            MaybeLoss => "maybe loss",
+            SyzygyLoss => "syzygy loss",
+            Loss => "loss",
+        }
+    }
+}
+
 /// Filters of the opening explorer; each database uses the ones it understands.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -95,9 +150,9 @@ pub struct LookupMove {
     pub draws: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub black: Option<i64>,
-    /// Tablebase: the move's outcome (`win`, `syzygy-loss`, …).
+    /// Tablebase: the move's outcome for the side to move after it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub category: Option<String>,
+    pub category: Option<TablebaseCategory>,
     /// Tablebase: absent for a database move, null when the tablebase gives no distance.
     #[serde(
         default,
@@ -121,7 +176,7 @@ pub struct SavedLookup {
     pub opening: Option<String>,
     /// Tablebase: the position's outcome.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub category: Option<String>,
+    pub category: Option<TablebaseCategory>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -202,4 +257,50 @@ pub struct PopularityMonth {
     pub month: String,
     pub share: f64,
     pub games: i64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every verdict reads and writes as the text Lichess's tablebase gives it, and a saved
+    /// lookup's JSON is unchanged; a verdict it does not give is refused, as the reader always
+    /// refused it.
+    #[test]
+    fn a_tablebase_category_keeps_its_text() {
+        let texts = [
+            (TablebaseCategory::Win, "win"),
+            (TablebaseCategory::Unknown, "unknown"),
+            (TablebaseCategory::SyzygyWin, "syzygy-win"),
+            (TablebaseCategory::MaybeWin, "maybe-win"),
+            (TablebaseCategory::CursedWin, "cursed-win"),
+            (TablebaseCategory::Draw, "draw"),
+            (TablebaseCategory::BlessedLoss, "blessed-loss"),
+            (TablebaseCategory::MaybeLoss, "maybe-loss"),
+            (TablebaseCategory::SyzygyLoss, "syzygy-loss"),
+            (TablebaseCategory::Loss, "loss"),
+        ];
+        assert_eq!(texts.len(), TablebaseCategory::ALL.len());
+        for (category, text) in texts {
+            let json = format!("\"{text}\"");
+            assert_eq!(serde_json::to_string(&category).unwrap(), json);
+            assert_eq!(
+                serde_json::from_str::<TablebaseCategory>(&json).unwrap(),
+                category
+            );
+            assert_eq!(category.for_opponent().for_opponent(), category);
+            assert_eq!(category.label(), text.replace('-', " "));
+        }
+        assert!(serde_json::from_str::<TablebaseCategory>("\"won\"").is_err());
+
+        let saved = serde_json::json!({
+            "kind": "tablebase", "fen": "8/8/8/8/8/8/1k6/R3K3 w - - 0 1", "fetchedAt": 1,
+            "category": "cursed-win", "dtz": 101,
+            "moves": [{ "uci": "a1a2", "san": "Rxa2", "category": "blessed-loss", "dtz": null }],
+        });
+        let read: SavedLookup = serde_json::from_value(saved.clone()).unwrap();
+        assert_eq!(read.category, Some(TablebaseCategory::CursedWin));
+        assert_eq!(read.moves[0].category, Some(TablebaseCategory::BlessedLoss));
+        assert_eq!(serde_json::to_value(&read).unwrap(), saved);
+    }
 }

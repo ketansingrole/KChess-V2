@@ -12,23 +12,15 @@ struct TileGrid<'a> {
 }
 
 /// A tablebase result in words, from the side to move's view or (`opponent`) the other's.
-pub(super) fn category(value: &str, opponent: bool) -> String {
-    let value = if opponent {
-        value
-            .split('-')
-            .map(|part| match part {
-                "win" => "loss",
-                "loss" => "win",
-                "blessed" => "cursed",
-                "cursed" => "blessed",
-                other => other,
-            })
-            .collect::<Vec<_>>()
-            .join("-")
-    } else {
-        value.to_string()
-    };
-    value.replace('-', " ")
+pub(super) fn category(value: Option<TablebaseCategory>, opponent: bool) -> &'static str {
+    value.map_or("", |value| {
+        if opponent {
+            value.for_opponent()
+        } else {
+            value
+        }
+        .label()
+    })
 }
 
 fn count(n: Option<i64>) -> u64 {
@@ -389,7 +381,7 @@ impl PositionExplorer {
                     .when(tablebase, |row| {
                         row.child(div().text_size(px(12.)).child(format!(
                             "{} for the current player",
-                            category(entry.category.as_deref().unwrap_or_default(), true)
+                            category(entry.category, true)
                         )))
                     })
             }))

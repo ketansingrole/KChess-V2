@@ -12,7 +12,9 @@ use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
-use kchess_contracts::types::{RunKind, RunSummary, YourEndgame, YourEndgames};
+use kchess_contracts::types::{
+    EndgameGoal, RunKind, RunSummary, SlippedTo, YourEndgame, YourEndgames,
+};
 use kchess_ui_app::runs::Records;
 
 use super::endgame_drills::{EndgameDrills, GROUPS};
@@ -22,6 +24,7 @@ use crate::theme::{Palette, radii, tint};
 use crate::widgets;
 use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
+use kchess_domain::color::Color;
 use kchess_ui::icon;
 use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, side_padding};
 
@@ -90,18 +93,26 @@ fn course_icon(id: &str) -> Icon {
 /// numbers its games afresh, so a game's id there would hand this drill's runs (finished, and
 /// when it is due again) to another game's endgame, or to none.
 pub(crate) fn your_drill(endgame: &YourEndgame) -> Drill {
-    let dots = if endgame.side == "white" { "." } else { "..." };
-    let outcome = match (endgame.goal.as_str(), endgame.became.as_str()) {
-        ("win", "draw") => "only draws",
+    let dots = if endgame.side == Color::White {
+        "."
+    } else {
+        "..."
+    };
+    let outcome = match (endgame.goal, endgame.became) {
+        (EndgameGoal::Win, SlippedTo::Draw) => "only draws",
         _ => "loses",
     };
     Drill {
         id: format!("own:{}", endgame.fen),
         title: endgame.material.clone(),
-        group: if endgame.goal == "win" { WINS } else { DRAWS }.to_string(),
+        group: match endgame.goal {
+            EndgameGoal::Win => WINS,
+            EndgameGoal::Draw => DRAWS,
+        }
+        .to_string(),
         fen: endgame.fen.clone(),
-        player: endgame.side.clone(),
-        goal: endgame.goal.clone(),
+        player: endgame.side,
+        goal: endgame.goal,
         level: endgame.date.clone().unwrap_or_default(),
         idea: format!(
             "Against {} you played {}{dots} {} here, which {outcome}.",
@@ -738,10 +749,10 @@ mod tests {
         let endgame = YourEndgame {
             game: "41".into(),
             fen: "8/8/8/8/8/8/1k6/R3K3 w - - 0 1".into(),
-            side: "white".into(),
-            goal: "win".into(),
+            side: kchess_domain::color::Color::White,
+            goal: kchess_contracts::types::EndgameGoal::Win,
             san: "Ra2+".into(),
-            became: "draw".into(),
+            became: kchess_contracts::types::SlippedTo::Draw,
             material: "KR vs K".into(),
             number: 1,
             opponent: "Bob".into(),

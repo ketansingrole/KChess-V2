@@ -8,6 +8,7 @@ use shakmaty_syzygy::Tablebase;
 
 use super::outcome;
 use kchess_contracts::error::{CoreError, Result};
+use kchess_contracts::types::{EndgameGoal, SlippedTo};
 
 /// The pieces of `pos`, `color`'s first: "KRP vs KR".
 pub fn material(pos: &Chess, color: Color) -> String {
@@ -43,9 +44,9 @@ pub struct Slip {
     /// The position before it.
     pub pos: Chess,
     pub played: Move,
-    /// "win" or "draw", and what it became: "draw" or "loss".
-    pub goal: &'static str,
-    pub became: &'static str,
+    /// What the position held, and what it became after the move.
+    pub goal: EndgameGoal,
+    pub became: SlippedTo,
 }
 
 impl Slip {
@@ -82,9 +83,9 @@ pub fn scan(
                 after.play_unchecked(*m);
                 // After your move it is the opponent's turn: their outcome, turned round.
                 let slipped = match (before, judge(&after)?.map(|theirs| -theirs)) {
-                    (Some(2), Some(-2)) => Some(("win", "loss")),
-                    (Some(2), Some(now)) if now <= 0 => Some(("win", "draw")),
-                    (Some(0), Some(-2)) => Some(("draw", "loss")),
+                    (Some(2), Some(-2)) => Some((EndgameGoal::Win, SlippedTo::Loss)),
+                    (Some(2), Some(now)) if now <= 0 => Some((EndgameGoal::Win, SlippedTo::Draw)),
+                    (Some(0), Some(-2)) => Some((EndgameGoal::Draw, SlippedTo::Loss)),
                     _ => None,
                 };
                 if let Some((goal, became)) = slipped {

@@ -14,7 +14,7 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::check::LibraryId;
 use kchess_contracts::types::{
-    Drill, InsightsQuery, MissedTactic, MistakeGame, ProfileArea, Puzzle, ReviewSide,
+    Drill, InsightsQuery, Judgment, MissedTactic, MistakeGame, ProfileArea, Puzzle, ReviewSide,
 };
 
 use crate::core::AppCore;
@@ -69,16 +69,16 @@ fn title(game: &MistakeGame) -> String {
 
 /// How many of a game's drills have each judgment.
 fn judgment_counts(items: &[&Drill]) -> Vec<(&'static str, String)> {
-    let count = |judgment: &str| {
+    let count = |judgment: Judgment| {
         items
             .iter()
             .filter(|item| item.judgment == judgment)
             .count() as u32
     };
     crate::reviews::judgment_counts(&ReviewSide {
-        blunder: count("blunder"),
-        mistake: count("mistake"),
-        inaccuracy: count("inaccuracy"),
+        blunder: count(Judgment::Blunder),
+        mistake: count(Judgment::Mistake),
+        inaccuracy: count(Judgment::Inaccuracy),
         ..ReviewSide::default()
     })
 }

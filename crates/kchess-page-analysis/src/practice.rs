@@ -9,7 +9,7 @@ use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::calls;
 use kchess_contracts::check::LibraryId;
-use kchess_contracts::types::Drill;
+use kchess_contracts::types::{Drill, Judgment, Named};
 use kchess_domain::variant::Variant;
 use shakmaty::{Color, Square};
 
@@ -134,7 +134,7 @@ impl AnalysisPage {
     }
 
     /// The move played instead: its numbered SAN, its label and who played it.
-    fn played(&self) -> Option<(String, String, String, Color)> {
+    fn played(&self) -> Option<(String, String, Named<Judgment>, Color)> {
         let (ply, item) = self.practice.as_ref()?.current()?;
         let uci = self.mainline().get(*ply)?.clone();
         let fen = item.fen.as_str();
@@ -417,7 +417,7 @@ impl AnalysisPage {
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         let played = self.played().map(|(_, label, judgment, color)| {
-            let (_, glyph, tone) = classification_look(&judgment, palette.dark);
+            let (_, glyph, tone) = classification_look(judgment.as_str(), palette.dark);
             let mover = if player == Some(color) {
                 "You".to_string()
             } else {
@@ -437,7 +437,11 @@ impl AnalysisPage {
                 )
                 .child(format!(
                     ", {} {}.",
-                    if judgment == "inaccuracy" { "an" } else { "a" },
+                    if judgment == Judgment::Inaccuracy {
+                        "an"
+                    } else {
+                        "a"
+                    },
                     judgment
                 ))
                 .into_any_element()

@@ -192,7 +192,7 @@ pub(super) async fn run_job(
         return Ok(());
     }
     if let Some(variant) = job.variant {
-        review.variant = Some(variant.as_str().to_string());
+        review.variant = Some(variant.into());
     }
     let target = open_engine(s, &settings.engine_path, job.variant, &job.cancelled).await?;
     if review.engine.as_deref() != Some(target.key.as_str()) {

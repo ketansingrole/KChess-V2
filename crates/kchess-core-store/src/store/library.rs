@@ -4,8 +4,9 @@
 
 use kchess_contracts::types::{
     BroadcastAlert, ClearedMisses, Drill, InsightsQuery, JoinedTournament, Judgment, Keyed,
-    MissedTactic, MistakeGame, MistakesAdded, PlayedGame, RepertoireMisses, RepertoireSchedule,
-    SessionDocument, SessionKind, StoredReview, StudyCommand, StudyCommandResult, TournamentSystem,
+    MissedTactic, MistakeGame, MistakesAdded, Named, PlayedGame, RepertoireMisses,
+    RepertoireSchedule, SessionDocument, SessionKind, StoredReview, StudyCommand,
+    StudyCommandResult, TournamentSystem,
 };
 use kchess_domain::color::Color;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -313,10 +314,7 @@ fn drills_from(
     now: f64,
 ) -> Result<Found> {
     // A variant game's drills are played by its rules (Fairy-Stockfish reviewed it).
-    let variant = review
-        .variant
-        .as_deref()
-        .and_then(kchess_domain::variant::Variant::from_key);
+    let variant = review.variant.as_ref().and_then(Named::known);
     let replay = |fen: &str, moves: &[String]| match variant {
         Some(variant) => kchess_domain::replay::replay_positions_in(variant, fen, moves),
         None => kchess_domain::replay::replay_positions(fen, moves),
@@ -376,7 +374,7 @@ fn drills_from(
             id,
             fen: position,
             solution,
-            judgment: judgment.as_str().to_string(),
+            judgment: judgment.into(),
             due_at: whole(now),
             streak: 0.into(),
             attempts: 0.into(),

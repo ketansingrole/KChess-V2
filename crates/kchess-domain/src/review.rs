@@ -333,9 +333,10 @@ impl<'a> Review<'a> {
         });
         Review {
             fen: &review.fen,
-            variant: match review.variant.as_deref() {
-                None | Some("") => Some(Variant::Standard),
-                Some(key) => Variant::from_key(key),
+            variant: match &review.variant {
+                None => Some(Variant::Standard),
+                Some(variant) if variant.as_str().is_empty() => Some(Variant::Standard),
+                Some(variant) => variant.known(),
             },
             moves: review.moves.iter().map(String::as_str).collect(),
             lichess: review.source == ReviewSource::Lichess,

@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::sync::atomic::AtomicBool;
 
-use kchess_contracts::types::ReviewSource;
+use kchess_contracts::types::{Named, ReviewSource};
 use kchess_domain::replay::replay_positions_in;
 use kchess_domain::variant::Variant;
 
@@ -86,7 +86,7 @@ pub(super) fn empty_review(job: &Job) -> StoredReview {
         game_id: job.game_id.clone(),
         judgments: None,
         accuracy: None,
-        variant: job.variant.map(|variant| variant.as_str().to_string()),
+        variant: job.variant.map(Named::from),
         rest: kchess_domain::records::review::Unread::default(),
     }
 }
