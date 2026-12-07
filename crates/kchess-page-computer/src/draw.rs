@@ -279,6 +279,12 @@ impl ComputerPage {
             ))
     }
 
+    /// Whether `color`'s clock is lit as the one running: the live game's side to move's,
+    /// whichever move is looked back at, as the times it shows are the time left now.
+    pub(crate) fn clock_lit(&self, color: Color) -> bool {
+        self.game.result().is_none() && self.game.timed() && self.game.board().turn() == color
+    }
+
     /// The board between the players' lines, with the voice bar and the move box's message.
     fn render_board_column(
         &self,
@@ -304,7 +310,7 @@ impl ComputerPage {
             self.render_opponent_identity(turn, &fen, palette, cx),
             None,
             self.clock_text(!user).map(|text| {
-                widgets::clock(text, live && turn != user && !untimed, palette).into_any_element()
+                widgets::clock(text, self.clock_lit(!user), palette).into_any_element()
             }),
         );
         let entry = widgets::move_entry(&self.moves.input, interactive, palette);
@@ -342,9 +348,8 @@ impl ComputerPage {
                     palette,
                 )),
             Some(widgets::move_row(entry, voice)),
-            self.clock_text(user).map(|text| {
-                widgets::clock(text, live && turn == user && !untimed, palette).into_any_element()
-            }),
+            self.clock_text(user)
+                .map(|text| widgets::clock(text, self.clock_lit(user), palette).into_any_element()),
         );
         // The lines stay with their sides when the board turns.
         let (top, bottom) = if self.flipped {
