@@ -2,15 +2,13 @@
 //! come from; a due position solved on the board, with a hint, scheduled again by the core; a
 //! wrong answer; and a load that fails.
 
-use std::rc::Rc;
-
 use kchess_contracts::calls;
 use kchess_contracts::types::{Account, AppData, Drill, MistakeGame};
-use kchess_ui_board::analysis::Analysis;
+use kchess_ui_board::testing::{Opened, RecordingBoard};
 use kchess_ui_nav::page::PageView as _;
 use serde_json::json;
 
-use super::{Board, Practice, open};
+use super::{Practice, open};
 use crate::Tab;
 use crate::mistakes::MistakeAction;
 
@@ -112,9 +110,7 @@ fn the_overview_lists_what_is_due_and_the_games(cx: &mut gpui_kit::TestAppContex
         ],
         games,
     );
-    let board = Board::default();
-    let analysis = board.clone();
-    page.in_window(move |_, cx| cx.set_global(Analysis(Rc::new(analysis))));
+    let board = page.in_window(|_, cx| RecordingBoard::install(cx));
     assert!(page.enabled("practice-due"));
     assert_eq!(
         page.mistake_actions(),
@@ -131,7 +127,13 @@ fn the_overview_lists_what_is_due_and_the_games(cx: &mut gpui_kit::TestAppContex
     assert!(label.starts_with("Practice vs Rival 0, "), "{label}");
 
     page.click("practise-game-0");
-    assert_eq!(*board.0.borrow(), ["practise g0 3"]);
+    assert_eq!(
+        *board.opened(),
+        [Opened::Practise {
+            game: "g0".into(),
+            items: 3,
+        }]
+    );
     page.click("mistakes-insights");
     assert_eq!(page.opened(), ["Insights"]);
 }

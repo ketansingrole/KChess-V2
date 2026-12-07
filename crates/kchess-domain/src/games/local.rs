@@ -101,12 +101,16 @@ impl LocalGame {
         })
     }
 
-    /// A game from a saved session, or a new one; a session on an illegal setup is refused.
+    /// A game from a saved session, or a new one; a session on an illegal setup is refused. It
+    /// goes on from its last legal move: the moves from one the rules refuse were kept, never
+    /// played, and every move after them was refused too, so the game could not go on.
     pub fn resume(saved: Option<Saved>, now: f64) -> Result<LocalGame, String> {
-        LocalGame::new(
-            State::from_saved(saved.unwrap_or_default()),
-            Runtime { turn_started: now },
-        )
+        let mut state = State::from_saved(saved.unwrap_or_default());
+        let played = Board::new(state.setup.clone(), state.moves.clone())?
+            .sans()
+            .len();
+        state.moves.truncate(played);
+        LocalGame::new(state, Runtime { turn_started: now })
     }
 
     /// The game's start.
