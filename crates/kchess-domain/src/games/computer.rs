@@ -280,12 +280,19 @@ impl ComputerGame {
         })
     }
 
-    /// A game from a saved session, or a new one; a session on an illegal setup is refused.
+    /// A game from a saved session, or a new one; a session on an illegal setup is refused. It
+    /// goes on from its last legal move (`Board::playable`).
     pub fn resume(saved: Option<Saved>, host: &Host) -> Result<ComputerGame, String> {
-        ComputerGame::new(
-            State::from_saved(saved.unwrap_or_default()),
-            Runtime::start(host),
-        )
+        let mut state = State::from_saved(saved.unwrap_or_default());
+        let board = Board::playable(state.setup.clone(), std::mem::take(&mut state.moves))?;
+        state.moves = board.moves().to_vec();
+        // The move shown was among those dropped: the last one played is.
+        state.ply = state.ply.min(state.moves.len());
+        Ok(ComputerGame {
+            state,
+            runtime: Runtime::start(host),
+            board,
+        })
     }
 
     /// The game's start.
@@ -1010,6 +1017,27 @@ mod tests {
         let game = ComputerGame::resume(Some(serde_json::from_value(flagged).unwrap()), &host(0.))
             .unwrap();
         assert_eq!(json!(game.snapshot(0.))["flagged"], "white");
+    }
+
+    /// A saved game holding a move the rules refuse goes on from the last legal move. The moves
+    /// from that one were kept and never played, so every later move was refused too, yours and
+    /// the engine's, and the engine was asked about moves it could not play.
+    #[test]
+    fn a_saved_game_goes_on_from_its_last_legal_move() {
+        let saved = Saved {
+            moves: Some(["e2e4", "e7e5", "e2e5", "g1f3"].map(String::from).to_vec()),
+            ply: Some(4),
+            ..Saved::default()
+        };
+        let mut game = ComputerGame::resume(Some(saved), &host(0.)).unwrap();
+        assert_eq!(game.moves(), ["e2e4", "e7e5"]);
+        assert_eq!(game.ply(), 2);
+        let (played, _) = game.play("g1f3", &host(1.));
+        assert!(played, "your move is played");
+        let request = game.search_start(&host(2.)).unwrap().expect("a search");
+        assert_eq!(request.moves, ["e2e4", "e7e5", "g1f3"]);
+        game.search_reply(&request, "b8c6", &host(3.));
+        assert_eq!(game.board().sans(), ["e4", "e5", "Nf3", "Nc6"]);
     }
 
     /// A game of `moves` from the usual start with the player on `color`.
