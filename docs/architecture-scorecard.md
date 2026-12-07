@@ -12,18 +12,18 @@ they scored the same dimension, the row gives both.
 | Dimension | Core | App and tooling | Target |
 | --- | --- | --- | --- |
 | Layering and dependency direction | 9.5 | 9.5 | 9.5 |
-| Modularity and cohesion | 9.5 | 9 | 9.5 |
+| Modularity and cohesion | 9.5 | 9.5 | 9.5 |
 | Coupling and API surface | 9.5 | 9.5 | 9.5 |
 | Error handling | 9.5 | 9.5 | 9.5 |
-| Concurrency and async | 9.5 | 9 | 9.5 |
-| Testability and test architecture | 9 | 9 | 9.5 |
+| Concurrency and async | 9.5 | 9.5 | 9.5 |
+| Testability and test architecture | 9.5 | 9 | 9.5 |
 | Contracts and wire design | 9.5 | — | 9.5 |
 | Build, tooling and CI | — | 9 | 9.5 |
 | Consistency and duplication | 9 | 9.5 | 9.5 |
 
-Scored again on 2026-12-06 in the evening, `main` at 9d35b58, from the sources and CI's
-measurements (the morning's scores, at 332918d: 9/9, 8.5/8.5, 8/9.5, 9/9.5, 9/8.5, 8.5/8, 9, 9,
-9/9).
+Scored again on 2026-12-07 in the morning, `main` at f1331bf, from the sources and CI's
+measurements (the evening before, at 9d35b58: 9/9.5, 8.5/9, 9.5/9.5, 9/9.5, 9.5/9, 9/9, 9, 9,
+9/9.5).
 
 ## What holds it up
 
@@ -66,7 +66,7 @@ measurements (the morning's scores, at 332918d: 9/9, 8.5/8.5, 8/9.5, 9/9.5, 9/8.
 
 Largest gain first in each row.
 
-### Modularity (core 9.5, app 9)
+### Modularity (core 9.5, app 9.5)
 
 - Core: the domain was measured module by module (who names it, what it stands on). The sign-in
   page Lichess and the AI coach show (`records::oauth`) was a service's, not a rule: it is
@@ -88,16 +88,22 @@ Largest gain first in each row.
   module holds over 1,250 lines: the largest are Practice's `guess.rs` (1,247) and Settings'
   `lib.rs` (1,244).
 
-### Testability (core 9, app 9)
+### Testability (core 9.5, app 9)
 
-- The app's end-to-end suite is still 25,000 lines; the pages' own tests now cover what it did,
-  so the copies in `apps/gpui/src/e2e` can shrink to what crosses pages.
-- Pages with the lowest coverage of their own: Over the board 47.9%, Puzzles 56%, Settings 58%.
-- About 129 real-time sleeps in test code, mostly simulated latency.
+- App: Puzzles' own tests cover 56% of its lines, the lowest of any page (#892, green and
+  waiting to be queued again, raises it); Settings is at 87.8% and Over the board at 95.5%.
+- The end-to-end suite is 22,776 lines (#919 removed 79 tests the pages' own tests check and
+  moved 10 into the pages, every regression kept); what stays runs the real core and the
+  stand-in Lichess, crosses pages, restarts the app or lays out several window sizes.
+- Core: every real-time sleep in test code was classified (#915): those that waited for
+  something now wait for it, and seven copies of one wait loop are one helper. What stays is
+  simulated latency and pauses (76), checks that something does not happen (30), bounded
+  wait-until loops (35) and a few measured on purpose (backoff, memory).
 
-### Concurrency (app 9)
+### Concurrency (app 9.5)
 
-- The chat test's race is fixed (#843); Stress must now be green for several nights.
+- The chat test's race is fixed (#843); Stress has been green on every run since (12-06
+  22:45 and 12-07 06:28, both on `main`).
 - A superseded load is cancelled, not only ignored: `Epoch` and `Loading` hold the waits of the
   latest request and drop them on the next, and the pages' reads go through `AppCore::lookup`,
   whose dropped call the service aborts (`Cancel`). 55 of 68 superseded loads moved from
@@ -107,14 +113,19 @@ Largest gain first in each row.
 
 ### Build, tooling and CI (9)
 
-- Stress was red every night from 12-03 to 12-06, all on the chat test fixed since (#843); one
-  green night is not yet several.
+- Stress was red every night from 12-03 to 12-06, all on the chat test fixed since (#843); the
+  two runs since are green, but neither was a scheduled night: the row waits for those.
 
 
 ### Consistency (core 9)
 
-- 37 hand-written `NeedsReconnect` arms; about 600 untyped `Value` uses in the Lichess, store and
-  domain crates, allowed at their roots (a typed Lichess record layer would replace about 200).
+- Lichess's answers are read as records (#910, #916: 81 field picks out of a `Value` → 0 outside
+  tests), and so are the store's documents and rows (#923: 69 → 17, the rest open shapes passed
+  whole); the two crates share one copy of the decode helpers (`kchess_core_base::decode`). The
+  reconnect arms are one `done_or_reconnect!` (#902).
+- The domain still picks 162 fields out of untyped values outside tests: `misc/documents.rs`
+  (50) and `library.rs` (50), which read documents the earlier app stored, `records/challenge.rs`
+  (29), `training/puzzle.rs` (14) and `training/repetition.rs` (7).
 
 ## Progress
 
@@ -150,3 +161,12 @@ counts them.
 | #715 All 286 detached tasks classified; seven stale-answer races fixed (latest answer wins), `Live::write` for edits | Concurrency correctness (app) |
 | #716 The app and every Ui/Page crate held to 100 lines a function too (142 split, no exceptions); guard covers every root (after #712, #714, #715) | Maintainability (function size, app) |
 | #717 Render only reads everywhere (about 20 render-time writes moved to where the change is learned); the gpui lint follows helpers and mutating calls (after #716) | GPUI correctness (app) |
+| #905 `kchess-ui-app`'s accounts a module of eleven files | Modularity (app) |
+| #906 The Watch and Insights pages' `lib.rs` split by job | Modularity (app) |
+| #907, #913 The sign-in page to the Lichess crate; the three single-service readers to `kchess-readers` | Modularity, Layering (core) |
+| #910, #916 Lichess's answers read as records (81 field picks → 0); an opening-popularity overflow fixed | Consistency (core) |
+| #915 Tests wait for what they wait on, not a fixed sleep | Testability (core) |
+| #919 End-to-end tests: 79 the pages check dropped, 10 moved into the pages | Testability (app) |
+| #921 Superseded loads cancelled, in the app and the core | Concurrency (app) |
+| #923 The store's documents read as records (69 → 17); one copy of the decode helpers | Consistency (core) |
+| #924 The five modules still over 1,250 lines split | Modularity (app) |
