@@ -10,7 +10,10 @@ use kchess_contracts::CoreEvent;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use serde::Deserialize;
 use serde_json::{Value, json};
+
+use crate::lichess::decode::{Loose, Object, object};
 
 use crate::host::Host;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
@@ -117,18 +120,12 @@ impl ChallengeInbox {
     /// malformed (the inbox is left as it was).
     pub(crate) fn sync(&self, account: &str, listed: &Value) -> Option<Vec<ChallengeInfo>> {
         let now = (self.now)();
+        let listed: Listing = object(listed)?;
         let mut read = Vec::new();
-        for direction in ["in", "out"] {
-            for item in listed.get(direction)?.as_array()? {
-                // The listing has no `compat`; Lichess keeps bullet off the Board API.
-                let speed = item.get("speed").and_then(Value::as_str).unwrap_or("");
-                let board = !matches!(speed, "bullet" | "ultraBullet");
-                let event =
-                    json!({ "type": "challenge", "challenge": item, "compat": { "board": board } });
-                // One malformed challenge is skipped, as the stream skips a malformed event.
-                if let Some(event) = read_challenge_event(account, &event, now) {
-                    read.push(event.info);
-                }
+        for item in listed.incoming.iter().chain(&listed.outgoing) {
+            // One malformed challenge is skipped, as the stream skips a malformed event.
+            if let Some(event) = read_challenge_event(account, &as_event(item), now) {
+                read.push(event.info);
             }
         }
         let mut entries = lock(&self.entries);
@@ -178,8 +175,8 @@ impl ChallengeInbox {
     /// joins the inbox, where it is accepted, declined or withdrawn as any other; one already
     /// answered, or sent to another player, is refused with what happened to it.
     pub fn shown(&self, account: &str, raw: &Value) -> CoreResult<ChallengeInfo> {
-        let status = raw.get("status").and_then(Value::as_str).unwrap_or("");
-        let gone = match status {
+        let shown: ShownChallenge = object(raw).unwrap_or_default();
+        let gone = match shown.status.0.as_deref().unwrap_or("") {
             "created" | "offline" => None,
             "accepted" => Some("That challenge was already accepted."),
             "declined" => Some("That challenge was declined."),
@@ -189,23 +186,20 @@ impl ChallengeInbox {
         if let Some(message) = gone {
             return Err(CoreError::new(message));
         }
-        let ours = |key: &str| {
-            raw.get(key)
-                .and_then(|user| user.get("id"))
-                .and_then(Value::as_str)
+        let ours = |user: &Option<Object<UserId>>| {
+            user.as_ref()
+                .and_then(|user| user.0.as_ref())
+                .and_then(|user| user.id.0.as_deref())
                 .is_some_and(|id| id.eq_ignore_ascii_case(account))
         };
         // Sent to someone else: only they can answer it. An open one (no one named) is anyone's.
-        let named = raw.get("destUser").is_some_and(|user| !user.is_null());
-        if named && !ours("destUser") && !ours("challenger") {
+        let named = shown.dest_user.is_some();
+        if named && !ours(&shown.dest_user) && !ours(&shown.challenger) {
             return Err(CoreError::new(format!(
                 "That challenge is for another player, not @{account}."
             )));
         }
-        // A show has no `compat`; Lichess keeps bullet off the Board API.
-        let speed = raw.get("speed").and_then(Value::as_str).unwrap_or("");
-        let board = !matches!(speed, "bullet" | "ultraBullet");
-        let event = json!({ "type": "challenge", "challenge": raw, "compat": { "board": board } });
+        let event = as_event(raw);
         let Some(read) = read_challenge_event(account, &event, (self.now)()) else {
             return Err(CoreError::new(
                 "Lichess sent a challenge KChess cannot read.",
@@ -282,6 +276,50 @@ impl ChallengeInbox {
     fn emit(&self, entries: &[ChallengeInfo]) {
         self.host.emit(CoreEvent::ChallengesUpdate(sorted(entries)));
     }
+}
+
+/// `GET /api/challenge`: the pending challenges, `{ in, out }`. Each is kept as Lichess sent it
+/// for `read_challenge_event`, which reads a challenge wherever one arrives.
+#[derive(Deserialize)]
+struct Listing {
+    #[serde(rename = "in")]
+    incoming: Vec<Value>,
+    #[serde(rename = "out")]
+    outgoing: Vec<Value>,
+}
+
+/// What `GET /api/challenge/{id}/show` says of whether a challenge can still be answered here.
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct ShownChallenge {
+    status: Loose<String>,
+    /// Absent or null for an open challenge, which anyone may accept.
+    dest_user: Option<Object<UserId>>,
+    challenger: Option<Object<UserId>>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct UserId {
+    id: Loose<String>,
+}
+
+/// The speed of a challenge as Lichess lists or shows it.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct ChallengeSpeed {
+    speed: Loose<String>,
+}
+
+/// A challenge listed or shown, as the event stream would send it. Neither answer has `compat`;
+/// Lichess keeps bullet off the Board API.
+fn as_event(challenge: &Value) -> Value {
+    let speed: ChallengeSpeed = object(challenge).unwrap_or_default();
+    let board = !matches!(
+        speed.speed.0.as_deref().unwrap_or(""),
+        "bullet" | "ultraBullet"
+    );
+    json!({ "type": "challenge", "challenge": challenge, "compat": { "board": board } })
 }
 
 /// Newest first; a stable sort keeps the insertion order of equal times.
@@ -491,5 +529,80 @@ mod tests {
             .unwrap();
         inbox.listing_ended("Alice");
         assert!(inbox.list().is_empty());
+    }
+
+    /// The listing and the show are read as records: a field missing or of another shape reads
+    /// as it did when each was picked from the JSON.
+    #[test]
+    fn listed_and_shown_challenges_keep_their_fallbacks() {
+        let raw = |overrides: Value| challenge(overrides)["challenge"].clone();
+        let inbox = || ChallengeInbox::new(TestHost::new() as Arc<dyn Host>, Arc::new(|| 1_000));
+        // `{ in, out }`: both lists, as lists, in an object; anything else changes nothing.
+        for malformed in [
+            json!({ "in": [] }),
+            json!({ "out": [] }),
+            json!({ "in": [], "out": null }),
+            json!({ "in": {}, "out": [] }),
+            json!([[], []]),
+            json!(null),
+        ] {
+            assert!(inbox().sync("Alice", &malformed).is_none(), "{malformed}");
+        }
+        // Ins before outs; an entry that is not a challenge is skipped.
+        let listed = inbox()
+            .sync(
+                "Alice",
+                &json!({ "in": [raw(json!({})), 7], "out": [], "extra": true }),
+            )
+            .unwrap();
+        assert_eq!(listed.len(), 1);
+        // No speed, or one of another type, is not bullet: the board may play it.
+        for speed in [json!(null), json!(3), json!("bullet"), json!("ultraBullet")] {
+            let mut item = raw(json!({ "speed": speed.clone() }));
+            if speed.is_null() {
+                item.as_object_mut().unwrap().remove("speed");
+            }
+            let event = as_event(&item);
+            let bullet = matches!(speed.as_str(), Some("bullet" | "ultraBullet"));
+            assert_eq!(event["compat"]["board"], json!(!bullet), "{speed}");
+            assert_eq!(event["challenge"], item);
+        }
+        let shown = |overrides: Value| inbox().shown("Alice", &raw(overrides));
+        // A status missing, or not text, is no longer open.
+        for status in [json!(null), json!(1), json!({ "status": "created" })] {
+            assert_eq!(
+                shown(json!({ "status": status })).unwrap_err().message,
+                "That challenge is no longer open."
+            );
+        }
+        let mut no_status = raw(json!({}));
+        no_status.as_object_mut().unwrap().remove("status");
+        assert_eq!(
+            inbox().shown("Alice", &no_status).unwrap_err().message,
+            "That challenge is no longer open."
+        );
+        assert!(inbox().shown("Alice", &json!([])).is_err());
+        assert!(shown(json!({ "status": "offline" })).is_ok());
+        // Named to someone, by an id of any case, or sent by the account: it is ours.
+        assert!(shown(json!({ "destUser": { "id": "ALICE", "name": "Alice" } })).is_ok());
+        let ours = json!({
+            "destUser": { "id": "carol", "name": "Carol" },
+            "challenger": { "id": "alice", "name": "Alice" },
+        });
+        assert!(shown(ours).is_ok());
+        // Named to someone whose id is missing or not text, or as something not an object: not
+        // ours. Null names nobody.
+        let theirs = "That challenge is for another player, not @Alice.";
+        for dest in [
+            json!({}),
+            json!({ "id": 7 }),
+            json!("alice"),
+            json!(["alice"]),
+        ] {
+            let overrides = json!({ "destUser": dest, "challenger": { "name": "Bob" } });
+            assert_eq!(shown(overrides).unwrap_err().message, theirs, "{dest}");
+        }
+        let open = json!({ "id": "Open1234", "destUser": null, "challenger": null });
+        assert!(shown(open).is_ok());
     }
 }

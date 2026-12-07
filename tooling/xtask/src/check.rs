@@ -44,7 +44,10 @@ const UI_CRATE_FLOORS: [(&str, f64); 28] = [
     ("kchess-page-friends", 90.0),
     ("kchess-page-history", 93.0),
     ("kchess-page-home", 97.0),
-    ("kchess-page-insights", 83.0),
+    // Insights' tests left `lib.rs` for `src/tests.rs` (2026-12-07), which `cargo llvm-cov` does
+    // not count: the same 198 of its lines are missed before and after, of 954 rather than 1,301
+    // (84.78% → 79.25%, Linux). The floor counts its own code alone now.
+    ("kchess-page-insights", 78.0),
     ("kchess-page-local", 46.0),
     ("kchess-page-online", 80.0),
     ("kchess-page-openings", 88.0),

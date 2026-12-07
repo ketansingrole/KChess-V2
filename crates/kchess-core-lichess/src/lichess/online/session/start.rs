@@ -3,6 +3,7 @@
 use kchess_contracts::CoreEvent;
 use std::sync::Arc;
 
+use serde::Deserialize;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
@@ -10,6 +11,7 @@ use crate::host::Level;
 use crate::lichess::accounts::path_segment;
 use crate::lichess::challenges::{ChallengeInfo, TimeControl};
 use crate::lichess::client::Auth;
+use crate::lichess::decode::{Loose, Object};
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 
 use crate::lichess::online::requests::{Emitter, StreamRequest, game_body};
@@ -18,6 +20,21 @@ use crate::lichess::online::state::{
 };
 use kchess_domain::online_game::server::ServerEvent;
 use kchess_domain::records::time_control::{can_board_seek, can_direct_challenge, perf_for};
+
+/// What Lichess answers a challenge or a seek it created: the challenge's id and link.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct NewChallenge {
+    id: Loose<String>,
+    url: Loose<String>,
+}
+
+/// What `GET /api/challenge/{id}/show` says became of a challenge.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct ShownStatus {
+    status: Loose<String>,
+}
 
 impl OnlineSession {
     /// `start(options)`: a challenge to a player, a game against Lichess's computer, a public
@@ -247,7 +264,7 @@ impl OnlineSession {
                     .post_form(&path, &form, &auth, &CancellationToken::new())
                     .await;
                 if let Ok(challenge) = &reply {
-                    let id = challenge["id"].as_str().unwrap_or("").to_string();
+                    let id = challenge.id.0.clone().unwrap_or_default();
                     // Withdrawn here once cancelled, else left for the start to claim; one
                     // abandoned before it claims it withdraws it (`Abandoned`).
                     let cancel = {
@@ -286,7 +303,7 @@ impl OnlineSession {
                 return Err(cause);
             }
         };
-        let id = challenge["id"].as_str().unwrap_or("").to_string();
+        let id = challenge.id.0.clone().unwrap_or_default();
         // A server may finish creating the challenge just as cancellation arrives. Checked
         // and kept under one lock: Cancel cancels the start's token under it and withdraws
         // the pending challenge, so a challenge kept after a separate check was missed.
@@ -307,7 +324,7 @@ impl OnlineSession {
         }
         Ok(StartResult {
             id: Some(id),
-            url: challenge["url"].as_str().map(str::to_string),
+            url: challenge.url.0,
             seeking: None,
             correspondence: None,
         })
@@ -367,7 +384,7 @@ impl OnlineSession {
                 .post_form("/api/challenge/ai", &form, auth, cancel)
                 .await?;
             return Ok(StartResult {
-                id: created["id"].as_str().map(str::to_string),
+                id: created.id.0,
                 url: None,
                 seeking: None,
                 correspondence: None,
@@ -382,29 +399,31 @@ impl OnlineSession {
         };
         let created = self.post_form(&path, &form, auth, cancel).await?;
         Ok(StartResult {
-            id: created["id"].as_str().map(str::to_string),
-            url: created["url"].as_str().map(str::to_string),
+            id: created.id.0,
+            url: created.url.0,
             seeking: None,
             correspondence: None,
         })
     }
 
-    /// A form POST as `auth`, under `cancel`. The answer is JSON.
+    /// A form POST as `auth`, under `cancel`, that creates a challenge or a seek. The answer is
+    /// JSON; what is not an object names nothing.
     async fn post_form(
         &self,
         path: &str,
         form: &[(&str, String)],
         auth: &Auth,
         cancel: &CancellationToken,
-    ) -> CoreResult<Value> {
+    ) -> CoreResult<NewChallenge> {
         self.inner
             .lichess
             .client()
             .post(path, auth)
             .form(form)
             .cancel(cancel)
-            .read_json()
+            .read_json::<Object<NewChallenge>>()
             .await
+            .map(|created| created.0.unwrap_or_default())
     }
 
     /// Withdraw challenge `id`, which its opponent may have accepted meanwhile: until Lichess
@@ -439,10 +458,10 @@ impl OnlineSession {
                 .lichess
                 .client()
                 .get(&format!("/api/challenge/{}/show", path_segment(id)), auth)
-                .read_json::<Value>()
+                .read_json::<Object<ShownStatus>>()
                 .await;
             if let Ok(shown) = shown
-                && shown.get("status").and_then(Value::as_str) != Some("accepted")
+                && shown.0.and_then(|shown| shown.status.0).as_deref() != Some("accepted")
             {
                 return self.finished_elsewhere(id);
             }
@@ -451,6 +470,8 @@ impl OnlineSession {
         self.ongoing_changed();
     }
 
+    /// The answer is read as JSON and dropped: `Value` checks it is JSON as every other answer
+    /// is (`IgnoredAny` would accept nesting deeper than serde_json's limit).
     async fn challenge_post(
         &self,
         auth: &Auth,
