@@ -2,14 +2,14 @@
 
 use kchess_contracts::CoreEvent;
 use kchess_contracts::types::OnlinePhase;
-use kchess_domain::online_game::server::GameRef;
 use serde_json::Value;
 
 use crate::host::Level;
 use crate::lichess::client::Auth;
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 
-use crate::lichess::online::ongoing::{Checking, ongoing_game};
+use crate::lichess::decode::Object;
+use crate::lichess::online::ongoing::{Checking, NowPlaying, PlayingGame, ongoing_game};
 use crate::lichess::online::state::{Lane, OngoingGame, OnlineSession, Resumed};
 
 impl OnlineSession {
@@ -425,14 +425,14 @@ impl OnlineSession {
             );
             return Err(crate::lichess::accounts::login_unavailable(account));
         };
-        let playing: Value = self
+        let playing: Object<NowPlaying> = self
             .inner
             .lichess
             .client()
             .get("/api/account/playing", &auth)
             .read_json()
             .await?;
-        let Some(now_playing) = playing.get("nowPlaying").and_then(Value::as_array) else {
+        let Some(NowPlaying { now_playing }) = playing.0 else {
             return Err(CoreError::new(
                 "Lichess returned an invalid ongoing-game response.",
             ));
@@ -441,11 +441,8 @@ impl OnlineSession {
         // game the Board API cannot play stays where it was started.
         let id = now_playing
             .iter()
-            .find(|game| {
-                let game = GameRef::read(game);
-                !game.correspondence() && game.board_compatible()
-            })
-            .and_then(|game| game["gameId"].as_str())
+            .find(|playing| !playing.game.correspondence() && playing.game.board_compatible())
+            .and_then(PlayingGame::id)
             .map(str::to_string);
         // The other real-time games lock assistance until they end, whatever this check
         // finds for the board: those the Board API cannot play, and any beside the one the
@@ -453,8 +450,8 @@ impl OnlineSession {
         checking.elsewhere.extend(
             now_playing
                 .iter()
-                .filter(|game| !GameRef::read(game).correspondence())
-                .filter_map(|game| game["gameId"].as_str())
+                .filter(|playing| !playing.game.correspondence())
+                .filter_map(PlayingGame::id)
                 .filter(|game| Some(*game) != id.as_deref())
                 .map(str::to_string),
         );
@@ -521,7 +518,7 @@ impl OnlineSession {
                     complete = false;
                     return Ok(());
                 };
-                let playing: Value = self
+                let playing: Object<NowPlaying> = self
                     .inner
                     .lichess
                     .client()
@@ -531,16 +528,16 @@ impl OnlineSession {
                     .await?;
                 // Read as no games, it once let a check settle the games played elsewhere and
                 // lend help in the middle of one; recovery refuses it too.
-                let Some(now_playing) = playing.get("nowPlaying").and_then(Value::as_array) else {
+                let Some(NowPlaying { now_playing }) = playing.0 else {
                     return Err(CoreError::new(
                         "Lichess returned an invalid ongoing-game response.",
                     ));
                 };
-                for game in now_playing {
+                for game in &now_playing {
                     // Every real-time game locks assistance until it ends: one the board holds
                     // is left to the board below.
-                    if !GameRef::read(game).correspondence()
-                        && let Some(id) = game["gameId"].as_str()
+                    if !game.game.correspondence()
+                        && let Some(id) = game.id()
                     {
                         elsewhere.insert(id.to_string());
                     }
