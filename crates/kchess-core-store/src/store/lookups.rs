@@ -3,8 +3,10 @@
 //! `crate::lichess::lookups`'s.
 
 use rusqlite::{Connection, OptionalExtension, params, types::Value as Sql};
+use serde::Deserialize;
 use serde_json::Value;
 
+use super::decode::object;
 use super::library::js_json;
 use super::sql::Sql as _;
 use kchess_contracts::error::Result;
@@ -43,9 +45,18 @@ pub fn explorer_account(db: &Connection) -> Result<Value> {
     Ok(username.map_or(Value::Null, Value::String))
 }
 
-/// Store an entry as its JSON text, keyed by `key`, and keep only the newest entries.
+/// When a cached entry was fetched: any value, bound as a number or NULL (`sql::number`).
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Fetched {
+    fetched_at: Option<Value>,
+}
+
+/// Store an entry as its JSON text, keyed by `key`, and keep only the newest entries. The entry
+/// is the lookups' own document, stored whole.
 pub fn write(db: &Connection, key: &str, value: &Value) -> Result<Value> {
-    let fetched_at = match super::sql::number(value.get("fetchedAt")) {
+    let fetched = object::<Fetched>(value).unwrap_or_default();
+    let fetched_at = match super::sql::number(fetched.fetched_at.as_ref()) {
         // Missing or malformed timestamps sort first under `ORDER BY fetchedAt DESC`
         // (SQLite NULLs first on DESC) and would evict good rows first; coerce to 0.
         Sql::Null => Sql::Integer(0),
@@ -62,4 +73,43 @@ pub fn write(db: &Connection, key: &str, value: &Value) -> Result<Value> {
     )
     .sql()?;
     Ok(Value::Null)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// An entry's fetch time binds as the field-by-field reader bound it.
+    #[test]
+    fn fetch_times_bind_as_before() {
+        let recorded = json!({ "fetchedAt": 1_700_000_000_000_i64, "value": { "moves": [] } });
+        let mut cases = vec![recorded.clone(), json!([recorded.clone()]), json!(null)];
+        for value in [
+            json!(null),
+            json!(2.5),
+            json!(-1),
+            json!(1e300),
+            json!(u64::MAX),
+            json!("1"),
+            json!(true),
+            json!([1]),
+            json!({}),
+        ] {
+            let mut changed = recorded.clone();
+            changed["fetchedAt"] = value;
+            cases.push(changed);
+        }
+        let mut missing = recorded;
+        missing.as_object_mut().unwrap().remove("fetchedAt");
+        cases.push(missing);
+        for case in &cases {
+            let fetched = object::<Fetched>(case).unwrap_or_default();
+            assert_eq!(
+                super::super::sql::number(fetched.fetched_at.as_ref()),
+                super::super::sql::number(case.get("fetchedAt")),
+                "{case}"
+            );
+        }
+    }
 }

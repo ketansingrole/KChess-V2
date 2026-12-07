@@ -4,6 +4,7 @@
 
 pub mod ai;
 pub mod chesscom;
+pub(crate) mod decode;
 pub(crate) mod documents;
 pub mod engine_provider;
 pub mod games;

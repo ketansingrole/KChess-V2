@@ -11,7 +11,9 @@
 //! mean the same.
 
 use rusqlite::{Connection, params_from_iter, types::Value as Sql};
+use serde::Deserialize;
 use serde_json::Value;
+use std::collections::HashMap;
 
 use shakmaty::san::San;
 use shakmaty::variant::VariantPosition;
@@ -19,6 +21,7 @@ use shakmaty::{Chess, Color, Move, Position as _};
 use shakmaty_syzygy::Tablebase;
 use std::sync::Arc;
 
+use super::decode::{Loose, into_object, object};
 use super::sql::Sql as _;
 use crate::host::{Host, Level};
 use crate::tablebase::slips;
@@ -751,20 +754,51 @@ fn accuracy_report(
                 continue;
             }
         };
-        let Some(side) = summary.get(color.as_str()).filter(|s| truthy(Some(s))) else {
+        let sides: SummarySides = into_object(summary).unwrap_or_default();
+        let Some(SummarySide(Some(side))) = sides.get(color.as_str()) else {
             continue;
         };
-        mistakes.side(
-            side.get("accuracy").and_then(Value::as_f64),
-            side.get("acpl").and_then(Value::as_f64),
-            [
-                count_of(side.get("inaccuracy")),
-                count_of(side.get("mistake")),
-                count_of(side.get("blunder")),
-            ],
-        );
+        mistakes.side(side.accuracy.0, side.acpl.0, side.counts());
     }
     Ok(mistakes.report())
+}
+
+/// A stored review summary's sides (`ReviewSummary`'s `white` and `black`) by the colour of the
+/// game's row; a summary that is not an object has none.
+type SummarySides = HashMap<String, SummarySide>;
+
+/// One side of a stored summary; None when it is falsy, and left out.
+struct SummarySide(Option<SideFigures>);
+
+impl<'de> Deserialize<'de> for SummarySide {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        let side = Value::deserialize(deserializer)?;
+        Ok(SummarySide(
+            truthy(Some(&side)).then(|| object(&side).unwrap_or_default()),
+        ))
+    }
+}
+
+/// What the accuracy report reads of a side (`ReviewSide`); one that is not an object has none
+/// of it.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct SideFigures {
+    accuracy: Loose<f64>,
+    acpl: Loose<f64>,
+    /// Each counted as `Number(count)` reads any value.
+    inaccuracy: Option<Value>,
+    mistake: Option<Value>,
+    blunder: Option<Value>,
+}
+
+impl SideFigures {
+    /// Inaccuracies, mistakes and blunders.
+    fn counts(&self) -> [f64; 3] {
+        [&self.inaccuracy, &self.mistake, &self.blunder].map(|count| count_of(count.as_ref()))
+    }
 }
 
 /// The reviewed games' accuracy and mistakes, summed.
@@ -1173,6 +1207,108 @@ mod tests {
                 "no game is in the period"
             );
         });
+    }
+
+    type Figures = (Option<u64>, Option<u64>, [u64; 3]);
+
+    /// The side's figures as the accuracy report read them before, field by field (None: left
+    /// out); numbers as bits, so NaN compares equal.
+    fn side_by_value(summary: &Value, color: &str) -> Option<Figures> {
+        let side = summary.get(color).filter(|s| truthy(Some(s)))?;
+        Some((
+            side.get("accuracy")
+                .and_then(Value::as_f64)
+                .map(f64::to_bits),
+            side.get("acpl").and_then(Value::as_f64).map(f64::to_bits),
+            [
+                count_of(side.get("inaccuracy")).to_bits(),
+                count_of(side.get("mistake")).to_bits(),
+                count_of(side.get("blunder")).to_bits(),
+            ],
+        ))
+    }
+
+    fn side_by_record(summary: &Value, color: &str) -> Option<Figures> {
+        let sides: SummarySides = into_object(summary.clone()).unwrap_or_default();
+        let SummarySide(Some(side)) = sides.get(color)? else {
+            return None;
+        };
+        Some((
+            side.accuracy.0.map(f64::to_bits),
+            side.acpl.0.map(f64::to_bits),
+            side.counts().map(f64::to_bits),
+        ))
+    }
+
+    /// A stored summary, its sides missing a field or with one of another shape, is read as the
+    /// field-by-field reader read it, for either colour (and one no summary has).
+    #[test]
+    fn review_summaries_read_as_before() {
+        use serde_json::json;
+        // A summary as `reviews::write_review` stores it (`ReviewSummary`).
+        let side =
+            json!({ "accuracy": 91.5, "acpl": 23, "inaccuracy": 2, "mistake": 1, "blunder": 0 });
+        let recorded = json!({
+            "key": "0123456789abcdef", "source": "local", "engine": "Stockfish 17",
+            "complete": true, "white": side, "black": { "inaccuracy": 4, "mistake": 0, "blunder": 2 },
+        });
+        let odd = [
+            json!(null),
+            json!(true),
+            json!(false),
+            json!(0),
+            json!(12),
+            json!(-1.5),
+            json!(u64::MAX),
+            json!(""),
+            json!("3"),
+            json!(" 4 "),
+            json!("x"),
+            json!([]),
+            json!([5]),
+            json!([1, 2]),
+            json!({}),
+            json!({ "accuracy": 50 }),
+        ];
+        let mut sides = vec![side.clone()];
+        for key in ["accuracy", "acpl", "inaccuracy", "mistake", "blunder"] {
+            let mut missing = side.clone();
+            missing.as_object_mut().unwrap().remove(key);
+            sides.push(missing);
+            for value in &odd {
+                let mut changed = side.clone();
+                changed[key] = value.clone();
+                sides.push(changed);
+            }
+        }
+        sides.extend(odd.iter().cloned());
+        let mut summaries = vec![recorded.clone(), json!([recorded.clone()])];
+        summaries.extend(odd.iter().cloned());
+        for side in sides {
+            let mut changed = recorded.clone();
+            changed["white"] = side;
+            summaries.push(changed);
+        }
+        let mut black_missing = recorded.clone();
+        black_missing.as_object_mut().unwrap().remove("black");
+        summaries.push(black_missing);
+        for summary in &summaries {
+            for color in ["white", "black", "key", "complete", "purple"] {
+                assert_eq!(
+                    side_by_record(summary, color),
+                    side_by_value(summary, color),
+                    "{color} of {summary}"
+                );
+            }
+        }
+        assert_eq!(
+            side_by_record(&recorded, "white"),
+            Some((
+                Some(91.5f64.to_bits()),
+                Some(23f64.to_bits()),
+                [2f64.to_bits(), 1f64.to_bits(), 0f64.to_bits()]
+            ))
+        );
     }
 
     /// An empty `[FEN ""]` is the usual start: such a game once went unreplayed.
