@@ -2,8 +2,11 @@
 //! guard.
 
 use rusqlite::{Connection, OptionalExtension, params};
+use serde::Deserialize;
+use serde::de::IgnoredAny;
 use serde_json::Value;
 
+use super::decode::{Loose, object};
 use super::json_codec::js_json;
 use super::sql::Sql as _;
 use crate::host::{Host, Level};
@@ -78,11 +81,30 @@ pub(crate) fn decode_archived_game_text(text: &str) -> Option<kchess_domain::lib
 /// it could read (often nothing) over it.
 pub(crate) const DAMAGED_DOCUMENT: &str = "This saved data is damaged or from a newer KChess. It has been preserved; restore a backup or update KChess before changing it.";
 
+/// A versioned document's `version`: None when it is not a number, or the document is not an
+/// object.
+pub(crate) fn version(raw: &Value) -> Option<f64> {
+    #[derive(Deserialize)]
+    struct Versioned {
+        #[serde(default)]
+        version: Loose<f64>,
+    }
+    object::<Versioned>(raw).and_then(|document| document.version.0)
+}
+
+/// A document of `items`, counted (never copied): None when they are not a list, or the
+/// document is not an object.
+pub(crate) fn item_count(raw: &Value) -> Option<usize> {
+    #[derive(Deserialize)]
+    struct Listing {
+        items: Vec<IgnoredAny>,
+    }
+    object::<Listing>(raw).map(|document| document.items.len())
+}
+
 /// The stored document's `version` when it is newer than `known`.
 fn newer_version(raw: &Value, known: u64) -> bool {
-    raw.get("version")
-        .and_then(Value::as_f64)
-        .is_some_and(|version| version > known as f64)
+    version(raw).is_some_and(|version| version > known as f64)
 }
 
 /// Refuses a mutation of `key` when its stored text is not JSON, is of a newer version than this
@@ -120,15 +142,102 @@ pub(crate) fn stored_studies(text: &str) -> Result<Vec<Study>> {
     }
     let raw = parse_text(text).ok_or_else(damaged_studies)?;
     let decoded = kchess_domain::library::decode_studies(&raw).ok_or_else(damaged_studies)?;
-    let raw_items = raw
-        .get("items")
-        .and_then(Value::as_array)
-        .ok_or_else(damaged_studies)?;
+    let raw_items = item_count(&raw).ok_or_else(damaged_studies)?;
     let mut ids = std::collections::HashSet::new();
-    if decoded.len() != raw_items.len()
-        || decoded.iter().any(|study| !ids.insert(study.id.as_str()))
-    {
+    if decoded.len() != raw_items || decoded.iter().any(|study| !ids.insert(study.id.as_str())) {
         return Err(damaged_studies());
     }
     Ok(decoded)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Documents as this and earlier releases stored them, and shapes they never had.
+    fn documents() -> Vec<Value> {
+        let recorded = [
+            // The studies before their table (version 2), and the marker after it (3).
+            json!({ "version": 2, "items": [{ "id": "s", "name": "Study", "pgn": "1. e4 *",
+                "updatedAt": 1, "chapters": [{ "id": "c", "name": "Chapter", "pgn": "1. e4 *" }] }] }),
+            json!({ "version": 3 }),
+            // The mistake drills, and a repertoire schedule.
+            json!({ "version": 1, "items": [{ "id": "a", "fen": "8/8/8/8/8/8/8/8 w - - 0 1" }] }),
+            json!({ "version": 1, "lines": { "study:white": { "e2e4": { "due": 0 } } } }),
+        ];
+        let odd = [
+            json!(null),
+            json!(true),
+            json!(0),
+            json!(1),
+            json!(3),
+            json!(3.0),
+            json!(2.5),
+            json!(-1),
+            json!(u64::MAX),
+            json!(1e300),
+            json!("3"),
+            json!(""),
+            json!([]),
+            json!([1, 2]),
+            json!({}),
+            json!({ "version": 3 }),
+        ];
+        let mut cases: Vec<Value> = odd.to_vec();
+        for document in recorded {
+            cases.push(json!([document.clone()]));
+            for key in ["version", "items"] {
+                let mut missing = document.clone();
+                missing.as_object_mut().unwrap().remove(key);
+                cases.push(missing);
+                for value in &odd {
+                    let mut changed = document.clone();
+                    changed[key] = value.clone();
+                    cases.push(changed);
+                }
+            }
+            cases.push(document);
+        }
+        cases
+    }
+
+    /// The readers these replaced, which picked `version` and `items` from the JSON.
+    fn version_by_value(raw: &Value) -> Option<f64> {
+        raw.get("version").and_then(Value::as_f64)
+    }
+
+    fn items_by_value(raw: &Value) -> Option<usize> {
+        raw.get("items").and_then(Value::as_array).map(Vec::len)
+    }
+
+    /// `migrate_studies`'s test of the marker, as it was.
+    fn migrated_by_value(raw: &Value) -> bool {
+        raw.get("version").is_some_and(|version| match version {
+            Value::Number(n) => {
+                n.as_u64() == Some(3) || n.as_i64() == Some(3) || n.as_f64() == Some(3.0)
+            }
+            _ => false,
+        })
+    }
+
+    #[test]
+    fn versions_and_items_read_as_before() {
+        for raw in documents() {
+            assert_eq!(
+                version(&raw).map(f64::to_bits),
+                version_by_value(&raw).map(f64::to_bits),
+                "{raw}"
+            );
+            assert_eq!(item_count(&raw), items_by_value(&raw), "{raw}");
+            assert_eq!(version(&raw) == Some(3.0), migrated_by_value(&raw), "{raw}");
+            for known in [0, 1, 2, 3] {
+                assert_eq!(
+                    newer_version(&raw, known),
+                    version_by_value(&raw).is_some_and(|version| version > known as f64),
+                    "{raw} over {known}"
+                );
+            }
+        }
+    }
 }

@@ -79,16 +79,11 @@ pub(crate) fn store_study(db: &Connection, study: &Study, position: i64, units: 
     )
     .sql()?;
     for (place, chapter) in study.chapters.iter().enumerate() {
-        let chapter = serde_json::to_value(chapter)
+        let body = serde_json::to_value(chapter)
             .map_err(|cause| CoreError::caused_by("Could not save the chapter.", cause))?;
         db.execute(
             "INSERT INTO study_chapters (study, id, position, body) VALUES (?1, ?2, ?3, ?4)",
-            params![
-                study.id,
-                chapter["id"].as_str(),
-                place as i64,
-                js_json(&chapter)
-            ],
+            params![study.id, chapter.id, place as i64, js_json(&body)],
         )
         .sql()?;
     }

@@ -9,12 +9,14 @@ use std::path::Path;
 
 use rusqlite::types::Value as SqlValue;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params_from_iter};
+use serde::Deserialize;
+use serde::de::IgnoredAny;
 use serde_json::{Map, Value, json};
 
 use super::StoreContext;
+use super::decode::{Listed, Loose, Object, into_object, object, present};
 use super::games::{
-    GameRows, MAX_GAMES, in_progress, keep_pending, save_settings, settings_from_stored, sql_json,
-    to_sql,
+    GameRows, MAX_GAMES, keep_pending, save_settings, settings_from_stored, sql_json, to_sql,
 };
 use super::sql::{Sql as _, transaction};
 use crate::host::Level;
@@ -116,19 +118,76 @@ fn read_json(path: &Path) -> std::result::Result<Value, String> {
         .and_then(|text| serde_json::from_str(&text).map_err(|cause| cause.to_string()))
 }
 
+/// The JSON backup `kchess-data.json` an earlier release wrote. Not an object, it has none of
+/// these; a key absent or null is none.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Backup {
+    /// Not an object: none. Read key by key over the defaults (`settings_from_stored`), each
+    /// setting by its own rules: its shape is open.
+    settings: Loose<Map<String, Value>>,
+    accounts: Option<Listed<Object<BackupAccount>>>,
+    /// Each game as it was saved (see [`ImportGame`]).
+    games: Option<Listed<Value>>,
+}
+
+/// One of the backup's accounts.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct BackupAccount {
+    username: Loose<String>,
+    /// Judged by its truthiness: any shape.
+    connected: Option<Value>,
+}
+
+/// A game to import: as it was saved, which is written as it is (`GameRows::write` binds each
+/// column of any shape), and what the import reads of it.
+struct ImportGame {
+    saved: Value,
+    view: GameView,
+}
+
+/// What the import reads of a saved game; a game that is not an object has none of it.
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct GameView {
+    /// Judged by `is_game_in_progress`, which reads any shape (absent, null or empty: live).
+    status: Option<Value>,
+    /// An earlier database's game always has a text account (`legacy_game`).
+    account: Loose<String>,
+    /// Bound as `to_sql` binds any value.
+    id: Option<Value>,
+    /// `Number(createdAt)`: absent is NaN, null is 0.
+    #[serde(deserialize_with = "present")]
+    created_at: Option<Value>,
+}
+
+impl ImportGame {
+    fn new(saved: Value) -> Self {
+        let view = object(&saved).unwrap_or_default();
+        ImportGame { saved, view }
+    }
+
+    fn in_progress(&self) -> bool {
+        kchess_domain::records::games::is_game_in_progress(self.view.status.as_ref())
+    }
+}
+
 /// The JSON backup's games, newest first, at most `MAX_GAMES`. Games that are not a list fail
 /// the whole import, not one game.
-fn newest_games(games: Option<Value>) -> Result<Vec<Value>> {
-    let mut games: Vec<Value> = match games {
+fn newest_games(games: Option<Listed<Value>>) -> Result<Vec<ImportGame>> {
+    let mut games: Vec<ImportGame> = match games {
         None => Vec::new(),
-        Some(Value::Array(items)) => items,
-        Some(_) => return Err(CoreError::new("The old profile's games are not a list.")),
+        Some(Listed::List(items)) => items.into_iter().map(ImportGame::new).collect(),
+        Some(Listed::Other) => {
+            return Err(CoreError::new("The old profile's games are not a list."));
+        }
     };
     // `sort((a, b) => b.createdAt - a.createdAt)`, newest first. A missing or invalid time sorts
     // last: treating NaN as equal to everything is not a total order, and Rust's sort may panic
     // on one (poisoning the database lock).
-    let created = |game: &Value| {
-        let time = js::to_number(game.get("createdAt"));
+    let created = |game: &ImportGame| {
+        let time = js::to_number(game.view.created_at.as_ref());
         if time.is_nan() {
             f64::NEG_INFINITY
         } else {
@@ -140,25 +199,33 @@ fn newest_games(games: Option<Value>) -> Result<Vec<Value>> {
     Ok(games)
 }
 
-/// The JSON backup's accounts, each with a name.
-fn insert_backup_accounts(db: &Connection, accounts: &Value) -> Result<()> {
-    let Some(accounts) = accounts.as_array() else {
-        return Err(CoreError::new("The old profile's accounts are not a list."));
-    };
-    for account in accounts {
-        // `accounts.username` is a nullable primary key; a NULL row breaks every load.
-        if account
-            .get("username")
-            .and_then(Value::as_str)
-            .is_none_or(|name| name.trim().is_empty())
-        {
-            continue;
+/// The JSON backup's accounts, each with a name (none when the backup has no list).
+fn insert_backup_accounts(
+    db: &Connection,
+    accounts: Option<&Listed<Object<BackupAccount>>>,
+) -> Result<()> {
+    let accounts = match accounts {
+        None => &[][..],
+        Some(Listed::List(accounts)) => accounts.as_slice(),
+        Some(Listed::Other) => {
+            return Err(CoreError::new("The old profile's accounts are not a list."));
         }
+    };
+    for account in accounts.iter().filter_map(|account| account.0.as_ref()) {
+        // `accounts.username` is a nullable primary key; a NULL row breaks every load.
+        let Some(username) = account
+            .username
+            .0
+            .as_ref()
+            .filter(|name| !name.trim().is_empty())
+        else {
+            continue;
+        };
         db.execute(
             "INSERT OR REPLACE INTO accounts (username, connected, lastSyncedAt) VALUES (?, ?, ?)",
             params_from_iter([
-                to_sql(account.get("username"))?,
-                SqlValue::Integer(i64::from(!js::falsy(account.get("connected")))),
+                SqlValue::Text(username.clone()),
+                SqlValue::Integer(i64::from(!js::falsy(account.connected.as_ref()))),
                 SqlValue::Null,
             ]),
         )
@@ -167,9 +234,10 @@ fn insert_backup_accounts(db: &Connection, accounts: &Value) -> Result<()> {
     Ok(())
 }
 
-/// The token backup's encrypted tokens, stored as they are.
-fn insert_backup_tokens(db: &Connection, tokens: &Value) -> Result<()> {
-    let Some(entries) = tokens.as_object() else {
+/// The token backup's encrypted tokens by account, stored as they are (each bound as `to_sql`
+/// binds any value); None when the backup is not an object.
+fn insert_backup_tokens(db: &Connection, tokens: Option<&Map<String, Value>>) -> Result<()> {
+    let Some(entries) = tokens else {
         return Err(CoreError::new("tokens is not an object"));
     };
     for (username, encrypted) in entries {
@@ -200,17 +268,13 @@ fn from_json(ctx: &StoreContext) -> Result<bool> {
     if js::falsy(Some(&raw)) {
         return Ok(false);
     }
-    let field = |name: &str| raw.get(name).filter(|value| !value.is_null()).cloned();
-    let stored_settings: Map<String, Value> = match field("settings") {
-        Some(Value::Object(map)) => map,
-        _ => Map::new(),
-    };
-    let settings = backup_settings(&stored_settings);
-    let accounts = field("accounts").unwrap_or_else(|| json!([]));
-    let games = newest_games(field("games"))?;
+    let backup: Backup = into_object(raw).unwrap_or_default();
+    let settings = backup_settings(&backup.settings.0.unwrap_or_default());
+    let accounts = backup.accounts;
+    let games = newest_games(backup.games)?;
 
-    let tokens: Option<Value> = match read_json(&token_path) {
-        Ok(value) => Some(value),
+    let tokens: Option<Option<Map<String, Value>>> = match read_json(&token_path) {
+        Ok(value) => Some(serde_json::from_value(value).ok()),
         Err(cause) => {
             log(
                 ctx,
@@ -223,13 +287,13 @@ fn from_json(ctx: &StoreContext) -> Result<bool> {
 
     let imported = transaction(ctx.db, || {
         save_settings(ctx.db, &settings)?;
-        insert_backup_accounts(ctx.db, &accounts)?;
+        insert_backup_accounts(ctx.db, accounts.as_ref())?;
         let mut rows = GameRows::new(ctx.db)?;
         for game in &games {
             insert_game(&mut rows, ctx.db, game)?;
         }
         if let Some(tokens) = &tokens {
-            insert_backup_tokens(ctx.db, tokens)?;
+            insert_backup_tokens(ctx.db, tokens.as_ref())?;
         }
         Ok(())
     });
@@ -553,7 +617,10 @@ fn from_legacy(ctx: &StoreContext, into: Target) {
 
     let settings = legacy_settings(&setting_rows);
 
-    let games: Vec<Value> = game_rows.iter().map(|row| legacy_game(row)).collect();
+    let games: Vec<ImportGame> = game_rows
+        .iter()
+        .map(|row| ImportGame::new(legacy_game(row)))
+        .collect();
     // The accounts with a login to seal (a NULL token is none), and whether there is a login of
     // no account, whose plaintext is only removed.
     let logins: Vec<Option<String>> = token_rows
@@ -588,7 +655,10 @@ fn from_legacy(ctx: &StoreContext, into: Target) {
             insert_game(&mut rows, ctx.db, game)?;
         }
         if used {
-            for account in games.iter().filter_map(|game| game["account"].as_str()) {
+            for account in games
+                .iter()
+                .filter_map(|game| game.view.account.0.as_deref())
+            {
                 super::games::trim_games(ctx.db, account)?;
             }
         }
@@ -851,10 +921,16 @@ fn record_legacy_logins(db: &Connection, logins: &[Option<String>], used: bool) 
 }
 
 /// Whether the profile has this game of its account already.
-fn stored_game(db: &Connection, game: &Value) -> Result<bool> {
+fn stored_game(db: &Connection, game: &ImportGame) -> Result<bool> {
+    let account = game
+        .view
+        .account
+        .0
+        .clone()
+        .map_or(SqlValue::Null, SqlValue::Text);
     db.query_row(
         "SELECT EXISTS(SELECT 1 FROM games WHERE account = ? COLLATE NOCASE AND id = ?)",
-        params_from_iter([to_sql(game.get("account"))?, to_sql(game.get("id"))?]),
+        params_from_iter([account, to_sql(game.view.id.as_ref())?]),
         |row| row.get(0),
     )
     .sql()
@@ -925,55 +1001,94 @@ fn legacy_game(row: &[SqlValue]) -> Value {
 
 /// A live game is kept as pending (only for a tracked account), any other replaces
 /// the stored game.
-fn insert_game(rows: &mut GameRows<'_>, db: &Connection, game: &Value) -> Result<()> {
-    if in_progress(game) {
-        if let Some(account) = game.get("account").and_then(Value::as_str) {
-            keep_pending(db, account, game.get("id").unwrap_or(&Value::Null))?;
+fn insert_game(rows: &mut GameRows<'_>, db: &Connection, game: &ImportGame) -> Result<()> {
+    if game.in_progress() {
+        if let Some(account) = &game.view.account.0 {
+            keep_pending(db, account, game.view.id.as_ref().unwrap_or(&Value::Null))?;
         }
         return Ok(());
     }
-    if importable(game) {
-        rows.write(game, None)?;
+    if importable(&game.saved) {
+        rows.write(&game.saved, None)?;
     }
     Ok(())
 }
 
 /// A backup game the library can read back: its `LichessGame` fields with their types, and
-/// whole-number times and ratings. SQLite keeps a mistyped value as written, and one such row
-/// failed every game page.
+/// whole-number times and ratings. Read only to check its shape.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[allow(dead_code, reason = "each field is read only to check its shape")]
+struct Importable {
+    id: String,
+    account: String,
+    speed: String,
+    perf: String,
+    status: String,
+    opponent: String,
+    moves: String,
+    #[serde(default)]
+    opening: Option<String>,
+    #[serde(default)]
+    pgn: Option<String>,
+    created_at: Whole,
+    last_move_at: Whole,
+    #[serde(default)]
+    opponent_rating: Option<Whole>,
+    #[serde(default)]
+    player_rating: Option<Whole>,
+    #[serde(default)]
+    rating_diff: Option<Whole>,
+    rated: bool,
+    color: Side,
+    #[serde(default)]
+    winner: Option<Side>,
+}
+
+/// A finite whole number, sent with or without a fraction.
+struct Whole;
+
+impl<'de> Deserialize<'de> for Whole {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        let number = f64::deserialize(deserializer)?;
+        if number.is_finite() && number.fract() == 0.0 {
+            Ok(Whole)
+        } else {
+            Err(serde::de::Error::custom("not a whole number"))
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Side {
+    White,
+    Black,
+}
+
+/// Whether a backup game is [`Importable`]: SQLite keeps a mistyped value as written, and one
+/// such row failed every game page.
 fn importable(game: &Value) -> bool {
-    let text = |key: &str| game.get(key).is_some_and(Value::is_string);
-    let optional_text = |key: &str| game.get(key).is_none_or(|v| v.is_null() || v.is_string());
-    let whole = |v: &Value| {
-        v.as_f64()
-            .is_some_and(|n| n.is_finite() && n.fract() == 0.0)
-    };
-    let optional_whole = |key: &str| game.get(key).is_none_or(|v| v.is_null() || whole(v));
-    let side = |v: &Value| matches!(v.as_str(), Some("white" | "black"));
-    [
-        "id", "account", "speed", "perf", "status", "opponent", "moves",
-    ]
-    .into_iter()
-    .all(text)
-        && ["opening", "pgn"].into_iter().all(optional_text)
-        && ["createdAt", "lastMoveAt"]
-            .into_iter()
-            .all(|key| game.get(key).is_some_and(whole))
-        && ["opponentRating", "playerRating", "ratingDiff"]
-            .into_iter()
-            .all(optional_whole)
-        && game.get("rated").is_some_and(Value::is_boolean)
-        && game.get("color").is_some_and(side)
-        && game.get("winner").is_none_or(|v| v.is_null() || side(v))
+    object::<Importable>(game).is_some()
+}
+
+/// What a backup's settings say of an older board: a preset plus two square colors instead of
+/// a board theme.
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct OlderBoard {
+    /// Absent or null: none chosen.
+    board_theme: Option<IgnoredAny>,
+    board_preset: Loose<String>,
 }
 
 /// A backup's settings over the defaults, with the older forms converted.
 pub fn backup_settings(stored: &Map<String, Value>) -> Settings {
     let mut stored = stored.clone();
-    // Older builds stored a preset plus two square colors instead of a board theme.
-    if stored.get("boardTheme").is_none_or(Value::is_null)
-        && stored.get("boardPreset").and_then(Value::as_str) == Some("chess.com")
-    {
+    let older = OlderBoard::deserialize(&stored).unwrap_or_default();
+    if older.board_theme.is_none() && older.board_preset.0.as_deref() == Some("chess.com") {
         stored.insert("boardTheme".into(), json!("green"));
     }
     settings_from_stored(&stored)
@@ -982,4 +1097,297 @@ pub fn backup_settings(stored: &Map<String, Value>) -> Settings {
 /// A number as JSON; NaN and infinities become null.
 fn number_json(number: f64) -> Value {
     serde_json::Number::from_f64(number).map_or(Value::Null, Value::Number)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The values each field of a recorded document is given in turn.
+    fn odd_values() -> Vec<Value> {
+        vec![
+            json!(null),
+            json!(true),
+            json!(false),
+            json!(0),
+            json!(7),
+            json!(-3),
+            json!(2.5),
+            json!(3.0),
+            json!(1e300),
+            json!(u64::MAX),
+            json!(""),
+            json!("  "),
+            json!("7"),
+            json!("white"),
+            json!("black"),
+            json!("chess.com"),
+            json!("started"),
+            json!("mate"),
+            json!([]),
+            json!(["white"]),
+            json!([1, 2]),
+            json!({}),
+            json!({ "username": "Alice" }),
+        ]
+    }
+
+    /// `recorded`, then each of its keys removed and given each odd value, then other shapes.
+    fn variants(recorded: &Value) -> Vec<Value> {
+        let mut cases = vec![recorded.clone()];
+        let keys: Vec<String> = recorded
+            .as_object()
+            .expect("an object")
+            .keys()
+            .cloned()
+            .collect();
+        for key in keys {
+            let mut missing = recorded.clone();
+            missing.as_object_mut().unwrap().remove(&key);
+            cases.push(missing);
+            for value in odd_values() {
+                let mut changed = recorded.clone();
+                changed[&key] = value;
+                cases.push(changed);
+            }
+        }
+        cases.extend(odd_values());
+        cases.push(json!([recorded.clone()]));
+        cases
+    }
+
+    /// A game of a backup, as the earlier release saved it (`store_import.rs`'s backup).
+    fn saved_game() -> Value {
+        json!({
+            "id": "Old0001", "account": "Alice", "createdAt": 1, "lastMoveAt": 1, "rated": true,
+            "speed": "blitz", "perf": "blitz", "status": "mate", "winner": "white",
+            "color": "white", "opponent": "Bob", "opponentRating": 1500, "playerRating": 1490,
+            "ratingDiff": 8, "opening": "Sicilian Defense", "moves": "e4 e5", "pgn": "1. e4 e5 *",
+        })
+    }
+
+    /// The game an earlier database's row is imported as.
+    fn legacy_row_game() -> Value {
+        legacy_game(&[
+            SqlValue::Text("Legacy01".into()),
+            SqlValue::Text("Carol".into()),
+            SqlValue::Integer(1_700_000_000_000),
+            SqlValue::Integer(1),
+            SqlValue::Text("blitz".into()),
+            SqlValue::Text("blitz".into()),
+            SqlValue::Text("started".into()),
+            SqlValue::Null,
+            SqlValue::Text("black".into()),
+            SqlValue::Text("Dave".into()),
+            SqlValue::Integer(1500),
+            SqlValue::Real(1490.0),
+            SqlValue::Null,
+            SqlValue::Null,
+            SqlValue::Text("e4".into()),
+        ])
+    }
+
+    /// The `importable` this replaced, which picked each field from the JSON.
+    fn importable_by_value(game: &Value) -> bool {
+        let text = |key: &str| game.get(key).is_some_and(Value::is_string);
+        let optional_text = |key: &str| game.get(key).is_none_or(|v| v.is_null() || v.is_string());
+        let whole = |v: &Value| {
+            v.as_f64()
+                .is_some_and(|n| n.is_finite() && n.fract() == 0.0)
+        };
+        let optional_whole = |key: &str| game.get(key).is_none_or(|v| v.is_null() || whole(v));
+        let side = |v: &Value| matches!(v.as_str(), Some("white" | "black"));
+        [
+            "id", "account", "speed", "perf", "status", "opponent", "moves",
+        ]
+        .into_iter()
+        .all(text)
+            && ["opening", "pgn"].into_iter().all(optional_text)
+            && ["createdAt", "lastMoveAt"]
+                .into_iter()
+                .all(|key| game.get(key).is_some_and(whole))
+            && ["opponentRating", "playerRating", "ratingDiff"]
+                .into_iter()
+                .all(optional_whole)
+            && game.get("rated").is_some_and(Value::is_boolean)
+            && game.get("color").is_some_and(side)
+            && game.get("winner").is_none_or(|v| v.is_null() || side(v))
+    }
+
+    /// What the import read of a game before: live, its account, its id, its time (as bits,
+    /// so NaN compares equal).
+    fn view_by_value(game: &Value) -> (bool, Option<String>, Value, u64) {
+        (
+            kchess_domain::records::games::is_game_in_progress(game.get("status")),
+            game.get("account")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            game.get("id").unwrap_or(&Value::Null).clone(),
+            js::to_number(game.get("createdAt")).to_bits(),
+        )
+    }
+
+    fn view_by_record(game: &Value) -> (bool, Option<String>, Value, u64) {
+        let game = ImportGame::new(game.clone());
+        (
+            game.in_progress(),
+            game.view.account.0.clone(),
+            game.view.id.clone().unwrap_or(Value::Null),
+            js::to_number(game.view.created_at.as_ref()).to_bits(),
+        )
+    }
+
+    /// Every game shape reads as the field-by-field reader read it.
+    #[test]
+    fn saved_games_read_as_before() {
+        let mut checked = 0;
+        for recorded in [saved_game(), legacy_row_game()] {
+            for case in variants(&recorded) {
+                assert_eq!(
+                    importable(&case),
+                    importable_by_value(&case),
+                    "importable {case}"
+                );
+                assert_eq!(view_by_record(&case), view_by_value(&case), "view {case}");
+                checked += 1;
+            }
+        }
+        assert!(checked > 700, "{checked}");
+        assert!(importable(&saved_game()));
+        // An earlier database's live game: kept pending under its text account.
+        let legacy = ImportGame::new(legacy_row_game());
+        assert!(legacy.in_progress());
+        assert_eq!(legacy.view.account.0.as_deref(), Some("Carol"));
+    }
+
+    /// What the backup's reader read before: its settings, its accounts (or that they are not a
+    /// list) each as the name kept and whether it is connected, and its games (or that they
+    /// are not a list).
+    type Read = (
+        Map<String, Value>,
+        std::result::Result<Vec<Option<(String, bool)>>, ()>,
+        std::result::Result<Vec<Value>, ()>,
+    );
+
+    fn backup_by_value(raw: &Value) -> Read {
+        let field = |name: &str| raw.get(name).filter(|value| !value.is_null()).cloned();
+        let settings = match field("settings") {
+            Some(Value::Object(map)) => map,
+            _ => Map::new(),
+        };
+        let accounts = field("accounts").unwrap_or_else(|| json!([]));
+        let accounts = accounts.as_array().ok_or(()).map(|accounts| {
+            accounts
+                .iter()
+                .map(|account| {
+                    let name = account
+                        .get("username")
+                        .and_then(Value::as_str)
+                        .filter(|name| !name.trim().is_empty())?;
+                    Some((name.to_string(), !js::falsy(account.get("connected"))))
+                })
+                .collect()
+        });
+        let games = match field("games") {
+            None => Ok(Vec::new()),
+            Some(Value::Array(items)) => Ok(items),
+            Some(_) => Err(()),
+        };
+        (settings, accounts, games)
+    }
+
+    fn backup_by_record(raw: &Value) -> Read {
+        let backup: Backup = into_object(raw.clone()).unwrap_or_default();
+        let accounts = match backup.accounts {
+            None => Ok(Vec::new()),
+            Some(Listed::List(accounts)) => Ok(accounts
+                .into_iter()
+                .map(|account| {
+                    let account = account.0?;
+                    let name = account.username.0.filter(|name| !name.trim().is_empty())?;
+                    Some((name, !js::falsy(account.connected.as_ref())))
+                })
+                .collect()),
+            Some(Listed::Other) => Err(()),
+        };
+        let games = match backup.games {
+            None => Ok(Vec::new()),
+            Some(Listed::List(games)) => Ok(games),
+            Some(Listed::Other) => Err(()),
+        };
+        (backup.settings.0.unwrap_or_default(), accounts, games)
+    }
+
+    /// The backup `store_import.rs` imports, with each key removed or given odd shapes, and its
+    /// accounts likewise, reads as it did.
+    #[test]
+    fn backups_read_as_before() {
+        let account = json!({ "username": "Alice", "connected": true });
+        let recorded = json!({
+            "settings": { "appearance": "dark", "boardPreset": "chess.com", "soundVolume": 80 },
+            "accounts": [account, { "username": "Bob", "connected": false }],
+            "games": [saved_game()],
+        });
+        let mut cases = variants(&recorded);
+        for account in variants(&account) {
+            cases.push(json!({ "accounts": [account] }));
+        }
+        for case in &cases {
+            assert_eq!(backup_by_record(case), backup_by_value(case), "{case}");
+        }
+        let (settings, accounts, games) = backup_by_record(&recorded);
+        assert_eq!(settings["appearance"], "dark");
+        assert_eq!(
+            accounts,
+            Ok(vec![
+                Some(("Alice".into(), true)),
+                Some(("Bob".into(), false))
+            ])
+        );
+        assert_eq!(games.map(|games| games.len()), Ok(1));
+    }
+
+    /// The token backup is read as an object of tokens, or refused, as before.
+    #[test]
+    fn token_backups_read_as_before() {
+        let recorded = json!({ "Alice": "c2VhbGVk", "Bob": null });
+        for case in variants(&recorded) {
+            let by_record: Option<Map<String, Value>> = serde_json::from_value(case.clone()).ok();
+            assert_eq!(by_record.as_ref(), case.as_object(), "{case}");
+        }
+    }
+
+    /// The settings `backup_settings` this replaced, which picked the older board's keys.
+    fn backup_settings_by_value(stored: &Map<String, Value>) -> Settings {
+        let mut stored = stored.clone();
+        if stored.get("boardTheme").is_none_or(Value::is_null)
+            && stored.get("boardPreset").and_then(Value::as_str) == Some("chess.com")
+        {
+            stored.insert("boardTheme".into(), json!("green"));
+        }
+        settings_from_stored(&stored)
+    }
+
+    #[test]
+    fn an_older_board_reads_as_before() {
+        let recorded =
+            json!({ "boardPreset": "chess.com", "boardTheme": null, "appearance": "dark" });
+        for case in variants(&recorded) {
+            let Value::Object(stored) = &case else {
+                continue;
+            };
+            assert_eq!(
+                backup_settings(stored),
+                backup_settings_by_value(stored),
+                "{case}"
+            );
+        }
+        let Value::Object(older) = recorded else {
+            unreachable!()
+        };
+        assert_eq!(
+            serde_json::to_value(backup_settings(&older)).unwrap()["boardTheme"],
+            "green"
+        );
+    }
 }
