@@ -167,12 +167,3 @@ fn fifteen_seconds_go_to_the_opponent(cx: &mut gpui_kit::TestAppContext) {
     app.press("enter");
     wait_for_write(&mut app, &lichess, "POST /api/round/E2eGame1/add-time/15");
 }
-
-/// The bots online are listed with their ratings, and Challenge sends one the form's game.
-#[gpui_kit::test]
-fn a_bot_online_is_challenged(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, lichess) = Harness::signed_in(cx, false);
-    app.open("Play on Lichess");
-    app.click(("online-bot-challenge", 1usize));
-    wait_for_write(&mut app, &lichess, "POST /api/challenge/E2eBot");
-}

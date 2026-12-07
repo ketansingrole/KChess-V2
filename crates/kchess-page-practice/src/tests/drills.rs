@@ -344,12 +344,19 @@ impl Practice {
     /// Answer the round on screen, right or wrong.
     fn visualise_answer(&mut self, right: bool) {
         match self.visualise_expected() {
+            // A right choice by its number key, a wrong one by its button.
+            Expected::Choice {
+                right: index,
+                count,
+            } if right => {
+                assert!(count >= 2, "{count} choices");
+                self.press(&(index + 1).to_string());
+            }
             Expected::Choice {
                 right: index,
                 count,
             } => {
-                let choice = if right { index } else { (index + 1) % count };
-                self.click(("visualise-choice", choice));
+                self.click(("visualise-choice", (index + 1) % count));
             }
             Expected::Square(square) => {
                 let wrong = if square == "a1" { "h8" } else { "a1" };
@@ -393,4 +400,51 @@ fn visualise_rounds_are_answered_and_scored(cx: &mut gpui_kit::TestAppContext) {
     let saved = page.saved();
     assert_eq!(saved["variant"], "level-1");
     assert_eq!(saved["score"], 1);
+}
+
+/// Regression: every answer kept its flash's timer until the next run, so an untimed run grew by
+/// one with each square clicked. The drill now keeps its clock and the last answer's flash.
+#[gpui_kit::test]
+fn a_coordinates_run_keeps_one_flash_timer(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx, Tab::Coordinates, |_| {});
+    page.click("coordinates-start");
+    for _ in 0..10 {
+        let target = page.label("coordinates-target").expect("a square to find");
+        let wrong = if target == "a1" { "h8" } else { "a1" };
+        page.click_square(wrong, true);
+    }
+    let drill = page.read(|page| page.coordinates()).expect("the drill");
+    let timers = page.read_with(|_, cx| drill.read(cx).timer_count());
+    assert_eq!(timers, 2, "the clock and the last flash");
+}
+
+/// Regression: each answer's flash timer was kept until the next run, as in Coordinates.
+#[gpui_kit::test]
+fn a_square_colour_run_keeps_one_flash_timer(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx, Tab::Colors, |_| {});
+    page.click("square-colors-start");
+    for _ in 0..10 {
+        page.click("answer-light");
+    }
+    let drill = page.read(|page| page.colors()).expect("the drill");
+    let timers = page.read_with(|_, cx| drill.read(cx).timer_count());
+    assert_eq!(timers, 2, "the clock and the last flash");
+}
+
+/// Name the square takes a square said aloud, with Voice beside its box; Find the square has no
+/// Voice to answer with.
+#[gpui_kit::test]
+fn a_spoken_square_answers_in_name_the_square(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = open(cx, Tab::Coordinates, |_| {});
+    page.click(("coordinates-mode", 1usize));
+    assert!(page.shows(("coordinates-voice", 0usize)));
+    page.click("coordinates-start");
+    let target = page.coordinates_target();
+    let spoken = format!("{} {}", &target[..1], &target[1..]);
+    let drill = page.read(|page| page.coordinates()).expect("the drill");
+    page.in_window(move |_, cx| drill.update(cx, |drill, cx| drill.hear_for_test(&spoken, cx)));
+    assert_eq!(page.run_score(), "1");
+    page.click("coordinates-end");
+    page.click(("coordinates-mode", 0usize));
+    assert!(!page.shows(("coordinates-voice", 0usize)));
 }

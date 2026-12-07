@@ -48,12 +48,6 @@ mod voice_history;
 
 use rows::*;
 
-/// How long a row ⌘K revealed stays lit, then fades (`rows`), which the app's tests wait out.
-#[cfg(any(test, feature = "test-support"))]
-pub const REVEAL_LIT: std::time::Duration = rows::REVEAL_LIT;
-#[cfg(any(test, feature = "test-support"))]
-pub const REVEAL_FADE: std::time::Duration = rows::REVEAL_FADE;
-
 use kchess_domain::training::engine_levels;
 use kchess_ui_nav::page::PageView;
 use std::path::Path;

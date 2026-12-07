@@ -429,7 +429,7 @@ impl Harness {
         what: &str,
         ready: impl FnMut(&mut Window, &mut App) -> bool,
     ) {
-        self.wait(what, ready, |_, _| String::new(), false);
+        self.wait(what, ready, |_, _| String::new());
     }
 
     /// `wait_for`, its failure also saying what `explain` reads of the app then: for a wait
@@ -440,19 +440,7 @@ impl Harness {
         ready: impl FnMut(&mut Window, &mut App) -> bool,
         explain: impl FnMut(&mut Window, &mut App) -> String,
     ) {
-        self.wait(what, ready, explain, false);
-    }
-
-    /// `wait_for`, with GPUI's test clock kept up with real time: for a page whose clock reads
-    /// real time but redraws on a timer (a game clock's tick). `tick` moves the test clock 5 ms a
-    /// look, so under load it falls far behind: a 100 ms tick came seconds apart, a clock skipped
-    /// the second a test waited for, and a low-time warning came late or never.
-    pub(crate) fn wait_for_in_real_time(
-        &mut self,
-        what: &str,
-        ready: impl FnMut(&mut Window, &mut App) -> bool,
-    ) {
-        self.wait(what, ready, |_, _| String::new(), true);
+        self.wait(what, ready, explain);
     }
 
     fn wait(
@@ -460,10 +448,8 @@ impl Harness {
         what: &str,
         mut ready: impl FnMut(&mut Window, &mut App) -> bool,
         mut explain: impl FnMut(&mut Window, &mut App) -> String,
-        real_time: bool,
     ) {
         let started = Instant::now();
-        let mut last = started;
         loop {
             if self.with_window(&mut ready) {
                 return;
@@ -480,15 +466,7 @@ impl Harness {
                     "timed out after {TIMEOUT:?} waiting for {what}{state}. Registered: {paths}"
                 );
             }
-            if real_time {
-                std::thread::sleep(POLL);
-                let now = Instant::now();
-                self.cx.executor().advance_clock(now - last);
-                last = now;
-                self.cx.run_until_parked();
-            } else {
-                self.tick();
-            }
+            self.tick();
         }
     }
 

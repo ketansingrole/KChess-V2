@@ -690,45 +690,6 @@ fn a_test_has_room_whatever_the_real_disk_has(cx: &mut gpui_kit::TestAppContext)
     );
 }
 
-/// With the disk almost full, a download asks first, saying how much is free: Cancel leaves
-/// everything as it was, and Download anyway downloads.
-#[gpui_kit::test]
-fn a_download_asks_first_when_the_disk_is_almost_full(cx: &mut gpui_kit::TestAppContext) {
-    use gpui_kit::test::TestQueryExt as _;
-    let mut app = Harness::start(cx);
-    app.open("Game database");
-    // The disk then reads as having 1 GB free.
-    app.cx
-        .update(|cx| cx.set_global(kchess_ui_data::room::PinnedFreeSpace(1024 * 1024 * 1024)));
-    add_games(&mut app, "Engine games · 27 MB");
-    app.wait_for("the warning", |window, _| {
-        window.try_find_by_label("Download anyway").is_some()
-    });
-    app.click_label("Cancel");
-    app.wait_for("the warning to go", |window, _| {
-        window.try_find_by_label("Download anyway").is_none()
-    });
-    assert!(
-        app.cx.update(|cx| !cx
-            .global::<kchess_ui_data::game_db::GameDbHandle>()
-            .0
-            .read(cx)
-            .busy(cx)),
-        "nothing downloads"
-    );
-
-    add_games(&mut app, "Engine games · 27 MB");
-    app.click_label("Download anyway");
-    app.wait_for_app("the engine games in", |cx| {
-        cx.global::<kchess_ui_data::game_db::GameDbHandle>()
-            .0
-            .read(cx)
-            .databases(cx)
-            .iter()
-            .any(|info| info.source == kchess_contracts::types::DatabaseSource::Tcec)
-    });
-}
-
 /// Engine games, in the Add games menu, downloads TCEC's latest release into a database of its
 /// own: its standard competition games alone, listed with the release's attribution; the menu then
 /// offers to update them.
@@ -1284,77 +1245,6 @@ fn a_database_is_tidied_of_copies_and_spellings(cx: &mut gpui_kit::TestAppContex
             "Carlsen, M against Ding, Liren, 1-0",
             "Carlsen, M against Ding, Liren, 0-1",
         ],
-    );
-}
-
-/// A game's menu opens a report on either player: their games and years, how they did with each
-/// colour and in which openings, and their best wins, one of which opens on the board. Show
-/// games lists all their games.
-#[gpui_kit::test]
-fn a_player_s_report_reads_their_games_at_a_glance(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    import_games(&mut app);
-    app.click(("database-game-actions", 1usize));
-    app.click_label("About Carlsen, Magnus");
-    assert_eq!(
-        app.find("report-summary").label(),
-        Some("2 games · 2024 · Rated 2830")
-    );
-    assert_eq!(app.find("report-white").label(), Some("As White: 1 game"));
-    assert_eq!(app.find("report-black").label(), Some("As Black: 1 game"));
-    assert_eq!(
-        app.find(("report-white", 0usize)).label(),
-        Some("1. e4 e5, 1 game, Won 1 · Drawn 0 · Lost 0 · 100%")
-    );
-    assert_eq!(
-        app.find(("report-black", 0usize)).label(),
-        Some("1. Nf3 Nc6, 1 game, Won 0 · Drawn 1 · Lost 0 · 50%")
-    );
-    app.click_label("Won against Gukesh D");
-    app.wait_for_page(crate::pages::Page::Analysis);
-
-    app.open("Game database");
-    app.click(("database-game-actions", 0usize));
-    app.click_label("About Gukesh D");
-    app.click("report-games");
-    wait_for_listed(
-        &mut app,
-        "Gukesh's games",
-        &[GUKESH_CARLSEN, CARLSEN_GUKESH],
-    );
-}
-
-/// A game's menu opens its event's table: the standings by points, with each player's record,
-/// tiebreak and performance, and the crosstable, whose result opens its game and whose player
-/// opens their report.
-#[gpui_kit::test]
-fn an_event_s_table_reads_its_standings(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    import_games(&mut app);
-    app.click(("database-game-actions", 1usize));
-    app.click_label("Event table");
-    assert_eq!(
-        app.find("event-summary").label(),
-        Some("2024.01.20–2024.01.21 · 2 games · 2 players")
-    );
-    assert_eq!(
-        app.find(("event-player", 0usize)).label(),
-        Some("1. Carlsen, Magnus, 1½ points, won 1, drew 1, lost 0")
-    );
-    assert_eq!(
-        app.find(("event-player", 1usize)).label(),
-        Some("2. Gukesh D, ½ points, won 0, drew 1, lost 1")
-    );
-    app.click_label("Carlsen, Magnus against Gukesh D: 1");
-    app.wait_for_page(crate::pages::Page::Analysis);
-
-    app.open("Game database");
-    app.click(("database-game-actions", 0usize));
-    app.click_label("Event table");
-    app.click(("event-player", 1usize));
-    assert_eq!(
-        app.find("report-summary").label(),
-        Some("2 games · 2024 · Rated 2725")
     );
 }
 

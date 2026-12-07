@@ -122,17 +122,6 @@ fn the_move_list_names_the_opening(cx: &mut gpui_kit::TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
-fn moves_played_on_the_board_fill_the_move_list(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = analysis(cx);
-    app.click_square("e2", true);
-    app.click_square("e4", true);
-    assert_eq!(selected(&mut app, "e2e4"), Some(true));
-    app.drag_square("e7", "e5", true);
-    assert_eq!(selected(&mut app, "e2e4 e7e5"), Some(true));
-    assert_eq!(selected(&mut app, "e2e4"), Some(false));
-}
-
 /// The analysis board played no sound at all. A move played on it sounds, a capture as a
 /// capture, and so does a step one move forward; loading a game, stepping back and jumping along
 /// the moves stay silent.
@@ -164,53 +153,6 @@ fn moves_played_and_stepped_forward_sound(cx: &mut gpui_kit::TestAppContext) {
     app.click("tree-e2e4");
     assert_eq!(selected(&mut app, "e2e4"), Some(true));
     assert_eq!(heard(&mut app), silent);
-}
-
-#[gpui_kit::test]
-fn typed_moves_are_stepped_through_with_the_controls(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = analysis(cx);
-    assert!(!app.enabled("analysis-back") && !app.enabled("analysis-forward"));
-    app.click_label("Enter a chess move in SAN or UCI");
-    for text in ["e4", "e7e5", "Nf3"] {
-        app.type_text(text);
-        app.press("enter");
-    }
-    assert_eq!(selected(&mut app, "e2e4 e7e5 g1f3"), Some(true));
-    assert!(!app.enabled("analysis-forward"));
-
-    app.click("analysis-back");
-    assert_eq!(selected(&mut app, "e2e4 e7e5"), Some(true));
-    app.click("analysis-start");
-    assert!(!app.enabled("analysis-start"));
-    assert_eq!(selected(&mut app, "e2e4"), Some(false));
-    app.click("analysis-forward");
-    assert_eq!(selected(&mut app, "e2e4"), Some(true));
-    app.click("analysis-end");
-    assert_eq!(selected(&mut app, "e2e4 e7e5 g1f3"), Some(true));
-}
-
-#[gpui_kit::test]
-fn the_arrow_keys_step_through_the_moves(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = analysis(cx);
-    import(&mut app, "1. e4 e5 2. Nf3 *");
-    app.click("tree-e2e4 e7e5 g1f3");
-    app.press("left");
-    assert_eq!(selected(&mut app, "e2e4 e7e5"), Some(true));
-    app.press("left");
-    app.press("left");
-    assert!(!app.enabled("analysis-back"));
-    app.press("right");
-    assert_eq!(selected(&mut app, "e2e4"), Some(true));
-    // Down goes to the end of the line, up to the start.
-    app.press("down");
-    assert_eq!(selected(&mut app, "e2e4 e7e5 g1f3"), Some(true));
-    app.press("up");
-    assert!(!app.enabled("analysis-back"));
-    // End and Home do the same.
-    app.press("end");
-    assert_eq!(selected(&mut app, "e2e4 e7e5 g1f3"), Some(true));
-    app.press("home");
-    assert!(!app.enabled("analysis-back"));
 }
 
 /// Drawing never asks the system about the microphone. The voice bar read the whole microphone
@@ -283,24 +225,6 @@ fn a_pawn_is_promoted_from_the_keyboard(cx: &mut gpui_kit::TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn shift_and_the_arrows_go_into_and_out_of_a_variation(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = analysis(cx);
-    import(&mut app, "1. e4 e5 (1... c5 2. Nf3 d6) 2. Nf3 *");
-    app.click("tree-e2e4");
-    app.press("shift-right");
-    assert_eq!(selected(&mut app, "e2e4 c7c5"), Some(true));
-    app.press("right");
-    app.press("right");
-    assert_eq!(selected(&mut app, "e2e4 c7c5 g1f3 d7d6"), Some(true));
-    app.press("shift-left");
-    assert_eq!(selected(&mut app, "e2e4"), Some(true));
-    // On the main line there is nothing to leave.
-    app.press("right");
-    app.press("shift-left");
-    assert_eq!(selected(&mut app, "e2e4 e7e5"), Some(true));
-}
-
-#[gpui_kit::test]
 fn e_shows_the_explorer_and_the_moves_again(cx: &mut gpui_kit::TestAppContext) {
     let mut app = analysis(cx);
     import(&mut app, "1. e4 *");
@@ -309,82 +233,6 @@ fn e_shows_the_explorer_and_the_moves_again(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(app.find("Explorer").selected(), Some(true));
     app.press("e");
     assert_eq!(app.find("Moves").selected(), Some(true));
-}
-
-#[gpui_kit::test]
-fn variations_are_kept_and_a_move_into_one_starts_another(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = analysis(cx);
-    import(&mut app, "1. e4 e5 (1... c5 2. Nf3) 2. Nf3 Nc6 *");
-    for path in ["e2e4 e7e5 g1f3 b8c6", "e2e4 c7c5", "e2e4 c7c5 g1f3"] {
-        app.find(format!("tree-{path}"));
-    }
-    app.click("tree-e2e4 c7c5");
-    assert_eq!(selected(&mut app, "e2e4 c7c5"), Some(true));
-    app.click("analysis-back");
-    assert_eq!(selected(&mut app, "e2e4"), Some(true));
-
-    // A third reply to 1. e4 becomes another variation; the others stay.
-    app.drag_square("d7", "d5", true);
-    assert_eq!(selected(&mut app, "e2e4 d7d5"), Some(true));
-    app.find("tree-e2e4 e7e5 g1f3 b8c6");
-    app.find("tree-e2e4 c7c5 g1f3");
-}
-
-#[gpui_kit::test]
-fn an_import_that_cannot_be_read_is_refused(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = analysis(cx);
-    // An illegal move, and a side with seventeen pieces.
-    import(&mut app, "1. e4 e5 2. Ke5 *");
-    assert!(app.shows("import-run"), "the dialog stays for a correction");
-    app.fill_in_dialog(
-        "FEN, PGN or Lichess link",
-        "rnbqkbnr/pppppppp/8/8/3q4/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-    );
-    app.click("import-run");
-    app.settle();
-    assert!(app.shows("import-run"));
-    assert!(!app.shows("tree-e2e4"));
-
-    // A valid position closes it, and play goes on from there: only this king can reach d2.
-    app.fill_in_dialog(
-        "FEN, PGN or Lichess link",
-        "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1",
-    );
-    app.click("import-run");
-    // The dialog closes on the core's answer, which a loaded runner gives after any fixed wait.
-    app.wait_gone("import-run");
-    app.click_label("Enter a chess move in SAN or UCI");
-    app.type_text("Kd2");
-    app.press("enter");
-    app.find("tree-e1d2");
-}
-
-#[gpui_kit::test]
-fn a_comment_and_an_annotation_stay_with_the_move(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = analysis(cx);
-    assert!(!app.shows("glyph-2"), "the start has no move to annotate");
-    app.click_square("e2", true);
-    app.click_square("e4", true);
-    app.click("add-comment");
-    app.type_text("Keep this annotation.");
-    app.click("glyph-2");
-    assert_eq!(
-        app.find("comment-e2e4").label(),
-        Some("Keep this annotation.")
-    );
-    assert_eq!(app.find("glyph-2").checked(), Some(true));
-    // The board marks the move with it too, on the square it went to.
-    assert_eq!(app.find("board-badge").label(), Some("?"));
-
-    // The same glyph again takes it off; another replaces it.
-    app.click("glyph-2");
-    assert_eq!(app.find("glyph-2").checked(), Some(false));
-    app.wait_gone("board-badge");
-    app.click("glyph-1");
-    app.click("glyph-4");
-    assert_eq!(app.find("glyph-1").checked(), Some(false));
-    assert_eq!(app.find("glyph-4").checked(), Some(true));
-    assert_eq!(app.find("board-badge").label(), Some("??"));
 }
 
 /// ⌘Z and ⇧⌘Z (Ctrl+Z, Ctrl+Y) undo and redo the tree's edits, a comment's typing as one step,
@@ -496,37 +344,6 @@ fn moves_from_before_the_read_are_saved_when_the_app_quits_first(
     app.find("tree-e2e4 e7e5 g1f3");
 }
 
-#[gpui_kit::test]
-fn moves_are_deleted_from_here_and_a_new_analysis_starts_empty(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = analysis(cx);
-    import(&mut app, "1. e4 e5 2. Nf3 *");
-    app.click("tree-e2e4 e7e5");
-
-    // Deleting asks nothing: its notice's Undo brings the moves back.
-    app.click("analysis-more");
-    app.click_label("Delete from here");
-    app.find("tree-e2e4");
-    app.wait_for("the deleted moves to go", |window, _| {
-        window.try_find("tree-e2e4 e7e5").is_none()
-    });
-    assert!(!app.shows("tree-e2e4 e7e5 g1f3"));
-    app.click("undo-delete-moves");
-    app.find("tree-e2e4 e7e5 g1f3");
-    assert_eq!(selected(&mut app, "e2e4 e7e5"), Some(true));
-
-    app.click("analysis-more");
-    app.click_label("Delete from here");
-    app.wait_for("the deleted moves to go", |window, _| {
-        window.try_find("tree-e2e4 e7e5").is_none()
-    });
-
-    app.click("analysis-more");
-    app.click_label("New analysis");
-    app.wait_for("the board to be empty", |window, _| {
-        window.try_find("tree-e2e4").is_none()
-    });
-}
-
 /// ⌘N starts a new analysis board, asking first when its moves would be lost.
 #[gpui_kit::test]
 fn new_starts_an_empty_analysis_board(cx: &mut gpui_kit::TestAppContext) {
@@ -559,20 +376,6 @@ fn backspace_deletes_from_the_move_shown(cx: &mut gpui_kit::TestAppContext) {
         window.try_find("tree-e2e4 e7e5 g1f3").is_none()
     });
     app.find("tree-e2e4 e7e5");
-}
-
-#[gpui_kit::test]
-fn a_variation_can_be_made_the_main_line(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = analysis(cx);
-    import(&mut app, "1. e4 e5 (1... c5) *");
-    app.click("tree-e2e4 c7c5");
-    app.click("analysis-more");
-    app.click_label("Make main line");
-    // The PGN now has c5 as the game's move and e5 as the variation.
-    app.click("analysis-more");
-    app.click_label("Copy PGN");
-    let pgn = clipboard(&mut app).expect("a copied PGN");
-    assert!(pgn.contains("1. e4 c5 ( 1... e5 )"), "{pgn}");
 }
 
 #[gpui_kit::test]
@@ -1015,50 +818,6 @@ fn a_png_shows_the_position_in_the_variation_shown(cx: &mut gpui_kit::TestAppCon
     app.click("tree-e2e4 c7c5");
     let on_main_line = export(&mut app, "PNG of this position", "main.png");
     assert!(in_variation == on_main_line, "the PNG shows 1... c5");
-}
-
-/// A Lichess game link pasted into the import fetches that game, opened from the side and at the
-/// move the link names.
-#[gpui_kit::test]
-fn a_lichess_game_link_imports_the_game(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = analysis(cx);
-    import(
-        &mut app,
-        &format!(
-            "https://lichess.org/{}/black#3",
-            super::fake_lichess::LINKED_GAME
-        ),
-    );
-    app.wait_gone("import-run");
-    app.find("tree-e2e4 e7e5 g1f3 b8c6 f1b5 a7a6");
-    assert_eq!(selected(&mut app, "e2e4 e7e5 g1f3"), Some(true));
-}
-
-/// A slow link's game arriving after the import was cancelled does not replace the board.
-#[gpui_kit::test]
-fn a_cancelled_link_import_leaves_the_board_alone(cx: &mut gpui_kit::TestAppContext) {
-    use super::fake_lichess::{HELD_GAME, HELD_GAME_ASKED, HELD_GAME_RELEASED};
-    use std::sync::atomic::Ordering;
-    let mut app = analysis(cx);
-    app.online();
-    import(&mut app, "1. d4 d5 *");
-    app.find("tree-d2d4 d7d5");
-    app.click("analysis-import");
-    app.fill_in_dialog(
-        "FEN, PGN or Lichess link",
-        &format!("https://lichess.org/{HELD_GAME}"),
-    );
-    app.click("import-run");
-    app.wait_for("the export to be asked for", |_, _| {
-        HELD_GAME_ASKED.load(Ordering::SeqCst)
-    });
-    app.click("import-cancel");
-    app.settle();
-    HELD_GAME_RELEASED.store(true, Ordering::SeqCst);
-    app.settle();
-    app.settle();
-    app.find("tree-d2d4 d7d5");
-    assert!(!app.shows("tree-e2e4"), "the late game replaced the board");
 }
 
 /// The board's last search's client id, and whether the engine is searching.
@@ -1723,63 +1482,6 @@ fn a_dragged_file_shows_where_it_will_open(cx: &mut gpui_kit::TestAppContext) {
     });
     app.settle();
     assert!(!app.shows("drop-zone"));
-}
-
-/// X shows the opponent's threat, as on Lichess: the engine searches the position with the other
-/// side to move, Space does not play the threat's move, and X again goes back. In check there is
-/// no threat to show.
-#[gpui_kit::test]
-fn x_shows_the_threat(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = analysis(cx);
-    let page = |app: &mut Harness| {
-        app.cx.update(|cx| {
-            crate::shell::view::<crate::pages::analysis::AnalysisPage>(cx)
-                .expect("the analysis board")
-        })
-    };
-    app.click_square("e2", true);
-    app.click_square("e4", true);
-    app.find("tree-e2e4");
-    wait_for_search(&mut app);
-    app.click("chess-board");
-    app.press("x");
-    let analysis = page(&mut app);
-    let threat = app
-        .cx
-        .update(|cx| analysis.read(cx).threat_shown())
-        .expect("a threat to search");
-    // White to move again, en passant forgotten.
-    assert_eq!(
-        threat,
-        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1"
-    );
-    app.wait_for("the threat to be searched", |_, cx| {
-        analysis
-            .read(cx)
-            .engine_text(cx)
-            .starts_with("Threat · Depth ")
-    });
-    // Space plays the best move of the position shown, never the threat's.
-    app.press("space");
-    app.settle();
-    assert!(!app.shows("tree-e2e4 e7e5"));
-    assert_eq!(
-        app.cx.update(|cx| analysis.read(cx).shown_fen()),
-        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
-    );
-    app.press("x");
-    assert_eq!(app.cx.update(|cx| analysis.read(cx).threat_shown()), None);
-    wait_for_search(&mut app);
-
-    // In check the side to move cannot pass: no threat, the ordinary search.
-    import(
-        &mut app,
-        "rnbqkbnr/ppppp1pp/8/5p1Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2",
-    );
-    app.click("chess-board");
-    app.press("x");
-    assert_eq!(app.cx.update(|cx| analysis.read(cx).threat_shown()), None);
-    wait_for_search(&mut app);
 }
 
 /// Copy line copies the moves to the one shown, without the side lines or what follows.

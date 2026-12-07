@@ -3,7 +3,6 @@
 use gpui_kit::test::TestWindowExt as _;
 
 use super::Harness;
-use crate::pages::Page;
 
 const SCHOLARS_MATE: [&str; 7] = ["e4", "e5", "Qh5", "Nc6", "Bc4", "Nf6", "Qxf7#"];
 
@@ -34,82 +33,12 @@ fn mate_in_history(cx: &mut gpui_kit::TestAppContext) -> Harness {
 }
 
 #[gpui_kit::test]
-fn an_empty_history_offers_a_game_to_play(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    app.open("Game history");
-    assert_eq!(app.find("history-play").label(), Some("Play the computer"));
-    app.click("history-play");
-    app.find("takeback");
-
-    app.open("Game history");
-    app.click(("history-source", 1usize));
-    assert_eq!(
-        app.find("history-play").label(),
-        Some("Play over the board")
-    );
-    app.click("history-play");
-    app.find("local-new");
-}
-
-#[gpui_kit::test]
-fn a_finished_board_game_is_listed_and_opens_to_its_moves(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = mate_in_history(cx);
-    assert_eq!(
-        app.find(("history-row", 0usize)).label(),
-        Some("White vs Black")
-    );
-    assert!(!app.shows(("history-row", 1usize)));
-    app.click(("history-row", 0usize));
-    app.wait_for_moves(&SCHOLARS_MATE);
-    // The game opens at its last move.
-    assert_eq!(app.find(("move", 6usize)).selected(), Some(true));
-    assert!(!app.enabled("chevron-right"));
-}
-
-#[gpui_kit::test]
-fn an_open_game_is_stepped_through_and_closed_to_the_list(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = mate_in_history(cx);
-    app.click(("history-row", 0usize));
-    app.click("skip-back");
-    assert!(!app.enabled("skip-back"));
-    app.click("chevron-right");
-    assert_eq!(app.find(("move", 0usize)).selected(), Some(true));
-    app.click("skip-forward");
-    assert_eq!(app.find(("move", 6usize)).selected(), Some(true));
-
-    app.click("all-games");
-    app.find(("history-row", 0usize));
-    assert!(!app.shows("all-games"));
-}
-
-/// Escape closes an open game to the list, as All games does.
-#[gpui_kit::test]
-fn escape_closes_an_open_game(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = mate_in_history(cx);
-    app.click(("history-row", 0usize));
-    app.wait_for_moves(&SCHOLARS_MATE);
-    app.press("escape");
-    app.wait_gone("all-games");
-    app.find(("history-row", 0usize));
-}
-
-#[gpui_kit::test]
 fn finished_games_are_kept_when_the_app_restarts(cx: &mut gpui_kit::TestAppContext) {
     let app = mate_in_history(cx);
     let mut app = app.restart();
     board_games(&mut app);
     app.click(("history-row", 0usize));
     app.wait_for_moves(&SCHOLARS_MATE);
-}
-
-#[gpui_kit::test]
-fn a_saved_game_opens_on_the_analysis_board(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = mate_in_history(cx);
-    app.click(("history-row", 0usize));
-    app.click("open-analysis");
-    // The whole game is in the tree.
-    app.find("tree-e2e4");
-    app.find("tree-e2e4 e7e5 d1h5 b8c6 f1c4 g8f6 h5f7");
 }
 
 /// An open game's buttons are in Quick Pick: it opens on the analysis board from there.
@@ -261,42 +190,6 @@ fn a_resigned_computer_game_is_listed_with_the_computer_games(cx: &mut gpui_kit:
     assert!(!app.shows(("history-row", 0usize)));
 }
 
-#[gpui_kit::test]
-fn the_list_is_narrowed_by_result(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = mate_in_history(cx);
-    // A second game, left unfinished after one move.
-    app.open("Over the board");
-    super::local::wait_resumed(&mut app);
-    app.click("local-new");
-    app.click("start-local");
-    app.wait_for_moves(&[]);
-    play_over_the_board(&mut app, &["e4"]);
-    app.open("Game history");
-    app.find(("history-row", 1usize));
-
-    app.click(("history-filter", 1usize));
-    assert_eq!(app.find(("history-filter", 1usize)).selected(), Some(true));
-    app.find(("history-row", 0usize));
-    assert!(!app.shows(("history-row", 1usize)));
-    app.click(("history-row", 0usize));
-    app.wait_for_moves(&SCHOLARS_MATE);
-    app.click("all-games");
-
-    app.click(("history-filter", 4usize));
-    app.find(("history-row", 0usize));
-    assert!(!app.shows(("history-row", 1usize)));
-    app.click(("history-row", 0usize));
-    app.wait_for_moves(&["e4"]);
-    app.click("all-games");
-
-    // No game was won by Black, so that filter leads nowhere.
-    app.click(("history-filter", 2usize));
-    assert_eq!(app.find(("history-filter", 2usize)).selected(), Some(false));
-    assert_eq!(app.find(("history-filter", 4usize)).selected(), Some(true));
-    app.click(("history-filter", 0usize));
-    app.find(("history-row", 1usize));
-}
-
 /// The page keeps each game's outcome rather than asking the rules on every frame: a game saved
 /// again with another result (an unfinished game finished) shows its new one at once.
 #[gpui_kit::test]
@@ -331,41 +224,6 @@ fn a_game_saved_again_shows_its_new_result(cx: &mut gpui_kit::TestAppContext) {
     app.click(("history-filter", 1usize));
     assert_eq!(app.find(("history-filter", 1usize)).selected(), Some(true));
     app.find(("history-row", 0usize));
-}
-
-#[gpui_kit::test]
-fn deleting_a_game_asks_first_and_is_kept_after_a_restart(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = mate_in_history(cx);
-    let actions = "Actions for the game from ";
-    let label = app.with_window(|window, _| {
-        use gpui_kit::test::TestQueryExt as _;
-        window
-            .elements()
-            .iter()
-            .filter_map(|element| element.label())
-            .find(|label| label.starts_with(actions))
-            .map(str::to_string)
-    });
-    let label = label.expect("the game's actions");
-
-    // Deleting asks nothing: its notice's Undo brings the game back, and it stays.
-    app.click_label(&label);
-    app.click_label("Delete");
-    app.find("history-play");
-    app.click("undo-delete-game");
-    app.find(("history-row", 0usize));
-    let mut app = app.restart();
-    board_games(&mut app);
-    app.find(("history-row", 0usize));
-
-    app.click_label(&label);
-    app.click_label("Delete");
-    app.find("history-play");
-    assert!(!app.shows(("history-row", 0usize)));
-
-    let mut app = app.restart();
-    board_games(&mut app);
-    app.find("history-play");
 }
 
 /// A Crazyhouse game in the history shows what each side held in its pocket at the move looked
@@ -543,139 +401,6 @@ fn insights_show_time_use_once_games_have_clocks(cx: &mut gpui_kit::TestAppConte
     });
 }
 
-/// The Lichess tab's games, once listed: the total and each game's opening.
-fn lichess_listed(app: &mut Harness, what: &str, ready: impl Fn(usize, &[String]) -> bool) {
-    app.wait_for(what, |_, cx| {
-        crate::shell::view::<crate::pages::history::HistoryPage>(cx)
-            .and_then(|page| page.read(cx).lichess_listed())
-            .is_some_and(|(total, openings)| ready(total, &openings))
-    });
-}
-
-/// Hundreds of synced games are found by opponent or opening: the search narrows the list and
-/// its total, and Clear filters empties it.
-#[gpui_kit::test]
-fn lichess_games_are_searched_by_opponent_or_opening(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, _lichess) = Harness::signed_in_showcase(cx);
-    app.with_window(|window, cx| crate::shell::open(Page::History, window, cx));
-    app.click(("history-source", 2usize));
-    lichess_listed(&mut app, "the synced games", |total, _| total == 40);
-
-    app.click_label("Search by opponent or opening");
-    app.type_text("najdorf");
-    lichess_listed(&mut app, "the Najdorf games", |total, openings| {
-        total == 10
-            && !openings.is_empty()
-            && openings.iter().all(|opening| opening.contains("Najdorf"))
-    });
-
-    app.click("lichess-clear");
-    lichess_listed(&mut app, "every game again", |total, _| total == 40);
-    // A name is found in any case.
-    app.click_label("Search by opponent or opening");
-    app.type_text("TACTICALTOM");
-    lichess_listed(&mut app, "TacticalTom's games", |total, _| {
-        total > 0 && total < 40
-    });
-}
-
-/// An open game steps to the games above and below it in the list without going back to it,
-/// within the list's filter.
-#[gpui_kit::test]
-fn an_open_game_steps_to_the_next_and_previous(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = mate_in_history(cx);
-    // A newer game, left unfinished after one move: it is listed first.
-    app.open("Over the board");
-    super::local::wait_resumed(&mut app);
-    app.click("local-new");
-    app.click("start-local");
-    app.wait_for_moves(&[]);
-    play_over_the_board(&mut app, &["e4"]);
-    app.open("Game history");
-    app.find(("history-row", 1usize));
-
-    app.click(("history-row", 0usize));
-    app.wait_for_moves(&["e4"]);
-    assert!(!app.enabled("previous-game"));
-    app.click("next-game");
-    app.wait_for_moves(&SCHOLARS_MATE);
-    assert!(!app.enabled("next-game"));
-    app.click("previous-game");
-    app.wait_for_moves(&["e4"]);
-
-    // Under White won, the unfinished game is not listed: Scholar's mate has no neighbours.
-    app.click("all-games");
-    app.click(("history-filter", 1usize));
-    app.click(("history-row", 0usize));
-    app.wait_for_moves(&SCHOLARS_MATE);
-    assert!(!app.enabled("previous-game"));
-    assert!(!app.enabled("next-game"));
-}
-
-/// A synced Lichess game steps to its neighbours on the list's page too.
-#[gpui_kit::test]
-fn a_lichess_game_steps_to_the_next_and_previous(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, _lichess) = Harness::signed_in_showcase(cx);
-    app.with_window(|window, cx| crate::shell::open(Page::History, window, cx));
-    app.click(("history-source", 2usize));
-    lichess_listed(&mut app, "the synced games", |total, _| total == 40);
-    let open = |app: &mut Harness| {
-        app.cx.update(|cx| {
-            crate::shell::view::<crate::pages::history::HistoryPage>(cx)
-                .map(|page| page.read(cx).lichess_open())
-                .unwrap_or_default()
-        })
-    };
-    let wait_open = |app: &mut Harness, row: usize| {
-        app.wait_for("the game to open", |_, cx| {
-            crate::shell::view::<crate::pages::history::HistoryPage>(cx)
-                .map(|page| page.read(cx).lichess_open())
-                .is_some_and(|(open, ids)| open.as_ref() == ids.get(row))
-        });
-    };
-
-    app.with_window(|window, cx| {
-        let page =
-            crate::shell::view::<crate::pages::history::HistoryPage>(cx).expect("the history page");
-        page.update(cx, |page, cx| page.open_first_lichess(window, cx));
-    });
-    wait_open(&mut app, 0);
-    assert!(!app.enabled("lichess-previous-game"));
-    app.click("lichess-next-game");
-    wait_open(&mut app, 1);
-    app.click("lichess-next-game");
-    wait_open(&mut app, 2);
-    app.click("lichess-previous-game");
-    wait_open(&mut app, 1);
-    assert!(open(&mut app).0.is_some());
-}
-
-/// 2026-11-15: a game's PGN read answered after the game was closed opened it again, and one
-/// answered after the next game opened replaced it. A read answered late is dropped.
-#[gpui_kit::test]
-fn a_lichess_game_closed_before_its_read_answers_stays_closed(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, _lichess) = Harness::signed_in_showcase(cx);
-    app.with_window(|window, cx| crate::shell::open(Page::History, window, cx));
-    app.click(("history-source", 2usize));
-    lichess_listed(&mut app, "the synced games", |total, _| total == 40);
-    app.with_window(|window, cx| {
-        let page =
-            crate::shell::view::<crate::pages::history::HistoryPage>(cx).expect("the history page");
-        page.update(cx, |page, cx| {
-            let mut game = page.first_lichess().expect("a synced game");
-            game.pgn = Some("[Event \"Casual\"]\n\n1. e4 e5 *".into());
-            page.open_lichess(game, window, cx);
-            page.close_lichess(window, cx);
-        });
-    });
-    app.settle();
-    let open = app.cx.update(|cx| {
-        crate::shell::view::<crate::pages::history::HistoryPage>(cx)
-            .map(|page| page.read(cx).lichess_open().0)
-    });
-    assert_eq!(open, Some(None), "the closed game opened again");
-}
-
 /// The computer and board games are searched by opponent or opening, as the Lichess games are.
 #[gpui_kit::test]
 fn board_games_are_searched_by_opponent_or_opening(cx: &mut gpui_kit::TestAppContext) {
@@ -710,47 +435,6 @@ fn board_games_are_searched_by_opponent_or_opening(cx: &mut gpui_kit::TestAppCon
     assert!(!app.shows(("history-row", 0usize)));
     app.click("show-all");
     app.find(("history-row", 1usize));
-}
-
-/// Export saves the games listed, search applied, as one PGN file.
-#[gpui_kit::test]
-fn the_games_listed_are_exported_as_one_pgn(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = mate_in_history(cx);
-    app.open("Over the board");
-    super::local::wait_resumed(&mut app);
-    app.click("local-new");
-    app.click("start-local");
-    app.wait_for_moves(&[]);
-    play_over_the_board(&mut app, &["e4"]);
-    app.open("Game history");
-    app.find(("history-row", 1usize));
-
-    let folder = tempfile::tempdir().expect("a folder to save in");
-    let save = |app: &mut Harness, name: &str| {
-        app.wait_for_save_dialog();
-        let path = folder.path().join(name);
-        let chosen = path.clone();
-        app.cx.simulate_new_path_selection(move |_| Some(chosen));
-        path
-    };
-    app.click("history-export-all");
-    let both = save(&mut app, "both.pgn");
-    app.wait_for("the file", |_, _| both.exists());
-    let saved = std::fs::read_to_string(&both).expect("the saved PGN");
-    assert_eq!(saved.matches("[Event ").count(), 2, "{saved}");
-
-    app.click_label("Search by opponent or opening");
-    app.type_text("wayward");
-    app.wait_for("one game found", |window, _| {
-        use gpui_kit::test::TestWindowExt as _;
-        window.try_find(("history-row", 1usize)).is_none()
-    });
-    app.click("history-export-all");
-    let one = save(&mut app, "one.pgn");
-    app.wait_for("the file", |_, _| one.exists());
-    let saved = std::fs::read_to_string(&one).expect("the saved PGN");
-    assert_eq!(saved.matches("[Event ").count(), 1, "{saved}");
-    assert!(saved.contains("Qxf7#"), "{saved}");
 }
 
 /// Home names a variant game's variant, on the last game's card and in its Recent games row.

@@ -1144,6 +1144,18 @@ fn a_download_asks_first_when_the_disk_is_almost_full(cx: &mut gpui_kit::TestApp
     page.click("database-add");
     page.click_label(super::TCEC_LABEL);
     assert!(page.dialog_open());
+    page.click("cancel");
+    page.after_animations();
+    assert!(!page.dialog_open());
+    assert_eq!(
+        page.script.count::<calls::GameDbTcecInstall>(),
+        0,
+        "Cancel downloads nothing"
+    );
+
+    page.click("database-add");
+    page.click_label(super::TCEC_LABEL);
+    assert!(page.dialog_open());
     assert_eq!(page.script.count::<calls::GameDbTcecInstall>(), 0);
     page.click("ok");
     assert_eq!(page.script.count::<calls::GameDbTcecInstall>(), 1);

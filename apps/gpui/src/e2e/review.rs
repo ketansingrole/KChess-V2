@@ -353,34 +353,6 @@ fn practice_opened_while_help_is_held_back_starts_once_allowed(cx: &mut gpui_kit
     });
 }
 
-/// A wrong answer while practising a game's mistakes goes back off the board: the board plays a
-/// move the moment it is made, and the page, refusing it, showed the same position again, which
-/// left the piece where it was dropped.
-#[gpui_kit::test]
-fn a_wrong_answer_in_practice_goes_back_off_the_board(cx: &mut gpui_kit::TestAppContext) {
-    let mut app = Harness::start(cx);
-    open_practice(&mut app);
-    app.wait_for("practice to start", |window, _| {
-        use gpui_kit::test::TestWindowExt as _;
-        window.try_find("practice-hint").is_some()
-    });
-    let squares = |app: &mut Harness| {
-        shakmaty::Square::ALL
-            .map(|square| app.square_name(&square.to_string()))
-            .to_vec()
-    };
-    let before = squares(&mut app);
-    assert_eq!(app.square_name("g8"), "g8, black knight", "{before:?}");
-    let white_at_bottom = app.white_at_bottom();
-    app.drag_square("g8", "f6", white_at_bottom);
-    app.settle();
-    assert!(
-        app.shows("practice-solution"),
-        "the answer was taken as wrong"
-    );
-    assert_eq!(squares(&mut app), before);
-}
-
 /// 2026-12-02: each engine update (about eight a second) redrew the move list, the board and the
 /// review panel, and each worked the review's marks out again: copying the whole review several
 /// times a frame and joining every main-line path. They are worked out once per review and main

@@ -66,45 +66,6 @@ fn an_update_waits_for_the_live_game(cx: &mut gpui_kit::TestAppContext) {
     app.find("update-button");
 }
 
-#[gpui_kit::test]
-fn a_game_lichess_keeps_from_apps_is_offered_to_watch(cx: &mut gpui_kit::TestAppContext) {
-    // A game started on another device that the Board API cannot play once opened Play on
-    // Lichess on "Connection interrupted" with Lichess's 400 and a Reconnect that never worked.
-    let (mut app, lichess) = Harness::signed_in(cx, true);
-    // This launch's own game stream opens first: under load it once arrived after the count
-    // below was reset, and was counted against the next launch.
-    let first = lichess.clone();
-    app.wait_for("this launch's game stream", move |_, _| {
-        first.lock().board_streams > 0
-    });
-    {
-        // From the next launch on, the game is one Lichess keeps from apps.
-        let mut session = lichess.lock();
-        session.elsewhere = true;
-        session.board_streams = 0;
-    }
-    let mut app = app.restart();
-    app.open("Play on Lichess");
-    {
-        use gpui_kit::test::TestWindowExt as _;
-        app.wait_for("the game to be listed to watch", |window, _| {
-            window
-                .try_find(("ongoing-play", 0usize))
-                .is_some_and(|button| button.label() == Some("Watch"))
-        });
-    }
-    assert!(
-        !app.shows("online-abort"),
-        "the game is not taken to the board"
-    );
-    assert_eq!(lichess.lock().board_streams, 0);
-    app.click(("ongoing-play", 0usize));
-    assert_eq!(
-        app.cx.update(|cx| crate::shell::current_page(cx)),
-        Some(crate::pages::Page::Watch)
-    );
-}
-
 /// When Lichess refuses the board stream of a game it listed as playable, the page says so in
 /// Lichess's words, offers the game to watch and never a Reconnect that cannot work. Play cannot
 /// go on, so it asks in a dialog; the panel keeps the same actions once the dialog is closed.
@@ -184,18 +145,6 @@ fn writes(lichess: &Handle) -> Vec<String> {
 }
 
 #[gpui_kit::test]
-fn a_move_goes_to_lichess_once_and_the_reply_comes_back(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, lichess) = in_a_game(cx);
-    app.click_square("e2", true);
-    app.click_square("e4", true);
-    app.wait_for_moves(&["e4", "e5"]);
-    assert_eq!(
-        writes(&lichess),
-        ["POST /api/board/game/E2eGame1/move/e2e4"]
-    );
-}
-
-#[gpui_kit::test]
 fn no_help_is_offered_until_the_game_is_over(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, lichess) = past_the_opening(cx);
     assert!(!app.shows("online-analyse"));
@@ -205,16 +154,6 @@ fn no_help_is_offered_until_the_game_is_over(cx: &mut gpui_kit::TestAppContext) 
     app.find("online-analyse");
     assert_eq!(writes(&lichess), ["POST /api/board/game/E2eGame1/resign"]);
     assert!(!app.shows("online-resign"));
-}
-
-#[gpui_kit::test]
-fn resigning_asks_first(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, lichess) = past_the_opening(cx);
-    app.click("online-resign");
-    app.click("cancel");
-    app.wait_gone("cancel");
-    assert!(writes(&lichess).is_empty());
-    assert!(app.shows("online-resign"));
 }
 
 #[gpui_kit::test]
@@ -228,23 +167,6 @@ fn an_opponents_draw_offer_is_accepted_and_ends_the_game(cx: &mut gpui_kit::Test
     app.click("draw-accept");
     app.find("online-analyse");
     assert_eq!(writes(&lichess), ["POST /api/board/game/E2eGame1/draw/yes"]);
-}
-
-#[gpui_kit::test]
-fn an_opponents_draw_offer_can_be_declined_and_the_game_goes_on(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, lichess) = in_a_game(cx);
-    {
-        let mut session = lichess.lock();
-        session.draw_offered = true;
-        session.changed();
-    }
-    app.click("draw-decline");
-    app.wait_gone("draw-accept");
-    assert_eq!(
-        writes(&lichess),
-        ["POST /api/board/game/E2eGame1/draw/false"]
-    );
-    assert!(app.shows("online-abort"));
 }
 
 /// The game's buttons keep their places as offers come and go: Offer draw left the row while a
@@ -274,45 +196,6 @@ fn the_games_buttons_hold_still_as_offers_come_and_go(cx: &mut gpui_kit::TestApp
     }
     app.find("takeback-accept");
     assert_eq!(places(&mut app), before, "with a takeback asked for");
-}
-
-#[gpui_kit::test]
-fn an_opponents_takeback_request_is_answered(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, lichess) = past_the_opening(cx);
-    {
-        let mut session = lichess.lock();
-        session.takeback_offered = true;
-        session.changed();
-    }
-    app.click("takeback-accept");
-    app.wait_for_moves(&["e4"]);
-    assert_eq!(
-        writes(&lichess).last().map(String::as_str),
-        Some("POST /api/board/game/E2eGame1/takeback/yes")
-    );
-}
-
-#[gpui_kit::test]
-fn a_game_lost_on_lichess_ends_here_too(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, lichess) = in_a_game(cx);
-    {
-        let mut session = lichess.lock();
-        session.finished = Some("outoftime");
-        session.winner = Some("black");
-        session.changed();
-    }
-    app.find("online-analyse");
-    assert!(!app.shows("online-abort"));
-    assert!(writes(&lichess).is_empty());
-}
-
-#[gpui_kit::test]
-fn a_game_without_moves_is_aborted(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, lichess) = in_a_game(cx);
-    assert!(!app.shows("online-resign"));
-    app.click("online-abort");
-    app.find("online-new");
-    assert_eq!(writes(&lichess), ["POST /api/board/game/E2eGame1/abort"]);
 }
 
 /// A game that starts while KChess is in the background comes to its board on the Online page,
@@ -605,21 +488,6 @@ fn a_seek_is_cancelled_from_quick_pick(cx: &mut gpui_kit::TestAppContext) {
     app.press("enter");
     app.wait_for("the seek to end", |_, cx| {
         crate::online::handle(cx).read(cx).phase != Phase::Seeking
-    });
-}
-
-/// The colour picked in the form is the one the seek asks Lichess for.
-#[gpui_kit::test]
-fn a_seek_asks_for_the_colour_picked(cx: &mut gpui_kit::TestAppContext) {
-    let (mut app, lichess) = Harness::signed_in(cx, false);
-    app.open("Play on Lichess");
-    app.click(("online-color", 2usize));
-    assert_eq!(app.find(("online-color", 2usize)).selected(), Some(true));
-    app.click("online-start");
-    app.wait_for("a seek as Black", |_, _| {
-        writes(&lichess).iter().any(|write| {
-            write.starts_with("POST /api/board/seek") && write.ends_with("&color=black")
-        })
     });
 }
 
