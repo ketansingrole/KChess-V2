@@ -5,6 +5,7 @@ use kchess_contracts::check::{
     ReviewKey, SessionBase, SessionObject, Side,
 };
 use kchess_contracts::core_api::LibraryApi;
+use kchess_contracts::done_or_reconnect;
 use kchess_contracts::types::{
     ClearedMisses, Drill, InsightsQuery, JoinedTournament, Library, MissedTactic, MistakeGame,
     MistakesAdded, NotificationEntry, NotificationInput, PlayedGame, RepertoireMisses,
@@ -103,9 +104,7 @@ impl LibraryApi for Core {
             &remote_chapter,
         )
         .await?;
-        if let Reply::NeedsReconnect = deleted {
-            return Ok(Reply::NeedsReconnect);
-        }
+        done_or_reconnect!(deleted);
         let remaining: Vec<String> = study
             .chapters
             .iter()
