@@ -24,10 +24,10 @@ use crate::host::{Host, Level};
 use crate::tablebase::slips;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{
-    AccuracyReport, BandRecord, Blunders, BlundersByTime, ByColor, ClockAt, EndgameRecord,
-    EndgameReport, EndingRecord, GameDbStructure, GameRecord, InsightsQuery, InsightsReport,
-    Judgment, MistakeRates, OpeningRecord, PhaseTime, SpeedRecord, StoredReview, Streaks,
-    StructureRecord, StructureReport, TacticRecord, TacticsReport, TimeUseReport,
+    AccuracyReport, BandRecord, Blunders, BlundersByTime, ByColor, ClockAt, EndgameGoal,
+    EndgameRecord, EndgameReport, EndingRecord, GameDbStructure, GameRecord, InsightsQuery,
+    InsightsReport, Judgment, MistakeRates, OpeningRecord, PhaseTime, SpeedRecord, StoredReview,
+    Streaks, StructureRecord, StructureReport, TacticRecord, TacticsReport, TimeUseReport,
 };
 use kchess_domain::gamedb::patterns;
 use kchess_domain::js;
@@ -609,8 +609,8 @@ impl Replays {
             return Ok(());
         };
         let (slots, goal) = match decided {
-            2 => (&mut self.won, "win"),
-            0 => (&mut self.drawn, "draw"),
+            2 => (&mut self.won, EndgameGoal::Win),
+            0 => (&mut self.drawn, EndgameGoal::Draw),
             _ => return Ok(()),
         };
         let entry = slots.slot(&material, || EndgameRecord {

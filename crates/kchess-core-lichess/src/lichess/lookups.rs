@@ -14,7 +14,7 @@ use tokio::time::Instant;
 use kchess_contracts::check::EXPLORER_RATINGS;
 use kchess_contracts::types::{
     CloudEval, CloudLine, ExplorerGame, LookupMove, LookupOptions, PositionLookup,
-    PositionLookupKind as Kind, SavedLookup as Cached, Speed, UsageKind,
+    PositionLookupKind as Kind, SavedLookup as Cached, Speed, TablebaseCategory, UsageKind,
 };
 
 use futures_util::future::BoxFuture;
@@ -873,43 +873,17 @@ fn legal_san(variant: Variant, fen: &str, uci: &str) -> Option<String> {
     replay.played.first().map(|played| played.san.clone())
 }
 
-/// A tablebase category (`win`, `syzygy-loss`, …).
-struct Category(String);
-
-impl<'de> Deserialize<'de> for Category {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        const CATEGORIES: [&str; 10] = [
-            "win",
-            "unknown",
-            "syzygy-win",
-            "maybe-win",
-            "cursed-win",
-            "draw",
-            "blessed-loss",
-            "maybe-loss",
-            "syzygy-loss",
-            "loss",
-        ];
-        let text = String::deserialize(deserializer)?;
-        if CATEGORIES.contains(&text.as_str()) {
-            Ok(Category(text))
-        } else {
-            Err(serde::de::Error::custom("unknown tablebase category"))
-        }
-    }
-}
-
 #[derive(Deserialize)]
 struct RawTablebaseMove {
     uci: Text<5>,
-    category: Category,
+    category: TablebaseCategory,
     #[serde(default)]
     dtz: Option<i64>,
 }
 
 #[derive(Deserialize)]
 struct RawTablebase {
-    category: Category,
+    category: TablebaseCategory,
     #[serde(default)]
     dtz: Option<i64>,
     moves: Vec<RawTablebaseMove>,
@@ -988,7 +962,7 @@ fn tablebase_result(variant: Variant, fen: &str, now: i64, raw: &Value) -> CoreR
         moves.push(LookupMove {
             uci: item.uci.into(),
             san,
-            category: Some(item.category.0),
+            category: Some(item.category),
             dtz: Some(item.dtz),
             ..LookupMove::default()
         });
@@ -999,7 +973,7 @@ fn tablebase_result(variant: Variant, fen: &str, now: i64, raw: &Value) -> CoreR
         fetched_at: now,
         total: None,
         opening: None,
-        category: Some(tablebase.category.0),
+        category: Some(tablebase.category),
         dtz: Some(tablebase.dtz),
         games: None,
         moves,

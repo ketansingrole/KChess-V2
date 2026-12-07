@@ -20,8 +20,8 @@ use std::time::Duration;
 
 use futures_util::StreamExt as _;
 use kchess_contracts::types::{
-    LookupMove, PositionLookup, PositionLookupKind, SavedLookup, TablebasePhase, TablebaseProgress,
-    TablebaseStatus, UsageKind,
+    LookupMove, PositionLookup, PositionLookupKind, SavedLookup, TablebaseCategory, TablebasePhase,
+    TablebaseProgress, TablebaseStatus, UsageKind,
 };
 use sha2::{Digest as _, Sha256};
 use shakmaty::fen::Fen;
@@ -495,16 +495,16 @@ const WORDING: download::Wording = download::Wording {
     too_large: MISMATCH,
 };
 
-/// The outcome's name as Lichess's tablebase gives it.
-fn category(wdl: AmbiguousWdl) -> &'static str {
+/// The outcome as Lichess's tablebase names it.
+fn category(wdl: AmbiguousWdl) -> TablebaseCategory {
     match wdl {
-        AmbiguousWdl::Win => "win",
-        AmbiguousWdl::MaybeWin => "maybe-win",
-        AmbiguousWdl::CursedWin => "cursed-win",
-        AmbiguousWdl::Draw => "draw",
-        AmbiguousWdl::BlessedLoss => "blessed-loss",
-        AmbiguousWdl::MaybeLoss => "maybe-loss",
-        AmbiguousWdl::Loss => "loss",
+        AmbiguousWdl::Win => TablebaseCategory::Win,
+        AmbiguousWdl::MaybeWin => TablebaseCategory::MaybeWin,
+        AmbiguousWdl::CursedWin => TablebaseCategory::CursedWin,
+        AmbiguousWdl::Draw => TablebaseCategory::Draw,
+        AmbiguousWdl::BlessedLoss => TablebaseCategory::BlessedLoss,
+        AmbiguousWdl::MaybeLoss => TablebaseCategory::MaybeLoss,
+        AmbiguousWdl::Loss => TablebaseCategory::Loss,
     }
 }
 
@@ -612,7 +612,7 @@ fn probe(
             LookupMove {
                 uci: m.to_uci(CastlingMode::Standard).to_string(),
                 san: san.to_string(),
-                category: Some(category(theirs).to_string()),
+                category: Some(category(theirs)),
                 dtz: Some(Some(their_dtz)),
                 ..LookupMove::default()
             },
@@ -625,7 +625,7 @@ fn probe(
         fetched_at: now,
         total: None,
         opening: None,
-        category: Some(category(wdl).to_string()),
+        category: Some(category(wdl)),
         dtz: Some(Some(dtz)),
         games: None,
         moves: moves.into_iter().map(|(_, entry)| entry).collect(),

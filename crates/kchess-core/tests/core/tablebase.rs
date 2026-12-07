@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use kchess_contracts::types::{TablebaseProgress, TablebaseStatus};
+use kchess_contracts::types::{TablebaseCategory, TablebaseProgress, TablebaseStatus};
 use kchess_core::{Config, Core, TestSwitches};
 use kchess_core_store::tablebase::{FILES, TableFile, Tablebases, parse_files};
 use kchess_core_store::usage::Unmetered;
@@ -175,7 +175,7 @@ async fn a_file_that_fails_its_checksum_is_not_kept_and_the_next_download_fetche
         2
     );
     let found = tables.lookup(KQVK_WIN, 1).await.expect("answered here");
-    assert_eq!(found.saved.category.as_deref(), Some("win"));
+    assert_eq!(found.saved.category, Some(TablebaseCategory::Win));
     drop(open);
 }
 

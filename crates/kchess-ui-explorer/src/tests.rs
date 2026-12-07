@@ -258,11 +258,16 @@ fn the_grid_follows_every_move_and_offers_no_tablebase() {
 
 #[test]
 fn a_tablebase_result_reads_from_either_side() {
-    assert_eq!(category("cursed-win", false), "cursed win");
-    assert_eq!(category("win", true), "loss");
-    assert_eq!(category("cursed-win", true), "blessed loss");
-    assert_eq!(category("blessed-loss", true), "cursed win");
-    assert_eq!(category("draw", true), "draw");
+    use kchess_contracts::types::TablebaseCategory as C;
+    assert_eq!(category(Some(C::CursedWin), false), "cursed win");
+    assert_eq!(category(Some(C::Win), true), "loss");
+    assert_eq!(category(Some(C::CursedWin), true), "blessed loss");
+    assert_eq!(category(Some(C::BlessedLoss), true), "cursed win");
+    assert_eq!(category(Some(C::SyzygyWin), true), "syzygy loss");
+    assert_eq!(category(Some(C::MaybeLoss), true), "maybe win");
+    assert_eq!(category(Some(C::Draw), true), "draw");
+    assert_eq!(category(Some(C::Unknown), true), "unknown");
+    assert_eq!(category(None, false), "");
 }
 
 #[test]
@@ -578,7 +583,7 @@ fn answer(call: &calls::PositionLookup) -> PositionLookup {
     let tablebase = kind == PositionLookupKind::Tablebase;
     let moves = if tablebase {
         vec![LookupMove {
-            category: Some("loss".into()),
+            category: Some(kchess_contracts::types::TablebaseCategory::Loss),
             dtz: Some(Some(-3)),
             ..counted("d7d5", "d5", [0, 0, 0])
         }]
@@ -600,7 +605,7 @@ fn answer(call: &calls::PositionLookup) -> PositionLookup {
             fetched_at: 0,
             total: Some(200),
             opening: None,
-            category: tablebase.then(|| "win".into()),
+            category: tablebase.then_some(kchess_contracts::types::TablebaseCategory::Win),
             dtz: tablebase.then_some(Some(5)),
             games: (!tablebase).then(|| vec![game(id, Some(Color::Black))]),
             moves,

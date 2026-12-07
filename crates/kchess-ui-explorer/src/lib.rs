@@ -36,6 +36,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, Fen, GameDbGameId, GameId};
 use kchess_contracts::types::{
     ExplorerGame, LookupMove, LookupOptions, PositionLookup, PositionLookupKind, Speed,
+    TablebaseCategory,
 };
 use kchess_ui_app::log::ResultExt as _;
 use std::time::Duration;
@@ -800,7 +801,7 @@ impl PositionExplorer {
         match saved.kind {
             PositionLookupKind::Tablebase => format!(
                 "Tablebase · {} for the side to move",
-                category(saved.category.as_deref().unwrap_or_default(), false)
+                category(saved.category, false)
             ),
             PositionLookupKind::Masters => "Master games (over the board)".into(),
             PositionLookupKind::Player => {

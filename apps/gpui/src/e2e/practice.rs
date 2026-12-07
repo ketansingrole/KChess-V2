@@ -784,7 +784,7 @@ fn your_endgames_replay_what_your_games_let_slip(cx: &mut gpui_kit::TestAppConte
         (
             drill.title.as_str(),
             drill.fen.as_str(),
-            drill.player.as_str(),
+            kchess_domain::color::name(drill.player),
             drill.goal.as_str()
         ),
         ("KR vs K", fen, "white", "win")
