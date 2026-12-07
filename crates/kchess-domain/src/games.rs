@@ -125,6 +125,23 @@ impl Board {
         })
     }
 
+    /// The board of a setup and the moves it can play: the first illegal move and every one
+    /// after it are dropped, so a game read back from a save goes on from its last legal move.
+    /// `new` keeps them, and a game holding them refused every later move. An illegal setup is
+    /// refused.
+    pub fn playable(setup: Setup, moves: Vec<String>) -> Result<Board, String> {
+        let board = Board::new(setup, moves)?;
+        let played = board.sans.len();
+        if played == board.moves.len() {
+            return Ok(board);
+        }
+        let Board {
+            setup, mut moves, ..
+        } = board;
+        moves.truncate(played);
+        Board::new(setup, moves)
+    }
+
     pub fn setup(&self) -> &Setup {
         &self.setup
     }
