@@ -19,7 +19,7 @@ pub struct ReviewStore(Arc<Database>);
 
 pub(crate) fn parse<T: serde::de::DeserializeOwned>(value: Value) -> Result<T> {
     serde_json::from_value(value)
-        .map_err(|cause| CoreError::wrap("Could not read the review.", cause))
+        .map_err(|cause| CoreError::caused_by("Could not read the review.", cause))
 }
 
 impl ReviewStore {

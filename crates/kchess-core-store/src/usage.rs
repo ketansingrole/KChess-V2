@@ -155,7 +155,10 @@ impl UsageBatch {
         report.db_bytes = tokio::task::spawn_blocking(move || database_bytes(&dir))
             .await
             .map_err(|cause| {
-                kchess_contracts::error::CoreError::wrap("Could not measure the databases.", cause)
+                kchess_contracts::error::CoreError::caused_by(
+                    "Could not measure the databases.",
+                    cause,
+                )
             })?;
         Ok(report)
     }

@@ -311,7 +311,7 @@ async fn pass(inner: &Arc<Inner>, database: &Arc<Database>) -> Result<Pass> {
         }
     };
     std::fs::create_dir_all(&inner.dir)
-        .map_err(|e| CoreError::wrap("Could not create the databases folder.", e))?;
+        .map_err(|e| CoreError::caused_by("Could not create the databases folder.", e))?;
     inner
         .own
         .report
