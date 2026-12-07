@@ -119,7 +119,7 @@ kchess-books = { path = "crates/kchess-books" }
 shakmaty = { version = "0.30", features = ["variant"] }
 serde = { version = "1", features = ["derive"] }
 schemars = { version = "1", default-features = false, features = ["std", "derive"] }
-serde_json = { version = "1", features = ["preserve_order", "unbounded_depth", "float_roundtrip"] }
+serde_json = { version = "1.0.157", features = ["preserve_order", "unbounded_depth", "float_roundtrip"] }
 memchr = "2"
 
 # Development and test builds: dependencies optimized (the app's end-to-end tests and
