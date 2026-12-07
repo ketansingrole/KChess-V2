@@ -13,11 +13,11 @@ use kchess_domain::training::endgames::{self, EndgameGoal, Status};
 use kchess_ui_app::runs::Records;
 use shakmaty::Color;
 
+use super::courses::{TrainerEvent, finished};
 use super::endgame_board::{
     Play, PlaysOut, Shown, board_column, engine_error, engine_missing, flip_button, hint_button,
     last_move, takeback_button, taken_back, voice_bar,
 };
-use super::courses::{TrainerEvent, finished};
 use super::endgames::{Drill, drills};
 use super::engine_move::{EngineMove, HasEngine};
 use super::run::{self, TrainingItem};

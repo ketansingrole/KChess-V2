@@ -12,9 +12,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::h_flex;
 use gpui_kit::*;
 use kchess_contracts::Level;
-use kchess_contracts::types::{
-    EndgameGoal, RunKind, RunSummary, SlippedTo, YourEndgame, YourEndgames,
-};
+use kchess_contracts::types::{EndgameGoal, RunKind, SlippedTo, YourEndgame, YourEndgames};
 use kchess_ui_app::runs::Records;
 
 use super::courses::{self, Course, TrainerEvent, card, finished};

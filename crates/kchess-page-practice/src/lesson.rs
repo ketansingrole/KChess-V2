@@ -15,11 +15,11 @@ use kchess_domain::training::lessons::{self, Goal, Reason, Status};
 use kchess_ui_app::runs::Records;
 use shakmaty::Color;
 
+use super::courses::{Chapter, Course, Step, TrainerEvent, finished};
 use super::endgame_board::{
     Play, PlaysOut, Shown, board_column, engine_error, engine_missing, flip_button, hint_button,
     last_move, takeback_button, taken_back, voice_bar,
 };
-use super::courses::{Chapter, Course, Step, TrainerEvent, finished};
 use super::engine_move::{EngineMove, HasEngine};
 use super::run::{self, TrainingItem};
 use crate::board::{Arrow, BoardState, Circle};
@@ -585,6 +585,10 @@ impl Lesson {
             self.redraw(cx);
             return;
         }
+        // A walk the moves left cannot finish has no hint: the engine plays chess, not walks.
+        if matches!(step.task, lessons::Task::Visit { .. }) {
+            return;
+        }
         let (fen, moves) = (step.fen.clone(), self.moves.clone());
         EngineMove::ask(
             self,
@@ -954,13 +958,11 @@ impl Render for Lesson {
                 .into_any_element()
         };
         let panel = self.render_panel(panel_height, cx, &palette);
-        div().size_full().child(self.play.layout.render(
-            "lesson",
-            board_column,
-            panel,
-            window,
-            cx,
-        ))
+        div().size_full().child(
+            self.play
+                .layout
+                .render("lesson", board_column, panel, window, cx),
+        )
     }
 }
 
@@ -1009,7 +1011,8 @@ mod tests {
             is_best: true,
         });
         crate::engine_move::testing::script_first_legal_moves(&script);
-        let course = crate::courses::in_groups(&kchess_domain::training::lessons::ENDGAME_GROUPS)[0].clone();
+        let course =
+            crate::courses::in_groups(&kchess_domain::training::lessons::ENDGAME_GROUPS)[0].clone();
         let steps = course.chapters[0].steps.len();
         let lesson =
             app.with_window(|window, cx| cx.new(|cx| Lesson::new(course, None, window, cx)));

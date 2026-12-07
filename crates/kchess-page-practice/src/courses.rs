@@ -29,7 +29,11 @@ pub(crate) fn courses() -> &'static [Course] {
 pub(crate) fn in_groups(groups: &[&str]) -> Vec<&'static Course> {
     groups
         .iter()
-        .flat_map(|group| courses().iter().filter(move |course| course.group == *group))
+        .flat_map(|group| {
+            courses()
+                .iter()
+                .filter(move |course| course.group == *group)
+        })
         .collect()
 }
 

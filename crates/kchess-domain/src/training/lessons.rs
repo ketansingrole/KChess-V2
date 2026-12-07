@@ -848,7 +848,9 @@ fn visit_problems(start: &Chess, squares: &[String], within: u32) -> Vec<String>
         return vec!["a marked square holds your own piece".into()];
     }
     match shortest_visit(start, &targets, within) {
-        None => vec![format!("the squares cannot all be reached in {within} moves")],
+        None => vec![format!(
+            "the squares cannot all be reached in {within} moves"
+        )],
         Some(_) => Vec::new(),
     }
 }
@@ -1185,11 +1187,18 @@ mod tests {
         let task = visit(&["a5", "e5"], 2);
         let start = status(fen, &task, &m(&[])).unwrap();
         assert_eq!(start.targets, ["a5", "e5"]);
-        assert_eq!((start.over, start.limit, start.engine), (false, Some(2), false));
+        assert_eq!(
+            (start.over, start.limit, start.engine),
+            (false, Some(2), false)
+        );
         let mid = status(fen, &task, &m(&["a1a5"])).unwrap();
         assert_eq!((mid.over, mid.turn, mid.reply), (false, "white", None));
         assert_eq!(mid.targets, ["e5"]);
-        assert!(try_move(fen, &task, &m(&["a1a5"]), "a5e5").unwrap().accepted);
+        assert!(
+            try_move(fen, &task, &m(&["a1a5"]), "a5e5")
+                .unwrap()
+                .accepted
+        );
         let done = status(fen, &task, &m(&["a1a5", "a5e5"])).unwrap();
         assert_eq!(
             (done.over, done.success, done.reason),

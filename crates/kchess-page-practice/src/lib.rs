@@ -50,17 +50,17 @@ mod endgame_drills;
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
 )]
-mod lesson;
-#[cfg_attr(
-    not(feature = "test-support"),
-    allow(unreachable_pub, reason = "public for the end-to-end tests")
-)]
 mod guess;
 #[cfg_attr(
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
 )]
 mod knight;
+#[cfg_attr(
+    not(feature = "test-support"),
+    allow(unreachable_pub, reason = "public for the end-to-end tests")
+)]
+mod lesson;
 #[cfg_attr(
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")
