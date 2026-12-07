@@ -129,11 +129,17 @@ fn a_comment_and_an_annotation_are_written_on_the_move(cx: &mut gpui_kit::TestAp
     let at = path(&["e2e4"]);
     board.click("glyph-1");
     assert_eq!(board.read(|page| page.glyph_of(&at)), Some(1));
+    assert_eq!(board.checked("glyph-1"), Some(true));
+    // The board marks the move with it too, on the square it went to.
+    assert_eq!(board.label("board-badge").as_deref(), Some("!"));
     board.click("glyph-3");
     assert_eq!(board.read(|page| page.glyph_of(&at)), Some(3), "replaced");
+    assert_eq!(board.checked("glyph-1"), Some(false));
+    assert_eq!(board.label("board-badge").as_deref(), Some("!!"));
     assert!(board.pgn().contains("e4 $3"), "{}", board.pgn());
     board.click("glyph-3");
     assert_eq!(board.read(|page| page.glyph_of(&at)), None, "taken off");
+    assert!(!board.shows("board-badge"));
     // Each annotation is a step to undo, and the comment typed letter by letter one more.
     for _ in 0..3 {
         board.more("Undo");

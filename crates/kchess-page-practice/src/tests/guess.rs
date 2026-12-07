@@ -431,3 +431,19 @@ fn a_game_from_your_databases_is_guessed(cx: &mut gpui_kit::TestAppContext) {
     let stored = page.read_with(|_, cx| crate::prefs::get(cx).guess_side.clone());
     assert_eq!(stored.as_deref(), Some("black"), "as Gukesh played it");
 }
+
+/// A move said aloud is a guess, as one typed or played on the board, with Voice beside the
+/// move box as on the game pages; a spoken move is confirmed first, as in a game.
+#[gpui_kit::test]
+fn a_spoken_move_makes_a_guess(cx: &mut gpui_kit::TestAppContext) {
+    let mut page = guess(cx, false);
+    page.start_typed("1. e4 e5 2. Nf3 Nc6 *");
+    assert!(page.shows(("guess-voice", 0usize)));
+    let drill = page.read(|page| page.guess()).expect("the guess drill");
+    for text in ["e four", "confirm"] {
+        let drill = drill.clone();
+        page.in_window(move |_, cx| drill.update(cx, |guess, cx| guess.hear_for_test(text, cx)));
+    }
+    let (title, _) = page.banner().expect("the guess scored");
+    assert_eq!(title, "e4 ✓");
+}

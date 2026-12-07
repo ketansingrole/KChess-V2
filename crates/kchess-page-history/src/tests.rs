@@ -528,6 +528,13 @@ fn a_game_opens_steps_to_its_neighbours_and_closes(cx: &mut gpui_kit::TestAppCon
     assert_eq!(page.open_game().as_deref(), Some("ann"));
     page.press("escape");
     assert_eq!(page.open_game(), None);
+    // Within a filter, a game steps only to the games it lists: White won has Ann's alone.
+    page.click(("history-filter", 1usize));
+    page.click(("history-row", 0usize));
+    assert_eq!(page.open_game().as_deref(), Some("ann"));
+    assert!(!page.enabled("previous-game") && !page.enabled("next-game"));
+    page.press("escape");
+    page.click(("history-filter", 0usize));
     page.click(("history-row", 2usize));
     page.click("all-games");
     assert_eq!(page.open_game(), None);
