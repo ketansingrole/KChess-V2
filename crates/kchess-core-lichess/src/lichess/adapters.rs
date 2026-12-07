@@ -4,10 +4,12 @@
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
+use serde::Deserialize;
 use serde_json::Value;
 
 use super::accounts::{AccountRow, CachedValue, LichessStore};
 use super::client::TokenSource;
+use super::decode::{Loose, object};
 use super::lookups::{ExplorerLogin, LookupCache};
 use crate::capabilities::Capabilities;
 use crate::store::{Database, games, lookups, reviews};
@@ -24,6 +26,23 @@ impl DbLichessStore {
     pub fn new(database: Arc<Database>) -> DbLichessStore {
         DbLichessStore { database }
     }
+}
+
+/// A row of the API cache as the store answers it, `{ value, fetchedAt }` (null when there is
+/// none). The value is the cached document, of any shape.
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct CachedRow {
+    value: Option<Value>,
+    fetched_at: Loose<i64>,
+}
+
+fn cached_value(row: &Value) -> Option<CachedValue> {
+    let row: CachedRow = object(row)?;
+    Some(CachedValue {
+        value: row.value.unwrap_or(Value::Null),
+        fetched_at: row.fetched_at.0.unwrap_or(0),
+    })
 }
 
 /// A sync's write, unless a logout ended the sync while it waited its turn.
@@ -149,13 +168,7 @@ impl LichessStore for DbLichessStore {
                 .database
                 .read_async(move |ctx| games::read_api_cache(ctx.host, ctx.db, &key))
                 .await?;
-            Ok(match row {
-                Value::Object(object) => Some(CachedValue {
-                    value: object.get("value").cloned().unwrap_or(Value::Null),
-                    fetched_at: object.get("fetchedAt").and_then(Value::as_i64).unwrap_or(0),
-                }),
-                _ => None,
-            })
+            Ok(cached_value(&row))
         })
     }
 
@@ -461,5 +474,53 @@ mod tests {
                 .is_none()
         );
         database.close_async().await;
+    }
+
+    /// The reader this replaced, which picked the value and time from the row.
+    fn cached_by_value(row: &Value) -> Option<CachedValue> {
+        match row {
+            Value::Object(object) => Some(CachedValue {
+                value: object.get("value").cloned().unwrap_or(Value::Null),
+                fetched_at: object.get("fetchedAt").and_then(Value::as_i64).unwrap_or(0),
+            }),
+            _ => None,
+        }
+    }
+
+    /// A cache row missing a field, or with one of another shape, reads as when each was picked
+    /// from the row.
+    #[test]
+    fn cached_rows_keep_their_fallbacks() {
+        let recorded =
+            json!({ "value": { "username": "Alice" }, "fetchedAt": 1_700_000_000_000_i64 });
+        let odd = [
+            json!(null),
+            json!(7),
+            json!(-7),
+            json!(2.5),
+            json!(u64::MAX),
+            json!("1700000000000"),
+            json!([]),
+            json!([1, 2]),
+            json!({}),
+        ];
+        let mut cases = vec![recorded.clone(), json!({}), json!(null), json!([{}, 1])];
+        for key in ["value", "fetchedAt"] {
+            let mut missing = recorded.clone();
+            missing.as_object_mut().unwrap().remove(key);
+            cases.push(missing);
+            for value in &odd {
+                let mut changed = recorded.clone();
+                changed[key] = value.clone();
+                cases.push(changed);
+            }
+        }
+        for case in &cases {
+            assert_eq!(cached_value(case), cached_by_value(case), "{case}");
+        }
+        assert_eq!(
+            cached_value(&recorded).map(|cached| cached.fetched_at),
+            Some(1_700_000_000_000)
+        );
     }
 }

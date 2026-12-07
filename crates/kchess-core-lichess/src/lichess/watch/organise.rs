@@ -11,7 +11,7 @@ use super::listings::{RoundRaw, TourDetailRaw, tour_detail};
 use super::{BroadcastRoundRef, BroadcastTourDetail};
 use crate::lichess::accounts::{Lichess, path_segment};
 use crate::lichess::client::Lane;
-use crate::lichess::decode::{Loose, Text, read};
+use crate::lichess::decode::{Loose, Object, Text, read};
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{
     BroadcastForm, BroadcastPushed, BroadcastRoundForm, BroadcastScope, BroadcastSourceKind,
@@ -127,9 +127,16 @@ pub async fn create(
         .await
 }
 
+/// An answer that says whether Lichess did it: `{ "ok": true }`.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Done {
+    ok: Loose<bool>,
+}
+
 /// `{ "ok": true }`, or a failure saying Lichess did not.
-fn ok(raw: &Value, what: &str) -> CoreResult<bool> {
-    if raw.get("ok").and_then(Value::as_bool) == Some(true) {
+fn ok(raw: &Object<Done>, what: &str) -> CoreResult<bool> {
+    if raw.0.as_ref().and_then(|raw| raw.ok.0) == Some(true) {
         Ok(true)
     } else {
         Err(CoreError::new(format!("Lichess did not {what}.")))
@@ -147,7 +154,7 @@ pub async fn update(
     let path = format!("/broadcast/{}/edit", path_segment(tour));
     lichess
         .as_account(account, UsageKind::Watch, |auth| async move {
-            let raw: Value = lichess
+            let raw: Object<Done> = lichess
                 .client()
                 .post(&path, &auth)
                 .form(&fields)
@@ -248,7 +255,7 @@ pub async fn reset_round(lichess: &Lichess, account: &str, round: &str) -> CoreR
     let path = format!("/api/broadcast/round/{}/reset", path_segment(round));
     lichess
         .as_account(account, UsageKind::Watch, |auth| async move {
-            let raw: Value = lichess
+            let raw: Object<Done> = lichess
                 .client()
                 .post(&path, &auth)
                 .accept("application/json")
@@ -341,4 +348,46 @@ pub async fn broadcast_games(
             }
         })
         .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// The reader this replaced, which picked `ok` from the JSON.
+    fn by_value(raw: &Value) -> bool {
+        raw.get("ok").and_then(Value::as_bool) == Some(true)
+    }
+
+    /// Only `ok: true` in an object says Lichess did it; missing or of another shape, it did not.
+    #[test]
+    fn done_answers_keep_their_fallbacks() {
+        let mut cases = vec![
+            json!({ "ok": true }),
+            json!({ "ok": true, "extra": 1 }),
+            json!({}),
+            json!(null),
+            json!(true),
+            json!([true]),
+        ];
+        for value in [
+            json!(false),
+            json!(null),
+            json!(1),
+            json!("true"),
+            json!([true]),
+            json!({}),
+        ] {
+            cases.push(json!({ "ok": value }));
+        }
+        for case in &cases {
+            let raw: Object<Done> = serde_json::from_value(case.clone()).unwrap();
+            let read = ok(&raw, "reset the round");
+            assert_eq!(read.is_ok(), by_value(case), "{case}");
+            if let Err(cause) = read {
+                assert_eq!(cause.message, "Lichess did not reset the round.");
+            }
+        }
+    }
 }

@@ -3,6 +3,7 @@
 //! saved with them.
 
 use super::*;
+use crate::lichess::decode::{object, present};
 
 /// Lichess returns at most this many games per page of a sync.
 const SYNC_PAGE: usize = 1000;
@@ -305,7 +306,59 @@ fn sync_cancelled() -> CoreError {
 /// Games that ended this long ago have had their chance to be analysed on Lichess.
 const ANALYSIS_SETTLED_MS: i64 = 86_400_000;
 
+/// A game record's `status`, kept as Lichess sent it: whether the game is still being played
+/// follows JavaScript's truth of it (`records::games::is_game_in_progress`), so any shape counts.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct StatusField {
+    #[serde(deserialize_with = "present")]
+    status: Option<Value>,
+}
+
 /// Whether a game record is still being played, by its `status`.
 fn is_game_in_progress(raw: &Value) -> bool {
-    kchess_domain::records::games::is_game_in_progress(raw.get("status"))
+    let game: StatusField = object(raw).unwrap_or_default();
+    kchess_domain::records::games::is_game_in_progress(game.status.as_ref())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// A status missing, or of any shape, reads as when it was picked from the JSON.
+    #[test]
+    fn game_status_keeps_its_fallbacks() {
+        let by_value =
+            |raw: &Value| kchess_domain::records::games::is_game_in_progress(raw.get("status"));
+        let mut cases = vec![
+            json!({ "id": "abcdefgh", "status": "mate" }),
+            json!({ "id": "abcdefgh" }),
+            json!({}),
+            json!(null),
+            json!(["mate"]),
+            json!("mate"),
+        ];
+        for status in [
+            json!("started"),
+            json!("created"),
+            json!("resign"),
+            json!("someNewEnding"),
+            json!(""),
+            json!(null),
+            json!(0),
+            json!(1),
+            json!(false),
+            json!(true),
+            json!([]),
+            json!({}),
+        ] {
+            cases.push(json!({ "id": "abcdefgh", "status": status }));
+        }
+        for case in &cases {
+            assert_eq!(is_game_in_progress(case), by_value(case), "{case}");
+        }
+        assert!(!is_game_in_progress(&cases[0]));
+        assert!(is_game_in_progress(&cases[1]));
+    }
 }

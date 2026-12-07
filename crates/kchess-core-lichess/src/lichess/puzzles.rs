@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use super::accounts::{Lichess, Reply, no_such_user, path_segment};
 use super::client::Lane;
-use super::decode::{List, Loose, each, present, read};
+use super::decode::{List, Loose, Object, each, present, read};
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_domain::training;
 
@@ -188,20 +188,17 @@ pub async fn puzzle_next(
     lichess
         .as_account(&request.account, UsageKind::Puzzles, |auth| async move {
             let path = format!("/api/puzzle/batch/{}", path_segment(&request.angle));
-            let batch: Value = lichess
+            let batch: Object<Batch> = lichess
                 .client()
                 .get(&path, &auth)
                 .query(&batch_query)
                 .read_json()
                 .await?;
-            let Some(items) = batch
-                .get("puzzles")
-                .and_then(Value::as_array)
-                .filter(|items| !items.is_empty())
-            else {
+            let Batch { puzzles, glicko } = batch.0.unwrap_or_default();
+            let Some(items) = puzzles.0.filter(|items| !items.is_empty()) else {
                 return Ok(PuzzleDraw {
                     puzzle: None,
-                    glicko: glicko(&batch),
+                    glicko: glicko.0,
                 });
             };
             let ids: Vec<String> = items
@@ -221,15 +218,19 @@ pub async fn puzzle_next(
             };
             Ok(PuzzleDraw {
                 puzzle: Some(readable_puzzle(items.get(chosen).unwrap_or(&Value::Null))?),
-                glicko: glicko(&batch),
+                glicko: glicko.0,
             })
         })
         .await
 }
 
-/// The account's puzzle rating in a batch, when Lichess sent one KChess can read.
-fn glicko(batch: &Value) -> Option<PuzzleGlicko> {
-    read(batch.get("glicko")?)
+/// `GET /api/puzzle/batch/{angle}`: puzzles to play, each kept as Lichess sent it for
+/// `puzzle_from_api`, and the account's puzzle rating, when Lichess sent one KChess can read.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Batch {
+    puzzles: Loose<Vec<Value>>,
+    glicko: Loose<PuzzleGlicko>,
 }
 
 /// Tells Lichess how a puzzle went. A rated result moves the account's
@@ -428,4 +429,69 @@ pub async fn storm_dashboard(
         .read_json()
         .await
         .map_err(|error| no_such_user(username, error))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The reader this replaced, which picked the puzzles and rating from the JSON.
+    fn by_value(batch: &Value) -> (Option<Vec<Value>>, Option<PuzzleGlicko>) {
+        let items = batch
+            .get("puzzles")
+            .and_then(Value::as_array)
+            .filter(|items| !items.is_empty())
+            .cloned();
+        let glicko = batch.get("glicko").and_then(read);
+        (items, glicko)
+    }
+
+    fn typed(batch: &Value) -> (Option<Vec<Value>>, Option<PuzzleGlicko>) {
+        let batch: Object<Batch> = serde_json::from_value(batch.clone()).unwrap();
+        let Batch { puzzles, glicko } = batch.0.unwrap_or_default();
+        (puzzles.0.filter(|items| !items.is_empty()), glicko.0)
+    }
+
+    /// A batch missing its puzzles or rating, or with either of another shape, draws as when
+    /// each was picked from the JSON.
+    #[test]
+    fn puzzle_batches_keep_their_fallbacks() {
+        // `GET /api/puzzle/batch/{angle}` as Lichess answers it.
+        let recorded = json!({
+            "puzzles": [{
+                "game": { "id": "yyznGmXs", "pgn": "e4 e5 Nf3 Nc6" },
+                "puzzle": { "id": "K69di", "rating": 1500, "solution": ["f2f4"],
+                            "themes": ["fork"], "initialPly": 3 }
+            }],
+            "glicko": { "rating": 1789.4, "deviation": 61.2, "provisional": false }
+        });
+        let odd = [
+            json!(null),
+            json!(7),
+            json!("x"),
+            json!(true),
+            json!([]),
+            json!([1500, 60, false]),
+            json!({}),
+            json!({ "rating": "1500" }),
+            json!({ "rating": 1500, "provisional": "no" }),
+        ];
+        let mut cases = vec![recorded.clone(), json!({}), json!(null), json!([[], {}])];
+        for key in ["puzzles", "glicko"] {
+            let mut missing = recorded.clone();
+            missing.as_object_mut().unwrap().remove(key);
+            cases.push(missing);
+            for value in &odd {
+                let mut changed = recorded.clone();
+                changed[key] = value.clone();
+                cases.push(changed);
+            }
+        }
+        for case in &cases {
+            assert_eq!(typed(case), by_value(case), "{case}");
+        }
+        let (items, glicko) = typed(&recorded);
+        assert_eq!(items.map(|items| items.len()), Some(1));
+        assert_eq!(glicko.and_then(|glicko| glicko.rating), Some(1789.4));
+    }
 }
