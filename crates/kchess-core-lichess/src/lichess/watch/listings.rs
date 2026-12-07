@@ -9,7 +9,7 @@ use super::{
 };
 use crate::lichess::accounts::{Lichess, path_segment};
 use crate::lichess::client::Lane;
-use crate::lichess::decode::{Loose, Millis, Text, read};
+use crate::lichess::decode::{Loose, Millis, Object, Text, read};
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::types::{
     BroadcastGroup, BroadcastInfo, BroadcastPage, BroadcastPlayer, BroadcastPlayerDetail,
@@ -429,17 +429,28 @@ pub async fn official_broadcasts(lichess: &Lichess) -> CoreResult<Vec<BroadcastS
         .get("/api/broadcast", &lichess.anonymous(UsageKind::Watch))
         .query(&[("nb", OFFICIAL.to_string())])
         .lane(Lane::Export)
-        .records("broadcast", OFFICIAL, |raw: Value| {
-            let rounds = raw
-                .get("rounds")
-                .and_then(Value::as_array)
-                .map(Vec::as_slice)
-                .unwrap_or_default();
-            let round = shown_round(rounds).unwrap_or(Value::Null);
-            Some(serde_json::json!({ "tour": raw.get("tour"), "round": round }))
+        .records("broadcast", OFFICIAL, |raw: Object<OfficialRaw>| {
+            Some(official_entry(raw))
         })
         .await?;
     Ok(broadcast_summaries(&entries, BroadcastSection::Past))
+}
+
+/// A line of `GET /api/broadcast`: a tournament and its rounds, each kept as Lichess sent it for
+/// `broadcast_summaries`, which reads a tournament and a round wherever one is listed.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct OfficialRaw {
+    tour: Option<Value>,
+    rounds: Loose<Vec<Value>>,
+}
+
+/// An official broadcast as `broadcast_summaries` reads one: `{ tour, round }`, the round shown.
+fn official_entry(raw: Object<OfficialRaw>) -> Value {
+    let raw = raw.0.unwrap_or_default();
+    let rounds = raw.rounds.0.unwrap_or_default();
+    let round = shown_round(&rounds).unwrap_or(Value::Null);
+    serde_json::json!({ "tour": raw.tour, "round": round })
 }
 
 /// A page of a creator's broadcasts.
@@ -900,4 +911,68 @@ pub async fn current_simuls(lichess: &Lichess) -> CoreResult<Vec<Simul>> {
         .chain(simuls_of(raw.created, false))
         .take(100)
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// The reader this replaced, which picked the tournament and rounds from the JSON.
+    fn by_value(raw: &Value) -> Value {
+        let rounds = raw
+            .get("rounds")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let round = shown_round(rounds).unwrap_or(Value::Null);
+        json!({ "tour": raw.get("tour"), "round": round })
+    }
+
+    /// An official broadcast missing its tournament or rounds, or with either of another shape,
+    /// is listed as when each was picked from the JSON.
+    #[test]
+    fn official_broadcasts_keep_their_fallbacks() {
+        // A line of `GET /api/broadcast`.
+        let recorded = json!({
+            "tour": { "id": "ZmFLmrss", "name": "Norway Chess 2024", "slug": "norway-chess-2024",
+                      "createdAt": 1_716_000_000_000_i64 },
+            "rounds": [
+                { "id": "aaaaaaaa", "name": "Round 1", "slug": "round-1", "finished": true,
+                  "finishedAt": 1_716_100_000_000_i64 },
+                { "id": "bbbbbbbb", "name": "Round 2", "slug": "round-2", "ongoing": true },
+                { "id": "cccccccc", "name": "Round 3", "slug": "round-3" }
+            ]
+        });
+        let odd = [
+            json!(null),
+            json!(7),
+            json!("x"),
+            json!([]),
+            json!([{ "id": "dddddddd", "name": "Round 9" }]),
+            json!({}),
+        ];
+        let mut cases = vec![recorded.clone(), json!({}), json!(null), json!([{}, []])];
+        for key in ["tour", "rounds"] {
+            let mut missing = recorded.clone();
+            missing.as_object_mut().unwrap().remove(key);
+            cases.push(missing);
+            for value in &odd {
+                let mut changed = recorded.clone();
+                changed[key] = value.clone();
+                cases.push(changed);
+            }
+        }
+        for value in &odd {
+            let mut changed = recorded.clone();
+            changed["rounds"][1] = value.clone();
+            cases.push(changed);
+        }
+        for case in &cases {
+            let raw: Object<OfficialRaw> = serde_json::from_value(case.clone()).unwrap();
+            assert_eq!(official_entry(raw), by_value(case), "{case}");
+        }
+        let raw: Object<OfficialRaw> = serde_json::from_value(recorded).unwrap();
+        assert_eq!(official_entry(raw)["round"]["id"], "bbbbbbbb");
+    }
 }
