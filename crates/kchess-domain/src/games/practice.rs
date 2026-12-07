@@ -17,8 +17,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use shakmaty::Color;
 
-use super::{Board, Host};
 use super::computer::{ComputerGame, Effect, Runtime, SearchOptions, State};
+use super::{Board, Host};
 use crate::training::guess::{self, Eval, Flaw};
 use crate::variant::{Setup, Variant};
 
