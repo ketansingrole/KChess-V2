@@ -17,7 +17,7 @@ they scored the same dimension, the row gives both.
 | Error handling | 9.5 | 9.5 | 9.5 |
 | Concurrency and async | 9.5 | 9 | 9.5 |
 | Testability and test architecture | 9 | 9 | 9.5 |
-| Contracts and wire design | 9 | — | 9.5 |
+| Contracts and wire design | 9.5 | — | 9.5 |
 | Build, tooling and CI | — | 9 | 9.5 |
 | Consistency and duplication | 9 | 9.5 | 9.5 |
 
@@ -36,7 +36,11 @@ measurements (the morning's scores, at 332918d: 9/9, 8.5/8.5, 8/9.5, 9/9.5, 9/8.
   are `kchess-ui-data` (#832).
 - Test hooks no longer ship: `Core`'s 14 `*_for_tests` methods and the services' hooks are behind
   each crate's `test-support` feature (#841).
-- Every `CoreApi` method is one declaration, and every answer is typed: none returns `Value`. The
+- Every `CoreApi` method is one declaration, and every answer is typed: none returns `Value`.
+  A field that takes a closed set of values is an enum, written as the text it always was
+  (`Named<T>` where a stored document or an outside server may hold a value KChess does not
+  know). What stays text is open: a run's key (drill, lesson, position or flavour), a
+  broadcast's points as Lichess writes them, `Hello.kind` (read from other releases). The
   wire schema and the calls corpus are part of the protocol fingerprint, and a frame is an answer
   or a failure.
 - Every shipped root denies `unwrap` and `expect`, the app's `main` included, and holds functions
@@ -79,12 +83,6 @@ Largest gain first in each row.
 - The chat test's race is fixed (#843); Stress must now be green for several nights.
 - 292 detached tasks: each is held by the `unguarded_answer` lint, but a superseded load is
   ignored rather than cancelled.
-
-### Contracts (9)
-
-- 11 wire fields are text for an enum: a position's side and goal, `RunCard.variant` (three
-  types), a tablebase category (two), broadcast points, a review's variant, an endgame's goal,
-  `judgment`. `Hello.kind` stays text on purpose: a service reads hellos from other releases.
 
 ### Build, tooling and CI (9)
 
