@@ -999,6 +999,9 @@ impl PageView for LocalPage {
 }
 
 #[cfg(test)]
+mod page_tests;
+
+#[cfg(test)]
 mod tests {
     use super::{Action, board_actions, looking_back, shown_ply, timed_out};
     use kchess_domain::games::Clock;

@@ -57,8 +57,11 @@ impl Render for LocalPage {
             .map(kchess_domain::rules::make_fen)
             .unwrap_or_default();
         let (timed, paused) = (self.game.timed(), self.game.paused());
+        // The clock that runs is the live side to move's, whichever move is looked back at: the
+        // faces show the time left now, not at that move.
+        let running = faces_active(live && timed && !paused, self.turn());
         // gpui-lints: allow(assign_in_render) a tick redraws only the clock faces, which read this
-        self.faces_active = faces_active(live && timed && !paused, display_turn);
+        self.faces_active = running;
         let mut pockets = [
             crate::board::pocket(&self.board, Color::White, cx),
             crate::board::pocket(&self.board, Color::Black, cx),
