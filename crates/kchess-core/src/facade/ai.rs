@@ -19,12 +19,13 @@ use crate::ai::{
 };
 use crate::core::Core;
 use crate::host::Level;
-use crate::lichess::oauth::{Redirect, look, new_pkce, new_state, wait_for_redirect};
+use crate::lichess::oauth::{
+    Redirect, connection_page, look, new_pkce, new_state, wait_for_redirect,
+};
 use crate::time::now_ms;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_delta::hex;
 use kchess_domain::coach::{self, Brief};
-use kchess_domain::records::oauth::connection_page;
 use kchess_domain::tactics::Mates;
 
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);

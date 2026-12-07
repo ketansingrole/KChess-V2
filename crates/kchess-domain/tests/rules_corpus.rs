@@ -9,7 +9,9 @@
 //!
 //! The calls go through the corpus's own dispatcher (`corpus/`), which reads each method's JSON
 //! arguments and calls the typed rules. Methods whose rules were deleted, since nothing but the
-//! corpus called them, are `RETIRED`: their recorded cases are kept and skipped. A game session
+//! corpus called them, are `RETIRED`: their recorded cases are kept and skipped. Methods whose code
+//! left the domain for the one service that uses it are `MOVED`: that crate checks their recorded
+//! digests, and this test skips them. A game session
 //! now refuses a setup that is not a legal position, where it used to play on from the standard
 //! start: the cases recorded with one are `superseded`, counted and skipped. The core's checks
 //! read arguments as JSON carries them, as every frontend now sends them: the 75 cases recorded
@@ -44,6 +46,18 @@ const RETIRED: &[&str] = &[
     "puzzleFromDb",
     "puzzleSessionSyncs",
     "ratingHistoryFromGames",
+];
+
+/// Methods whose code is a service's, not a rule, with the test that checks their recorded cases.
+const MOVED: &[(&str, &str)] = &[
+    (
+        "oauthLookDefault",
+        "kchess-core-lichess: lichess::oauth::page::tests",
+    ),
+    (
+        "oauthPage",
+        "kchess-core-lichess: lichess::oauth::page::tests",
+    ),
 ];
 
 /// The cases recorded with a game session on an illegal setup.
@@ -137,7 +151,7 @@ fn check_the_corpus() {
     for line in text.lines() {
         let mut case: Value = serde_json::from_str(line).unwrap();
         let (method, args) = (case["m"].as_str().unwrap(), case["a"].as_str().unwrap());
-        if RETIRED.contains(&method) {
+        if RETIRED.contains(&method) || MOVED.iter().any(|(moved, _)| *moved == method) {
             rewritten.push(case.to_string());
             continue;
         }
@@ -168,7 +182,7 @@ fn check_the_corpus() {
     }
     assert_eq!(
         cases + superseded,
-        29_684,
+        29_680,
         "the corpus checks {cases} cases"
     );
     assert_eq!(

@@ -1,4 +1,8 @@
 //! Library documents, and the JavaScript-like values (`J`) the stored documents are read as.
+//!
+//! They stay in the domain because no one service owns them: the contracts' argument checks read
+//! `patterns` and `constants`; the store, the core's library facade and the domain's own game
+//! sessions decode stored sessions with `documents` and `value`; and the rules corpus pins them.
 
 pub mod constants;
 pub mod documents;
