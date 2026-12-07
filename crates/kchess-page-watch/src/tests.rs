@@ -183,15 +183,21 @@ fn an_earlier_channel_list_does_not_replace_a_later_one(cx: &mut gpui_kit::TestA
     app.wait_for("the later list", |_, cx| {
         blitz(cx).as_deref() == Some("New")
     });
+    // The later read cancels the earlier one: nothing waits for its answer any more.
     let waiting = |cx: &gpui_kit::App| cx.global::<super::AppCore>().bridge.waiting();
-    let before = app.with_window(|_, cx| waiting(cx));
-    early.release();
-    // Every frame until the earlier answer is taken, and once after.
     let mut broke = false;
-    app.wait_for("the earlier list's answer", |_, cx| {
+    app.wait_for("the earlier read cancelled", |_, cx| {
         broke |= blitz(cx).as_deref() != Some("New");
-        broke || waiting(cx) < before
+        broke || waiting(cx) == 0
     });
+    // Its answer, let through now, reaches nothing: an absence, so watched for a while (the
+    // real core answers on its own threads).
+    early.release();
+    for _ in 0..20 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        app.cx().run_until_parked();
+        app.with_window(|_, cx| broke |= blitz(cx).as_deref() != Some("New"));
+    }
     let shown = app.with_window(|_, cx| blitz(cx));
     assert!(
         !broke && shown.as_deref() == Some("New"),
