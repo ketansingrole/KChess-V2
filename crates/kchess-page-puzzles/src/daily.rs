@@ -44,7 +44,8 @@ pub(crate) struct DailyPuzzle {
     _subscriptions: Vec<Subscription>,
 }
 
-fn utc_day() -> String {
+/// Today, in UTC: Lichess's puzzle of the day changes when it does.
+pub(crate) fn utc_day() -> String {
     jiff::Timestamp::now().strftime("%Y-%m-%d").to_string()
 }
 
@@ -87,10 +88,11 @@ impl DailyPuzzle {
     /// Fetch today's puzzle unless it is already shown (`force` fetches again): when the view is
     /// made, when the Puzzles page is shown again, and when the day ends.
     pub(crate) fn load(&mut self, force: bool, cx: &mut Context<Self>) {
-        // A failed fetch stays on screen for Try again.
+        // A failed fetch stays on screen for Try again. One for the next day, with the day
+        // before's still shown, is not on screen: it is asked again (yesterday's puzzle stayed).
         if self.loading
             || self.linked.is_some()
-            || (!force && self.error.is_some())
+            || (!force && self.error.is_some() && self.puzzle.is_none())
             || (self.puzzle.is_some() && !force && self.day == utc_day())
         {
             return;
@@ -291,6 +293,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use gpui_kit::AppContext as _;
+    use kchess_contracts::calls;
 
     /// Drawing the puzzle of the day never fetches it: it is fetched when the view is made and
     /// again when the day ends. Drawing it once fetched it on every frame, and so only when
@@ -356,5 +359,51 @@ mod tests {
         app.wait_for("the day to follow", |_, cx| {
             daily.read(cx).day == super::utc_day()
         });
+    }
+
+    fn puzzle(id: &str) -> kchess_contracts::types::Puzzle {
+        serde_json::from_value(serde_json::json!({
+            "id": id,
+            "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
+            "solution": ["h5f7"], "rating": 1100, "themes": ["mateIn1"],
+        }))
+        .expect("a puzzle")
+    }
+
+    /// The next day's puzzle could not be fetched (the computer was offline at midnight): the
+    /// day before's stayed on the board, and its failure, never shown, kept every later showing
+    /// of the page from asking again, so yesterday's puzzle stayed until KChess restarted.
+    #[gpui_kit::test]
+    fn a_failed_fetch_of_the_next_days_puzzle_is_tried_again(cx: &mut gpui_kit::TestAppContext) {
+        let (mut app, core) = kchess_ui_board::testing::Started::scripted(cx);
+        core.answer::<calls::PuzzleDaily>(puzzle("Daily1"));
+        let daily = app.with_window(|window, cx| {
+            kchess_ui_board::ai::init(cx);
+            cx.new(|cx| super::DailyPuzzle::new(Vec::new(), window, cx))
+        });
+        app.cx().run_until_parked();
+        let shown = |app: &mut kchess_ui_board::testing::Started| {
+            app.with_window(|_, cx| daily.read(cx).puzzle.as_ref().map(|p| p.id.clone()))
+        };
+        assert_eq!(shown(&mut app).as_deref(), Some("Daily1"));
+
+        // The day ends while Lichess is out of reach.
+        core.fail::<calls::PuzzleDaily>("Lichess is unreachable");
+        app.with_window(|_, cx| {
+            daily.update(cx, |daily, cx| {
+                daily.day = "2000-01-01".into();
+                daily.load(false, cx);
+            })
+        });
+        app.cx().run_until_parked();
+        assert_eq!(core.count::<calls::PuzzleDaily>(), 2);
+        assert_eq!(shown(&mut app).as_deref(), Some("Daily1"));
+
+        // Back online, the page is shown again: today's puzzle comes.
+        core.answer::<calls::PuzzleDaily>(puzzle("Daily2"));
+        app.with_window(|_, cx| daily.update(cx, |daily, cx| daily.load(false, cx)));
+        app.cx().run_until_parked();
+        assert_eq!(core.count::<calls::PuzzleDaily>(), 3);
+        assert_eq!(shown(&mut app).as_deref(), Some("Daily2"));
     }
 }
