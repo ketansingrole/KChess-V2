@@ -17,7 +17,7 @@ const MAX_ENTRIES: i64 = 5000;
 /// The new entry's id.
 pub fn save_voice_attempt(db: &Connection, attempt: &VoiceAttemptInput) -> Result<i64> {
     let words = serde_json::to_value(&attempt.words)
-        .map_err(|cause| CoreError::wrap("Could not save the voice history.", cause))?;
+        .map_err(|cause| CoreError::caused_by("Could not save the voice history.", cause))?;
     db.execute(
         "INSERT INTO voice_log (at, source, heard, confidence, words, outcome, parsed, expected, fen, retryOf)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
@@ -145,7 +145,7 @@ pub fn voice_history_document(host: &dyn Host, db: &Connection) -> Result<String
     for attempt in voice_history(host, db, MAX_ENTRIES as u32)? {
         let time = iso_time(attempt.at as f64)?;
         let mut entry = serde_json::to_value(attempt)
-            .map_err(|cause| CoreError::wrap("Could not save the voice history.", cause))?;
+            .map_err(|cause| CoreError::caused_by("Could not save the voice history.", cause))?;
         if let Value::Object(map) = &mut entry {
             map.insert("time".into(), json!(time));
         }

@@ -23,14 +23,14 @@ pub trait Sql<T> {
 
 impl<T> Sql<T> for rusqlite::Result<T> {
     fn sql(self) -> Result<T> {
-        self.map_err(|cause| failure(&cause))
+        self.map_err(failure)
     }
 }
 
 /// SQLite's failure as a person is told it: what happened to KChess's data in plain words, chosen
 /// by SQLite's error code, with SQLite's own words (a table, a constraint, a statement) kept for
-/// the log (`CoreError::detail`).
-pub(crate) fn failure(cause: &rusqlite::Error) -> CoreError {
+/// the log (`CoreError::detail`) and SQLite's error itself behind it (`CoreError::source`).
+pub(crate) fn failure(cause: rusqlite::Error) -> CoreError {
     use rusqlite::ErrorCode;
     let message = match cause.sqlite_error_code() {
         Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => {
@@ -48,7 +48,7 @@ pub(crate) fn failure(cause: &rusqlite::Error) -> CoreError {
         ) => "KChess couldn't read or write its data file.",
         _ => "KChess couldn't read or save its data.",
     };
-    CoreError::new(message).with_detail(cause)
+    CoreError::caused_by(message, cause)
 }
 
 /// A JSON number bound as SQL: a whole number as an integer, any other as a real, and anything

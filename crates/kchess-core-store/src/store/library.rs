@@ -163,7 +163,7 @@ pub fn write_game(db: &Connection, game: &PlayedGame) -> Result<()> {
     let id = game.id.as_str();
     let body = js_json(
         &serde_json::to_value(game)
-            .map_err(|cause| CoreError::wrap("Could not save the game.", cause))?,
+            .map_err(|cause| CoreError::caused_by("Could not save the game.", cause))?,
     );
     let (count, bytes): (i64, i64) = db
         .query_row(ARCHIVE_SIZE, params![id], |row| {
@@ -644,7 +644,7 @@ pub fn change_broadcast_alerts(
 fn write_misses(db: &Connection, misses: &RepertoireMisses) -> Result<()> {
     assert_replaceable(db, MISSES, None, Value::is_object)?;
     let document = serde_json::to_value(misses)
-        .map_err(|cause| CoreError::wrap("Could not save the repertoire notes.", cause))?;
+        .map_err(|cause| CoreError::caused_by("Could not save the repertoire notes.", cause))?;
     write_document(
         db,
         MISSES,

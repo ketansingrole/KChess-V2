@@ -385,7 +385,7 @@ macro_rules! core_api {
                     ) -> impl ::std::future::Future<Output = Result<$answer, CoreError>> + Send {
                         ::std::future::ready(self.answer_method($method).and_then(|answer| {
                             serde_json::from_value(answer).map_err(|cause| {
-                                CoreError::wrap(format!("Invalid answer of {}.", $method), cause)
+                                CoreError::caused_by(format!("Invalid answer of {}.", $method), cause)
                             })
                         }))
                     }

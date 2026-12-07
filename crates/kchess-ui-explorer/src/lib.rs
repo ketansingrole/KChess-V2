@@ -626,10 +626,7 @@ impl PositionExplorer {
                             &format!("Lookup failed: {}", cause.message),
                         );
                         this.failure = Some(if cause.message.is_empty() {
-                            CoreError {
-                                message: "Lookup failed.".into(),
-                                ..cause
-                            }
+                            cause.with_message("Lookup failed.")
                         } else {
                             cause
                         });

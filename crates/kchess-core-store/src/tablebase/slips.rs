@@ -66,7 +66,8 @@ pub fn scan(
     tables: &Tablebase<Chess>,
 ) -> Result<Scanned> {
     let judge = |pos: &Chess| {
-        outcome(tables, pos).map_err(|cause| CoreError::wrap("A tablebase probe failed.", cause))
+        outcome(tables, pos)
+            .map_err(|cause| CoreError::caused_by("A tablebase probe failed.", cause))
     };
     let mut scanned = Scanned::default();
     for m in moves {

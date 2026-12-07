@@ -49,8 +49,9 @@ impl GameDbService {
             }
             edit::Into::New(name) => {
                 let id = new_id(&name);
-                std::fs::create_dir_all(&self.inner.dir)
-                    .map_err(|e| CoreError::wrap("Could not create the databases folder.", e))?;
+                std::fs::create_dir_all(&self.inner.dir).map_err(|e| {
+                    CoreError::caused_by("Could not create the databases folder.", e)
+                })?;
                 let target = self
                     .inner
                     .new_target(&id, name, DatabaseSource::Imported, None);
@@ -264,7 +265,7 @@ impl GameDbService {
                 .prefix(COPY_PREFIX)
                 .suffix(".pgn")
                 .tempfile_in(&dir)
-                .map_err(|cause| CoreError::wrap("Could not copy the games.", cause))?;
+                .map_err(|cause| CoreError::caused_by("Could not copy the games.", cause))?;
             {
                 let db = schema::open_read(&from_file)?;
                 let cancelled = || reporter.cancel.is_cancelled();
@@ -273,7 +274,7 @@ impl GameDbService {
             }
             let file = copy
                 .reopen()
-                .map_err(|cause| CoreError::wrap("Could not copy the games.", cause))?;
+                .map_err(|cause| CoreError::caused_by("Could not copy the games.", cause))?;
             let total_bytes = file.metadata().map_or(0, |meta| meta.len());
             let input = import::Input {
                 reader: file,
@@ -329,7 +330,7 @@ impl GameDbService {
         let (file, profile) = (self.inner.file(id), self.inner.profile.clone());
         tokio::task::spawn_blocking(move || {
             let path = PathBuf::from(path);
-            let unwritable = |cause| CoreError::wrap("Could not save the games there.", cause);
+            let unwritable = |cause| CoreError::caused_by("Could not save the games there.", cause);
             let folder = path
                 .parent()
                 .ok_or_else(|| CoreError::new("Could not save the games there"))?;
@@ -348,8 +349,9 @@ impl GameDbService {
                 let mut writer = std::io::BufWriter::new(out.as_file_mut());
                 edit::write_pgn(&db, &ids, &mut writer, &|| false)?
             };
-            out.persist(&path)
-                .map_err(|cause| CoreError::wrap("Could not save the games there.", cause.error))?;
+            out.persist(&path).map_err(|cause| {
+                CoreError::caused_by("Could not save the games there.", cause.error)
+            })?;
             Ok(written)
         })
         .await
